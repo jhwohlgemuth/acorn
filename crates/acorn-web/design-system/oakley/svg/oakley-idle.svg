@@ -17,6 +17,8 @@
   @keyframes ok-dbl{0%,70%,77%,84%,100%{y:40px;height:8px}73.5%,80.5%{y:43.5px;height:1px}}
   @keyframes ok-hop{0%,45%,100%{transform:translateY(0) scaleY(1)}10%{transform:scaleY(.9)}22%{transform:translateY(-5px) scaleY(1.04)}34%{transform:translateY(0) scaleY(.94)}}
   @keyframes ok-huh{0%,15%,80%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(0)}}
+  @keyframes ok-bored{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(2px)}}
+  @keyframes ok-sleep{0%,15%,90%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(-2px)}}
   @keyframes ok-wig{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-7deg)}20%{transform:rotate(7deg)}30%{transform:rotate(-5deg)}40%{transform:rotate(3deg)}}
   @keyframes ok-wink{0%,20%,70%,100%{transform:scaleY(1)}26%,64%{transform:scaleY(0)}}
   @keyframes ok-caret{0%,22%,68%,100%{opacity:0}28%,62%{opacity:1}}
@@ -27,10 +29,12 @@
   .ok-dbl{animation:ok-dbl 2.4s infinite}
   .ok-hop{animation:ok-hop 1.8s infinite}
   .ok-huh{opacity:0;animation:ok-huh 1.8s infinite}
+  .ok-bored{animation:ok-bored 2.4s infinite}
+  .ok-sleep{opacity:0;animation:ok-sleep 2.6s infinite}
   .ok-wig{animation:ok-wig 2s infinite}
   .ok-wink{animation:ok-wink 1.6s infinite}
   .ok-caret{opacity:0;animation:ok-caret 1.6s infinite}
-  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh{opacity:1}}
+  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh,.ok-sleep{opacity:1}}
   </style>
   <defs>
     <mask id="oakley-idle-mask">

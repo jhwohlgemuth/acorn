@@ -48,7 +48,7 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         assert.equal(await page.locator("[data-catalog-link]").getAttribute("href"), "../index.html#agent-avatar");
         assert.equal(await page.locator("#heroAv svg").count(), 1);
         assert.equal(await page.locator("#states .card").count(), 4);
-        assert.equal(await page.locator("#actions .card").count(), 7);
+        assert.equal(await page.locator("#actions .card").count(), 9);
         assert.equal(await page.locator("#heroAv svg [d^='M22.5 46']").count(), 0, "Idle Oakley has no mouth or happy eyes");
         await page.getByRole("button", { name: "Thinking", exact: true }).click();
         assert.equal(await page.locator("#roState").textContent(), "thinking");
@@ -59,6 +59,12 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         await page.locator("#actionBtns").getByRole("button", { name: "Huh?", exact: true }).click();
         assert.equal(await page.locator("#roAction").textContent(), "huh?");
         assert.equal(await page.locator("#heroAv .ok-huh").count(), 1);
+        for (const [label, marker] of [["Bored", "ok-bored"], ["Sleeping", "ok-sleep"]]) {
+            await page.locator("#actionBtns").getByRole("button", { name: label, exact: true }).click();
+            assert.equal(await page.locator("#roAction").textContent(), label.toLowerCase());
+            assert.equal(await page.locator(`#heroAv .${marker}`).count(), 1);
+            if (label === "Sleeping") assert.equal(await page.locator("#heroAv .ok-sleep path").count(), 3);
+        }
         assert.equal(await page.locator("#panel").isHidden(), true);
         await page.getByRole("button", { name: "Run validation with issues" }).click();
         await page.locator("#fabAv .ok-bar").first().waitFor({ state: "attached" });
@@ -90,6 +96,12 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         assert.equal(await page.locator("#heroAv svg.oakley-pixel").getAttribute("shape-rendering"), "crispEdges");
         await page.locator("#actionBtns").getByRole("button", { name: "Huh?", exact: true }).click();
         assert.equal(await page.locator("#heroAv .okp-huh").count(), 1);
+        for (const [label, marker] of [["Bored", "okp-bored"], ["Sleeping", "okp-sleep"]]) {
+            await page.locator("#actionBtns").getByRole("button", { name: label, exact: true }).click();
+            assert.equal(await page.locator("#roAction").textContent(), label.toLowerCase());
+            assert.equal(await page.locator(`#heroAv .${marker}`).count(), 1);
+            if (label === "Sleeping") assert.equal(await page.locator("#heroAv .okp-sleep path").count(), 3);
+        }
         assert.equal(await page.locator("#states svg.oakley-pixel").count(), 4);
         await page.locator("#states [data-st='thinking'] .okp-bar").first().waitFor({ state: "attached" });
         assert.equal(await page.locator("#states [data-st='thinking'] .okp-bar").count(), 5);

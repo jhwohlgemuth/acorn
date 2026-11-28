@@ -40,6 +40,7 @@ config = ["dep:jsonc-parser", "dep:serde", "dep:serde_json", "dep:serde_norway"]
 download = ["fs", "http", "dep:futures", "dep:tokio"]
 fs = ["acorn-core/digest", "dep:data-encoding", "dep:directories", "dep:nanoid", "dep:ring", "dep:url"]
 http = ["dep:futures", "dep:reqwest", "dep:url"]
+netrc = ["dep:secrecy"]
 source = ["fs", "http", "dep:acorn-cmd", "dep:tokio"]
 terminal = ["dep:owo-colors"]
 
@@ -47,7 +48,8 @@ terminal = ["dep:owo-colors"]
 axum = { workspace = true, features = ["http1", "tokio"] }
 serde = { workspace = true, features = ["derive", "std"] }
 tempfile = "3"
-tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "test-util"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
+tokio-rustls = { version = "0.26.4", default-features = false, features = ["ring"] }
 
 [lints]
 workspace = true

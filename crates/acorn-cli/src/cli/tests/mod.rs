@@ -280,6 +280,35 @@ fn test_cli() {
     .is_err());
 }
 #[test]
+fn test_download_netrc_flags_are_explicit_and_bucket_only() {
+    let home = Arguments::try_parse_from(["acorn", "download", "https://example.org/bag.zip", "--netrc"]).expect("home netrc flag");
+    assert!(matches!(home.command, Some(Commands::Download(arguments)) if arguments.netrc && arguments.netrc_file.is_none()));
+    let file = Arguments::try_parse_from(["acorn", "download", "https://example.org/bag.zip", "--netrc-file", "/tmp/credentials"])
+        .expect("selected netrc file");
+    assert!(
+        matches!(file.command, Some(Commands::Download(arguments)) if !arguments.netrc && arguments.netrc_file == Some(PathBuf::from("/tmp/credentials")))
+    );
+    assert!(Arguments::try_parse_from([
+        "acorn",
+        "download",
+        "https://example.org/bag.zip",
+        "--netrc",
+        "--netrc-file",
+        "/tmp/credentials"
+    ])
+    .is_err());
+    for subcommand in ["model", "needle", "vale", "chromium"] {
+        let parsed = Arguments::try_parse_from(["acorn", "download", "--netrc", subcommand]);
+        assert!(
+            matches!(parsed, Ok(Arguments { command: Some(Commands::Download(arguments)), .. }) if arguments.unsupported_bucket_flag() == Some("--netrc"))
+        );
+        let parsed = Arguments::try_parse_from(["acorn", "download", "--netrc-file", "/tmp/credentials", subcommand]);
+        assert!(
+            matches!(parsed, Ok(Arguments { command: Some(Commands::Download(arguments)), .. }) if arguments.unsupported_bucket_flag() == Some("--netrc-file"))
+        );
+    }
+}
+#[test]
 fn test_cli_accepts_json_lines_export_names() {
     ["jsonl", "ndjson"].into_iter().for_each(|format| {
         let arguments = Arguments::try_parse_from(["acorn", "export", "records.jsonl", "--format", format]).expect("parse JSON Lines export format");

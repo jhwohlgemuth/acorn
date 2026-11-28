@@ -2,7 +2,7 @@
 use super::error::ErrorKind;
 #[cfg(feature = "analysis")]
 use super::error::{DocumentTarget, ValidatorIssues};
-use super::fair::{FairDetails, FairIndicatorId};
+use super::fair::{FairDetails, FairIndicatorId, FairState};
 use super::readability::score::{ReadabilityScore, ReadabilitySeverity};
 use super::readability::ReadabilityType;
 use super::vale::ValeOutputItemSeverity;
@@ -427,6 +427,11 @@ impl Check {
         self.fair_details.as_deref()
     }
 }
+impl From<FairDetails> for Check {
+    fn from(value: FairDetails) -> Self {
+        Finding::from(value).into()
+    }
+}
 impl From<Finding> for Check {
     fn from(value: Finding) -> Self {
         Self {
@@ -626,18 +631,18 @@ impl From<Vec<Check>> for CheckBatch {
         Self(checks)
     }
 }
-impl<'a> IntoIterator for &'a CheckBatch {
-    type Item = &'a Check;
-    type IntoIter = core::slice::Iter<'a, Check>;
-    fn into_iter(self) -> Self::IntoIter {
-        self.iter()
-    }
-}
 impl IntoIterator for CheckBatch {
     type Item = Check;
     type IntoIter = alloc::vec::IntoIter<Check>;
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_iter()
+    }
+}
+impl<'a> IntoIterator for &'a CheckBatch {
+    type Item = &'a Check;
+    type IntoIter = core::slice::Iter<'a, Check>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }
 impl CheckCategory {
@@ -721,6 +726,15 @@ impl CheckSeverity {
             | Self::Error | Self::Warning => true,
             | Self::Suggestion => matches!(level, Some(2..=u8::MAX)),
             | Self::Info => matches!(level, Some(3..=u8::MAX)),
+        }
+    }
+}
+impl From<FairDetails> for CheckSeverity {
+    fn from(value: FairDetails) -> Self {
+        match value.state {
+            | FairState::Indeterminate => Self::Suggestion,
+            | FairState::NotApplicable | FairState::Supported => Self::Info,
+            | FairState::Unsupported => Self::Warning,
         }
     }
 }
@@ -862,6 +876,28 @@ impl IntoChecks for ConversionWarnings {
                 .with_uri(uri.clone())
             })
             .collect()
+    }
+}
+impl From<FairDetails> for Finding {
+    fn from(value: FairDetails) -> Self {
+        let context = value.evidence.clone();
+        let locator = value.locator.clone().or_else(|| Some(value.indicator.id.to_string()));
+        let message = value.remediation.clone();
+        let rule_id = value.indicator.id.to_string();
+        let uri = Some(value.resource.clone());
+        let severity = CheckSeverity::from(value.clone());
+        let success = value.state.is_supported() || value.state.is_not_applicable();
+        Self {
+            category: CheckCategory::Fair,
+            context,
+            fair: Some(Box::new(value)),
+            locator,
+            message,
+            rule_id,
+            severity,
+            success,
+            uri,
+        }
     }
 }
 impl Validate for Finding {

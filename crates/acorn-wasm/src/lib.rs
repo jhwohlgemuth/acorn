@@ -121,7 +121,7 @@ use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails, FairEvidence, Fa
 use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput, Expression};
 use acorn_core::util::MimeType;
 use acorn_diff::{unified_diff, DiffValue, JsonPatch};
-use acorn_schema::codec::DocumentCodec;
+use acorn_schema::codec::{decode_value, DocumentCodec};
 use acorn_schema::pid::{raid, Identifier, PersistentIdentifierParse, ISNI, ORCID, PID};
 use acorn_schema::standard::crosswalk::{ConversionWarning, Crosswalk, DublinCoreImportOptions, RaidImportOptions};
 use acorn_schema::standard::rads::ResearchActivity;
@@ -162,9 +162,10 @@ export interface BigOValidationOutput {
 }
 export interface CrosswalkResult {
   content: string;
-  format: "json";
-  source: "raid" | "research-activity-data";
-  target: "datacite" | "raid" | "research-activity-data";
+  format: string;
+  inputFormat: string;
+  source: string;
+  target: string;
   warnings: CrosswalkWarning[];
 }
 export interface CrosswalkWarning {
@@ -318,6 +319,7 @@ struct BigOValidationOutput {
 struct CrosswalkResult {
     content: String,
     format: String,
+    input_format: String,
     source: String,
     target: String,
     warnings: Vec<CrosswalkWarning>,
@@ -608,24 +610,49 @@ fn crosswalk_as(
     contact_json: Option<&str>,
     local_identifier: Option<&str>,
 ) -> Result<CrosswalkResult, String> {
-    parse_format(format).and_then(|format| {
-        let output_format_name = output_format.to_string();
-        parse_format(output_format).and_then(
-            |output_format| match !matches!(target, "dcmi" | "dublin-core") && output_format != MimeType::Json {
-                | true => Err("Non-Dublin Core browser crosswalk targets currently require JSON output".to_string()),
-                | false => {
-                    crosswalk_content(content, &format, source, target, &output_format, contact_json, local_identifier).map(|(content, warnings)| {
-                        CrosswalkResult {
+    let input_format = match format {
+        | "auto" => infer_crosswalk_format(content),
+        | selected => parse_format(selected),
+    };
+    input_format.and_then(|input_format| {
+        let input_standard = match source {
+            | "auto" => infer_crosswalk_standard(content, &input_format),
+            | selected => parse_standard(selected),
+        };
+        input_standard.and_then(|input_standard| {
+            let source = input_standard.to_string();
+            let target = match target {
+                | "same" => source.clone(),
+                | "auto" => match output_format {
+                    | "json-ld" | "rdf-xml" | "turtle" => Standard::DublinCore.to_string(),
+                    | "markdown" => Standard::ResearchActivityData.to_string(),
+                    | _ => source.clone(),
+                },
+                | selected => selected.to_string(),
+            };
+            parse_standard(&target).and_then(|target_standard| {
+                let target = target_standard.to_string();
+                let output_format = match output_format {
+                    | "same" => Ok(input_format.clone()),
+                    | "auto" if supports_crosswalk_output(&target, &input_format) => Ok(input_format.clone()),
+                    | "auto" => Ok(MimeType::Json),
+                    | selected => parse_format(selected),
+                };
+                output_format.and_then(|output_format| match supports_crosswalk_output(&target, &output_format) {
+                    | false => Err(format!("{target} cannot be converted to {} output", output_format.metadata_format_key())),
+                    | true => crosswalk_content(content, &input_format, &source, &target, &output_format, contact_json, local_identifier).map(
+                        |(content, warnings)| CrosswalkResult {
                             content,
-                            format: output_format_name,
-                            source: source.to_string(),
-                            target: target.to_string(),
+                            format: output_format.metadata_format_key().to_string(),
+                            input_format: input_format.metadata_format_key().to_string(),
+                            source,
+                            target,
                             warnings,
-                        }
-                    })
-                }
-            },
-        )
+                        },
+                    ),
+                })
+            })
+        })
     })
 }
 fn crosswalk_content(
@@ -638,6 +665,15 @@ fn crosswalk_content(
     local_identifier: Option<&str>,
 ) -> Result<(String, Vec<CrosswalkWarning>), String> {
     match (source, target) {
+        | ("datacite", "datacite") => datacite::Record::decode(content, format)
+            .map_err(|diagnostics| format!("Cannot decode DataCite metadata: {diagnostics:?}"))
+            .and_then(|value| serialize_crosswalk(value, Vec::new(), output_format)),
+        | ("raid", "raid") => raid::Metadata::decode(content, format)
+            .map_err(|diagnostics| format!("Cannot decode RAiD metadata: {diagnostics:?}"))
+            .and_then(|value| serialize_crosswalk(value, Vec::new(), output_format)),
+        | ("research-activity-data", "research-activity-data") => ResearchActivity::decode(content, format)
+            .map_err(|diagnostics| format!("Cannot decode Research Activity Data: {diagnostics:?}"))
+            .and_then(|value| serialize_crosswalk(value, Vec::new(), output_format)),
         | ("raid", "research-activity-data") => raid::Metadata::decode(content, format)
             .map_err(|diagnostics| format!("Cannot decode RAiD metadata: {diagnostics:?}"))
             .and_then(|metadata| {
@@ -650,7 +686,7 @@ fn crosswalk_content(
                     metadata
                         .to_research_activity(&options)
                         .map_err(|error| error.to_string())
-                        .and_then(|(value, warnings)| serialize_crosswalk(value, warnings))
+                        .and_then(|(value, warnings)| serialize_crosswalk(value, warnings, output_format))
                 })
             }),
         | ("research-activity-data", "datacite") => ResearchActivity::decode(content, format)
@@ -659,7 +695,7 @@ fn crosswalk_content(
                 activity
                     .crosswalk()
                     .map_err(|error| error.to_string())
-                    .and_then(|(value, warnings): (datacite::Record, _)| serialize_crosswalk(value, warnings))
+                    .and_then(|(value, warnings): (datacite::Record, _)| serialize_crosswalk(value, warnings, output_format))
             }),
         | ("research-activity-data", "raid") => ResearchActivity::decode(content, format)
             .map_err(|diagnostics| format!("Cannot decode Research Activity Data: {diagnostics:?}"))
@@ -667,7 +703,7 @@ fn crosswalk_content(
                 activity
                     .crosswalk()
                     .map_err(|error| error.to_string())
-                    .and_then(|(value, warnings): (raid::Metadata, _)| serialize_crosswalk(value, warnings))
+                    .and_then(|(value, warnings): (raid::Metadata, _)| serialize_crosswalk(value, warnings, output_format))
             }),
         | ("dcmi" | "dublin-core", "research-activity-data") => DublinCoreDocument::decode(content, format)
             .map_err(|diagnostics| format!("Cannot decode Dublin Core metadata: {diagnostics:?}"))
@@ -680,7 +716,7 @@ fn crosswalk_content(
                     document
                         .to_research_activity(&options)
                         .map_err(|error| error.to_string())
-                        .and_then(|(value, warnings)| serialize_crosswalk(value, warnings))
+                        .and_then(|(value, warnings)| serialize_crosswalk(value, warnings, output_format))
                 })
             }),
         | ("dcmi" | "dublin-core", "datacite") => DublinCoreDocument::decode(content, format)
@@ -689,18 +725,18 @@ fn crosswalk_content(
                 document
                     .crosswalk()
                     .map_err(|error| error.to_string())
-                    .and_then(|(value, warnings): (datacite::Record, _)| serialize_crosswalk(value, warnings))
+                    .and_then(|(value, warnings): (datacite::Record, _)| serialize_crosswalk(value, warnings, output_format))
             }),
         | ("dcmi" | "dublin-core", "dcmi" | "dublin-core") => DublinCoreDocument::decode(content, format)
             .map_err(|diagnostics| format!("Cannot decode Dublin Core metadata: {diagnostics:?}"))
-            .and_then(|document| serialize_dublin_core(&document, Vec::new(), output_format)),
+            .and_then(|document| serialize_crosswalk(document, Vec::new(), output_format)),
         | ("datacite", "dcmi" | "dublin-core") => datacite::Record::decode(content, format)
             .map_err(|diagnostics| format!("Cannot decode DataCite metadata: {diagnostics:?}"))
             .and_then(|record| {
                 record
                     .crosswalk()
                     .map_err(|error| error.to_string())
-                    .and_then(|(value, warnings): (DublinCoreDocument, _)| serialize_dublin_core(&value, warnings, output_format))
+                    .and_then(|(value, warnings): (DublinCoreDocument, _)| serialize_crosswalk(value, warnings, output_format))
             }),
         | ("research-activity-data", "dcmi" | "dublin-core") => ResearchActivity::decode(content, format)
             .map_err(|diagnostics| format!("Cannot decode Research Activity Data: {diagnostics:?}"))
@@ -708,9 +744,61 @@ fn crosswalk_content(
                 activity
                     .crosswalk()
                     .map_err(|error| error.to_string())
-                    .and_then(|(value, warnings): (DublinCoreDocument, _)| serialize_dublin_core(&value, warnings, output_format))
+                    .and_then(|(value, warnings): (DublinCoreDocument, _)| serialize_crosswalk(value, warnings, output_format))
             }),
         | _ => Err(format!("Unsupported metadata crosswalk '{source}' to '{target}'")),
+    }
+}
+fn infer_crosswalk_format(content: &str) -> Result<MimeType, String> {
+    let inferred = MimeType::infer_from(content);
+    let structured = decode_value(content, &MimeType::Yaml)
+        .ok()
+        .and_then(|value| Standard::detect_value(&value));
+    match inferred {
+        | MimeType::Json => serde_json::from_str::<Value>(content)
+            .ok()
+            .filter(|value| {
+                value
+                    .get("@context")
+                    .is_some_and(|context| Standard::detect_value(value) == Some(Standard::DublinCore) && (context.is_object() || context.is_array()))
+            })
+            .map_or(Ok(MimeType::Json), |_| Ok(MimeType::LdJson)),
+        | MimeType::Yaml if structured == Some(Standard::CitationFileFormat) => Ok(MimeType::Cff),
+        | MimeType::Text if structured.is_some() => Ok(if structured == Some(Standard::CitationFileFormat) {
+            MimeType::Cff
+        } else {
+            MimeType::Yaml
+        }),
+        | MimeType::Text => [MimeType::RdfXml, MimeType::Turtle]
+            .into_iter()
+            .find(|format| Standard::detect_rdf(content, format).ok().flatten().is_some())
+            .ok_or_else(|| "Could not infer the input format; choose one explicitly".to_string()),
+        | format => Ok(format),
+    }
+}
+fn infer_crosswalk_standard(content: &str, format: &MimeType) -> Result<Standard, String> {
+    let detected = match format {
+        | MimeType::Cff => decode_value(content, &MimeType::Yaml)
+            .ok()
+            .and_then(|value| Standard::detect_value(&value)),
+        | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle => Standard::detect_rdf(content, format).ok().flatten(),
+        | MimeType::Markdown => ResearchActivity::decode(content, format).ok().map(|_| Standard::ResearchActivityData),
+        | _ => decode_value(content, format).ok().and_then(|value| Standard::detect_value(&value)),
+    };
+    detected.ok_or_else(|| "Could not infer the input standard; choose one explicitly".to_string())
+}
+fn supports_crosswalk_output(target: &str, format: &MimeType) -> bool {
+    match target {
+        | "datacite" | "raid" => matches!(format, MimeType::Json | MimeType::Jsonc | MimeType::Yaml | MimeType::Zon),
+        | "dublin-core" => matches!(
+            format,
+            MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml
+        ),
+        | "research-activity-data" => matches!(
+            format,
+            MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Yaml | MimeType::Zon
+        ),
+        | _ => false,
     }
 }
 /// Convert supplied metadata through one of ACORN's typed portable crosswalks.
@@ -1004,19 +1092,14 @@ fn parse_vocabulary_fuzzy(fuzzy: Option<&str>) -> Result<VocabularyFuzzyMode, St
 fn serialize<T: Serialize>(value: &T) -> Result<JsValue, JsValue> {
     serde_wasm_bindgen::to_value(value).map_err(|why| JsValue::from_str(&why.to_string()))
 }
-fn serialize_crosswalk<T: Serialize>(value: T, warnings: Vec<ConversionWarning>) -> Result<(String, Vec<CrosswalkWarning>), String> {
-    serde_json::to_string_pretty(&value)
-        .map_err(|_| "Crosswalk output could not be serialized".to_string())
-        .map(|content| (content, warnings.into_iter().map(CrosswalkWarning::from).collect()))
-}
-fn serialize_dublin_core(
-    value: &DublinCoreDocument,
+fn serialize_crosswalk<T: DocumentCodec>(
+    value: T,
     warnings: Vec<ConversionWarning>,
     format: &MimeType,
 ) -> Result<(String, Vec<CrosswalkWarning>), String> {
     value
         .encode(format)
-        .map_err(|error| format!("Dublin Core output could not be serialized: {error}"))
+        .map_err(|error| format!("Crosswalk output could not be serialized: {error}"))
         .map(|content| (content, warnings.into_iter().map(CrosswalkWarning::from).collect()))
 }
 fn serialize_json_compatible<T: Serialize>(value: &T) -> Result<JsValue, JsValue> {

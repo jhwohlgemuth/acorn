@@ -1,7 +1,5 @@
 //! Application constants shared across runtime capability layers.
 
-use crate::util::SemanticVersion;
-
 #[cfg(feature = "alloc")]
 pub(crate) const ABSOLUTE_DIFFERENCE_VARIANT: &str = "linear-absolute-difference-cutoff";
 /// Canonical application name shared across ACORN crates.
@@ -74,12 +72,6 @@ pub(crate) const SOFT_TFIDF_VARIANT: &str = "two-document-ratio-idf-unique-best-
 pub(crate) const SOUNDEX_VARIANT: &str = "american-soundex-four-character";
 #[cfg(feature = "alloc")]
 pub(crate) const SUFFIX_VARIANT: &str = "unicode-scalar-suffix-equality";
-/// Executable Rhai extension ABI supported by this release.
-pub const SUPPORTED_EXEC_VERSION: SemanticVersion = SemanticVersion {
-    major: 0,
-    minor: 2,
-    patch: 0,
-};
 #[cfg(feature = "alloc")]
 pub(crate) const TFIDF_COSINE_VARIANT: &str = "two-document-ratio-idf-cosine";
 #[cfg(feature = "alloc")]

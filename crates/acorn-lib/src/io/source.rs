@@ -1,6 +1,8 @@
 //! Source readers for local paths, file URIs, and remote HTTP(S) URLs.
 use crate::io::{symlink, ApiResult};
 use acorn_core::{prelude::String, util::MimeType, Location, Repository, Scheme};
+#[cfg(feature = "netrc")]
+use acorn_host::netrc::Netrc;
 use acorn_host::{
     fs::{file_uri_to_path, SafePath},
     http::{HttpClient, HttpPolicy},
@@ -139,6 +141,26 @@ impl Source {
             | Err(why) => Err(why),
         }
     }
+    /// Read a remote HTTPS source using credentials selected from an explicit netrc context.
+    #[cfg(feature = "netrc")]
+    pub async fn read_with_netrc(source: &str, offline: bool, credentials: &Netrc) -> ApiResult<String> {
+        match Self::netrc_read_context(source, offline, credentials) {
+            | Ok((client, location, policy)) => source::read_text(&client, &location, policy)
+                .await
+                .map_err(|why| eyre!("Failed to read source — {why}")),
+            | Err(why) => Err(why),
+        }
+    }
+    /// Read remote HTTPS bytes using credentials selected from an explicit netrc context.
+    #[cfg(feature = "netrc")]
+    pub async fn read_bytes_with_netrc(source: &str, offline: bool, credentials: &Netrc) -> ApiResult<Vec<u8>> {
+        match Self::netrc_read_context(source, offline, credentials) {
+            | Ok((client, location, policy)) => source::read_bytes(&client, &location, policy)
+                .await
+                .map_err(|why| eyre!("Failed to read source — {why}")),
+            | Err(why) => Err(why),
+        }
+    }
     /// Parses a user-provided source string into a source location.
     /// ### Note
     /// Delegates URI scheme detection to [`Location`].
@@ -149,6 +171,17 @@ impl Source {
         HttpClient::new(HttpPolicy::new())
             .map(|client| (client, Location::from(source), SourcePolicy::new().with_offline(offline)))
             .map_err(|why| eyre!("Failed to initialize source reader — {why}"))
+    }
+    #[cfg(feature = "netrc")]
+    fn netrc_read_context(source: &str, offline: bool, credentials: &Netrc) -> ApiResult<(HttpClient, Location, SourcePolicy)> {
+        let location = Location::from(source);
+        match (offline, location.scheme()) {
+            | (true, _) => Err(eyre!("Authenticated source reads are unavailable offline")),
+            | (false, Scheme::HTTPS) => HttpClient::with_netrc(HttpPolicy::new(), credentials, source)
+                .map(|client| (client, location, SourcePolicy::new()))
+                .map_err(|why| eyre!("Failed to initialize authenticated source reader — {why}")),
+            | (false, _) => Err(eyre!("Authenticated source reads require HTTPS")),
+        }
     }
     fn from_location(location: Location, simple_as_remote: bool) -> Self {
         match location {

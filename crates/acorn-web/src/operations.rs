@@ -6,7 +6,7 @@ use acorn_core::util::MimeType;
 use acorn_schema::standard::Standard;
 #[cfg(target_arch = "wasm32")]
 use acorn_wasm::{
-    assess_fair_metadata_with_skip, check_readability_with_threshold, compare_big_o, compare_big_o_list, crosswalk_metadata, diff_content,
+    assess_fair_metadata_with_skip, check_readability_with_threshold, compare_big_o, compare_big_o_list, crosswalk_metadata_as, diff_content,
     discover_persistent_identifiers, format_metadata, inspect_persistent_identifier, validate_metadata_standard_with_options,
     validate_research_activity_with_readability,
 };
@@ -114,6 +114,9 @@ pub struct Request {
     pub format: String,
     /// Crosswalk destination.
     pub target: String,
+    /// Crosswalk output syntax, including automatic and same-as-input selection.
+    #[serde(default = "default_output_format")]
+    pub output_format: String,
     /// Readability metric.
     pub metric: String,
     /// Optional threshold for standalone readability analysis.
@@ -170,6 +173,7 @@ impl Default for Request {
             standard: "research-activity-data".into(),
             format: "json".into(),
             target: "datacite".into(),
+            output_format: default_output_format(),
             metric: "fres".into(),
             threshold: String::new(),
             activity_metric: default_activity_metric(),
@@ -341,6 +345,9 @@ pub fn decode(reply: &str) -> Result<Value, String> {
 fn default_activity_metric() -> String {
     "fkgl".into()
 }
+fn default_output_format() -> String {
+    "json".into()
+}
 #[cfg(any(target_arch = "wasm32", test))]
 fn discover_big_o_pairs(text: &str) -> Result<Vec<(&str, &str)>, BigODiscoveryError> {
     let bytes = text.as_bytes();
@@ -448,11 +455,12 @@ pub fn run(tool: Tool, request: &Request) -> Result<Value, String> {
                 request.activity_max.trim().parse::<f64>().ok(),
             )
             .map(Into::into),
-            | Tool::Crosswalk => crosswalk_metadata(
+            | Tool::Crosswalk => crosswalk_metadata_as(
                 &request.input,
                 &request.format,
                 &request.standard,
                 &request.target,
+                &request.output_format,
                 optional(&request.contact),
                 optional(&request.local_identifier),
             )

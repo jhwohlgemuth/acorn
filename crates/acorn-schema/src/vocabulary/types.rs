@@ -1,7 +1,7 @@
 //! Vocabulary resolution data types.
-use super::matching::stable_unique;
 use acorn_core::prelude::alloc::{String, ToString, Vec};
 use acorn_core::Noul;
+use alloc::collections::BTreeSet;
 use bon::bon;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -331,4 +331,15 @@ impl VocabularyResolution {
             source_locator: None,
         }
     }
+}
+fn stable_unique(values: impl IntoIterator<Item = String>) -> Vec<String> {
+    values
+        .into_iter()
+        .fold((Vec::new(), BTreeSet::new()), |(mut ordered, mut seen), value| {
+            if seen.insert(value.clone()) {
+                ordered.push(value);
+            }
+            (ordered, seen)
+        })
+        .0
 }

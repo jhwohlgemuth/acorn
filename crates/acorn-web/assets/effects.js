@@ -436,11 +436,12 @@ if (document.addEventListener) {
         const toggle = [...document.querySelectorAll(selector)].find(button => button.getClientRects().length && getComputedStyle(button).visibility !== "hidden");
         if (toggle) { event.preventDefault(); event.stopPropagation(); toggle.click(); }
     }, true);
+    const dismissibleDetails = ".workflow-menu[open], .import-seeds-help[open]";
     document.addEventListener("click", (event) => {
-        document.querySelectorAll(".workflow-menu[open]").forEach((menu) => { if (!menu.contains(event.target)) menu.removeAttribute("open"); });
+        document.querySelectorAll(dismissibleDetails).forEach((popup) => { if (!popup.contains(event.target)) popup.removeAttribute("open"); });
     });
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") document.querySelectorAll(".workflow-menu[open]").forEach((menu) => { menu.removeAttribute("open"); menu.querySelector("summary").focus(); });
+        if (event.key === "Escape") document.querySelectorAll(dismissibleDetails).forEach((popup) => { popup.removeAttribute("open"); popup.querySelector("summary").focus(); });
     });
     document.addEventListener("dragover", (event) => { if (event.target.closest?.("[data-workspace-drop]")) event.preventDefault(); });
     document.addEventListener("drop", (event) => {

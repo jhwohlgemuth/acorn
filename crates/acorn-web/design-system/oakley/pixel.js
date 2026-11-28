@@ -29,6 +29,8 @@ globalThis.OakleyPixel = (() => {
     huh: { features: () => rect(6, 13, 2, 2) + rect(12, 13, 2, 3), overlay: () => `<path class="okp-huh" d="${path([[18, 10], [19, 10], [20, 11], [19, 12], [19, 13], [19, 15]])}" fill="currentColor"/>` },
     wiggle: { features: () => happy(), body: 'okp-wig' },
     wink: { features: () => eyes('', 'okp-wink') + caret(11, 'okp-caret') },
+    bored: { features: () => rect(5, 14, 3, 1) + rect(12, 14, 3, 1), overlay: () => `<path class="okp-bored-dots" d="${path([[16, 19], [18, 19], [20, 19]])}" fill="currentColor"/>`, body: 'okp-bored' },
+    sleeping: { features: () => `<path d="${path([[5, 14], [6, 15], [7, 15], [8, 14], [11, 14], [12, 15], [13, 15], [14, 14]])}" fill="#000"/>`, overlay: () => `<g class="okp-sleep" fill="currentColor"><path d="${path([[10, -3], [11, -3], [12, -3], [13, -3], [12, -2], [11, -1], [10, 0], [11, 0], [12, 0], [13, 0]])}"/><path d="${path([[15, -2], [16, -2], [17, -2], [16, -1], [15, 0], [16, 0], [17, 0]])}"/><path d="${path([[19, -1], [20, -1], [20, 0], [19, 1], [20, 1]])}"/></g>` },
   };
   // Every animation steps whole pixels or whole frames; nothing moves smoothly.
   const CSS = `.okp-wink,.okp-bar{transform-box:fill-box;transform-origin:center}
@@ -43,6 +45,8 @@ globalThis.OakleyPixel = (() => {
 .okp-dbl{animation:okp-dbl 2.4s step-end var(--okp-n,1)}
 .okp-hop{animation:okp-hop 1.8s step-end var(--okp-n,1)}
 .okp-huh{opacity:0;animation:okp-huh 1.8s step-end var(--okp-n,1)}
+.okp-bored{animation:okp-bored 2.4s step-end var(--okp-n,1)}
+.okp-sleep{opacity:0;animation:okp-sleep 2.6s step-end var(--okp-n,1)}
 .okp-wig{animation:okp-wig 2s step-end var(--okp-n,1)}
 .okp-wink{animation:okp-wink 1.6s step-end var(--okp-n,1)}
 .okp-caret{opacity:0;animation:okp-caret 1.6s step-end var(--okp-n,1)}
@@ -55,10 +59,12 @@ globalThis.OakleyPixel = (() => {
 @keyframes okp-dbl{0%,75%,85%{y:13px;height:3px}70%,80%{y:14px;height:1px}}
 @keyframes okp-hop{0%{transform:translateY(0)}15%{transform:translateY(-2px)}30%{transform:translateY(-1px)}40%{transform:translateY(0)}}
 @keyframes okp-huh{0%,15%,80%,100%{opacity:0}20%,75%{opacity:1}}
+@keyframes okp-bored{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(1px)}}
+@keyframes okp-sleep{0%,15%,90%,100%{opacity:0;transform:translateY(1px)}25%,70%{opacity:1;transform:translateY(-1px)}}
 @keyframes okp-wig{0%{transform:translateX(0)}10%{transform:translateX(-1px)}20%{transform:translateX(1px)}30%{transform:translateX(-1px)}40%{transform:translateX(1px)}50%{transform:translateX(0)}}
 @keyframes okp-wink{0%{opacity:1}25%{opacity:0}65%{opacity:1}}
 @keyframes okp-caret{0%{opacity:0}25%{opacity:1}65%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.oakley-pixel *{animation:none!important}.okp-huh{opacity:1}}`;
+@media (prefers-reduced-motion:reduce){.oakley-pixel *{animation:none!important}.okp-huh,.okp-sleep{opacity:1}}`;
   const svg = (pose, { id = `oakley-pixel-${pose}-mask`, size = 64, label = pose, ledStyle = '', extra = '' } = {}) => {
     const p = POSES[pose];
     return `<svg class="oakley oakley-pixel" width="${size}" height="${size}" viewBox="-3 -4 26 26" shape-rendering="crispEdges" overflow="visible" role="img" aria-label="Oakley, ${label}"${extra}><defs><mask id="${id}"><rect x="-3" y="-4" width="26" height="26" fill="#fff"/>${p.features()}</mask></defs><g class="okp-body ${p.body || ''}"><path mask="url(#${id})" fill="currentColor" d="${path(BODY)}"/><rect class="ok-led ${p.led || ''}"${ledStyle} x="6" y="0" width="2" height="2"/>${p.overlay ? p.overlay() : ''}</g></svg>`;

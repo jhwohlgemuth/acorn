@@ -1,7 +1,6 @@
 //! Portable FAIR metadata evidence and assessment.
-use super::{Check, CheckCategory, CheckSeverity, Finding};
 use crate::constants::fair;
-use acorn_core::prelude::{format, Box, String, ToString, Vec};
+use acorn_core::prelude::{format, String, ToString, Vec};
 use acorn_core::{Location, Noul, Scheme};
 use acorn_schema::pid::{Identifier, PID};
 use core::fmt;
@@ -295,20 +294,6 @@ pub struct FairProfile {
     pub reusable: FairCounts,
     /// Counts across all four principles.
     pub total: FairCounts,
-}
-impl From<FairDetails> for Check {
-    fn from(value: FairDetails) -> Self {
-        Finding::from(value).into()
-    }
-}
-impl From<FairDetails> for CheckSeverity {
-    fn from(value: FairDetails) -> Self {
-        match value.state {
-            | FairState::Indeterminate => Self::Suggestion,
-            | FairState::NotApplicable | FairState::Supported => Self::Info,
-            | FairState::Unsupported => Self::Warning,
-        }
-    }
 }
 impl FairCounts {
     /// Combine two state-count values.
@@ -641,28 +626,6 @@ impl fmt::Display for FairState {
             | Self::Supported => "supported",
             | Self::Unsupported => "unsupported",
         })
-    }
-}
-impl From<FairDetails> for Finding {
-    fn from(value: FairDetails) -> Self {
-        let context = value.evidence.clone();
-        let locator = value.locator.clone().or_else(|| Some(value.indicator.id.to_string()));
-        let message = value.remediation.clone();
-        let rule_id = value.indicator.id.to_string();
-        let uri = Some(value.resource.clone());
-        let severity = CheckSeverity::from(value.clone());
-        let success = value.state.is_supported() || value.state.is_not_applicable();
-        Self {
-            category: CheckCategory::Fair,
-            context,
-            fair: Some(Box::new(value)),
-            locator,
-            message,
-            rule_id,
-            severity,
-            success,
-            uri,
-        }
     }
 }
 impl<'a> From<&'a FairIndicator> for &'a str {

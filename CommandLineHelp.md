@@ -870,6 +870,8 @@ Download research activity data from buckets or model weights for local inferenc
   - `zip`:
     ZIP archive
 
+* `--netrc` — Use the netrc file in your home directory for HTTPS BagIt archive downloads
+* `--netrc-file <PATH>` — Use exactly this netrc file for HTTPS BagIt archive downloads
 * `--strict` — Reject deprecated research activity fields during database ingestion
 * `--canonicalize` — Rewrite deprecated research activity fields before database ingestion
 * `-v`, `--verbose` — Increase logging verbosity

@@ -2,6 +2,8 @@ use super::*;
 use crate::test::server::TestServer;
 use crate::util::constants::env::{HTTP_MAX_RETRIES, HTTP_STALL_TIMEOUT};
 use acorn_core::prelude::Arc;
+#[cfg(feature = "netrc")]
+use acorn_host::netrc::Netrc;
 use alloc::sync::Arc as StdArc;
 use axum::body::{Body, Bytes};
 use axum::http::StatusCode;
@@ -274,4 +276,74 @@ async fn test_streaming_download_retries_anonymously_when_configured_credentials
     assert_eq!(requests.load(Ordering::SeqCst), 2);
     let _ = std::fs::remove_file(output);
     server.stop().await.unwrap();
+}
+
+#[cfg(feature = "netrc")]
+#[tokio::test]
+async fn test_netrc_stream_uses_explicit_provider_header_without_basic_auth() {
+    let router = Router::new()
+        .route(
+            "/provider",
+            get(|headers: HeaderMap| async move {
+                match headers.get(AUTHORIZATION).and_then(|value| value.to_str().ok()) {
+                    | Some("Bearer provider") => (StatusCode::OK, "provider data"),
+                    | _ => (StatusCode::UNAUTHORIZED, "missing provider token"),
+                }
+            }),
+        )
+        .route(
+            "/ranges",
+            get(|headers: HeaderMap| async move {
+                match headers.get(AUTHORIZATION).and_then(|value| value.to_str().ok()) {
+                    | Some("Bearer provider") => (StatusCode::OK, [(ACCEPT_RANGES, "bytes")], "ranges"),
+                    | _ => (StatusCode::UNAUTHORIZED, [(ACCEPT_RANGES, "none")], "missing provider token"),
+                }
+            }),
+        );
+    let server = TestServer::start(router).await.expect("provider server");
+    let records = Netrc::parse("machine localhost login alice password secret").expect("fixture");
+    let directory = tempfile::tempdir().expect("download directory");
+    let output = directory.path().join("provider");
+    download_with_progress_netrc(
+        &format!("{}/provider", server.base_url),
+        &output,
+        |_, _| {},
+        NetrcDownloadOptions {
+            headers: Some(bearer_auth("provider")),
+            ..NetrcDownloadOptions::new(&records)
+        },
+    )
+    .await
+    .expect("provider transfer");
+    assert_eq!(std::fs::read(&output).expect("download bytes"), b"provider data");
+    let supports_ranges = supports_byte_ranges_netrc(&format!("{}/ranges", server.base_url), Some(bearer_auth("provider")), &records)
+        .await
+        .expect("provider range probe");
+    assert!(supports_ranges);
+    server.stop().await.expect("stop provider server");
+}
+
+#[cfg(feature = "netrc")]
+#[tokio::test]
+async fn test_netrc_entry_points_reject_offline_and_insecure_sources() {
+    let records = Netrc::parse("machine localhost login alice password secret").expect("fixture");
+    let source = "https://localhost:9/source";
+    let offline = crate::io::source::Source::read_bytes_with_netrc(source, true, &records)
+        .await
+        .expect_err("offline source must fail");
+    assert!(offline.to_string().contains("offline"));
+    let insecure = crate::io::source::Source::read_with_netrc("http://localhost:9/source", false, &records)
+        .await
+        .expect_err("HTTP source must fail");
+    assert!(insecure.to_string().contains("HTTPS"));
+    let directory = tempfile::tempdir().expect("download directory");
+    let download = download_with_progress_netrc(
+        "http://localhost:9/source",
+        &directory.path().join("source"),
+        |_, _| {},
+        NetrcDownloadOptions::new(&records),
+    )
+    .await
+    .expect_err("HTTP netrc transfer must fail");
+    assert!(download.to_string().contains("invalid URL"));
 }

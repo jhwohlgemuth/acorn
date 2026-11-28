@@ -126,6 +126,7 @@ proptest = "1.9.0"
 similar-asserts = "2.0.0"
 temp-env = "0.3.6"
 tempfile = "3"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
 tracing-subscriber = { workspace = true, features = ["fmt"] }
 
 [[bench]]
@@ -163,6 +164,7 @@ required-features = ["analysis"]
 [features]
 acp = ["std", "dep:acorn-cmd", "dep:agent-client-protocol", "dep:thiserror", "dep:tokio", "tokio/rt", "tokio/time"]
 auth = ["analysis", "acorn-host/auth"]
+netrc = ["acorn-host/netrc"]
 core = ["acorn-core/core", "acorn-schema/core"]
 alloc = ["core", "acorn-core/alloc", "acorn-schema/alloc", "serde/alloc", "jiff/alloc"]
 wasm = ["alloc", "acorn-schema/alloc"]

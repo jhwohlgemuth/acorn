@@ -159,6 +159,7 @@ fn test_mime_type_identifies_archive_formats() {
 fn test_mime_type_infers_rhai_from_abi_header() {
     let source = b"// @acorn-exec-v0.2.0\nthis is not valid Rhai";
     assert_eq!(MimeType::infer(source), Some(MimeType::Rhai));
+    assert_eq!(MimeType::infer(b"// @acorn-exec-v0.3.0\nthis is not valid Rhai"), Some(MimeType::Rhai));
 }
 #[test]
 fn test_mime_type_metadata_format_key_matches_web_parser() {

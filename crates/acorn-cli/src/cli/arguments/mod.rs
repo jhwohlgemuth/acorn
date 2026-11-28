@@ -802,6 +802,12 @@ pub(crate) struct Download {
     /// Force archive handling and bypass content inference
     #[arg(long, value_enum, value_name = "FORMAT", help_heading = "OPTIONS")]
     pub(crate) archive_format: Option<ArchiveType>,
+    /// Use the netrc file in your home directory for HTTPS BagIt archive downloads
+    #[arg(long, conflicts_with = "netrc_file", help_heading = "FLAGS")]
+    pub(crate) netrc: bool,
+    /// Use exactly this netrc file for HTTPS BagIt archive downloads
+    #[arg(long, value_name = "PATH", value_hint = ValueHint::FilePath, conflicts_with = "netrc", help_heading = "OPTIONS")]
+    pub(crate) netrc_file: Option<PathBuf>,
     /// Reject deprecated research activity fields during database ingestion
     #[arg(long, help_heading = "FLAGS")]
     pub(crate) strict: bool,
@@ -1860,9 +1866,15 @@ impl Download {
             ("--strict", self.strict),
             ("--canonicalize", self.canonicalize),
             ("--archive-format", self.archive_format.is_some()),
+            ("--netrc", self.netrc),
+            ("--netrc-file", self.netrc_file.is_some()),
         ];
         match &self.command {
             | Some(DownloadCommands::Model(_) | DownloadCommands::Needle) => flags.into_iter().find(|(_, selected)| *selected).map(|(flag, _)| flag),
+            | Some(_) => [("--netrc", self.netrc), ("--netrc-file", self.netrc_file.is_some())]
+                .into_iter()
+                .find(|(_, selected)| *selected)
+                .map(|(flag, _)| flag),
             | _ => None,
         }
     }

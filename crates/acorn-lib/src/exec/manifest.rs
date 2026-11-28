@@ -1,14 +1,14 @@
 //! Deployment policy for capability-brokered Rhai hooks
 use crate::{
     io::{config::application::Hook, jsonc_parse_value, read_file, read_file_snapshot, ApiResult, FromPath},
-    util::constants::app::{APPLICATION, ORGANIZATION, QUALIFIER},
+    util::constants::app::{APPLICATION, ORGANIZATION, QUALIFIER, SUPPORTED_EXEC_VERSION},
 };
 use acorn_core::{
     prelude::{String, Vec},
     util::{
         constants::app::{
             MAX_EXEC_CAPABILITY_CALLS, MAX_EXEC_NETWORK_REQUESTS, MAX_EXEC_OPERATIONS, MAX_EXEC_STRING_SIZE, MAX_EXEC_TOTAL_BYTES,
-            MAX_EXEC_WALL_TIME_MILLISECONDS, SUPPORTED_EXEC_VERSION,
+            MAX_EXEC_WALL_TIME_MILLISECONDS,
         },
         MimeType,
     },

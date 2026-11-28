@@ -1,12 +1,12 @@
 ---
 type: Plan
 title: Opt-in netrc authentication for native downloads
-description: Add explicit netrc credential loading and origin-scoped HTTP Basic authentication to native source reads and remote BagIt downloads.
+description: Validate the completed native netrc download path on Windows and close its release checks.
 difficulty: medium
 impact: medium
 package: [acorn-host, acorn-lib, acorn-cli]
-tags: [authentication, downloads, netrc, os:linux, os:macos, os:windows]
-status: in-progress
+tags: [authentication, downloads, netrc, os:windows]
+status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
@@ -19,7 +19,7 @@ The first release covers remote archive acquisition, including content inference
 
 # Current evidence
 
-On November 28, NTR-01–03 landed in the working tree: `acorn-host` has an optional parser, explicit loader, and selected-origin HTTPS Basic client; `acorn-lib` forwards the feature without enabling HTTP or OAuth. Nine parser/loader tests and eleven controlled HTTPS tests passed, including source reads, downloads, redirects, probe fallback, origin/port scope, downgrade refusal, explicit-URL precedence, and anonymous requests. `cargo test -p acorn-host --all-features` passed 63 tests and all-target package Clippy passed with warnings denied. Windows fallback and native platform claims remain for NTR-07.
+On November 28, NTR-01–06 landed in the working tree: `acorn-host` has an optional parser, explicit loader, selected-origin HTTPS Basic client, and caller-header streaming request path; `acorn-lib` has explicit source, stream, range-probe, and verified remote BagIt archive variants while its portable `netrc` feature still does not enable HTTP or OAuth. `acorn download` now selects a home or explicit netrc file only for HTTPS BagIt archives, with preflight before loading. Synthetic TLS archive tests cover inferred and forced ZIP formats, manifest failure without publication, query redaction in provenance, offline/mixed-source preflight, and CLI success. Four CLI netrc tests and all 129 download-command tests passed on macOS ARM64; `make help-cli` generated the new flags. Ten host parser/loader and four CLI netrc tests passed on isolated Linux x86_64 (Oklahoma) and ARM64 (Dante container) source copies. `make test` passed 3,437 tests (19 skipped), `make check-wasm` passed, and non-mutating workspace all-features Clippy and format checks passed. `make lint` itself runs workspace-wide auto-fixes and was deferred while concurrent `acorn-web` edits remain. Windows native acceptance remains for NTR-07.
 
 Reviewed November 11, 2026 against `43284095` and the working tree. Unrelated Makefile, browser documentation and intake evidence changes are outside this plan. The November 7 portfolio-wide review remains current; this is a targeted addition. Code inspection establishes structure, not a fresh passing test run.
 
@@ -47,7 +47,7 @@ Reviewed November 11, 2026 against `43284095` and the working tree. Unrelated Ma
 
 # Dependencies and ownership
 
-The accepted host parser, loader, and HTTP client precede NTR-04 → NTR-05 → NTR-06 → NTR-07. Each remaining phase yields an independently usable library capability, integration or verified handoff. Native Windows acceptance is a prerequisite for that platform's release claim, not for parser work.
+The accepted host, library HTTP, archive, and CLI credential paths precede NTR-07. Native Windows acceptance is a prerequisite for that platform's release claim, not for parser work.
 
 The [shared API contract](../refactors/api/shared-client-contract.md), [SharePoint OAuth](sharepoint-jsonl-download/index.md), [CLI composition](../refactors/core/cli-composition-boundary.md), [model acquisition](model-acquisition-hardening.md) and [Cosmos buckets](azure-cosmos-buckets.md) retain their existing outcomes. No entire adjacent plan blocks netrc. Serialize overlapping HTTP, module-root, manifest, bucket and CLI files with their owners. NTR-04 owns the remaining HTTP transport integration; NTR-05 owns transfer/archive; NTR-06 owns CLI contract. Final broad checks and central wiki edits have one integration owner.
 
@@ -62,46 +62,14 @@ The [shared API contract](../refactors/api/shared-client-contract.md), [SharePoi
 
 # Execution phases
 
-## NTR-04 — Carry explicit credentials through library HTTP paths
+## NTR-07 — Windows validation and release closeout
 
-- Status: in-progress
+- Status: blocked
+- Validation: waiting on Windows
 - Budget: 5 active hours maximum
-- Prerequisites: accepted host HTTP credential/origin policy.
-- Exact write set: `crates/acorn-host/src/http.rs`, `crates/acorn-host/src/http/netrc.rs`, `crates/acorn-lib/src/io/http/mod.rs`, `crates/acorn-lib/src/io/http/tests/mod.rs`, `crates/acorn-lib/src/io/source.rs`.
-- Primary integration lock: HTTP transport
-- Outcome: Add explicit operation-context variants for source reads and streaming downloads that reuse host credential policy, preserve existing APIs, and handle retries/range probes without replacing provider tokens or reattaching credentials to anonymous fallback.
-- Focused validation: `cargo nextest run -p acorn-lib io::http`; focused source tests and feature compilation; assert header precedence and request isolation across concurrent contexts.
-- Handoff: Archive acquisition can receive credentials without global state or changed model/provider defaults; NTR-05 consumes this API.
-
-## NTR-05 — Enable authenticated remote archive acquisition
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: NTR-04; transfer/archive owner available.
-- Exact write set: `crates/acorn-lib/src/io/config/bucket/mod.rs`, `crates/acorn-lib/src/io/config/bucket/netrc_tests.rs`.
-- Primary integration lock: Transfer/archive
-- Outcome: Add opt-in archive/source batch methods passing an operation-owned context through remote archive classification and verified BagIt acquisition; existing methods remain anonymous and serialized bucket options contain no secrets.
-- Focused validation: `cargo nextest run -p acorn-lib netrc`; synthetic authenticated archive fixtures verify inference, forced format, integrity failure, unchanged destination on failure, offline refusal and mixed unsupported-source rejection before effects.
-- Handoff: A usable library download path with explicit eligibility rules for NTR-06; no repository enumeration changes.
-
-## NTR-06 — Expose opt-in download flags
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: NTR-05; CLI and generated-help owners available.
-- Exact write set: `crates/acorn-cli/src/cli/arguments/mod.rs`, `crates/acorn-cli/src/cli/tests/mod.rs`, `crates/acorn-cli/src/commands/download/mod.rs`, `crates/acorn-cli/src/commands/download/tests/mod.rs`, `CommandLineHelp.md`.
-- Primary integration lock: CLI contract
-- Outcome: Wire conflicting `--netrc`/`--netrc-file PATH` flags into remote BagIt downloads, with early offline/unsupported-source rejection, operation-local loading and safe verbose errors.
-- Focused validation: `cargo nextest run -p acorn-cli commands::download`; parser tests for flag conflicts and unsupported subcommands; synthetic CLI success/failure and `-vvvv` redaction checks; `make help`.
-- Handoff: User-facing behavior is complete and help matches syntax; NTR-07 validates release claims and documents actual coverage.
-
-## NTR-07 — Validate platforms and publish the supported contract
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: NTR-06; authorized native Linux, macOS and Windows test environments for platform claims, and a stable tree for serialized broad gates. Host availability is external waiting.
-- Exact write set: `README.md`, `docs/src/packages/acorn-host.md`, `docs/src/cli-reference/configuration.md`, `.wiki/features/netrc-support.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`.
+- Prerequisites: accepted CLI download contract; Linux and macOS native fixtures passed. A reachable Windows host or working runner is needed to exercise Windows fallback and CLI behavior; concurrent `acorn-web` edits must stabilize before the auto-fixing `make lint` target. External waiting does not consume phase time.
+- Exact write set: `README.md`, `docs/src/packages/acorn-host.md`, `docs/src/cli-reference/configuration.md`, `.wiki/features/netrc-support.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`, `.wiki/refactors/command-macro-convergence.md`, `progress.md`.
 - Primary integration lock: Documentation generation
-- Outcome: Document opt-in examples using fake credentials, file handling, precedence, supported syntax, redirect limits and provider/Earthdata exclusions; record native acceptance and retire the completed plan.
-- Focused validation: Run loader/CLI fixtures on each named native OS; serialized `make lint`, `make test`, `make check-wasm`; run the wiki validator and check help/documentation consistency. Unexpected product defects become bounded repair phases with exact files; do not expand this documentation phase.
+- Outcome: Documentation now covers fake credentials, file handling, precedence, supported syntax, redirect limits and provider/Earthdata exclusions. Record Windows native acceptance, run the final serialized lint target, and retire the completed plan.
+- Focused validation: macOS ARM64 and Linux x86_64/ARM64 loader/CLI fixtures, `make test`, `make check-wasm`, non-mutating workspace Clippy/format checks, wiki validator, and help/documentation consistency passed on November 28. Run Windows loader/CLI fixtures and serialized `make lint` when prerequisites hold. Unexpected product defects become bounded repair phases with exact files; do not expand this documentation phase.
 - Handoff: Preserve passing evidence and limitations in durable documentation; remove this plan and all index/network/lane entries once acceptance passes.

@@ -161,10 +161,24 @@ input[type=file]::file-selector-button{background:var(--hover);color:var(--text)
 .tool-settings .options .field,.tool-settings .skip-checks{margin-bottom:0;font-size:11px}
 .tool-settings .options>.choice-field{flex:1 1 100%;min-width:0}
 .tool-settings .options>.big-o-input-mode{flex:1 1 100%;min-width:0}
-.import-seeds{display:grid;gap:12px;flex:1 1 100%;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
-.import-seeds-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.conversion-options{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;flex:1 1 100%;min-width:0}
+.conversion-side{display:grid;gap:10px;align-content:start;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
+.conversion-side h3{margin:0;color:var(--heading);font-size:12px;font-weight:650}
+.conversion-side .choice-field{min-width:0}
+.import-seeds{position:relative;display:grid;gap:12px;flex:1 1 100%;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
+.import-seeds-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
 .import-seeds-heading h3{margin:0;color:var(--heading);font-size:12px;font-weight:650}
-.import-seeds-heading span{color:var(--muted);font-size:11px}
+.import-seeds-note{margin-left:auto;color:var(--muted);font-size:11px}
+.import-seeds-help summary{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;color:var(--link);cursor:pointer;list-style:none}
+.import-seeds-heading details.import-seeds-help[open]>summary{margin-bottom:0}
+.import-seeds-help summary::-webkit-details-marker{display:none}
+.import-seeds-help summary:hover,.import-seeds-help[open] summary{background:var(--hover)}
+.import-seeds-help summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.import-seeds-help summary .nav-icon{width:16px;height:16px}
+.import-seeds-help-panel{position:absolute;z-index:5;top:44px;left:12px;right:12px;box-sizing:border-box;max-width:420px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card);box-shadow:0 12px 30px #0005;color:var(--text);font-size:12px;line-height:1.5}
+.import-seeds-help-panel p{margin:0 0 8px}
+.import-seeds-help-panel ul{margin:0;padding-left:18px}
+.import-seeds-help-panel li+li{margin-top:6px}
 .import-seeds>.field{margin:0;min-width:0;font-size:11px}
 .field{display:grid;gap:7px;flex:1;min-width:120px;margin-bottom:14px;font-size:13px;color:var(--muted)}
 .search-control{flex:1 1 260px;min-width:0}
@@ -824,6 +838,8 @@ details.loaded-tree>summary:focus-visible{outline:2px solid var(--focus);outline
 .section-heading{display:flex;align-items:center;gap:10px;margin-bottom:20px}
 .input-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
 .input-heading .section-heading{margin:0}
+.conversion-overview{display:inline-flex;align-items:center;gap:6px;min-width:0;margin-right:auto;color:var(--muted);font-size:11px;font-weight:650;white-space:nowrap}
+.conversion-overview .nav-icon{width:15px;height:15px;color:var(--link)}
 .input-heading .sample-action{box-sizing:border-box;height:36px;white-space:nowrap}
 .input-heading .sample-action.example-hidden{visibility:hidden}
 .load-caption{font-size:12px;margin:12px 0 20px}

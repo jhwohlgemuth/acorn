@@ -55,6 +55,8 @@ use core::{
     sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::{
     fs::{create_dir_all, read, read_to_string, write},
     io::{Read, Write},
@@ -64,11 +66,86 @@ use std::{
     thread,
 };
 use temp_env::{with_var, with_vars};
+use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use tokio_rustls::rustls::{self, ServerConfig, ServerConnection, StreamOwned};
 use tracing_subscriber::fmt::MakeWriter;
 
 static HF_ENDPOINT_TEST_LOCK: Mutex<()> = Mutex::new(());
 const OFFLINE: bool = false;
 const TEST_THREADS: usize = 2;
+const NETRC_CA: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../acorn-host/src/tests/fixtures/netrc/ca.der"));
+const NETRC_CERT: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../acorn-host/src/tests/fixtures/netrc/cert.der"));
+const NETRC_KEY: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../acorn-host/src/tests/fixtures/netrc/key.der"));
+
+fn netrc_policy() -> acorn_host::http::HttpPolicy {
+    let certificate = reqwest::Certificate::from_der(NETRC_CA).expect("fixture root");
+    acorn_host::http::HttpPolicy::new()
+        .without_timeout()
+        .with_root_certificate(certificate)
+        .with_root_certificates_only()
+}
+
+fn netrc_file(path: &Path, content: &str) {
+    write(path, content).expect("write synthetic credentials");
+    #[cfg(unix)]
+    {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).expect("protect synthetic credentials");
+    }
+}
+
+fn netrc_tls_server(body: Vec<u8>) -> (String, thread::JoinHandle<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("TLS listener");
+    let port = listener.local_addr().expect("TLS address").port();
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .expect("TLS protocols")
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![CertificateDer::from(NETRC_CERT.to_vec())],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(NETRC_KEY.to_vec())),
+        )
+        .expect("TLS certificate");
+    let handle = thread::spawn(move || {
+        let (socket, _) = listener.accept().expect("TLS connection");
+        let connection = ServerConnection::new(Arc::new(config)).expect("TLS server connection");
+        let mut stream = StreamOwned::new(connection, socket);
+        let mut request = Vec::new();
+        loop {
+            let mut chunk = [0_u8; 1024];
+            let read = stream.read(&mut chunk).expect("read request");
+            request.extend_from_slice(chunk.get(..read).unwrap_or_default());
+            if read == 0 || request.windows(4).any(|window| window == b"\r\n\r\n") {
+                break;
+            }
+        }
+        let header = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+        stream.write_all(header.as_bytes()).expect("write response header");
+        stream.write_all(&body).expect("write response body");
+        stream.flush().expect("flush response");
+        String::from_utf8_lossy(&request).into_owned()
+    });
+    (format!("https://localhost:{port}"), handle)
+}
+
+fn netrc_download(source: String, output: PathBuf, credentials: PathBuf, format: Option<ArchiveType>) -> Download {
+    Download {
+        command: None,
+        url: vec![source],
+        config: None,
+        filter: Vec::new(),
+        ignore: Vec::new(),
+        output: Some(output),
+        flatten: false,
+        clobber: false,
+        archive_format: format,
+        netrc: false,
+        netrc_file: Some(credentials),
+        strict: false,
+        canonicalize: false,
+        verbose: Verbosity::new(4, 0),
+    }
+}
 
 #[derive(Clone)]
 struct SharedWriter(Arc<Mutex<Vec<u8>>>);
@@ -130,6 +207,8 @@ async fn download_bucket(
         strict,
         canonicalize,
         archive_format,
+        netrc: false,
+        netrc_file: None,
         verbose: *verbose,
     };
     super::run(&arguments, database_path, threads, offline, no_local_database).await
@@ -2163,6 +2242,66 @@ async fn test_download_remote_bagit_archive_uses_url_inference() -> Result<()> {
     }
     assert!(read_to_string(output_dir.join("index.json"))?.contains("https://example.org/archive-remote"));
     Ok(())
+}
+
+#[tokio::test]
+async fn test_download_netrc_cli_path_authenticates_inferred_and_forced_archives() {
+    let directory = tempfile::tempdir().expect("test directory");
+    let credentials = directory.path().join("credentials");
+    netrc_file(&credentials, "machine localhost login alice password secret");
+    let archive = write_bagit_archive(directory.path(), MimeType::Zip, "https://example.org/netrc-archive").expect("BagIt archive");
+    for (suffix, format) in [("/bag.zip", None), ("/opaque", Some(ArchiveType::Zip))] {
+        let (base, handle) = netrc_tls_server(read(&archive).expect("archive bytes"));
+        let output = directory.path().join(if format.is_some() { "forced" } else { "inferred" });
+        let arguments = netrc_download(format!("{base}{suffix}"), output.clone(), credentials.clone(), format);
+        super::run_with_policy(&arguments, &None, TEST_THREADS, false, true, Some(netrc_policy()))
+            .await
+            .expect("authenticated CLI transfer");
+        assert!(output.join("index.json").exists());
+        assert!(handle.join().expect("request capture").contains("authorization: Basic YWxpY2U6c2VjcmV0"));
+    }
+}
+
+#[tokio::test]
+async fn test_download_netrc_preflight_precedes_credential_file_and_network() {
+    let directory = tempfile::tempdir().expect("test directory");
+    let missing = directory.path().join("missing-netrc");
+    let output = directory.path().join("output");
+    let offline = netrc_download("https://example.org/bag.zip".to_string(), output.clone(), missing.clone(), None);
+    let error = super::run(&offline, &None, TEST_THREADS, true, true).await.expect_err("offline refusal");
+    assert!(error.to_string().contains("Offline mode"));
+    let unsupported = netrc_download("http://example.org/bag.zip".to_string(), output.clone(), missing, None);
+    let error = super::run(&unsupported, &None, TEST_THREADS, false, true)
+        .await
+        .expect_err("HTTP source refusal");
+    assert!(error.to_string().contains("HTTPS archive sources"));
+    assert!(!output.exists());
+}
+
+#[tokio::test]
+async fn test_download_netrc_verbose_error_redacts_credential_contents() {
+    let directory = tempfile::tempdir().expect("test directory");
+    let credentials = directory.path().join("credentials");
+    netrc_file(&credentials, "machine localhost login alice password \"private-secret");
+    let arguments = netrc_download(
+        "https://localhost/bag.zip".to_string(),
+        directory.path().join("output"),
+        credentials,
+        None,
+    );
+    let logs = Arc::new(Mutex::new(Vec::new()));
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .with_writer(SharedWriter(logs.clone()))
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+    let error = super::run(&arguments, &None, TEST_THREADS, false, true)
+        .await
+        .expect_err("malformed credential file");
+    let recorded = String::from_utf8(logs.lock().expect("log buffer").clone()).expect("UTF-8 logs");
+    assert!(error.to_string().contains("incomplete token"));
+    assert!(!format!("{error:?}\n{recorded}").contains("private-secret"));
 }
 
 #[test]

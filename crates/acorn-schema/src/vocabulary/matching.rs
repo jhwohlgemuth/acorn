@@ -7,7 +7,6 @@ use acorn_core::similarity::{
     SimilarityLimits, SimilarityPreprocessing,
 };
 use acorn_core::Noul;
-use alloc::collections::BTreeSet;
 use core::cmp::Ordering;
 
 const DICE_RELAXED_FLOOR: Noul = noul(0.90);
@@ -170,17 +169,6 @@ pub(super) fn score_term(
             }
         }
     }
-}
-pub(super) fn stable_unique(values: impl IntoIterator<Item = String>) -> Vec<String> {
-    values
-        .into_iter()
-        .fold((Vec::new(), BTreeSet::new()), |(mut ordered, mut seen), value| {
-            if seen.insert(value.clone()) {
-                ordered.push(value);
-            }
-            (ordered, seen)
-        })
-        .0
 }
 pub(super) fn valid_asset_value(value: &str) -> bool {
     !value.trim().is_empty() && value.trim() != "---"

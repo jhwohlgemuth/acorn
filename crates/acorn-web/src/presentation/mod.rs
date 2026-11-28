@@ -85,8 +85,26 @@ pub fn export(tool: Tool, value: &Value) -> Export {
     match tool {
         | Tool::Crosswalk if value["content"].is_string() => Export {
             content: text(value, "content").into(),
-            filename: "acorn-converted.json".into(),
-            mime: "application/json;charset=utf-8",
+            filename: format!(
+                "acorn-converted.{}",
+                match text(value, "format") {
+                    | "markdown" => "md",
+                    | "json-ld" => "jsonld",
+                    | "rdf-xml" => "rdf",
+                    | "turtle" => "ttl",
+                    | "zon" => "zonf",
+                    | format => format,
+                }
+            ),
+            mime: match text(value, "format") {
+                | "markdown" => "text/markdown;charset=utf-8",
+                | "cff" | "yaml" => "application/yaml;charset=utf-8",
+                | "json-ld" => "application/ld+json;charset=utf-8",
+                | "rdf-xml" => "application/rdf+xml;charset=utf-8",
+                | "turtle" => "text/turtle;charset=utf-8",
+                | "text" | "zon" => "text/plain;charset=utf-8",
+                | _ => "application/json;charset=utf-8",
+            },
         },
         | Tool::Diff if text(value, "mode") == "unified" => Export {
             content: text(value, "diff").into(),

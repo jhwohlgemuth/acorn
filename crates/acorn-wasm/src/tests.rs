@@ -184,6 +184,36 @@ fn test_compare_big_o_rejects_invalid_expressions_and_unknown_assumptions() {
     assert_eq!(error, "growth assumption `unknown` does not reference either expression");
 }
 #[test]
+fn test_crosswalk_auto_and_same_resolve_typed_formats() {
+    let input = datacite_project_json();
+    let result = crosswalk_as(&input, "auto", "auto", "same", "yaml", None, None).expect("RAD YAML output");
+    assert_eq!(result.source, "research-activity-data");
+    assert_eq!(result.input_format, "json");
+    assert_eq!(result.target, "research-activity-data");
+    assert_eq!(result.format, "yaml");
+    assert!(ResearchActivity::decode(&result.content, &MimeType::Yaml).is_ok());
+    let converted = crosswalk_as(&input, "auto", "auto", "datacite", "yaml", None, None).expect("DataCite YAML output");
+    assert!(datacite::Record::decode(&converted.content, &MimeType::Yaml).is_ok());
+    let inferred = crosswalk_as(&converted.content, "auto", "auto", "same", "json", None, None).expect("infer DataCite YAML");
+    assert_eq!(inferred.source, "datacite");
+    assert_eq!(inferred.input_format, "yaml");
+    assert_eq!(inferred.target, "datacite");
+    assert_eq!(inferred.format, "json");
+}
+#[test]
+fn test_crosswalk_auto_recognizes_array_json_ld_context() {
+    let input = r#"{
+        "@context": [{"dc": "http://purl.org/dc/terms/"}],
+        "@id": "https://example.org/dataset",
+        "dc:title": "Imported dataset"
+    }"#;
+    let explicit = crosswalk_as(input, "json-ld", "dublin-core", "dublin-core", "json", None, None).expect("explicit JSON-LD input");
+    let inferred = crosswalk_as(input, "auto", "auto", "dublin-core", "json", None, None).expect("inferred JSON-LD input");
+    assert_eq!(inferred.input_format, "json-ld");
+    assert_eq!(inferred.source, "dublin-core");
+    assert_eq!(inferred.content, explicit.content);
+}
+#[test]
 fn test_crosswalk_rejects_unknown_pairs_and_requires_raid_contact() {
     assert!(crosswalk("{}", "json", "datacite", "raid", None, None).is_err());
     assert!(crosswalk("{}", "json", "raid", "research-activity-data", None, None)
@@ -195,9 +225,22 @@ fn test_crosswalk_returns_typed_datacite_json() {
     let result = crosswalk(&datacite_project_json(), "json", "research-activity-data", "datacite", None, None).unwrap();
     let value = serde_json::from_str::<Value>(&result.content).unwrap();
     assert_eq!(result.format, "json");
+    assert_eq!(result.input_format, "json");
     assert_eq!(result.source, "research-activity-data");
     assert_eq!(result.target, "datacite");
     assert_eq!(value.pointer("/attributes/doi").and_then(Value::as_str), Some("10.5072/acorn-project"));
+}
+#[test]
+fn test_crosswalk_same_format_and_auto_target() {
+    let input = datacite_project_json();
+    let same = crosswalk_as(&input, "json", "research-activity-data", "datacite", "same", None, None).expect("same format");
+    assert_eq!(same.format, "json");
+    let inferred = crosswalk_as(&input, "auto", "auto", "auto", "turtle", None, None).expect("RDF target inference");
+    assert_eq!(inferred.target, "dublin-core");
+    assert!(DublinCoreDocument::decode(&inferred.content, &MimeType::Turtle).is_ok());
+    assert!(crosswalk_as(&input, "json", "research-activity-data", "datacite", "text", None, None)
+        .unwrap_err()
+        .contains("cannot be converted"));
 }
 #[test]
 fn test_diff_content_supports_unified_and_json_patch_modes() {

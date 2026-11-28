@@ -636,7 +636,7 @@ pub(crate) fn ResultView(
                     }
                 } }
                 } }
-                h3 { "Converted output" } CodeBlock { text: text(&value, "content").to_owned(), language: "json" }
+                h3 { "Converted output" } CodeBlock { text: text(&value, "content").to_owned(), language: text(&value, "format").to_owned() }
             },
             Tool::Fair => rsx! { Fair { value: checks.clone(), source: source.clone() } },
             Tool::Readability => rsx! { Readability { value: value.clone() } },

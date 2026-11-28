@@ -1,16 +1,20 @@
 //! HTTP client utilities for ACORN IO operations
 use super::ApiResult;
 use crate::util::constants::app::ACORN_USER_AGENT;
+#[cfg(feature = "netrc")]
+use acorn_host::{http::HttpClient as HostHttpClient, netrc::Netrc};
 use acorn_host::{
     http::{build_native_client, HttpPolicy as HostHttpPolicy},
     terminal::Label,
 };
+#[cfg(feature = "netrc")]
+use alloc::sync::Arc;
 use async_trait::async_trait;
 use bon::Builder;
 use color_eyre::eyre::eyre;
 use core::{borrow::Borrow, fmt};
 use http::{
-    header::{HeaderName, HeaderValue, ACCEPT_RANGES, AUTHORIZATION, RANGE, USER_AGENT},
+    header::{HeaderName, HeaderValue, ACCEPT_RANGES, AUTHORIZATION, COOKIE, PROXY_AUTHORIZATION, RANGE, USER_AGENT},
     HeaderMap,
 };
 use jiff::Timestamp;
@@ -126,6 +130,45 @@ pub struct HttpResponseTooLarge {
 #[derive(Clone, Debug)]
 pub struct ReqwestHttpService {
     client: reqwest::Client,
+}
+#[derive(Clone)]
+enum StreamClient {
+    Native(reqwest::Client),
+    #[cfg(feature = "netrc")]
+    Netrc(Arc<HostHttpClient>),
+}
+impl StreamClient {
+    fn diagnostic_url(&self, url: &str) -> String {
+        match self {
+            | Self::Native(_) => url.to_string(),
+            #[cfg(feature = "netrc")]
+            | Self::Netrc(_) => acorn_host::http::redact_url(url),
+        }
+    }
+    async fn get(&self, url: &str, headers: HeaderMap, resume_from: Option<u64>) -> ApiResult<reqwest::Response> {
+        let mut headers = headers;
+        headers.insert(USER_AGENT, HeaderValue::from_static(ACORN_USER_AGENT));
+        let headers = resume_from
+            .map(|offset| HeaderValue::from_str(&format!("bytes={offset}-")))
+            .transpose()
+            .map(|range| {
+                if let Some(range) = range {
+                    headers.insert(RANGE, range);
+                }
+                headers
+            });
+        match headers {
+            | Ok(headers) => match self {
+                | Self::Native(client) => client.get(url).headers(headers).send().await.map_err(|why| eyre!(why)),
+                #[cfg(feature = "netrc")]
+                | Self::Netrc(client) => client
+                    .request_with_headers(reqwest::Method::GET, url, headers)
+                    .await
+                    .map_err(|why| eyre!(why)),
+            },
+            | Err(why) => Err(eyre!(why)),
+        }
+    }
 }
 impl HeaderMapExt for HeaderMap {}
 impl From<&str> for HttpMethod {
@@ -325,7 +368,7 @@ pub async fn download_with_progress(
     let service = ReqwestHttpService::streaming();
     let request = HttpRequest::init().maybe_headers(headers).method(HttpMethod::Get).url(url).build();
     let policy = stream_request_with_policy(
-        service.client,
+        StreamClient::Native(service.client),
         request,
         output,
         &mut progress,
@@ -337,6 +380,86 @@ pub async fn download_with_progress(
         | Ok(()) => Ok(()),
         | Err(why) => Err(why),
     }
+}
+/// Options for a streaming download with one selected netrc context.
+#[cfg(feature = "netrc")]
+pub struct NetrcDownloadOptions<'a> {
+    /// The selected credentials for this operation.
+    pub credentials: &'a Netrc,
+    /// Caller headers, including any explicit provider authentication.
+    pub headers: Option<HeaderMap>,
+    /// Message used for a failed transfer.
+    pub error_message: Option<&'a str>,
+    /// Message used for a rejected credential.
+    pub auth_error_message: Option<&'a str>,
+    /// Current output length when resuming a transfer.
+    pub resume_from: Option<u64>,
+    /// Optional transport policy, including any additional trusted TLS roots.
+    pub http_policy: Option<HostHttpPolicy>,
+}
+#[cfg(feature = "netrc")]
+impl<'a> NetrcDownloadOptions<'a> {
+    /// Create options for one netrc transfer with no headers or resume offset.
+    pub fn new(credentials: &'a Netrc) -> Self {
+        Self {
+            credentials,
+            headers: None,
+            error_message: None,
+            auth_error_message: None,
+            resume_from: None,
+            http_policy: None,
+        }
+    }
+}
+/// Stream a download with explicit netrc options and operation-local credential scope.
+///
+/// Explicit authorization or provider-token headers take precedence. This path keeps
+/// netrc credentials scoped to the selected origin across retries and range requests.
+#[cfg(feature = "netrc")]
+pub async fn download_with_progress_netrc(
+    url: &str,
+    output: &Path,
+    mut progress: impl FnMut(u64, Option<u64>),
+    options: NetrcDownloadOptions<'_>,
+) -> ApiResult<()> {
+    let NetrcDownloadOptions {
+        credentials,
+        headers,
+        error_message,
+        auth_error_message,
+        resume_from,
+        http_policy,
+    } = options;
+    let headers = headers.unwrap_or_default();
+    let explicit = has_explicit_auth_headers(&headers);
+    match explicit {
+        | true => download_with_progress(url, output, progress, Some(headers), error_message, auth_error_message, resume_from).await,
+        | false => match HostHttpClient::with_netrc(http_policy.unwrap_or_else(|| host_http_policy().without_timeout()), credentials, url) {
+            | Ok(client) => {
+                let request = HttpRequest::init()
+                    .allow_anonymous_fallback(false)
+                    .headers(headers)
+                    .method(HttpMethod::Get)
+                    .url(url)
+                    .build();
+                stream_request_with_policy(
+                    StreamClient::Netrc(Arc::new(client)),
+                    request,
+                    output,
+                    &mut progress,
+                    resume_from,
+                    error_message,
+                    auth_error_message,
+                )
+                .await
+            }
+            | Err(why) => Err(eyre!("Failed to initialize authenticated download — {why}")),
+        },
+    }
+}
+#[cfg(feature = "netrc")]
+fn has_explicit_auth_headers(headers: &HeaderMap) -> bool {
+    headers.keys().any(is_credential_header)
 }
 async fn execute_with_policy(client: reqwest::Client, request: HttpRequest) -> ApiResult<HttpResponse> {
     let anonymous = request.allow_anonymous_fallback.then(|| anonymous_request(&request)).flatten();
@@ -513,7 +636,12 @@ async fn invoke_request(client: reqwest::Client, request: HttpRequest) -> ApiRes
 }
 fn is_credential_header(name: &HeaderName) -> bool {
     let name = name.as_str();
-    name == AUTHORIZATION.as_str() || name.ends_with("-token") || name.ends_with("-key") || name == "apikey"
+    name == AUTHORIZATION.as_str()
+        || name == COOKIE.as_str()
+        || name == PROXY_AUTHORIZATION.as_str()
+        || name.ends_with("-token")
+        || name.ends_with("-key")
+        || name == "apikey"
 }
 /// Build an HTTP POST request that refuses redirects from a validated loopback endpoint.
 pub fn loopback_post(url: impl Into<String>) -> ApiResult<HttpRequestBuilder> {
@@ -555,7 +683,7 @@ pub(crate) fn should_retry(method: &HttpMethod, status_code: Option<u16>) -> boo
     policy::should_retry(method, status_code)
 }
 async fn stream_request_attempts(
-    client: reqwest::Client,
+    client: StreamClient,
     request: HttpRequest,
     output: &Path,
     progress: &mut impl FnMut(u64, Option<u64>),
@@ -565,7 +693,7 @@ async fn stream_request_attempts(
 ) -> Result<(), DownloadError> {
     let policy = policy::shared_http_policy();
     let method = request.method.clone();
-    let url = request.url.clone();
+    let url = client.diagnostic_url(&request.url);
     let max_attempts = policy.max_attempts();
     let mut outcome = None;
     for attempt in 1..=max_attempts {
@@ -622,7 +750,7 @@ async fn stream_request_attempts(
     }
 }
 async fn stream_request_once(
-    client: reqwest::Client,
+    client: StreamClient,
     request: HttpRequest,
     output: &Path,
     progress: &mut impl FnMut(u64, Option<u64>),
@@ -632,11 +760,7 @@ async fn stream_request_once(
 ) -> Result<(), DownloadError> {
     let error_message = error_message.unwrap_or("Failed to download file");
     let HttpRequest { headers, url, .. } = request;
-    let mut request = client.get(url).header(USER_AGENT, ACORN_USER_AGENT).headers(headers);
-    if let Some(offset) = resume_from {
-        request = request.header(RANGE, format!("bytes={offset}-"));
-    }
-    match request.send().await {
+    match client.get(&url, headers, resume_from).await {
         | Ok(response) if matches!(response.status().as_u16(), 401 | 403) => {
             let status_code = response.status().as_u16();
             Err(DownloadError::init()
@@ -672,7 +796,14 @@ async fn stream_request_once(
                                 | Err(why) => break Err(eyre!("{error_message} — failed to write download chunk — {why}")),
                             },
                             | Ok(Ok(None)) => break Ok(()),
-                            | Ok(Err(why)) => break Err(eyre!("{error_message} — {why}")),
+                            | Ok(Err(why)) => {
+                                let detail = match &client {
+                                    | StreamClient::Native(_) => why.to_string(),
+                                    #[cfg(feature = "netrc")]
+                                    | StreamClient::Netrc(_) => "response stream failed".to_string(),
+                                };
+                                break Err(eyre!("{error_message} — {detail}"));
+                            }
                             | Err(_) => {
                                 break Err(eyre!(
                                     "{error_message} — download stalled for {} seconds without new bytes",
@@ -698,7 +829,7 @@ async fn stream_request_once(
     }
 }
 async fn stream_request_with_policy(
-    client: reqwest::Client,
+    client: StreamClient,
     request: HttpRequest,
     output: &Path,
     progress: &mut impl FnMut(u64, Option<u64>),
@@ -706,8 +837,8 @@ async fn stream_request_with_policy(
     error_message: Option<&str>,
     auth_error_message: Option<&str>,
 ) -> ApiResult<()> {
-    let anonymous = anonymous_request(&request);
-    let url = request.url.clone();
+    let anonymous = request.allow_anonymous_fallback.then(|| anonymous_request(&request)).flatten();
+    let url = client.diagnostic_url(&request.url);
     let result = stream_request_attempts(client.clone(), request, output, progress, resume_from, error_message, auth_error_message).await;
     match (result, anonymous) {
         | (
@@ -752,6 +883,51 @@ pub async fn supports_byte_ranges(url: &str, headers: Option<HeaderMap>) -> ApiR
             .is_some_and(|value| value.eq_ignore_ascii_case("bytes"))),
         | Err(why) => Err(eyre!("Failed to probe HTTP range support — {why}")),
     }
+}
+/// Probe byte-range support through an operation-scoped netrc client.
+#[cfg(feature = "netrc")]
+pub async fn supports_byte_ranges_netrc(url: &str, headers: Option<HeaderMap>, credentials: &Netrc) -> ApiResult<bool> {
+    let headers = headers.unwrap_or_default();
+    match has_explicit_auth_headers(&headers) {
+        | true => supports_byte_ranges(url, Some(headers)).await,
+        | false => {
+            let client = HostHttpClient::with_netrc(host_http_policy(), credentials, url)
+                .map_err(|why| eyre!("Failed to initialize authenticated range probe — {why}"));
+            match client {
+                | Ok(client) => {
+                    let response = client.request_with_headers(reqwest::Method::HEAD, url, headers.clone()).await;
+                    match response {
+                        | Ok(response)
+                            if matches!(
+                                response.status(),
+                                reqwest::StatusCode::METHOD_NOT_ALLOWED | reqwest::StatusCode::NOT_IMPLEMENTED
+                            ) =>
+                        {
+                            let mut fallback = headers;
+                            fallback.insert(RANGE, HeaderValue::from_static("bytes=0-0"));
+                            client
+                                .request_with_headers(reqwest::Method::GET, url, fallback)
+                                .await
+                                .map(|response| {
+                                    response.status() == reqwest::StatusCode::PARTIAL_CONTENT || advertises_byte_ranges(response.headers())
+                                })
+                                .map_err(|why| eyre!("Failed to probe HTTP range support — {why}"))
+                        }
+                        | Ok(response) => Ok(advertises_byte_ranges(response.headers())),
+                        | Err(why) => Err(eyre!("Failed to probe HTTP range support — {why}")),
+                    }
+                }
+                | Err(why) => Err(why),
+            }
+        }
+    }
+}
+#[cfg(feature = "netrc")]
+fn advertises_byte_ranges(headers: &HeaderMap) -> bool {
+    headers
+        .get(ACCEPT_RANGES)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.eq_ignore_ascii_case("bytes"))
 }
 #[cfg(test)]
 mod tests;

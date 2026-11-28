@@ -1,5 +1,4 @@
 //! Utilities grouped by their minimum runtime capability
-//!
 #[cfg(feature = "digest")]
 use ring::digest::{Algorithm, SHA1_FOR_LEGACY_USE_ONLY, SHA256, SHA384, SHA512};
 

@@ -10,7 +10,10 @@ use acorn::{
         vale::{Vale, ValeConfig},
     },
     io::{
-        config::{bucket::Sources, ApplicationConfiguration, BucketExtension, BucketOptions},
+        config::{
+            bucket::{NetrcArchiveContext, Sources},
+            ApplicationConfiguration, BucketExtension, BucketOptions,
+        },
         database::{
             schema::{ActivityRow, Table},
             Database, Operations,
@@ -25,7 +28,11 @@ use acorn_core::{
     options::{CommonRuntime, RuntimeOptions},
     util::{suffix, MimeType},
 };
-use acorn_host::terminal::Label;
+use acorn_host::{
+    http::HttpPolicy,
+    netrc::{load, NetrcSelection},
+    terminal::Label,
+};
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre::{eyre, Report, Result};
 use jiff::Timestamp;
@@ -116,6 +123,17 @@ pub async fn run(
     offline: bool,
     no_local_database: bool,
 ) -> Result<(), Report> {
+    run_with_policy(arguments, database_path, threads, offline, no_local_database, None).await
+}
+#[allow(clippy::too_many_arguments)]
+async fn run_with_policy(
+    arguments: &Download,
+    database_path: &Option<PathBuf>,
+    threads: usize,
+    offline: bool,
+    no_local_database: bool,
+    http_policy: Option<HttpPolicy>,
+) -> Result<(), Report> {
     let Download {
         url,
         config,
@@ -127,6 +145,8 @@ pub async fn run(
         strict,
         canonicalize,
         archive_format,
+        netrc,
+        netrc_file,
         verbose,
         ..
     } = arguments;
@@ -157,8 +177,32 @@ pub async fn run(
         .maybe_output(output.clone())
         .build();
     let sources = ApplicationConfiguration::sources(config, url);
+    let format = archive_format.map(MimeType::from);
+    let selection = netrc_file
+        .clone()
+        .map(NetrcSelection::File)
+        .or_else(|| netrc.then_some(NetrcSelection::Home));
     let result = match sources {
-        | Ok(sources) => Sources::from(sources).download(&options, archive_format.map(MimeType::from)).await,
+        | Ok(sources) => {
+            let sources = Sources::from(sources);
+            match selection {
+                | Some(selection) => match sources.validate_netrc_sources(offline, format.as_ref()) {
+                    | Ok(()) => match load(&selection, offline) {
+                        | Ok(credentials) => {
+                            let context = NetrcArchiveContext::new(&credentials);
+                            let context = match http_policy {
+                                | Some(policy) => context.with_http_policy(policy),
+                                | None => context,
+                            };
+                            sources.download_with_netrc(&options, format, &context).await
+                        }
+                        | Err(why) => Err(why.into()),
+                    },
+                    | Err(why) => Err(why),
+                },
+                | None => sources.download(&options, format).await,
+            }
+        }
         | Err(why) => Err(why),
     };
     match result {

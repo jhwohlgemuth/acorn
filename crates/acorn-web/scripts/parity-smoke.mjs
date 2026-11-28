@@ -262,6 +262,12 @@ try {
     await drawer.waitFor({ state: "hidden" });
     assert.equal(await page.locator("#content").inputValue(), previewText);
     checks.push("RAD drawer previews, folds, copies and downloads read-only source; resizing, mobile layout, checks and focus return work");
+    if (process.env.ACORN_PARITY_SCOPE === "components") {
+        await nav("Home");
+        await page.locator("#theme-toggle").click();
+        await shot("home-light");
+        checks.push("Component baseline covers loaded Portfolio, drawer, mobile and both ACORN color modes");
+    } else {
     if (process.env.ACORN_PARITY_SCOPE !== "index") {
     const tools = ["Research Activity", "Metadata standard", "Convert", "FAIR assessment", "Readability", "Content diff", "Big-O comparison", "Discover identifiers", "Inspect identifier"];
     for (const name of tools) {
@@ -1385,23 +1391,52 @@ try {
     }
     await metadataBoundaries.goto(origin + prefix + "/crosswalk");
     await metadataBoundaries.locator(".tool-settings > summary").click();
-    await metadataBoundaries.getByRole("group", { name: "Standard", exact: true }).getByRole("button", { name: "DC", exact: true }).click();
-    await metadataBoundaries.getByRole("group", { name: "Format", exact: true }).getByRole("button", { name: "TTL", exact: true }).click();
-    await metadataBoundaries.getByRole("group", { name: "Destination", exact: true }).getByRole("button", { name: "RADS", exact: true }).click();
+    const inputStandard = metadataBoundaries.getByRole("group", { name: "Input standard", exact: true });
+    const inputFormat = metadataBoundaries.getByRole("group", { name: "Input format", exact: true });
+    const outputStandard = metadataBoundaries.getByRole("group", { name: "Output standard", exact: true });
+    const outputFormat = metadataBoundaries.getByRole("group", { name: "Output format", exact: true });
+    assert.equal(await metadataBoundaries.locator(".tool-settings .conversion-options .choice-field").count(), 4);
+    assert.equal(await outputStandard.getByRole("button", { name: "SAME", exact: true }).count(), 0);
+    assert.equal(await outputFormat.getByRole("button", { name: "SAME", exact: true }).count(), 0);
+    for (const format of ["CFF", "TXT"]) {
+        assert.equal(await inputFormat.getByRole("button", { name: format, exact: true }).count(), 1);
+        assert.equal(await outputFormat.getByRole("button", { name: format, exact: true }).count(), 0);
+    }
+    assert.equal(await inputStandard.getByRole("button", { name: "AUTO", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await outputFormat.getByRole("button", { name: "AUTO", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.doesNotMatch(await metadataBoundaries.locator(".conversion-overview").textContent(), /AUTO/);
+    await inputStandard.getByRole("button", { name: "DC", exact: true }).click();
+    await inputFormat.getByRole("button", { name: "TTL", exact: true }).click();
+    await outputStandard.getByRole("button", { name: "RADS", exact: true }).click();
+    assert.match(await metadataBoundaries.locator(".conversion-overview").textContent(), /DC\s+TTL.*RADS/);
+    assert.doesNotMatch(await metadataBoundaries.locator(".conversion-overview").textContent(), /AUTO/);
     const turtle = '@prefix dcterms: <http://purl.org/dc/terms/> .\n<https://example.org/dataset> dcterms:title "Imported dataset" .\n';
     await metadataBoundaries.locator("#content-editor").fill(turtle);
     await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
     await metadataBoundaries.locator(".operation-error-message").getByText(/contact seed/i).waitFor();
     assert.equal(await metadataBoundaries.locator("#content").inputValue(), turtle);
-    await metadataBoundaries.getByRole("group", { name: "Standard", exact: true }).getByRole("button", { name: "DCITE", exact: true }).click();
-    await metadataBoundaries.getByRole("group", { name: "Format", exact: true }).getByRole("button", { name: "JSON", exact: true }).click();
-    await metadataBoundaries.getByRole("group", { name: "Destination", exact: true }).getByRole("button", { name: "RAiD", exact: true }).click();
+    await inputStandard.getByRole("button", { name: "DCITE", exact: true }).click();
+    await inputFormat.getByRole("button", { name: "JSON", exact: true }).click();
+    await outputStandard.getByRole("button", { name: "RAiD", exact: true }).click();
     await metadataBoundaries.locator("#content-editor").fill("{}");
     await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
     await metadataBoundaries.locator(".operation-error-message").getByText(/Unsupported metadata crosswalk/i).waitFor();
     assert.equal(await metadataBoundaries.locator("#content").inputValue(), "{}");
+    await inputStandard.getByRole("button", { name: "AUTO", exact: true }).click();
+    await inputFormat.getByRole("button", { name: "AUTO", exact: true }).click();
+    await outputStandard.getByRole("button", { name: "DCITE", exact: true }).click();
+    await outputFormat.getByRole("button", { name: "YAML", exact: true }).click();
+    await metadataBoundaries.locator("#content-editor").fill(validActivity);
+    await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
+    await metadataBoundaries.locator(".results .diagnostic-status").waitFor();
+    assert.match(await metadataBoundaries.locator(".conversion-overview").textContent(), /RADS\s+JSON.*DCITE\s+YAML/);
+    await outputStandard.getByRole("button", { name: "RADS", exact: true }).click();
+    await outputFormat.getByRole("button", { name: "JSON", exact: true }).click();
+    await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
+    await metadataBoundaries.locator(".results .diagnostic-status").waitFor();
+    assert.match(await metadataBoundaries.locator(".conversion-overview").textContent(), /JSON.*JSON/);
     await metadataBoundaries.close();
-    checks.push("Metadata vocabulary controls and crosswalk failures preserve editor content in the built browser");
+    checks.push("Metadata vocabulary controls, typed conversion formats, and crosswalk failures work in the built browser");
     const complexityBoundary = await context.newPage();
     await complexityBoundary.goto(origin + prefix + "/big-o");
     for (const [left, right, dominance, explanation] of [
@@ -1667,6 +1702,7 @@ try {
     await reviewPopup.close();
     await reviewSave.close();
     checks.push("Review Save overwrites loaded workspace content with Ctrl+S in fullscreen and a popped-out editor, and stays disabled for empty or unchanged content");
+    }
     assert.deepEqual(failures, []);
     await writeFile(resolve(output, "checks.json"), JSON.stringify({ browser: browser.version(), checks, failures }, null, 2) + "\n");
     console.log(`Browser parity smoke passed: ${checks.length} checks. Screenshots: ${output}`);

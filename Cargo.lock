@@ -74,6 +74,7 @@ dependencies = [
  "percy-dom",
  "quick-xml",
  "rayon",
+ "reqwest 0.13.4",
  "rhai",
  "ring",
  "rust-embed",
@@ -87,6 +88,7 @@ dependencies = [
  "temp-env",
  "tempfile",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "tracing-indicatif",
  "tracing-log",
@@ -218,6 +220,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "tokio-rustls",
  "url",
 ]
 
@@ -311,6 +314,7 @@ dependencies = [
  "tera",
  "thiserror 2.0.18",
  "tokio",
+ "tokio-rustls",
  "tower",
  "tracing",
  "tracing-subscriber",

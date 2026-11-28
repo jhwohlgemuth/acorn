@@ -152,6 +152,31 @@ fn test_complex_examples_execute_all_browser_operations() {
     }
 }
 #[wasm_bindgen_test]
+fn test_crosswalk_auto_and_same_options_use_output_format() {
+    let request = Request {
+        input: include_str!("../../assets/examples/publications.json").into(),
+        format: "auto".into(),
+        output_format: "yaml".into(),
+        standard: "auto".into(),
+        target: "same".into(),
+        ..Request::default()
+    };
+    let result = run(Tool::Crosswalk, &request).expect("automatic RAD conversion");
+    assert_eq!(result["source"], "research-activity-data");
+    assert_eq!(result["inputFormat"], "json");
+    assert_eq!(result["target"], "research-activity-data");
+    assert_eq!(result["format"], "yaml");
+    let same = run(
+        Tool::Crosswalk,
+        &Request {
+            output_format: "same".into(),
+            ..request
+        },
+    )
+    .expect("same input and output syntax");
+    assert_eq!(same["format"], "json");
+}
+#[wasm_bindgen_test]
 fn test_discovery_example_covers_every_supported_pid_kind() {
     let result = run(Tool::Discover, &example_request(Tool::Discover)).unwrap();
     let identifiers = result["identifiers"].as_array().unwrap();

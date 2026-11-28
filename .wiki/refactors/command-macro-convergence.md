@@ -107,7 +107,7 @@ Source inspection used the indexed tree, a current Rust-source inventory, `a7844
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: CMD-01; CLI command owner available after NTR-06 finishes its shared CLI work.
+- Prerequisites: CMD-01; CLI command owner available after the accepted netrc CLI work releases its shared files.
 - Exact write set: `crates/acorn-cli/src/commands/daemon/install.rs`, `crates/acorn-cli/src/commands/daemon/tests.rs`, `crates/acorn-cli/src/commands/exec/automation.rs`, `crates/acorn-cli/examples/metadata_chat.rs`.
 - Primary integration lock: CLI command leaves.
 - Outcome: Convert staged daemon actions, Rhai automation commands, and the metadata-chat example to `cmd!`/`args!` without changing optional flags, error text, permissions, or output handling.

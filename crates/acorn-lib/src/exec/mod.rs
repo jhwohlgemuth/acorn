@@ -1,5 +1,6 @@
 //! Constrained Rhai scripting extensions
-use acorn_core::util::constants::app::{EXEC_HEADER_PREFIX, SUPPORTED_EXEC_VERSION};
+use crate::util::constants::app::SUPPORTED_EXEC_VERSION;
+use acorn_core::util::constants::app::EXEC_HEADER_PREFIX;
 use acorn_core::util::SemanticVersion;
 
 pub mod capability;

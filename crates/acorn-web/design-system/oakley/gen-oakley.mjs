@@ -47,6 +47,8 @@ const KEYFRAMES = `
   @keyframes ok-dbl{0%,70%,77%,84%,100%{y:40px;height:8px}73.5%,80.5%{y:43.5px;height:1px}}
   @keyframes ok-hop{0%,45%,100%{transform:translateY(0) scaleY(1)}10%{transform:scaleY(.9)}22%{transform:translateY(-5px) scaleY(1.04)}34%{transform:translateY(0) scaleY(.94)}}
   @keyframes ok-huh{0%,15%,80%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(0)}}
+  @keyframes ok-bored{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(2px)}}
+  @keyframes ok-sleep{0%,15%,90%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(-2px)}}
   @keyframes ok-wig{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-7deg)}20%{transform:rotate(7deg)}30%{transform:rotate(-5deg)}40%{transform:rotate(3deg)}}
   @keyframes ok-wink{0%,20%,70%,100%{transform:scaleY(1)}26%,64%{transform:scaleY(0)}}
   @keyframes ok-caret{0%,22%,68%,100%{opacity:0}28%,62%{opacity:1}}
@@ -60,12 +62,14 @@ const ACTION_CSS = (count) => `
   .ok-dbl{animation:ok-dbl 2.4s ${count}}
   .ok-hop{animation:ok-hop 1.8s ${count}}
   .ok-huh{opacity:0;animation:ok-huh 1.8s ${count}}
+  .ok-bored{animation:ok-bored 2.4s ${count}}
+  .ok-sleep{opacity:0;animation:ok-sleep 2.6s ${count}}
   .ok-wig{animation:ok-wig 2s ${count}}
   .ok-wink{animation:ok-wink 1.6s ${count}}
   .ok-caret{opacity:0;animation:ok-caret 1.6s ${count}}`;
 
 const REDUCED = `
-  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh{opacity:1}}`;
+  @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh,.ok-sleep{opacity:1}}`;
 
 // Each entry: mask features (black cut-outs), overlay drawn on top, body wrapper class, LED class.
 const POSES = {
@@ -82,6 +86,8 @@ const POSES = {
   huh: { features: () => '<rect x="23.2" y="41" width="4.6" height="5" rx="2.3" fill="#000"/>' + pill(36.2), overlay: () => '<g class="ok-huh" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M55 41.5 C55 39.5 60 39.5 60 42 C60 43.4 57.6 44 57.6 45.5"/><circle cx="57.6" cy="48.3" r="1.4" fill="currentColor" stroke="none"/></g>' },
   wiggle: { features: () => happy(), body: 'ok-wig' },
   wink: { features: () => pills('', 'ok-wink') + '<path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' },
+  bored: { features: () => '<rect x="22.5" y="42" width="7" height="3" rx="1.5" fill="#000"/><rect x="35.5" y="42" width="7" height="3" rx="1.5" fill="#000"/>', overlay: () => '<g class="ok-bored-dots" fill="currentColor"><circle cx="51" cy="53" r="1.5"/><circle cx="56" cy="53" r="1.5"/><circle cx="61" cy="53" r="1.5"/></g>', body: 'ok-bored' },
+  sleeping: { features: () => `<path d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>`, overlay: () => '<g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M36 2 H45 L36 10 H45" stroke-width="2.2"/><path d="M48 3 H54 L48 8 H54" stroke-width="1.8"/><path d="M57 4 H61 L57 7 H61" stroke-width="1.4"/></g>' },
 };
 
 const svg = (name, pose) => {

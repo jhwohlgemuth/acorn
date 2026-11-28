@@ -1,3 +1,4 @@
+use acorn_core::util::SemanticVersion;
 use acorn_core::Noul;
 use acorn_schema::hardware::memory::{Memory, MemoryUnit};
 use jiff::SignedDuration;
@@ -292,6 +293,12 @@ pub const SKILL_CLIPBOARD_PROMPT: &str = "Load the ACORN skill and use it for ta
 pub const SKILL_FILENAME: &str = "SKILL.md";
 /// Embedded skill asset relative path inside the `skills/` embed root.
 pub const SKILL_PATH: &str = "acorn/SKILL.md";
+/// Executable Rhai extension ABI supported by this release.
+pub const SUPPORTED_EXEC_VERSION: SemanticVersion = SemanticVersion {
+    major: 0,
+    minor: 2,
+    patch: 0,
+};
 /// Supported research activity data filenames and extensions.
 pub const SUPPORTED_RAD_FILETYPES: [&str; 7] = ["index.json", "jsonc", "yaml", "yml", "md", "markdown", "zonf"];
 /// Delay used to coalesce rapid filesystem notifications.

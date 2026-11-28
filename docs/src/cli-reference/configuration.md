@@ -132,6 +132,22 @@ cat settings.yaml | acorn check --paste --format yaml --standard acre
 
 Export the JSON Schema with `acorn export --schema --standard acre`.
 
+### Netrc for remote BagIt archives
+
+Native `acorn download` can read a netrc file for HTTPS BagIt archive URLs. This is an explicit operation choice; omit both flags to download anonymously. Use fake credentials when trying the syntax:
+
+```text
+machine data.example.org login example-user password example-password
+```
+
+Save that line as a protected file, then run either `acorn download https://data.example.org/bag.zip --netrc-file /private/path/credentials` or `acorn download https://data.example.org/bag.zip --netrc`. The flags conflict. `--netrc` selects `.netrc` in your home directory, with `_netrc` as a Windows fallback only when `.netrc` is absent. `--netrc-file` reads exactly the named path. On Unix, set permissions to owner-only (for example, `chmod 600 /private/path/credentials`); on Windows, restrict access with an appropriate file ACL. ACORN checks that the selected file is regular, bounded, readable, and syntactically valid before starting a transfer. Offline mode and unsupported sources fail before the credential file is opened.
+
+Netrc applies to top-level HTTPS archive URLs, including `--archive-format` when a URL lacks a recognizable extension. Every selected source must be an eligible archive. Local paths, HTTP URLs, repository buckets, model downloads, and tool downloads reject these flags. Netrc uses HTTP Basic for the exact `machine` hostname; it does not use a `default` entry, hostname suffixes, or current-directory/environment file discovery. The parser accepts comments, quoted values, escapes, and `machine`/`login`/`password` records; it skips `macdef` bodies and rejects duplicate machines or incomplete records. Password text remains in the file and is neither written to ACRE nor printed in diagnostics.
+
+Explicit request authentication and provider credentials take precedence. The CLI authorizes only each initial archive origin for netrc credentials. Redirects to other origins cannot carry those credentials, and HTTP downgrades never receive them. This release does not authenticate repository enumeration, Hugging Face or GitLab provider requests, link checking, OAuth, proxies, FTP, cookies, or browser/WASM downloads. Earthdata cookie and redirect workflows have not been validated; use of a netrc file alone does not establish Earthdata compatibility.
+
+As of November 28, 2026, native synthetic archive and credential-file tests passed on macOS ARM64, Linux x86_64, and Linux ARM64. Windows filename fallback is implemented, but native Windows acceptance has not been run.
+
 ### Bucket sources
 
 Repository-backed buckets accept a bare path or HTTPS URL when no label is needed:

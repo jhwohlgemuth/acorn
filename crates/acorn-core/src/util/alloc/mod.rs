@@ -14,7 +14,7 @@
 //! ```
 //!
 #[cfg(feature = "std")]
-use super::constants::app::{EXEC_HEADER_PREFIX, MAX_EXEC_BYTES, SUPPORTED_EXEC_VERSION};
+use super::constants::app::{EXEC_HEADER_PREFIX, MAX_EXEC_BYTES};
 use super::constants::{CROCKFORD_BASE32_ALPHABET, LINE_SEPARATOR};
 #[cfg(feature = "alloc")]
 use super::types::OneOrMany;
@@ -47,7 +47,6 @@ use strum::EnumIs;
 use urlencoding::encode;
 
 static DATE_TIME_PARSER: DateTimeParser = DateTimeParser::new();
-
 /// Trait for augmenting data with linked data context
 pub trait LinkedData {
     /// Add linked data (e.g., JSON-LD) context
@@ -553,28 +552,20 @@ pub struct Checksum {
     #[serde(rename = "checksumValue")]
     pub checksum_value: String,
 }
-/// Semantic version
+/// Semantic version.
 ///
-/// see <https://semver.org/>
-///
-/// ```rust
-/// use acorn_core::util::SemanticVersion;
-///
-/// let version = SemanticVersion::from_string("1.2.3");
-/// assert_eq!(version.major, 1);
-/// assert_eq!(version.to_string(), "1.2.3");
-/// ```
+/// See <https://semver.org/>.
 #[derive(Builder, Clone, Copy, Debug, Deserialize, Display, Eq, Ord, PartialEq, PartialOrd, Serialize, JsonSchema)]
 #[builder(start_fn = init)]
 #[display("{}.{}.{}", major, minor, patch)]
 pub struct SemanticVersion {
-    /// Version when you make incompatible API changes
+    /// Version when you make incompatible API changes.
     #[builder(default = 0)]
     pub major: u32,
-    /// Version when you add functionality in a backward compatible manner
+    /// Version when you add functionality in a backward compatible manner.
     #[builder(default = 0)]
     pub minor: u32,
-    /// Version when you make backward compatible bug fixes
+    /// Version when you make backward compatible bug fixes.
     #[builder(default = 0)]
     pub patch: u32,
 }
@@ -1719,8 +1710,8 @@ fn is_rhai_source(bytes: &[u8]) -> bool {
             let header = headers.clone().next().map(str::trim);
             let one_header = headers.count() == 1;
             let first = source.lines().find(|line| !line.trim().is_empty()).map(str::trim);
-            let supported = SemanticVersion::extract(source, EXEC_HEADER_PREFIX).is_some_and(|version| version == SUPPORTED_EXEC_VERSION);
-            one_header && first == header && supported
+            let valid_version = SemanticVersion::extract(source, EXEC_HEADER_PREFIX).is_some();
+            one_header && first == header && valid_version
         })
 }
 #[doc(hidden)]

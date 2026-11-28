@@ -47,10 +47,12 @@ fn test_exports_preserve_artifact_bytes_and_nested_patch_values() {
         serde_json::from_str::<Value>(&export(Tool::Diff, &value).content).unwrap(),
         value.get("operations").unwrap().clone()
     );
-    assert_eq!(
-        export(Tool::Crosswalk, &json!({"content":"{\n  \"title\": \"Converted\"\n}"})).content,
-        "{\n  \"title\": \"Converted\"\n}"
-    );
+    let converted = export(Tool::Crosswalk, &json!({"content":"{\n  \"title\": \"Converted\"\n}","format":"json"}));
+    assert_eq!(converted.content, "{\n  \"title\": \"Converted\"\n}");
+    assert_eq!(converted.filename, "acorn-converted.json");
+    let converted_yaml = export(Tool::Crosswalk, &json!({"content":"title: Converted\n","format":"yaml"}));
+    assert_eq!(converted_yaml.filename, "acorn-converted.yaml");
+    assert_eq!(converted_yaml.mime, "application/yaml;charset=utf-8");
     let formatted = export(
         Tool::Format,
         &json!({"changed":true,"content":"{\n  \"title\": \"Formatted\"\n}","format":"json"}),

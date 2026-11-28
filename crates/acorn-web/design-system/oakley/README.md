@@ -58,12 +58,14 @@ An action is a one-shot animation layered on the current state. In the app each 
 | Huh? | One eye squints as a question mark pops up | 1.8 s | Needs clarification | [huh](svg/oakley-huh.svg) |
 | Wiggle | Side-to-side rock with happy eyes | 2 s | All checks pass | [wiggle](svg/oakley-wiggle.svg) |
 | Wink | Right eye closes into a thick caret (`^`), then opens | 1.6 s | Chat closes | [wink](svg/oakley-wink.svg) |
+| Bored | Heavy-lidded eyes, a slow slump, and an ellipsis | 2.4 s | Manual | [bored](svg/oakley-bored.svg) |
+| Sleeping | Closed eyes and three drifting Zs, smaller from left to right | 2.6 s | Manual | [sleeping](svg/oakley-sleeping.svg) |
 
 The [favicon](svg/oakley-favicon.svg) is static, drops the waves, and switches to `#00662c` in light mode.
 
 ## Pixel style
 
-A fun, retro rendering of the same character on a 20×20 grid inside a 26-unit frame. It keeps every rule above: the chubby acorn, curled stem and square antenna light, two stepped ridge waves forming a "W", the gap under the cap, two eyes, and no mouth. All eleven poses exist. Animations step by whole pixels or frames (`step-end` timing) rather than easing: eyes blink to one row, bars jump between one, three, and five pixels, glance shifts the eyes one pixel up and left, hop rises two pixels, wiggle shifts one pixel side to side, and the broadcast arcs are pixel staircases. Draw it at whole multiples of 26 px (26, 52, 78, 104) so every pixel stays square; `shape-rendering="crispEdges"` keeps other sizes sharp.
+A fun, retro rendering of the same character on a 20×20 grid inside a 26-unit frame. It keeps every rule above: the chubby acorn, curled stem and square antenna light, two stepped ridge waves forming a "W", the gap under the cap, two eyes, and no mouth. All thirteen poses exist. Animations step by whole pixels or frames (`step-end` timing) rather than easing: eyes blink to one row, bars jump between one, three, and five pixels, glance shifts the eyes one pixel up and left, hop rises two pixels, wiggle shifts one pixel side to side, and the broadcast arcs are pixel staircases. Draw it at whole multiples of 26 px (26, 52, 78, 104) so every pixel stays square; `shape-rendering="crispEdges"` keeps other sizes sharp.
 
 The preview's **Retro** theme is a pale handheld-LCD palette (`#c7d1a4` ground, `#2c3618` ink), monospace type, square corners, and hard offset shadows; choosing it also switches to the Pixel style. Retro is a preview concept, not an ACORN browser theme.
 

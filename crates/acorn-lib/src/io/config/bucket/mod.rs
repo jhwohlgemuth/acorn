@@ -1,5 +1,7 @@
 //! Bucket transfer and local copy logic
 use self::source::{ArchiveBucketSource, BucketInput, BucketSourceAdapter, RepositoryBucketSource};
+#[cfg(feature = "netrc")]
+use crate::io::http::{download_with_progress_netrc, NetrcDownloadOptions};
 use crate::io::{
     bagit::Bag,
     config::transfer::{transfer_bucket_files, TransferManifest, TransferPolicy},
@@ -9,6 +11,8 @@ use crate::io::{
 use crate::util::constants::app::APPLICATION;
 use acorn_core::{options::RuntimeOptions, util::MimeType};
 use acorn_host::fs::{file_uri_to_path, TemporaryDirectory};
+#[cfg(feature = "netrc")]
+use acorn_host::{http::HttpPolicy, netrc::Netrc};
 use bon::Builder;
 use color_eyre::eyre::eyre;
 use futures::{future, stream, StreamExt, TryStreamExt};
@@ -83,6 +87,27 @@ pub struct ResolvedBucket {
 /// Explicit bucket sources resolved and downloaded as one transfer batch.
 #[derive(Clone, Debug, Default)]
 pub struct Sources(Vec<SourceInput>);
+/// Credentials and transport trust selected for one remote archive operation.
+#[cfg(feature = "netrc")]
+pub struct NetrcArchiveContext<'a> {
+    credentials: &'a Netrc,
+    http_policy: Option<HttpPolicy>,
+}
+#[cfg(feature = "netrc")]
+impl<'a> NetrcArchiveContext<'a> {
+    /// Use these credentials with the standard HTTPS transport policy.
+    pub fn new(credentials: &'a Netrc) -> Self {
+        Self {
+            credentials,
+            http_policy: None,
+        }
+    }
+    /// Trust additional roots or apply a narrower transport policy for this operation.
+    pub fn with_http_policy(mut self, policy: HttpPolicy) -> Self {
+        self.http_policy = Some(policy);
+        self
+    }
+}
 impl Bucket {
     /// Resolves and verifies a local or remote BagIt archive as a payload bucket.
     ///
@@ -102,8 +127,35 @@ impl Bucket {
                     .map(|_| path)
             }
         };
-        archive_path
-            .and_then(|path| ArchiveCandidate::from(path).extract(Some(temporary.path().join("extracted")), format))
+        archive_path.and_then(|path| Self::verified_archive(source, path, format, temporary))
+    }
+    /// Download, verify, and stage an eligible HTTPS BagIt archive with explicit netrc credentials.
+    #[cfg(feature = "netrc")]
+    pub async fn archive_with_netrc(
+        source: &str,
+        format: Option<MimeType>,
+        temporary: &TemporaryDirectory,
+        offline: bool,
+        context: &NetrcArchiveContext<'_>,
+    ) -> ApiResult<(Self, String)> {
+        match (offline, netrc_archive_eligible(source, format.as_ref())) {
+            | (true, _) => Err(eyre!("Offline mode cannot transfer authenticated remote archives")),
+            | (_, false) => Err(eyre!("Netrc authentication requires an HTTPS archive source")),
+            | (false, true) => {
+                let path = temporary.path().join("archive");
+                let transfer = NetrcDownloadOptions {
+                    http_policy: context.http_policy.clone(),
+                    ..NetrcDownloadOptions::new(context.credentials)
+                };
+                download_with_progress_netrc(source, &path, |_, _| {}, transfer)
+                    .await
+                    .and_then(|()| Self::verified_archive(&acorn_host::http::redact_url(source), path, format, temporary))
+            }
+        }
+    }
+    fn verified_archive(source: &str, path: PathBuf, format: Option<MimeType>, temporary: &TemporaryDirectory) -> ApiResult<(Self, String)> {
+        ArchiveCandidate::from(path)
+            .extract(Some(temporary.path().join("extracted")), format)
             .and_then(|root| bag_root(&root))
             .and_then(Bag::verify_payload)
             .map(|payload| (Self::from_payload(source, payload), source.to_string()))
@@ -265,6 +317,27 @@ impl SourceInput {
             }
         }
     }
+    /// Resolve only an HTTPS BagIt archive using one explicit credential context.
+    #[cfg(feature = "netrc")]
+    pub async fn resolve_with_netrc(self, format: Option<MimeType>, offline: bool, context: &NetrcArchiveContext<'_>) -> ApiResult<ResolvedBucket> {
+        match (offline, self) {
+            | (true, _) => Err(eyre!("Offline mode cannot transfer authenticated remote archives")),
+            | (false, Self::Uri(source)) if netrc_archive_eligible(&source, format.as_ref()) => {
+                match TemporaryDirectory::create(&format!("{APPLICATION}-bagit")) {
+                    | Ok(temporary) => match Bucket::archive_with_netrc(&source, format, &temporary, false, context).await {
+                        | Ok((bucket, provenance)) => Ok(ResolvedBucket {
+                            bucket,
+                            provenance: Some(provenance),
+                            _temporary: Some(temporary),
+                        }),
+                        | Err(why) => Err(why),
+                    },
+                    | Err(why) => Err(why.into()),
+                }
+            }
+            | (false, _) => Err(eyre!("Netrc authentication requires HTTPS archive sources only")),
+        }
+    }
 }
 impl From<Vec<SourceInput>> for Sources {
     fn from(value: Vec<SourceInput>) -> Self {
@@ -292,6 +365,57 @@ impl Sources {
             }
         }
     }
+    /// Check an opt-in netrc batch before loading credentials or creating transfer output.
+    #[cfg(feature = "netrc")]
+    pub fn validate_netrc_sources(&self, offline: bool, format: Option<&MimeType>) -> ApiResult<()> {
+        match (
+            self.0.is_empty(),
+            offline,
+            self.0.iter().all(|source| match source {
+                | SourceInput::Uri(uri) => netrc_archive_eligible(uri, format),
+                | SourceInput::Bucket(_) => false,
+            }),
+        ) {
+            | (true, _, _) => Err(eyre!("No download URL or configuration file found")),
+            | (_, true, _) => Err(eyre!("Offline mode cannot transfer authenticated remote archives")),
+            | (_, _, false) => Err(eyre!("Netrc authentication requires HTTPS archive sources only")),
+            | (false, false, true) => Ok(()),
+        }
+    }
+    /// Download a batch of HTTPS BagIt archives with one explicit credential context.
+    ///
+    /// Every source is checked before a temporary directory, network request, or output write.
+    #[cfg(feature = "netrc")]
+    pub async fn download_with_netrc(self, options: &BucketOptions, format: Option<MimeType>, context: &NetrcArchiveContext<'_>) -> ApiResult<usize> {
+        match self.validate_netrc_sources(options.common.offline, format.as_ref()) {
+            | Err(why) => Err(why),
+            | Ok(()) => {
+                stream::iter(self.0)
+                    .then(|source| {
+                        let format = format.clone();
+                        async move {
+                            match source.resolve_with_netrc(format, false, context).await {
+                                | Ok(bucket) => bucket.transfer(options, TransferPolicy::Download).await,
+                                | Err(why) => Err(why),
+                            }
+                        }
+                    })
+                    .try_fold(0_usize, |total, count| future::ready(Ok(total.saturating_add(count))))
+                    .await
+            }
+        }
+    }
+}
+#[cfg(feature = "netrc")]
+fn netrc_archive_eligible(source: &str, format: Option<&MimeType>) -> bool {
+    reqwest::Url::parse(source).ok().is_some_and(|url| {
+        url.scheme() == "https"
+            && url.host_str().is_some()
+            && matches!(
+                format.cloned().unwrap_or_else(|| MimeType::from(url.path())),
+                MimeType::Gzip | MimeType::SevenZip | MimeType::Tar | MimeType::Zip
+            )
+    })
 }
 fn bag_root(root: &Path) -> ApiResult<PathBuf> {
     match root.join("bagit.txt").is_file() {
@@ -311,3 +435,6 @@ fn bag_root(root: &Path) -> ApiResult<PathBuf> {
             }),
     }
 }
+
+#[cfg(all(test, feature = "netrc"))]
+mod tests;

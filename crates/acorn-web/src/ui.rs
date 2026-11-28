@@ -101,7 +101,7 @@ impl ToolSessions {
         Self {
             activity: ToolSignals::isolated(),
             big_o: ToolSignals::isolated(),
-            crosswalk: ToolSignals::isolated(),
+            crosswalk: ToolSignals::isolated_with_request(default_request_for(Tool::Crosswalk)),
             diff: ToolSignals::isolated(),
             discover: ToolSignals::isolated(),
             fair: ToolSignals::new(
@@ -231,10 +231,136 @@ fn ChoiceField(
         }
     }
 }
+fn conversion_overview(request: &Request, result: Option<&Value>) -> Option<(String, String, String)> {
+    let resolved = |selected: &str, key: &str| {
+        if selected == "auto" {
+            result
+                .and_then(|value| value.get(key))
+                .and_then(Value::as_str)
+                .unwrap_or("auto")
+                .to_owned()
+        } else {
+            selected.to_owned()
+        }
+    };
+    let source = resolved(&request.standard, "source");
+    let input_format = resolved(&request.format, "inputFormat");
+    let target = match request.target.as_str() {
+        | "same" => source.clone(),
+        | "auto" => result
+            .and_then(|value| value.get("target"))
+            .and_then(Value::as_str)
+            .unwrap_or("auto")
+            .to_owned(),
+        | selected => selected.to_owned(),
+    };
+    let output_format = match request.output_format.as_str() {
+        | "same" => input_format.clone(),
+        | "auto" => result
+            .and_then(|value| value.get("format"))
+            .and_then(Value::as_str)
+            .unwrap_or("auto")
+            .to_owned(),
+        | selected => selected.to_owned(),
+    };
+    let short_standard = |value: &str| match value {
+        | "auto" => String::new(),
+        | selected => STANDARD_CHOICES
+            .iter()
+            .find(|(standard, _, _)| standard.to_string() == selected)
+            .map_or_else(|| selected.to_uppercase(), |(_, short, _)| (*short).to_owned()),
+    };
+    let short_format = |value: &str| match value {
+        | "auto" => String::new(),
+        | selected => FORMAT_CHOICES
+            .iter()
+            .find(|(format, _, _)| format.metadata_format_key() == selected)
+            .map_or_else(|| selected.to_uppercase(), |(_, short, _)| (*short).to_owned()),
+    };
+    let side = |standard: &str, format: &str| {
+        [short_standard(standard), short_format(format)]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let from = if source == target && source != "auto" {
+        short_format(&input_format)
+    } else {
+        side(&source, &input_format)
+    };
+    let to = if source == target && source != "auto" {
+        short_format(&output_format)
+    } else {
+        side(&target, &output_format)
+    };
+    let full = match (from.is_empty(), to.is_empty()) {
+        | (false, false) => format!("{from} to {to}"),
+        | (false, true) => format!("From {from}"),
+        | (true, false) => format!("To {to}"),
+        | (true, true) => String::new(),
+    };
+    (!full.is_empty()).then_some((from, to, full))
+}
+fn crosswalk_format_choices() -> Vec<(String, String, &'static str)> {
+    once(("auto".into(), "AUTO".into(), "Infer a supported format"))
+        .chain(
+            FORMAT_CHOICES
+                .into_iter()
+                .map(|(format, short, title)| (format.metadata_format_key().into(), short.into(), title)),
+        )
+        .collect()
+}
+fn crosswalk_format_widths() -> Vec<usize> {
+    once(48).chain(FORMAT_WIDTHS).collect()
+}
+fn crosswalk_output_format_choices() -> Vec<(String, String, &'static str)> {
+    once(("auto".into(), "AUTO".into(), "Infer a supported format"))
+        .chain(
+            FORMAT_CHOICES
+                .into_iter()
+                .filter(|(format, _, _)| !matches!(format, MimeType::Cff | MimeType::Text))
+                .map(|(format, short, title)| (format.metadata_format_key().into(), short.into(), title)),
+        )
+        .collect()
+}
+fn crosswalk_output_format_widths() -> Vec<usize> {
+    once(48)
+        .chain(
+            FORMAT_CHOICES
+                .into_iter()
+                .zip(FORMAT_WIDTHS)
+                .filter(|((format, _, _), _)| !matches!(format, MimeType::Cff | MimeType::Text))
+                .map(|(_, width)| width),
+        )
+        .collect()
+}
+fn crosswalk_standard_choices() -> Vec<(String, String, &'static str)> {
+    once(("auto".into(), "AUTO".into(), "Infer the associated standard"))
+        .chain(
+            STANDARD_CHOICES
+                .into_iter()
+                .filter(|(standard, _, _)| {
+                    matches!(
+                        standard,
+                        Standard::Datacite | Standard::DublinCore | Standard::Raid | Standard::ResearchActivityData
+                    )
+                })
+                .map(|(standard, short, title)| (standard.to_string(), short.into(), title)),
+        )
+        .collect()
+}
 /// Default form state for one browser tool.
 pub(crate) fn default_request_for(tool: Tool) -> Request {
     let default = Request::default();
-    if tool == Tool::Format {
+    if tool == Tool::Crosswalk {
+        Request {
+            format: "auto".into(),
+            output_format: "auto".into(),
+            standard: "auto".into(),
+            ..default
+        }
+    } else if tool == Tool::Format {
         Request {
             fuzzy: "strict".into(),
             ..default
@@ -1044,17 +1170,10 @@ pub(crate) fn standard_for_format_file(tool: Tool, mime: Option<MimeType>, previ
     }
 }
 #[component]
-fn StandardField(label: &'static str, value: String, crosswalk: bool, onchange: EventHandler<String>) -> Element {
+fn StandardField(label: &'static str, value: String, onchange: EventHandler<String>) -> Element {
     let choices = STANDARD_CHOICES
         .iter()
         .copied()
-        .filter(|(standard, _, _)| {
-            !crosswalk
-                || matches!(
-                    standard,
-                    Standard::Datacite | Standard::DublinCore | Standard::Raid | Standard::ResearchActivityData
-                )
-        })
         .map(|(standard, abbreviation, title)| (standard.to_string(), abbreviation.to_owned(), title))
         .collect();
     rsx! { ChoiceField { label, value, choices, width: 37, widths: Vec::new(), onchange } }
@@ -1454,6 +1573,12 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                 .map(|file| (file.clone(), formatted, input.clone()))
         });
     let undo_available = tool == Tool::Format && selected_file.is_some() && format_source().is_some();
+    let overview = (tool == Tool::Crosswalk)
+        .then(|| {
+            let resolved = result().and_then(Result::ok);
+            conversion_overview(&current, resolved.as_ref())
+        })
+        .flatten();
     rsx! {
         document::Title { "{title} · {APP_NAME}" }
         if let Some(file) = edited_file.filter(|_| tool != Tool::Format || result().is_none()) { div { class: "editor-draft", role: "status",
@@ -1577,6 +1702,13 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                 section { class: "card editor",
                     div { class: "input-heading",
                         h2 { class: "section-heading", "Input" }
+                        if let Some((from, to, description)) = overview {
+                            span { class: "conversion-overview", title: description.clone(), "aria-label": description,
+                                if !from.is_empty() { span { "{from}" } }
+                                Icon { name: "shuffle" }
+                                if !to.is_empty() { span { "{to}" } }
+                            }
+                        }
                         button { class: if !example_loaded() || input.trim().is_empty() { "sample-action" } else { "sample-action example-hidden" },
                             disabled: example_loaded() && !input.trim().is_empty(),
                             title: match tool { Tool::Activity | Tool::Standard => "Load intentionally flawed RAD with multiple validation issues", Tool::Diff => "Load a nested JSON example for semantic diff", Tool::BigO | Tool::Crosswalk | Tool::Discover | Tool::Fair | Tool::Format | Tool::Inspect | Tool::Readability => "Load a detailed example" },
@@ -1592,7 +1724,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                         if tool == Tool::BigO {
                             BigOInputMode { discovered, onchange: move |mode: String| { if let Ok(mode) = mode.parse::<Mode>() { example_loaded.set(false); request.set(Request { mode, ..request() }); } } }
                         }
-                        if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Fair) { StandardField { label: "Standard", value: current.standard.clone(), crosswalk: tool == Tool::Crosswalk, onchange: move |v| request.set(Request { standard: v, ..request() }) } }
+                        if matches!(tool, Tool::Standard | Tool::Fair) { StandardField { label: "Standard", value: current.standard.clone(), onchange: move |v| request.set(Request { standard: v, ..request() }) } }
                         if tool == Tool::Format {
                             ChoiceField { label: "Standard", value: current.standard.clone(), choices: vec![("citation-file-format".into(), "CFF".into(), "Citation File Format"), ("datacite".into(), "DCITE".into(), "DataCite Metadata Schema"), ("dublin-core".into(), "DCMI".into(), "Dublin Core"), ("invenio".into(), "INV".into(), "InvenioRDM"), ("research-activity-data".into(), "RAD".into(), "Research Activity Data")], width: 42, widths: Vec::new(), onchange: move |v: String| {
                                 let previous = request();
@@ -1610,9 +1742,23 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                                 request.set(Request { standard: v, format, ..previous });
                             } }
                         }
-                        if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
+                        if matches!(tool, Tool::Standard | Tool::Format) {
                             ChoiceField { label: "Format", value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| tool != Tool::Format || match current.standard.as_str() { "citation-file-format" => matches!(format, MimeType::Cff | MimeType::Json | MimeType::Yaml), "datacite" | "invenio" => matches!(format, MimeType::Json | MimeType::Yaml), "dublin-core" => matches!(format, MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml), _ => matches!(format, MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Yaml | MimeType::Zon) }).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
                             if tool == Tool::Format && current.format == "jsonc" { p { class: "muted small", "JSONC comments are removed when formatting." } }
+                        }
+                        if tool == Tool::Crosswalk {
+                            div { class: "conversion-options",
+                                div { class: "conversion-side",
+                                    h3 { "IN" }
+                                    ChoiceField { label: "Input standard", value: current.standard.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| request.set(Request { standard: v, ..request() }) }
+                                    ChoiceField { label: "Input format", value: current.format.clone(), choices: crosswalk_format_choices(), width: 48, widths: crosswalk_format_widths(), onchange: move |v| request.set(Request { format: v, ..request() }) }
+                                }
+                                div { class: "conversion-side",
+                                    h3 { "OUT" }
+                                    ChoiceField { label: "Output standard", value: current.target.clone(), choices: crosswalk_standard_choices(), width: 42, widths: Vec::new(), onchange: move |v| request.set(Request { target: v, ..request() }) }
+                                    ChoiceField { label: "Output format", value: current.output_format.clone(), choices: crosswalk_output_format_choices(), width: 48, widths: crosswalk_output_format_widths(), onchange: move |v| request.set(Request { output_format: v, ..request() }) }
+                                }
+                            }
                         }
                         if !skip_choices.is_empty() {
                             div { class: "check-settings-row",
@@ -1652,7 +1798,6 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                                 }
                             }
                         }
-                        if tool == Tool::Crosswalk { StandardField { label: "Destination", value: current.target.clone(), crosswalk: true, onchange: move |v| request.set(Request { target: v, ..request() }) } }
                         if tool == Tool::Readability {
                             ReadabilityControls { label: "Metric", metric: current.metric.clone(), threshold: current.threshold.clone(),
                                 onmetric: move |v| request.set(Request { metric: v, ..request() }),
@@ -1669,7 +1814,17 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                             section { class: "import-seeds", "aria-labelledby": "import-seeds-title",
                                 header { class: "import-seeds-heading",
                                     h3 { id: "import-seeds-title", "Import seeds" }
-                                    span { "When required" }
+                                    details { class: "import-seeds-help",
+                                        summary { "aria-label": "How to use import seeds", title: "How to use import seeds", Icon { name: "info" } }
+                                        div { class: "import-seeds-help-panel", role: "note",
+                                            p { "Use these fields when converting RAiD or Dublin Core into Research Activity Data (RAD). Leave them empty for other conversions." }
+                                            ul {
+                                                li { strong { "Contact JSON: " } "Paste a complete RAD contact object with jobTitle, givenName, familyName, email, telephone, url, and organization." }
+                                                li { strong { "Local identifier: " } "Enter an ID for the new RAD record. Dublin Core imports always need one. RAiD imports need one when the source has no ACORN alternate identifier." }
+                                            }
+                                        }
+                                    }
+                                    span { class: "import-seeds-note", "When required" }
                                 }
                                 div { class: "field", span { "Contact JSON" } CodeEditor { id: "contact", label: "Contact JSON", language: "json", rows: 3, value: current.contact.clone(), oninput: move |value| request.set(Request { contact: value, ..request() }) } }
                                 label { class: "field", "Local identifier" input { value: current.local_identifier.clone(), oninput: move |e| request.set(Request { local_identifier: e.value(), ..request() }) } }
