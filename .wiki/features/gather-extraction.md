@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Deterministic and assisted gather extraction
 description: Add bounded CSS extraction to gather, then an explicitly selected typed inference fallback for unresolved required fields.
+created: "2026-10-03"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [workspace, acorn-lib, acorn-cli, acorn-tui]
@@ -23,7 +25,10 @@ Both modes feed the existing validated candidate boundary. Deterministic values 
 
 # Current evidence
 
-- Gather already accepts files, directories, URLs, and text and performs identifier discovery, but it has no HTML field-mapping contract.
+- November 28 GAT-01 and the pure normalization portion of GAT-02 are implemented in `io/gather/extraction.rs`. Immutable mappings validate destination fields, split the first `=`, preserve CSS, separate attribute selection, and reject duplicate destinations. Supplied match normalization preserves first-match provenance, collapses Unicode whitespace, drops empties, deduplicates, rejects ambiguous scalars, and reports missing required values. `tests/gather_extraction.rs` exercises the same source without enabling host analysis. CSS compilation, DOM extraction, fetching and CLI/TUI integration remain unimplemented.
+- GAT-00 is a newly identified prerequisite: the current library has no direct HTML/CSS parser dependency and no independent scraping/inference capability features. ABW owns the dirty workspace manifests/lockfile; do not edit them concurrently. The phase write sets below supersede the obsolete `src/scrape`/`src/inference` paths.
+
+- The existing gather command accepts files, directories, URLs, and text and performs identifier discovery; it does not yet expose the new HTML field-mapping contract.
 - ACORN has shared HTTP and offline policy. The global `--threads` setting controls Rayon CPU work and is not a network-concurrency contract.
 - `Sidecar` and `ModelKitManifest` provide useful concrete adapter patterns but do not establish a uniform structured-extraction provider registry.
 - TUI gather duplicates loading, discovery, persistence, and offline behavior that already exists in shared source and record APIs.
@@ -32,7 +37,7 @@ Both modes feed the existing validated candidate boundary. Deterministic values 
 # Project code boundaries
 
 - **Update:** focused gather and discovery modules, shared HTTP-policy integration, CLI/TUI gather composition, workspace and `acorn-lib` feature wiring, documentation, and generated help when syntax changes.
-- **Create:** `crates/acorn-lib/src/scrape/{mod,config,extract,fetch}.rs`, then `crates/acorn-lib/src/inference/{mod,provider,request,response}.rs`; dedicated fixtures under `tests/fixtures/scrape/` and `tests/fixtures/inference/`.
+- **Create:** `crates/acorn-lib/src/io/gather/{mod,extraction,fetch,inference}.rs`, with dedicated fixtures under `tests/fixtures/gather/`. Register the module in `io/mod.rs`; feature/dependency wiring belongs to GAT-00. The selector contract has a lightweight integration test at `crates/acorn-lib/tests/gather_extraction.rs`.
 - **Delete:** TUI-local loading, HTTP, and persistence paths after parity tests prove it consumes the shared pipeline. Do not delete deterministic values when inference is enabled.
 
 # Dependencies
@@ -44,7 +49,9 @@ The deterministic slice consumes the existing HTTP/offline and source-document b
 ## Deterministic extraction
 
 - Add `--scrape` and repeatable `--selector FIELD=CSS` arguments. Split on the first `=` so valid CSS may contain colons and equals signs.
-- Validate `FIELD` before fetching. Specify text versus attribute extraction, zero/one/many match behavior, document order, whitespace normalization, duplicate handling, and required-field behavior.
+- Validate `FIELD` before fetching. The first typed contract supports `title`, `subtitle`, and `sections.{achievement,approach,capabilities,challenge,impact,mission}`; structured entities, identifiers and controlled vocabularies require validated adapters before expanding the field set.
+- Mapping syntax splits only the first `=` and trims surrounding field/CSS whitespace. Preserve CSS internals. Typed attribute selection stays separate from CSS syntax. Default mappings are optional descendant text; requiredness is explicit.
+- Preserve document order, normalize Unicode whitespace to single spaces, omit empty values, and deduplicate exact normalized values retaining the first match's provenance. Scalar fields reject multiple distinct values. A missing required field is unresolved, never an instruction to bypass a transport or validation error. Duplicate destination mappings are rejected; CSS selector lists handle multiple matches. GAT-02 compiles all CSS before I/O and implements these value rules.
 - Parse the original response. Sanitization is unnecessary because this slice neither trusts markup for rendering nor sends it to a model.
 - Use a scraping-specific asynchronous concurrency limit. Bound response bytes, decompression, accepted media and encodings, redirects, destinations, timeouts, retries, private/link-local addresses, credential forwarding, and cache metadata.
 - Record source URI, final URI, retrieval time, selector mapping, and each extracted value's provenance.
@@ -91,25 +98,26 @@ Each step must pass before the next begins. The inference slice cannot weaken a 
 
 # Execution phases
 
-## GAT-01 — Define normalized selector requests
+## GAT-00 — Wire optional extraction dependencies
 
-- Status: ready
+- Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-lib/src/io/gather/extraction.rs`
-- Primary integration lock: gather extraction service
-- Outcome: Parse first-`=` field/CSS mappings and freeze field, text/attribute, cardinality, order, whitespace, duplicate, and required rules.
-- Focused validation: Run valid/invalid selector and normalization table tests.
-- Handoff: Remove GAT-01 and expose immutable selector requests.
+- Prerequisites: ABW releases the workspace manifest/lockfile lock; verify dependency/MSRV/license compatibility before adoption.
+- Exact write set: `Cargo.toml`, `Cargo.lock`, `crates/acorn-lib/Cargo.toml`, `crates/acorn-lib/src/io/gather/mod.rs`
+- Primary integration lock: Workspace graph
+- Outcome: Add an optional HTML/CSS parser behind an independent scraping capability, retaining selector contracts using existing dependencies under analysis and excluding parser dependencies from default/portable builds. Reconcile downstream CLI feature activation in a separate bounded phase if needed.
+- Parser candidate: `scraper` 0.29.0 exposes `Html::parse_document`, `Selector::parse`, ordered element selection, attributes and descendant text in its [primary documentation](https://docs.rs/scraper/0.29.0/scraper/). Its [feature documentation](https://docs.rs/crate/scraper/0.29.0/features) shows default `errors` and CLI `main`; disable defaults for a library-only dependency. These APIs/features were inspected November 28; compilation, MSRV and license acceptance remain unverified. Keep the DOM local to synchronous extraction and return owned values before async/TUI composition.
+- Focused validation: Feature-tree checks, parser smoke, default/no-default and WASM compilation, dependency/license checks.
+- Handoff: Release the manifest lock and make GAT-02 ready against the accepted selector contract.
 
 ## GAT-02 — Implement pure deterministic extraction
 
-- Status: planned
+- Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: GAT-01
+- Prerequisites: GAT-00; accepted selector and normalization contract
 - Exact write set: `crates/acorn-lib/src/io/gather/extraction.rs`, `tests/fixtures/gather/extraction.html`
 - Primary integration lock: gather extraction service
-- Outcome: Extract ordered values and per-value provenance from supplied HTML without transport or inference.
+- Outcome: Compile every CSS selector before I/O; extract descendant text or attributes from supplied HTML and feed the existing normalization/provenance contract. No transport or inference. The pure normalization portion is implemented; this phase retains DOM extraction and fixture acceptance.
 - Focused validation: Run zero/one/many, attribute, Unicode, malformed markup, duplicate, and required-field tests.
 - Handoff: Remove GAT-02 and freeze deterministic results.
 

@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Browser workspace runtime performance
 description: Shrink the ROR and WASM payloads, and measure build, observer and caching changes for the deployed acorn-web app.
+created: "2026-11-14"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-wasm, acorn-schema]

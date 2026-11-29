@@ -2,6 +2,8 @@
 type: Plan
 title: CZML standard data model
 description: Add a portable, validated acorn_schema::standard::czml model of CZML 1.0 documents, packets, time-dynamic properties, materials, and core graphics with schema-pinned conformance fixtures, then register it as the detectable, schema-checkable Standard::Czml, listed in the browser's standard picker.
+created: "2026-11-26"
+updated: "2026-11-29"
 difficulty: high
 impact: medium
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-service, acorn-cli, acorn-wasm, acorn-web]

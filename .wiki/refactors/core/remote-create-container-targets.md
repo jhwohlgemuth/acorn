@@ -2,6 +2,8 @@
 type: Plan
 title: "Harden container creation on remote Docker hosts"
 description: "Add preflight, rollback, cleanup, and live validation to SSH-backed remote container creation."
+created: "2026-07-26"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-lib]

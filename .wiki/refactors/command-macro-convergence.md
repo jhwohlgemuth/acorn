@@ -2,6 +2,8 @@
 type: Plan
 title: Centralize Rust subprocess construction through cmd! and args!
 description: Route Rust child-process creation through the ACORN command macros while preserving native process behavior and platform boundaries.
+created: "2026-11-27"
+updated: "2026-11-29"
 difficulty: high
 impact: medium
 package: [acorn-cmd, acorn-cli, acorn-lib, acorn-host, acorn-daemon, acorn-macros, acorn-web, xtask]

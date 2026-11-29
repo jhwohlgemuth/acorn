@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Frontend static analysis and release minification
 description: Gate browser and shared desktop frontend builds on CSS, JavaScript and TypeScript analysis, then produce verified minified release assets.
+created: "2026-11-12"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-web, acorn-wasm]

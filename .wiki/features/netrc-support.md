@@ -2,6 +2,8 @@
 type: Plan
 title: Opt-in netrc authentication for native downloads
 description: Validate the completed native netrc download path on Windows and close its release checks.
+created: "2026-11-11"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-host, acorn-lib, acorn-cli]

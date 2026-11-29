@@ -1,0 +1,39 @@
+# Reuse native Rust tooling while targeting Ubuntu 22.04's glibc baseline.
+ARG BUILD_IMAGE=rust:1.98.0-slim
+FROM ${BUILD_IMAGE} AS toolchain
+FROM node:20.19.2-bullseye-slim AS node
+FROM ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+ENV RUSTUP_TOOLCHAIN=1.98.0
+RUN apt-get update && apt-get install --no-install-recommends --yes \
+        build-essential \
+        ca-certificates \
+        clang \
+        cmake \
+        curl \
+        dbus-x11 \
+        desktop-file-utils \
+        file \
+        git \
+        libssl-dev \
+        libwebkit2gtk-4.1-dev \
+        npm \
+        patchelf \
+        pkg-config \
+        python3 \
+        python3-tomli \
+        squashfs-tools \
+        xauth \
+        xdg-utils \
+        xvfb \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=toolchain /usr/local/cargo/bin/rustup /root/.cargo/bin/rustup
+COPY --from=toolchain /usr/local/rustup/ /root/.rustup/
+ENV PATH="/opt/acorn-tauri/node_modules/.bin:/root/.cargo/bin:${PATH}"
+RUN rustup set auto-self-update disable \
+    && rustup toolchain install 1.98.0 --profile minimal --component clippy \
+    && ln -s rustup /root/.cargo/bin/cargo \
+    && ln -s rustup /root/.cargo/bin/rustc \
+    && npm install --prefix /opt/acorn-tauri @tauri-apps/cli@2.13.0
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+WORKDIR /work

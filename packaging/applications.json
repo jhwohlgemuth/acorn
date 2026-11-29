@@ -3,7 +3,7 @@
   "applications": {
     "acorn-desktop": {
       "manifest": "crates/acorn-desktop/Cargo.toml",
-      "state": "planned",
+      "state": "development",
       "delivery": "Signed native bundles and package-manager channels",
       "remaining_phases": ["ABW-11", "ABW-13", "ABW-14", "ABW-15", "ABW-21", "ABW-23", "ABW-24", "ABW-25", "ABW-26", "ABW-27", "ABW-28", "ABW-29", "ABW-30"]
     },

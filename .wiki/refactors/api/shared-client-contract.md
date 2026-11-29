@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Complete the shared API client contract
 description: Finish endpoint, request, invocation, configuration, error, health, and OpenAPI boundaries before extracting provider clients.
+created: "2026-10-03"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-schema]

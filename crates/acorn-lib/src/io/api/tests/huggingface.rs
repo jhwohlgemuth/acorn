@@ -1,6 +1,7 @@
 use crate::io::api::huggingface::{
-    extract_sha256, next_page, target_path_from_sidecar, Candidate, CandidateSelection, Candidates, Downloaded, HuggingFaceWeightsExt, ModelInfo,
-    ModelInfoExtension, Options, RepositoryResolution, SearchOptions,
+    extract_sha256, next_page, target_path_from_sidecar, Candidate, CandidateSelection, Candidates, Downloaded, HuggingFaceRepository,
+    HuggingFaceRepositoryFile, HuggingFaceRepositoryFiles, HuggingFaceWeightsExt, ModelInfo, ModelInfoExtension, Options, RepositoryIdentifier,
+    RepositoryResolution, SearchOptions,
 };
 use crate::io::api::Endpoint;
 use crate::io::model::ContextLength;
@@ -12,6 +13,7 @@ use serde_json::{json, Value};
 fn model(value: Value) -> ModelInfo {
     serde_json::from_value(value).unwrap()
 }
+
 #[test]
 fn test_base_models_accepts_legacy_current_and_null_shapes() {
     let legacy = model(json!({"id": "community/legacy", "baseModels": ["acme/base"]}));
@@ -114,7 +116,6 @@ fn test_gguf_context_metadata_is_optional_and_tolerant() {
     assert_eq!(null.context_length(()), None);
     assert_eq!(malformed.context_length(()), None);
 }
-
 #[test]
 fn test_has_gguf_files() {
     let gguf = model(json!({"id": "mozilla/test-llama", "siblings": [{"rfilename": "tiny-llama.gguf"}]}));
@@ -199,6 +200,68 @@ fn test_next_page_rejects_cross_origin_link() {
     assert!(next_page(&headers, &endpoint).is_err());
 }
 #[test]
+fn test_repository_filter_preserves_resolved_identity_and_revision() {
+    let files = ["model-Q4_K_M.gguf", "model-Q8_0.gguf", "README.md"]
+        .into_iter()
+        .map(|path| HuggingFaceRepositoryFile {
+            path: path.to_string(),
+            size: Some(42),
+        })
+        .collect();
+    let repository = HuggingFaceRepositoryFiles::new("community/model-GGUF", "pinned-revision", files);
+    let selected = repository.filter(Some(r".*Q4_K_M\.gguf$"), None).unwrap();
+    assert_eq!(selected.identifier, "community/model-GGUF");
+    assert_eq!(selected.revision, "pinned-revision");
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].path, "model-Q4_K_M.gguf");
+    assert_eq!(repository.len(), 3);
+}
+#[test]
+fn test_repository_identifier_preserves_case_and_safe_url_path() {
+    for value in ["acme/model", "Org_1/Model-v2.0", "a/b", "123/_model_"] {
+        let identifier = value.parse::<RepositoryIdentifier>().unwrap();
+        assert_eq!(identifier.as_ref(), value);
+        assert_eq!(identifier.to_string(), value);
+        assert_eq!(
+            format!("https://huggingface.co/{identifier}/resolve/main/model.gguf"),
+            format!("https://huggingface.co/{value}/resolve/main/model.gguf")
+        );
+    }
+    assert!(RepositoryIdentifier::new(format!("owner/{}", "a".repeat(96))).is_ok());
+}
+#[test]
+fn test_repository_identifier_rejects_ambiguous_and_unsafe_paths() {
+    for value in [
+        "",
+        "model",
+        "/model",
+        "owner/",
+        "a/b/c",
+        "../model",
+        "a/..",
+        "a/.model",
+        "a/model.",
+        "a/-model",
+        "a/model-",
+        "a/model..v2",
+        "a/model--v2",
+        "a/model.git",
+        "a/b%2fc",
+        "a/b?x=1",
+        "a/b#x",
+        "a/b\\c",
+        "https://huggingface.co/a/b",
+        " a/b",
+        "a/b ",
+        "a/b\n",
+        "a/café",
+        "组织/model",
+    ] {
+        assert!(RepositoryIdentifier::new(value).is_err(), "accepted {value:?}");
+    }
+    assert!(RepositoryIdentifier::new(format!("owner/{}", "a".repeat(97))).is_err());
+}
+#[test]
 fn test_repository_resolution_identifies_direct_and_fallback_values() {
     let direct = RepositoryResolution::direct("acme/model", 1);
     assert!(!direct.is_fallback());
@@ -210,6 +273,12 @@ fn test_repository_resolution_identifies_direct_and_fallback_values() {
     assert_eq!(fallback.requested(), "acme/model");
     assert_eq!(fallback.resolved(), "community/model-GGUF");
     assert_eq!(fallback.into_parts(), ("acme/model".to_string(), "community/model-GGUF".to_string(), 2));
+}
+#[tokio::test]
+async fn test_repository_resolution_rejects_missing_identity_before_network() {
+    let options = Options::init().domain("127.0.0.1:1").build();
+    let error = HuggingFaceRepositoryFiles::resolve(&options).await.unwrap_err();
+    assert_eq!(error.to_string(), "Missing Hugging Face repository identifier");
 }
 #[test]
 fn test_repository_resolution_transforms_values_without_losing_identity() {

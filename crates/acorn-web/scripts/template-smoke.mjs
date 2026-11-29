@@ -33,14 +33,15 @@ try {
     page.on("request", request => {
         if (request.url().startsWith("https://")) errors.push(`Unexpected network request: ${request.url()}`);
     });
+    const chooseHomeTemplate = async name => {
+        await page.getByRole("button", { name: /Start from template/ }).click();
+        await page.getByRole("region", { name: "Project templates" }).getByRole("button", { name }).click();
+    };
+
     const visit = async path => {
         await page.goto(origin + prefix + path);
         await page.locator("main").waitFor();
         if (path === "/") await page.locator(".home .load-tile > button strong").first().waitFor();
-    };
-    const chooseHomeTemplate = async name => {
-        await page.getByRole("button", { name: /Start from template/ }).click();
-        await page.getByRole("region", { name: "Project templates" }).getByRole("button", { name }).click();
     };
     await visit("/");
     assert.deepEqual(await page.locator(".home .load-tile > button strong").allTextContents(), ["Open file or folder", "Start from template", "Drop content"]);
@@ -84,11 +85,15 @@ try {
     await restored.waitForFunction(() => document.querySelector(".sidebar-session")?.textContent.includes("1 activity"));
     await restored.close();
     await visit("/");
+    assert.equal(await page.getByRole("button", { name: "Download current project ZIP" }).count(), 0);
+    await visit("/settings");
+    await page.locator("#app-data > summary").click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download current project ZIP" }).click();
     const archive = await readFile(await (await download).path());
     assert.equal(archive.toString("ascii", 0, 4), "PK\u0003\u0004");
     assert.ok(archive.includes(Buffer.from("starter/index.json")));
+    await visit("/");
     await chooseHomeTemplate(/Publication project/);
     await preview.getByRole("button", { name: "Create from template" }).click();
     assert.equal(await page.locator("#content").inputValue().then(value => JSON.parse(value).meta.identifier.length > 0), true);

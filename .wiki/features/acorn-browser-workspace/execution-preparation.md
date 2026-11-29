@@ -9,7 +9,7 @@ The [canonical ABW phases](index.md#execution-phases) own outcomes, exact write 
 - ABW-03/04/05/06/07/16/32 are accepted: November 25 native, real-WASM, built Chromium, Firefox, and WebKit matrices cover their remaining manual-tool, effect, folder, and fake-context WebMCP cases. ABW-19 is user-deferred and its hosted private-provider recheck remains open. Local Chrome 158 has no native WebMCP registration API.
 - GPH-01–06 are accepted; GPH-07 waits for ABW-63–65 combined-source acceptance. Check current file ownership before claiming any ABW lock, especially shared browser UI, map, parity, and wiki files. No workspace-wide formatting during concurrent implementation.
 - The shared `.wiki/index.md`, `.wiki/features/index.md`, `.wiki/plan-network.md`, and `.wiki/parallel-execution.md` now summarize the remaining ABW chain without the pruned tool phases. Keep these current as phase handoffs change.
-- The monthly portfolio review dated November 13 is current for November. This is a targeted ABW review, not a new portfolio-wide audit.
+- The portfolio-wide review dated November 28 is current for November. This is a targeted ABW review, not a new portfolio-wide audit.
 
 ## Execution path to a browser build ready for embedding
 
@@ -47,14 +47,26 @@ Prepare fictional, locally served RAD/bucket fixtures for the cross-bucket and 5
 
 ## Desktop MVP start gate and separate work
 
+**November 28 owner override:** prioritize desktop MVP and Oakley Ask using the current shared frontend. Manual acceptance will follow implementation; the historical finish-web-first dependency below no longer blocks this implementation batch. Keep all unverified browser and native acceptance rows open.
+
 The canonical **ABW-11** prerequisite is ABW-18 plus the accepted browser composition/shell. For the requested *finish-web-first* handoff, also complete ABW-72 and ABW-08 before starting ABW-11, so the Tauri shell embeds one reviewed static asset set. The ABW-11 review packet should contain the accepted browser revision, built asset path and hashes, one-payload/export check, map resource measurements, offline/network evidence, dev-server/asset-staging commands, and the known unverified browser rows. Then assign the manifest, lockfile, frontend server, and native shell lock to one owner.
 
 ABW-11 creates only the minimal Tauri shell and restrictive asset/CSP boundary. **ABW-12** adds native single-file open/save after ABW-06; **ABW-17** adds selected-folder loading after ABW-12 and ABW-16. **ABW-45** freezes the broader companion/capability matrix after those native effects. These are successive desktop implementation gates, not work to fold into ABW-08 or ABW-11.
 
-The separate ACD plan owns daemon service registration. Its ACD-11 macOS and ACDW-13 Windows service-manager contracts affect **ABW-53** native daemon controls; they do not block ABW-11/12/17. Recheck its accepted contract when ABW-53 becomes eligible.
+The separate ACD plan owns daemon service registration. Its accepted macOS/Linux contracts affect **ABW-53**; ACDW-13/26 affect deferred **ABW-76** Windows daemon controls; they do not block ABW-11/12/17. Recheck its accepted contract when ABW-53 becomes eligible.
 
 **ABW-36** hosted Pages/HTTPS verification is blocked on the mirror deployment/certificate and does not block local Tauri development. **ABW-22–31**, **ABW-13–15**, **ABW-56**, and final **ABW-09** cover native capability, platform, signed distribution, accessibility, and release acceptance after the MVP shell; they are outside the browser-to-shell gate. **ABW-69** freezes a later React migration handoff after ABW-08 and ABW-11; it does not change the Dioxus frontend being embedded.
 
 ## Immediate next action
 
+November 28 desktop handoff: the unsigned macOS app and native Oakley panel launch successfully. Automated boundary, filesystem, effects and strict-CSP fixture checks pass; see the [desktop README](../../../crates/acorn-desktop/README.md). Native Linux Debian/AppImage builds on Oklahoma and Dante now pass focused tests, strict Clippy and extracted-package integrity checks; see [Linux evidence](../../../crates/acorn-desktop/acceptance/linux.md). The implementation locks are released. Owner acceptance remains pending for ABW-11/12/15/17/54; the broader capability matrix and signed platform releases remain open.
+
 Keep ABW-19 user-deferred. Its remaining hosted private-provider recheck needs an authorized browser session and a current published build; local index tests do not close that row. When that phase resumes, claim the loaded-index lock, recheck ABW-19 against the then-current build, prune it only after complete local and hosted acceptance, and continue ABW-63–65. ABW-44 can then claim the geospatial lock, followed by ABW-18, ABW-72, and final ABW-08. Recheck concurrent ownership at each handoff.
+
+Native follow-up (November 28): ABW-45’s pinned/versioned companion boundary and shared Desktop route are implemented; ABW-49 adds selected-content checks and offline diagnostics. Both Linux architectures pass real-companion tests and package verification. Oakley’s Codex ACP path passed a synthetic live request on macOS. Manual acceptance and complete check execution-state parity remain open; see `progress.md` and the durable desktop capability matrix.
+
+November 29 checkpoint: scoped protected credential storage now passes real macOS Keychain and x86-64/ARM64 Linux Secret Service lifecycle tests, including a fresh process; unavailable-store tests pass in isolated Linux containers. Both Linux packages pass extraction and integrity checks. Native SKILL.md export passes byte/cancel/failure fixture checks. Explicit Endpoint profiles now apply to Oakley endpoint chat and MCP HTTP operations. ABW-48 and ABW-22 retain live native acceptance; ABW-49 now has opt-in versioned CLI execution metadata with legacy JSON compatibility; full category/standard/native acceptance remains open. See the desktop README, Linux evidence and `progress.md`.
+
+## Windows deferral and remaining execution
+
+Windows scheduling (November 29): the owner deferred all Windows-host work. ABW-76 → ABW-13, ABW-77 accessibility, and ABW-24 → ABW-28/29 publication form the grouped deferred track. ABW-48/53/56 and ABW-23/31 retain shared/macOS/Linux scope without Windows-host dependencies. ABW-09 accepts browser/macOS/Linux workflows; ABW-78 retires the plan only after both tracks close. Resume Windows only on explicit owner instruction; unavailable Windows rows remain unverified. See the [platform task mapping](index.md#platform-scheduling--windows-deferred) and [deferred Windows group](index.md#deferred-windows-host-phases). Manual acceptance on other platforms remains deferred separately; this scheduling change does not reopen it.

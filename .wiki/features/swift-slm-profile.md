@@ -2,6 +2,8 @@
 type: Plan
 title: Swift SLM capability profile
 description: Release bounded Tongue, Redact, and Title sidecars behind the shared ask router after license, host, and quality gates.
+created: "2026-10-18"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli]

@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Invariant tests and Lean proofs for portable algorithms
 description: Add property tests for untested conversion and algebra laws, add fuzz targets for untrusted parsers, and prove the Big-O dominance verdicts sound in Lean, linked to Rust through generated vectors.
+created: "2026-11-26"
+updated: "2026-11-29"
 difficulty: mixed
 impact: high
 package: [workspace, acorn-core, acorn-schema, acorn-lib, acorn-diff, acorn-cmd, acorn-service, acorn-store, acorn-web, acorn-fuzz]

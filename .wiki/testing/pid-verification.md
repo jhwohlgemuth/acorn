@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Consolidate and verify portable PID algorithms
 description: Gate the Verus toolchain and a portable checksum crate, prove the shared ORCID/ISNI core, then consolidate PID helpers, add Miri, and extend production-connected checksum proofs.
+created: "2026-10-03"
+updated: "2026-11-29"
 difficulty: high
 impact: medium
 package: [workspace, acorn-core, acorn-pid-checksum, acorn-schema]

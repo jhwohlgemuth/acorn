@@ -2,6 +2,8 @@
 type: Plan
 title: "SharePoint JSONL download for ACORN intake"
 description: "Add browser and device OAuth authorization, cross-platform protected credential caching with testing reset commands, and Graph file capture for SharePoint intake."
+created: "2026-10-26"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-host, acorn-lib]

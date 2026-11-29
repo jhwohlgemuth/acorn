@@ -1,18 +1,12 @@
-// Force layout and pointer controls for the RAD graph. The SVG and its accessible
-// entity list remain owned by Dioxus; this module only moves diagram geometry.
-(() => {
+// SVG geometry, persistence and pointer controls; physics lives in graph-force.js.
+// Dioxus continues to own the accessible graph and entity list.
+import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
+    const maxCameraSize = 10000;
     let active = null;
     let scanQueued = false;
     let remembered = null;
     const storageKey = 'acorn.graph.view.v1';
     const bounded = value => Number.isFinite(value) && Math.abs(value) <= 100000;
-    const rememberView = view => {
-        if (!view) return remembered;
-        const positions = new Map(remembered?.signature === view.signature ? remembered.positions : []);
-        for (const [id, position] of view.positions) positions.set(id, position);
-        remembered = { signature: view.signature, camera: { ...view.camera }, positions };
-        return remembered;
-    };
     const readView = (signature, key, nodes) => {
         try {
             const raw = localStorage.getItem(storageKey);
@@ -20,37 +14,21 @@
             const saved = JSON.parse(raw);
             const camera = saved?.camera;
             const positions = saved?.nodes;
-            if (!bounded(camera?.x) || !bounded(camera?.y) || !Number.isFinite(camera?.size) || camera.size < 160 || camera.size > 1600 || !Array.isArray(positions)) return null;
+            if (!bounded(camera?.x) || !bounded(camera?.y) || !Number.isFinite(camera?.size) || camera.size < 160 || camera.size > maxCameraSize || !Array.isArray(positions)) return null;
             if (saved.version === 1 && (saved.key !== key || positions.length !== nodes.length || !positions.every((position, index) => position.id === nodes[index].id))) return null;
-            if (saved.version === 2 && saved.signature !== signature) return null;
-            if (![1, 2].includes(saved.version) || !positions.every(position => typeof position.id === 'string' && bounded(position.x) && bounded(position.y))) return null;
-            return { signature, camera, positions: new Map(positions.map(({ id, x, y }) => [id, { x, y }])) };
+            if ([2, 3].includes(saved.version) && saved.signature !== signature) return null;
+            if (![1, 2, 3].includes(saved.version) || !positions.every(position => typeof position.id === 'string' && bounded(position.x) && bounded(position.y))) return null;
+            return { signature, key: saved.version === 3 ? saved.key : null, camera, positions: new Map(positions.map(({ id, x, y }) => [id, { x, y }])) };
         } catch { return null; }
     };
+    const rememberView = view => {
+        if (!view) return remembered;
+        const positions = new Map(remembered?.signature === view.signature ? remembered.positions : []);
+        for (const [id, position] of view.positions) positions.set(id, position);
+        remembered = { signature: view.signature, key: view.key, camera: { ...view.camera }, positions };
+        return remembered;
+    };
     window.acornGraphView = { clear() { active?.stopSaving(); remembered = null; try { localStorage.removeItem(storageKey); return true; } catch { return false; } } };
-
-    const scan = () => {
-        scanQueued = false;
-        const svg = document.querySelector('.graph-svg');
-        const key = svg ? [
-            ...svg.querySelectorAll('.graph-node'),
-            ...svg.querySelectorAll('.graph-edge'),
-        ].map(element => element.dataset.nodeId || element.dataset.edgeId).join('|') : '';
-        const signature = svg?.dataset.graphSignature ?? '';
-        if (active?.svg === svg && active.key === key && active.signature === signature) {
-            active.updateSelection();
-            return;
-        }
-        rememberView(active?.snapshot());
-        active?.dispose();
-        active = svg && key ? createGraph(svg, key, signature) : null;
-    };
-    const queueScan = () => {
-        if (!scanQueued) {
-            scanQueued = true;
-            queueMicrotask(scan);
-        }
-    };
 
     function createGraph(svg, key, signature) {
         const nodes = [...svg.querySelectorAll('.graph-node')].map((element, index) => {
@@ -70,10 +48,29 @@
             source: byId.get(element.dataset.source),
             target: byId.get(element.dataset.target),
         })).filter(edge => edge.source && edge.target);
+        const layout = createForceLayout(nodes, edges, { settled: restored?.key === key });
         const edgeById = new Map(edges.map(edge => [edge.id, edge]));
         const panel = svg.closest('.graph-layout').querySelector('.graph-side-panel');
         let hoveredId = null;
         let hoveredEdgeId = null;
+        const entityItem = target => target instanceof Element ? target.closest('.graph-item[data-graph-node-id]') : null;
+        const onEntityClick = event => { if (entityItem(event.target)) setHover(null, null); };
+        const onNodeEnter = event => setHover(svgNode(event.target)?.dataset.nodeId, null);
+        const onNodeLeave = event => setHover(svgNode(event.relatedTarget)?.dataset.nodeId, null);
+        const onPanelEnter = event => setHover(entityItem(event.target)?.dataset.graphNodeId, relationshipItem(event.target)?.dataset.graphEdgeId);
+        const onPanelLeave = event => setHover(entityItem(event.relatedTarget)?.dataset.graphNodeId, relationshipItem(event.relatedTarget)?.dataset.graphEdgeId);
+        const relationshipItem = target => target instanceof Element ? target.closest('.graph-relationships [data-graph-edge-id]') : null;
+        const setHover = (nodeId, edgeId) => {
+            const nextNode = byId.has(nodeId) ? nodeId : null;
+            const nextEdge = edgeById.has(edgeId) ? edgeId : null;
+            if (hoveredId !== nextNode || hoveredEdgeId !== nextEdge) {
+                hoveredId = nextNode;
+                hoveredEdgeId = nextEdge;
+                updateSelection();
+            }
+        };
+        const svgNode = target => target instanceof Element ? target.closest('.graph-node[data-node-id]') : null;
+
         const updateSelection = () => {
             if (hoveredEdgeId && !panel.querySelector('.graph-relationships')) hoveredEdgeId = null;
             const hoveredEdge = edgeById.get(hoveredEdgeId);
@@ -106,25 +103,7 @@
                 node.element.toggleAttribute('data-relationship-hovered', Boolean(hoveredEdge) && connected.has(node.id));
             }
         };
-        const entityItem = target => target instanceof Element ? target.closest('.graph-item[data-graph-node-id]') : null;
-        const relationshipItem = target => target instanceof Element ? target.closest('.graph-relationships [data-graph-edge-id]') : null;
-        const setHover = (nodeId, edgeId) => {
-            const nextNode = byId.has(nodeId) ? nodeId : null;
-            const nextEdge = edgeById.has(edgeId) ? edgeId : null;
-            if (hoveredId !== nextNode || hoveredEdgeId !== nextEdge) {
-                hoveredId = nextNode;
-                hoveredEdgeId = nextEdge;
-                updateSelection();
-            }
-        };
-        const onPanelEnter = event => setHover(entityItem(event.target)?.dataset.graphNodeId, relationshipItem(event.target)?.dataset.graphEdgeId);
-        const onPanelLeave = event => setHover(entityItem(event.relatedTarget)?.dataset.graphNodeId, relationshipItem(event.relatedTarget)?.dataset.graphEdgeId);
-        const onEntityClick = event => { if (entityItem(event.target)) setHover(null, null); };
-        const svgNode = target => target instanceof Element ? target.closest('.graph-node[data-node-id]') : null;
-        const onNodeEnter = event => setHover(svgNode(event.target)?.dataset.nodeId, null);
-        const onNodeLeave = event => setHover(svgNode(event.relatedTarget)?.dataset.nodeId, null);
         let frame = 0;
-        let alpha = restored ? 0 : 1;
         let pointer = null;
         const touches = new Map();
         let gesture = null;
@@ -133,20 +112,22 @@
         let camera = restored ? { ...restored.camera } : { x: 0, y: 0, size: 800 };
         let saveTimer = 0;
         let saving = true;
-        const snapshot = () => saving ? {
-            signature,
-            camera,
-            positions: new Map(nodes.map(({ id, x, y }) => [id, { x, y }])),
-        } : null;
         const save = () => {
             clearTimeout(saveTimer);
             saveTimer = 0;
             if (saving) {
                 const view = rememberView(snapshot());
-                try { localStorage.setItem(storageKey, JSON.stringify({ version: 2, signature, camera: view.camera, nodes: [...view.positions].map(([id, position]) => ({ id, ...position })) })); } catch {}
+                try { localStorage.setItem(storageKey, JSON.stringify({ version: 3, signature, key, camera: view.camera, nodes: [...view.positions].map(([id, position]) => ({ id, ...position })) })); } catch {}
             }
         };
         const scheduleSave = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 200); };
+
+        const snapshot = () => saving ? {
+            signature,
+            key,
+            camera,
+            positions: new Map(nodes.map(({ id, x, y }) => [id, { x, y }])),
+        } : null;
         const mini = svg.closest('.graph-visual').querySelector('.graph-minimap-svg');
         const miniCircle = nodes.map(node => {
             const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -159,35 +140,6 @@
         const miniViewport = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         miniViewport.setAttribute('class', 'graph-mini-viewport');
         mini.append(miniViewport);
-        const renderMinimap = () => {
-            const xs = nodes.map(node => node.x);
-            const ys = nodes.map(node => node.y);
-            const left = Math.min(...xs) - 45;
-            const top = Math.min(...ys) - 45;
-            const width = Math.max(180, Math.max(...xs) - Math.min(...xs) + 90);
-            const height = Math.max(120, Math.max(...ys) - Math.min(...ys) + 90);
-            const scale = Math.min(128 / width, 80 / height);
-            const offsetX = 8 + (128 - width * scale) / 2;
-            const offsetY = 8 + (80 - height * scale) / 2;
-            for (let index = 0; index < nodes.length; index += 1) {
-                miniCircle[index].setAttribute('cx', offsetX + (nodes[index].x - left) * scale);
-                miniCircle[index].setAttribute('cy', offsetY + (nodes[index].y - top) * scale);
-            }
-            miniViewport.setAttribute('x', offsetX + (camera.x - left) * scale);
-            miniViewport.setAttribute('y', offsetY + (camera.y - top) * scale);
-            miniViewport.setAttribute('width', camera.size * scale);
-            miniViewport.setAttribute('height', camera.size * scale);
-        };
-        const renderCamera = () => {
-            svg.setAttribute('viewBox', `${camera.x} ${camera.y} ${camera.size} ${camera.size}`);
-            renderMinimap();
-        };
-        const svgPoint = event => {
-            const point = svg.createSVGPoint();
-            point.x = event.clientX;
-            point.y = event.clientY;
-            return point.matrixTransform(svg.getScreenCTM().inverse());
-        };
         const draw = () => {
             for (const { element, source, target } of edges) {
                 const dx = target.x - source.x;
@@ -209,56 +161,6 @@
             }
             renderMinimap();
         };
-        const tick = () => {
-            frame = 0;
-            if (alpha < 0.015 && !pointer?.node) {
-                svg.dataset.layoutSettled = 'true';
-                if (initialFit) fit();
-                initialFit = false;
-                save();
-                return;
-            }
-            for (let i = 0; i < nodes.length; i += 1) {
-                for (let j = i + 1; j < nodes.length; j += 1) {
-                    const a = nodes[i];
-                    const b = nodes[j];
-                    const dx = b.x - a.x || (j - i) * 0.01;
-                    const dy = b.y - a.y || 0.01;
-                    const distance2 = Math.max(100, dx * dx + dy * dy);
-                    const force = alpha * 2800 / (distance2 * Math.sqrt(distance2));
-                    a.vx -= dx * force;
-                    a.vy -= dy * force;
-                    b.vx += dx * force;
-                    b.vy += dy * force;
-                }
-            }
-            for (const { source, target } of edges) {
-                const dx = target.x - source.x;
-                const dy = target.y - source.y;
-                const distance = Math.max(1, Math.hypot(dx, dy));
-                const force = alpha * 0.012 * (distance - 125) / distance;
-                source.vx += dx * force;
-                source.vy += dy * force;
-                target.vx -= dx * force;
-                target.vy -= dy * force;
-            }
-            for (const node of nodes) {
-                node.vx = (node.vx + (400 - node.x) * alpha * 0.002) * 0.82;
-                node.vy = (node.vy + (400 - node.y) * alpha * 0.002) * 0.82;
-                if (pointer?.node !== node) {
-                    node.x += node.vx;
-                    node.y += node.vy;
-                }
-            }
-            alpha *= 0.976;
-            draw();
-            frame = requestAnimationFrame(tick);
-        };
-        const reheat = () => {
-            alpha = Math.max(alpha, 0.32);
-            svg.dataset.layoutSettled = 'false';
-            if (!frame) frame = requestAnimationFrame(tick);
-        };
         const fit = () => {
             const xs = nodes.map(node => node.x);
             const ys = nodes.map(node => node.y);
@@ -270,46 +172,11 @@
             camera = { x: (x0 + x1 - size) / 2, y: (y0 + y1 - size) / 2, size };
             renderCamera();
         };
-        const reset = () => {
-            clearTimeout(saveTimer);
-            try { localStorage.removeItem(storageKey); } catch {}
-            cancelAnimationFrame(frame);
-            frame = 0;
-            alpha = 1;
-            pointer = null;
-            initialFit = true;
-            for (const node of nodes) {
-                node.x = node.initialX;
-                node.y = node.initialY;
-                node.vx = 0;
-                node.vy = 0;
+        const onClickCapture = event => {
+            if (suppressClick) {
+                event.preventDefault();
+                event.stopPropagation();
             }
-            svg.dataset.layoutSettled = 'false';
-            draw();
-            fit();
-            frame = requestAnimationFrame(tick);
-        };
-        const zoom = (factor, event) => {
-            const old = event ? svgPoint(event) : { x: camera.x + camera.size / 2, y: camera.y + camera.size / 2 };
-            const size = Math.max(160, Math.min(1600, camera.size * factor));
-            const ratio = size / camera.size;
-            camera = { x: old.x - (old.x - camera.x) * ratio, y: old.y - (old.y - camera.y) * ratio, size };
-            renderCamera();
-        };
-        const onWheel = event => {
-            event.preventDefault();
-            initialFit = false;
-            const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * svg.clientHeight : event.deltaY;
-            zoom(Math.exp(Math.max(-240, Math.min(240, delta)) * 0.00045), event);
-            scheduleSave();
-        };
-        const touchPair = () => {
-            const [first, second] = [...touches.values()];
-            return {
-                x: (first.clientX + second.clientX) / 2,
-                y: (first.clientY + second.clientY) / 2,
-                distance: Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)),
-            };
         };
         const onPointerDown = event => {
             if (event.button !== 0) return;
@@ -342,7 +209,7 @@
                 const next = touchPair();
                 const before = svgPoint({ clientX: gesture.x, clientY: gesture.y });
                 const after = svgPoint({ clientX: next.x, clientY: next.y });
-                const size = Math.max(160, Math.min(1600, camera.size * gesture.distance / next.distance));
+                const size = Math.max(160, Math.min(maxCameraSize, camera.size * gesture.distance / next.distance));
                 const ratio = size / camera.size;
                 camera = { x: before.x - (after.x - camera.x) * ratio, y: before.y - (after.y - camera.y) * ratio, size };
                 gesture = next;
@@ -389,19 +256,91 @@
                 scheduleSave();
             }
         };
-        const onClickCapture = event => {
-            if (suppressClick) {
-                event.preventDefault();
-                event.stopPropagation();
+        const onWheel = event => {
+            event.preventDefault();
+            initialFit = false;
+            const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * svg.clientHeight : event.deltaY;
+            zoom(Math.exp(Math.max(-240, Math.min(240, delta)) * 0.00045), event);
+            scheduleSave();
+        };
+        const reheat = () => {
+            layout.reheat();
+            svg.dataset.layoutSettled = 'false';
+            if (!frame) frame = requestAnimationFrame(tick);
+        };
+        const renderCamera = () => {
+            svg.setAttribute('viewBox', `${camera.x} ${camera.y} ${camera.size} ${camera.size}`);
+            renderMinimap();
+        };
+
+        const renderMinimap = () => {
+            const xs = nodes.map(node => node.x);
+            const ys = nodes.map(node => node.y);
+            const left = Math.min(...xs) - 45;
+            const top = Math.min(...ys) - 45;
+            const width = Math.max(180, Math.max(...xs) - Math.min(...xs) + 90);
+            const height = Math.max(120, Math.max(...ys) - Math.min(...ys) + 90);
+            const scale = Math.min(128 / width, 80 / height);
+            const offsetX = 8 + (128 - width * scale) / 2;
+            const offsetY = 8 + (80 - height * scale) / 2;
+            for (let index = 0; index < nodes.length; index += 1) {
+                miniCircle[index].setAttribute('cx', offsetX + (nodes[index].x - left) * scale);
+                miniCircle[index].setAttribute('cy', offsetY + (nodes[index].y - top) * scale);
             }
+            miniViewport.setAttribute('x', offsetX + (camera.x - left) * scale);
+            miniViewport.setAttribute('y', offsetY + (camera.y - top) * scale);
+            miniViewport.setAttribute('width', camera.size * scale);
+            miniViewport.setAttribute('height', camera.size * scale);
+        };
+        const reset = () => {
+            clearTimeout(saveTimer);
+            try { localStorage.removeItem(storageKey); } catch {}
+            cancelAnimationFrame(frame);
+            frame = 0;
+            layout.reset();
+            pointer = null;
+            initialFit = true;
+            svg.dataset.layoutSettled = 'false';
+            draw();
+            fit();
+            frame = requestAnimationFrame(tick);
+        };
+        const svgPoint = event => {
+            const point = svg.createSVGPoint();
+            point.x = event.clientX;
+            point.y = event.clientY;
+            return point.matrixTransform(svg.getScreenCTM().inverse());
+        };
+        const tick = () => {
+            frame = 0;
+            if (layout.settled && !pointer?.node) {
+                svg.dataset.layoutSettled = 'true';
+                if (initialFit) fit();
+                initialFit = false;
+                save();
+                return;
+            }
+            layout.tick(pointer?.node);
+            draw();
+            frame = requestAnimationFrame(tick);
+        };
+        const touchPair = () => {
+            const [first, second] = [...touches.values()];
+            return {
+                x: (first.clientX + second.clientX) / 2,
+                y: (first.clientY + second.clientY) / 2,
+                distance: Math.max(1, Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)),
+            };
+        };
+        const zoom = (factor, event) => {
+            const old = event ? svgPoint(event) : { x: camera.x + camera.size / 2, y: camera.y + camera.size / 2 };
+            const size = Math.max(160, Math.min(maxCameraSize, camera.size * factor));
+            const ratio = size / camera.size;
+            camera = { x: old.x - (old.x - camera.x) * ratio, y: old.y - (old.y - camera.y) * ratio, size };
+            renderCamera();
         };
         const controls = svg.closest('.graph-visual');
         const fullscreenButton = controls.querySelector('[data-graph-action="fullscreen"]');
-        const onFullscreenChange = () => {
-            const fullscreen = document.fullscreenElement === controls;
-            fullscreenButton.setAttribute('aria-label', fullscreen ? 'Exit fullscreen graph' : 'Fullscreen graph');
-            fullscreenButton.title = fullscreen ? 'Exit fullscreen graph' : 'Fullscreen graph';
-        };
         const onControl = event => {
             const action = event.target.closest?.('[data-graph-action]')?.dataset.graphAction;
             if (action && action !== 'reset' && action !== 'fullscreen') initialFit = false;
@@ -414,6 +353,12 @@
                 else controls.requestFullscreen?.().catch(() => {});
             }
             if (['zoom-in', 'zoom-out', 'fit'].includes(action)) scheduleSave();
+        };
+
+        const onFullscreenChange = () => {
+            const fullscreen = document.fullscreenElement === controls;
+            fullscreenButton.setAttribute('aria-label', fullscreen ? 'Exit fullscreen graph' : 'Fullscreen graph');
+            fullscreenButton.title = fullscreen ? 'Exit fullscreen graph' : 'Fullscreen graph';
         };
         svg.addEventListener('wheel', onWheel, { passive: false });
         svg.addEventListener('pointerdown', onPointerDown);
@@ -433,8 +378,8 @@
         renderCamera();
         draw();
         updateSelection();
-        if (restored) svg.dataset.layoutSettled = 'true';
-        else frame = requestAnimationFrame(tick);
+        if (layout.settled) svg.dataset.layoutSettled = 'true';
+        else { svg.dataset.layoutSettled = 'false'; frame = requestAnimationFrame(tick); }
         return {
             svg,
             key,
@@ -464,7 +409,30 @@
             },
         };
     }
+    const queueScan = () => {
+        if (!scanQueued) {
+            scanQueued = true;
+            queueMicrotask(scan);
+        }
+    };
+
+    const scan = () => {
+        scanQueued = false;
+        const svg = document.querySelector('.graph-svg');
+        const key = svg ? [
+            ...svg.querySelectorAll('.graph-node'),
+            ...svg.querySelectorAll('.graph-edge'),
+        ].map(element => element.dataset.nodeId || element.dataset.edgeId).join('|') : '';
+        const signature = svg?.dataset.graphSignature ?? '';
+        if (active?.svg === svg && active.key === key && active.signature === signature) {
+            active.updateSelection();
+            return;
+        }
+        rememberView(active?.snapshot());
+        active?.dispose();
+        active = svg && key ? createGraph(svg, key, signature) : null;
+    };
 
     new MutationObserver(queueScan).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-focused', 'data-focus-radius'] });
     queueScan();
-})();
+});

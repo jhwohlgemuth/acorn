@@ -2,6 +2,8 @@
 type: Plan
 title: Julia decision sidecar profile
 description: Release an advisory Julia Choice and Noul sidecar behind the shared ask router after parity and quality gates.
+created: "2026-10-18"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-core]

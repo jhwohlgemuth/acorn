@@ -5,8 +5,8 @@ if (!window.acornRemote) {
 const [url, reference] = __acornArgs;
 let result;
 try {
-    result = { ok: await window.acornRemote.load(url, reference) };
+    result = { ok: await window.acornRemote.load(url, reference, progress => dioxus.send({ progress })) };
 } catch (error) {
     result = { error: error.message };
 }
-return { ...result, history: window.acornRemote.history.read() };
+dioxus.send({ ...result, history: window.acornRemote.history.read() });

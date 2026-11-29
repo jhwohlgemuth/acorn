@@ -114,82 +114,6 @@ fn normalized_process(args: &[String]) -> String {
 }
 
 #[test]
-fn test_check_ron_acre_explicit_and_discovered() {
-    let directory = tempdir().expect("temporary directory");
-    let canonical = directory.path().join(".acorn.ron");
-    let unrelated = directory.path().join("other.ron");
-    write(&canonical, "{\"schemaVersion\": \"2.0.0\"}\n").expect("write ACRE RON");
-    write(&unrelated, "invalid RON").expect("write unrelated RON");
-    for (path, standard) in [(canonical.as_path(), None), (canonical.as_path(), Some("acre"))] {
-        let mut command = Command::cargo_bin("acorn").expect("ACORN binary");
-        command.env("ACORN_NO_LOCAL_DATABASE", "true").args([
-            "--offline",
-            "check",
-            &path.to_string_lossy(),
-            "--no-fail",
-            "--skip",
-            "link,prose,quality,readability",
-        ]);
-        if let Some(standard) = standard {
-            command.args(["--standard", standard]);
-        }
-        let output = command.output().expect("RON check output");
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    }
-    let output = Command::cargo_bin("acorn")
-        .expect("ACORN binary")
-        .env("ACORN_NO_LOCAL_DATABASE", "true")
-        .args([
-            "--offline",
-            "check",
-            &directory.path().to_string_lossy(),
-            "--no-fail",
-            "--skip",
-            "link,prose,quality,readability",
-        ])
-        .output()
-        .expect("directory check output");
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    assert!(!String::from_utf8_lossy(&output.stdout).contains("other.ron"));
-    let filtered = Command::cargo_bin("acorn")
-        .expect("ACORN binary")
-        .env("ACORN_NO_LOCAL_DATABASE", "true")
-        .args([
-            "--offline",
-            "check",
-            &directory.path().to_string_lossy(),
-            "--filter",
-            r"\.acorn\.ron$",
-            "--no-fail",
-            "--skip",
-            "link,prose,quality,readability",
-        ])
-        .output()
-        .expect("filtered RON check output");
-    assert!(filtered.status.success(), "{}", String::from_utf8_lossy(&filtered.stderr));
-}
-#[test]
-fn test_check_ron_acre_stdin() {
-    let output = Command::cargo_bin("acorn")
-        .expect("ACORN binary")
-        .env("ACORN_NO_LOCAL_DATABASE", "true")
-        .args([
-            "--offline",
-            "check",
-            "--format",
-            "ron",
-            "--standard",
-            "acre",
-            "--no-fail",
-            "--skip",
-            "link,prose,quality,readability",
-        ])
-        .write_stdin("{\"schemaVersion\": \"2.0.0\"}\n")
-        .output()
-        .expect("stdin RON check output");
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-}
-#[test]
 fn test_big_o_fixture_contract_in_human_and_json_modes() {
     for output in ["human", "json"] {
         let valid = big_o_check("valid", output);
@@ -305,6 +229,62 @@ fn test_check_fair_output_contract() {
     assert!(!terse.contains("Overall"));
 }
 #[test]
+fn test_check_json_execution_report_preserves_legacy_output() {
+    let directory = tempdir().unwrap();
+    write(directory.path().join(".acorn.json"), "{}").unwrap();
+    write(directory.path().join(".env"), "").unwrap();
+    write(directory.path().join("input.json"), "{}").unwrap();
+    let run = |format: &str, skip: &str| {
+        let output = Command::cargo_bin("acorn")
+            .unwrap()
+            .current_dir(directory.path())
+            .args([
+                "--no-local-database",
+                "--no-clear-cache",
+                "--quiet",
+                "--offline",
+                "check",
+                "input.json",
+                "--standard",
+                "rads",
+                "--output",
+                format,
+                "--skip",
+                skip,
+                "--no-fail",
+                "--all",
+            ])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let legacy = run("json", "prose");
+    assert_eq!(
+        legacy.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(),
+        ["checks", "fixes"]
+    );
+    let report = run("json-report", "prose");
+    assert_eq!(report["checks"], legacy["checks"]);
+    assert_eq!(report["fixes"], legacy["fixes"]);
+    assert_eq!(report["execution"]["version"], 1);
+    let categories = report["execution"]["categories"].as_array().unwrap();
+    assert_eq!(categories.len(), 8);
+    for (category, state) in [
+        ("schema", "executed"),
+        ("link", "skipped"),
+        ("prose", "skipped"),
+        ("crosswalk", "unsupported"),
+    ] {
+        assert_eq!(categories.iter().find(|row| row["category"] == category).unwrap()["state"], state);
+    }
+    let skipped = run("json-report", "schema,link,prose,quality,compute,fair,readability,crosswalk");
+    assert!(skipped["checks"].as_array().unwrap().is_empty());
+    let categories = skipped["execution"]["categories"].as_array().unwrap();
+    assert_eq!(categories.len(), 8);
+    assert!(categories.iter().all(|row| row["state"] == "skipped" || row["state"] == "unsupported"));
+}
+#[test]
 fn test_check_kitfile_fixtures() {
     let fixtures = [
         (
@@ -359,6 +339,82 @@ fn test_check_pdf_as_document_text() {
         ])
         .assert()
         .success();
+}
+#[test]
+fn test_check_ron_acre_explicit_and_discovered() {
+    let directory = tempdir().expect("temporary directory");
+    let canonical = directory.path().join(".acorn.ron");
+    let unrelated = directory.path().join("other.ron");
+    write(&canonical, "{\"schemaVersion\": \"2.0.0\"}\n").expect("write ACRE RON");
+    write(&unrelated, "invalid RON").expect("write unrelated RON");
+    for (path, standard) in [(canonical.as_path(), None), (canonical.as_path(), Some("acre"))] {
+        let mut command = Command::cargo_bin("acorn").expect("ACORN binary");
+        command.env("ACORN_NO_LOCAL_DATABASE", "true").args([
+            "--offline",
+            "check",
+            &path.to_string_lossy(),
+            "--no-fail",
+            "--skip",
+            "link,prose,quality,readability",
+        ]);
+        if let Some(standard) = standard {
+            command.args(["--standard", standard]);
+        }
+        let output = command.output().expect("RON check output");
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    }
+    let output = Command::cargo_bin("acorn")
+        .expect("ACORN binary")
+        .env("ACORN_NO_LOCAL_DATABASE", "true")
+        .args([
+            "--offline",
+            "check",
+            &directory.path().to_string_lossy(),
+            "--no-fail",
+            "--skip",
+            "link,prose,quality,readability",
+        ])
+        .output()
+        .expect("directory check output");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("other.ron"));
+    let filtered = Command::cargo_bin("acorn")
+        .expect("ACORN binary")
+        .env("ACORN_NO_LOCAL_DATABASE", "true")
+        .args([
+            "--offline",
+            "check",
+            &directory.path().to_string_lossy(),
+            "--filter",
+            r"\.acorn\.ron$",
+            "--no-fail",
+            "--skip",
+            "link,prose,quality,readability",
+        ])
+        .output()
+        .expect("filtered RON check output");
+    assert!(filtered.status.success(), "{}", String::from_utf8_lossy(&filtered.stderr));
+}
+#[test]
+fn test_check_ron_acre_stdin() {
+    let output = Command::cargo_bin("acorn")
+        .expect("ACORN binary")
+        .env("ACORN_NO_LOCAL_DATABASE", "true")
+        .args([
+            "--offline",
+            "check",
+            "--format",
+            "ron",
+            "--standard",
+            "acre",
+            "--no-fail",
+            "--skip",
+            "link,prose,quality,readability",
+        ])
+        .write_stdin("{\"schemaVersion\": \"2.0.0\"}\n")
+        .output()
+        .expect("stdin RON check output");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
 #[test]
 fn test_check_validation_compatibility_snapshots() {

@@ -2,6 +2,8 @@
 type: Plan
 title: "Make monthly sponsor highlights easier to interpret and reuse"
 description: "Add sponsor-facing project synthesis and reviewed, evidence-backed ASPECT graduation to the monthly highlights workflow."
+created: "2026-10-19"
+updated: "2026-11-29"
 difficulty: mixed
 impact: high
 package: [acorn-cli, acorn-lib, acorn-schema]

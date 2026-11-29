@@ -11,7 +11,7 @@ use acorn_schema::{
     },
 };
 use acorn_web::{search::SearchPattern, session::Workspace};
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 use dioxus::prelude::*;
 use rustworkx_core::{
     centrality::{betweenness_centrality, closeness_centrality, degree_centrality},
@@ -101,6 +101,47 @@ fn clustering_coefficient(network: &UnGraph<(), ()>, node: NodeIndex) -> f64 {
         0.0
     } else {
         connected as f64 / possible as f64
+    }
+}
+/// Select a bounded connected overview while keeping the full filtered lists intact.
+pub(crate) fn diagram<'a>(nodes: &[&'a GraphNode], edges: &[&'a GraphEdge], selected: Option<&str>) -> (Vec<&'a GraphNode>, Vec<&'a GraphEdge>) {
+    if nodes.len() <= DIAGRAM_NODE_LIMIT && edges.len() <= DIAGRAM_EDGE_LIMIT {
+        (nodes.to_vec(), edges.to_vec())
+    } else {
+        let available: BTreeMap<_, _> = nodes.iter().map(|node| (node.id.as_str(), *node)).collect();
+        let mut neighbors: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for edge in edges {
+            if available.contains_key(edge.source.as_str()) && available.contains_key(edge.target.as_str()) {
+                neighbors.entry(&edge.source).or_default().push(&edge.target);
+                neighbors.entry(&edge.target).or_default().push(&edge.source);
+            }
+        }
+        let seeds = selected
+            .and_then(|id| available.get(id).copied())
+            .into_iter()
+            .chain(nodes.iter().copied().filter(|node| node.kind == GraphNodeKind::Activity))
+            .chain(nodes.iter().copied());
+        let mut included = BTreeSet::new();
+        for seed in seeds {
+            if included.len() < DIAGRAM_NODE_LIMIT && included.insert(seed.id.as_str()) {
+                let mut pending = VecDeque::from([seed.id.as_str()]);
+                while let Some(id) = pending.pop_front() {
+                    for neighbor in neighbors.get(id).into_iter().flatten() {
+                        if included.len() < DIAGRAM_NODE_LIMIT && included.insert(*neighbor) {
+                            pending.push_back(neighbor);
+                        }
+                    }
+                }
+            }
+        }
+        let shown_nodes = nodes.iter().copied().filter(|node| included.contains(node.id.as_str())).collect();
+        let shown_edges = edges
+            .iter()
+            .copied()
+            .filter(|edge| included.contains(edge.source.as_str()) && included.contains(edge.target.as_str()))
+            .take(DIAGRAM_EDGE_LIMIT)
+            .collect();
+        (shown_nodes, shown_edges)
     }
 }
 fn edge_ends((x1, y1): (f64, f64), (x2, y2): (f64, f64)) -> (f64, f64, f64, f64) {
@@ -517,8 +558,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
         listed_edges.reverse();
     }
     let over_budget = nodes.len() > DIAGRAM_NODE_LIMIT || edges.len() > DIAGRAM_EDGE_LIMIT;
-    let diagram_nodes: Vec<_> = if over_budget { Vec::new() } else { nodes.clone() };
-    let diagram_edges: Vec<_> = if over_budget { Vec::new() } else { edges.clone() };
+    let (diagram_nodes, diagram_edges) = diagram(&nodes, &edges, selected_id);
     let show_diagram_labels = diagram_nodes.len() <= 16;
     let selected_edges: Vec<_> = graph.map_or_else(Vec::new, |graph| {
         graph
@@ -577,12 +617,10 @@ pub(crate) fn ResearchGraphPage() -> Element {
                 if nodes.is_empty() { p { class: "graph-message card", "No entities match these filters. Clear the search or change an entity type." } }
                 if over_budget {
                     div { class: "graph-over-budget card",
-                        p { class: "graph-message", role: "status", "The diagram limit is {DIAGRAM_NODE_LIMIT} entities and {DIAGRAM_EDGE_LIMIT} relationships. Narrow the filters or focus on a selected entity. The tabs on the right still contain all matching results." }
-                        button { class: "graph-export-control", "aria-label": "Download Turtle", title: "Download Turtle", disabled: export_graph.is_none(), onclick: move |_| {
-                            if let Some(graph) = &export_graph { script::download_result(&graph.to_turtle(), "acorn-research-graph.ttl", "text/turtle;charset=utf-8"); }
-                        }, Icon { name: "download" } }
+                        p { class: "graph-message", role: "status", "Overview: {diagram_nodes.len()} of {nodes.len()} matching entities and {diagram_edges.len()} of {edges.len()} relationships. Select an entity or narrow the filters to explore another part of the graph. The lists retain all matching results." }
                     }
-                } else if !diagram_nodes.is_empty() {
+                }
+                if !diagram_nodes.is_empty() {
                 div { class: "graph-visual card",
                     svg { class: "graph-svg", view_box: "0 0 800 800", role: "img", "data-focused": focused(), "data-focus-radius": "{focus_radius().min(radius_limit)}", "data-graph-signature": "{graph_signature}", "aria-label": "Research activity connection diagram. Drag entities to move them, drag empty space with one finger to pan, or use two fingers to pan and pinch to zoom. Tap an entity to select it, or empty space to clear the selection. Scroll to zoom with a mouse. Use the entity list for keyboard navigation.", onclick: {
                         let graph_signature = graph_signature.clone();

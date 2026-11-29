@@ -2,6 +2,8 @@
 type: Plan
 title: Resolve workspace dependency audit findings
 description: Triage and remediate the unignored RustSec findings in the workspace lockfile, then restore the dependency audit gate.
+created: "2026-11-11"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-schema, acorn-server]

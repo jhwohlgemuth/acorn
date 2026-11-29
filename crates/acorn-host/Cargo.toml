@@ -11,8 +11,11 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+cap-fs-ext = { version = "=4.0.3", optional = true }
+cap-std = { version = "=4.0.3", optional = true }
 acorn-cmd = { workspace = true, default-features = false, optional = true }
 acorn-core = { workspace = true, default-features = false, features = ["alloc"] }
+acorn-schema = { workspace = true, default-features = false, features = ["alloc"], optional = true }
 async-trait = { workspace = true, optional = true }
 chrono = { version = "0.4.41", default-features = false, features = ["clock"], optional = true }
 data-encoding = { workspace = true, optional = true }
@@ -29,6 +32,7 @@ secrecy = { workspace = true, optional = true }
 serde = { workspace = true, features = ["std"], optional = true }
 serde_json = { workspace = true, features = ["std"], optional = true }
 serde_norway = { workspace = true, optional = true }
+tempfile = { version = "3", optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["fs", "io-util", "time"], optional = true }
 url = { version = "2.5.7", optional = true }
@@ -36,16 +40,18 @@ url = { version = "2.5.7", optional = true }
 [features]
 default = []
 auth = ["http", "dep:async-trait", "dep:chrono", "dep:oauth2", "dep:openidconnect", "dep:secrecy", "dep:serde", "dep:serde_json", "dep:tokio", "tokio/macros", "tokio/net", "tokio/rt", "tokio/sync"]
+command = ["fs", "dep:acorn-cmd", "dep:acorn-schema", "dep:serde", "dep:serde_json"]
 config = ["dep:jsonc-parser", "dep:serde", "dep:serde_json", "dep:serde_norway"]
 download = ["fs", "http", "dep:futures", "dep:tokio"]
-fs = ["acorn-core/digest", "dep:data-encoding", "dep:directories", "dep:nanoid", "dep:ring", "dep:url"]
+fs = ["dep:tempfile", "acorn-core/digest", "dep:data-encoding", "dep:directories", "dep:nanoid", "dep:ring", "dep:url"]
 http = ["dep:futures", "dep:reqwest", "dep:url"]
 netrc = ["dep:secrecy"]
+selected-folder = ["fs", "dep:cap-fs-ext", "dep:cap-std"]
 source = ["fs", "http", "dep:acorn-cmd", "dep:tokio"]
 terminal = ["dep:owo-colors"]
 
 [dev-dependencies]
-axum = { workspace = true, features = ["http1", "tokio"] }
+axum = { workspace = true, features = ["http1", "json", "tokio"] }
 serde = { workspace = true, features = ["derive", "std"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }

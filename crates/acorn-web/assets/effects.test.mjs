@@ -43,11 +43,6 @@ test("a pending drop cannot replace the session after leaving Home", async () =>
     await setTimeout(0);
     assert.equal(deliveries.length, 0);
 });
-test("workspace accepts Format metadata source extensions", async () => {
-    const context = await effectContext();
-    for (const path of ["CITATION.cff", "record.jsonld", "record.rdf", "record.ttl"]) assert.equal(context.window.acornWorkspace.validPath(path), true, path);
-    assert.equal(context.window.acornWorkspace.validPath("record.exe"), false);
-});
 test("a tour import finishing after navigation cannot reopen the tour", async () => {
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");
@@ -105,34 +100,59 @@ test("chrome follows system changes until an explicit theme choice and resets to
     theme.update(true);
     assert.deepEqual(states, [["dark", "system"], ["light", "system"], ["dark", "dark"], ["dark", "dark"], ["light", "system"], ["dark", "system"]]);
 });
-test("syntax themes persist independently of appearance and reset to automatic", async () => {
-    const context = await effectContext();
-    const values = new Map();
-    const storage = () => ({ getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) });
-    const states = [];
-    const theme = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
-    theme.chooseSyntax("nord");
-    theme.choose("light");
-    theme.chooseSyntax("github");
-    theme.chooseSyntax("gruvbox");
-    theme.chooseSyntax("solarized");
-    theme.chooseSyntax("vscode");
-    theme.chooseSyntax("unknown");
-    assert.equal(values.get("acorn.syntax.theme.v1"), "vscode");
-    assert.deepEqual(states, [["light", "nord"], ["light", "nord"], ["light", "github"], ["light", "gruvbox"], ["light", "solarized"], ["light", "vscode"]]);
-    const restored = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
-    restored.sync();
-    assert.deepEqual(states.at(-1), ["light", "vscode"]);
-    restored.reset();
-    assert.equal(values.has("acorn.syntax.theme.v1"), false);
-    assert.deepEqual(states.at(-1), ["light", "auto"]);
-});
 test("explicit theme tiles remain selected across system changes", async () => {
     const context = await effectContext();
     const states = [];
     const theme = context.createTheme(true, (rendered, mode) => states.push([rendered, mode]));
     theme.choose("light"); theme.update(true); theme.choose("dark"); theme.update(false); theme.choose("system"); theme.choose("invalid");
     assert.deepEqual(states, [["light", "light"], ["light", "light"], ["dark", "dark"], ["dark", "dark"], ["light", "system"]]);
+});
+test("failed download creation or activation reports the failure and cleans up", async () => {
+    const revoked = [];
+    const notifications = [];
+    const context = await effectContext({
+        Blob,
+        URL: { createObjectURL() { return "blob:test"; }, revokeObjectURL(url) { revoked.push(url); } },
+        document: { getElementById: () => null, querySelector: () => null, createElement: () => ({ click() { throw Error("denied"); } }) },
+    });
+    context.window.acornChrome = { notifications: { notify: (message, kind) => notifications.push([message, kind]) } };
+    context.window.acornDownload("data");
+    assert.deepEqual(revoked, ["blob:test"]);
+    assert.deepEqual(notifications, [["Download unavailable. Copy the result instead.", "warning"]]);
+    context.URL.createObjectURL = () => { throw Error("denied"); };
+    context.window.acornDownload("data");
+    assert.deepEqual(revoked, ["blob:test"]);
+    assert.deepEqual(notifications, [
+        ["Download unavailable. Copy the result instead.", "warning"],
+        ["Download unavailable. Copy the result instead.", "warning"],
+    ]);
+});
+test("folder drops exhaust directory batches and preserve sorted relative paths", async () => {
+    const context = await effectContext();
+    const leaf = (name) => ({ name, isFile: true, file: (resolve) => resolve(new Blob(["{}"])) });
+    let reads = 0;
+    const folder = { name: "root", isDirectory: true, createReader: () => ({ readEntries(resolve) { resolve([[leaf("z.json")], [leaf("a.json")], []][reads++]); } }) };
+    const result = await context.readWorkspaceEntries([folder]);
+    assert.equal(reads, 3);
+    assert.deepEqual(Array.from(result.files, (file) => file.path), ["root/a.json", "root/z.json"]);
+});
+test("format-specific downloads preserve bytes and revoke object URLs", async () => {
+    const blobs = [];
+    const timers = [];
+    const revoked = [];
+    const link = { click() { this.clicked = true; } };
+    const context = await effectContext({ Blob, URL: { createObjectURL(blob) { blobs.push(blob); return "blob:test"; }, revokeObjectURL(url) { revoked.push(url); } }, setTimeout: (callback) => timers.push(callback), document: { getElementById: () => null, querySelector: () => null, createElement: () => link } });
+    context.window.acornDownload("+literal <script>\n", "../changes.diff", "text/plain;charset=utf-8");
+    assert.equal(link.download, ".._changes.diff");
+    assert.equal(link.clicked, true);
+    assert.equal(blobs[0].type, "text/plain;charset=utf-8");
+    assert.equal(await blobs[0].text(), "+literal <script>\n");
+    context.window.acornDownload("<urn:acorn:test> <urn:acorn:predicate> <urn:acorn:target> .", "graph.ttl", "text/turtle;charset=utf-8");
+    assert.equal(link.download, "graph.ttl");
+    assert.equal(blobs[1].type, "text/turtle;charset=utf-8");
+    timers[0]();
+    timers[1]();
+    assert.deepEqual(revoked, ["blob:test", "blob:test"]);
 });
 test("Grid accents apply, persist, and reset with the dark theme", async () => {
     const context = await effectContext();
@@ -164,8 +184,9 @@ test("Grid title glitch uses random delays and stops outside Grid", async () => 
     const title = { classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) } };
     let enabled = false;
     let nextId = 0;
-    const schedule = (callback, delay) => { const id = ++nextId; scheduled.set(id, { callback, delay }); return id; };
     const cancel = (id) => scheduled.delete(id);
+
+    const schedule = (callback, delay) => { const id = ++nextId; scheduled.set(id, { callback, delay }); return id; };
     const glitch = context.createGridTitleGlitch({ enabled: () => enabled, find: () => title }, schedule, cancel, () => .5);
     glitch.sync();
     assert.equal(scheduled.size, 0);
@@ -182,70 +203,6 @@ test("Grid title glitch uses random delays and stops outside Grid", async () => 
     glitch.sync();
     assert.equal(classes.has("grid-title-glitch"), false);
     assert.equal(scheduled.size, 0);
-});
-test("USWDS persists, ignores system changes, and URL preview stays temporary", async () => {
-    const context = await effectContext();
-    const saved = new Map();
-    const storage = () => ({ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
-    const states = [];
-    const theme = context.createTheme(true, (rendered, mode, fromUrl) => states.push([rendered, mode, fromUrl]), storage);
-    theme.choose("uswds");
-    theme.update(false);
-    assert.equal(saved.get("acorn.theme.v1"), "uswds");
-    const preview = context.createTheme(true, (rendered, mode, fromUrl) => states.push([rendered, mode, fromUrl]), storage, "dark");
-    preview.sync();
-    assert.equal(saved.get("acorn.theme.v1"), "uswds");
-    theme.toggle();
-    theme.reset();
-    assert.deepEqual(states, [["uswds", "uswds", false], ["uswds", "uswds", false], ["dark", "dark", true], ["dark", "dark", false], ["light", "system", false]]);
-    assert.equal(saved.has("acorn.theme.v1"), false);
-});
-test("folder drops exhaust directory batches and preserve sorted relative paths", async () => {
-    const context = await effectContext();
-    const leaf = (name) => ({ name, isFile: true, file: (resolve) => resolve(new Blob(["{}"])) });
-    let reads = 0;
-    const folder = { name: "root", isDirectory: true, createReader: () => ({ readEntries(resolve) { resolve([[leaf("z.json")], [leaf("a.json")], []][reads++]); } }) };
-    const result = await context.readWorkspaceEntries([folder]);
-    assert.equal(reads, 3);
-    assert.deepEqual(Array.from(result.files, (file) => file.path), ["root/a.json", "root/z.json"]);
-});
-test("format-specific downloads preserve bytes and revoke object URLs", async () => {
-    const blobs = [];
-    const timers = [];
-    const revoked = [];
-    const link = { click() { this.clicked = true; } };
-    const context = await effectContext({ Blob, URL: { createObjectURL(blob) { blobs.push(blob); return "blob:test"; }, revokeObjectURL(url) { revoked.push(url); } }, setTimeout: (callback) => timers.push(callback), document: { getElementById: () => null, querySelector: () => null, createElement: () => link } });
-    context.window.acornDownload("+literal <script>\n", "../changes.diff", "text/plain;charset=utf-8");
-    assert.equal(link.download, ".._changes.diff");
-    assert.equal(link.clicked, true);
-    assert.equal(blobs[0].type, "text/plain;charset=utf-8");
-    assert.equal(await blobs[0].text(), "+literal <script>\n");
-    context.window.acornDownload("<urn:acorn:test> <urn:acorn:predicate> <urn:acorn:target> .", "graph.ttl", "text/turtle;charset=utf-8");
-    assert.equal(link.download, "graph.ttl");
-    assert.equal(blobs[1].type, "text/turtle;charset=utf-8");
-    timers[0]();
-    timers[1]();
-    assert.deepEqual(revoked, ["blob:test", "blob:test"]);
-});
-test("failed download creation or activation reports the failure and cleans up", async () => {
-    const revoked = [];
-    const notifications = [];
-    const context = await effectContext({
-        Blob,
-        URL: { createObjectURL() { return "blob:test"; }, revokeObjectURL(url) { revoked.push(url); } },
-        document: { getElementById: () => null, querySelector: () => null, createElement: () => ({ click() { throw Error("denied"); } }) },
-    });
-    context.window.acornChrome = { notifications: { notify: (message, kind) => notifications.push([message, kind]) } };
-    context.window.acornDownload("data");
-    assert.deepEqual(revoked, ["blob:test"]);
-    assert.deepEqual(notifications, [["Download unavailable. Copy the result instead.", "warning"]]);
-    context.URL.createObjectURL = () => { throw Error("denied"); };
-    context.window.acornDownload("data");
-    assert.deepEqual(revoked, ["blob:test"]);
-    assert.deepEqual(notifications, [
-        ["Download unavailable. Copy the result instead.", "warning"],
-        ["Download unavailable. Copy the result instead.", "warning"],
-    ]);
 });
 test("leaving the drawer layout closes an open drawer through its state-owning control", async () => {
     const { readFile } = await import("node:fs/promises");
@@ -304,6 +261,29 @@ test("map origins allow both loopback names and reject remote development import
         ["http://localhost.evil:8083/map.js", "http://localhost:9000"],
         ["ftp://localhost:8083/map.js", "http://localhost:9000"],
     ]) assert.equal(context.isLocalMapUrl(new URL(module), new URL(page)), false);
+});
+test("native saves use the dialog command without creating browser downloads", async () => {
+    const calls = [];
+    const notices = [];
+    const context = await effectContext({ window: {
+        __TAURI__: { core: { invoke: async (name, input) => { calls.push({ name, input }); return true; } } },
+        acornChrome: { notifications: { notify: (message) => notices.push(message) } },
+    } });
+    context.window.acornDownload("metadata bytes", "../unsafe.json");
+    await setTimeout(0);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].name, "save_text");
+    assert.equal(calls[0].input.content, "metadata bytes");
+    assert.equal(calls[0].input.filename.includes("/"), false);
+    assert.deepEqual(notices, ["Saved selected file."]);
+    context.window.__TAURI__.core.invoke = async () => false;
+    context.window.acornDownload("cancelled");
+    await setTimeout(0);
+    assert.equal(notices.length, 1, "Cancellation has no failure notification");
+    context.window.__TAURI__.core.invoke = async () => { throw new Error("disk failure"); };
+    context.window.acornDownload("failed");
+    await setTimeout(0);
+    assert.match(notices[1], /Save unavailable/);
 });
 test("notifications stack and expire independently", async () => {
     const { readFile } = await import("node:fs/promises");
@@ -368,6 +348,28 @@ test("skill exports reject mismatched, corrupt and incomplete bundles", async ()
     await assert.rejects(context.verifySkill(manifest, definition, new Uint8Array([1]), "1.0", hash), /integrity/);
     await assert.rejects(context.verifySkill({ ...manifest, files: {} }, definition, archive, "1.0", hash), /does not match/);
     await assert.rejects(context.verifySkill({ ...manifest, schemaVersion: 2 }, definition, archive, "1.0", hash), /does not match/);
+});
+test("syntax themes persist independently of appearance and reset to automatic", async () => {
+    const context = await effectContext();
+    const values = new Map();
+    const storage = () => ({ getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) });
+    const states = [];
+    const theme = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
+    theme.chooseSyntax("nord");
+    theme.choose("light");
+    theme.chooseSyntax("github");
+    theme.chooseSyntax("gruvbox");
+    theme.chooseSyntax("solarized");
+    theme.chooseSyntax("vscode");
+    theme.chooseSyntax("unknown");
+    assert.equal(values.get("acorn.syntax.theme.v1"), "vscode");
+    assert.deepEqual(states, [["light", "nord"], ["light", "nord"], ["light", "github"], ["light", "gruvbox"], ["light", "solarized"], ["light", "vscode"]]);
+    const restored = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
+    restored.sync();
+    assert.deepEqual(states.at(-1), ["light", "vscode"]);
+    restored.reset();
+    assert.equal(values.has("acorn.syntax.theme.v1"), false);
+    assert.deepEqual(states.at(-1), ["light", "auto"]);
 });
 test("theme choices persist and resetting clears the saved choice", async () => {
     const context = await effectContext();
@@ -462,6 +464,23 @@ test("URL theme overrides a saved choice without changing storage", async () => 
     assert.deepEqual(states, [["light", "light", true], ["light", "light", true], ["dark", "dark", false]]);
     assert.equal(values.get("acorn.theme.v1"), "dark");
 });
+test("USWDS persists, ignores system changes, and URL preview stays temporary", async () => {
+    const context = await effectContext();
+    const saved = new Map();
+    const storage = () => ({ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
+    const states = [];
+    const theme = context.createTheme(true, (rendered, mode, fromUrl) => states.push([rendered, mode, fromUrl]), storage);
+    theme.choose("uswds");
+    theme.update(false);
+    assert.equal(saved.get("acorn.theme.v1"), "uswds");
+    const preview = context.createTheme(true, (rendered, mode, fromUrl) => states.push([rendered, mode, fromUrl]), storage, "dark");
+    preview.sync();
+    assert.equal(saved.get("acorn.theme.v1"), "uswds");
+    theme.toggle();
+    theme.reset();
+    assert.deepEqual(states, [["uswds", "uswds", false], ["uswds", "uswds", false], ["dark", "dark", true], ["dark", "dark", false], ["light", "system", false]]);
+    assert.equal(saved.has("acorn.theme.v1"), false);
+});
 test("WebMCP survives cached navigation and disposes on final unload", async (t) => {
     const globals = ["document", "MutationObserver", "window"].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
     t.after(() => globals.forEach(([name, descriptor]) => {
@@ -523,6 +542,11 @@ test("WebMCP survives cached navigation and disposes on final unload", async (t)
     }
     window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: false }));
     assert.equal(tools.size, 0, "final unload still unregisters tools after cached visits");
+});
+test("workspace accepts Format metadata source extensions", async () => {
+    const context = await effectContext();
+    for (const path of ["CITATION.cff", "record.jsonld", "record.rdf", "record.ttl"]) assert.equal(context.window.acornWorkspace.validPath(path), true, path);
+    assert.equal(context.window.acornWorkspace.validPath("record.exe"), false);
 });
 test("workspace input enforces UTF-8, size, path, duplicate and partial-success boundaries", async () => {
     const context = await effectContext();

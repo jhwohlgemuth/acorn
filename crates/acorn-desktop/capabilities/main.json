@@ -1,0 +1,10 @@
+{
+  "identifier": "main",
+  "description": "Bundled main window: bounded metadata chat, companion verification and user-selected files.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-chat", "allow-companion-status", "allow-selected-files", "allow-local-checks", "allow-native-export", "allow-protected-credentials", "allow-outbound-mcp"
+  ]
+}

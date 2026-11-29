@@ -667,12 +667,7 @@ try {
         await page.locator(`nav a[title="${name}"]`).click();
         await page.getByRole("heading", { name, exact: true }).waitFor();
         await page.getByRole("heading", { name: "Under construction" }).waitFor();
-        const constructionGif = page.locator(`.page[data-page="${slug}"] .construction-gif`);
-        assert.equal(await constructionGif.getAttribute("alt"), "My acorn is missing");
-        await constructionGif.evaluate((image) => image.decode());
-        assert.equal(await constructionGif.evaluate((image) => image.naturalWidth), 400);
-        assert.equal(await constructionGif.evaluate((image) => getComputedStyle(image).objectFit), "cover");
-        assert.equal(Math.round((await constructionGif.boundingBox()).width), await page.locator(`.page[data-page="${slug}"] .construction-card`).evaluate((card) => card.clientWidth));
+        assert.equal(await page.locator(`.page[data-page="${slug}"] img[alt="My acorn is missing"]`).count(), 0);
         if (slug === "aspect") {
             assert.equal(await page.getByRole("heading", { name: "ASPECT", exact: true }).getByRole("link").count(), 0);
             assert.equal(await page.locator('.page[data-page="aspect"] .card').getByRole("link", { name: "ASPECT" }).getAttribute("href"), "https://acorn.ornl.gov/concepts/aspect/index.html");
@@ -683,6 +678,15 @@ try {
         await page.getByRole("heading", { name: "Under construction" }).waitFor();
         assert.equal(await page.locator(".page[data-page] p").filter({ hasText: `This page will visualize ${name} data.` }).count(), 1);
     }
+    await page.goto(`${origin}${prefix}/missing-page-fixture`);
+    await page.getByRole("heading", { name: "Page not found", exact: true }).waitFor();
+    const missingGif = page.locator(".missing-page-gif");
+    assert.equal(await missingGif.getAttribute("alt"), "My acorn is missing");
+    await missingGif.evaluate(image => image.decode());
+    assert.equal(await missingGif.evaluate(image => image.naturalWidth), 400);
+    assert.equal(await missingGif.evaluate(image => getComputedStyle(image).objectFit), "cover");
+    assert.equal(Math.round((await missingGif.boundingBox()).width), await page.locator(".missing-page-card").evaluate(card => card.clientWidth));
+    await page.getByRole("link", { name: "Return Home", exact: true }).waitFor();
     await page.locator('nav a[title="Geospatial"]').click();
     await page.locator("#geospatial-map canvas").waitFor({ timeout: 60000 });
     const layerButton = page.locator(".map-layer-widget > summary");

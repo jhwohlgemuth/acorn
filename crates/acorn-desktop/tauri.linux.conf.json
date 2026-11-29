@@ -1,0 +1,15 @@
+{
+  "bundle": {
+    "linux": {
+      "appimage": {
+        "files": {
+          "/usr/lib/libcrypto.so.3": "../../target/desktop-libraries/libcrypto.so.3",
+          "/usr/lib/libssl.so.3": "../../target/desktop-libraries/libssl.so.3"
+        }
+      },
+      "deb": {
+        "depends": ["ca-certificates", "libssl3", "zlib1g"]
+      }
+    }
+  }
+}

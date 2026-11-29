@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Azure Cosmos DB bucket downloads
 description: Treat an Azure Cosmos DB for NoSQL container or logical partition as a read-only ACORN bucket source.
+created: "2026-09-23"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package:

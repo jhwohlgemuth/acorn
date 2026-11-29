@@ -4,6 +4,8 @@ use core::future::Future;
 use data_encoding::HEXLOWER;
 use directories::ProjectDirs;
 use ring::digest::{Algorithm, Context, SHA256};
+#[cfg(feature = "selected-folder")]
+pub use selected_folder::{read_text_folder, TextFolder};
 #[cfg(unix)]
 use std::fs::set_permissions;
 #[cfg(unix)]
@@ -16,6 +18,9 @@ use std::{
 };
 use thiserror::Error;
 
+#[cfg(feature = "selected-folder")]
+#[path = "selected_folder.rs"]
+mod selected_folder;
 /// Compatibility name for consumers that prefer the explicit type name.
 pub type TemporaryDirectory = TempDir;
 /// Failure from a native filesystem operation.
@@ -68,27 +73,6 @@ impl AsRef<Path> for SafePath {
     }
 }
 impl SafePath {
-    /// Normalize and validate a relative path.
-    pub fn new(path: impl AsRef<Path>) -> Result<Self, FsError> {
-        let path = path.as_ref();
-        let bytes = path.as_os_str().as_encoded_bytes();
-        let foreign_absolute = matches!(bytes, [b'\\', ..]) || matches!(bytes, [drive, b':', ..] if drive.is_ascii_alphabetic());
-        let foreign_traversal = bytes.split(|byte| matches!(byte, b'/' | b'\\')).any(|component| component == b"..");
-        match foreign_absolute || foreign_traversal {
-            | true => Err(FsError::UnsafePath(path.to_path_buf())),
-            | false => path
-                .components()
-                .try_fold(PathBuf::new(), |normalized, component| match component {
-                    | Component::CurDir => Ok(normalized),
-                    | Component::Normal(value) => Ok(normalized.join(value)),
-                    | Component::ParentDir | Component::Prefix(_) | Component::RootDir => Err(FsError::UnsafePath(path.to_path_buf())),
-                })
-                .and_then(|normalized| match normalized.as_os_str().is_empty() {
-                    | true => Err(FsError::EmptySafePath),
-                    | false => Ok(Self(normalized)),
-                }),
-        }
-    }
     /// Borrow the normalized relative path.
     pub fn as_path(&self) -> &Path {
         &self.0
@@ -110,6 +94,27 @@ impl SafePath {
                 | Err(source) => Err(FsError::Io { path: parent, source }),
             })
             .map(|()| root.join(&self.0))
+    }
+    /// Normalize and validate a relative path.
+    pub fn new(path: impl AsRef<Path>) -> Result<Self, FsError> {
+        let path = path.as_ref();
+        let bytes = path.as_os_str().as_encoded_bytes();
+        let foreign_absolute = matches!(bytes, [b'\\', ..]) || matches!(bytes, [drive, b':', ..] if drive.is_ascii_alphabetic());
+        let foreign_traversal = bytes.split(|byte| matches!(byte, b'/' | b'\\')).any(|component| component == b"..");
+        match foreign_absolute || foreign_traversal {
+            | true => Err(FsError::UnsafePath(path.to_path_buf())),
+            | false => path
+                .components()
+                .try_fold(PathBuf::new(), |normalized, component| match component {
+                    | Component::CurDir => Ok(normalized),
+                    | Component::Normal(value) => Ok(normalized.join(value)),
+                    | Component::ParentDir | Component::Prefix(_) | Component::RootDir => Err(FsError::UnsafePath(path.to_path_buf())),
+                })
+                .and_then(|normalized| match normalized.as_os_str().is_empty() {
+                    | true => Err(FsError::EmptySafePath),
+                    | false => Ok(Self(normalized)),
+                }),
+        }
     }
     /// Return the directory that contains this path, resolving a bare relative name to `.`.
     ///
@@ -379,4 +384,43 @@ pub fn read_text(path: impl AsRef<Path>) -> Result<String, FsError> {
         path: path.to_path_buf(),
         source,
     })
+}
+/// Read at most `limit` bytes from a user-selected UTF-8 file.
+pub fn read_text_bounded(path: impl AsRef<Path>, limit: usize) -> Result<String, FsError> {
+    let path = path.as_ref();
+    File::open(path)
+        .and_then(|file| {
+            let mut bytes = Vec::new();
+            file.take(u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1))
+                .read_to_end(&mut bytes)
+                .and_then(|_| {
+                    if bytes.len() > limit {
+                        Err(io::Error::new(io::ErrorKind::InvalidData, "Selected file exceeds the size limit"))
+                    } else {
+                        String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+                    }
+                })
+        })
+        .map_err(|source| FsError::Io {
+            path: path.to_path_buf(),
+            source,
+        })
+}
+/// Atomically save bounded caller-owned bytes at a user-selected destination.
+pub fn write_bytes(path: impl AsRef<Path>, content: &[u8]) -> Result<(), FsError> {
+    let path = path.as_ref();
+    tempfile::NamedTempFile::new_in(SafePath::parent_or_current(path))
+        .and_then(|mut file| {
+            file.write_all(content)
+                .and_then(|()| file.as_file().sync_all())
+                .and_then(|()| file.persist(path).map(|_| ()).map_err(|error| error.error))
+        })
+        .map_err(|source| FsError::Io {
+            path: path.to_path_buf(),
+            source,
+        })
+}
+/// Atomically save UTF-8 text at a user-selected destination.
+pub fn write_text(path: impl AsRef<Path>, content: &str) -> Result<(), FsError> {
+    write_bytes(path, content.as_bytes())
 }

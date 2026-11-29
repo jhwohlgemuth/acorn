@@ -2,6 +2,8 @@
 type: Plan
 title: "Headless CI SharePoint JSONL download"
 description: "After SPD shared-functionality and single-platform acceptance, add reusable workload authentication and a read-only GitLab CI handoff for SharePoint JSONL snapshots."
+created: "2026-10-26"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-host, acorn-lib]

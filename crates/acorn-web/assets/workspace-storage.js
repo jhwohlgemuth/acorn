@@ -10,15 +10,25 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     let bytes = 0;
     let failed = false;
     let recoveryTimedOut = false;
-    const request = (operation) => new Promise((resolve, reject) => {
-        operation.onsuccess = () => resolve(operation.result);
-        operation.onerror = () => reject(operation.error);
-    });
     const complete = (transaction) => new Promise((resolve, reject) => {
         transaction.oncomplete = () => resolve();
         transaction.onabort = () => reject(transaction.error);
         transaction.onerror = () => reject(transaction.error);
     });
+    const imageContent = async (blob) => {
+        const data = new Uint8Array(await blob.arrayBuffer());
+        const parts = [];
+        for (let offset = 0; offset < data.length; offset += 24576) {
+            parts.push(btoa(String.fromCharCode(...data.subarray(offset, offset + 24576))));
+        }
+        return `data:${blob.type};base64,${parts.join("")}`;
+    };
+    const imageRecord = (file) => {
+        const match = /^data:(image\/(?:png|jpeg|webp));base64,(.*)$/s.exec(file.content);
+        if (!match) return file;
+        const data = Uint8Array.from(atob(match[2]), (character) => character.charCodeAt(0));
+        return { path: file.path, content: new Blob([data], { type: match[1] }) };
+    };
     const open = () => {
         if (!database) database = new Promise((resolve, reject) => {
             const operation = indexedDB().open("acorn.workspace", 2);
@@ -38,31 +48,42 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         }).catch((error) => { database = undefined; throw error; });
         return database;
     };
-    const snapshot = (key) => {
-        try {
-            const raw = storage().getItem(key);
-            const saved = raw && raw.length <= legacyLimit ? JSON.parse(raw) : null;
-            return saved?.schema === 1 ? saved.workspace : null;
-        } catch { return null; }
-    };
+
+    const request = (operation) => new Promise((resolve, reject) => {
+        operation.onsuccess = () => resolve(operation.result);
+        operation.onerror = () => reject(operation.error);
+    });
     const restoreLocal = (key) => {
         const workspace = snapshot(key);
         try { bytes = workspace ? storage().getItem(key).length : 0; } catch {}
         return workspace;
     };
-    const imageRecord = (file) => {
-        const match = /^data:(image\/(?:png|jpeg|webp));base64,(.*)$/s.exec(file.content);
-        if (!match) return file;
-        const data = Uint8Array.from(atob(match[2]), (character) => character.charCodeAt(0));
-        return { path: file.path, content: new Blob([data], { type: match[1] }) };
+    const save = (workspace) => {
+        const work = pending.then(async () => {
+            if (recoveryTimedOut) { failed = true; return false; }
+            if (!workspace.files?.length) return true;
+            try {
+                if (fallbackActive) saveFallback(workspace);
+                else {
+                    let db;
+                    try { if (indexedDB()) db = await open(); } catch {}
+                    if (db) await saveIndexed(workspace, db);
+                    else saveFallback(workspace);
+                }
+                failed = false;
+                return true;
+            } catch { failed = true; return false; }
+        });
+        pending = work.then(() => {});
+        return work;
     };
-    const imageContent = async (blob) => {
-        const data = new Uint8Array(await blob.arrayBuffer());
-        const parts = [];
-        for (let offset = 0; offset < data.length; offset += 24576) {
-            parts.push(btoa(String.fromCharCode(...data.subarray(offset, offset + 24576))));
-        }
-        return `data:${blob.type};base64,${parts.join("")}`;
+    const saveFallback = (workspace) => {
+        const raw = JSON.stringify({ schema: 1, workspace });
+        if (raw.length > legacyLimit) throw new Error("Workspace snapshot exceeds the storage limit.");
+        storage().setItem(fallbackKey, raw);
+        fallbackActive = true;
+        bytes = raw.length;
+        try { storage().removeItem(legacyKey); } catch {}
     };
     const saveIndexed = async (workspace, db) => {
         const files = new Map(workspace.files.map((file) => [file.path, file.content]));
@@ -97,39 +118,22 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         bytes = nextBytes;
         try { storage().removeItem(legacyKey); } catch {}
     };
-    const saveFallback = (workspace) => {
-        const raw = JSON.stringify({ schema: 1, workspace });
-        if (raw.length > legacyLimit) throw new Error("Workspace snapshot exceeds the storage limit.");
-        storage().setItem(fallbackKey, raw);
-        fallbackActive = true;
-        bytes = raw.length;
-        try { storage().removeItem(legacyKey); } catch {}
-    };
-    const save = (workspace) => {
-        const work = pending.then(async () => {
-            if (recoveryTimedOut) { failed = true; return false; }
-            if (!workspace.files?.length) return true;
-            try {
-                if (fallbackActive) saveFallback(workspace);
-                else {
-                    let db;
-                    try { if (indexedDB()) db = await open(); } catch {}
-                    if (db) await saveIndexed(workspace, db);
-                    else saveFallback(workspace);
-                }
-                failed = false;
-                return true;
-            } catch { failed = true; return false; }
-        });
-        pending = work.then(() => {});
-        return work;
+    const snapshot = (key) => {
+        try {
+            const raw = storage().getItem(key);
+            const saved = raw && raw.length <= legacyLimit ? JSON.parse(raw) : null;
+            return saved?.schema === 1 ? saved.workspace : null;
+        } catch { return null; }
     };
     return {
         get recoveryTimedOut() { return recoveryTimedOut; },
         async status() {
-            let usage = 0;
-            let quota = 0;
-            try { ({ usage = 0, quota = 0 } = await manager()?.estimate() || {}); } catch {}
+            await pending;
+            let usage = null;
+            let quota = null;
+            try { ({ usage = null, quota = null } = await manager()?.estimate() || {}); } catch {}
+            usage = Number.isSafeInteger(usage) && usage >= 0 ? usage : null;
+            quota = Number.isSafeInteger(quota) && quota > 0 ? quota : null;
             return { bytes, failed, usage, quota };
         },
         async restore() {

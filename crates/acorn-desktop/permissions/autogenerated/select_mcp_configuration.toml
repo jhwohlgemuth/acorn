@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-select-mcp-configuration"
+description = "Enables the select_mcp_configuration command without any pre-configured scope."
+commands.allow = ["select_mcp_configuration"]
+
+[[permission]]
+identifier = "deny-select-mcp-configuration"
+description = "Denies the select_mcp_configuration command without any pre-configured scope."
+commands.deny = ["select_mcp_configuration"]

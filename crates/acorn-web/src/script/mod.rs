@@ -23,6 +23,9 @@ use core::future::Future;
 use dioxus::prelude::{document, spawn};
 use serde::de::DeserializeOwned;
 
+#[cfg(all(test, feature = "js-lint", not(target_arch = "wasm32")))]
+mod lint;
+
 /// Diagnostic name for a browser script event.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct EventName(String);
@@ -42,6 +45,14 @@ impl<const N: usize> From<[&str; N]> for EventName {
         Self(parts.join("_"))
     }
 }
+pub(crate) async fn ask_desktop(request: &serde_json::Value) -> Result<serde_json::Value, String> {
+    query::<Result<serde_json::Value, String>>(
+        "ask_desktop",
+        js!("try { return {Ok: await window.__TAURI__.core.invoke('ask', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"),
+    )
+    .await
+    .and_then(core::convert::identity)
+}
 fn bound_channel(name: &'static str, source: Result<String, serde_json::Error>) -> document::Eval {
     match source {
         | Ok(source) => document::eval(&source),
@@ -50,6 +61,9 @@ fn bound_channel(name: &'static str, source: Result<String, serde_json::Error>) 
             document::eval("throw new Error('Browser channel serialization failed')")
         }
     }
+}
+pub(crate) fn cancel_desktop_ask() {
+    EventName::from(["cancel", "desktop", "ask"]).fire(js!("window.__TAURI__.core.invoke('cancel_ask')"));
 }
 pub(crate) fn cancel_remote_file_load() {
     EventName::from(["cancel", "remote", "file", "load"]).fire(js!("window.acornRemote?.file.cancel()"));
@@ -102,8 +116,38 @@ pub(crate) fn copy_text(text: &str) {
 pub(crate) async fn credential_status() -> Result<String, String> {
     query("credential_status", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.credentialStatus();")).await
 }
+pub(crate) async fn delete_desktop_credential(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let eval = bound_channel("delete_desktop_credential", js_file!("desktop-credential-delete.js", ()));
+    native_reply(eval, scope).await
+}
+pub(crate) async fn desktop_companion_status() -> Result<String, String> {
+    query::<Result<String, String>>(
+        "desktop_companion_status",
+        js!("try { return {Ok: await window.__TAURI__.core.invoke('companion_status')}; } catch (error) { return {Err: String(error)}; }"),
+    )
+    .await
+    .and_then(core::convert::identity)
+}
+pub(crate) async fn desktop_credential_status(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let eval = bound_channel("desktop_credential_status", js_file!("desktop-credential-status.js", ()));
+    native_reply(eval, scope).await
+}
+pub(crate) async fn desktop_mcp(operation: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let eval = bound_channel("desktop_mcp", js_file!("desktop-mcp.js", ()));
+    native_reply(eval, operation).await
+}
+pub(crate) async fn desktop_renderer_status() -> Result<bool, String> {
+    query(
+        "desktop_renderer_status",
+        js!("return await window.__TAURI__.core.invoke('renderer_status')"),
+    )
+    .await
+}
 pub(crate) fn details_channel() -> document::Eval {
     bound_channel("details_channel", js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.connect(() => dioxus.send(null)); await dioxus.recv();"))
+}
+pub(crate) fn discard_desktop_export(id: u64) {
+    EventName::from(["discard", "desktop", "export"]).fire(js!("window.__TAURI__.core.invoke('discard_export', {id: {id}})"));
 }
 pub(crate) fn disconnect_map() {
     EventName::from(["disconnect", "map"]).fire(js!("window.acornMap?.disconnect()"));
@@ -169,6 +213,11 @@ pub(crate) fn focus_content_next_frame() {
 pub(crate) fn focus_dashboard_settings() {
     EventName::from(["focus", "dashboard", "settings"]).fire(js!("document.querySelector('.dashboard-settings > summary')?.focus()"));
 }
+pub(crate) fn focus_desktop_chat(open: bool) {
+    EventName::from(["focus", "desktop", "chat"]).fire(js!(
+        "requestAnimationFrame(() => document.getElementById({open} ? 'oakley-message' : 'oakley-launcher')?.focus())"
+    ));
+}
 pub(crate) fn focus_home_source_trigger() {
     EventName::from(["focus", "home", "source", "trigger"]).fire(js!("document.getElementById('home-source-trigger')?.focus()"));
 }
@@ -220,9 +269,21 @@ pub(crate) async fn highlight(text: &str, language: &str) -> Result<String, Stri
 pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
     query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
 }
-pub(crate) async fn load_remote_bucket(url: &str, reference: &str) -> Result<serde_json::Value, String> {
+pub(crate) async fn load_remote_bucket(url: &str, reference: &str, mut progress: impl FnMut(serde_json::Value)) -> Result<serde_json::Value, String> {
     let args = (url, reference);
-    query("load_remote_bucket", js_file!("load-remote-bucket.js", args)).await
+    let mut channel = bound_channel("load_remote_bucket", js_file!("load-remote-bucket.js", args));
+    loop {
+        match channel.recv::<serde_json::Value>().await {
+            | Ok(value) => {
+                if let Some(update) = value.get("progress") {
+                    progress(update.clone());
+                } else {
+                    break Ok(value);
+                }
+            }
+            | Err(_) => break Err("Repository loading failed".into()),
+        }
+    }
 }
 pub(crate) async fn load_ror_index(url: &str, worker: &str, identifiers: &BTreeSet<String>) -> Result<LocationIndex, String> {
     query("load_ror_index", js_file!("load-ror-index.js", (url, worker, identifiers))).await
@@ -238,6 +299,16 @@ pub(crate) async fn load_url_file(url: &str, limit: usize, workspace_file: bool)
 pub(crate) fn map_channel(module: &str, css: &str) -> document::Eval {
     let args = (module, css);
     bound_channel("map_channel", js_file!("map-channel.js", args))
+}
+async fn native_reply(eval: document::Eval, payload: &serde_json::Value) -> Result<serde_json::Value, String> {
+    match eval.send(payload) {
+        | Ok(()) => eval
+            .join::<Result<serde_json::Value, String>>()
+            .await
+            .map_err(|_| "Native operation failed".to_string())
+            .and_then(core::convert::identity),
+        | Err(_) => Err("Cannot send native request".into()),
+    }
 }
 pub(crate) fn navigate_editor_issue(id: &'static str, direction: i8) {
     EventName::from(["navigate", "editor", "issue"]).fire(js!("window.acornEditors?.navigateIssue({id}, {direction})"));
@@ -260,6 +331,12 @@ pub(crate) fn notify_workspace_deleted() {
 pub(crate) fn notify_workspace_save_failure(message: &str) {
     EventName::from(["notify", "workspace", "save", "failure"]).fire(js!("window.acornChrome?.notifications.notify({message}, 'warning')"));
 }
+pub(crate) async fn open_desktop_folder() -> Result<Option<acorn_web::session::Selection>, String> {
+    query("open_desktop_folder", js!("return await window.__TAURI__.core.invoke('open_folder')")).await
+}
+pub(crate) async fn open_desktop_text() -> Result<Option<SuppliedFile>, String> {
+    query("open_desktop_text", js!("return await window.__TAURI__.core.invoke('open_text')")).await
+}
 pub(crate) fn open_details() {
     EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); requestAnimationFrame(() => window.acornDetails.open())"));
 }
@@ -274,6 +351,12 @@ pub(crate) fn open_file_picker(slug: &'static str) {
         "const picker = document.getElementById('source-file-' + {slug}); if (picker) { picker.value = ''; picker.click(); }"
     ));
 }
+/// Expand Oakley settings and focus their disclosure without navigating away.
+pub(crate) fn open_oakley_settings() {
+    EventName::from(["open", "oakley", "settings"]).fire(js!(
+        "const settings = document.getElementById('oakley-settings'); if (settings) { settings.open = true; const summary = settings.querySelector('summary'); summary?.focus({preventScroll:true}); summary?.scrollIntoView({block:'nearest'}); }"
+    ));
+}
 pub(crate) fn operation_channel() -> document::Eval {
     bound_channel("operation_channel", js!("const message = await dioxus.recv(); return await (window.acornOperations?.run(message) ?? { unavailable: 'The operation client is unavailable.' });"))
 }
@@ -282,6 +365,10 @@ pub(crate) fn pick_workspace_file() {
 }
 pub(crate) fn pick_workspace_folder() {
     EventName::from(["pick", "workspace", "folder"]).fire(js!("window.acornWorkspace.pick('folder')"));
+}
+pub(crate) async fn prepare_desktop_export(request: &serde_json::Value) -> Result<serde_json::Value, String> {
+    query::<Result<serde_json::Value, String>>("prepare_desktop_export", js!("try { return {Ok: await window.__TAURI__.core.invoke('prepare_export', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
+        .await.and_then(core::convert::identity)
 }
 pub(crate) fn publish_json(topic: &str, payload: &str) {
     let source = serde_json::from_str::<serde_json::Value>(payload).and_then(|payload| js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.publish({topic}, {payload});"));
@@ -338,14 +425,12 @@ pub(crate) fn reveal_diagnostic(line: u64, character: u64, end_line: u64, end_ch
 pub(crate) fn review_fragments_channel() -> document::Eval {
     bound_channel("review_fragments_channel", js_file!("review-fragments-channel.js", ()))
 }
+pub(crate) async fn run_desktop_local(request: &serde_json::Value) -> Result<serde_json::Value, String> {
+    query::<Result<serde_json::Value, String>>("run_desktop_local", js!("try { return {Ok: await window.__TAURI__.core.invoke('run_local', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
+        .await.and_then(core::convert::identity)
+}
 pub(crate) fn run_editor_tool() {
     EventName::from(["run", "editor", "tool"]).fire(js!("document.getElementById('tool-run')?.click()"));
-}
-pub(crate) fn save_editor_tool() {
-    EventName::from(["save", "editor", "tool"]).fire(js!("document.getElementById('tool-save')?.click()"));
-}
-pub(crate) fn schedule_draft_banner() {
-    EventName::from(["schedule", "draft", "banner"]).fire(js_file!("schedule-draft-banner.js", ()));
 }
 pub(crate) async fn save_dashboard_layout(layout: &TileLayout) -> Result<bool, String> {
     query(
@@ -354,9 +439,27 @@ pub(crate) async fn save_dashboard_layout(layout: &TileLayout) -> Result<bool, S
     )
     .await
 }
+pub(crate) async fn save_desktop_credential(request: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let eval = bound_channel("save_desktop_credential", js_file!("desktop-credential-save.js", ()));
+    native_reply(eval, request).await
+}
+pub(crate) async fn save_desktop_export(id: u64) -> Result<bool, String> {
+    query::<Result<bool, String>>(
+        "save_desktop_export",
+        js!("try { return {Ok: await window.__TAURI__.core.invoke('save_export', {id: {id}})}; } catch (error) { return {Err: String(error)}; }"),
+    )
+    .await
+    .and_then(core::convert::identity)
+}
+pub(crate) fn save_editor_tool() {
+    EventName::from(["save", "editor", "tool"]).fire(js!("document.getElementById('tool-save')?.click()"));
+}
 pub(crate) fn save_workspace(value: &str) -> impl Future<Output = Result<serde_json::Value, String>> {
     let source = serde_json::from_str::<serde_json::Value>(value).and_then(|value| js!("const storage = window.acornWorkspaceStorage; const saved = await storage.save({value}); return {...await storage.status(), newFailure: !saved}"));
     query("save_workspace", source)
+}
+pub(crate) fn schedule_draft_banner() {
+    EventName::from(["schedule", "draft", "banner"]).fire(js_file!("schedule-draft-banner.js", ()));
 }
 pub(crate) fn scroll_choice_into_view(label: &'static str) {
     EventName::from(["scroll", "choice", "into", "view"]).fire(js_file!("scroll-choice-into-view.js", label));
@@ -444,6 +547,3 @@ pub(crate) async fn yield_main_thread() -> Result<serde_json::Value, String> {
     )
     .await
 }
-
-#[cfg(all(test, feature = "js-lint", not(target_arch = "wasm32")))]
-mod lint;

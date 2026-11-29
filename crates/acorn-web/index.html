@@ -83,6 +83,10 @@ const watchAppStylesheet = () => {
     const initial = document.getElementById('initial-app-stylesheet');
     if (initial) {
         if (initial.sheet) markStylesReady();
+        else {
+            initial.addEventListener('load', markStylesReady, { once: true });
+            initial.addEventListener('error', showStylesError, { once: true });
+        }
         return true;
     }
     const stylesheet = document.getElementById('app-stylesheet');

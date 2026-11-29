@@ -2,6 +2,8 @@
 type: Plan
 title: Live GitLab bot status feed
 description: Publish bounded bot status changes over SSE for desktop and browser dashboards.
+created: "2026-11-24"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-lib]

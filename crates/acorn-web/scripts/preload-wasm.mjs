@@ -15,7 +15,7 @@ assert.ok(wasm, "Missing WASM path in the application module");
 const stylesheets = (await readdir(join(root, "assets"))).filter((name) => /^app(?:-dxh[^/]+)?\.css$/.test(name));
 assert.equal(stylesheets.length, 1, "Expected one application stylesheet");
 const stylesheet = `${wasm.slice(0, wasm.lastIndexOf("/") + 1)}${stylesheets[0]}`;
-const cssLink = `<link id="initial-app-stylesheet" rel="stylesheet" href="${stylesheet}" onload="window.markStylesReady()" onerror="window.showStylesError()">`;
+const cssLink = `<link id="initial-app-stylesheet" rel="stylesheet" href="${stylesheet}">`;
 const wasmLink = `<link rel="preload" as="fetch" type="application/wasm" href="${wasm}" crossorigin>`;
 const additions = [cssLink, wasmLink].filter((link) => !html.includes(link)).join("");
 if (additions) await writeFile(indexPath, html.replace("</head>", `${additions}</head>`));

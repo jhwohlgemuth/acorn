@@ -2,6 +2,8 @@
 type: Plan
 title: "Evaluate GridCN and add a dark Grid theme to acorn-web"
 description: "Use GridCN registry controls in the React map, preserve existing appearances, and prepare separate design previews."
+created: "2026-11-17"
+updated: "2026-11-29"
 difficulty: high
 impact: medium
 package: [acorn-web]

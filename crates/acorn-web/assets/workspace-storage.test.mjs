@@ -4,14 +4,15 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 
 const script = await readFile(new URL("workspace-storage.js", import.meta.url), "utf8");
-const memory = () => {
-    const values = new Map();
-    return { values, storage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) } };
-};
 const create = (storage, indexedDB = () => undefined) => {
     const context = { window: {}, JSON, Event, Promise, Map };
     runInNewContext(script, context);
     return context.createWorkspaceStorage(() => storage, indexedDB, () => undefined);
+};
+
+const memory = () => {
+    const values = new Map();
+    return { values, storage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) } };
 };
 test("a blocked IndexedDB open saves to the local fallback", async () => {
     const { values, storage } = memory();
@@ -25,6 +26,20 @@ test("a blocked IndexedDB open saves to the local fallback", async () => {
     assert.equal((await saved.status()).failed, false);
     assert.equal(await saved.delete(), false, "IndexedDB deletion cannot be verified while blocked");
     assert.equal(values.size, 0, "local fallback still clears");
+});
+test("fallback ignores corrupt snapshots and unavailable storage", async () => {
+    const { values, storage } = memory();
+    const saved = create(storage);
+    values.set("acorn.workspace.v1", "{");
+    assert.equal(await saved.restore(), null);
+    values.set("acorn.workspace.v1", JSON.stringify({ schema: 2, workspace: { files: [] } }));
+    assert.equal(await saved.restore(), null);
+    values.set("acorn.workspace.fallback.v1", "{");
+    assert.equal(await saved.restore(), null);
+    const unavailable = create({ getItem() { throw Error("disabled"); }, setItem() { throw Error("disabled"); }, removeItem() { throw Error("disabled"); } });
+    assert.equal(await unavailable.restore(), null);
+    assert.equal(await unavailable.save({ files: [{ path: "a.json", content: "{}" }] }), false);
+    assert.equal(await unavailable.delete(), false);
 });
 test("localStorage fallback retains the previous copy on quota failure", async () => {
     const { values, storage } = memory();
@@ -45,17 +60,18 @@ test("localStorage fallback retains the previous copy on quota failure", async (
     assert.equal(await saved.delete(), true);
     assert.equal(values.size, 0);
 });
-test("fallback ignores corrupt snapshots and unavailable storage", async () => {
-    const { values, storage } = memory();
-    const saved = create(storage);
-    values.set("acorn.workspace.v1", "{");
-    assert.equal(await saved.restore(), null);
-    values.set("acorn.workspace.v1", JSON.stringify({ schema: 2, workspace: { files: [] } }));
-    assert.equal(await saved.restore(), null);
-    values.set("acorn.workspace.fallback.v1", "{");
-    assert.equal(await saved.restore(), null);
-    const unavailable = create({ getItem() { throw Error("disabled"); }, setItem() { throw Error("disabled"); }, removeItem() { throw Error("disabled"); } });
-    assert.equal(await unavailable.restore(), null);
-    assert.equal(await unavailable.save({ files: [{ path: "a.json", content: "{}" }] }), false);
-    assert.equal(await unavailable.delete(), false);
+test("storage status preserves large estimates and distinguishes unavailable values from zero", async () => {
+    const context = { window: {}, JSON, Event, Promise, Map };
+    runInNewContext(script, context);
+    const {storage} = memory();
+    const estimate = async value => context.createWorkspaceStorage(() => storage, () => undefined, () => ({estimate:async () => value})).status();
+    const large = await estimate({usage: 6 * 1024 ** 3, quota: 300 * 1024 ** 3});
+    assert.equal(large.usage, 6 * 1024 ** 3);
+    assert.equal(large.quota, 300 * 1024 ** 3);
+    assert.equal((await estimate({usage:0,quota:1024})).usage, 0);
+    assert.equal((await estimate({quota:1024})).usage, null);
+    assert.equal((await estimate({usage:-1,quota:NaN})).quota, null);
+    const unavailable = await context.createWorkspaceStorage(() => storage, () => undefined, () => ({estimate:async () => {throw Error("unavailable");}})).status();
+    assert.equal(unavailable.usage, null);
+    assert.equal(unavailable.quota, null);
 });

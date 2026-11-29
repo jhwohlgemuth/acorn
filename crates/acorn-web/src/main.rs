@@ -5,8 +5,10 @@ pub(crate) use acorn_web::url_intent;
 use dioxus::prelude::*;
 
 mod dashboard;
+mod desktop_chat;
 mod details;
 mod geospatial_page;
+mod host;
 mod icon;
 mod location;
 mod research_graph;
@@ -19,9 +21,6 @@ mod syntax;
 mod ui;
 mod window_sync;
 mod workspace;
-
-#[cfg(test)]
-mod tests;
 
 #[derive(Clone, Copy)]
 struct RecoveryTimedOut(Signal<bool>);
@@ -36,7 +35,7 @@ fn app() -> Element {
         .unwrap_or(false);
     use_context_provider(|| Signal::new(initially_collapsed));
     let mut workspace = use_context_provider(|| Signal::new(acorn_web::session::Workspace::default()));
-    let mut storage_status = use_context_provider(|| Signal::new((0_usize, false, 0_usize, 0_usize)));
+    let mut storage_status = use_context_provider(|| Signal::new((0_usize, false, None::<u64>, None::<u64>)));
     let mut restored = use_signal(|| false);
     let mut skip_save = use_signal(|| false);
     let mut recovery_timed_out = use_context_provider(|| RecoveryTimedOut(Signal::new(false))).0;
@@ -190,7 +189,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/remote.js") }
         document::Script { src: asset!("/assets/workspace-storage.js") }
         document::Script { src: asset!("/assets/dashboard-layout.js") }
-        document::Script { src: asset!("/assets/graph.js") }
+        document::Script { src: asset!("/assets/graph.js"), "data-layout": asset!("/assets/graph-force.js") }
         document::Script { src: asset!("/assets/syntax.js"), "data-prism": asset!("/assets/vendor/prism.js") }
         if restored() {
             if recovery_timed_out() {
@@ -210,3 +209,6 @@ fn main() {
         dioxus::launch(app);
     }
 }
+
+#[cfg(test)]
+mod tests;

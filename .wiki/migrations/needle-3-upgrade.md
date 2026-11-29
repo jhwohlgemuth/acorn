@@ -2,6 +2,8 @@
 type: Plan
 title: "Needle 2 to Needle 3 upgrade"
 description: "Validate the shipped Needle 3 engine, weights, protocol, and policy on Windows x86_64."
+created: "2026-09-22"
+updated: "2026-11-29"
 difficulty: medium
 impact: high
 package: [workspace, acorn-lib, acorn-cli]

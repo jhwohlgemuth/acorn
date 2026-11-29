@@ -2,6 +2,8 @@
 type: Plan
 title: Interactive metadata chat and terminal prompts
 description: Add inline, persistent metadata chat to acorn ask and reusable terminal feedback to format.
+created: "2026-10-20"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]

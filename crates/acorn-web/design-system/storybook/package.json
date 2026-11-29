@@ -1,0 +1,17 @@
+{
+  "name": "acorn-component-storybook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "storybook build --disable-telemetry",
+    "dev": "storybook dev --port 6006 --no-open --disable-telemetry",
+    "test": "node --test test.mjs"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "10.6.9",
+    "@storybook/addon-docs": "10.6.9",
+    "@storybook/html-vite": "10.6.9",
+    "storybook": "10.6.9",
+    "vite": "8.4.0"
+  }
+}

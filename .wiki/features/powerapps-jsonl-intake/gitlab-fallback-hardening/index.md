@@ -2,6 +2,8 @@
 type: Plan
 title: "Retained GitLab intake fallback hardening"
 description: "Finish isolated boundary, concurrency, and native-restore acceptance for the retained Off GitLab Power Platform route without disturbing the SharePoint default."
+created: "2026-11-07"
+updated: "2026-11-29"
 difficulty: high
 impact: medium
 package: [power-platform, gitlab]

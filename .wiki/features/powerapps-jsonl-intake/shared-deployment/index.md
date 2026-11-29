@@ -2,6 +2,8 @@
 type: Plan
 title: "Shared Power Platform intake deployment"
 description: "Move the accepted approval-gated Sponsor Highlights solution from the owner pilot to a named shared environment, groups, connections, and notification destination."
+created: "2026-11-07"
+updated: "2026-11-29"
 difficulty: high
 impact: critical
 package: [power-platform, sharepoint]

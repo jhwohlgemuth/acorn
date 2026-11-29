@@ -67,7 +67,7 @@ Stop and ask when requirements are ambiguous, a change would restructure command
 
 ## Workspace
 
-Crates live in `crates/`: `acorn-cli`, `acorn-cmd`, `acorn-core`, `acorn-host`, `acorn-lib`, `acorn-analysis`, `acorn-diff`, `acorn-macros`, `acorn-schema`, `acorn-service`, `acorn-server`, `acorn-daemon`, `acorn-tui`, `acorn-wasm`, and `acorn-web`. Each crate's `Cargo.toml` `description` states its purpose; [ARCHITECTURE.md](ARCHITECTURE.md) explains boundaries.
+Crates live in `crates/`: `acorn-cli`, `acorn-cmd`, `acorn-core`, `acorn-host`, `acorn-lib`, `acorn-analysis`, `acorn-diff`, `acorn-macros`, `acorn-schema`, `acorn-service`, `acorn-server`, `acorn-daemon`, `acorn-desktop`, `acorn-tui`, `acorn-wasm`, and `acorn-web`. Each crate's `Cargo.toml` `description` states its purpose; [ARCHITECTURE.md](ARCHITECTURE.md) explains boundaries.
 
 - Repository: https://code.ornl.gov/research-enablement/acorn
 - Documentation: https://acorn.ornl.gov

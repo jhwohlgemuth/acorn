@@ -2,10 +2,12 @@
 type: Plan
 title: GitLab shell runner readiness
 description: Document and verify ACORN's existing local shell registration path, then make a native Windows x86_64 GitLab runner available for platform tests.
+created: "2026-10-21"
+updated: "2026-11-29"
 difficulty: medium
 impact: high
 package: [acorn-cli]
-tags: [testing, gitlab, runner, shell, windows, ci]
+tags: [testing, gitlab, runner, shell, ci, os:windows]
 status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5

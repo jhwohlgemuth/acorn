@@ -2,6 +2,8 @@
 type: Plan
 title: "Bound and extend portable diff operations"
 description: "Add deterministic resource limits, safe output boundaries, complete patch construction, configurable unified rendering, and bounded sequence-aware array diffs."
+created: "2026-09-30"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [workspace, acorn-diff, acorn-lib, acorn-cli]

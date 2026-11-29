@@ -91,6 +91,41 @@ pub(crate) struct ToolSessions {
     standard: ToolSignals,
 }
 impl ToolSessions {
+    fn clear_review_results(mut self) {
+        self.fair.result.set(None);
+        self.readability.result.set(None);
+        self.standard.result.set(None);
+    }
+    fn clear_running(self) {
+        for mut signals in [
+            self.activity,
+            self.big_o,
+            self.crosswalk,
+            self.diff,
+            self.discover,
+            self.fair,
+            self.format,
+            self.inspect,
+            self.readability,
+            self.standard,
+        ] {
+            signals.running.set(false);
+        }
+    }
+    fn for_tool(self, tool: Tool) -> ToolSignals {
+        match tool {
+            | Tool::Activity => self.activity,
+            | Tool::BigO => self.big_o,
+            | Tool::Crosswalk => self.crosswalk,
+            | Tool::Diff => self.diff,
+            | Tool::Discover => self.discover,
+            | Tool::Fair => self.fair,
+            | Tool::Format => self.format,
+            | Tool::Inspect => self.inspect,
+            | Tool::Readability => self.readability,
+            | Tool::Standard => self.standard,
+        }
+    }
     pub(crate) fn new() -> Self {
         let review_request = Signal::new(Request::default());
         let review_last_request = Signal::new(Request::default());
@@ -130,41 +165,6 @@ impl ToolSessions {
                 review_editor_source,
                 review_example_loaded,
             ),
-        }
-    }
-    fn for_tool(self, tool: Tool) -> ToolSignals {
-        match tool {
-            | Tool::Activity => self.activity,
-            | Tool::BigO => self.big_o,
-            | Tool::Crosswalk => self.crosswalk,
-            | Tool::Diff => self.diff,
-            | Tool::Discover => self.discover,
-            | Tool::Fair => self.fair,
-            | Tool::Format => self.format,
-            | Tool::Inspect => self.inspect,
-            | Tool::Readability => self.readability,
-            | Tool::Standard => self.standard,
-        }
-    }
-    fn clear_review_results(mut self) {
-        self.fair.result.set(None);
-        self.readability.result.set(None);
-        self.standard.result.set(None);
-    }
-    fn clear_running(self) {
-        for mut signals in [
-            self.activity,
-            self.big_o,
-            self.crosswalk,
-            self.diff,
-            self.discover,
-            self.fair,
-            self.format,
-            self.inspect,
-            self.readability,
-            self.standard,
-        ] {
-            signals.running.set(false);
         }
     }
 }
@@ -565,14 +565,11 @@ fn Home() -> Element {
                     Err(message) => template_error.set(message),
                 }
             } } }
-            if !template_error().is_empty() || url_entry().is_some_and(|entry| !entry.parameters.template.is_empty()) || (!workspace.read().files.is_empty() && workspace.read().bytes() <= 2 * 1024 * 1024) {
+            if !template_error().is_empty() || url_entry().is_some_and(|entry| !entry.parameters.template.is_empty()) {
                 div { class: "home-project-actions",
                     if !template_error().is_empty() { p { role: "alert", class: "source-feedback", "{template_error()}" } }
                     if url_entry().is_some_and(|entry| !entry.parameters.template.is_empty()) {
                         button { r#type: "button", class: "source-submit", onclick: move |_| script::clear_template_link(), "Clear template link" }
-                    }
-                    if !workspace.read().files.is_empty() && workspace.read().bytes() <= 2 * 1024 * 1024 {
-                        button { r#type: "button", class: "source-submit", onclick: move |_| script::download_project(&workspace().files), "Download current project ZIP" }
                     }
                 }
             }
@@ -625,7 +622,7 @@ fn InfoPage(page: String) -> Element {
     let mut map_pins = use_context::<Signal<MapPins>>();
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
-    let mut storage_status = use_context::<Signal<(usize, bool, usize, usize)>>();
+    let mut storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
     let recovery_timed_out = use_context::<crate::RecoveryTimedOut>().0;
     let mut storage_error = use_signal(String::new);
     let mut storage_message = use_signal(String::new);
@@ -657,6 +654,7 @@ fn InfoPage(page: String) -> Element {
         | "geospatial" => "Geospatial",
         | "s3a" => "S3A",
         | "install" => "Install ACORN Research Intelligence",
+        | "host" => "Desktop",
         | "skill" => "ACORN Skill",
         | "settings" => "Settings",
         | "about" => "About ACORN Research Intelligence",
@@ -673,15 +671,11 @@ fn InfoPage(page: String) -> Element {
         .as_ref()
         .map(|source| format!("{} · {}/{}", source.kind, source.host, source.project));
     let (saved_bytes, _, site_usage, site_quota) = storage_status();
-    let site_percent = if site_quota > 0 {
-        (site_usage as f64 / site_quota as f64 * 100.0).min(100.0)
-    } else {
-        0.0
-    };
+    let site_estimate = site_usage.zip(site_quota).filter(|(_, quota)| *quota > 0);
     let saved_label = if recovery_timed_out() {
         "Unavailable while recovery is stalled".to_string()
     } else if saved_bytes > 0 {
-        storage_size(saved_bytes)
+        storage_size(saved_bytes as u64)
     } else {
         "No saved files".to_string()
     };
@@ -691,15 +685,14 @@ fn InfoPage(page: String) -> Element {
             "{title}"
         }
             match page.as_str() {
-                "aspect" | "s3a" => rsx! { div { class: "card construction-card", div { class: "construction-copy", h2 { "Under construction" } p { "This page will visualize {title} data." }
-                        if page == "aspect" { p { "Learn more about " a { href: "https://acorn.ornl.gov/concepts/aspect/index.html", "ASPECT" } "." } }
-                    }
-                    img { class: "construction-gif", src: asset!("/assets/my_acorn_is_missing.gif"), alt: "My acorn is missing", width: "400", height: "237" }
+                "aspect" | "s3a" => rsx! { div { class: "card", h2 { "Under construction" } p { "This page will visualize {title} data." }
+                    if page == "aspect" { p { "Learn more about " a { href: "https://acorn.ornl.gov/concepts/aspect/index.html", "ASPECT" } "." } }
                 } },
                 "portfolio" => rsx! { Portfolio { dashboard_only: false } },
                 "graph" => rsx! { ResearchGraphPage {} },
                 "dashboard" => rsx! { Portfolio { dashboard_only: true } },
                 "geospatial" => rsx! { Geospatial {} },
+                "host" => rsx! { crate::host::Host {} },
                 "install" => rsx! { Install {} },
                 "skill" => rsx! { Skill { compact: false } },
                 "settings" => rsx! { p { class: "lede", "Appearance and your local session." }
@@ -774,20 +767,21 @@ fn InfoPage(page: String) -> Element {
                                     script::download_workspace(&content);
                                 }
                             }, "Download open workspace" }
+                            button { disabled: workspace.read().files.is_empty() || workspace.read().bytes() > 2 * 1024 * 1024, title: "Export project files as ZIP (up to 2 MiB)", onclick: move |_| script::download_project(&workspace().files), "Download current project ZIP" }
                         }
                     }
                     details { class: "card browser-storage settings-section", id: "browser-storage", summary { class: "settings-section-summary", h2 { Icon { name: "database" } "Browser storage" }
                         if recovery_timed_out() || storage_status().1 || !storage_error().is_empty() { span { class: "settings-section-alert", "Needs attention" } }
                     }
-                        if site_quota > 0 {
+                        if let Some((site_usage, site_quota)) = site_estimate {
                             div { class: "storage-usage-label", span { "Site usage" } strong { "{storage_size(site_usage)} of about {storage_size(site_quota)}" } }
                             progress { value: "{site_usage}", max: "{site_quota}", "aria-label": "Site storage used" }
-                            p { class: "small muted", "{site_percent:.1}% of the browser's estimated quota is in use. The browser sets this limit; ACORN cannot increase it." }
+                            p { class: "small muted", "The browser estimates this usage and sets the quota. Values may be rounded or delayed; ACORN cannot increase the quota." }
                         } else {
-                            p { class: "small muted", "This browser did not provide a storage quota estimate." }
+                            p { class: "small muted", "Site usage estimate unavailable in this browser." }
                         }
                         dl { class: "result-fields", dt { "ACORN saved workspace" } dd { "{saved_label}" } dt { "Latest save" } dd { if storage_status().1 { "Failed" } else { "No failure reported" } } }
-                        p { class: "small muted", "Site usage includes this origin's other browser data and cached assets. It is an estimate, so it may be larger than the ACORN workspace shown above." }
+                        p { class: "small muted", "The saved-workspace size measures ACORN content. Site usage is the browser’s estimate for this origin, not total disk space or downloaded assets; cache coverage varies by browser." }
                         if recovery_timed_out() { p { role: "alert", class: "error", "The saved workspace database is not responding. Reloading repeats the same read. Close and reopen the browser to try recovery. ACORN has not erased that database. Deletion is disabled until storage responds." } }
                         div { class: "actions",
                             button { onclick: move |_| async move {
@@ -808,7 +802,7 @@ fn InfoPage(page: String) -> Element {
                                 credential_error.set(String::new());
                                 credential_message.set(String::new());
                                 if let Ok((workspace_deleted, remote_deleted)) = deleted {
-                                    if workspace_deleted { storage_status.set((0, false, 0, 0)); window_sync::notify_storage("acorn.workspace.changed.v1"); }
+                                    if workspace_deleted { storage_status.set((0, false, None, None)); window_sync::notify_storage("acorn.workspace.changed.v1"); }
                                     if remote_deleted { recent_inputs.set((0, 0)); credential_status.set(String::new()); }
                                     if workspace_deleted && remote_deleted {
                                         storage_error.set(String::new());
@@ -845,12 +839,15 @@ fn InfoPage(page: String) -> Element {
                         div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }
                     }
                 },
-                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/research-enablement/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: asset!("/assets/generated/acorn.svg"), alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "ACORN Skill" } p { "ACORN Research Intelligence provides local research tools. The matching skill explains their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "Explore the ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local files stay on this device. Remote files and buckets are fetched only when you choose Load. No uploads or telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop delivery is planned." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
+                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/research-enablement/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: asset!("/assets/generated/acorn.svg"), alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "ACORN Skill" } p { "ACORN Research Intelligence provides local research tools. The matching skill explains their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "Explore the ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop development builds add native file dialogs and opt-in agent assistance." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
                     for (id, name, url) in [("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
                         a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20" } "{name}" }
                     }
                 } } p { class: "muted", "Developed at Oak Ridge National Laboratory · Open-source research tools" } },
-                _ => rsx! { p { "This route is not available." } Link { to: Route::Home {}, "Return Home" } },
+                _ => rsx! { div { class: "card missing-page-card",
+                    div { class: "missing-page-copy", p { "This route is not available." } Link { to: Route::Home {}, "Return Home" } }
+                    img { class: "missing-page-gif", src: asset!("/assets/my_acorn_is_missing.gif"), alt: "My acorn is missing", width: "400", height: "237" }
+                } },
             }
         }
     }
@@ -879,12 +876,12 @@ fn Page(page: String) -> Element {
         rsx! { InfoPage { page } }
     }
 }
-pub(crate) fn parse_storage_status(value: &Value) -> (usize, bool, usize, usize) {
+pub(crate) fn parse_storage_status(value: &Value) -> (usize, bool, Option<u64>, Option<u64>) {
     (
         value["bytes"].as_u64().unwrap_or(0) as usize,
         value["failed"] == true,
-        value["usage"].as_u64().unwrap_or(0) as usize,
-        value["quota"].as_u64().unwrap_or(0) as usize,
+        value["usage"].as_u64(),
+        value["quota"].as_u64(),
     )
 }
 async fn prepare_template(id: &str, format: &MimeType) -> Result<Workspace, String> {
@@ -1148,13 +1145,13 @@ fn Shell() -> Element {
                     }
                     span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
                     p { class: "nav-heading", "APPLICATION" }
-                    for (slug, name, icon) in [("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")] {
+                    for (slug, name, icon) in [("host", "Desktop", "settings"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")] {
                         Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                     }
                 }
                 div { class: "sidebar-bottom",
 
-                    small { title: RAD_TITLE, "{APP_NAME} · v{VERSION}" }
+                    span { id: "app-version", class: "version-badge", title: "{APP_NAME} version", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
                     a { id: "webmcp-status", href: "https://mcpservers.org/learn/what-is-webmcp", target: "_blank", rel: "noopener noreferrer", "data-adapter": asset!("/assets/generated/webmcp.js"), span { class: "webmcp-label", "WebMCP" } " " span { class: "webmcp-state", span { class: "webmcp-icon", "aria-hidden": "true" } span { class: "webmcp-reason", "initializing" } } }
                 }
             }
@@ -1165,30 +1162,12 @@ fn Shell() -> Element {
                 span { class: "notification-icon notification-icon-info", Icon { name: "info" } }
                 span { class: "notification-text" }
                 button { "aria-label": "Dismiss notification", "Dismiss" } }
-            main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", span { class: "theme-flag", "aria-hidden": "true", "🇺🇸" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
+            main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", if crate::desktop_chat::available() { crate::desktop_chat::DesktopFiles {} } button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", span { class: "theme-flag", "aria-hidden": "true", "🇺🇸" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
                 for (accent, label) in [("tron", "Tron"), ("clu", "Clu"), ("quorra", "Quorra"), ("rinzler", "Hot pink"), ("neon", "Neon green")] {
                     button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
                 }
             } } } Outlet::<Route> {} }
-            div { class: "oakley-preview", role: "img", "aria-label": "Oakley, ACORN agent chat preview",
-                svg { class: "oakley-avatar", view_box: "0 0 64 64", width: "52", height: "52", "aria-hidden": "true",
-                    defs { mask { id: "oakley-preview-mask",
-                        rect { x: "-8", y: "-8", width: "80", height: "80", fill: "white" }
-                        path { d: "M10 37 H54", stroke: "black", stroke_width: "2.4" }
-                        path { d: "M8 18.8 C12 18.8 16 23.2 20 23.2 S28 18.8 32 18.8 S40 23.2 44 23.2 S52 18.8 56 18.8 M6 25.3 C10.5 25.3 15.5 29.7 20 29.7 S28 25.3 32 25.3 S40 29.7 44 29.7 S53 25.3 58 25.3", fill: "none", stroke: "black", stroke_width: "1.7", stroke_linecap: "round" }
-                        rect { class: "oakley-eyes oakley-eye-left", x: "23.2", y: "40", width: "4.6", height: "8", rx: "2.3", fill: "black" }
-                        rect { class: "oakley-eyes oakley-eye-right", x: "36.2", y: "40", width: "4.6", height: "8", rx: "2.3", fill: "black" }
-                    } }
-                    g { mask: "url(#oakley-preview-mask)", fill: "currentColor",
-                        path { d: "M12 33 C12 50 22 58.5 32 60 C42 58.5 52 50 52 33 Z" }
-                        path { d: "M8 32 C8 19.5 19 13 32 13 C45 13 56 19.5 56 32 C56 34.6 54.2 36 51.5 36 L12.5 36 C9.8 36 8 34.6 8 32 Z" }
-                    }
-                    path { d: "M32 13.5 C32 10 31 8 28.5 6.8", fill: "none", stroke: "currentColor", stroke_width: "3", stroke_linecap: "round" }
-                    circle { cx: "27.2", cy: "6.2", r: "3", fill: "currentColor" }
-                }
-                span { class: "oakley-avatar-pixel", "aria-hidden": "true", dangerous_inner_html: include_str!("../design-system/oakley/svg/pixel/oakley-pixel-idle.svg") }
-                span { class: "oakley-preview-label", strong { "Oakley" } small { "Chat coming soon" } }
-            }
+            crate::desktop_chat::OakleyChat {}
             crate::details::DetailsDrawer {}
         }
     }
@@ -1227,10 +1206,10 @@ fn StandardField(label: &'static str, value: String, onchange: EventHandler<Stri
         .collect();
     rsx! { ChoiceField { label, value, choices, width: 37, widths: Vec::new(), onchange } }
 }
-fn storage_size(bytes: usize) -> String {
-    const KIB: usize = 1024;
-    const MIB: usize = KIB * KIB;
-    const GIB: usize = MIB * KIB;
+fn storage_size(bytes: u64) -> String {
+    const KIB: u64 = 1024;
+    const MIB: u64 = KIB * KIB;
+    const GIB: u64 = MIB * KIB;
     if bytes >= GIB {
         format!("{:.1} GiB", bytes as f64 / GIB as f64)
     } else if bytes >= MIB {
@@ -1250,7 +1229,7 @@ fn Technology() -> Element {
                 ("rust", "Rust", "Portable computation", "https://www.rust-lang.org/"),
                 ("webassembly", "WebAssembly", "Local browser runtime", "https://webassembly.org/"),
                 ("dioxus", "Dioxus", "Shared interface", "https://dioxuslabs.com/"),
-                ("tauri", "Tauri", "Desktop delivery · planned", "https://tauri.app/"),
+                ("tauri", "Tauri", "Native desktop shell · development", "https://tauri.app/"),
             ] {
                 a { class: "technology-card", href: url, target: "_blank", rel: "noopener noreferrer",
                     img { src: format!("{}#{id}", asset!("/assets/technology.svg")), alt: "", width: "32", height: "32" }

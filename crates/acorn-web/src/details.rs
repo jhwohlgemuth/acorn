@@ -237,11 +237,14 @@ pub(crate) fn DetailsDrawer() -> Element {
             div { class: "details-resize", role: "separator", tabindex: "0", "aria-label": "Resize details drawer", "aria-orientation": "vertical", "aria-valuemin": "360", "aria-valuemax": "900", "aria-valuenow": "480", title: "Drag to resize · Left/Right arrows to adjust width" }
             if let Some(detail) = detail {
                 header { class: "details-header",
-                    div { p { class: "details-eyebrow", "{detail.subtitle}" } h2 { id: "details-title", tabindex: "-1", "{detail.title}" } }
+                    div { class: "details-heading",
+                        p { class: "details-eyebrow", "{detail.subtitle}" }
+                        h2 { id: "details-title", tabindex: "-1", "{detail.title}" }
+                        if let Some(href) = snapshot.source.as_ref().and_then(|source| detail.path.as_deref().and_then(|path| source.link(path))) {
+                            p { class: "details-provenance", a { href, target: "_blank", rel: "noopener noreferrer", "View source at loaded revision ↗" } }
+                        }
+                    }
                     button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, "×" }
-                }
-                if let Some(href) = snapshot.source.as_ref().and_then(|source| detail.path.as_deref().and_then(|path| source.link(path))) {
-                    p { class: "details-provenance", a { href, target: "_blank", rel: "noopener noreferrer", "View source at loaded revision ↗" } }
                 }
                 if detail.project.is_none() && !image { div { class: "details-tabs", role: "tablist", "aria-label": "Details view",
                     for (name, label, icon) in [("overview", "Preview", "filecheck"), ("source", "Source", "code"), ("checks", "Checks", "check")] {

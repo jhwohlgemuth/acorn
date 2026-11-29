@@ -109,11 +109,37 @@ Within the portable crates, vocabulary matching consumes vocabulary types and FA
 
 `acorn-wasm` is the JavaScript adapter for portable ACORN behavior. Its initial API parses and validates supplied Research Activity JSON and calculates readability checks over supplied text. It owns `wasm-bindgen` DTO conversion and package generation without enabling native host services. Browser HTTP, storage, document, process, and persistence adapters remain deferred until concrete service workflows prove narrow consumer-owned ports.
 
+### `acorn-desktop`
+
+`acorn-desktop` is the Tauri 2 native presentation root for the shared Dioxus build.
+It owns window configuration, IPC consent and cancellation, and the bundled companion location.
+`acorn-host/command` owns the fixed metadata-chat invocation and integrity check, using `acorn-cmd` for bounded capture and process-group supervision.
+It invokes the CLI's existing grounded prompt and deny-mutation inference policy; neither the webview nor model output supplies commands or native paths.
+The native root imports neither `acorn-lib` nor portable operation crates.
+Native file dialogs delegate bounded UTF-8 reads and atomic saves to `acorn-host/fs`.
+Native folder loading uses optional `cap-std`/`cap-fs-ext` adapters under `acorn-host/selected-folder` for confined no-follow traversal; only relative text entries cross IPC.
+The capability inventory is recorded in `crates/acorn-desktop/acceptance/capability-matrix.md`;
+broader host workflows and signed distribution remain planned.
+
+The shared `/host` route uses named companion verification, local check/doctor IPC and artifact preparation/save commands.
+`acorn-host/command/export` stages bounded snapshots and supervises the fixed CLI renderer through `Artifact` preparation and bounded readers. The optional command adapter depends on portable `acorn-schema` standard types; check and export requests reuse `Standard` and `MimeType`, with operation-specific allowlists.
+The desktop root retains one bounded artifact behind an opaque generation and writes it only through a native Save dialog; stale or reused generations fail.
+The desktop root also owns the keyring-backed protected credential adapter.
+Closed save/status/delete IPC binds every entry to provider or agent kind, normalized origin and profile.
+Fixed Dioxus message channels carry secret input without interpolating JavaScript; responses contain only scope, opaque handle and presence.
+Store errors are redacted and there is no plaintext fallback. Explicit Oakley endpoint and MCP HTTP requests resolve only an exact Endpoint-kind origin/profile entry; no secret returns over IPC or falls back to another profile.
+`acorn-host/command/agent` adds bounded Chat completions/Responses to the same grounded prompt, with loopback-only offline operation and response redaction.
+The native MCP selection cache owns a bounded configuration snapshot behind an expiring generation. `acorn-host/command/mcp` stages only the selected server, invokes fixed list/call operations through the CLI policy engine, and denies mutation. The shared frontend uses a fixed Dioxus message channel for MCP requests; model/tool text never supplies native authority.
+The host boundary clears inherited environment variables, retains only scoped platform/agent settings, verifies the bundled digest and exact version, and stages local check snapshots in private disposable directories. Native dialogs retain filesystem authority;
+no generic process or caller-path operation crosses the webview boundary.
+
 ### `acorn-web`
 
-`acorn-web` is the Dioxus browser presentation root. It links `acorn-wasm` into one application payload and reuses its portable operations for manual tools and optional WebMCP. It uses `acorn-diff` for unified Format result diffs. It imports neither `acorn-lib` nor `acorn-host`. DOM-local file selection, clipboard and download effects belong to this concrete UI consumer; they do not introduce native capabilities or duplicate domain algorithms. See `crates/acorn-web/README.md` for the browser scope and local Make workflow.
+`acorn-web` is the Dioxus browser presentation root. It links `acorn-wasm` into one application payload and reuses its portable operations for manual tools and optional WebMCP. It uses `acorn-diff` for unified Format result diffs. It imports neither `acorn-lib` nor `acorn-host`. DOM-local file selection, clipboard and download effects belong to this concrete UI consumer; they do not introduce native capabilities or duplicate domain algorithms. The shared Oakley panel exposes context review in both runtimes, with native agent submission and cancellation enabled only in Desktop. See `crates/acorn-web/README.md` for the browser scope and local Make workflow.
 
-The Graph page consumes `acorn-schema`'s source-backed RAD graph projection. It builds a simple undirected analysis graph in `acorn-web`, using `rustworkx-core` for centrality and a local triangle count for clustering. The authored directed relationships and their RDF export remain in the schema projection. The browser binary hosts the shared unit test suite so it can exercise both the library and browser-only modules.
+`acorn-web/design-system/storybook` is a separately locked HTML/Vite Storybook using production CSS, catalog specimens, and synthetic interactive workflow examples. It embeds the original Oakley preview from `design-system/oakley`. `make web-pages` builds it into `public/design` after the browser build; the GitHub mirror publishes both in one Pages artifact, with Storybook only at `/acorn/design/`. The workflow requires the `/acorn` Pages base path. Storybook browser tests mount that directory beneath the deployment's base path. The examples exercise native controls and local fixture transitions; they do not execute the Dioxus application or its WASM operations.
+
+The Graph page consumes `acorn-schema`'s source-backed RAD graph projection. It builds a simple undirected analysis graph in `acorn-web`, using `rustworkx-core` for centrality and a local triangle count for clustering. The authored directed relationships and their RDF export remain in the schema projection. `assets/graph-force.js` owns the DOM-free force simulation and connected-component placement; `assets/graph.js` owns SVG rendering, camera persistence and pointer interactions. The latter imports the simulation through a content-hashed local asset URL supplied by Dioxus. The browser binary hosts the shared unit test suite so it can exercise both the library and browser-only modules.
 
 `acorn-web/src/script` is the sole page-origin JavaScript evaluation boundary. Its named fire, typed query, and channel functions use `acorn-macros` to bind Rust values only as JSON; long bodies are authored under `acorn-web/assets/scripts`. Clippy rejects `document::eval` outside this module. The default-off host `js-lint` feature parses the catalog with OxC and checks referenced `window.acorn*` names against their defining assets. The parser is absent from the default WASM graph; runtime browser tests remain necessary for API behavior.
 

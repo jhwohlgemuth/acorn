@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Establish the CLI composition boundary
 description: Normalize parser inputs, isolate startup services, share remote serve dispatch, and map command failures at one outer boundary.
+created: "2026-10-03"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-cli]

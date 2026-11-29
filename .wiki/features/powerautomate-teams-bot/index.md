@@ -2,6 +2,8 @@
 type: Plan
 title: "Power Automate Teams workflow bot"
 description: "Package and accept a Workflows-authored Teams assistant whose solution-aware flows provide durable, policy-bounded capabilities."
+created: "2026-11-05"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [power-platform, teams, dataverse]

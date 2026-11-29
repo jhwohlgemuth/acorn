@@ -8,7 +8,7 @@ fn fixture() -> TempDir {
     fs::create_dir_all(root.join("packaging")).unwrap();
     fs::write(
         root.join("packaging/applications.json"),
-        include_str!("../../../packaging/applications.json"),
+        include_str!("../../../packaging/applications.json").replace("\"development\"", "\"planned\""),
     )
     .unwrap();
     fs::write(

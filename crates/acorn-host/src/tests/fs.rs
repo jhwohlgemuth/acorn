@@ -7,6 +7,15 @@ use std::{
 };
 
 #[test]
+fn test_binary_save_replaces_existing_destination() {
+    let directory = TempDir::create("binary-save").unwrap();
+    let path = directory.path().join("export.pdf");
+    fs::write(&path, b"old trailing contents").unwrap();
+    crate::fs::write_bytes(&path, &[0, 255, 128, 10]).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), [0, 255, 128, 10]);
+    assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+#[test]
 fn test_checksum_reads_file() {
     let directory = tempfile::tempdir().expect("temporary directory");
     let path = directory.path().join("value.txt");
@@ -78,6 +87,18 @@ fn test_safe_path_rejects_empty_traversal_and_absolute_paths() {
     assert!(SafePath::new("/absolute").is_err());
     assert!(SafePath::new(r"C:\absolute").is_err());
     assert_eq!(SafePath::new("./nested/file").expect("safe path").as_path(), Path::new("nested/file"));
+}
+#[test]
+fn test_selected_text_bounds_and_atomic_save() {
+    let directory = super::super::fs::TempDir::create("selected-text-test").unwrap();
+    let path = directory.path().join("data.json");
+    super::super::fs::write_text(&path, "old").unwrap();
+    assert_eq!(super::super::fs::read_text_bounded(&path, 3).unwrap(), "old");
+    assert!(super::super::fs::read_text_bounded(&path, 2).is_err());
+    super::super::fs::write_text(&path, "new").unwrap();
+    assert_eq!(super::super::fs::read_text_bounded(&path, 3).unwrap(), "new");
+    std::fs::write(&path, [255]).unwrap();
+    assert!(super::super::fs::read_text_bounded(&path, 3).is_err());
 }
 #[test]
 fn test_temporary_directory_is_cleaned_up() {

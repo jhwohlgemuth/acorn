@@ -1,0 +1,34 @@
+[[permission]]
+identifier = "allow-chat"
+description = "Run or cancel the bounded, consented metadata chat."
+commands.allow = ["ask", "cancel_ask"]
+
+[[permission]]
+identifier = "allow-selected-files"
+description = "Open and save text only through native user-owned dialogs."
+commands.allow = ["open_folder", "open_text", "save_text"]
+
+[[permission]]
+identifier = "allow-companion-status"
+description = "Verify the bundled companion digest and version without provider credentials."
+commands.allow = ["companion_status"]
+
+[[permission]]
+identifier = "allow-local-checks"
+description = "Run bounded selected-content checks or read-only host diagnostics."
+commands.allow = ["run_local"]
+
+[[permission]]
+identifier = "allow-native-export"
+description = "Prepare bounded exports and save native-owned artifacts through a user-selected destination."
+commands.allow = ["discard_export", "prepare_export", "renderer_status", "save_export"]
+
+[[permission]]
+identifier = "allow-protected-credentials"
+description = "Inspect, save or delete a scoped credential in the operating system protected store."
+commands.allow = ["credential_status", "delete_credential", "save_credential"]
+
+[[permission]]
+identifier = "allow-outbound-mcp"
+description = "Select trusted MCP configuration and run bounded consented list/call operations without mutation approval."
+commands.allow = ["run_mcp", "select_mcp_configuration"]

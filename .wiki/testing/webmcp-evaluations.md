@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Evaluate ACORN WebMCP and MCP interoperability
 description: Add reproducible browser WebMCP evaluations and remote MCP client interoperability checks without replacing ACORN's existing protocol contract tests.
+created: "2026-11-07"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-wasm, acorn-lib, acorn-cli]

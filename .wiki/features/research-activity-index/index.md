@@ -2,6 +2,8 @@
 type: Epic
 title: Research Activity Index capability
 description: Coordinate a bounded, accessible index of loaded and validated Research Activity Data.
+created: "2026-11-16"
+updated: "2026-11-29"
 difficulty: mixed
 impact: high
 package: [acorn-web, acorn-schema]

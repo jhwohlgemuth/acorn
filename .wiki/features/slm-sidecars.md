@@ -2,6 +2,8 @@
 type: Plan
 title: Ask routing and sidecar coordination
 description: Coordinate native capability parity, generic adapters, and independently gated Swift and Julia sidecar profiles.
+created: "2026-09-22"
+updated: "2026-11-29"
 difficulty: mixed
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema, acorn-core]

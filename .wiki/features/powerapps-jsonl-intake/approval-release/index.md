@@ -2,6 +2,8 @@
 type: Plan
 title: "Intake approval pilot acceptance and cutover"
 description: "Accept the complete contributor-to-report workflow in isolation, then deploy the consistent apps and approval-gated exporter with explicit operational authorization and rollback."
+created: "2026-11-07"
+updated: "2026-11-29"
 difficulty: high
 impact: critical
 package: [power-platform, sharepoint, workspace]

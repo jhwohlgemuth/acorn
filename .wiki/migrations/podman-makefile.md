@@ -2,6 +2,8 @@
 type: Plan
 title: "Replace Docker with Podman in the Makefile"
 description: "Move ACORN's local container build, image publication, and build-in-image tasks to Podman on Linux, macOS, and Windows without changing product runtime support."
+created: "2026-10-02"
+updated: "2026-11-29"
 difficulty: medium
 impact: high
 package: [workspace]

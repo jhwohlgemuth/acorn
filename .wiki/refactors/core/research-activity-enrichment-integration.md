@@ -2,6 +2,8 @@
 type: Plan
 title: "Complete structured research-activity enrichment"
 description: "Map provider and logbook evidence into the existing activity date, contributor, rights, and funding fields with deterministic merge and conflict behavior."
+created: "2026-09-21"
+updated: "2026-11-29"
 difficulty: medium
 impact: high
 package: [acorn-schema, acorn-lib]

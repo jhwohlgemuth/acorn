@@ -60,6 +60,8 @@ See [the ACORN book](https://acorn.ornl.gov) for detailed installation instructi
 
 The local [browser](crates/acorn-web/README.md) provides ten research tools without a backend. Its RADS template picker offers three validated starters in JSON or YAML with highlighted previews, and Review accepts bounded `code`, `template`, and HTTPS file `url` links. Run `make web-setup` once, then `make web-dev`; use `make web-check`, `make web-test`, `make web-build` and `make web-preview` for validation and release-preview review.
 
+The [component Storybook](crates/acorn-web/design-system/storybook/README.md) includes the complete Oakley playground. Run `make storybook` locally; the GitHub mirror's Pages build publishes it only at `/acorn/design/`.
+
 ## Architecture
 
 The browser's [3D model asset library](crates/acorn-web/assets/models/README.md) contains 51 validated GLBs: research objects, U.S. landmarks and 33 drone-related assets, with editable sources and ORNL colors. Run `npm --prefix crates/acorn-web run models` to browse them with orbit controls at [localhost:8085](http://127.0.0.1:8085/). Twelve Risk assets are delivered separately under `/Users/o9w/dev/risk`; the guide includes their viewer command. Models and tooling are excluded from crate releases; live-globe integration remains planned.
@@ -68,3 +70,14 @@ The browser's [3D model asset library](crates/acorn-web/assets/models/README.md)
 
 ## Contributing
 > See [CONTRIBUTING.md](./CONTRIBUTING.md)
+
+The development desktop application shares the browser workspace and provides an
+Oakley chat panel backed by the existing `acorn ask` metadata prompt. See the
+[desktop build and chat instructions](crates/acorn-desktop/README.md). Native manual
+acceptance and signed distribution remain pending.
+
+The desktop development app also prepares selected RAD snapshots as PDF, PowerPoint, DOCX logbook updates, CFF, JSON/JSONL, Markdown, YAML or ZON and saves them through native dialogs. See [native export](crates/acorn-desktop/README.md#native-export) for renderer requirements and current limitations.
+
+The desktop Host page manages scoped credentials in the operating system's protected store with explicit save/replace consent and delete controls. See [protected credentials](crates/acorn-desktop/README.md#protected-credentials) for platform prerequisites and the current agent integration boundary.
+
+Native checks can include category execution metadata with `acorn check PATH --output json-report`. The versioned `execution` section distinguishes executed, skipped and unsupported checks and includes reasons. The existing `--output json` format is unchanged. The desktop local-check workflow uses the richer report.

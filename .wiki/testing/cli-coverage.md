@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Close high-value CLI coverage gaps
 description: Add deterministic coverage for link, serve, SWHID, and stable binary error boundaries while consolidating crate-local test support.
+created: "2026-10-03"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-cli]

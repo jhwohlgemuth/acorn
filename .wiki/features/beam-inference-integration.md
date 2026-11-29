@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Release-gated Beam inference integration
 description: Evaluate Beam through an explicitly configured inference endpoint after release and serving contracts are verified.
+created: "2026-10-08"
+updated: "2026-11-29"
 difficulty: high
 impact: medium
 package: [acorn-lib, acorn-cli]

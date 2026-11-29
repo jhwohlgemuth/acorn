@@ -3,10 +3,12 @@ okf_version: "0.1"
 type: Plan
 title: Automate visual regression tests for report PowerPoint decks
 description: Generate representative report decks, render them with LibreOffice on Linux and Windows, and verify both source content and reviewed slide images.
+created: "2026-10-31"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-cli]
-tags: [testing, report, powerpoint, libreoffice, visual-regression, windows, linux]
+tags: [testing, report, powerpoint, libreoffice, visual-regression, os:windows, os:linux]
 status: planned
 execution: phased
 phase_budget_hours: 5

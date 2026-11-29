@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Coordinate incremental builds and reload development
 description: Connect measured incremental builds, daemon configuration reload, safe development restarts and isolated function hot reload while retaining Cargo and browser release gates.
+created: "2026-11-13"
+updated: "2026-11-29"
 difficulty: high
 impact: medium
 package: [acorn-analysis, acorn-cli, acorn-cmd, acorn-core, acorn-daemon, acorn-diff, acorn-host, acorn-lib, acorn-macros, acorn-schema, acorn-server, acorn-service, acorn-tui, acorn-wasm, acorn-web, acorn-downstream-host-fixture, xtask]

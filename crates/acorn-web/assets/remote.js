@@ -3,13 +3,14 @@ class RemoteSizeError extends Error {}
 class RemoteTransportError extends Error {}
 function createBucketHistory(storage = () => window.localStorage) {
     const key = "acorn.bucket-history.v1";
-    const recent = (values) => [...new Set((Array.isArray(values) ? values : []).filter((value) => typeof value === "string" && value.length <= 2048).map((value) => value.trim()).filter(Boolean))].slice(0, 20);
     const read = () => {
         try {
             const saved = JSON.parse(storage().getItem(key));
             return { repositories: recent(saved?.repositories), refs: recent(saved?.refs) };
         } catch { return { repositories: [], refs: [] }; }
     };
+
+    const recent = (values) => [...new Set((Array.isArray(values) ? values : []).filter((value) => typeof value === "string" && value.length <= 2048).map((value) => value.trim()).filter(Boolean))].slice(0, 20);
     return {
         clear() { try { storage().removeItem(key); return true; } catch { return false; } },
         read,
@@ -65,7 +66,7 @@ function createRemoteLoader() {
             credentials.set(cleaned);
             return "all repository URLs";
         },
-        async load(input, branch) {
+        async load(input, branch, onProgress = () => {}) {
             window.acornWorkspace.cancel();
             const controller = new AbortController();
             active = controller;
@@ -76,7 +77,9 @@ function createRemoteLoader() {
                 history.remember(input, branch);
                 const credential = credentials.read();
                 token = credential && (credential.scope === "app" || credential.host === new URL(source.origin).host && credential.kind === source.kind && (credential.scope === "host" || credential.project === source.project)) ? credential.token : "";
-                return await loadRemoteBucket(source, controller.signal, fetch, token);
+                return await loadRemoteBucket(source, controller.signal, fetch, token, progress => {
+                    if (active === controller && !controller.signal.aborted) onProgress(progress);
+                });
             }
             catch (error) {
                 const message = controller.signal.aborted ? "Remote load cancelled or timed out. Your previous session is unchanged." : error instanceof TypeError ? "Could not load this repository. Check the URL, network connection and the server’s CORS settings." : error instanceof SyntaxError ? "The repository returned invalid data." : error.message;
@@ -109,8 +112,10 @@ function createRepositoryCredentials(storage = () => window.sessionStorage, secu
         },
     };
 }
-async function loadRemoteBucket(source, signal, fetcher = fetch, token = "") {
+async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onProgress = () => {}) {
     let base = source.kind === "github" ? `${source.origin}/repos/${source.project.split("/").map(encodeURIComponent).join("/")}` : `${source.origin}/api/v4/projects/${encodeURIComponent(source.project)}`;
+    const json = async (path) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode((await request(path)).bytes));
+
     const request = async (path, maximum = remoteLimits.listing) => {
         signal.throwIfAborted();
         const headers = { Accept: "application/json" };
@@ -130,15 +135,17 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "") {
             throw error;
         }
     };
-    const json = async (path) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode((await request(path)).bytes));
+    onProgress({ stage: "Reading repository details…" });
     const repository = await json("");
     if (source.kind === "gitlab" && Number.isSafeInteger(repository.id) && repository.id > 0) base = `${source.origin}/api/v4/projects/${repository.id}`;
     const ref = source.ref || repository.default_branch;
     if (!ref) throw new Error("This repository has no default branch.");
+    onProgress({ stage: "Resolving the loaded revision…" });
     const commit = await json(`${source.kind === "github" ? "/commits/" : "/repository/commits/"}${encodeURIComponent(ref)}`);
     const revision = source.kind === "github" ? commit.sha : commit.id;
     if (!/^[a-f0-9]{40,64}$/i.test(revision || "")) throw new Error("Repository returned an invalid revision.");
     let entries = [];
+    onProgress({ stage: "Listing repository files…" });
     if (source.kind === "github") {
         const tree = await json(`/git/trees/${revision}?recursive=1`);
         if (tree.truncated || !Array.isArray(tree.tree) || tree.tree.length > remoteLimits.entries) throw new Error("Repository listing is too large. Load a smaller repository or a local folder.");
@@ -148,6 +155,7 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "") {
     } else {
         let pageToken = "";
         for (let page = 1; page <= 100; page += 1) {
+            onProgress({ stage: `Listing repository files · page ${page}…` });
             const cursor = pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : "";
             let listing;
             try { listing = await request(`/repository/tree?recursive=true&pagination=keyset&per_page=100&ref=${revision}&path=${encodeURIComponent(source.path)}${cursor}`); }
@@ -179,6 +187,9 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "") {
     let unavailable = 0;
     let failedRequest;
     let total = 0;
+    let completed = 0;
+    const report = () => onProgress({ stage: "Downloading research files", completed, total: accepted.length, bytes: total });
+    report();
     for (const entry of accepted) {
         signal.throwIfAborted();
         try {
@@ -213,6 +224,9 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "") {
                 else reasons.fileLimit += 1;
             }
             else throw error;
+        } finally {
+            completed += 1;
+            if (!signal.aborted) report();
         }
     }
     signal.throwIfAborted();
@@ -240,6 +254,15 @@ async function loadRemoteFile(input, maximum, signal, fetcher = fetch, workspace
         catch { throw new Error("Choose a UTF-8 text file."); }
     }
     return { path: resolved, content };
+}
+function nextGitLabPageToken(link, origin) {
+    const next = link?.split(",").find((part) => /;\s*rel\s*=\s*(?:"next"|next)(?:\s*;|\s*$)/i.test(part));
+    const address = next?.match(/<([^>]+)>/)?.[1];
+    let url;
+    try { url = address && new URL(address, origin); } catch { throw new Error("Repository returned an invalid listing cursor."); }
+    const token = url?.searchParams.get("page_token");
+    if (next && (!url || url.origin !== origin || !url.pathname.endsWith("/repository/tree") || !token || token.length > 4096)) throw new Error("Repository returned an invalid listing cursor.");
+    return token || "";
 }
 function parseFileUrl(input) {
     let url;
@@ -279,15 +302,6 @@ function parseRemoteBucket(input, branch = "") {
     const path = tail.slice(consumed).join("/");
     if (route.length && !tail.length) throw new Error("The URL is missing its branch or revision.");
     return { kind: github ? "github" : "gitlab", origin: github ? "https://api.github.com" : url.origin, project, ref, path, file: ["blob", "raw"].includes(route[0]) };
-}
-function nextGitLabPageToken(link, origin) {
-    const next = link?.split(",").find((part) => /;\s*rel\s*=\s*(?:"next"|next)(?:\s*;|\s*$)/i.test(part));
-    const address = next?.match(/<([^>]+)>/)?.[1];
-    let url;
-    try { url = address && new URL(address, origin); } catch { throw new Error("Repository returned an invalid listing cursor."); }
-    const token = url?.searchParams.get("page_token");
-    if (next && (!url || url.origin !== origin || !url.pathname.endsWith("/repository/tree") || !token || token.length > 4096)) throw new Error("Repository returned an invalid listing cursor.");
-    return token || "";
 }
 async function readRemoteBytes(response, maximum) {
     if (!response.ok) throw new Error(response.status === 429 || response.status === 403 ? "Access denied or API rate limit reached. Try later or choose a smaller public folder." : response.status === 404 ? "Repository, branch or path not found. If it is private, save a repository token." : `Repository request failed (${response.status}).`);

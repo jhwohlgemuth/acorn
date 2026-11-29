@@ -2,6 +2,8 @@
 type: Plan
 title: "Automated JSONL management with the Vergil GitLab bot"
 description: "Deploy and accept unattended JSONL admission, human-reviewed graduation, cleanup, reporting and callbacks on Vergil after the independent manual MVP."
+created: "2026-10-24"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-lib, acorn-schema]

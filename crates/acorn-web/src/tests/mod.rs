@@ -5,201 +5,6 @@ use acorn_web::search::SearchPattern;
 use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceSource};
 use serde_json::json;
 
-#[test]
-fn test_icon_name_parses_existing_names() {
-    assert_eq!("filecheck".parse::<IconName>(), Ok(IconName::FileCheck));
-    assert_eq!("folder-open".parse::<IconName>(), Ok(IconName::FolderOpen));
-    assert_eq!("font-big".parse::<IconName>(), Ok(IconName::FontBig));
-    assert_eq!("sort-title".parse::<IconName>(), Ok(IconName::SortTitle));
-    assert_eq!("x".parse::<IconName>(), Ok(IconName::X));
-    assert!("missing".parse::<IconName>().is_err());
-    assert!(!IconName::FileCheck.legacy_artwork().is_empty());
-    assert_eq!(IconName::FileCheck.uswds_symbol(), Some("verified"));
-}
-#[test]
-fn test_index_ignores_invalid_and_replaced_records() {
-    let files = ["a.json", "b.json", "invalid.json"]
-        .into_iter()
-        .map(|path| SuppliedFile {
-            path: path.into(),
-            content: "{}".into(),
-        })
-        .collect();
-    let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
-    let value = json!({"title":"A project","meta":{"identifier":"project-one","organizations":[{"name":"Example"}],"keywords":["visualization","geospatial"]}});
-    for path in ["a.json", "b.json"] {
-        workspace.validations.insert(path.into(), json!({"valid":true,"value":value}));
-    }
-    workspace.validations.insert("invalid.json".into(), json!({"valid":false,"value":value}));
-    let index = ResearchIndex::from(&workspace);
-    assert_eq!(index.activities.len(), 2);
-    assert_eq!(index.projects.len(), 1);
-    assert_eq!(index.projects.first().expect("one project").paths, ["a.json", "b.json"]);
-    assert_eq!(index.projects.first().expect("one project").keywords, ["geospatial", "visualization"]);
-    let replaced = workspace.replace(Selection {
-        files: vec![SuppliedFile {
-            path: "new.json".into(),
-            content: "{}".into(),
-        }],
-        skipped: 0,
-    });
-    assert!(ResearchIndex::from(&replaced).activities.is_empty());
-}
-#[test]
-fn test_index_normalizes_pid_relations() {
-    let mut workspace = Workspace::default().replace(Selection {
-        files: ["a.json", "b.json"]
-            .into_iter()
-            .map(|path| SuppliedFile {
-                path: path.into(),
-                content: "{}".into(),
-            })
-            .collect(),
-        skipped: 0,
-    });
-    workspace.validations.insert(
-        "a.json".into(),
-        json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","doi":"10.1000/alpha","related":["https://doi.org/10.1000/EXAMPLE"]}}}),
-    );
-    workspace.validations.insert(
-        "b.json".into(),
-        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","doi":"10.1000/example"}}}),
-    );
-    let index = ResearchIndex::from(workspace);
-    assert_eq!(
-        index.related("a.json").iter().map(|activity| activity.path.as_str()).collect::<Vec<_>>(),
-        ["b.json"]
-    );
-    assert!(index.related("b.json").is_empty());
-}
-#[test]
-fn test_index_search_and_identity_survive_restore() {
-    let mut workspace = Workspace::default().replace(Selection {
-        files: ["a.json", "b.json"]
-            .into_iter()
-            .map(|path| SuppliedFile {
-                path: path.into(),
-                content: "{}".into(),
-            })
-            .collect(),
-        skipped: 0,
-    });
-    workspace.validations.insert(
-        "a.json".into(),
-        json!({"valid":true,"value":{"title":"Climate data","meta":{"identifier":"climate","contributors":[{"name":"Ada"}]}}}),
-    );
-    workspace.validations.insert(
-        "b.json".into(),
-        json!({"valid":true,"value":{"title":"Data methods","meta":{"identifier":"methods","organizations":[{"name":"Climate Lab"}]}}}),
-    );
-    let index = ResearchIndex::from(&workspace);
-    assert_eq!(
-        index.search("climate", CatalogSort::Relevance).first().expect("matching activity").path,
-        "a.json"
-    );
-    assert_eq!(index.search("climate", CatalogSort::Alphabetical).len(), 2);
-    assert_eq!(
-        index.search("ada", CatalogSort::Alphabetical).first().expect("matching activity").path,
-        "a.json"
-    );
-    let restored = serde_json::from_str::<Workspace>(&serde_json::to_string(&workspace).unwrap())
-        .unwrap()
-        .restored()
-        .unwrap();
-    assert_eq!(index, ResearchIndex::from(&restored));
-    assert_eq!(index, ResearchIndex::from(restored));
-}
-#[test]
-fn test_index_search_respects_regex_and_case() {
-    let mut workspace = Workspace::default().replace(Selection {
-        files: vec![SuppliedFile {
-            path: "gold/index.json".into(),
-            content: "{}".into(),
-        }],
-        skipped: 0,
-    });
-    workspace.validations.insert(
-        "gold/index.json".into(),
-        json!({"valid":true,"value":{"title":"Gold project banner","meta":{"identifier":"gold"}}}),
-    );
-    let index = ResearchIndex::from(&workspace);
-    let regex = SearchPattern::new("Gold.*banner", true, true).expect("valid regex");
-    assert_eq!(index.search_with(&regex, CatalogSort::Alphabetical).len(), 1);
-    let sensitive = SearchPattern::new("GOLD", false, true).expect("literal query");
-    assert!(index.search_with(&sensitive, CatalogSort::Alphabetical).is_empty());
-    let insensitive = SearchPattern::new("GOLD", false, false).expect("literal query");
-    assert_eq!(index.search_with(&insensitive, CatalogSort::Alphabetical).len(), 1);
-}
-#[test]
-fn test_maximum_workspace_projects_are_deterministic() {
-    let files = (0..500)
-        .map(|index| SuppliedFile {
-            path: format!("activity-{index:03}.json"),
-            content: "{}".into(),
-        })
-        .collect();
-    let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
-    for file in &workspace.files {
-        workspace.validations.insert(
-            file.path.clone(),
-            json!({"valid":true,"value":{"title":"Shared title","meta":{"identifier":"shared-project"}}}),
-        );
-    }
-    let index = ResearchIndex::from(&workspace);
-    assert_eq!(index.activities.len(), 500);
-    assert_eq!(index.projects.len(), 1);
-    assert_eq!(index.projects.first().expect("one project").paths.len(), 500);
-    assert_eq!(index.search("shared", CatalogSort::Relevance).len(), 500);
-    assert_eq!(
-        index.search("shared", CatalogSort::Relevance).first().expect("matching activity").path,
-        "activity-000.json"
-    );
-}
-#[test]
-fn test_related_activities_and_source_links() {
-    let mut workspace = Workspace::default().replace(Selection {
-        files: ["a.json", "b.json", "c.json"]
-            .into_iter()
-            .map(|path| SuppliedFile {
-                path: path.into(),
-                content: "{}".into(),
-            })
-            .collect(),
-        skipped: 0,
-    });
-    workspace.validations.insert("a.json".into(), json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","organizations":[{"name":"Lab"}],"doi":"https://doi.org/10.1000/example","relatedResources":[{"identifier":{"value":"gamma"},"relationType":"Related"},{"identifier":{"value":"beta"},"relationType":"Related","category":"sponsors"}]}}}));
-    workspace.validations.insert(
-        "b.json".into(),
-        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","organizations":[{"name":"Lab"}],"doi":"10.1000/example"}}}),
-    );
-    workspace.validations.insert(
-        "c.json".into(),
-        json!({"valid":true,"value":{"title":"Gamma","meta":{"identifier":"gamma"}}}),
-    );
-    let index = ResearchIndex::from(&workspace);
-    assert_eq!(
-        index.related("a.json").iter().map(|activity| activity.path.as_str()).collect::<Vec<_>>(),
-        ["c.json"]
-    );
-    assert!(index.related("b.json").is_empty());
-    let source = WorkspaceSource {
-        kind: "gitlab".into(),
-        host: "gitlab.com".into(),
-        project: "team/project".into(),
-        path: String::new(),
-        revision: "a".repeat(40),
-    };
-    assert!(source.link("a.json").unwrap().ends_with(&format!("/{}/a.json", source.revision)));
-    assert!(source.link("data/field notes.json").unwrap().ends_with("/data/field%20notes.json"));
-    assert!(source.link("data/field#notes?.json").unwrap().ends_with("/data/field%23notes%3F.json"));
-    assert!(source.link("../outside.json").is_none());
-    assert!(WorkspaceSource {
-        host: "evil/path".into(),
-        ..source
-    }
-    .link("a.json")
-    .is_none());
-}
 mod geospatial_tests {
     use acorn_web::geospatial::*;
     use acorn_web::research_index::ResearchIndex;
@@ -493,7 +298,7 @@ mod media_tests {
 }
 mod research_graph_tests {
     use crate::research_graph::{
-        analyze_graph, entity_href, graph_analysis_within_budget, graph_parameters, keywords, metric_spectrum, pid_href, project, visible,
+        analyze_graph, diagram, entity_href, graph_analysis_within_budget, graph_parameters, keywords, metric_spectrum, pid_href, project, visible,
         GraphMetrics, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT,
     };
     use acorn_schema::standard::rads::graph::{GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, ResearchGraph};
@@ -625,6 +430,10 @@ mod research_graph_tests {
             path: "sample.json".into(),
         });
         assert!(!graph_analysis_within_budget(&graph));
+        let (shown, links) = diagram(&graph.nodes.iter().collect::<Vec<_>>(), &[], Some("extra"));
+        assert_eq!(shown.len(), DIAGRAM_NODE_LIMIT);
+        assert!(shown.iter().any(|node| node.id == "extra"));
+        assert!(links.is_empty());
         graph.nodes.pop();
         graph.edges = vec![
             GraphEdge {
@@ -639,6 +448,11 @@ mod research_graph_tests {
             DIAGRAM_EDGE_LIMIT + 1
         ];
         assert!(!graph_analysis_within_budget(&graph));
+        let (shown, links) = diagram(&graph.nodes.iter().collect::<Vec<_>>(), &graph.edges.iter().collect::<Vec<_>>(), None);
+        assert_eq!(links.len(), DIAGRAM_EDGE_LIMIT);
+        assert!(links
+            .iter()
+            .all(|edge| shown.iter().any(|node| node.id == edge.source) && shown.iter().any(|node| node.id == edge.target)));
     }
     #[test]
     fn test_graph_parameters_measure_reachable_paths() {
@@ -761,12 +575,14 @@ mod session_tests {
     use acorn_web::session::*;
     use data_encoding::BASE64;
     use serde_json::json;
+
     fn file(path: &str, content: &str) -> SuppliedFile {
         SuppliedFile {
             path: path.into(),
             content: content.into(),
         }
     }
+
     #[test]
     fn test_failed_selection_preserves_content_and_validation() {
         let original = Workspace::default().replace(Selection {
@@ -1118,3 +934,210 @@ mod url_intent_tests {
     }
 }
 mod workspace;
+
+#[test]
+fn test_icon_name_parses_existing_names() {
+    assert_eq!("filecheck".parse::<IconName>(), Ok(IconName::FileCheck));
+    assert_eq!("folder-open".parse::<IconName>(), Ok(IconName::FolderOpen));
+    assert_eq!("font-big".parse::<IconName>(), Ok(IconName::FontBig));
+    assert_eq!("sort-title".parse::<IconName>(), Ok(IconName::SortTitle));
+    assert_eq!("x".parse::<IconName>(), Ok(IconName::X));
+    assert!("missing".parse::<IconName>().is_err());
+    assert!(!IconName::FileCheck.legacy_artwork().is_empty());
+    assert_eq!(IconName::FileCheck.uswds_symbol(), Some("verified"));
+}
+#[test]
+fn test_index_ignores_invalid_and_replaced_records() {
+    let files = ["a.json", "b.json", "invalid.json"]
+        .into_iter()
+        .map(|path| SuppliedFile {
+            path: path.into(),
+            content: "{}".into(),
+        })
+        .collect();
+    let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
+    let value = json!({"title":"A project","meta":{"identifier":"project-one","organizations":[{"name":"Example"}],"keywords":["visualization","geospatial"]}});
+    for path in ["a.json", "b.json"] {
+        workspace.validations.insert(path.into(), json!({"valid":true,"value":value}));
+    }
+    workspace.validations.insert("invalid.json".into(), json!({"valid":false,"value":value}));
+    let index = ResearchIndex::from(&workspace);
+    assert_eq!(index.activities.len(), 2);
+    assert_eq!(index.projects.len(), 1);
+    assert_eq!(index.projects.first().expect("one project").paths, ["a.json", "b.json"]);
+    assert_eq!(index.projects.first().expect("one project").keywords, ["geospatial", "visualization"]);
+    let replaced = workspace.replace(Selection {
+        files: vec![SuppliedFile {
+            path: "new.json".into(),
+            content: "{}".into(),
+        }],
+        skipped: 0,
+    });
+    assert!(ResearchIndex::from(&replaced).activities.is_empty());
+}
+#[test]
+fn test_index_normalizes_pid_relations() {
+    let mut workspace = Workspace::default().replace(Selection {
+        files: ["a.json", "b.json"]
+            .into_iter()
+            .map(|path| SuppliedFile {
+                path: path.into(),
+                content: "{}".into(),
+            })
+            .collect(),
+        skipped: 0,
+    });
+    workspace.validations.insert(
+        "a.json".into(),
+        json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","doi":"10.1000/alpha","related":["https://doi.org/10.1000/EXAMPLE"]}}}),
+    );
+    workspace.validations.insert(
+        "b.json".into(),
+        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","doi":"10.1000/example"}}}),
+    );
+    let index = ResearchIndex::from(workspace);
+    assert_eq!(
+        index.related("a.json").iter().map(|activity| activity.path.as_str()).collect::<Vec<_>>(),
+        ["b.json"]
+    );
+    assert!(index.related("b.json").is_empty());
+}
+#[test]
+fn test_index_search_and_identity_survive_restore() {
+    let mut workspace = Workspace::default().replace(Selection {
+        files: ["a.json", "b.json"]
+            .into_iter()
+            .map(|path| SuppliedFile {
+                path: path.into(),
+                content: "{}".into(),
+            })
+            .collect(),
+        skipped: 0,
+    });
+    workspace.validations.insert(
+        "a.json".into(),
+        json!({"valid":true,"value":{"title":"Climate data","meta":{"identifier":"climate","contributors":[{"name":"Ada"}]}}}),
+    );
+    workspace.validations.insert(
+        "b.json".into(),
+        json!({"valid":true,"value":{"title":"Data methods","meta":{"identifier":"methods","organizations":[{"name":"Climate Lab"}]}}}),
+    );
+    let index = ResearchIndex::from(&workspace);
+    assert_eq!(
+        index.search("climate", CatalogSort::Relevance).first().expect("matching activity").path,
+        "a.json"
+    );
+    assert_eq!(index.search("climate", CatalogSort::Alphabetical).len(), 2);
+    assert_eq!(
+        index.search("ada", CatalogSort::Alphabetical).first().expect("matching activity").path,
+        "a.json"
+    );
+    let restored = serde_json::from_str::<Workspace>(&serde_json::to_string(&workspace).unwrap())
+        .unwrap()
+        .restored()
+        .unwrap();
+    assert_eq!(index, ResearchIndex::from(&restored));
+    assert_eq!(index, ResearchIndex::from(restored));
+}
+#[test]
+fn test_index_search_respects_regex_and_case() {
+    let mut workspace = Workspace::default().replace(Selection {
+        files: vec![SuppliedFile {
+            path: "gold/index.json".into(),
+            content: "{}".into(),
+        }],
+        skipped: 0,
+    });
+    workspace.validations.insert(
+        "gold/index.json".into(),
+        json!({"valid":true,"value":{"title":"Gold project banner","meta":{"identifier":"gold"}}}),
+    );
+    let index = ResearchIndex::from(&workspace);
+    let regex = SearchPattern::new("Gold.*banner", true, true).expect("valid regex");
+    assert_eq!(index.search_with(&regex, CatalogSort::Alphabetical).len(), 1);
+    let sensitive = SearchPattern::new("GOLD", false, true).expect("literal query");
+    assert!(index.search_with(&sensitive, CatalogSort::Alphabetical).is_empty());
+    let insensitive = SearchPattern::new("GOLD", false, false).expect("literal query");
+    assert_eq!(index.search_with(&insensitive, CatalogSort::Alphabetical).len(), 1);
+}
+#[test]
+fn test_maximum_workspace_projects_are_deterministic() {
+    let files = (0..500)
+        .map(|index| SuppliedFile {
+            path: format!("activity-{index:03}.json"),
+            content: "{}".into(),
+        })
+        .collect();
+    let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
+    for file in &workspace.files {
+        workspace.validations.insert(
+            file.path.clone(),
+            json!({"valid":true,"value":{"title":"Shared title","meta":{"identifier":"shared-project"}}}),
+        );
+    }
+    let index = ResearchIndex::from(&workspace);
+    assert_eq!(index.activities.len(), 500);
+    assert_eq!(index.projects.len(), 1);
+    assert_eq!(index.projects.first().expect("one project").paths.len(), 500);
+    assert_eq!(index.search("shared", CatalogSort::Relevance).len(), 500);
+    assert_eq!(
+        index.search("shared", CatalogSort::Relevance).first().expect("matching activity").path,
+        "activity-000.json"
+    );
+}
+#[test]
+fn test_related_activities_and_source_links() {
+    let mut workspace = Workspace::default().replace(Selection {
+        files: ["a.json", "b.json", "c.json"]
+            .into_iter()
+            .map(|path| SuppliedFile {
+                path: path.into(),
+                content: "{}".into(),
+            })
+            .collect(),
+        skipped: 0,
+    });
+    workspace.validations.insert("a.json".into(), json!({"valid":true,"value":{"title":"Alpha","meta":{"identifier":"alpha","organizations":[{"name":"Lab"}],"doi":"https://doi.org/10.1000/example","relatedResources":[{"identifier":{"value":"gamma"},"relationType":"Related"},{"identifier":{"value":"beta"},"relationType":"Related","category":"sponsors"}]}}}));
+    workspace.validations.insert(
+        "b.json".into(),
+        json!({"valid":true,"value":{"title":"Beta","meta":{"identifier":"beta","organizations":[{"name":"Lab"}],"doi":"10.1000/example"}}}),
+    );
+    workspace.validations.insert(
+        "c.json".into(),
+        json!({"valid":true,"value":{"title":"Gamma","meta":{"identifier":"gamma"}}}),
+    );
+    let index = ResearchIndex::from(&workspace);
+    assert_eq!(
+        index.related("a.json").iter().map(|activity| activity.path.as_str()).collect::<Vec<_>>(),
+        ["c.json"]
+    );
+    assert!(index.related("b.json").is_empty());
+    let source = WorkspaceSource {
+        kind: "gitlab".into(),
+        host: "gitlab.com".into(),
+        project: "team/project".into(),
+        path: String::new(),
+        revision: "a".repeat(40),
+    };
+    assert!(source.link("a.json").unwrap().ends_with(&format!("/{}/a.json", source.revision)));
+    assert!(source.link("data/field notes.json").unwrap().ends_with("/data/field%20notes.json"));
+    assert!(source.link("data/field#notes?.json").unwrap().ends_with("/data/field%23notes%3F.json"));
+    assert!(source.link("../outside.json").is_none());
+    assert!(WorkspaceSource {
+        host: "evil/path".into(),
+        ..source
+    }
+    .link("a.json")
+    .is_none());
+}
+#[test]
+fn test_storage_estimates_retain_large_values_and_missing_state() {
+    let status = crate::ui::parse_storage_status(
+        &json!({"bytes":1024,"failed":false,"usage":6_u64 * 1024 * 1024 * 1024,"quota":300_u64 * 1024 * 1024 * 1024}),
+    );
+    assert_eq!(
+        status,
+        (1024, false, Some(6_u64 * 1024 * 1024 * 1024), Some(300_u64 * 1024 * 1024 * 1024))
+    );
+    assert_eq!(crate::ui::parse_storage_status(&json!({})), (0, false, None, None));
+}

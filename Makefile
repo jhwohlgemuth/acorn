@@ -515,6 +515,16 @@ design-preview: ## Serve and open the browser component catalog.
 oakley-preview: ## Serve and open the Oakley agent avatar design preview.
 	@python3 crates/acorn-web/scripts/preview.py crates/acorn-web --port $(DESIGN_SYSTEM_PORT) --path /design-system/oakley/ --open
 
+storybook: ## Start the component Storybook and Oakley playground on port 6006.
+	@npm --prefix crates/acorn-web/design-system/storybook run dev
+
+storybook-build: ## Build Storybook and Oakley into the Pages artifact's design directory.
+	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
+	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(abspath $(WEB_PUBLIC))/design"
+
+storybook-test: ## Test the published Storybook at WEB_BASE_PATH/design with Chromium.
+	@ACORN_STORYBOOK_ROOT="$(abspath $(WEB_PUBLIC))/design" ACORN_STORYBOOK_BASE="$(WEB_BASE_PATH)/design" npm --prefix crates/acorn-web/design-system/storybook test
+
 web-build: web-cli web-map web-prepare ## Build the release browser and verify its single WASM payload.
 	@python3 crates/acorn-web/scripts/clean-output.py
 	@python3 crates/acorn-web/scripts/rust.py "$(DIOXUS)" build --package acorn-web --platform web --release --profile web-release --debug-symbols false --base-path "$(WEB_BASE_PATH)" --locked
@@ -522,6 +532,19 @@ web-build: web-cli web-map web-prepare ## Build the release browser and verify i
 	@python3 scripts/package-acorn-skill.py --output $(WEB_PUBLIC)/acorn-skill
 	@python3 scripts/package-acorn-skill.py --output $(WEB_PUBLIC)/acorn-skill --check
 	@node crates/acorn-web/scripts/check-package.mjs $(WEB_PUBLIC)
+
+desktop-companion: ## Stage the version-matched fixed native companion.
+	@python3 crates/acorn-web/scripts/rust.py cargo build --bin acorn --locked
+	@python3 crates/acorn-desktop/stage-companion.py
+
+desktop-check: ## Check the native Tauri shell (requires platform webview development libraries).
+	@python3 crates/acorn-web/scripts/rust.py cargo check -p acorn-desktop --locked
+
+desktop-dev: ## Start the shared frontend and native desktop development shell.
+	@cd crates/acorn-desktop && cargo tauri dev --config tauri.bundle.conf.json
+
+desktop-build: ## Build the native application with the shared release frontend.
+	@cd crates/acorn-desktop && cargo tauri build --config tauri.bundle.conf.json --no-bundle
 
 web-check: web-prepare ## Check browser Rust, WASM portability, formatting and lint.
 	@python3 crates/acorn-web/scripts/rust.py cargo fmt -p acorn-web -- --check
@@ -550,7 +573,7 @@ web-fix: web-deps ## Apply safe Oxlint fixes to authored JavaScript and TypeScri
 	@crates/acorn-web/node_modules/.bin/oxlint -c .oxlintrc.json --fix crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
 
 web-format: web-deps ## Format authored repository JavaScript and TypeScript with Oxfmt.
-	@crates/acorn-web/node_modules/.bin/oxfmt --write 'crates/acorn-web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/examples/webmcp/**/*.{js,mjs,ts,tsx}' 'docs/**/*.{js,mjs,ts,tsx}' '!**/vendor/**' '!**/generated/**' '!**/dist/**' '!docs/mermaid.min.js'
+	@crates/acorn-web/node_modules/.bin/oxfmt --write 'crates/acorn-web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/examples/webmcp/**/*.{js,mjs,ts,tsx}' 'docs/**/*.{js,mjs,ts,tsx}' '!**/vendor/**' '!**/generated/**' '!**/dist/**' '!**/storybook-static/**' '!docs/mermaid.min.js'
 
 web-lint: web-deps ## Lint all authored repository JavaScript, TypeScript and CSS.
 	@crates/acorn-web/node_modules/.bin/oxlint -c .oxlintrc.json --deny-warnings crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
@@ -564,7 +587,8 @@ web-map: web-lint ## Build and stage the pinned offline organization map.
 web-package: web-build ## Package the browser release archive and SHA-256 sidecar.
 	@cargo xtask package-web
 
-web-pages: web-build ## Build static Pages assets, including the SPA route fallback.
+web-pages: web-build ## Build static Pages assets, the design Storybook, and the SPA fallback.
+	@$(MAKE) storybook-build
 	@cp $(WEB_PUBLIC)/index.html $(WEB_PUBLIC)/404.html
 	@touch $(WEB_PUBLIC)/.nojekyll
 
@@ -595,7 +619,7 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_stop.py'
 	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-web
 	@$(MAKE) test-webmcp
-	@node --test crates/acorn-web/scripts/acceptance.test.mjs crates/acorn-web/assets/dashboard-layout.test.mjs crates/acorn-web/assets/remote.test.mjs crates/acorn-web/assets/scripts/ror-index-worker.test.mjs crates/acorn-web/assets/syntax.test.mjs crates/acorn-web/assets/window-sync.test.mjs crates/acorn-web/assets/workspace-storage.test.mjs
+	@node --test crates/acorn-web/scripts/acceptance.test.mjs crates/acorn-web/assets/dashboard-layout.test.mjs crates/acorn-web/assets/graph-force.test.mjs crates/acorn-web/assets/remote.test.mjs crates/acorn-web/assets/scripts/ror-index-worker.test.mjs crates/acorn-web/assets/syntax.test.mjs crates/acorn-web/assets/window-sync.test.mjs crates/acorn-web/assets/workspace-storage.test.mjs
 	@npm --prefix crates/acorn-web/geospatial ci --ignore-scripts
 	@npm --prefix crates/acorn-web/geospatial test
 	@$(MAKE) web-test-wasm
@@ -605,6 +629,7 @@ web-test-engines: ## Smoke-test browser effects in Firefox and WebKit (install t
 	@node crates/acorn-web/scripts/cross-engine-smoke.mjs webkit "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 
 web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and playwright install first).
+	@$(MAKE) storybook-test
 	@node crates/acorn-web/scripts/template-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@node crates/acorn-web/scripts/editor-app-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@node crates/acorn-web/scripts/tab-sync-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
@@ -693,7 +718,7 @@ TARGETS = \
 	x86_64-unknown-linux-musl \
 	x86_64-pc-windows-gnu \
 	wasm32-unknown-unknown
-TASKS = \
+TASKS = desktop-build desktop-check desktop-companion desktop-dev \
 	acorn-build-in-image \
 	acorn-clean \
 	acorn-image \
@@ -762,6 +787,9 @@ TASKS = \
 	setup \
 	shellcheck \
 	sqlcheck \
+	storybook \
+	storybook-build \
+	storybook-test \
 	test \
 	test-acp \
 	test-ci \

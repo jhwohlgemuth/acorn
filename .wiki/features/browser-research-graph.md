@@ -2,6 +2,8 @@
 type: Plan
 title: Research activity graph in the ACORN browser
 description: Add an accessible, interactive Graph page over validated RAD connections with a portable linked-data projection and Turtle export.
+created: "2026-11-25"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-schema]

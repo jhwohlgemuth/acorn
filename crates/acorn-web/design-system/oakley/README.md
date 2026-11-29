@@ -1,5 +1,7 @@
 # Oakley agent avatar
 
+The complete interactive preview is also available in [ACORN Storybook](../storybook/README.md) under **Agent → Oakley playground → Interactive Preview**. Storybook embeds this source directly; the standalone preview and its controls remain unchanged.
+
 Oakley is the ACORN agent's avatar: a small acorn head that sits in a corner of the ACORN browser and will open the agent chat and show its messages. This folder holds its design reference. The live browser now shows an animated, noninteractive idle preview; [ACK-03B](../../../../.wiki/features/assisted-rad-workspace.md#ack-03b--open-the-copilotkit-chat-from-the-oakley-launcher) plans to make it the launcher and face of the CopilotKit chat island, with its states driven by the agent run.
 
 - [`index.html`](index.html) is the interactive preview: anatomy, states, actions, sizes, and a working corner-launcher demo in System, Dark, Light, Grid, USWDS, and Retro themes, with a Smooth or Pixel style switch. Run `make oakley-preview` to serve and open it (port 8000; set `DESIGN_SYSTEM_PORT` to change it, and `make web-stop` stops it), or open the file directly. The [component catalog](../index.html#agent-avatar) shows the static states beside the other ACORN components and links here.

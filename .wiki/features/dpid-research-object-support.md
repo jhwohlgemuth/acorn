@@ -2,6 +2,8 @@
 type: Plan
 title: "Add read-only dPID research-object support"
 description: "Recognize dPIDs, resolve immutable versions and manifests, import resolver RO-Crate metadata into RAD, and preserve identity and provenance boundaries without adding minting or key custody."
+created: "2026-09-09"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli]

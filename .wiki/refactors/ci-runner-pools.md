@@ -2,6 +2,8 @@
 type: Plan
 title: "Isolate GitLab CI test and reporting runners"
 description: "Route Rust, fuzz, and scheduled artifact-creation jobs to dedicated runners with isolated configuration, credentials, and build storage."
+created: "2026-08-18"
+updated: "2026-11-29"
 difficulty: medium
 impact: high
 package: [workspace]

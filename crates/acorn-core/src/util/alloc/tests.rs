@@ -129,6 +129,27 @@ fn test_mime_type_ensure_supported_accepts_only_declared_formats() {
     );
 }
 #[test]
+fn test_mime_type_extensions_and_request_aliases() {
+    for (alias, format) in [
+        ("jsonl", MimeType::JsonLines),
+        ("jsonld", MimeType::LdJson),
+        ("md", MimeType::Markdown),
+        ("pptx", MimeType::Powerpoint),
+        ("rdf", MimeType::RdfXml),
+        ("ttl", MimeType::Turtle),
+        ("txt", MimeType::Text),
+        ("yml", MimeType::Yaml),
+        ("zonf", MimeType::Zon),
+    ] {
+        assert_eq!(serde_json::from_value::<MimeType>(serde_json::json!(alias)).unwrap(), format);
+        assert_eq!(format.file_extensions().first().copied(), Some(format.file_type().as_str()));
+        for extension in format.file_extensions() {
+            assert_eq!(MimeType::from(format!("metadata.{extension}")), format);
+        }
+    }
+    assert!(serde_json::from_value::<MimeType>(serde_json::json!("../../.env")).is_err());
+}
+#[test]
 fn test_mime_type_from_resolves_file_type_names_and_aliases() {
     assert_eq!(MimeType::from("json"), MimeType::Json);
     assert_eq!(MimeType::from("activity.JSONL"), MimeType::JsonLines);
@@ -171,6 +192,7 @@ fn test_mime_type_metadata_format_key_matches_web_parser() {
         (MimeType::Zon, "zon"),
         (MimeType::Cff, "cff"),
         (MimeType::Markdown, "markdown"),
+        (MimeType::Powerpoint, "powerpoint"),
         (MimeType::RdfXml, "rdf-xml"),
         (MimeType::Turtle, "turtle"),
         (MimeType::Text, "text"),

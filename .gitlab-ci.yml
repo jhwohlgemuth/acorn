@@ -165,7 +165,19 @@ test:
     - make check-host
     - bash scripts/publish-crates.sh --check
     - make check-release-apps
-    - cargo package --workspace --exclude acorn-downstream-host-fixture --exclude acorn-web --exclude xtask --no-verify --allow-dirty --locked --offline
+    - cargo package --workspace --exclude acorn-downstream-host-fixture --exclude acorn-web --exclude acorn-desktop --exclude xtask --no-verify --allow-dirty --locked --offline
+
+test-desktop:
+  extends: .rust-test
+  stage: test
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - cargo test -p acorn-desktop -p acorn-host --features acorn-host/command,acorn-host/selected-folder --locked
+    - cargo clippy -p acorn-desktop --all-targets --locked -- -D warnings
 
 test-docs:
   extends: .rust-test

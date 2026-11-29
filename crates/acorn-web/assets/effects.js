@@ -1,5 +1,10 @@
 // Explicit user-mediated output effects; no content leaves the browser.
 window.acornDownload = (text, filename = "acorn-result.json", mime = "application/json;charset=utf-8") => {
+    if (window.__TAURI__?.core) {
+        window.__TAURI__.core.invoke("save_text", { content: text, filename: filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt" }).then((saved) => {
+            if (saved) window.acornChrome?.notifications.notify("Saved selected file.", "info");
+        }).catch(() => window.acornChrome?.notifications.notify("Save unavailable. Copy the result instead.", "warning"));
+    } else {
     let url;
     try {
         url = URL.createObjectURL(new Blob([text], { type: ["application/json;charset=utf-8", "application/json-patch+json;charset=utf-8", "text/plain;charset=utf-8", "text/turtle;charset=utf-8"].includes(mime) ? mime : "text/plain;charset=utf-8" }));
@@ -11,6 +16,7 @@ window.acornDownload = (text, filename = "acorn-result.json", mime = "applicatio
     } catch {
         if (url) URL.revokeObjectURL(url);
         window.acornChrome?.notifications.notify("Download unavailable. Copy the result instead.", "warning");
+    }
     }
 };
 window.acornCopy = async (text) => {
@@ -52,6 +58,28 @@ window.acornCelebrate = (() => {
 })();
 let webMcpInstallationStarted = false;
 let webMcpStatus;
+async function installWebMcp() {
+    const status = document.getElementById("webmcp-status");
+    const moduleScript = document.querySelector('script[type="module"][src*="acorn-web"]');
+    if (status && moduleScript && !webMcpInstallationStarted) {
+        webMcpInstallationStarted = true;
+        try {
+            const [adapterModule, bindings] = await Promise.all([
+                import(status.dataset.adapter), import(moduleScript.src),
+            ]);
+            const adapter = adapterModule.createAcornWebMcpAdapter(bindings);
+            const installation = adapter.install();
+            showWebMcpStatus(await installation.ready);
+            window.addEventListener("pagehide", (event) => {
+                if (!event.persisted) installation.dispose();
+            });
+        } catch (error) {
+            showWebMcpStatus("failed");
+            console.error(`WebMCP installation failed: ${error?.stack ?? error}`);
+        }
+    }
+}
+
 function renderWebMcpStatus(status) {
     let label = status.querySelector(".webmcp-label");
     let state = status.querySelector(".webmcp-state");
@@ -86,27 +114,6 @@ function showWebMcpStatus(state) {
     const status = document.getElementById("webmcp-status");
     if (status) renderWebMcpStatus(status);
 }
-async function installWebMcp() {
-    const status = document.getElementById("webmcp-status");
-    const moduleScript = document.querySelector('script[type="module"][src*="acorn-web"]');
-    if (status && moduleScript && !webMcpInstallationStarted) {
-        webMcpInstallationStarted = true;
-        try {
-            const [adapterModule, bindings] = await Promise.all([
-                import(status.dataset.adapter), import(moduleScript.src),
-            ]);
-            const adapter = adapterModule.createAcornWebMcpAdapter(bindings);
-            const installation = adapter.install();
-            showWebMcpStatus(await installation.ready);
-            window.addEventListener("pagehide", (event) => {
-                if (!event.persisted) installation.dispose();
-            });
-        } catch (error) {
-            showWebMcpStatus("failed");
-            console.error(`WebMCP installation failed: ${error?.stack ?? error}`);
-        }
-    }
-}
 if (document.getElementById("webmcp-status")) void installWebMcp();
 if (typeof MutationObserver === "function" && document.documentElement) {
     const observer = new MutationObserver(() => {
@@ -122,6 +129,8 @@ function createGridTitleGlitch(environment, schedule = setTimeout, cancel = clea
     let nextTimer;
     let clearTimer;
     let activeTitle;
+    const nextDelay = () => 7300 + Math.floor(random() * 9000);
+
     const stop = () => {
         if (nextTimer !== undefined) cancel(nextTimer);
         if (clearTimer !== undefined) cancel(clearTimer);
@@ -130,7 +139,11 @@ function createGridTitleGlitch(environment, schedule = setTimeout, cancel = clea
         clearTimer = undefined;
         activeTitle = undefined;
     };
-    const nextDelay = () => 7300 + Math.floor(random() * 9000);
+    const sync = () => {
+        if (environment.enabled()) {
+            if (nextTimer === undefined) nextTimer = schedule(tick, nextDelay());
+        } else stop();
+    };
     const tick = () => {
         nextTimer = undefined;
         if (environment.enabled()) {
@@ -145,11 +158,6 @@ function createGridTitleGlitch(environment, schedule = setTimeout, cancel = clea
             }
             nextTimer = schedule(tick, nextDelay());
         }
-    };
-    const sync = () => {
-        if (environment.enabled()) {
-            if (nextTimer === undefined) nextTimer = schedule(tick, nextDelay());
-        } else stop();
     };
     return { stop, sync };
 }
@@ -197,10 +205,11 @@ function createTheme(preference, apply, storage = () => window.localStorage, ove
     let { mode, accent, syntax } = readSaved();
     let fromUrl = ["dark", "grid", "light", "uswds"].includes(override);
     if (fromUrl) mode = override;
+    const changed = (kind) => { sync(); notify(kind); };
+
     const rendered = () => mode === "system" ? systemDark ? "dark" : "light" : mode;
     const save = () => { try { storage().setItem("acorn.theme.v1", mode); } catch {} };
     const sync = () => apply(rendered(), mode, fromUrl, accent, syntax);
-    const changed = (kind) => { sync(); notify(kind); };
     return {
         choose(choice) { if (modes.includes(choice)) { mode = choice; fromUrl = false; save(); changed("theme"); } },
         chooseAccent(choice) { if (accents.includes(choice)) { accent = choice; mode = "grid"; fromUrl = false; try { storage().setItem("acorn.grid.accent.v1", accent); } catch {} save(); changed("theme"); } },
@@ -285,61 +294,6 @@ function createTour(loadDriver, environment) {
             }
         },
     };
-}
-function installNavHighlight() {
-    if (typeof MutationObserver !== "function") return;
-    let nav;
-    let workspace;
-    let markers = [];
-    let previous;
-    const sync = (rebound = false) => {
-        if (!nav) return;
-        const active = nav.querySelector(".nav-item.active");
-        const children = Array.from(nav.children);
-        const activeIndex = children.indexOf(active);
-        const section = activeIndex < 0 ? -1 : children.slice(0, activeIndex).filter((child) => child.classList.contains("nav-heading")).length - 1;
-        markers.forEach((marker, index) => { if (index !== section) marker.classList.remove("is-active"); });
-        const marker = markers[section];
-        if (marker && active) {
-            marker.style.left = `${active.offsetLeft}px`;
-            marker.style.width = `${active.offsetWidth}px`;
-            marker.style.height = `${active.offsetHeight}px`;
-            if (rebound && previous?.section === section && previous.top !== active.offsetTop) {
-                marker.style.transform = `translateY(${previous.top}px)`;
-                marker.classList.add("is-active");
-                marker.getBoundingClientRect();
-            }
-            marker.style.transform = `translateY(${active.offsetTop}px)`;
-            marker.classList.add("is-active");
-            previous = { section, top: active.offsetTop };
-        }
-    };
-    const resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => sync()) : null;
-    const observer = new MutationObserver((records) => {
-        if (records.some((record) => record.target === workspace || record.target.classList?.contains("nav-item"))) sync();
-    });
-    const bind = () => {
-        const nextNav = document.querySelector("#workspace-navigation nav");
-        const nextWorkspace = document.querySelector(".workspace");
-        const nextMarkers = Array.from(nextNav?.querySelectorAll(".nav-slide-highlight") ?? []);
-        if (nextNav && nextWorkspace && nextMarkers.length === 3 && nextNav !== nav) {
-            observer.disconnect();
-            resizeObserver?.disconnect();
-            nav = nextNav;
-            workspace = nextWorkspace;
-            markers = nextMarkers;
-            sync(true);
-            nav.dataset.navHighlightReady = "true";
-            observer.observe(nav, { attributes: true, attributeFilter: ["class", "aria-current"], subtree: true });
-            observer.observe(workspace, { attributes: true, attributeFilter: ["class"] });
-            resizeObserver?.observe(nav);
-        }
-    };
-    bind();
-    const replacements = new MutationObserver(() => { if (!nav?.isConnected || !workspace?.isConnected) bind(); });
-    replacements.observe(document.documentElement, { childList: true, subtree: true });
-    window.addEventListener("resize", () => sync());
-    window.addEventListener("pagehide", () => { observer.disconnect(); replacements.disconnect(); resizeObserver?.disconnect(); });
 }
 function installChrome() {
     const workspace = document.querySelector(".workspace");
@@ -441,6 +395,61 @@ function installChrome() {
     });
     window.addEventListener("pagehide", (event) => { titleGlitch.stop(); tour.cancel(); notifications.dismiss(); if (!event.persisted) themeChannel?.close(); });
 }
+function installNavHighlight() {
+    if (typeof MutationObserver !== "function") return;
+    let nav;
+    let workspace;
+    let markers = [];
+    let previous;
+    const sync = (rebound = false) => {
+        if (!nav) return;
+        const active = nav.querySelector(".nav-item.active");
+        const children = Array.from(nav.children);
+        const activeIndex = children.indexOf(active);
+        const section = activeIndex < 0 ? -1 : children.slice(0, activeIndex).filter((child) => child.classList.contains("nav-heading")).length - 1;
+        markers.forEach((marker, index) => { if (index !== section) marker.classList.remove("is-active"); });
+        const marker = markers[section];
+        if (marker && active) {
+            marker.style.left = `${active.offsetLeft}px`;
+            marker.style.width = `${active.offsetWidth}px`;
+            marker.style.height = `${active.offsetHeight}px`;
+            if (rebound && previous?.section === section && previous.top !== active.offsetTop) {
+                marker.style.transform = `translateY(${previous.top}px)`;
+                marker.classList.add("is-active");
+                marker.getBoundingClientRect();
+            }
+            marker.style.transform = `translateY(${active.offsetTop}px)`;
+            marker.classList.add("is-active");
+            previous = { section, top: active.offsetTop };
+        }
+    };
+    const resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => sync()) : null;
+    const observer = new MutationObserver((records) => {
+        if (records.some((record) => record.target === workspace || record.target.classList?.contains("nav-item"))) sync();
+    });
+    const bind = () => {
+        const nextNav = document.querySelector("#workspace-navigation nav");
+        const nextWorkspace = document.querySelector(".workspace");
+        const nextMarkers = Array.from(nextNav?.querySelectorAll(".nav-slide-highlight") ?? []);
+        if (nextNav && nextWorkspace && nextMarkers.length === 3 && nextNav !== nav) {
+            observer.disconnect();
+            resizeObserver?.disconnect();
+            nav = nextNav;
+            workspace = nextWorkspace;
+            markers = nextMarkers;
+            sync(true);
+            nav.dataset.navHighlightReady = "true";
+            observer.observe(nav, { attributes: true, attributeFilter: ["class", "aria-current"], subtree: true });
+            observer.observe(workspace, { attributes: true, attributeFilter: ["class"] });
+            resizeObserver?.observe(nav);
+        }
+    };
+    bind();
+    const replacements = new MutationObserver(() => { if (!nav?.isConnected || !workspace?.isConnected) bind(); });
+    replacements.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("resize", () => sync());
+    window.addEventListener("pagehide", () => { observer.disconnect(); replacements.disconnect(); resizeObserver?.disconnect(); });
+}
 if (document.querySelector(".workspace")) installChrome();
 else if (typeof MutationObserver === "function" && document.documentElement) {
     const observer = new MutationObserver(() => {
@@ -450,77 +459,6 @@ else if (typeof MutationObserver === "function" && document.documentElement) {
 }
 
 const workspaceLimits = { count: 500, depth: 20, entries: 10000, file: 2 * 1024 * 1024, total: 32 * 1024 * 1024 };
-function validWorkspacePath(path) {
-    const parts = path.split("/");
-    // oxlint-disable-next-line no-control-regex -- Reject control characters in workspace paths.
-    return !/[\\:\x00-\x1f\x7f]/.test(path) && parts.length <= workspaceLimits.depth
-        && parts.every((part) => part && part !== "." && part !== "..") && /\.(cff|json|jsonld|rdf|ttl|ya?ml|md|txt|svg|png|jpe?g|webp)$/i.test(path);
-}
-function workspaceImageMime(path) {
-    if (/\.png$/i.test(path)) return "image/png";
-    if (/\.jpe?g$/i.test(path)) return "image/jpeg";
-    if (/\.webp$/i.test(path)) return "image/webp";
-    return "";
-}
-function workspaceImageContent(path, buffer) {
-    const mime = workspaceImageMime(path);
-    const bytes = new Uint8Array(buffer);
-    const valid = mime === "image/png" ? [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)
-        : mime === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-            : mime === "image/webp" && [82, 73, 70, 70].every((byte, index) => bytes[index] === byte)
-                && [87, 69, 66, 80].every((byte, index) => bytes[index + 8] === byte);
-    if (!valid) throw new Error("Image bytes do not match the file extension.");
-    const parts = [];
-    for (let start = 0; start < bytes.length; start += 32768) parts.push(String.fromCharCode(...bytes.subarray(start, start + 32768)));
-    return `data:${mime};base64,${btoa(parts.join(""))}`;
-}
-async function readWorkspaceFiles(candidates, skipped = 0) {
-    const files = [];
-    const paths = new Set();
-    let bytes = 0;
-    for (const { path, file } of [...candidates].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) {
-        if (!validWorkspacePath(path) || paths.has(path) || files.length >= workspaceLimits.count || file.size > workspaceLimits.file || bytes + file.size > workspaceLimits.total) { skipped += 1; continue; }
-        try {
-            const buffer = await file.arrayBuffer();
-            if (buffer.byteLength > workspaceLimits.file || bytes + buffer.byteLength > workspaceLimits.total) { skipped += 1; continue; }
-            const image = workspaceImageMime(path);
-            const content = image ? workspaceImageContent(path, buffer) : new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-            const storedBytes = image ? content.length : buffer.byteLength;
-            if (bytes + storedBytes > workspaceLimits.total) { skipped += 1; continue; }
-            files.push({ path, content }); paths.add(path); bytes += storedBytes;
-        } catch { skipped += 1; }
-    }
-    return { files, skipped };
-}
-async function readWorkspaceEntries(entries) {
-    const candidates = [];
-    let skipped = 0;
-    let visited = 0;
-    const visit = async (entry, prefix = "") => {
-        visited += 1;
-        const path = prefix + entry.name;
-        if (visited > workspaceLimits.entries || path.split("/").length > workspaceLimits.depth) { skipped += 1; return; }
-        try {
-            if (entry.isFile) candidates.push({ path, file: await new Promise((resolve, reject) => entry.file(resolve, reject)) });
-            else if (entry.isDirectory) {
-                const reader = entry.createReader();
-                let children;
-                do {
-                    children = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
-                    for (const child of children) {
-                        if (visited >= workspaceLimits.entries) { skipped += 1; break; }
-                        await visit(child, path + "/");
-                    }
-                } while (children.length && visited < workspaceLimits.entries);
-            } else skipped += 1;
-        } catch { skipped += 1; }
-    };
-    for (const entry of entries) {
-        if (visited >= workspaceLimits.entries) { skipped += 1; break; }
-        await visit(entry);
-    }
-    return readWorkspaceFiles(candidates, skipped);
-}
 function createWorkspaceInput() {
     let subscriber;
     let generation = 0;
@@ -564,6 +502,78 @@ function createWorkspaceInput() {
             void deliver(entries.length ? readWorkspaceEntries(entries) : readWorkspaceFiles(files.slice(0, workspaceLimits.entries).map((file) => ({ path: file.name, file })), Math.max(0, files.length - workspaceLimits.entries)));
         },
     };
+}
+async function readWorkspaceEntries(entries) {
+    const candidates = [];
+    let skipped = 0;
+    let visited = 0;
+    const visit = async (entry, prefix = "") => {
+        visited += 1;
+        const path = prefix + entry.name;
+        if (visited > workspaceLimits.entries || path.split("/").length > workspaceLimits.depth) { skipped += 1; return; }
+        try {
+            if (entry.isFile) candidates.push({ path, file: await new Promise((resolve, reject) => entry.file(resolve, reject)) });
+            else if (entry.isDirectory) {
+                const reader = entry.createReader();
+                let children;
+                do {
+                    children = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+                    for (const child of children) {
+                        if (visited >= workspaceLimits.entries) { skipped += 1; break; }
+                        await visit(child, path + "/");
+                    }
+                } while (children.length && visited < workspaceLimits.entries);
+            } else skipped += 1;
+        } catch { skipped += 1; }
+    };
+    for (const entry of entries) {
+        if (visited >= workspaceLimits.entries) { skipped += 1; break; }
+        await visit(entry);
+    }
+    return readWorkspaceFiles(candidates, skipped);
+}
+async function readWorkspaceFiles(candidates, skipped = 0) {
+    const files = [];
+    const paths = new Set();
+    let bytes = 0;
+    for (const { path, file } of [...candidates].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) {
+        if (!validWorkspacePath(path) || paths.has(path) || files.length >= workspaceLimits.count || file.size > workspaceLimits.file || bytes + file.size > workspaceLimits.total) { skipped += 1; continue; }
+        try {
+            const buffer = await file.arrayBuffer();
+            if (buffer.byteLength > workspaceLimits.file || bytes + buffer.byteLength > workspaceLimits.total) { skipped += 1; continue; }
+            const image = workspaceImageMime(path);
+            const content = image ? workspaceImageContent(path, buffer) : new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+            const storedBytes = image ? content.length : buffer.byteLength;
+            if (bytes + storedBytes > workspaceLimits.total) { skipped += 1; continue; }
+            files.push({ path, content }); paths.add(path); bytes += storedBytes;
+        } catch { skipped += 1; }
+    }
+    return { files, skipped };
+}
+
+function validWorkspacePath(path) {
+    const parts = path.split("/");
+    // oxlint-disable-next-line no-control-regex -- Reject control characters in workspace paths.
+    return !/[\\:\x00-\x1f\x7f]/.test(path) && parts.length <= workspaceLimits.depth
+        && parts.every((part) => part && part !== "." && part !== "..") && /\.(cff|json|jsonld|rdf|ttl|ya?ml|md|txt|svg|png|jpe?g|webp)$/i.test(path);
+}
+function workspaceImageContent(path, buffer) {
+    const mime = workspaceImageMime(path);
+    const bytes = new Uint8Array(buffer);
+    const valid = mime === "image/png" ? [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)
+        : mime === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+            : mime === "image/webp" && [82, 73, 70, 70].every((byte, index) => bytes[index] === byte)
+                && [87, 69, 66, 80].every((byte, index) => bytes[index + 8] === byte);
+    if (!valid) throw new Error("Image bytes do not match the file extension.");
+    const parts = [];
+    for (let start = 0; start < bytes.length; start += 32768) parts.push(String.fromCharCode(...bytes.subarray(start, start + 32768)));
+    return `data:${mime};base64,${btoa(parts.join(""))}`;
+}
+function workspaceImageMime(path) {
+    if (/\.png$/i.test(path)) return "image/png";
+    if (/\.jpe?g$/i.test(path)) return "image/jpeg";
+    if (/\.webp$/i.test(path)) return "image/webp";
+    return "";
 }
 window.acornWorkspace = { ...createWorkspaceInput(), validPath: validWorkspacePath, imageMime: workspaceImageMime, imageContent: workspaceImageContent };
 if (document.addEventListener) {
@@ -676,11 +686,13 @@ function createOperations(spawn) {
     let next = 0;
     const pending = new Map();
     const status = { served: 0 };
-    function stop(reply) {
-        worker?.terminate();
-        worker = undefined;
-        pending.forEach((settle) => settle(reply));
-        pending.clear();
+    function post(message) {
+        const target = disabled ? undefined : worker ?? start();
+        next += 1;
+        const id = next;
+        return target
+            ? new Promise((settle) => { pending.set(id, settle); target.postMessage({ id, message }); })
+            : Promise.resolve({ unavailable: "The operation worker is unavailable." });
     }
     function receive({ data }) {
         const settle = pending.get(data.id);
@@ -707,13 +719,12 @@ function createOperations(spawn) {
         } else disabled = true;
         return worker;
     }
-    function post(message) {
-        const target = disabled ? undefined : worker ?? start();
-        next += 1;
-        const id = next;
-        return target
-            ? new Promise((settle) => { pending.set(id, settle); target.postMessage({ id, message }); })
-            : Promise.resolve({ unavailable: "The operation worker is unavailable." });
+
+    function stop(reply) {
+        worker?.terminate();
+        worker = undefined;
+        pending.forEach((settle) => settle(reply));
+        pending.clear();
     }
     return { run: (message) => post(message), warm: () => { void post(null); }, status };
 }

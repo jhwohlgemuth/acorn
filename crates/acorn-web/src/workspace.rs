@@ -217,6 +217,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     let mut remote_error = use_signal(String::new);
     let mut remote_success = use_signal(String::new);
     let mut remote_loading = use_signal(|| false);
+    let mut remote_progress = use_signal(|| json!({"stage":"Connecting to repository…"}));
     let mut credential_status = use_signal(String::new);
     let mut credential_message = use_signal(String::new);
     let mut credential_error = use_signal(String::new);
@@ -306,7 +307,8 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             event.prevent_default();
             if remote_loading() { return; }
             remote_loading.set(true); remote_error.set(String::new()); remote_success.set(String::new()); message.set(String::new());
-            let result = script::load_remote_bucket(&remote_url(), &remote_ref()).await;
+            remote_progress.set(json!({"stage":"Connecting to repository…"}));
+            let result = script::load_remote_bucket(&remote_url(), &remote_ref(), move |value| remote_progress.set(value)).await;
             match result {
                 Ok(value) => {
                     if let Ok(saved) = serde_json::from_value::<BucketHistory>(value.get("history").cloned().unwrap_or(Value::Null)) { history.set(saved); }
@@ -320,6 +322,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                         match serde_json::from_value::<Selection>(loaded) {
                             Ok(selection) if selection.files.is_empty() => remote_error.set("No supported files were found in this bucket. Your previous session is unchanged.".into()),
                             Ok(selection) => {
+                                remote_progress.set(json!({"stage":format!("Validating {} downloaded files…", selection.files.len())}));
                                 let mut next = workspace().replace(selection);
                                 next.source = source;
                                 next.validations = validate_files(next.files.iter().filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json)).cloned().collect())
@@ -384,7 +387,16 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                     script::clear_remote_history(); history.set(BucketHistory::default());
                 }, "Clear suggestions" }
             }
-            if remote_loading() { p { role: "status", "Downloading research files…" } }
+            if remote_loading() { div { class: "bucket-progress",
+                p { role: "status", "{remote_progress()[\"stage\"].as_str().unwrap_or(\"Loading repository…\")}"
+                    if let (Some(completed), Some(total)) = (remote_progress().get("completed").and_then(Value::as_u64), remote_progress().get("total").and_then(Value::as_u64)) {
+                        " · {completed} of {total} files"
+                    }
+                }
+                if let (Some(completed), Some(total)) = (remote_progress().get("completed").and_then(Value::as_u64), remote_progress().get("total").and_then(Value::as_u64).filter(|total| *total > 0)) {
+                    progress { value: "{completed}", max: "{total}", "aria-label": "Repository files downloaded" }
+                } else { progress { "aria-label": "Repository loading" } }
+            } }
             if !remote_error().is_empty() { p { class: "error", role: "alert", "{remote_error}" } }
         }
         }

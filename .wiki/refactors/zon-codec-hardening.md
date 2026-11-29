@@ -2,6 +2,8 @@
 type: Plan
 title: "Review and harden the ZON codec"
 description: "Audit the pinned ZON encoder and decoder, simplify duplicated grammar logic, and strengthen conformance evidence without changing the public wire contract."
+created: "2026-09-22"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-schema]

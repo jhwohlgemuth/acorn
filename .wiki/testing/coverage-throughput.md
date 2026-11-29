@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Speed up the local test and coverage loop
 description: Remove forced rebuilds, fixture-crate scope, and unbounded sleep-bound test time from `make cover` and `make test` so iteration uses incremental scoped runs.
+created: "2026-10-14"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-lib, acorn-cli, acorn-cmd]

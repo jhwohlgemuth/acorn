@@ -2,6 +2,8 @@
 type: Plan
 title: Generic ask executor adapters
 description: Bind configured MCP tools, ACP agents, OpenAI-compatible endpoints, and local sidecars to the native capability router.
+created: "2026-10-18"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli]

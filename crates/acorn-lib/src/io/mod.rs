@@ -89,6 +89,9 @@ use std::{
 use strum::EnumIs;
 use tokio::runtime::{Builder, Runtime};
 use tracing::{debug, error, info, warn};
+
+pub use email::EmailAddress;
+
 #[cfg(feature = "acp")]
 pub mod acp;
 #[cfg(any(feature = "analysis", feature = "std"))]
@@ -110,6 +113,7 @@ mod email;
 pub mod enrichment;
 pub mod export;
 pub mod fingerprint;
+pub mod gather;
 pub mod http;
 pub mod mcp;
 pub mod model;
@@ -124,8 +128,6 @@ pub mod swhid;
 pub mod sync;
 pub mod vocabulary;
 pub mod workflow;
-
-pub use email::EmailAddress;
 
 lazy_static! {
     static ref PROGRESS_RENDERER: MultiProgress = MultiProgress::new();
@@ -156,6 +158,25 @@ pub trait FromPath {
 }
 /// Trait for I/O operations such as read and write
 pub trait InputOutput: Sized {
+    /// Normalize this value using optional filesystem context before workflow output.
+    fn format_with(self, _context: Option<PathBuf>) -> Self {
+        self
+    }
+    /// Normalize this value with an explicit controlled-vocabulary policy.
+    fn format_with_vocabulary(self, _fuzzy: VocabularyFuzzyMode, context: Option<PathBuf>) -> Self {
+        self.format_with(context)
+    }
+    /// Normalize this value and retain controlled-vocabulary resolution reports.
+    fn format_with_vocabulary_report(self, fuzzy: VocabularyFuzzyMode, context: Option<PathBuf>) -> VocabularyFormat<Self> {
+        VocabularyFormat {
+            reports: Vec::new(),
+            value: self.format_with_vocabulary(fuzzy, context),
+        }
+    }
+    /// Serialize an optional linked-data companion artifact for a workflow.
+    fn linked_content(&self) -> ApiResult<Option<String>> {
+        Ok(None)
+    }
     /// Parse data from an in-memory representation when supported.
     fn parse(_content: &str) -> Option<Self> {
         None
@@ -182,21 +203,6 @@ pub trait InputOutput: Sized {
     fn read_zon(_path: PathBuf) -> ApiResult<Self> {
         Err(eyre!("ZON read not implemented for this type"))
     }
-    /// Normalize this value using optional filesystem context before workflow output.
-    fn format_with(self, _context: Option<PathBuf>) -> Self {
-        self
-    }
-    /// Normalize this value with an explicit controlled-vocabulary policy.
-    fn format_with_vocabulary(self, _fuzzy: VocabularyFuzzyMode, context: Option<PathBuf>) -> Self {
-        self.format_with(context)
-    }
-    /// Normalize this value and retain controlled-vocabulary resolution reports.
-    fn format_with_vocabulary_report(self, fuzzy: VocabularyFuzzyMode, context: Option<PathBuf>) -> VocabularyFormat<Self> {
-        VocabularyFormat {
-            reports: Vec::new(),
-            value: self.format_with_vocabulary(fuzzy, context),
-        }
-    }
     /// Serialize this value in a workflow source format.
     fn serialize_as(&self, mime: &MimeType) -> ApiResult<String>
     where
@@ -208,10 +214,6 @@ pub trait InputOutput: Sized {
             | MimeType::Zon => zon::encode(self).map_err(|why| eyre!("Failed to serialize ZON data — {why}")),
             | _ => Err(eyre!("Unsupported workflow serialization mime type: {mime:?}")),
         }
-    }
-    /// Serialize an optional linked-data companion artifact for a workflow.
-    fn linked_content(&self) -> ApiResult<Option<String>> {
-        Ok(None)
     }
     /// Write data to specified path
     fn write(&self, path: impl Into<PathBuf>) -> ApiResult<()>;
@@ -239,10 +241,6 @@ pub trait Parse<T>: Sized {
 }
 /// Convert filesystem paths without accessing the filesystem.
 pub trait PathConversion: AsRef<Path> {
-    /// Borrow this value as a filesystem path.
-    fn to_path(&self) -> &Path {
-        self.as_ref()
-    }
     /// Render a path using native separators without a Windows extended-length prefix
     fn cross_platform_display(&self) -> String {
         self.to_path().display().to_string()
@@ -264,6 +262,10 @@ pub trait PathConversion: AsRef<Path> {
             }
         })
     }
+    /// Borrow this value as a filesystem path.
+    fn to_path(&self) -> &Path {
+        self.as_ref()
+    }
     /// Express this path relative to a base directory without filesystem access.
     fn to_relative(&self, base: &Path) -> PathBuf {
         let base = base.components().collect::<Vec<_>>();
@@ -279,20 +281,20 @@ pub trait PathConversion: AsRef<Path> {
 }
 /// Filesystem path comparison extensions.
 pub trait PathExt {
-    /// Return whether this path still identifies the supplied open regular file.
-    fn is_open_file(&self, file: &File) -> bool;
-    /// Return split GGUF filename parts as `(group, index, count)`.
-    fn to_gguf_parts(&self) -> Option<(String, u64, u64)>;
     /// Return whether a GGUF filename denotes an auxiliary projector or adapter.
     fn is_auxiliary_gguf(&self) -> bool;
     /// Return whether this path has the GGUF model MIME type.
     fn is_gguf(&self) -> bool;
+    /// Return whether this path still identifies the supplied open regular file.
+    fn is_open_file(&self, file: &File) -> bool;
     /// Return whether this path is a symbolic link, including a dangling one.
     fn is_symlink(&self) -> bool;
     /// Return whether this path is a Windows drive path such as `C:/...` or `C:\...`.
     fn is_windows(&self) -> bool;
     /// Return whether two paths identify the same absolute path.
     fn same_as(&self, other: &Path) -> bool;
+    /// Return split GGUF filename parts as `(group, index, count)`.
+    fn to_gguf_parts(&self) -> Option<(String, u64, u64)>;
 }
 pub(crate) trait ToCstInput {
     fn to_cst_input(&self) -> CstInputValue;
@@ -459,17 +461,14 @@ impl PathConversion for &Path {
     }
 }
 impl PathExt for &Path {
-    fn is_open_file(&self, file: &File) -> bool {
-        <Path as PathExt>::is_open_file(self, file)
-    }
-    fn to_gguf_parts(&self) -> Option<(String, u64, u64)> {
-        <Path as PathExt>::to_gguf_parts(self)
+    fn is_auxiliary_gguf(&self) -> bool {
+        <Path as PathExt>::is_auxiliary_gguf(self)
     }
     fn is_gguf(&self) -> bool {
         <Path as PathExt>::is_gguf(self)
     }
-    fn is_auxiliary_gguf(&self) -> bool {
-        <Path as PathExt>::is_auxiliary_gguf(self)
+    fn is_open_file(&self, file: &File) -> bool {
+        <Path as PathExt>::is_open_file(self, file)
     }
     fn is_symlink(&self) -> bool {
         <Path as PathExt>::is_symlink(self)
@@ -480,6 +479,9 @@ impl PathExt for &Path {
     fn same_as(&self, other: &Path) -> bool {
         <Path as PathExt>::same_as(self, other)
     }
+    fn to_gguf_parts(&self) -> Option<(String, u64, u64)> {
+        <Path as PathExt>::to_gguf_parts(self)
+    }
 }
 impl FileExtension for &str {
     fn extension(&self) -> String {
@@ -487,41 +489,6 @@ impl FileExtension for &str {
     }
 }
 impl ContainerTarget {
-    /// Construct from optional host/context args.
-    pub fn from_args(host: Option<Remote>, context: Option<String>) -> Option<Self> {
-        match (host, context) {
-            | (Some(remote), None) => Some(Self::Ssh(remote)),
-            | (None, Some(name)) if !name.trim().is_empty() && !name.chars().any(char::is_whitespace) => {
-                Some(Self::Context(Location::from(name.as_str())))
-            }
-            | (None, Some(_)) | (None, None) | (Some(_), Some(_)) => None,
-        }
-    }
-    /// Return the canonical location represented by this target, if any.
-    pub fn location(&self) -> Option<&Location> {
-        match self {
-            | Self::Local => None,
-            | Self::Ssh(remote) => Some(remote.location()),
-            | Self::Context(location) => Some(location),
-        }
-    }
-    /// Validate that the runtime supports this target kind.
-    pub fn validate_runtime(&self, runtime: &Executor) -> ApiResult<()> {
-        match (self, runtime.is_docker() || runtime.is_podman()) {
-            | (Self::Ssh(endpoint), false) => Err(eyre!("Remote target '{endpoint}' requires the docker or podman runtime, not {runtime}")),
-            | (Self::Context(name), false) => Err(eyre!("Context target '{name}' requires the docker or podman runtime, not {runtime}")),
-            | _ => Ok(()),
-        }
-    }
-    /// Prepend runtime-specific host/context flags to a command.
-    pub fn to_runtime_args(&self, runtime: &Executor, command: Vec<OsString>) -> Vec<OsString> {
-        match (self, runtime) {
-            | (Self::Ssh(remote), Executor::Docker | Executor::Podman) => args!["--host", remote.as_ref(), ..command],
-            | (Self::Context(location), Executor::Docker) => args!["--context", <&str>::from(location), ..command],
-            | (Self::Context(location), Executor::Podman) => args!["--connection", <&str>::from(location), ..command],
-            | _ => command,
-        }
-    }
     /// Copy a GPU runner template into a container at this target.
     pub fn copy_gpu_template(&self, runtime: &Executor, name: &str, template: &Path) -> Result<(), Report> {
         let destination = format!("{name}:{GITLAB_RUNNER_GPU_TEMPLATE_PATH}");
@@ -552,6 +519,41 @@ impl ContainerTarget {
             | Err(_) => Ok(None),
         }
     }
+    /// Construct from optional host/context args.
+    pub fn from_args(host: Option<Remote>, context: Option<String>) -> Option<Self> {
+        match (host, context) {
+            | (Some(remote), None) => Some(Self::Ssh(remote)),
+            | (None, Some(name)) if !name.trim().is_empty() && !name.chars().any(char::is_whitespace) => {
+                Some(Self::Context(Location::from(name.as_str())))
+            }
+            | (None, Some(_)) | (None, None) | (Some(_), Some(_)) => None,
+        }
+    }
+    /// Return the canonical location represented by this target, if any.
+    pub fn location(&self) -> Option<&Location> {
+        match self {
+            | Self::Local => None,
+            | Self::Ssh(remote) => Some(remote.location()),
+            | Self::Context(location) => Some(location),
+        }
+    }
+    /// Prepend runtime-specific host/context flags to a command.
+    pub fn to_runtime_args(&self, runtime: &Executor, command: Vec<OsString>) -> Vec<OsString> {
+        match (self, runtime) {
+            | (Self::Ssh(remote), Executor::Docker | Executor::Podman) => args!["--host", remote.as_ref(), ..command],
+            | (Self::Context(location), Executor::Docker) => args!["--context", <&str>::from(location), ..command],
+            | (Self::Context(location), Executor::Podman) => args!["--connection", <&str>::from(location), ..command],
+            | _ => command,
+        }
+    }
+    /// Validate that the runtime supports this target kind.
+    pub fn validate_runtime(&self, runtime: &Executor) -> ApiResult<()> {
+        match (self, runtime.is_docker() || runtime.is_podman()) {
+            | (Self::Ssh(endpoint), false) => Err(eyre!("Remote target '{endpoint}' requires the docker or podman runtime, not {runtime}")),
+            | (Self::Context(name), false) => Err(eyre!("Context target '{name}' requires the docker or podman runtime, not {runtime}")),
+            | _ => Ok(()),
+        }
+    }
 }
 impl fmt::Display for ContainerTarget {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -578,13 +580,6 @@ impl AsRef<str> for Executor {
     }
 }
 impl Executor {
-    /// Returns the default configuration directory on host for GitLab runners based on the operating system.
-    pub fn default_gitlab_runner_config_directory() -> &'static str {
-        match cfg!(target_os = "macos") {
-            | true => "/Users/Shared/gitlab-runner/config",
-            | false => "/srv/gitlab-runner/config",
-        }
-    }
     /// Returns the OS binary name used to manage this executor.
     ///
     /// Returns `"docker"`, `"podman"`, `"apptainer"` for container-based
@@ -596,6 +591,13 @@ impl Executor {
             | Executor::Apptainer => Some("apptainer"),
             | Executor::Shell | Executor::Ssh | Executor::Kubernetes | Executor::Sandbox | Executor::VirtualMachine => None,
             | Executor::Other(value) => Some(value.as_str()),
+        }
+    }
+    /// Returns the default configuration directory on host for GitLab runners based on the operating system.
+    pub fn default_gitlab_runner_config_directory() -> &'static str {
+        match cfg!(target_os = "macos") {
+            | true => "/Users/Shared/gitlab-runner/config",
+            | false => "/srv/gitlab-runner/config",
         }
     }
     /// Returns the value passed to `gitlab-runner register --executor`.
@@ -683,14 +685,14 @@ impl JsonSchema for Executor {
     fn inline_schema() -> bool {
         true
     }
-    fn schema_name() -> Cow<'static, str> {
-        "Executor".into()
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        <String as JsonSchema>::json_schema(generator)
     }
     fn schema_id() -> Cow<'static, str> {
         concat!(module_path!(), "::Executor").into()
     }
-    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        <String as JsonSchema>::json_schema(generator)
+    fn schema_name() -> Cow<'static, str> {
+        "Executor".into()
     }
 }
 impl Serialize for Executor {
@@ -742,6 +744,17 @@ impl PathConversion for Path {
     }
 }
 impl PathExt for Path {
+    fn is_auxiliary_gguf(&self) -> bool {
+        let name = self
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or_else(|| self.to_str().unwrap_or_default())
+            .to_ascii_lowercase();
+        ["mmproj", "projector", "adapter", "lora"].iter().any(|marker| name.contains(marker))
+    }
+    fn is_gguf(&self) -> bool {
+        MimeType::from_path(self).is_gguf()
+    }
     fn is_open_file(&self, file: &File) -> bool {
         self.symlink_metadata()
             .ok()
@@ -753,6 +766,16 @@ impl PathExt for Path {
                     .zip(file.try_clone().ok().and_then(|file| Handle::from_file(file).ok()))
             })
             .is_some_and(|(path, open)| path == open)
+    }
+    fn is_symlink(&self) -> bool {
+        self.symlink_metadata().is_ok_and(|metadata| metadata.is_symlink())
+    }
+    fn is_windows(&self) -> bool {
+        matches!(self.as_os_str().as_encoded_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
+    }
+    fn same_as(&self, other: &Path) -> bool {
+        let absolute_paths = absolute(self).and_then(|left| absolute(other).map(|right| (left, right)));
+        self == other || absolute_paths.is_ok_and(|(left, right)| left == right)
     }
     fn to_gguf_parts(&self) -> Option<(String, u64, u64)> {
         self.file_name()
@@ -780,27 +803,6 @@ impl PathExt for Path {
                     })
             })
     }
-    fn is_auxiliary_gguf(&self) -> bool {
-        let name = self
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or_else(|| self.to_str().unwrap_or_default())
-            .to_ascii_lowercase();
-        ["mmproj", "projector", "adapter", "lora"].iter().any(|marker| name.contains(marker))
-    }
-    fn is_gguf(&self) -> bool {
-        MimeType::from_path(self).is_gguf()
-    }
-    fn is_symlink(&self) -> bool {
-        self.symlink_metadata().is_ok_and(|metadata| metadata.is_symlink())
-    }
-    fn is_windows(&self) -> bool {
-        matches!(self.as_os_str().as_encoded_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
-    }
-    fn same_as(&self, other: &Path) -> bool {
-        let absolute_paths = absolute(self).and_then(|left| absolute(other).map(|right| (left, right)));
-        self == other || absolute_paths.is_ok_and(|(left, right)| left == right)
-    }
 }
 impl PathConversion for PathBuf {
     fn cross_platform_display(&self) -> String {
@@ -808,18 +810,6 @@ impl PathConversion for PathBuf {
     }
 }
 impl Platform {
-    /// Resolve an explicit target or infer the current executable's platform.
-    pub fn resolve(platform: Option<Self>, external_binary: bool) -> ApiResult<Self> {
-        match (platform, external_binary, consts::OS, consts::ARCH) {
-            | (Some(platform), _, _, _) => Ok(platform),
-            | (None, true, _, _) => Err(eyre!("--platform is required with --binary")),
-            | (None, false, "linux", _) => Ok(Self::Linux),
-            | (None, false, "macos", _) => Ok(Self::Darwin),
-            | (None, false, "windows", "x86_64" | "aarch64") => Ok(Self::Win64),
-            | (None, false, "windows", _) => Ok(Self::Win32),
-            | (None, false, platform, _) => Err(eyre!("MCPB does not support host platform '{platform}'; pass --binary and --platform")),
-        }
-    }
     /// Return the executable filename used in an MCP Bundle.
     pub fn binary_name(self) -> ApiResult<&'static str> {
         match self {
@@ -835,8 +825,23 @@ impl Platform {
             | _ => true,
         }
     }
+    /// Resolve an explicit target or infer the current executable's platform.
+    pub fn resolve(platform: Option<Self>, external_binary: bool) -> ApiResult<Self> {
+        match (platform, external_binary, consts::OS, consts::ARCH) {
+            | (Some(platform), _, _, _) => Ok(platform),
+            | (None, true, _, _) => Err(eyre!("--platform is required with --binary")),
+            | (None, false, "linux", _) => Ok(Self::Linux),
+            | (None, false, "macos", _) => Ok(Self::Darwin),
+            | (None, false, "windows", "x86_64" | "aarch64") => Ok(Self::Win64),
+            | (None, false, "windows", _) => Ok(Self::Win32),
+            | (None, false, platform, _) => Err(eyre!("MCPB does not support host platform '{platform}'; pass --binary and --platform")),
+        }
+    }
 }
 impl ProgressType {
+    fn is_indeterminate(&self) -> bool {
+        self.is_spinner()
+    }
     fn template(&self) -> Option<&'static str> {
         match self {
             | ProgressType::Bar => Some(Label::PROGRESS_BAR_TEMPLATE),
@@ -844,9 +849,6 @@ impl ProgressType {
             | ProgressType::Counter => Some(Label::PROGRESS_COUNTER_TEMPLATE),
             | ProgressType::Silent => None,
         }
-    }
-    fn is_indeterminate(&self) -> bool {
-        self.is_spinner()
     }
 }
 impl AsRef<str> for Remote {
@@ -962,13 +964,13 @@ impl ToCstInput for Value {
     }
 }
 impl<P: Into<PathBuf> + Clone> ToStrings for Vec<P> {
+    fn to_absolute_strings(&self) -> Vec<String> {
+        self.iter().map(|p| <P as Into<PathBuf>>::into(p.clone()).to_absolute_path()).collect()
+    }
     fn to_strings(&self) -> Vec<String> {
         self.iter()
             .map(|p| <P as Into<PathBuf>>::into(p.clone()).to_string_lossy().to_string())
             .collect()
-    }
-    fn to_absolute_strings(&self) -> Vec<String> {
-        self.iter().map(|p| <P as Into<PathBuf>>::into(p.clone()).to_absolute_path()).collect()
     }
 }
 /// Applies a new style template to an existing progress bar

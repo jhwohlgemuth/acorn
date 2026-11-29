@@ -2,6 +2,8 @@
 type: Plan
 title: "Pilot optional CEL metadata validation profiles"
 description: "Verify a bounded Rust CEL implementation and add explicitly selected local metadata rules through the existing analyzer pipeline."
+created: "2026-10-03"
+updated: "2026-11-29"
 difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli]

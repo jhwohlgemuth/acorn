@@ -3,6 +3,7 @@
     "**/dist/**",
     "**/generated/**",
     "**/node_modules/**",
+    "**/storybook-static/**",
     "**/vendor/**",
     "docs/mermaid.min.js"
   ]

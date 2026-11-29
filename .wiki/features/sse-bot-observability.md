@@ -2,6 +2,8 @@
 type: Epic
 title: Live bot observability over SSE
 description: Coordinate the GitLab bot event feed, access boundary, and desktop and browser status views.
+created: "2026-11-24"
+updated: "2026-11-29"
 difficulty: mixed
 impact: medium
 package: [acorn-lib, acorn-desktop, acorn-web]

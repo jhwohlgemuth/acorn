@@ -5,12 +5,12 @@ description: Run acornd under Windows Service Control Manager, add owner-verifie
 difficulty: high
 impact: medium
 package: [acorn-daemon, acorn-cli]
-tags: [feature, daemon, service, windows, release, ssh, os:windows, x86_64]
+tags: [feature, daemon, service, release, ssh, os:windows, x86_64]
 status: planned
 execution: phased
 phase_budget_hours: 5
 created: "2026-11-26"
-updated: "2026-11-26"
+updated: "2026-11-29"
 ---
 
 # Goal

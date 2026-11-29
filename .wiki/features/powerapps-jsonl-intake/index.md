@@ -2,6 +2,8 @@
 type: Plan
 title: "PowerApp and Power Automate highlight intake portfolio"
 description: "Coordinate the accepted SharePoint intake, report-first approval gate, consistent form experience, retained GitLab fallback, and later shared deployment."
+created: "2026-10-24"
+updated: "2026-11-29"
 difficulty: mixed
 impact: critical
 package: [workspace]

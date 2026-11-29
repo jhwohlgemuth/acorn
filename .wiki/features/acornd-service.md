@@ -2,6 +2,8 @@
 type: Plan
 title: Install and operate the acornd background service
 description: Run ACORN request endpoints and configured local check/gather jobs as a persistent service on local or SSH-managed hosts.
+created: "2026-10-25"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-service, acorn-server, acorn-daemon, acorn-store, acorn-cli]

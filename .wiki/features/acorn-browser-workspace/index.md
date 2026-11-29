@@ -1,12 +1,14 @@
 ---
 type: Plan
 title: Rust browser and Tauri desktop workspace for ACORN tools
-description: Complete the current browser workspace and Tauri desktop app, evolve dashboard tiles, and prepare a separately phased transition to React with shadcn/ui components.
+description: Complete browser, macOS and Linux work while deferring the grouped Windows-host track; preserve the later React and shadcn/ui migration handoff.
+created: "2026-11-07"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
 tags: [feature, browser, desktop, tauri, rust, wasm, webmcp, dioxus, react, shadcn, dashboard, resium, cesiumjs, geospatial, accessibility, ornl, os:windows, os:macos, os:linux, os:debian, packaging, winget, scoop, appimage, homebrew, skills]
-status: planned
+status: in-progress
 execution: phased
 phase_budget_hours: 5
 ---
@@ -134,6 +136,9 @@ The SVGs specify a 220 px desktop sidebar, 420 px Home column, 848 px tool/Insta
 
 # Current evidence
 
+- November 29 desktop follow-up: macOS and native x86-64 (Oklahoma)/ARM64 (Dante) packages include all four review fixes, persistent ABW-49 category/network/prerequisite fixtures, ABW-54 scoped endpoint chat and ABW-75 outbound MCP. Each Linux architecture passes 48 host and 14 desktop tests, strict Clippy, PDF rendering, protected-store lifecycle and extracted-package integrity checks. The shared 493-file frontend passes production-CSP smoke and script-catalog validation. See [Linux evidence](../../../crates/acorn-desktop/acceptance/linux.md). ABW-15 remains in progress for owner UI acceptance; no signed publication or broader host-matrix completion is claimed.
+- November 28 desktop MVP execution: owner authorized desktop-first implementation and deferred manual acceptance. ABW-11 is in progress; the shared frontend remains Dioxus. Browser/map and native acceptance rows stay open. The native Oakley Ask entrypoint requested by the owner extends ABW-54; the separate ACK CopilotKit reviewed-edit experience remains queued.
+
 - November 25 ABW-07 acceptance at `e4d9d74e` plus the workspace smoke: `make test-webmcp` passed 47 tests; Rustup-toolchain `make build-wasm` passed the package check, 12 real-WASM binding tests and two doc tests. Built Chromium 158.0.8127.18 registered nine strict read-only tools in a fake supported context, compared representative fields from all nine with the app worker path, retained one registration set across route remount, exercised busy/cancel/bounds/failure cleanup, and retained manual Review for unsupported contexts. Local Google Chrome 158.0.8127.88 on the secure loopback app origin had no `document.modelContext.registerTool`, leaving native discovery/invocation unverified for ABW-08. The [browser README](../../../crates/acorn-web/README.md) records the exact commands and limits.
 
 - November 25 ABW-16 acceptance at `e4d9d74e` plus the browser smoke change: Firefox 159.0 and Playwright WebKit 27.2 passed nested folder selection, partial acceptance, batched synthetic directory drop, simulated directory-API fallback with subsequent file loading, and 500-file selection/last-file inspection. Final local timings were 163/335 ms in Firefox and 284/425 ms in WebKit for load/inspection. Native Firefox chooser and an actually unsupported directory API remain unverified; the [browser README](../../../crates/acorn-web/README.md) retains these limits. ABW-09 owns keyboard and assistive-technology tree acceptance.
@@ -260,7 +265,7 @@ The SVGs specify a 220 px desktop sidebar, 420 px Home column, 848 px tool/Insta
 8. **Do not treat blue or purple as the primary accent.** Informational states may use a distinct accessible color, but actions, active navigation, focus treatment, and brand highlights use the green token family.
 9. **Carry over applicable OKF chrome deliberately.** Reuse the interaction ideas—collapse/drawer, icon labels and tooltips, tour, theme choices, version, Settings/About, notifications, local open/drop/sample entry points, runtime status, and made-with-heart credit. Shape Portfolio catalog behavior after the linked ORNL research index and OKF Plan Browser reference, and support explicitly authenticated GitHub/GitLab loads within the bounded repository loader.
 10. **Keep the desktop authority narrow and visible.** The main Tauri window loads bundled assets and uses an explicit Content Security Policy. ABW-12/17 first add only open-text, open-folder, and save-text commands; later desktop phases add separately allowlisted commands for native exports, host operations, daemon control, and agent connections. Every effect has typed inputs, explicit user action, bounded output, and a named native owner. The webview receives no generic filesystem, shell, process, updater, persisted-scope, or remote-URL capability. HTML file drops remain content-only; do not enable path-wide scope as a shortcut.
-11. **Do not emulate WebMCP with privileged IPC.** The desktop app reports the actual `document.modelContext` result from its system webview. Manual tools remain the baseline when it is unsupported. Tauri commands never masquerade as WebMCP tools, and WebMCP invocations never inherit native file authority. Outbound ACP/MCP/inference sessions are separate, explicitly configured desktop actions; the assisted RAD plan owns its own consented conversational experience, which the workspace presents through the Oakley corner launcher and a CopilotKit chat island (ACK-03/03B). Oakley does not surface ABW-54 sessions unless a later phase adds that explicitly.
+11. **Do not emulate WebMCP with privileged IPC.** The desktop app reports the actual `document.modelContext` result from its system webview. Manual tools remain the baseline when it is unsupported. Tauri commands never masquerade as WebMCP tools, and WebMCP invocations never inherit native file authority. Outbound ACP/MCP/inference sessions are separate, explicitly configured desktop actions; the assisted RAD plan owns its own consented conversational experience, which the workspace presents through the Oakley corner launcher and a CopilotKit chat island (ACK-03/03B). The owner-authorized ABW-54 slice exposes grounded ACP and endpoint metadata chat through Oakley; the ACK reviewed-edit flow remains separate.
 12. **Make the chrome theme control a toggle.** The header uses one native button with `aria-pressed` to express explicit dark/light state and a visible switch track plus label. It initializes from the system preference when no saved choice exists; activating it selects the opposite explicit theme and saves that choice in localStorage. Settings can return to System or clear saved settings. A URL light/dark override is temporary and does not change the saved preference.
 13. **Use Driver.js for the tour.** Bundle pinned Driver.js 1.10.2 JavaScript, CSS, license, and provenance with the static application; do not load it from a CDN. A thin application adapter owns stable target IDs, ordered steps, progress, keyboard controls, close/done handling, focus return, teardown, theme tokens, and reduced-motion behavior. Driver.js never owns routes, product state, analytics, or persistence.
 14. **Treat a folder as bounded supplied content.** Browser and desktop folder pickers may recursively enumerate only the selected root. Keep at most 500 supported regular files, 20 relative-path segments, 256 KiB per loaded file, and 16 MiB total decoded UTF-8 content; accept `.json`, `.yaml`, `.yml`, `.md`, and `.txt`; sort normalized relative paths lexicographically; never follow symlinks; and report skipped, rejected, and truncated entries. Operation-specific bounds still apply when a leaf is sent to a tool.
@@ -300,7 +305,7 @@ ABW-45 freezes one versioned, testable matrix against `crates/acorn-cli/src/cli/
 | Repository, gather, import, and intake | ABW-51 | Consent-bound network/source selection, bounded download and clear offline/unavailable states |
 | Model assets and native prerequisites | ABW-52 | Explicit model, Needle, Chromium and Vale acquisition plus import/sync, verified assets, quotas and cleanup |
 | `acornd` lifecycle and job control | ABW-53 | Local status/history/run/pause/resume/reload plus supported install/start/stop/uninstall after ACD ownership lands |
-| Configured ACP, MCP, and endpoint inference | ABW-54 | Explicit outbound connection/session controls, bounded turns/results, cancellation, no implicit tool or filesystem authority |
+| Configured ACP, MCP, and endpoint inference | ABW-54/75 | Explicit outbound connection/session controls, bounded turns/results, cancellation, no implicit tool or filesystem authority |
 | Inbound ACORN protocol servers | ABW-55 | Explicit start/stop/status for supported `serve` modes without unsolicited listening or public bind |
 | Constrained and trusted Rhai extensions | ABW-57 | Explicit static check, manifest/hook validation, bounded script execution, and separately consented trusted automation |
 | Native integration provisioning | ABW-58 | Reviewed `create mcp/runner/bot/secret` output with deployment and clipboard effects disclosed before execution |
@@ -343,11 +348,11 @@ ABW-45 freezes one versioned, testable matrix against `crates/acorn-cli/src/cli/
 - WebMCP workspace integration is accepted with the unchanged adapter and a separate built-browser fake-context smoke. ABW-08 retains the native supported-Chrome row when that capability becomes available; the current local Chrome probe was unsupported.
 - ABW-08 requires the complete manual and geospatial functional route matrix, including the map island's static assets, CZML drop/picker overlay, WebGL fallback, and organization table data. ABW-09 owns table accessibility acceptance. Live WebMCP registration requires a supported Chrome build and flag/configuration; missing support blocks only that matrix row, not manual browser acceptance.
 - ABW-11 follows ABW-18 as well as the frozen browser build seam and shell, then claims the workspace manifest/lockfile alone to add the Tauri shell and connect `cargo tauri dev` to the accepted coordinated hot-reload workflow. ABW-12 follows the accepted browser effects, serializes the `acorn-host` filesystem leaf, and adds bounded native single-file open/save commands without a general filesystem permission or direct filesystem implementation in `acorn-desktop`. ABW-17 then adds one selected-folder command against the ABW-16 tree contract and the same `acorn-host` ownership boundary.
-- ABW-45 follows ABW-17 and freezes the complete desktop host matrix and version-matched fixed companion contract. ABW-46/47 own PDF then PowerPoint/other export flows; ABW-48 owns protected credentials; ABW-49/50 own local diagnostics and reviewed local mutation; ABW-51/52 own repository, model and native-prerequisite operations. Their shared host command, Tauri capability, and Dioxus host-view files serialize. ABW-53 consumes ACD-09 plus the relevant ACD-10/11/13 service-manager contracts without implementing the daemon again. ABW-54 consumes the landed configured MCP/ACP/endpoint adapters; ABW-55 adds separately consented inbound server control. ABW-57/58/59 cover trusted extensions, native integration provisioning and report publication. The [assisted RAD plan](../assisted-rad-workspace.md) retains the distinct conversational review experience and does not substitute for host transport acceptance. ABW-56 checks every matrix row and packaged companion before native OS acceptance.
-- ABW-13, ABW-14, and ABW-15 validate local bundles on Windows, macOS, and Linux respectively after ABW-56 and ABW-08. Their platform-specific files are disjoint and may proceed in parallel on authorized native hosts; each unavailable host remains unverified rather than passing by inference.
+- ABW-45 follows ABW-17 and freezes the complete desktop host matrix and version-matched fixed companion contract. ABW-46/47 own PDF then PowerPoint/other export flows; ABW-48 owns protected credentials; ABW-49/50 own local diagnostics and reviewed local mutation; ABW-51/52 own repository, model and native-prerequisite operations. Their shared host command, Tauri capability, and Dioxus host-view files serialize. ABW-53 consumes the accepted ACD Linux/macOS service-manager contracts; deferred ABW-76 consumes ACDW-13/26 without implementing the daemon again. ABW-54 consumes the landed configured MCP/ACP/endpoint adapters; ABW-55 adds separately consented inbound server control. ABW-57/58/59 cover trusted extensions, native integration provisioning and report publication. The [assisted RAD plan](../assisted-rad-workspace.md) retains the distinct conversational review experience and does not substitute for host transport acceptance. ABW-56 checks every matrix row and packaged companion before native OS acceptance.
+- ABW-14/15 validate macOS/Linux after ABW-56 and ABW-08. Windows ABW-13 is owner-deferred with ABW-24/28/29/76/77; it is not a prerequisite for macOS/Linux acceptance or publication.
 - The canonical skill bundle is accepted against the browser composition; ABW-22 exposes it after the shared chrome and browser/native file effects exist. ABW-23 freezes release identities and manifests after ABW-45 has specified the companion and the accepted skill bundle; ABW-31 consumes that contract for Install UI before ABW-08. ABW-24/25 produce signed Windows/macOS releases after their native acceptance; ABW-26/27 publish separate Debian/AppImage artifacts after Linux acceptance. ABW-28/29 consume the Windows release for WinGet/Scoop; ABW-30 consumes the notarized macOS release for Homebrew cask. Missing hosts, signing, public URLs or channel ownership block only the dependent publication phases.
-- ABW-09 follows all browser and desktop behavior, skill lifecycle, and five-channel publication acceptance phases. It owns final documentation, broad gates, and plan retirement.
-- ABW-09 also waits for ABW-69 to preserve the separately scoped React/shadcn migration handoff before this umbrella plan retires. Configurable dashboard behavior is accepted. The [interim shadcn-style Dioxus plan](../../migrations/acorn-web-shadcn-components.md) must be re-evaluated at ABW-69 so the same controls are not migrated twice without value.
+- ABW-09 follows browser/macOS/Linux behavior, skill lifecycle and their publication phases; it owns their accessibility, documentation and broad gates. Windows accessibility is deferred ABW-77; ABW-78 owns final retirement after both tracks close.
+- ABW-09 also waits for ABW-69 to preserve the separately scoped React/shadcn migration handoff; ABW-78 owns eventual umbrella retirement. Configurable dashboard behavior is accepted. The [interim shadcn-style Dioxus plan](../../migrations/acorn-web-shadcn-components.md) must be re-evaluated at ABW-69 so the same controls are not migrated twice without value.
 - The pinned Dioxus CLI and `acorn-web` dependency now both use 0.7.10. A fresh development page mounts one routed workspace and one script instance without page errors. The November 19 local smoke accepted map TSX/CSS and Dioxus RSX/CSS/static updates, session retention, and watcher teardown; the browser README retains the evidence.
 - The November 21 local cross-engine effects smoke passed in Firefox 159 and Playwright WebKit 27.2 for local JSON, nested folder partial acceptance and keyboard inspection, preserved state after picker cancellation, copy success/denial, JSON download bytes/name/MIME and object-URL cleanup, and no external requests. Firefox's native chooser automation intermittently cancelled before file injection, so its successful processing and cancellation paths used deterministic input injection; native Firefox chooser behavior remains unverified. The November 25 ABW-06/16 evidence above supersedes the remaining effect and maximum-session rows.
 - The November 21 review repair added a dashboard script-ready handshake and disabled tile edits until saved preferences restore; Settings now reports rejected preference removal. Root and `/acorn/` Pages smokes passed delayed-script and storage-failure checks, and Firefox/WebKit effects smokes passed under both base paths. The browser README retains the durable behavior and test commands.
@@ -403,9 +408,11 @@ The Tauri build must consume that exact release asset directory through `fronten
 
 Static, unit, or headless checks do not count as live desktop/portrait/landscape or screen-reader evidence. Record unavailable browsers or assistive technologies as unverified rather than passing them by inference.
 
-ABW-09 owns final accessibility testing for the complete browser and native workspace after the route, geospatial, and bundle phases land. Earlier phases retain functional and safety validation; their keyboard, semantic, zoom, contrast, reduced-motion, focus, and screen-reader acceptance rows are deferred to ABW-09. Preserve any observations made earlier as preliminary evidence without marking the final accessibility matrix passed.
+ABW-09 owns final browser/macOS/Linux accessibility testing; deferred ABW-77 owns Windows accessibility after the route, geospatial, and bundle phases land. Earlier phases retain functional and safety validation; their keyboard, semantic, zoom, contrast, reduced-motion, focus, and screen-reader acceptance rows belong to ABW-09 or ABW-77 for Windows. Preserve any observations made earlier as preliminary evidence without marking the final accessibility matrix passed.
 
 ## Desktop matrix
+
+Windows rows below belong to deferred ABW-13/76/77. They do not gate macOS/Linux or shared-contract acceptance.
 
 - Windows 11 native WebView2, macOS native WebKit, and a supported Linux WebKitGTK host; record OS, architecture, webview version, bundle type, and exact unsigned artifact path for every observed row.
 - Launch from `cargo tauri dev` and from the locally built bundle with networking unavailable; both must show the same routes, ACORN assets, theme states, keyboard behavior, and bounded operation results as the browser build.
@@ -449,13 +456,15 @@ ABW-09 owns final accessibility testing for the complete browser and native work
 - Unsigned local Tauri bundles launch and pass the shared manual-tool contract on observed Windows, macOS, and Linux hosts. Each platform row records native evidence; an unavailable host remains a named blocker. The desktop app works offline, loads only bundled assets, exposes only the three approved file/folder dialog commands, and does not elevate WebMCP.
 - Focused Rust, WASM, adapter, browser, Tauri, capability, and native-package checks pass. Final `make lint`, `make test`, `make check-wasm`, documentation build, `git diff --check`, and wiki validation pass without unrelated changes.
 - Durable user/developer documentation records browser installation and serving, Tauri prerequisites and local build commands, static-host base paths, privacy/network/native-capability boundaries, supported tools, WebMCP limitations, browser and native-platform evidence, build sizes, unsigned-bundle limitations, and brand-token status, plus public channel commands and the coordinated skill lifecycle.
-- After all criteria pass, ABW-09 deletes this plan and removes its feature-index, portfolio, dependency-network, and parallel-lane entries.
+- After both platform tracks and all criteria pass, ABW-78 deletes this plan and removes its feature-index, portfolio, dependency-network, and parallel-lane entries.
 
 # Desktop distribution and ACORN skill lifecycle
 
 ## Release contract
 
-Publish the **Tauri desktop GUI**, using one workspace-versioned frontend/skill payload. Keep the desktop package name, application identifier, executable and install paths distinct from the existing CLI artifacts; installing or removing the GUI must not replace `acorn` on PATH or remove a separately installed CLI. ABW-23 freezes collision-checked channel identifiers, concrete public download origin, supported architecture/OS rows, publisher identity, maintainer-owned Scoop bucket and Homebrew tap URLs, and the release manifest schema before packaging proceeds. Prefer existing ACORN release infrastructure after proving anonymous access; private GitLab package URLs cannot be advertised as public downloads.
+WinGet and Scoop remain deferred/unavailable until ABW-24/28/29 execute. Their absence does not block macOS/Linux publication or ABW-31 shared UI acceptance.
+
+Publish the **Tauri desktop GUI**, using one workspace-versioned frontend/skill payload. Keep the desktop package name, application identifier, executable and install paths distinct from the existing CLI artifacts; installing or removing the GUI must not replace `acorn` on PATH or remove a separately installed CLI. ABW-23 freezes the common schema, public origin and macOS/Linux release identities, architectures and Homebrew tap. Windows identity, signing/runner verification and Scoop bucket ownership move to deferred ABW-24; the shared manifest records Windows as deferred without invented IDs or URLs. Prefer existing ACORN release infrastructure after proving anonymous access; private GitLab package URLs cannot be advertised as public downloads.
 
 | Channel | Required artifact and publication outcome | Acceptance evidence |
 |---|---|---|
@@ -497,40 +506,58 @@ The user authorized parity-review items 1–5: shared chrome, all tool presentat
 
 The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focused `src/presentation.rs`, `src/session.rs`, `src/workspace.rs`, `src/skill.rs` and `src/results.rs` modules, `assets/app.css`, `assets/effects.js`, `assets/effects.test.mjs`, `scripts/acceptance.test.mjs`, the browser README, and the ABW planning/progress surfaces instead of the speculative page/component paths below. Geospatial retains its separate bounded data/bridge/build write set. Settings theme/count/clear/browser-identity behavior is implemented and included in the Chromium parity suite; broader browser acceptance belongs to ABW-08 and native skill export to ABW-22.
 
-# Execution phases
+# Platform scheduling — Windows deferred
+
+The owner deferred Windows-only work on November 29, 2026. Continue shared/browser,
+macOS and Linux phases subject to their own prerequisites and the existing manual
+acceptance deferral. Do not schedule native Windows execution, Windows-specific
+implementation, signing, installer lifecycle or WinGet/Scoop publication until the
+owner explicitly resumes that track. Host availability alone does not resume it.
+
+The [deferred Windows-host group](#deferred-windows-host-phases) preserves existing
+phase IDs and gathers the Windows portions of mixed phases:
+
+| Windows-dependent work | Deferred owner | Shared work that can proceed |
+| --- | --- | --- |
+| WebView2 bundle, dialogs/files, Skill bytes, companion integrity, exports/checks, agent/MCP/server and negative-IPC acceptance | ABW-13 | ABW-11/12/17/22/45–59/75 implementation and macOS/Linux evidence |
+| Credential Manager fresh-process lifecycle, unavailable-store and native credential-use evidence | ABW-13, transferred from ABW-48 | ABW-48 shared credential contract and Keychain/Secret Service acceptance |
+| Windows acornd service/control adapter and SCM evidence | ABW-76, split from ABW-53 | ABW-53 Unix service managers and shared controls |
+| Windows release identity, signing/runner setup and installer/archive lifecycle | ABW-24; ABW-13 supplies local bundle evidence | ABW-23 common manifest schema and macOS/Linux release identities |
+| WinGet/Scoop installation, update, removal and verified Install metadata | ABW-28/29 | ABW-25/26/27/30 publication and ABW-31 pending/unavailable channel UI |
+| Windows keyboard, zoom, focus, semantics and screen-reader acceptance | ABW-77, split from ABW-09 | ABW-09 browser/macOS/Linux accessibility and documentation |
+
+ABW-56 accepts the shared contract and available macOS/Linux evidence while mapping
+all unverified Windows rows to ABW-13/76/77. ABW-09 no longer waits for Windows
+publication or accessibility. Final plan retirement is ABW-78 and remains blocked
+until the deferred track is completed or explicitly removed from scope; deferral
+never counts as Windows acceptance.
+
+# Execution phases — shared, browser, macOS and Linux
 
 ## ABW-22 — Accept native Skill export
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-12; accepted browser Skill implementation and bundle; verified archive metadata for native full-folder links
-- Exact write set: `crates/acorn-web/src/skill.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/assets/effects.test.mjs`, `crates/acorn-web/README.md`, `.wiki/features/acorn-browser-workspace/index.md`; native save boundary owned by ABW-12
+- Prerequisites: ABW-12 native save boundary implemented; owner deferred manual acceptance; accepted browser Skill implementation and bundle; verified archive metadata for native full-folder links
+- Exact write set: `crates/acorn-web/scripts/desktop-chat-smoke.mjs`, `crates/acorn-desktop/README.md`, `crates/acorn-web/src/skill.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/assets/effects.test.mjs`, `crates/acorn-web/README.md`, `.wiki/features/acorn-browser-workspace/index.md`; native save boundary owned by ABW-12
 - Primary integration lock: shared Skill route and application chrome
 - Outcome: Connect the implemented shared Skill route to native raw-text save after ABW-12 and a verified exact-version full-folder archive after release metadata exists. Preserve browser digest verification and manual lifecycle guidance.
 - Focused validation: Native save/cancel/failure and exported-byte parity; browser/Tauri shared-route identity; exact release archive URL/digest with no agent-folder inspection.
+- Current evidence: the existing shared raw-definition download uses `save_text`; the production-CSP desktop smoke now verifies exact bundled SKILL.md bytes, cancelled-save silence and redacted failure. Native live dialogs and verified full-folder release export remain open.
 - Handoff: Remove ABW-22 and retain lifecycle documentation plus parity tests; include Skill in ABW-08 and every native package acceptance row.
 
 ## ABW-23 — Freeze desktop release identity and publication metadata
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-45 and accepted skill bundle; maintainer-confirmed public release origin, publisher identity, Scoop bucket and Homebrew tap destinations; no concurrent CI/build owner
+- Prerequisites: ABW-45 and accepted skill bundle; maintainer-confirmed public release origin, macOS/Linux publisher identity and Homebrew tap destination; no concurrent CI/build owner
 - Exact write set: `packaging/applications.json`, `xtask/Cargo.toml`, `xtask/src/application_release/`, `Makefile`, `crates/acorn-desktop/release/contract.md` (new), `crates/acorn-desktop/release/manifest.schema.json` (new), `xtask/src/application_release/desktop.rs` (new), `.gitlab-ci.yml`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: desktop release manifest and CI integration
 - Outcome: Freeze collision-checked desktop identities, exact supported OS/architecture rows, immutable asset naming/URLs, channel ownership, signing requirements and publication-state metadata. Include the bundled ACORN companion in native artifact/version/digest and signing rules without replacing a separately installed CLI. Extend the checked application lifecycle and existing immutable artifact uploader with native build/upload dependencies, per-platform checksums and conditional GitLab release links. Retain development/pending states until actual artifact and channel acceptance. Wire app/frontend/skill/companion consistency into release CI and identify native runners/protected signing inputs without storing credentials in the repository.
-- Focused validation: Schema tests reject mismatched versions, missing skill digests, mutable or authenticated asset URLs, duplicate identifiers and unsupported architecture claims; verify public origin anonymously and bucket/tap ownership; inspect existing CLI release behavior for regressions; CI configuration validation and release dry run.
+- Platform scope: common schema and macOS/Linux identities/runners only. Windows identity, signing inputs, native runners and Scoop bucket verification belong to ABW-24; keep those manifest rows deferred.
+- Focused validation: Schema tests reject mismatched versions, missing skill digests, mutable or authenticated asset URLs, duplicate identifiers and unsupported architecture claims; verify public origin anonymously and Homebrew tap ownership; inspect existing CLI release behavior for regressions; CI configuration validation and release dry run.
 - Handoff: Remove ABW-23 only with concrete destinations and release contract recorded; make platform publishing and ABW-31 eligible. Missing external identities/access keep this phase blocked, without speculative credentials or made-up package IDs.
 
-## ABW-24 — Publish signed Windows desktop release artifacts
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ABW-13 and ABW-23; authorized native Windows release host, provisioned signing identity and public release access
-- Exact write set: `crates/acorn-desktop/tauri.windows.conf.json`, `crates/acorn-desktop/release/windows.ps1` (new), `crates/acorn-desktop/acceptance/windows-release.md` (new), `.gitlab-ci.yml`, `.wiki/features/acorn-browser-workspace/index.md`; external system: ACORN public desktop release origin frozen by ABW-23
-- Primary integration lock: Windows desktop release publication
-- Outcome: Build/sign/publish a Windows installer for WinGet and a complete signed desktop archive for Scoop, with versioned URLs, SHA-256 sidecars and matching frontend/skill metadata. Preserve the current CLI package and PATH behavior.
-- Focused validation: Signature and timestamp verification; anonymous download/hash check; clean installer and archive launch on each declared architecture; WebView2 prerequisites; offline tool/skill and native-dialog smoke; upgrade/rollback/removal and coexistence with installed CLI; complete resource coverage.
-- Handoff: Remove ABW-24 after recording public artifact and installed-app evidence; release ABW-28/29. Missing signing, hosts or publication access remain explicit blockers.
 
 ## ABW-25 — Publish signed and notarized macOS desktop artifacts
 
@@ -565,27 +592,7 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 - Focused validation: Anonymous download/hash check; execute on the oldest declared baseline and a second declared distribution per supported architecture; offline GUI/skill/map/dialog smoke, resource paths and executable permissions; replace with newer and retained prior versions; remove without changing exported skills or the CLI. No inference of universal Linux support.
 - Handoff: Remove ABW-27 after public assets and exact tested runtime rows are recorded; retain all unsupported/unavailable rows honestly in release documentation.
 
-## ABW-28 — Publish the desktop app through WinGet
 
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ABW-24; collision-checked publisher/package ID from ABW-23; authorized submission account and native Windows host; upstream review completion is external waiting
-- Exact write set: `crates/acorn-desktop/release/winget/` (new, generated versioned manifest set), `crates/acorn-desktop/acceptance/winget.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: `microsoft/winget-pkgs`
-- Primary integration lock: WinGet desktop package publication
-- Outcome: Generate validated version/installer/locale manifests against the signed release bytes, submit them to WinGet and establish public installability of the ACORN GUI with correct silent install, upgrade and uninstall metadata.
-- Focused validation: `winget validate` on the manifest set; local-manifest installation before submission; after acceptance refresh the public source, find the exact ID/version, install/launch/upgrade/uninstall and verify app/skill version plus preservation of the standalone CLI. Record submission URL, accepted revision and public source result.
-- Handoff: Remove ABW-28 only after public-source installation succeeds. A submitted or pending PR remains incomplete and blocked on upstream acceptance; preserve the exact next check without claiming publication.
-
-## ABW-29 — Publish the desktop app through Scoop
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ABW-24; authorized maintainer-owned public bucket frozen by ABW-23; native Windows host
-- Exact write set: `crates/acorn-desktop/release/scoop/acorn-desktop.json` (new), `crates/acorn-desktop/acceptance/scoop.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: ACORN public Scoop bucket frozen by ABW-23
-- Primary integration lock: Scoop desktop package publication
-- Outcome: Publish an architecture-aware desktop manifest for the complete Windows archive, verified SHA-256 values, GUI shortcut, WebView2 prerequisite and pinned update metadata. Keep executable shims distinct from `acorn` and avoid scripts that edit user agent folders.
-- Focused validation: Manifest/schema validation and update detection; add the public bucket on a clean Windows account, install, launch, update and uninstall; check published hashes, app/skill version, offline operations, resource paths, shortcut cleanup and preservation of CLI/exported skills.
-- Handoff: Remove ABW-29 after public bucket installation and lifecycle evidence are recorded; document bucket add and exact package commands without claiming Scoop main/extras admission.
 
 ## ABW-30 — Publish a Homebrew cask for the desktop app
 
@@ -602,12 +609,12 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-23 and verified channel publication metadata; accepted pending-channel browser UI
+- Prerequisites: ABW-23 schema/identity contract and accepted pending-channel browser UI; consume verified publication metadata only for channels already published, without waiting for publication; Windows channels remain explicitly deferred
 - Exact write set: `crates/acorn-web/src/skill.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: shared Install route and release presentation
 - Outcome: Replace pending-only GUI channel rows with bundled, schema-checked publication metadata when ABW-23 and the actual channels supply it. Add available/pending/unavailable fixtures without fabricating installability.
-- Focused validation: Validate all five channel versions, architecture rows, immutable URLs and hashes; explicit copy actions and safe links; shared browser/Tauri and offline rendering.
-- Handoff: Remove ABW-31 after route and fixture checks pass; add Install to ABW-08. Final release acceptance still waits for real channel publication and verified metadata, not UI fixtures.
+- Focused validation: Validate versions, architecture rows, immutable URLs and hashes for published channels plus explicit deferred/unavailable WinGet/Scoop fixtures; explicit copy actions and safe links; shared browser/Tauri and offline rendering.
+- Handoff: Remove ABW-31 after route and fixture checks pass; add Install to ABW-08. Windows channel activation and live metadata verification remain ABW-28/29; their publication does not block this shared-route phase.
 
 ## ABW-19 — Accept the initial Research Activity Index capability
 
@@ -721,9 +728,9 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 
 ## ABW-11 — Embed the shared Dioxus workspace in a minimal Tauri shell
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: accepted browser composition and shell, accepted Home/chrome, and ABW-18; no concurrent workspace-manifest, frontend-development-server, or lockfile owner
+- Prerequisites: current shared browser composition and shell; no concurrent workspace-manifest, frontend-development-server, or lockfile owner. On November 28 the owner explicitly prioritized desktop MVP and Oakley chat; browser/map gates and manual acceptance are deferred until after implementation.
 - Exact write set: `packaging/applications.json`, `xtask/Cargo.toml`, `xtask/src/application_release/`, `.gitlab-ci.yml`, `Makefile`, `Cargo.toml`, `Cargo.lock`, `crates/acorn-desktop/Cargo.toml` (new), `crates/acorn-desktop/build.rs` (new), `crates/acorn-desktop/tauri.conf.json` (new), `crates/acorn-desktop/capabilities/main.json` (new), `crates/acorn-desktop/icons/` (new, derived from `docs/src/_assets/dark/app-icon.svg`), `crates/acorn-desktop/src/main.rs` (new), `crates/acorn-desktop/README.md` (new), `.wiki/features/acorn-browser-workspace/index.md`, `.wiki/features/acorn-browser-workspace/_assets/acorn-browser-workspace-preview.svg`
 - Primary integration lock: workspace manifest and Tauri application shell
 - Outcome: Add a flat interface workspace member for Tauri 2 with `version.workspace = true` and `publish = false`; transition its publication inventory from `planned` to `development`, add native CI/build checks and explicitly exclude it from Cargo workspace packaging. Then point `frontendDist` at the accepted static `acorn-web` output, set `devUrl` to the loopback Dioxus development server, and use `beforeDevCommand` to start the accepted coordinated Dioxus/Vite workflow. Generate the native PNG, ICO and ICNS icon assets from [ACORN – Brown](../../../docs/src/_assets/dark/app-icon.svg), preserving its colors, dark details, rounded background and transparent outer corners; configure the Tauri bundle and main-window icon from those assets and document the regeneration command. Open one labeled main window with that icon, inject restrictive production and development Content Security Policies, and prove browser and desktop load the same route/component build. Development policy permits only the documented loopback HMR origins; production permits neither. The shell exposes no custom command or plugin permission yet, imports neither `acorn-lib` nor portable operation crates, and never loads a remote production URL.
@@ -732,10 +739,10 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 
 ## ABW-12 — Add least-privilege native open and save effects
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: ABW-11 and accepted browser effects; no concurrent workspace-manifest, lockfile, or `acorn-web` effect-boundary owner
-- Exact write set: `Cargo.toml`, `Cargo.lock`, `crates/acorn-host/src/fs.rs`, `crates/acorn-host/src/tests/fs.rs`, `crates/acorn-desktop/Cargo.toml`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/src/commands.rs` (new), `crates/acorn-desktop/src/tests.rs` (new), `crates/acorn-web/src/effects/mod.rs`, `crates/acorn-web/src/effects/desktop_file.rs` (new), `crates/acorn-web/src/components/content_input.rs`, `crates/acorn-web/src/components/result_panel.rs`, `crates/acorn-web/src/tests/effects.rs`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Exact write set: `Cargo.toml`, `Cargo.lock`, `crates/acorn-host/src/fs.rs`, `crates/acorn-host/src/tests/fs.rs`, `crates/acorn-desktop/Cargo.toml`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/src/commands.rs` (new), `crates/acorn-desktop/src/tests.rs` (new), `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/assets/effects.test.mjs`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: Tauri IPC capability and shared platform-effect contract
 - Outcome: Add exactly two typed, bounded commands: open a user-selected UTF-8 text file and save user-provided text to a user-selected destination. Each Tauri command owns its native dialog and bounds, delegates the selected-path read/write to `acorn-host::fs`, returns cancellation as a non-error state, and reveals no reusable path authority. Add only the missing focused host text-write primitive beside the existing `read_text`; do not duplicate direct filesystem policy in `acorn-desktop`. Explicit capability entries expose only those commands to the bundled `main` window; do not add Tauri filesystem, shell, process, updater, persisted-scope, or remote-content plugins.
 - Focused validation: `cargo test -p acorn-host --features fs`; unit tests for the host write primitive, DTO serialization, accepted extensions, oversize and invalid UTF-8 rejection, cancellation, safe suggested names, write failure, and forged path absence; `cargo tree -p acorn-desktop` proves only the narrow `acorn-host/fs` capability and no `acorn-lib`; capability-schema inspection; negative invoke tests for unlisted commands, wrong window/origin, arbitrary caller paths, directories, traversal, and remote content; live dialog open/cancel/save flows; offline operation; browser effect regression; verify HTML drops do not widen native scope and WebMCP requests cannot invoke native commands.
@@ -743,10 +750,10 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 
 ## ABW-17 — Add least-privilege native folder loading
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: ABW-12 and accepted browser folder contract; no concurrent `acorn-host` filesystem, Tauri command/capability, or shared platform-effect owner
-- Exact write set: `crates/acorn-host/src/fs.rs`, `crates/acorn-host/src/tests/fs.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/tests.rs`, `crates/acorn-web/src/effects/desktop_file.rs`, `crates/acorn-web/src/components/content_input.rs`, `crates/acorn-web/src/components/file_tree.rs`, `crates/acorn-web/src/tests/effects.rs`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Exact write set: `crates/acorn-host/src/selected_folder.rs` (new), `crates/acorn-host/Cargo.toml`, `crates/acorn-desktop/Cargo.toml`, `Cargo.lock`, `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-host/src/fs.rs`, `crates/acorn-host/src/tests/fs.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/tests.rs`, `crates/acorn-web/src/effects/desktop_file.rs`, `crates/acorn-web/src/components/content_input.rs`, `crates/acorn-web/src/components/file_tree.rs`, `crates/acorn-web/src/tests/effects.rs`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: selected-root traversal and Tauri IPC capability contract
 - Outcome: Add exactly one `open_folder` command beside the accepted `open_text` and `save_text` commands. The command owns a native directory dialog, delegates deterministic selected-root traversal to a focused `acorn-host::fs` primitive, applies the ABW-16 extension/count/depth/per-file/total bounds, never follows symlinks, and returns only sanitized relative paths, UTF-8 content, and rejection summaries. Cancellation is non-error; absolute paths, reusable handles, arbitrary caller paths, and persisted scopes never cross IPC. The shared Dioxus session tree remains the only folder UI.
 - Focused validation: `cargo test -p acorn-host --features fs`; host tests for nested ordering, root confinement, symlink exclusion, depth/count/size/UTF-8/extension limits, read races, and partial summaries; desktop DTO and cancellation tests; capability-schema inspection proving only three approved commands; negative invokes for unlisted commands, wrong window/origin, arbitrary paths, traversal, symlinks, directories outside the selected root, remote content, and WebMCP callers; live native file/folder open and save dialogs; browser effect regression; offline operation; `cargo tree -p acorn-desktop` proving narrow `acorn-host/fs` use and no `acorn-lib`.
@@ -754,56 +761,62 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 
 ## ABW-45 — Freeze the native capability matrix and companion boundary
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-11, ABW-12, and ABW-17; exclusive workspace manifest and native command owner
-- Exact write set: `Cargo.toml`, `Cargo.lock`, `crates/acorn-host/Cargo.toml`, `crates/acorn-host/src/lib.rs`, `crates/acorn-host/src/command.rs` (new), `crates/acorn-host/src/tests/command.rs` (new), `crates/acorn-desktop/Cargo.toml`, `crates/acorn-desktop/tauri.conf.json`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/companion.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md` (new), `crates/acorn-desktop/README.md`, `crates/acorn-web/src/host.rs` (new), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/ui.rs`, `.wiki/features/acorn-browser-workspace/index.md`
+- Prerequisites: ABW-11, ABW-12, and ABW-17; exclusive native command owner; owner authorized implementation ahead of deferred manual acceptance
+- Exact write set: `crates/acorn-cmd/src/runtime.rs`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/permissions/chat.toml`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/script/mod.rs`, `Cargo.toml`, `Cargo.lock`, `crates/acorn-host/Cargo.toml`, `crates/acorn-host/src/lib.rs`, `crates/acorn-host/src/command.rs` (new), `crates/acorn-host/src/tests/command.rs` (new), `crates/acorn-desktop/Cargo.toml`, `crates/acorn-desktop/tauri.conf.json`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/companion.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md` (new), `crates/acorn-desktop/README.md`, `crates/acorn-web/src/host.rs` (new), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/ui.rs`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: versioned desktop companion and host process contract
 - Outcome: Freeze every host-only CLI/service behavior against the current command inventory and 72-row native parity fixture, with owner, input/output, effect, platform prerequisite, consent, and ABW phase. Establish the shared desktop host route with browser-unavailable states. Bundle a version-matched `acorn` companion under a fixed app-owned path, verify its version/digest, and add a bounded `acorn-host` invocation port that accepts only named operations from the desktop backend. Never accept executable paths, arbitrary arguments, directories, or shell text from the webview; ordinary WASM tools work if the companion is unavailable.
+- Current evidence: runtime digest and exact version checks, scoped child environment, bounded named IPC and the 72-row capability matrix are implemented. macOS and both Linux architectures pass boundary/real-companion tests and package inspection; the shared Desktop route passes native-fixture/browser-isolation smoke. Manual negative-origin/permission acceptance remains deferred.
 - Focused validation: Fake-executable and corrupted/mismatched-companion tests; cancellation, timeout, output and environment limits; package and capability inspection; no `acorn-lib` desktop edge, PATH fallback, generic Tauri process permission, or browser behavior change.
 - Handoff: Remove ABW-45 only after the matrix and companion contract are recorded; make ABW-46/48/49 ready and ABW-23 eligible for its release-manifest work.
 
 ## ABW-46 — Export PDF from a selected desktop source
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-45 and ABW-12
-- Exact write set: `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/export.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/export.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Prerequisites: ABW-45/12 implementation available; owner explicitly defers manual acceptance
+- Exact write set: `crates/acorn-host/src/command.rs`, `crates/acorn-host/src/command/export.rs` (new), `crates/acorn-host/src/fs.rs`, `crates/acorn-host/src/tests/fs.rs`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/permissions/chat.toml`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/scripts/desktop-chat-smoke.mjs`, `crates/acorn-desktop/README.md`, `ARCHITECTURE.md`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/export.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/export.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: typed native export IPC
 - Outcome: Present PDF export/report options over selected content, show destination and renderer readiness, and invoke the existing ACORN PDF path through the fixed companion only after the user confirms. Preserve current PDF settings and exact output-file semantics; no renderer or arbitrary path access crosses IPC.
 - Focused validation: Fixture PDF and report output, cancel/failure/oversize cases, missing Chromium state, selected-source freshness, wrong-window invoke denial, and browser route regression.
+- Current evidence: bounded fact-sheet and logbook-update PDF preparation, native-only artifact cache, one-shot Save/discard, renderer detection, stale-options rejection and shared cancellation are implemented. Real macOS Chrome and negative boundary tests pass; see the desktop capability matrix. Real Linux renderer tests pass on both architectures. Multi-project report and live native permission/dialog checks remain open.
 - Handoff: Record renderer and artifact evidence, remove ABW-46, and make ABW-47 ready.
 
 ## ABW-47 — Export PowerPoint and remaining native formats
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-46
-- Exact write set: `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/export.rs`, `crates/acorn-desktop/src/tests.rs`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/export.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Prerequisites: ABW-46 native artifact boundary implemented; manual acceptance deferred
+- Exact write set: `README.md`, `ARCHITECTURE.md`, `crates/acorn-host/src/command/export.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/scripts/desktop-chat-smoke.mjs`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/build-linux.sh`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/export.rs`, `crates/acorn-desktop/src/tests.rs`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/export.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: native export format contract
 - Outcome: Add PPTX export/report plus applicable DOCX, BagIt, CFF, JSON, JSON-LD, JSONL, Markdown, RDF/XML, Turtle, YAML, and ZON outputs from the existing CLI format contract. Keep format-specific inputs, artifact naming and binary/text save behavior explicit; never present an unsupported format as complete.
 - Focused validation: One golden artifact per format family, PPTX structure/openability, malformed source, cancellation, destination collision, size bounds and source/CLI equivalence; matrix records any host-only prerequisite.
+- Current evidence: synthetic CLI probes succeed for DOCX updates, CFF, JSON/JSONL, Markdown, YAML and ZON. PowerPoint now accepts an explicit reference deck through a native picker, and its real CLI fixture generates valid OOXML; JSON-LD/RDF/XML/Turtle fail for the probe fixture. BagIt requires a directory workflow. Nine offered native formats are implemented and verified on macOS plus both Linux architectures. The shared frontend smoke covers PDF readiness, source/options freshness, cancelled Save/discard, DOCX cutoff handling and PowerPoint reference cancellation/retry. Package and renderer evidence is in `crates/acorn-desktop/acceptance/linux.md`; directory exports, linked-data conversion choices and multi-project reports remain open.
 - Handoff: Record the supported format/renderer matrix and remove ABW-47.
 
 ## ABW-48 — Store desktop credentials with explicit scope
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: ABW-45
-- Exact write set: `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/credentials.rs` (new), `crates/acorn-desktop/src/commands/credentials.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/credentials.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Exact write set: `Cargo.lock`, `crates/acorn-desktop/Cargo.toml`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/permissions/chat.toml`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/scripts/desktop-credential-save.js` (new), `crates/acorn-web/assets/scripts/desktop-credential-status.js` (new), `crates/acorn-web/assets/scripts/desktop-credential-delete.js` (new), `crates/acorn-web/src/script/lint.rs`, `crates/acorn-web/scripts/desktop-chat-smoke.mjs`, `crates/acorn-desktop/README.md`, `README.md`, `ARCHITECTURE.md`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/credentials.rs` (new), `crates/acorn-desktop/src/commands/credentials.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/credentials.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/linux.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: native protected-store and secret IPC
 - Outcome: Add masked save/replace/delete/status controls for provider-host PATs and named daemon/agent/endpoint profiles using an OS-protected user store. Keep secrets out of workspace persistence, companion arguments, process output, logs, errors and agent context; expose only scoped handles to later host operations.
-- Focused validation: Per-profile isolation, delete/restart, unavailable protected store, wrong-host/agent use, redaction and negative IPC tests on each available native OS; browser sessionStorage behavior remains independent.
+- Focused validation: Per-profile isolation, delete/restart, unavailable protected store, wrong-host/agent use, redaction and negative IPC tests on macOS/Linux; native Windows Credential Manager lifecycle and use move to ABW-13; browser sessionStorage behavior remains independent.
+- Current evidence: scoped keyring storage and masked consent/save/replace/delete/status UI are implemented. Nine default native tests, strict native/WASM Clippy, fixed-script inventory and production-CSP smoke pass. Real macOS Keychain and x86-64/ARM64 Linux Secret Service tests prove fresh-process reopen, replace and delete; isolated Linux unavailable-store behavior and both Linux package integrity checks pass. Explicit Endpoint profiles now apply to Oakley endpoint chat and MCP HTTP requests; ACP retains its native authentication. Live packaged IPC/permission acceptance remains deferred.
 - Handoff: Record store backend and platform prerequisites, remove ABW-48, and make remote/agent integration eligible.
 
 ## ABW-49 — Expose local checks and diagnostics
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-45
-- Exact write set: `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/local.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/local.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Prerequisites: ABW-45 boundary implemented; owner authorized execution ahead of deferred acceptance
+- Exact write set: `crates/acorn-cli/src/cli/arguments/mod.rs`, `crates/acorn-cli/src/commands/check/mod.rs`, `crates/acorn-cli/src/commands/check/execution.rs` (new), `crates/acorn-cli/tests/check.rs`, `CommandLineHelp.md`, `crates/acorn-desktop/README.md`, `README.md`, `crates/acorn-host/src/command.rs`, `crates/acorn-host/src/command/local.rs` (new), `crates/acorn-host/src/command/local/regression.rs` (new), `crates/acorn-desktop/build-linux.sh`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/permissions/chat.toml`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/scripts/desktop-chat-smoke.mjs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/local.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/local.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: local diagnostic command contract
 - Outcome: Run explicit `check` and read-only `doctor` workflows on selected local content or app diagnostics through the fixed companion. Expose all CLI check categories supported by the selected standard (Schema, Link, Prose, Quality, Compute, FAIR, Readability, Crosswalk), real category skip selection, and CLI-equivalent findings and executed/skipped/unsupported states. Link checks use the native companion with explicit offline and website-check controls; do not silently omit them because browser WASM cannot perform host network checks. Show missing tool prerequisites, progress and cancellation without automatically fixing or exposing an ambient working directory.
+- Active contract: finish repeatable category/network/prerequisite fixtures and preserve opt-in `check --output json-report` with versioned category execution metadata; preserve the existing `--output json` shape and execution behavior. The desktop pinned companion selects the richer report.
+- Current evidence: selected-text checks, all eight category controls with standard capability filtering, explicit content-bound network/website consent, native existing-Vale selection, offline read-only diagnostics, shared cancellation and stale-selection rejection are implemented. Completed reports now retain the checked source and options, label the original filename and hide findings after selection, content or setting changes. Real companion tests cover schema findings, ZON source staging and skip-all nonexecution. The production-CSP smoke also verifies every native picker extension against workspace acceptance. The opt-in version-1 `json-report` output now preserves per-standard category execution states and skip reasons, and desktop selects it. Integration tests prove unchanged legacy JSON findings/fixes, eight category records, offline Link skips and skip-all nonexecution. A real CLI probe also covers all eight category states across all 13 desktop standards; a local HTTP fixture proves online Link execution and zero requests for offline, disabled-website and explicit-skip modes. Persistent real-companion fixtures now verify expected RAD Quality/FAIR/Readability findings, invalid Schema, Compute execution, unsupported Crosswalk, Link 404 and zero-request skip modes, and synthetic Vale findings and missing prerequisites. Native dialogs, broader per-standard golden findings and packaged acceptance remain open.
 - Focused validation: CLI-equivalent fixture findings and category statuses for every category on supported standards, including a local HTTP link fixture, offline/disabled website checks, actual skip nonexecution, absent Vale or other prerequisite, wrong source, timeout, oversized output, cancellation and forged-command rejection.
 - Handoff: Record diagnostic parity rows, remove ABW-49, and make ABW-50 ready.
 
@@ -840,13 +853,14 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 - Focused validation: Fake registry and cached assets, checksum/license refusal, quota, offline, cancel/partial cleanup, per-prerequisite readiness, exact destination and no credential or arbitrary command leak.
 - Handoff: Record supported model/profile rows and remove ABW-52.
 
-## ABW-53 — Manage the local acornd service
+## ABW-53 — Manage acornd on macOS and Linux
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-45, accepted local daemon CLI and Linux/macOS registration, and the relevant ACDW-13 Windows service-manager contract; no concurrent daemon CLI/service owner
+- Prerequisites: ABW-45, accepted local daemon CLI and Linux/macOS registration; no concurrent daemon CLI/service owner
 - Exact write set: `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/daemon.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/daemon.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: daemon control adapter
+- Platform scope: macOS/Linux service adapters and shared controls; Windows adaptation and ACDW-13/26 evidence belong to deferred ABW-76 and do not gate this phase.
 - Outcome: Present authenticated local health/status/history and explicit run/pause/resume/reload plus install/start/stop/uninstall only where the acornd plan has implemented that host manager. Use its CLI/client and protected local token; never implement a second scheduler or silently install/start the service.
 - Focused validation: Absent/stopped/unauthorized daemon, bounded history, job control and lifecycle fixtures, failure rollback, secret redaction, offline local loopback and native service-manager evidence per available OS.
 - Handoff: Record ACD version/host dependency, remove ABW-53, and leave unavailable OS rows open for native acceptance.
@@ -873,16 +887,29 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 - Focused validation: Mock authenticated cross-origin stream, forbidden origin, reconnect with fresh snapshot, no URL secret, offline and no-connection Pages smokes.
 - Handoff: Record hosted-origin and privacy evidence, then remove ABW-71.
 
-## ABW-54 — Connect configured agents and outbound tools
+## ABW-54 — Connect configured agents and named endpoints
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-45 and ABW-48; configured ACP/MCP/endpoint adapter contracts remain available
-- Exact write set: `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/agent.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/agent.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Prerequisites: configured ACP/MCP/endpoint adapter contracts remain available. November 28 owner override permits the bounded native Oakley metadata-chat slice alongside ABW-11; the broader companion matrix and manual native acceptance remain unfinished.
+- Exact write set: `crates/acorn-host/src/command.rs` (new), `crates/acorn-host/src/command/agent.rs` (new), `crates/acorn-host/src/command/agent/regression.rs` (new), `crates/acorn-desktop/src/credentials.rs`, `crates/acorn-web/src/host/credentials.rs`, `crates/acorn-desktop/build-linux.sh`, `crates/acorn-desktop/README.md`, `ARCHITECTURE.md`, `progress.md`, `crates/acorn-host/Cargo.toml`, `crates/acorn-host/src/lib.rs`, `crates/acorn-web/src/desktop_chat.rs` (new), `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/scripts/desktop-chat-smoke.mjs` (new), `crates/acorn-web/assets/app.css`, `crates/acorn-desktop/stage-companion.py` (new), `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/agent.rs` (new), `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/agent.rs` (new), `crates/acorn-web/src/ui.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: desktop agent transport and consent
-- Outcome: Expose configured `infer`/Ask, ACP, outbound MCP list/call, and named endpoint sessions with explicit target, content sharing, bounded turns/results, cancellation, offline and mutation policy. Preserve agent provenance; never treat model text or an MCP description as native authority. ACK owns its distinct conversational RAD review panel.
-- Focused validation: Fake ACP/MCP/endpoint transports, wrong profile/host, refusal, timeout, malformed result, cancellation, denied mutation, no selected-file transfer before consent, and no reusable path or Tauri handle in agent context.
-- Handoff: Record supported profiles and transport evidence, remove ABW-54, and keep unavailable external agents explicit.
+- Outcome: Expose configured `infer`/Ask, ACP and named endpoint sessions with explicit target, content sharing, bounded turns/results, cancellation, offline and mutation policy. Preserve agent provenance; never treat model text or an MCP description as native authority. ACK owns its distinct conversational RAD review panel.
+- Focused validation: Fake ACP/endpoint transports, wrong profile/host, refusal, timeout, malformed result, cancellation, denied mutation, no selected-file transfer before consent, and no reusable path or Tauri handle in agent context.
+- Current evidence: explicit Chat completions/Responses endpoints use exact origin/profile credentials and content-bound consent; offline mode permits loopback endpoints only. Real-companion fixtures verify both wire formats, refusal, malformed replies, provenance, scoped bearer credentials and cancellation. ACP retains native agent authentication. Arbitrary prompts and one-shot Needle routing remain open.
+- Handoff: Record supported profiles and transport evidence, keep deferred native acceptance and unavailable external agents explicit. Outbound MCP is split into ABW-75 to retain a separate five-hour transport slice.
+
+## ABW-75 — Expose configured outbound MCP tools
+
+- Status: in-progress
+- Budget: 5 active hours maximum
+- Prerequisites: ABW-45 companion boundary and ABW-48 protected storage implemented; owner authorized ABW-54 transport follow-up ahead of manual acceptance
+- Exact write set: `crates/acorn-host/src/command.rs`, `crates/acorn-host/src/command/mcp.rs` (new), `crates/acorn-host/src/command/mcp/tests.rs` (new), `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/commands/mcp.rs` (new), `crates/acorn-desktop/src/main.rs`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/permissions/chat.toml`, `crates/acorn-desktop/capabilities/main.json`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/mcp.rs` (new), `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/src/script/lint.rs`, `crates/acorn-web/assets/scripts/desktop-mcp.js` (new), `crates/acorn-web/scripts/desktop-chat-smoke.mjs`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `ARCHITECTURE.md`, `progress.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Primary integration lock: desktop outbound MCP transport and consent
+- Outcome: List and invoke named tools from explicitly selected trusted MCP configuration through the pinned companion. Preserve the CLI's server/tool allowlists, offline policy and mutation denial, bounded inputs/results, content-sharing confirmation and cancellation. No arbitrary command or caller filesystem path crosses IPC.
+- Focused validation: fake MCP transport with list/call, denied tool and mutation, wrong configuration identity, malformed output, timeout/cancellation, offline refusal and browser isolation.
+- Current evidence: native configuration snapshots, read-only allowlisted list/call, explicit scoped credentials, offline policy, bounded results and cancellation are implemented. Real-companion HTTP and local-process fixtures and production-CSP browser smoke pass. Live packaged dialog/provider acceptance remains deferred.
+- Handoff: preserve transport evidence, then remove ABW-75 after acceptance; include this contract in ABW-56.
 
 ## ABW-55 — Control opt-in local ACORN protocol servers
 
@@ -932,23 +959,14 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-46 through ABW-55, ABW-57 through ABW-59, ABW-22, and ABW-17; accepted versioned companion and native host prerequisites
+- Prerequisites: ABW-46 through ABW-55, ABW-57 through ABW-59, ABW-75, ABW-22, and ABW-17; accepted versioned companion and native host prerequisites
 - Exact write set: `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/src/tests.rs`, `crates/acorn-web/src/host.rs`, `crates/acorn-web/src/host/tests.rs` (new), `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: complete desktop capability acceptance
+- Platform scope: shared fixtures and macOS/Linux host evidence. Record Windows rows as owner-deferred under ABW-13/76/77; no Windows host, Windows daemon or Windows publication prerequisite gates this phase.
 - Outcome: Reconcile each host-only CLI/service row and each `CheckCategory`/standard pair with a reachable typed desktop workflow, an explicitly recorded shared-UI equivalent such as `tui`, or an evidenced unsupported/platform-prerequisite state; prove exact frontend/skill/companion version and digest, browser isolation, negative IPC cases, offline baseline, and no silent capability omissions. Link and other host checks must run through the accepted companion when their prerequisites are met. Preserve OS-specific live evidence for ABW-13/14/15 rather than claiming it from fixtures.
 - Focused validation: `cargo test -p acorn-desktop`, `cargo test -p acorn-host`, `cargo check -p acorn-desktop`, focused web host-view tests, matrix-to-command and category/standard inventory checks (including Link execution and `--skip` nonexecution), local `cargo tauri build --no-bundle`, capability/CSP inspection and `git diff --check`.
-- Handoff: Remove ABW-56 only with row-level evidence and hand the complete native matrix to ABW-13/14/15; missing prerequisite or oversized row remains an explicit bounded phase.
+- Handoff: Remove ABW-56 only with row-level evidence and hand the shared matrix and platform-specific evidence to ABW-14/15 and later deferred ABW-13; missing prerequisite or oversized row remains an explicit bounded phase.
 
-## ABW-13 — Accept the local Windows desktop bundle
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ABW-08 and ABW-56; authorized Windows 11 x86_64 or ARM64 host with current Tauri prerequisites
-- Exact write set: `crates/acorn-desktop/tauri.windows.conf.json` (new), `crates/acorn-desktop/acceptance/windows.md` (new), `.wiki/features/acorn-browser-workspace/index.md`
-- Primary integration lock: Windows Tauri bundle acceptance
-- Outcome: Produce and launch an unsigned local Windows bundle, prove shared UI plus the complete ABW-56 host capability matrix under WebView2, and record OS, architecture, WebView2, artifact, companion, size, capability, and offline evidence without claiming production signing or Store readiness. ABW-09 owns native accessibility acceptance.
-- Focused validation: Native `cargo tauri build`; clean install/launch/uninstall smoke for the selected local bundle type; complete ten-tool, geospatial and ABW-56 host capability matrix; theme toggle/system reset, Driver.js tour, notification, icon, footer, offline Resium/Cesium assets and ROR markers/table, forced WebGL fallback, file/folder open/cancel/partial/error and save flows, nested tree selection, symlink exclusion, offline, console, network, capability-negative, and actual WebMCP-support checks; record hashes and artifact paths without committing generated bundles.
-- Handoff: Remove ABW-13 and retain the dated Windows evidence in `crates/acorn-desktop/acceptance/windows.md`. Defects outside the write set open a bounded repair phase; a missing authorized host keeps this phase blocked.
 
 ## ABW-14 — Accept the local macOS desktop bundle
 
@@ -963,26 +981,26 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 
 ## ABW-15 — Accept the local Linux desktop bundle
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-08 and ABW-56; authorized supported Linux x86_64 or ARM64 host with current WebKitGTK/Tauri prerequisites
-- Exact write set: `crates/acorn-desktop/tauri.linux.conf.json` (new), `crates/acorn-desktop/acceptance/linux.md` (new), `.wiki/features/acorn-browser-workspace/index.md`
+- Prerequisites: full acceptance follows ABW-08 and ABW-56. November 28 owner override authorizes the current desktop MVP build on Oklahoma (x86_64) and Dante (ARM64), with manual acceptance afterward.
+- Exact write set: `crates/acorn-desktop/Dockerfile.linux` (new), `crates/acorn-desktop/build-linux.sh` (new), `crates/acorn-desktop/verify-linux.sh` (new), `crates/acorn-desktop/stage-companion.py`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/tauri.linux.conf.json` (new), `crates/acorn-desktop/acceptance/linux.md` (new), `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: Linux Tauri bundle acceptance
 - Outcome: Produce and launch one unsigned local Linux bundle, prove shared UI plus the complete ABW-56 host capability matrix under WebKitGTK, and record distribution, architecture, WebKitGTK, artifact, companion, size, capability, and offline evidence without claiming repository, package-manager, or store publication. ABW-09 owns native accessibility acceptance.
 - Focused validation: Native `cargo tauri build` for the selected local bundle type; clean launch/removal smoke; complete ten-tool, geospatial and ABW-56 host capability matrix; theme toggle/system reset, Driver.js tour, notification, icon, footer, offline Resium/Cesium assets and ROR markers/table, forced WebGL fallback, file/folder open/cancel/partial/error and save flows, nested tree selection, symlink exclusion, offline, console, network, capability-negative, and actual WebMCP-support checks; record hashes, dynamic-library prerequisites, and artifact paths without committing generated bundles.
 - Handoff: Remove ABW-15 and retain the dated Linux evidence in `crates/acorn-desktop/acceptance/linux.md`. Defects outside the write set open a bounded repair phase; a missing authorized host keeps this phase blocked.
 
-## ABW-09 — Accept accessibility, publish workflows, and retire
+## ABW-09 — Accept browser, macOS and Linux accessibility and workflows
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ABW-08, accepted Home/chrome and manual-tool/folder/WebMCP matrices, ABW-13/14/15, ABW-22 through ABW-31, ABW-36, ABW-56, ABW-69, and ABW-72; dashboard layout is accepted
-- Exact write set: `Makefile`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/windows.md`, `crates/acorn-desktop/acceptance/macos.md`, `crates/acorn-desktop/acceptance/linux.md`, `docs/src/packages/acorn-web.md`, `docs/src/packages/acorn-desktop.md` (new), `docs/src/SUMMARY.md`, `.wiki/features/acorn-browser-workspace/index.md` (delete after acceptance), `.wiki/features/acorn-browser-workspace/_assets/` (delete plan-specific previews after acceptance), `.wiki/features/acorn-browser-workspace/design-review.md` (delete after preserving durable design requirements), `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
+- Prerequisites: ABW-08, accepted Home/chrome and manual-tool/folder/WebMCP matrices, ABW-14/15, ABW-22/23/25/26/27/30/31, ABW-36, ABW-56, ABW-69, and ABW-72; dashboard layout is accepted
+- Exact write set: `Makefile`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/macos.md`, `crates/acorn-desktop/acceptance/linux.md`, `docs/src/packages/acorn-web.md`, `docs/src/packages/acorn-desktop.md` (new), `docs/src/SUMMARY.md`, `.wiki/features/acorn-browser-workspace/index.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: final browser/native acceptance and wiki retirement
-- Outcome: Execute the complete browser and native accessibility matrix after all route, map, and bundle phases land; record dated browser/OS/webview/assistive-technology evidence and every unavailable row without inferring a pass. Publish copy/paste browser and Tauri development/build workflows, including the coordinated Dioxus/Vite hot-reload loop, supported hot-reload versus full-reload boundaries, deterministic watcher shutdown, local serving and local-bundle prerequisites, static-host base paths, privacy and capability boundaries, Portfolio and supported-tool behavior, desktop host capability matrix and companion/renderer/service/agent prerequisites, WebMCP behavior, geospatial data/provenance/no-network behavior, ROR refresh procedure, browser/native evidence, measured WASM/map/dataset and bundle sizes, published install/update/removal commands, skill compatibility and rollback, signing/notarization status, and brand-token guidance; add stable focused Make targets; run final integration gates; remove the completed plan from every wiki surface.
-- Focused validation: Clean focused and release Dioxus builds; `cargo test -p acorn-web`; `cargo check -p acorn-web --target wasm32-unknown-unknown`; run the documented `make web-dev` and `cargo tauri dev` hot-reload smokes and confirm watcher cleanup; `npm ci && npm test && npm run build` from `crates/acorn-web/geospatial`; deterministic ROR-index regeneration/digest check; `cargo test -p acorn-host --features fs`; `cargo test -p acorn-desktop`; `cargo check -p acorn-desktop`; dependency-tree checks for every forbidden edge in the crate-boundary contract; local `cargo tauri build --no-bundle`; inspect retained Windows/macOS/Linux native and all five public-channel evidence; verify source/CLI/browser/desktop/published skill hashes, manifest versions, upgrade/rollback/removal checks and Install availability metadata; `make test-webmcp`; `make test-webmcp-package`; `make build-wasm`; `make lint`; `make test`; `make check-wasm`; documentation build and link check; `git diff --check`; planning-wiki validation; verify generated files remain under ignored build output and no HMR client, React Refresh preamble, loopback URL, development-only CSP source, ion token, unapproved brand asset, signing material, or secret is committed.
-- Accessibility validation: Execute the Browser matrix at desktop, phone portrait, and phone landscape with keyboard-only route, form, editor, result, folder-tree, Portfolio, geospatial table, CZML picker/status/clear, drawer, tour, copy, and download flows; inspect semantics and accessible names, visible focus and focus return, skip link and heading focus, status and result announcements with an observable screen reader, 200% zoom, reduced motion, contrast, no color-only state, and automated accessibility checks. Repeat applicable keyboard, zoom, focus, announcement, and semantic rows in the retained Windows/WebView2, macOS/WebKit, and Linux/WebKitGTK bundles on their native hosts. Record exact versions, fixture, outcome, and unavailable rows in the browser README and native acceptance files. A defect outside this phase's write set opens a bounded repair phase; ABW-09 remains open until its accessibility matrix and final gates pass.
-- Handoff: Delete the plan and its index/network/lane entries after preserving all durable browser/desktop commands, published channel evidence, skill lifecycle, measured asset and bundle data, privacy/capability boundaries, signing and compatibility requirements, and brand status in product documentation and tests.
+- Outcome: Execute the browser/macOS/Linux accessibility matrix after all route, map, and bundle phases land; record dated browser/OS/webview/assistive-technology evidence and every unavailable row without inferring a pass. Publish copy/paste browser and Tauri development/build workflows, including the coordinated Dioxus/Vite hot-reload loop, supported hot-reload versus full-reload boundaries, deterministic watcher shutdown, local serving and local-bundle prerequisites, static-host base paths, privacy and capability boundaries, Portfolio and supported-tool behavior, desktop host capability matrix and companion/renderer/service/agent prerequisites, WebMCP behavior, geospatial data/provenance/no-network behavior, ROR refresh procedure, browser/native evidence, measured WASM/map/dataset and bundle sizes, published install/update/removal commands, skill compatibility and rollback, signing/notarization status, and brand-token guidance; add stable focused Make targets; run final integration gates; hand final retirement to ABW-78 while Windows work remains deferred.
+- Focused validation: Clean focused and release Dioxus builds; `cargo test -p acorn-web`; `cargo check -p acorn-web --target wasm32-unknown-unknown`; run the documented `make web-dev` and `cargo tauri dev` hot-reload smokes and confirm watcher cleanup; `npm ci && npm test && npm run build` from `crates/acorn-web/geospatial`; deterministic ROR-index regeneration/digest check; `cargo test -p acorn-host --features fs`; `cargo test -p acorn-desktop`; `cargo check -p acorn-desktop`; dependency-tree checks for every forbidden edge in the crate-boundary contract; local `cargo tauri build --no-bundle`; inspect retained macOS/Linux native and Debian/AppImage/Homebrew evidence; verify Windows channels remain explicitly deferred; verify source/CLI/browser/desktop/published skill hashes, manifest versions, upgrade/rollback/removal checks and Install availability metadata; `make test-webmcp`; `make test-webmcp-package`; `make build-wasm`; `make lint`; `make test`; `make check-wasm`; documentation build and link check; `git diff --check`; planning-wiki validation; verify generated files remain under ignored build output and no HMR client, React Refresh preamble, loopback URL, development-only CSP source, ion token, unapproved brand asset, signing material, or secret is committed.
+- Accessibility validation: Execute the Browser matrix at desktop, phone portrait, and phone landscape with keyboard-only route, form, editor, result, folder-tree, Portfolio, geospatial table, CZML picker/status/clear, drawer, tour, copy, and download flows; inspect semantics and accessible names, visible focus and focus return, skip link and heading focus, status and result announcements with an observable screen reader, 200% zoom, reduced motion, contrast, no color-only state, and automated accessibility checks. Repeat applicable keyboard, zoom, focus, announcement, and semantic rows in the retained macOS/WebKit and Linux/WebKitGTK bundles on their native hosts. Record exact versions, fixture, outcome, and unavailable rows in the browser README and native acceptance files. A defect outside this phase's write set opens a bounded repair phase; ABW-09 remains open until its accessibility matrix and final gates pass.
+- Handoff: Preserve browser/macOS/Linux evidence and remove ABW-09 when its scoped gates pass. Windows accessibility stays with ABW-77; ABW-78 handles final plan retirement.
 
 ## ABW-36 — Accept mirrored GitHub Pages and HTTPS
 
@@ -994,3 +1012,93 @@ The integration owner may use `src/ui.rs`, `src/main.rs`, `src/lib.rs`, new focu
 - Outcome: Verify the first mirrored GitHub Pages deployment, anonymous route refresh, asset loading, and HTTPS enforcement against the actual hosted origin. Mirror run 43971897844 reached the browser smoke but timed out because WebMCP setup ran before its status element mounted. Waiting for that element and adding timeout diagnostics repaired the failure locally: `make web-test-pages WEB_BASE_PATH=/acorn` passed on November 16. The repaired workflow still needs to reach the mirror; hosted deployment and HTTPS remain unverified.
 - Focused validation: Inspect the mirror commit and deployment result, open the live direct tool route, confirm HTTPS/certificate state and unexpected request count, and record the deployed revision and result.
 - Handoff: Record live hosted evidence in the README, remove ABW-36, or retain the exact mirror/certificate blocker without holding local development acceptance.
+
+# Deferred Windows-host phases
+
+All phases in this group are blocked by the owner's Windows deferral, regardless
+of host availability. Resume only on explicit instruction. The order is ABW-76 →
+ABW-13, then ABW-77 accessibility and ABW-24 → ABW-28/29 publication. Retain the
+five-hour budget for each phase; any oversized repair becomes its own bounded
+phase. macOS/Linux and shared work do not depend on completion of this group.
+
+## ABW-76 — Connect the Windows daemon service adapter
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: owner explicitly resumes Windows work; authorized native Windows host; ABW-53 shared controls and accepted ACDW-13 registration plus ACDW-26 local control
+- Exact write set: `crates/acorn-desktop/src/commands/daemon.rs`, `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/windows.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Primary integration lock: Windows daemon control adapter
+- Outcome: Adapt the shared desktop controls to the accepted Windows acornd CLI/service contract. Keep SCM hosting and registration implementation in the ACDW plan; preserve explicit lifecycle consent and native credential isolation.
+- Focused validation: Native absent/stopped/unauthorized service, authenticated health/history and job controls, install/start/stop/uninstall, failure cleanup and secret redaction using the accepted Windows daemon implementation.
+- Handoff: Record Windows adapter evidence for ABW-13; remove this phase only after native validation, without reopening accepted Unix controls.
+
+## ABW-13 — Accept the local Windows desktop bundle
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: owner explicitly resumes Windows work; ABW-08, ABW-56 and ABW-76; authorized Windows 11 x86_64 or ARM64 host with current Tauri prerequisites
+- Exact write set: `crates/acorn-desktop/tauri.windows.conf.json` (new), `crates/acorn-desktop/acceptance/windows.md` (new), `.wiki/features/acorn-browser-workspace/index.md`
+- Primary integration lock: Windows Tauri bundle acceptance
+- Outcome: Produce and launch an unsigned local Windows bundle, prove shared UI plus the complete ABW-56 host capability matrix under WebView2, and record OS, architecture, WebView2, artifact, companion, size, capability, and offline evidence without claiming production signing or Store readiness. ABW-77 owns Windows accessibility acceptance.
+- Consolidated Windows tasks: native open/save/folder and Skill export; Credential Manager create/reopen/replace/delete/unavailable-store behavior and credential application; companion pin/environment isolation; exports, category reports, process cancellation, ACP/endpoint/MCP and inbound server lifecycle; icons and negative window/IPC permissions. These are the Windows acceptance rows transferred from ABW-11/12/17/22/45–59/75. Shared implementation defects open separate bounded repair phases.
+- Focused validation: Native `cargo tauri build`; clean install/launch/uninstall smoke for the selected local bundle type; complete ten-tool, geospatial and ABW-56 host capability matrix; theme toggle/system reset, Driver.js tour, notification, icon, footer, offline Resium/Cesium assets and ROR markers/table, forced WebGL fallback, file/folder open/cancel/partial/error and save flows, nested tree selection, symlink exclusion, offline, console, network, capability-negative, and actual WebMCP-support checks; record hashes and artifact paths without committing generated bundles.
+- Handoff: Remove ABW-13 and retain the dated Windows evidence in `crates/acorn-desktop/acceptance/windows.md`. Defects outside the write set open a bounded repair phase; a missing authorized host keeps this phase blocked.
+
+## ABW-77 — Accept Windows desktop accessibility
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: owner explicitly resumes Windows work; ABW-13; authorized Windows/WebView2 host and observable Windows screen reader
+- Exact write set: `crates/acorn-desktop/acceptance/windows.md`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Primary integration lock: Windows desktop accessibility acceptance
+- Outcome: Execute the Windows portion transferred from ABW-09: keyboard routes/forms/editor/results/folder tree/Portfolio/map/CZML, native dialogs, focus return, semantics, announcements, 200% zoom, reduced motion, contrast and no color-only state.
+- Focused validation: Record exact Windows/WebView2/screen-reader versions, fixtures and observed results against the packaged application; unavailable rows stay unverified. Open bounded repair phases for defects outside this evidence write set.
+- Handoff: Preserve native accessibility evidence, remove ABW-77 after its matrix passes and hand the result to ABW-78.
+
+## ABW-24 — Publish signed Windows desktop release artifacts
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: owner explicitly resumes Windows work; ABW-13 and ABW-23; authorized native Windows release host, Windows publisher/package identity, signing identity and runner access, public release access and authorized Scoop bucket destination
+- Exact write set: `crates/acorn-desktop/tauri.windows.conf.json`, `crates/acorn-desktop/release/contract.md`, `packaging/applications.json`, `crates/acorn-desktop/release/windows.ps1` (new), `crates/acorn-desktop/acceptance/windows-release.md` (new), `.gitlab-ci.yml`, `.wiki/features/acorn-browser-workspace/index.md`; external system: ACORN public desktop release origin frozen by ABW-23
+- Primary integration lock: Windows desktop release publication
+- Outcome: Complete the Windows release identities, runner/signing and Scoop bucket verification deferred from ABW-23, then build/sign/publish a Windows installer for WinGet and a complete signed desktop archive for Scoop, with versioned URLs, SHA-256 sidecars and matching frontend/skill metadata. Preserve the current CLI package and PATH behavior.
+- Focused validation: Signature and timestamp verification; anonymous download/hash check; clean installer and archive launch on each declared architecture; WebView2 prerequisites; offline tool/skill and native-dialog smoke; upgrade/rollback/removal and coexistence with installed CLI; complete resource coverage.
+- Handoff: Remove ABW-24 after recording public artifact and installed-app evidence; release ABW-28/29. Missing signing, hosts or publication access remain explicit blockers.
+
+## ABW-28 — Publish the desktop app through WinGet
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: owner explicitly resumes Windows work; ABW-24; collision-checked publisher/package ID from ABW-24; authorized submission account and native Windows host; upstream review completion is external waiting
+- Exact write set: `packaging/applications.json`, `crates/acorn-web/src/skill.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-desktop/release/winget/` (new, generated versioned manifest set), `crates/acorn-desktop/acceptance/winget.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: `microsoft/winget-pkgs`
+- Primary integration lock: WinGet desktop package publication
+- Outcome: Generate validated version/installer/locale manifests against the signed release bytes, submit them to WinGet and establish public installability of the ACORN GUI with correct silent install, upgrade and uninstall metadata.
+- Focused validation: `winget validate` on the manifest set; local-manifest installation before submission; after acceptance refresh the public source, find the exact ID/version, install/launch/upgrade/uninstall and verify app/skill version plus preservation of the standalone CLI. Record submission URL, accepted revision and public source result.
+- Install metadata: activate only this channel in the ABW-31 shared route after public lifecycle checks; verify its displayed version, architecture, URL and hash against the accepted bytes.
+- Handoff: Remove ABW-28 only after public-source installation succeeds. A submitted or pending PR remains incomplete and blocked on upstream acceptance; preserve the exact next check without claiming publication.
+
+## ABW-29 — Publish the desktop app through Scoop
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: owner explicitly resumes Windows work; ABW-24; authorized maintainer-owned public bucket frozen by ABW-24; native Windows host
+- Exact write set: `packaging/applications.json`, `crates/acorn-web/src/skill.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-desktop/release/scoop/acorn-desktop.json` (new), `crates/acorn-desktop/acceptance/scoop.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: ACORN public Scoop bucket frozen by ABW-24
+- Primary integration lock: Scoop desktop package publication
+- Outcome: Publish an architecture-aware desktop manifest for the complete Windows archive, verified SHA-256 values, GUI shortcut, WebView2 prerequisite and pinned update metadata. Keep executable shims distinct from `acorn` and avoid scripts that edit user agent folders.
+- Focused validation: Manifest/schema validation and update detection; add the public bucket on a clean Windows account, install, launch, update and uninstall; check published hashes, app/skill version, offline operations, resource paths, shortcut cleanup and preservation of CLI/exported skills.
+- Install metadata: activate only this channel in the ABW-31 shared route after public lifecycle checks; verify its displayed version, architecture, URL and hash against the accepted bytes.
+- Handoff: Remove ABW-29 after public bucket installation and lifecycle evidence are recorded; document bucket add and exact package commands without claiming Scoop main/extras admission.
+
+# Final retirement after both tracks
+
+## ABW-78 — Retire the completed browser and desktop plan
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: ABW-09 and ABW-13/24/28/29/76/77 accepted; no other executable outcomes remain. Owner-deferred Windows work prevents retirement but does not block independent implementation or acceptance.
+- Exact write set: `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `.wiki/features/acorn-browser-workspace/` (delete after preserving durable requirements/evidence), `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
+- Primary integration lock: ABW evidence and plan retirement
+- Outcome: Verify that both platform tracks preserve their accepted commands, capability and accessibility evidence, publication metadata, skill lifecycle and compatibility requirements in durable product documentation; then delete the completed plan and its index/network/lane entries.
+- Focused validation: Audit remaining phases and dated evidence, documentation links and release-channel metadata; run planning-wiki validation and `git diff --check`. Deferred/unverified rows cannot be counted as accepted.
+- Handoff: Retire ABW only after all retained outcomes are accepted or the owner explicitly removes them from scope.

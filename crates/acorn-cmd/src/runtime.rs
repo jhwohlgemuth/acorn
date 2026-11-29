@@ -28,6 +28,7 @@ pub(crate) enum Severity {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CommandSpec {
     args: Vec<OsString>,
+    clear_env: bool,
     current_dir: Option<PathBuf>,
     envs: Vec<(OsString, OsString)>,
     program: OsString,
@@ -35,15 +36,6 @@ pub struct CommandSpec {
 #[cfg(feature = "shell-lint")]
 pub(crate) struct Linter;
 impl CommandSpec {
-    /// Create a command specification for `program`.
-    pub fn new(program: impl Into<OsString>) -> Self {
-        Self {
-            args: Vec::new(),
-            current_dir: None,
-            envs: Vec::new(),
-            program: program.into(),
-        }
-    }
     /// Append one command argument.
     pub fn arg(mut self, argument: impl Into<OsString>) -> Self {
         self.args.push(argument.into());
@@ -62,14 +54,6 @@ impl CommandSpec {
     pub fn available(&self) -> bool {
         find_executable(&self.program).is_some()
     }
-    /// Run the command and return an error for a non-success exit status.
-    pub fn checked_output(&self) -> io::Result<Output> {
-        checked(self.output())
-    }
-    /// Run the command within `timeout` and return an error for a non-success exit status.
-    pub fn checked_output_with_timeout(&self, timeout: Duration) -> io::Result<Output> {
-        checked(self.output_with_timeout(timeout))
-    }
     /// Run the command with managed process-group lifecycle and checked outcome semantics.
     pub fn checked_execute(&self, options: &ExecutionOptions) -> Result<ExecutionResult, CommandError> {
         self.execute(options).and_then(|result| match result.termination() {
@@ -79,6 +63,25 @@ impl CommandSpec {
             | ProcessTermination::Exited => Err(CommandError::NonZeroExit(Box::new(result))),
         })
     }
+    /// Run the command and return an error for a non-success exit status.
+    pub fn checked_output(&self) -> io::Result<Output> {
+        checked(self.output())
+    }
+    /// Run the command within `timeout` and return an error for a non-success exit status.
+    pub fn checked_output_with_timeout(&self, timeout: Duration) -> io::Result<Output> {
+        checked(self.output_with_timeout(timeout))
+    }
+    fn command(&self) -> Command {
+        let mut command = Command::new(&self.program);
+        if self.clear_env {
+            command.env_clear();
+        }
+        command.args(&self.args).envs(self.envs.iter().map(|(key, value)| (key, value)));
+        if let Some(path) = &self.current_dir {
+            command.current_dir(path);
+        }
+        command
+    }
     /// Set the child process working directory.
     pub fn current_dir(mut self, path: impl Into<PathBuf>) -> Self {
         self.current_dir = Some(path.into());
@@ -87,6 +90,11 @@ impl CommandSpec {
     /// Set one child environment override.
     pub fn env(mut self, key: impl Into<OsString>, value: impl Into<OsString>) -> Self {
         self.envs.push((key.into(), value.into()));
+        self
+    }
+    /// Remove inherited environment variables before applying explicit overrides.
+    pub fn env_clear(mut self) -> Self {
+        self.clear_env = true;
         self
     }
     /// Set child environment overrides in iterator order.
@@ -102,6 +110,16 @@ impl CommandSpec {
     /// Run the command with managed process-group lifecycle and structured output.
     pub fn execute(&self, options: &ExecutionOptions) -> Result<ExecutionResult, CommandError> {
         execution::execute(&mut self.command(), options)
+    }
+    /// Create a command specification for `program`.
+    pub fn new(program: impl Into<OsString>) -> Self {
+        Self {
+            args: Vec::new(),
+            clear_env: false,
+            current_dir: None,
+            envs: Vec::new(),
+            program: program.into(),
+        }
     }
     /// Run the command and capture standard output and error.
     pub fn output(&self) -> io::Result<Output> {
@@ -119,14 +137,6 @@ impl CommandSpec {
     /// The caller owns the returned direct child and every descendant lifecycle. Use [`Self::execute`] for supervised execution.
     pub fn spawn(&self) -> io::Result<Child> {
         self.command().spawn()
-    }
-    fn command(&self) -> Command {
-        let mut command = Command::new(&self.program);
-        command.args(&self.args).envs(self.envs.iter().map(|(key, value)| (key, value)));
-        if let Some(path) = &self.current_dir {
-            command.current_dir(path);
-        }
-        command
     }
 }
 #[cfg(feature = "shell-lint")]
@@ -202,18 +212,17 @@ impl From<LintSeverity> for Severity {
 }
 #[cfg(feature = "shell-lint")]
 impl Severity {
-    pub(crate) fn minimum() -> Self {
-        env::var(SHELL_LINT_MIN_SEVERITY)
-            .ok()
-            .map(|value| Self::from(value.as_str()))
-            .unwrap_or(Self::Hint)
-    }
-
     pub(crate) fn at_or_above(diagnostics: Vec<Diagnostic>, minimum_severity: Self) -> Vec<Diagnostic> {
         diagnostics
             .into_iter()
             .filter(|diagnostic| Self::from(diagnostic.severity) >= minimum_severity)
             .collect()
+    }
+    pub(crate) fn minimum() -> Self {
+        env::var(SHELL_LINT_MIN_SEVERITY)
+            .ok()
+            .map(|value| Self::from(value.as_str()))
+            .unwrap_or(Self::Hint)
     }
 }
 fn checked(result: io::Result<Output>) -> io::Result<Output> {

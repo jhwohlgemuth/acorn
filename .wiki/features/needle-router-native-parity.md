@@ -2,6 +2,8 @@
 type: Plan
 title: Needle routing and native capability parity
 description: Route acorn ask through one bounded native capability and measure parity with existing operations.
+created: "2026-10-18"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]

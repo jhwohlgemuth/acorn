@@ -182,6 +182,8 @@ pub(crate) enum CheckOutputFormat {
     Json,
     /// RFC 6902 preview envelope for proposed document changes.
     JsonPatch,
+    /// Machine-readable checks, fix proposals and versioned category execution states.
+    JsonReport,
 }
 /// Local daemon service and job operations.
 #[derive(Debug, Subcommand)]

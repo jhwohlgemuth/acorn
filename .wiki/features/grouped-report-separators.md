@@ -2,6 +2,8 @@
 type: Plan
 title: "Add full-page group separators to a combined activity report"
 description: "Generate one ordered, multi-project PDF with full-page group dividers while preserving individual project reports."
+created: "2026-10-19"
+updated: "2026-11-29"
 difficulty: medium
 impact: medium
 package: [acorn-lib, acorn-cli]

@@ -2,6 +2,8 @@
 type: Plan
 title: "Database-backed artifact generation"
 description: "Generate reproducible RAD, update, standards, document, and presentation artifacts from a selected canonical database snapshot."
+created: "2026-09-07"
+updated: "2026-11-29"
 difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]

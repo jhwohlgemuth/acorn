@@ -62,6 +62,8 @@ use std::{
 };
 use tracing::{debug, error, info};
 
+mod execution;
+
 trait InputSourceExt {
     fn resolve_standard(&self, selected: Option<Standard>) -> Result<Standard, Report>;
 }
@@ -82,6 +84,8 @@ enum Temporary {
 #[derive(Serialize)]
 struct CheckJsonOutput<'a> {
     checks: Vec<Record>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    execution: Option<execution::Report>,
     fixes: &'a FixReport,
 }
 #[derive(Clone, Copy)]
@@ -397,7 +401,8 @@ fn execute_oci(
                 }
                 handle(&issues, &[], &[], options, report.render_context(&options.report))
             }
-            | CheckOutputFormat::Json => handle_json(&issues, &FixReport::default(), options),
+            | CheckOutputFormat::Json => handle_json(&issues, &FixReport::default(), options, None),
+            | CheckOutputFormat::JsonReport => handle_json(&issues, &FixReport::default(), options, Some(&report)),
             | CheckOutputFormat::Diff | CheckOutputFormat::JsonPatch => Err(eyre!("OCI artifact checks do not support fix-preview output")),
         }
     })
@@ -447,8 +452,11 @@ async fn execute_paths(
                     report.render_context(&options.report),
                     DiffFormat::JsonPatch,
                 ),
-                | (CheckOutputFormat::Diff | CheckOutputFormat::Json | CheckOutputFormat::JsonPatch, Err(why)) => Err(why),
-                | (CheckOutputFormat::Json, Ok(fixes)) => handle_json(&issues, &fixes, options),
+                | (CheckOutputFormat::Diff | CheckOutputFormat::Json | CheckOutputFormat::JsonPatch | CheckOutputFormat::JsonReport, Err(why)) => {
+                    Err(why)
+                }
+                | (CheckOutputFormat::Json, Ok(fixes)) => handle_json(&issues, &fixes, options, None),
+                | (CheckOutputFormat::JsonReport, Ok(fixes)) => handle_json(&issues, &fixes, options, Some(&report)),
                 | (CheckOutputFormat::Human, Ok(fixes)) => {
                     let checked = handle(&issues, &fair_profiles, &paths, options, report.render_context(&options.report));
                     print!("{fixes}");
@@ -527,9 +535,10 @@ fn handle(
             .map_err(|count| eyre!("ACORN found {count} issue{}", suffix(count)))
     }
 }
-fn handle_json(issues: &CheckBatch, fixes: &FixReport, options: &AnalysisContext) -> Result<(), Report> {
+fn handle_json(issues: &CheckBatch, fixes: &FixReport, options: &AnalysisContext, report: Option<&AnalysisReport>) -> Result<(), Report> {
     serde_json::to_string_pretty(&CheckJsonOutput {
         checks: issues.iter().map(Record::from).collect(),
+        execution: report.map(execution::Report::from),
         fixes,
     })
     .map_err(Report::new)

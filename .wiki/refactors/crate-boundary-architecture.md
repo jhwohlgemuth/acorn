@@ -2,6 +2,8 @@
 type: Plan
 title: "Split ACORN along layered crate boundaries"
 description: "Coordinate the remaining package ownership boundaries, including the static browser and Tauri interface roots, and their prerequisite plans."
+created: "2026-08-07"
+updated: "2026-11-29"
 difficulty: high
 impact: critical
 package: [workspace, acorn-lib, acorn-core, acorn-schema, acorn-analysis, acorn-host, acorn-wasm, acorn-web, acorn-desktop, acorn-service, acorn-server, acorn-daemon, acorn-store, acorn-cmd]

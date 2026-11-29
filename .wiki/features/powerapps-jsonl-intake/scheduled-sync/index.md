@@ -2,6 +2,8 @@
 type: Plan
 title: "Scheduled GitLab and SharePoint sync release"
 description: "Bind and accept the hardened catalog and approved-snapshot flows in isolation, then activate an owned and monitored deployment."
+created: "2026-11-24"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [power-platform, sharepoint, gitlab]

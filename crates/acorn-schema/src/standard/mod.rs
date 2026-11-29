@@ -87,9 +87,11 @@ pub enum ContributionKind {
 pub enum Standard {
     /// Application Configuration for Research Enablement (ACRE).
     #[display("application-configuration-research-enablement")]
+    #[serde(alias = "acre")]
     ApplicationConfigurationResearchEnablement,
     /// Citation File Format (CFF).
     #[display("citation-file-format")]
+    #[serde(alias = "cff")]
     CitationFileFormat,
     /// Comprehensive Knowledge Archive Network (CKAN).
     #[display("ckan")]
@@ -108,6 +110,7 @@ pub enum Standard {
     Document,
     /// Dublin Core.
     #[display("dublin-core")]
+    #[serde(alias = "dcmi")]
     DublinCore,
     /// HuWise.
     #[display("huwise")]
@@ -120,6 +123,7 @@ pub enum Standard {
     Kitfile,
     /// Resolved KitOps ModelKit configuration.
     #[display("modelkit")]
+    #[serde(alias = "modelkit")]
     ModelKit,
     /// Open Container Initiative model artifact profile.
     #[display("oci")]
@@ -130,6 +134,7 @@ pub enum Standard {
     /// Research Activity Data (RAD).
     #[default]
     #[display("research-activity-data")]
+    #[serde(alias = "rads")]
     ResearchActivityData,
     /// Plain text.
     #[display("text")]
@@ -196,11 +201,6 @@ pub struct StandardsClaim {
     #[serde(default, deserialize_with = "option_string_trim")]
     pub evidence_uri: Option<String>,
 }
-impl<'de> Deserialize<'de> for ContributionKind {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer).map(Self::from)
-    }
-}
 impl From<String> for ContributionKind {
     fn from(value: String) -> Self {
         let value = value.trim().to_string();
@@ -217,11 +217,11 @@ impl From<String> for ContributionKind {
     }
 }
 impl JsonSchema for ContributionKind {
-    fn schema_name() -> alloc::borrow::Cow<'static, str> {
-        "ContributionKind".into()
-    }
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         String::json_schema(generator)
+    }
+    fn schema_name() -> alloc::borrow::Cow<'static, str> {
+        "ContributionKind".into()
     }
 }
 impl Serialize for ContributionKind {
@@ -246,20 +246,17 @@ impl Validate for ContributionKind {
         }
     }
 }
+impl<'de> Deserialize<'de> for ContributionKind {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer).map(Self::from)
+    }
+}
 impl From<&Map<String, Value>> for Standard {
     fn from(object: &Map<String, Value>) -> Self {
         Self::detect_object(object).unwrap_or(Self::Dcat)
     }
 }
 impl Standard {
-    /// Detect a supported metadata standard from a JSON value.
-    pub fn detect_value(value: &Value) -> Option<Self> {
-        match value {
-            | Value::Array(packets) if packets.first().is_some_and(is_czml_document) => Some(Self::Czml),
-            | Value::Object(object) => Self::detect_object(object),
-            | _ => None,
-        }
-    }
     /// Strictly detect a supported metadata standard from a JSON object.
     pub fn detect_object(object: &Map<String, Value>) -> Option<Self> {
         if object.contains_key("cff-version") {
@@ -306,6 +303,14 @@ impl Standard {
                 None
             }
         })
+    }
+    /// Detect a supported metadata standard from a JSON value.
+    pub fn detect_value(value: &Value) -> Option<Self> {
+        match value {
+            | Value::Array(packets) if packets.first().is_some_and(is_czml_document) => Some(Self::Czml),
+            | Value::Object(object) => Self::detect_object(object),
+            | _ => None,
+        }
     }
 }
 impl StandardsClaim {

@@ -3,6 +3,8 @@ okf_version: "0.1"
 type: Plan
 title: Model acquisition and metadata hardening
 description: Make Hugging Face and OCI model acquisition identity-safe, standards-aware, metadata-preserving, and independently verifiable.
+created: "2026-10-03"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli]
@@ -25,6 +27,9 @@ Provide one trustworthy model-acquisition boundary across Hugging Face and OCI:
 The workflow remains a GGUF consumer. Supporting ModelPack packaging does not imply inference support for every weight format.
 
 # Current evidence
+
+- November 28 independent work: MOD-01/02 accepted: additive `RepositoryIdentifier` and path/case/length tests pass with 26 library and 18 CLI/TUI focused tests; existing `Options` and callers remain unchanged. MOD-09 producer preparation is recorded in `tests/fixtures/model/modctl/README.md` and `manifest.json`; no artifact acceptance is claimed.
+- November 28 MOD-01 execution: caller inspection also found `crates/acorn-cli/src/commands/import/model.rs`, `crates/acorn-lib/src/io/model/metadata.rs`, and `crates/acorn-lib/src/io/mcp/tools/native/import.rs`, plus download/import fixture constructors. MOD-05 includes these consumers before removing `Options` or public file-set construction. ABW is concurrently changing workspace/build and desktop files; shared consumer ownership is awaiting coordination before the API break.
 
 - ModelPack config decoding, descriptor size and SHA-256 verification, the five-role/four-encoding media matrix, bounded TAR/Zstandard extraction, collision handling, and normalized reporting are implemented.
 - Native ModelKit handling uses the public `acorn-schema::modelkit` contract. Fake-registry tests cover ModelKit, raw and archived ModelPack, annotated OCI, index resolution, and corrupt config bytes.
@@ -103,33 +108,11 @@ Extend the existing bounded GGUF reader to capture `general.architecture` and `{
 
 # Execution phases
 
-## MOD-01 — Characterize the request API break
+## MOD-03 — Split operation-specific requests
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-lib/src/io/api/tests/huggingface.rs`, `.wiki/features/model-acquisition-hardening.md`
-- Primary integration lock: model acquisition API
-- Outcome: Freeze current callers, invalid states, URL identity, selection, and download behavior before replacement.
-- Focused validation: Run focused Hugging Face library, CLI, and TUI tests.
-- Handoff: Remove MOD-01 and publish the exact caller migration list.
-
-## MOD-02 — Add RepositoryIdentifier
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: MOD-01
-- Exact write set: `crates/acorn-lib/src/io/api/huggingface.rs`, `crates/acorn-lib/src/io/api/tests/mod.rs`
-- Primary integration lock: model acquisition API
-- Outcome: Enforce one owner/name separator, safe components, canonical display, and pre-network rejection.
-- Focused validation: Run valid/invalid/path/Unicode/URL construction tests.
-- Handoff: Remove MOD-02 and require the type in operation requests.
-
-## MOD-03 — Split operation-specific requests
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: MOD-02
+- Prerequisites: characterization and identifier accepted; confirm shared caller ownership with active ABW before the API migration
 - Exact write set: `crates/acorn-lib/src/io/api/huggingface.rs`, `crates/acorn-lib/src/io/api/tests/mod.rs`
 - Primary integration lock: model acquisition API
 - Outcome: Replace broad options with required `RepositoryRequest`, `SelectionContext`, and `DownloadOptions` values.
@@ -152,7 +135,7 @@ Extend the existing bounded GGUF reader to capture `general.architecture` and `{
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: MOD-04
-- Exact write set: `crates/acorn-cli/src/commands/download/model/mod.rs`, `crates/acorn-cli/src/commands/download/model/plan/mod.rs`, `crates/acorn-tui/src/screens/gguf_picker.rs`, `crates/acorn-cli/src/commands/download/model/plan/tests.rs`, `crates/acorn-tui/src/screens/gguf_picker/tests.rs`
+- Exact write set: `crates/acorn-cli/src/commands/download/model/mod.rs`, `crates/acorn-cli/src/commands/download/model/plan/mod.rs`, `crates/acorn-tui/src/screens/gguf_picker.rs`, `crates/acorn-cli/src/commands/download/model/plan/tests.rs`, `crates/acorn-tui/src/screens/gguf_picker/tests.rs`, `crates/acorn-cli/src/commands/import/model.rs`, `crates/acorn-cli/src/commands/import/tests/mod.rs`, `crates/acorn-cli/src/commands/download/tests/mod.rs`, `crates/acorn-lib/src/io/model/metadata.rs`, `crates/acorn-lib/src/io/mcp/tools/native/import.rs`
 - Primary integration lock: model acquisition integration
 - Outcome: Remove repeated identity inputs and compile every public caller against the new boundary.
 - Focused validation: Run library, CLI, TUI, offline, dry-run, and compatibility tests.

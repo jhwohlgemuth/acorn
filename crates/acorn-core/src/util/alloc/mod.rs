@@ -64,8 +64,13 @@ pub trait MarkdownLabel {
 }
 /// Write Markdown data, including YAML front matter and escaped text
 pub trait MarkdownSupport {
-    /// Convert `self` to Markdown format string
-    fn to_markdown(&self) -> String;
+    /// Decode an encoded Markdown scalar value.
+    fn decode_markdown_text(&self) -> String
+    where
+        Self: AsRef<str>,
+    {
+        self.as_ref().replace("&#13;", "\r").replace("&#10;", "\n").replace("&amp;", "&")
+    }
     /// Deserialize YAML front matter while preserving nested enum representations.
     fn from_front_matter(value: &str) -> Result<Self, String>
     where
@@ -74,29 +79,6 @@ pub trait MarkdownSupport {
         serde_norway::from_str::<Value>(value)
             .map_err(|why| why.to_string())
             .and_then(|value| serde_json::from_value(value).map_err(|why| why.to_string()))
-    }
-    /// Serialize YAML front matter while preserving nested enum representations.
-    fn to_front_matter(&self) -> Result<String, String>
-    where
-        Self: Serialize,
-    {
-        serde_json::to_value(self)
-            .map_err(|why| why.to_string())
-            .and_then(|value| serde_norway::to_string(&value).map_err(|why| why.to_string()))
-    }
-    /// Encode a scalar value so Markdown structure cannot reinterpret its contents.
-    fn to_markdown_text(&self) -> String
-    where
-        Self: AsRef<str>,
-    {
-        self.as_ref().replace('&', "&amp;").replace('\r', "&#13;").replace('\n', "&#10;")
-    }
-    /// Decode an encoded Markdown scalar value.
-    fn decode_markdown_text(&self) -> String
-    where
-        Self: AsRef<str>,
-    {
-        self.as_ref().replace("&#13;", "\r").replace("&#10;", "\n").replace("&amp;", "&")
     }
     /// Normalize a vocabulary value for fuzzy matching.
     fn normalize(&self) -> String
@@ -110,6 +92,24 @@ pub trait MarkdownSupport {
             .replace('&', "and")
             .trim()
             .to_string()
+    }
+    /// Serialize YAML front matter while preserving nested enum representations.
+    fn to_front_matter(&self) -> Result<String, String>
+    where
+        Self: Serialize,
+    {
+        serde_json::to_value(self)
+            .map_err(|why| why.to_string())
+            .and_then(|value| serde_norway::to_string(&value).map_err(|why| why.to_string()))
+    }
+    /// Convert `self` to Markdown format string
+    fn to_markdown(&self) -> String;
+    /// Encode a scalar value so Markdown structure cannot reinterpret its contents.
+    fn to_markdown_text(&self) -> String
+    where
+        Self: AsRef<str>,
+    {
+        self.as_ref().replace('&', "&amp;").replace('\r', "&#13;").replace('\n', "&#10;")
     }
 }
 /// Shared parsing policies for JSON-with-comments options.
@@ -141,19 +141,6 @@ pub trait StringConversion {
     fn file_name_with_parent(&self) -> String;
     /// Collapse whitespace and convert text to lowercase.
     fn normalized(&self) -> String;
-    /// Extract standalone lowercase words while excluding path and dotted tokens.
-    fn words(&self) -> Vec<String> {
-        let normalized = self.normalized();
-        normalized
-            .split_whitespace()
-            .filter(|word| !word.contains(['/', '\\']))
-            .map(|word| word.trim_matches(|character: char| !character.is_ascii_alphanumeric()))
-            .filter(|word| !word.contains('.'))
-            .flat_map(|word| word.split(|character: char| !character.is_ascii_alphanumeric()))
-            .filter(|word| !word.is_empty())
-            .map(str::to_string)
-            .collect()
-    }
     /// Percent-encode the string for use in a URL component.
     fn percent_encode(&self) -> String;
     /// Convert non-alphanumeric runs to hyphens and lowercase ASCII letters.
@@ -181,6 +168,19 @@ pub trait StringConversion {
     }
     /// Truncate text to a UTF-8 byte boundary no greater than `max_bytes`.
     fn truncate_utf8(&self, max_bytes: usize) -> String;
+    /// Extract standalone lowercase words while excluding path and dotted tokens.
+    fn words(&self) -> Vec<String> {
+        let normalized = self.normalized();
+        normalized
+            .split_whitespace()
+            .filter(|word| !word.contains(['/', '\\']))
+            .map(|word| word.trim_matches(|character: char| !character.is_ascii_alphanumeric()))
+            .filter(|word| !word.contains('.'))
+            .flat_map(|word| word.split(|character: char| !character.is_ascii_alphanumeric()))
+            .filter(|word| !word.is_empty())
+            .map(str::to_string)
+            .collect()
+    }
 }
 /// Add persistent-identifier utilities to string values.
 pub trait StringExt {
@@ -201,10 +201,10 @@ where
 {
     /// Replace placeholder instances with a given value (basic interpolation based on handlebars template syntax)
     fn replace_placeholder_with_string(&self, placeholder: &str, value: &str) -> String;
-    /// Prepend indentation of a given number of spaces to each line of a text
-    fn with_indent(&self, spaces: usize) -> String;
     /// Prepend indentation while preserving indentation already present on each line
     fn with_additional_indent(&self, spaces: usize) -> String;
+    /// Prepend indentation of a given number of spaces to each line of a text
+    fn with_indent(&self, spaces: usize) -> String;
 }
 /// Format data structures as prose suitable for static analysis
 pub trait ToProse {
@@ -388,6 +388,7 @@ pub enum MimeType {
     ///
     /// See <https://json-ld.org/>
     #[display("application/ld+json")]
+    #[serde(alias = "jsonld", alias = "json-ld")]
     LdJson,
     /// Joint Photographic Experts Group (JPEG)
     #[display("image/jpeg")]
@@ -406,9 +407,11 @@ pub enum MimeType {
     ///
     /// See <https://github.com/ndjson/ndjson-spec>
     #[display("application/x-ndjson")]
+    #[serde(alias = "jsonl")]
     JsonLines,
     /// Markdown
     #[display("text/markdown")]
+    #[serde(alias = "md")]
     Markdown,
     /// Model card
     #[display("application/vnd.ai.modelcard.v1+json")]
@@ -456,6 +459,7 @@ pub enum MimeType {
     ///
     /// See <https://en.wikipedia.org/wiki/Office_Open_XML>
     #[display("application/vnd.openxmlformats-officedocument.presentationml.presentation")]
+    #[serde(alias = "pptx")]
     Powerpoint,
     /// LLM Prompt template
     ///
@@ -464,6 +468,7 @@ pub enum MimeType {
     Prompt,
     /// Resource Description Framework XML syntax.
     #[display("application/rdf+xml")]
+    #[serde(alias = "rdf")]
     RdfXml,
     /// Rich Text Format.
     #[display("application/rtf")]
@@ -502,6 +507,7 @@ pub enum MimeType {
     ///
     /// Just plain old text
     #[display("text/plain")]
+    #[serde(alias = "txt")]
     Text,
     /// Tom's Obvious Minimal Language (TOML)
     ///
@@ -513,6 +519,7 @@ pub enum MimeType {
     Ttf,
     /// Resource Description Framework Turtle syntax.
     #[display("text/turtle")]
+    #[serde(alias = "ttl")]
     Turtle,
     /// WebP image.
     #[display("image/webp")]
@@ -521,12 +528,14 @@ pub enum MimeType {
     ///
     /// See <https://yaml.org/>
     #[display("application/yaml")]
+    #[serde(alias = "yml")]
     Yaml,
     /// Zero Overhead Notation (ZON)
     ///
     /// ZON encodes the JSON data model for compact LLM contexts.
     /// See [`PromptHydrator`](https://docs.rs/acorn-lib/latest/acorn/agent/struct.PromptHydrator.html) for its model-facing use.
     #[display("text/zonf")]
+    #[serde(alias = "zonf")]
     Zon,
     /// ZIP Archive
     ///
@@ -568,6 +577,65 @@ pub struct SemanticVersion {
     /// Version when you make backward compatible bug fixes.
     #[builder(default = 0)]
     pub patch: u32,
+}
+#[cfg(feature = "std")]
+impl StringConversion for &Path {
+    fn file_name_with_parent(&self) -> String {
+        <Path as StringConversion>::file_name_with_parent(self)
+    }
+    fn normalized(&self) -> String {
+        <Path as StringConversion>::normalized(self)
+    }
+    fn percent_encode(&self) -> String {
+        <Path as StringConversion>::percent_encode(self)
+    }
+    fn sluggify(&self) -> String {
+        <Path as StringConversion>::sluggify(self)
+    }
+    fn to_absolute_path(&self) -> String {
+        <Path as StringConversion>::to_absolute_path(self)
+    }
+    fn to_ascii_alphanumeric(&self) -> String {
+        <Path as StringConversion>::to_ascii_alphanumeric(self)
+    }
+    fn to_cross_platform_path(&self) -> String {
+        <Path as StringConversion>::to_cross_platform_path(self)
+    }
+    fn truncate_utf8(&self, max_bytes: usize) -> String {
+        <Path as StringConversion>::truncate_utf8(self, max_bytes)
+    }
+}
+impl StringConversion for &str {
+    #[cfg(feature = "std")]
+    fn file_name_with_parent(&self) -> String {
+        <str as StringConversion>::file_name_with_parent(self)
+    }
+    fn normalized(&self) -> String {
+        <str as StringConversion>::normalized(self)
+    }
+    fn percent_encode(&self) -> String {
+        <str as StringConversion>::percent_encode(self)
+    }
+    fn sluggify(&self) -> String {
+        <str as StringConversion>::sluggify(self)
+    }
+    #[cfg(feature = "std")]
+    fn to_absolute_path(&self) -> String {
+        <str as StringConversion>::to_absolute_path(self)
+    }
+    fn to_ascii_alphanumeric(&self) -> String {
+        <str as StringConversion>::to_ascii_alphanumeric(self)
+    }
+    fn to_complete_date(&self) -> Option<&str> {
+        <str as StringConversion>::to_complete_date(self)
+    }
+    #[cfg(feature = "std")]
+    fn to_cross_platform_path(&self) -> String {
+        <str as StringConversion>::to_cross_platform_path(self)
+    }
+    fn truncate_utf8(&self, max_bytes: usize) -> String {
+        <str as StringConversion>::truncate_utf8(self, max_bytes)
+    }
 }
 impl fmt::Display for Checksum {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -791,6 +859,26 @@ impl MimeType {
             | false => Err(AcornError::new(format!("{operation} does not support {}", self.file_type()))),
         }
     }
+    /// File extensions recognized for this type, with the canonical extension first.
+    pub fn file_extensions(&self) -> Vec<&str> {
+        match self {
+            | Self::Docx => vec!["docx", "docm"],
+            | Self::Excel => vec!["xlsx", "xls", "xlsb", "xlsm"],
+            | Self::Jpeg => vec!["jpeg", "jpg"],
+            | Self::JsonLines => vec!["jsonl", "ndjson"],
+            | Self::LdJson => vec!["jsonld", "json-ld"],
+            | Self::Markdown => vec!["md", "markdown"],
+            | Self::Powerpoint => vec!["pptx", "pptm", "ppsx", "ppsm"],
+            | Self::Ppt => vec!["ppt", "pps", "pot"],
+            | Self::Pytorch => vec!["pt", "pth"],
+            | Self::RdfXml => vec!["rdf", "rdfxml", "rdf-xml"],
+            | Self::Turtle => vec!["ttl", "turtle"],
+            | Self::Yaml => vec!["yaml", "yml"],
+            | Self::Zstd => vec![self.file_type_ref(), "zst", "tzst"],
+            | Self::OciLayer(_) | Self::Unknown(_) => Vec::new(),
+            | _ => vec![self.file_type_ref()],
+        }
+    }
     /// Returns the file type as a string
     /// ### Example
     /// ```rust
@@ -801,18 +889,6 @@ impl MimeType {
     /// ```
     pub fn file_type(&self) -> String {
         self.file_type_ref().to_string()
-    }
-    /// Return the short format key used by metadata operations.
-    pub fn metadata_format_key(&self) -> &str {
-        match self {
-            | Self::LdJson => "json-ld",
-            | Self::Markdown => "markdown",
-            | Self::RdfXml => "rdf-xml",
-            | Self::Text => "text",
-            | Self::Turtle => "turtle",
-            | Self::Zon => "zon",
-            | other => other.file_type_ref(),
-        }
     }
     pub(super) fn file_type_ref(&self) -> &str {
         match self {
@@ -951,6 +1027,19 @@ impl MimeType {
             || media_type.is_zon()
             || path.file_name().is_some_and(|name| name == "Kitfile")
     }
+    /// Return the short format key used by metadata operations.
+    pub fn metadata_format_key(&self) -> &str {
+        match self {
+            | Self::LdJson => "json-ld",
+            | Self::Markdown => "markdown",
+            | Self::Powerpoint => "powerpoint",
+            | Self::RdfXml => "rdf-xml",
+            | Self::Text => "text",
+            | Self::Turtle => "turtle",
+            | Self::Zon => "zon",
+            | other => other.file_type_ref(),
+        }
+    }
     /// Whether bytes begin with the expected signature for a supported raster image.
     pub fn signature(&self, bytes: &[u8]) -> bool {
         match self {
@@ -993,33 +1082,6 @@ impl ParseOptionsExt for ParseOptions {
             allow_hexadecimal_numbers: false,
             allow_unary_plus_numbers: false,
         }
-    }
-}
-#[cfg(feature = "std")]
-impl StringConversion for &Path {
-    fn file_name_with_parent(&self) -> String {
-        <Path as StringConversion>::file_name_with_parent(self)
-    }
-    fn normalized(&self) -> String {
-        <Path as StringConversion>::normalized(self)
-    }
-    fn percent_encode(&self) -> String {
-        <Path as StringConversion>::percent_encode(self)
-    }
-    fn sluggify(&self) -> String {
-        <Path as StringConversion>::sluggify(self)
-    }
-    fn to_absolute_path(&self) -> String {
-        <Path as StringConversion>::to_absolute_path(self)
-    }
-    fn to_ascii_alphanumeric(&self) -> String {
-        <Path as StringConversion>::to_ascii_alphanumeric(self)
-    }
-    fn to_cross_platform_path(&self) -> String {
-        <Path as StringConversion>::to_cross_platform_path(self)
-    }
-    fn truncate_utf8(&self, max_bytes: usize) -> String {
-        <Path as StringConversion>::truncate_utf8(self, max_bytes)
     }
 }
 #[cfg(feature = "std")]
@@ -1138,6 +1200,17 @@ impl SemanticVersion {
             .and_then(|line| line.trim().strip_prefix(prefix))
             .and_then(|version| Self::parse_exact(version).ok())
     }
+    /// Parse the numeric components of a semantic version string
+    pub fn from_string(value: impl AsRef<str>) -> Self {
+        Self::from(value.as_ref())
+    }
+    // TODO: Add support for resolve version globs (e.g., `1.2.*` or `1.*` or `*`)
+    /// Validate that this version satisfies a required minimum version.
+    pub fn is_supported(&self, minimum: Self) -> Result<(), ValidationError> {
+        (*self >= minimum)
+            .then_some(())
+            .ok_or_else(|| ValidationError::new("version").with_message(format!("found {self}; minimum supported version is {minimum}")))
+    }
     /// Parse a canonical numeric semantic version with one to three components.
     pub fn parse_exact(value: impl AsRef<str>) -> Result<Self, ValidationError> {
         let value = value.as_ref();
@@ -1163,53 +1236,10 @@ impl SemanticVersion {
             .map(|(major, minor, patch)| SemanticVersion::init().major(major).minor(minor).patch(patch).build())
             .ok_or_else(|| ValidationError::new("version").with_message("Provide valid semantic version"))
     }
-    /// Parse the numeric components of a semantic version string
-    pub fn from_string(value: impl AsRef<str>) -> Self {
-        Self::from(value.as_ref())
-    }
-    // TODO: Add support for resolve version globs (e.g., `1.2.*` or `1.*` or `*`)
-    /// Validate that this version satisfies a required minimum version.
-    pub fn is_supported(&self, minimum: Self) -> Result<(), ValidationError> {
-        (*self >= minimum)
-            .then_some(())
-            .ok_or_else(|| ValidationError::new("version").with_message(format!("found {self}; minimum supported version is {minimum}")))
-    }
 }
 impl MarkdownSupport for str {
     fn to_markdown(&self) -> String {
         self.to_string()
-    }
-}
-impl StringConversion for &str {
-    #[cfg(feature = "std")]
-    fn file_name_with_parent(&self) -> String {
-        <str as StringConversion>::file_name_with_parent(self)
-    }
-    fn normalized(&self) -> String {
-        <str as StringConversion>::normalized(self)
-    }
-    fn percent_encode(&self) -> String {
-        <str as StringConversion>::percent_encode(self)
-    }
-    fn sluggify(&self) -> String {
-        <str as StringConversion>::sluggify(self)
-    }
-    #[cfg(feature = "std")]
-    fn to_absolute_path(&self) -> String {
-        <str as StringConversion>::to_absolute_path(self)
-    }
-    fn to_ascii_alphanumeric(&self) -> String {
-        <str as StringConversion>::to_ascii_alphanumeric(self)
-    }
-    fn to_complete_date(&self) -> Option<&str> {
-        <str as StringConversion>::to_complete_date(self)
-    }
-    #[cfg(feature = "std")]
-    fn to_cross_platform_path(&self) -> String {
-        <str as StringConversion>::to_cross_platform_path(self)
-    }
-    fn truncate_utf8(&self, max_bytes: usize) -> String {
-        <str as StringConversion>::truncate_utf8(self, max_bytes)
     }
 }
 impl StringConversion for str {
@@ -1326,19 +1356,19 @@ where
             | Err(_) => self.to_string(),
         }
     }
-    fn with_indent(&self, spaces: usize) -> String {
-        let prefix = " ".repeat(spaces);
-        self.to_string()
-            .lines()
-            .map(|line| format!("{prefix}{}", line.trim_start()))
-            .collect::<Vec<_>>()
-            .join(LINE_SEPARATOR)
-    }
     fn with_additional_indent(&self, spaces: usize) -> String {
         let prefix = " ".repeat(spaces);
         self.to_string()
             .lines()
             .map(|line| format!("{prefix}{line}"))
+            .collect::<Vec<_>>()
+            .join(LINE_SEPARATOR)
+    }
+    fn with_indent(&self, spaces: usize) -> String {
+        let prefix = " ".repeat(spaces);
+        self.to_string()
+            .lines()
+            .map(|line| format!("{prefix}{}", line.trim_start()))
             .collect::<Vec<_>>()
             .join(LINE_SEPARATOR)
     }
@@ -1363,17 +1393,6 @@ impl StringExt for Vec<&str> {
         self.into_iter().map(str::trim).filter(|value| !value.is_empty()).collect()
     }
 }
-impl StringExt for Vec<String> {
-    fn is_numeric(&self) -> bool {
-        self.iter().any(|value| value.is_numeric())
-    }
-    fn trim_and_compact(self) -> Self {
-        self.into_iter()
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-            .collect()
-    }
-}
 impl<P: AsRef<str>> MarkdownSupport for Vec<P> {
     fn to_markdown(&self) -> String {
         if self.is_empty() {
@@ -1384,6 +1403,17 @@ impl<P: AsRef<str>> MarkdownSupport for Vec<P> {
                 .collect::<Vec<String>>()
                 .join("")
         }
+    }
+}
+impl StringExt for Vec<String> {
+    fn is_numeric(&self) -> bool {
+        self.iter().any(|value| value.is_numeric())
+    }
+    fn trim_and_compact(self) -> Self {
+        self.into_iter()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .collect()
     }
 }
 /// Decode a base32 Crockford string into a u128 value.

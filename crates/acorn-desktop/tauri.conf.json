@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ACORN",
+  "identifier": "gov.ornl.acorn.desktop",
+  "build": {
+    "beforeBuildCommand": {
+      "script": "make web-pages desktop-companion WEB_BASE_PATH=/",
+      "cwd": "../.."
+    },
+    "beforeDevCommand": {
+      "script": "make desktop-companion && make web-dev WEB_PORT=8080",
+      "cwd": "../..",
+      "wait": false
+    },
+    "devUrl": "http://127.0.0.1:8080",
+    "frontendDist": "../../target/dx/acorn-web/release/web/public"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "ACORN Research Intelligence",
+        "width": 1280,
+        "height": 900,
+        "minWidth": 360,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "capabilities": [
+        "main"
+      ],
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-src 'none'; form-action 'none'",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-eval' http://127.0.0.1:8083 http://localhost:8083 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:8080 ws://127.0.0.1:8080 http://127.0.0.1:8083 ws://127.0.0.1:8083 http://localhost:8083 ws://localhost:8083 ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-src 'none'; form-action 'none'",
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    },
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

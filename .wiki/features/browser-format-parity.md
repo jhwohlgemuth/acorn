@@ -2,6 +2,8 @@
 type: Plan
 title: Browser and WebMCP metadata formatting parity
 description: Ship in-memory Research Activity formatting quickly, then extend portable standards and reconcile the shared page with reviewed desktop format capabilities.
+created: "2026-11-24"
+updated: "2026-11-29"
 difficulty: high
 impact: high
 package: [acorn-wasm, acorn-web, acorn-schema, acorn-lib, acorn-desktop]
@@ -35,7 +37,7 @@ This is one format operation, not a second crosswalk or generic pretty printer. 
 - FMT-07D aligned browser workspace import and Rust restoration with Format's `.cff`, `.jsonld`, `.rdf`, and `.ttl` sources, selects CFF or Dublin Core alongside their unique syntaxes, and centralizes the Format Strict reset for code-link drafts, initial state, and Clear. Browser Rust tests, 49 JavaScript tests, strict browser Clippy, WASM target check, direct release build/package verification, and 58 Chromium parity checks passed on November 27. Chromium selected and formatted each of the four workspace file types and confirmed Clear restores Strict. The release package contained one 9,104,988-byte WASM payload and ten exports. `make web-build` remained blocked by two Stylelint errors in the unrelated untracked laboratory logo stylesheet.
 - `acorn_schema::codec::DocumentCodec` decodes and encodes supplied text without host I/O (`crates/acorn-schema/src/codec.rs`, lines 30–36). RAD supports JSON, JSONC, Markdown, YAML, and ZON (`codec.rs`, lines 120–180), and `ResearchActivity::format_with_vocabulary_report` provides portable vocabulary normalization (`research_activity/mod.rs`, lines 1032–1046).
 - The direct native format route currently supports ACRE, CFF, DataCite, Dublin Core, Invenio, and RAD (`crates/acorn-lib/src/io/mcp/tools/native/format.rs`, lines 55–69 and 340–363). Its `normalize_metadata_file` reads a path and calls the host `InputOutput` trait (`format.rs`, lines 681–700). Native RAD additionally scans neighboring image files (`crates/acorn-lib/src/io/adapter/mod.rs`, lines 581–600 and 809–846). CLI `format` defaults to strict vocabulary matching (`crates/acorn-cli/src/cli/arguments/mod.rs`, lines 254–264).
-- The [desktop workspace plan](acorn-browser-workspace/index.md#abw-50--review-local-creation-and-mutation-workflows) assigns host-only `format` preview, confirmation, freshness checks, and bounded writes to ABW-50 after the companion boundary in ABW-45. `crates/acorn-desktop/` is absent at this baseline. ABW-47 owns export formats; its CFF/JSON/YAML output list is not a promise that the new formatter supports those standards.
+- The [desktop workspace plan](acorn-browser-workspace/index.md#abw-50--review-local-creation-and-mutation-workflows) assigns host-only `format` preview, confirmation, freshness checks, and bounded writes to ABW-50 after the companion boundary in ABW-45. `crates/acorn-desktop/` now exists as a development shell with native package evidence, but ABW-50 local format preview/apply acceptance remains open. ABW-47 owns export formats; its CFF/JSON/YAML output list is not a promise that the new formatter supports those standards.
 
 These are inspected source and plan observations, not passing test results for the proposed format operation.
 

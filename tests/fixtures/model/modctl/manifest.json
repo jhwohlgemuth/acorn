@@ -1,0 +1,13 @@
+{
+  "status": "producer-preparation-only",
+  "producer": {
+    "name": "modctl",
+    "version": "v0.2.2",
+    "commit": "441e8482460ff53fa8ed4c00132211b7feb3a370",
+    "platform": "darwin-arm64",
+    "archive_url": "https://github.com/modelpack/modctl/releases/download/v0.2.2/modctl-0.2.2-darwin-arm64.tar.gz",
+    "archive_sha256": "d46ec74dca924004754677636d8cdbe57eab230c9b0d3100fac0f1b66ba3e798",
+    "wire_identifiers": "legacy vnd.cnai.* / org.cnai.*"
+  },
+  "artifacts": []
+}

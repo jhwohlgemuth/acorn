@@ -40,6 +40,7 @@ RUN case "${TARGETARCH}" in \
         git \
         gnupg \
         libssl-dev \
+        libwebkit2gtk-4.1-dev \
         make \
         mingw-w64 \
         musl-tools \

@@ -35,7 +35,7 @@ use alloc::{boxed::Box, collections::BTreeSet};
 use async_trait::async_trait;
 use bon::Builder;
 use color_eyre::eyre::{eyre, Report};
-use core::{cmp::Reverse, fmt, ops::Deref};
+use core::{cmp::Reverse, fmt, ops::Deref, str::FromStr};
 use futures::future::join_all;
 use owo_colors::OwoColorize;
 use secrecy::ExposeSecret;
@@ -84,10 +84,10 @@ pub trait HuggingFaceRepository {
 }
 /// Hugging Face source operations for schema-owned model weights.
 pub trait HuggingFaceWeightsExt: Sized {
-    /// Set the open-weight flag for the primary source.
-    fn open(self, is_open: Option<bool>) -> Self;
     /// Construct weights from a source location with explicit open-weight control.
     fn from_source(source: &Source, is_open: Option<bool>) -> Self;
+    /// Set the open-weight flag for the primary source.
+    fn open(self, is_open: Option<bool>) -> Self;
     /// Resolve the first non-empty model weight URL into a downloadable source.
     fn to_source(self, name: Option<String>) -> Option<Source>;
 }
@@ -101,8 +101,6 @@ pub trait ModelDetailsExt: Sized {
 pub trait ModelInfoExtension {
     /// Determine whether a Hugging Face model repository contains GGUF files
     fn has_gguf_files(&self) -> bool;
-    /// Determine whether a Hugging Face model is an eligible fallback for an identifier.
-    fn is_fallback_for(&self, identifier: &str) -> bool;
     /// Determine whether a Hugging Face model declares a given model as its exact base model.
     ///
     /// For example, a GGUF repository declaring `openai/gpt-oss-20b` is a derivative of
@@ -113,6 +111,8 @@ pub trait ModelInfoExtension {
     /// For example, a GGUF repository declaring `nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16`
     /// is a variant of `nvidia/nemotron-3-super-120b-a12b`.
     fn is_declared_variant_of(&self, identifier: &str) -> bool;
+    /// Determine whether a Hugging Face model is an eligible fallback for an identifier.
+    fn is_fallback_for(&self, identifier: &str) -> bool;
 }
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -302,6 +302,12 @@ pub struct Options {
     /// Output directory for downloaded files
     pub output: Option<String>,
 }
+/// Validated, case-preserving Hugging Face `owner/name` identity.
+///
+/// Components contain ASCII letters, digits, underscores, dots, or hyphens; dots and hyphens cannot delimit components.
+/// Repeated dots or hyphens and the `.git` suffix are rejected. Construction performs no I/O.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct RepositoryIdentifier(String);
 /// A repository-backed value together with its requested and resolved identifiers.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepositoryResolution<T> {
@@ -700,12 +706,11 @@ impl HuggingFaceRepository for HuggingFaceRepositoryFiles {
     }
 }
 impl HuggingFaceRepositoryFiles {
-    /// Create repository file metadata with its repository identity.
-    pub fn new(identifier: impl Into<String>, revision: impl Into<String>, files: Vec<HuggingFaceRepositoryFile>) -> Self {
-        Self {
-            files,
-            identifier: identifier.into(),
-            revision: revision.into(),
+    fn candidate_report(&self) -> String {
+        match self.len() {
+            | 0 => "no GGUF files".to_string(),
+            | 1 | 2 => self.iter().map(|file| file.path.as_str()).collect::<Vec<_>>().join(", "),
+            | count => format!("{count} GGUF files"),
         }
     }
     /// Returns a complete split GGUF shard set as one logical candidate.
@@ -728,6 +733,14 @@ impl HuggingFaceRepositoryFiles {
             }
         })
     }
+    /// Create repository file metadata with its repository identity.
+    pub fn new(identifier: impl Into<String>, revision: impl Into<String>, files: Vec<HuggingFaceRepositoryFile>) -> Self {
+        Self {
+            files,
+            identifier: identifier.into(),
+            revision: revision.into(),
+        }
+    }
     fn repository_model_files(&self) -> Self {
         let repository_name = self.identifier.rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
         let model_name = repository_name.strip_suffix("-gguf").unwrap_or(&repository_name);
@@ -743,13 +756,6 @@ impl HuggingFaceRepositoryFiles {
             .cloned()
             .collect();
         Self::new(&self.identifier, &self.revision, files)
-    }
-    fn candidate_report(&self) -> String {
-        match self.len() {
-            | 0 => "no GGUF files".to_string(),
-            | 1 | 2 => self.iter().map(|file| file.path.as_str()).collect::<Vec<_>>().join(", "),
-            | count => format!("{count} GGUF files"),
-        }
     }
     /// Resolve the configured repository or a selected GGUF fallback repository.
     pub async fn resolve(options: &Options) -> ApiResult<RepositoryResolution<Self>> {
@@ -806,8 +812,8 @@ impl HuggingFaceRepositoryFiles {
     }
 }
 impl IntoIterator for HuggingFaceRepositoryFiles {
-    type Item = HuggingFaceRepositoryFile;
     type IntoIter = alloc::vec::IntoIter<HuggingFaceRepositoryFile>;
+    type Item = HuggingFaceRepositoryFile;
     fn into_iter(self) -> Self::IntoIter {
         self.files.into_iter()
     }
@@ -890,9 +896,6 @@ impl ModelInfoExtension for ModelInfo {
             .as_ref()
             .is_some_and(|siblings| siblings.iter().any(|file| file.rfilename.to_ascii_lowercase().ends_with(".gguf")))
     }
-    fn is_fallback_for(&self, identifier: &str) -> bool {
-        self.id.eq_ignore_ascii_case(identifier) || self.is_declared_derivative_of(identifier) || self.is_declared_variant_of(identifier)
-    }
     fn is_declared_derivative_of(&self, identifier: &str) -> bool {
         let declares_base_model = self
             .base_models
@@ -941,8 +944,65 @@ impl ModelInfoExtension for ModelInfo {
         });
         declares_base_model || declares_card_base_model || has_quantized_base_model_tag
     }
+    fn is_fallback_for(&self, identifier: &str) -> bool {
+        self.id.eq_ignore_ascii_case(identifier) || self.is_declared_derivative_of(identifier) || self.is_declared_variant_of(identifier)
+    }
+}
+impl AsRef<str> for RepositoryIdentifier {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+impl core::fmt::Display for RepositoryIdentifier {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str(self.as_ref())
+    }
+}
+impl FromStr for RepositoryIdentifier {
+    type Err = color_eyre::Report;
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::new(value)
+    }
+}
+impl RepositoryIdentifier {
+    /// Validate an explicit owner and repository name before constructing an identity.
+    pub fn new(value: impl Into<String>) -> ApiResult<Self> {
+        let value = value.into();
+        let valid_component = |part: &str| {
+            !part.is_empty()
+                && part.len() <= 96
+                && part.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"_.-".contains(&byte))
+                && !part.starts_with(['.', '-'])
+                && !part.ends_with(['.', '-'])
+                && !part.contains("..")
+                && !part.contains("--")
+        };
+        match value.split_once('/') {
+            | Some((owner, name)) if valid_component(owner) && valid_component(name) && !name.ends_with(".git") => Ok(Self(value)),
+            | _ => Err(eyre!("Invalid Hugging Face repository identifier: expected a path-safe owner/name")),
+        }
+    }
 }
 impl<T> RepositoryResolution<T> {
+    /// Create a direct repository resolution from one identifier.
+    pub fn direct(identifier: impl Into<String>, value: T) -> Self {
+        let requested = identifier.into();
+        let resolved = requested.clone();
+        Self::new(requested, resolved, value)
+    }
+    /// Consume the resolution into its identifiers and value.
+    pub fn into_parts(self) -> (String, String, T) {
+        (self.requested, self.resolved, self.value)
+    }
+    /// Return whether fallback discovery selected a different repository.
+    pub fn is_fallback(&self) -> bool {
+        self.requested != self.resolved
+    }
+    /// Transform the resolved value while preserving repository identity.
+    pub fn map<U>(self, transform: impl FnOnce(T) -> U) -> RepositoryResolution<U> {
+        let (requested, resolved, value) = self.into_parts();
+        RepositoryResolution::new(requested, resolved, transform(value))
+    }
     /// Create a repository resolution from requested and resolved identifiers.
     pub fn new(requested: impl Into<String>, resolved: impl Into<String>, value: T) -> Self {
         Self {
@@ -950,16 +1010,6 @@ impl<T> RepositoryResolution<T> {
             resolved: resolved.into(),
             value,
         }
-    }
-    /// Create a direct repository resolution from one identifier.
-    pub fn direct(identifier: impl Into<String>, value: T) -> Self {
-        let requested = identifier.into();
-        let resolved = requested.clone();
-        Self::new(requested, resolved, value)
-    }
-    /// Return whether fallback discovery selected a different repository.
-    pub fn is_fallback(&self) -> bool {
-        self.requested != self.resolved
     }
     /// Return the originally requested repository identifier.
     pub fn requested(&self) -> &str {
@@ -969,23 +1019,14 @@ impl<T> RepositoryResolution<T> {
     pub fn resolved(&self) -> &str {
         &self.resolved
     }
-    /// Return the resolved value.
-    pub fn value(&self) -> &T {
-        &self.value
-    }
-    /// Transform the resolved value while preserving repository identity.
-    pub fn map<U>(self, transform: impl FnOnce(T) -> U) -> RepositoryResolution<U> {
-        let (requested, resolved, value) = self.into_parts();
-        RepositoryResolution::new(requested, resolved, transform(value))
-    }
     /// Try to transform the resolved value while preserving repository identity.
     pub fn try_map<U, E>(self, transform: impl FnOnce(T) -> Result<U, E>) -> Result<RepositoryResolution<U>, E> {
         let (requested, resolved, value) = self.into_parts();
         transform(value).map(|value| RepositoryResolution::new(requested, resolved, value))
     }
-    /// Consume the resolution into its identifiers and value.
-    pub fn into_parts(self) -> (String, String, T) {
-        (self.requested, self.resolved, self.value)
+    /// Return the resolved value.
+    pub fn value(&self) -> &T {
+        &self.value
     }
 }
 impl From<&Source> for Weights {
@@ -1032,12 +1073,6 @@ impl From<HuggingFaceRepositoryFiles> for Weights {
     }
 }
 impl HuggingFaceWeightsExt for Weights {
-    fn open(mut self, is_open: Option<bool>) -> Self {
-        if let Some(weight) = self.0.first_mut() {
-            weight.is_open = is_open;
-        }
-        self
-    }
     /// Construct weights from a source location with explicit open-weight control.
     ///
     /// For remote Hugging Face sources, `is_open` controls the open-weight flag.
@@ -1049,6 +1084,12 @@ impl HuggingFaceWeightsExt for Weights {
             | Source::Remote { .. } => weights.open(is_open),
             | _ => weights,
         }
+    }
+    fn open(mut self, is_open: Option<bool>) -> Self {
+        if let Some(weight) = self.0.first_mut() {
+            weight.is_open = is_open;
+        }
+        self
     }
     /// Resolve the first non-empty model weight URL into a downloadable source.
     fn to_source(self, name: Option<String>) -> Option<Source> {

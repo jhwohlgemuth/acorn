@@ -272,6 +272,8 @@ Perform static analysis on research activity data and apply standardized best pr
     Machine-readable checks and fix proposals
   - `json-patch`:
     RFC 6902 preview envelope for proposed document changes
+  - `json-report`:
+    Machine-readable checks, fix proposals and versioned category execution states
 
 * `--backend <BACKEND>` — Inference backend; CLI overrides `ACORN_INFERENCE_BACKEND`, then defaults to `acp`
 
