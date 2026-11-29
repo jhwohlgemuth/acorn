@@ -118,6 +118,41 @@ if (typeof MutationObserver === "function" && document.documentElement) {
     observer.observe(document.documentElement, { childList: true, subtree: true });
 }
 
+function createGridTitleGlitch(environment, schedule = setTimeout, cancel = clearTimeout, random = Math.random) {
+    let nextTimer;
+    let clearTimer;
+    let activeTitle;
+    const stop = () => {
+        if (nextTimer !== undefined) cancel(nextTimer);
+        if (clearTimer !== undefined) cancel(clearTimer);
+        activeTitle?.classList.remove("grid-title-glitch");
+        nextTimer = undefined;
+        clearTimer = undefined;
+        activeTitle = undefined;
+    };
+    const nextDelay = () => 7300 + Math.floor(random() * 9000);
+    const tick = () => {
+        nextTimer = undefined;
+        if (environment.enabled()) {
+            activeTitle = environment.find();
+            if (activeTitle) {
+                activeTitle.classList.add("grid-title-glitch");
+                clearTimer = schedule(() => {
+                    activeTitle?.classList.remove("grid-title-glitch");
+                    activeTitle = undefined;
+                    clearTimer = undefined;
+                }, 320);
+            }
+            nextTimer = schedule(tick, nextDelay());
+        }
+    };
+    const sync = () => {
+        if (environment.enabled()) {
+            if (nextTimer === undefined) nextTimer = schedule(tick, nextDelay());
+        } else stop();
+    };
+    return { stop, sync };
+}
 function createNotifier(show, schedule = setTimeout, cancel = clearTimeout) {
     const timers = new Map();
     let nextId = 0;
@@ -139,23 +174,41 @@ function createNotifier(show, schedule = setTimeout, cancel = clearTimeout) {
         },
     };
 }
-function createTheme(preference, apply, storage = () => window.localStorage, override = "") {
+function createTheme(preference, apply, storage = () => window.localStorage, override = "", notify = () => {}) {
     let systemDark = preference;
-    let mode = "system";
-    try {
-        const saved = storage().getItem("acorn.theme.v1");
-        if (["dark", "light", "system", "uswds"].includes(saved)) mode = saved;
-    } catch {}
-    let fromUrl = ["dark", "light", "uswds"].includes(override);
+    const accents = ["clu", "neon", "quorra", "rinzler", "tron"];
+    const modes = ["dark", "grid", "light", "system", "uswds"];
+    const syntaxChoices = ["acorn-light", "auto", "github", "gruvbox", "nord", "one-dark", "solarized", "uswds", "vscode"];
+    const readSaved = () => {
+        let mode = "system";
+        let accent = "tron";
+        let syntax = "auto";
+        try {
+            const saved = storage();
+            const savedMode = saved.getItem("acorn.theme.v1");
+            const savedAccent = saved.getItem("acorn.grid.accent.v1");
+            const savedSyntax = saved.getItem("acorn.syntax.theme.v1");
+            if (modes.includes(savedMode)) mode = savedMode;
+            if (accents.includes(savedAccent)) accent = savedAccent;
+            if (syntaxChoices.includes(savedSyntax)) syntax = savedSyntax;
+        } catch {}
+        return { mode, accent, syntax };
+    };
+    let { mode, accent, syntax } = readSaved();
+    let fromUrl = ["dark", "grid", "light", "uswds"].includes(override);
     if (fromUrl) mode = override;
     const rendered = () => mode === "system" ? systemDark ? "dark" : "light" : mode;
     const save = () => { try { storage().setItem("acorn.theme.v1", mode); } catch {} };
-    const sync = () => apply(rendered(), mode, fromUrl);
+    const sync = () => apply(rendered(), mode, fromUrl, accent, syntax);
+    const changed = (kind) => { sync(); notify(kind); };
     return {
-        choose(choice) { if (["dark", "light", "system", "uswds"].includes(choice)) { mode = choice; fromUrl = false; save(); sync(); } },
-        reset() { mode = "system"; fromUrl = false; try { storage().removeItem("acorn.theme.v1"); } catch {} sync(); },
+        choose(choice) { if (modes.includes(choice)) { mode = choice; fromUrl = false; save(); changed("theme"); } },
+        chooseAccent(choice) { if (accents.includes(choice)) { accent = choice; mode = "grid"; fromUrl = false; try { storage().setItem("acorn.grid.accent.v1", accent); } catch {} save(); changed("theme"); } },
+        chooseSyntax(choice) { if (syntaxChoices.includes(choice)) { syntax = choice; try { storage().setItem("acorn.syntax.theme.v1", syntax); } catch {} changed("syntax"); } },
+        refresh(followTheme = false) { const saved = readSaved(); if (!fromUrl || followTheme) { mode = saved.mode; fromUrl = false; } accent = saved.accent; syntax = saved.syntax; sync(); },
+        reset() { mode = "system"; accent = "tron"; syntax = "auto"; fromUrl = false; try { storage().removeItem("acorn.theme.v1"); storage().removeItem("acorn.grid.accent.v1"); storage().removeItem("acorn.syntax.theme.v1"); } catch {} changed("theme"); },
         sync,
-        toggle() { mode = rendered() === "dark" ? "light" : "dark"; fromUrl = false; save(); sync(); },
+        toggle() { mode = rendered() === "dark" ? "light" : "dark"; fromUrl = false; save(); changed("theme"); },
         update(dark) { systemDark = dark; sync(); },
     };
 }
@@ -197,7 +250,7 @@ function createTour(loadDriver, environment) {
                         ['#workspace-navigation a[aria-label="Content diff"]', "Compare and analyze", "Compare content changes, estimate algorithm complexity, or explore geospatial and research data tools."],
                         ['#workspace-navigation a[aria-label="Settings"]', "Manage your workspace", "Choose a theme, check saved workspace status, or clear data when you are finished."],
                     ]),
-                    ...(environment.theme() === "uswds" ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose USWDS in Settings."]]),
+                    ...(["grid", "uswds"].includes(environment.theme()) ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose other themes in Settings."]]),
                 ].filter(([element]) => environment.find(element)).map(([element, title, description]) => ({ element, popover: { title, description } }));
                 silent = false;
                 active = driver({
@@ -233,31 +286,106 @@ function createTour(loadDriver, environment) {
         },
     };
 }
+function installNavHighlight() {
+    if (typeof MutationObserver !== "function") return;
+    let nav;
+    let workspace;
+    let markers = [];
+    let previous;
+    const sync = (rebound = false) => {
+        if (!nav) return;
+        const active = nav.querySelector(".nav-item.active");
+        const children = Array.from(nav.children);
+        const activeIndex = children.indexOf(active);
+        const section = activeIndex < 0 ? -1 : children.slice(0, activeIndex).filter((child) => child.classList.contains("nav-heading")).length - 1;
+        markers.forEach((marker, index) => { if (index !== section) marker.classList.remove("is-active"); });
+        const marker = markers[section];
+        if (marker && active) {
+            marker.style.left = `${active.offsetLeft}px`;
+            marker.style.width = `${active.offsetWidth}px`;
+            marker.style.height = `${active.offsetHeight}px`;
+            if (rebound && previous?.section === section && previous.top !== active.offsetTop) {
+                marker.style.transform = `translateY(${previous.top}px)`;
+                marker.classList.add("is-active");
+                marker.getBoundingClientRect();
+            }
+            marker.style.transform = `translateY(${active.offsetTop}px)`;
+            marker.classList.add("is-active");
+            previous = { section, top: active.offsetTop };
+        }
+    };
+    const resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => sync()) : null;
+    const observer = new MutationObserver((records) => {
+        if (records.some((record) => record.target === workspace || record.target.classList?.contains("nav-item"))) sync();
+    });
+    const bind = () => {
+        const nextNav = document.querySelector("#workspace-navigation nav");
+        const nextWorkspace = document.querySelector(".workspace");
+        const nextMarkers = Array.from(nextNav?.querySelectorAll(".nav-slide-highlight") ?? []);
+        if (nextNav && nextWorkspace && nextMarkers.length === 3 && nextNav !== nav) {
+            observer.disconnect();
+            resizeObserver?.disconnect();
+            nav = nextNav;
+            workspace = nextWorkspace;
+            markers = nextMarkers;
+            sync(true);
+            nav.dataset.navHighlightReady = "true";
+            observer.observe(nav, { attributes: true, attributeFilter: ["class", "aria-current"], subtree: true });
+            observer.observe(workspace, { attributes: true, attributeFilter: ["class"] });
+            resizeObserver?.observe(nav);
+        }
+    };
+    bind();
+    const replacements = new MutationObserver(() => { if (!nav?.isConnected || !workspace?.isConnected) bind(); });
+    replacements.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("resize", () => sync());
+    window.addEventListener("pagehide", () => { observer.disconnect(); replacements.disconnect(); resizeObserver?.disconnect(); });
+}
 function installChrome() {
     const workspace = document.querySelector(".workspace");
     if (!workspace || !window.matchMedia) return;
     const preference = window.matchMedia("(prefers-color-scheme: dark)");
-    const theme = createTheme(preference.matches, (rendered, mode, fromUrl) => {
-        workspace.dataset.theme = rendered;
-        window.acornInitialTheme = workspace.dataset.theme;
-        document.documentElement.dataset.theme = workspace.dataset.theme;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const themeChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("acorn-theme") : null;
+    const titleGlitch = createGridTitleGlitch({
+        enabled: () => document.documentElement.dataset.theme === "grid" && !reducedMotion.matches,
+        find: () => document.querySelector(".workspace main h1.page-title, .workspace main h1.home-subtitle"),
+    });
+    const theme = createTheme(preference.matches, (rendered, mode, fromUrl, accent, syntax) => {
+        const currentWorkspace = document.querySelector(".workspace") || workspace;
+        currentWorkspace.dataset.theme = rendered;
+        currentWorkspace.dataset.gridAccent = accent;
+        currentWorkspace.dataset.syntaxTheme = syntax;
+        window.acornInitialTheme = rendered;
+        window.acornInitialGridAccent = accent;
+        window.acornInitialSyntaxTheme = syntax;
+        document.documentElement.dataset.theme = rendered;
+        document.documentElement.dataset.gridAccent = accent;
+        document.documentElement.dataset.syntaxTheme = syntax;
         const favicon = document.getElementById("app-favicon");
-        if (favicon) favicon.href = rendered === "dark" ? favicon.dataset.darkIcon : rendered === "uswds" ? favicon.dataset.uswdsIcon : favicon.dataset.lightIcon;
+        if (favicon) favicon.href = rendered === "grid" ? favicon.getAttribute(`data-grid-${accent}-icon`) : rendered === "dark" ? favicon.dataset.darkIcon : rendered === "uswds" ? favicon.dataset.uswdsIcon : favicon.dataset.lightIcon;
         const button = document.getElementById("theme-toggle");
-        button?.setAttribute("aria-label", `Switch to ${rendered === "dark" ? "light" : "dark"} theme (current: ${mode === "system" ? `System ${rendered}` : mode === "uswds" ? "USWDS" : rendered})`);
-        if (rendered === "uswds") button?.removeAttribute("aria-pressed");
+        button?.setAttribute("aria-label", `Switch to ${rendered === "dark" ? "light" : "dark"} theme (current: ${mode === "system" ? `System ${rendered}` : mode === "uswds" ? "USWDS" : mode === "grid" ? "Grid" : rendered})`);
+        if (["grid", "uswds"].includes(rendered)) button?.removeAttribute("aria-pressed");
         else button?.setAttribute("aria-pressed", String(rendered === "dark"));
         const label = document.getElementById("theme-label");
-        if (label) label.textContent = rendered === "uswds" ? "USWDS" : rendered === "dark" ? "Dark" : "Light";
-        for (const choice of ["dark", "light", "system", "uswds"]) {
+        if (label) label.textContent = rendered === "uswds" ? "USWDS" : rendered === "grid" ? "Grid" : rendered === "dark" ? "Dark" : "Light";
+        for (const choice of ["dark", "grid", "light", "system", "uswds"]) {
             document.querySelector(`[data-theme-choice="${choice}"]`)?.setAttribute("aria-pressed", String(choice === mode));
         }
+        const grid = document.querySelector(".theme-selector-grid-theme");
+        if (grid) grid.dataset.gridAccent = accent;
+        for (const choice of ["clu", "neon", "quorra", "rinzler", "tron"]) {
+            document.querySelectorAll(`[data-grid-accent-choice="${choice}"]`).forEach((button) => button.setAttribute("aria-pressed", String(choice === accent)));
+        }
+        document.querySelectorAll("[data-syntax-theme-choice]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.syntaxThemeChoice === syntax)));
         const modeLabel = document.getElementById("theme-mode");
         if (modeLabel) {
-            modeLabel.textContent = mode === "system" ? "Following your system preference." : mode === "uswds" ? "Using the USWDS appearance." : "Using your saved theme preference.";
+            modeLabel.textContent = mode === "system" ? "Following your system preference." : mode === "uswds" ? "Using the USWDS appearance." : mode === "grid" ? "Using the dark Grid appearance." : "Using your saved theme preference.";
             if (fromUrl) modeLabel.textContent = "Using the theme from this URL.";
         }
-    }, () => window.localStorage, window.acornThemeOverride);
+        titleGlitch.sync();
+    }, () => window.localStorage, window.acornThemeOverride, (kind) => themeChannel?.postMessage(kind));
     const notifications = createNotifier((message, kind, id) => {
         const stack = document.getElementById("notifications");
         const template = document.getElementById("notification-template");
@@ -288,13 +416,22 @@ function installChrome() {
         find: (selector) => document.querySelector(selector),
         mobile: () => window.getComputedStyle(document.getElementById("workspace-navigation")).display === "none",
         notify: notifications.notify,
-        reducedMotion: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        reducedMotion: () => reducedMotion.matches,
         reset: () => setTourCompleted(false),
-        theme: () => workspace.dataset.theme,
+        theme: () => document.querySelector(".workspace")?.dataset.theme ?? workspace.dataset.theme,
     });
     window.acornChrome = { notifications, theme, tour };
     theme.sync();
+    themeChannel?.addEventListener("message", (event) => theme.refresh(Boolean(window.acornInitialEditorId) && event.data === "theme"));
+    window.addEventListener("storage", (event) => {
+        if (event.key === null || ["acorn.grid.accent.v1", "acorn.syntax.theme.v1", "acorn.theme.v1"].includes(event.key)) {
+            theme.refresh(Boolean(window.acornInitialEditorId) && (event.key === null || event.key === "acorn.theme.v1"));
+        }
+    });
+    installNavHighlight();
     preference.addEventListener("change", (event) => theme.update(event.matches));
+    reducedMotion.addEventListener("change", () => titleGlitch.sync());
+    window.addEventListener("pageshow", () => titleGlitch.sync());
     window.addEventListener("resize", () => {
         const toggle = document.getElementById("nav-toggle");
         if (toggle?.getAttribute("aria-expanded") === "true" && window.getComputedStyle(toggle.parentElement).display === "none") {
@@ -302,7 +439,7 @@ function installChrome() {
             toggle.click();
         }
     });
-    window.addEventListener("pagehide", () => { tour.cancel(); notifications.dismiss(); });
+    window.addEventListener("pagehide", (event) => { titleGlitch.stop(); tour.cancel(); notifications.dismiss(); if (!event.persisted) themeChannel?.close(); });
 }
 if (document.querySelector(".workspace")) installChrome();
 else if (typeof MutationObserver === "function" && document.documentElement) {

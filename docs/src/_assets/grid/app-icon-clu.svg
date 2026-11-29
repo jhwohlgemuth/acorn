@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ACORN Grid app icon">
+  <title>ACORN Grid app icon</title>
+  <rect x="4" y="4" width="504" height="504" rx="108" fill="#080d16" stroke="#ffb454" stroke-width="8"/>
+  <g fill="none" stroke="#ffb454" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M244 114c0-28 7-42 23-50" stroke-width="24"/>
+    <path d="M118 221c-25-49 38-110 131-110s150 57 136 105c-5 20-51 23-132 23s-128-3-135-18Z" stroke-width="12"/>
+    <path d="m171 190 52-45m-7 56c25-19 39-34 55-56m-1 56c17-17 29-32 40-49m14 47 17-25" stroke-width="18"/>
+    <path d="M131 258c-9 104 40 145 123 184 20-24 57-40 83-72 27-34 38-69 33-112-70 12-165 12-239 0Z" stroke-width="12"/>
+    <path d="M337 270c-1 41-16 77-43 107" stroke-width="18"/>
+  </g>
+</svg>

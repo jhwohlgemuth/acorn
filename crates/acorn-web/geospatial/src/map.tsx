@@ -2,6 +2,8 @@ import { Cartesian3, Color, createOsmBuildingsAsync, EllipsoidTerrainProvider, G
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import { type CesiumComponentRef, Entity, Scene, Viewer } from "resium";
 import type { State } from "./bridge";
+import { Checkbox } from "./components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
 import { configureHome, focusLocation } from "./home";
 
 const layers = [
@@ -95,18 +97,23 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         <summary title={`Map layers: ${selectedLayer.label}`} aria-label={`Map layers: ${selectedLayer.label}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></summary>
         <div className="map-layer-panel">
             <strong>{selectedLayer.label}</strong>
-            <fieldset className="map-basemap"><legend>Basemap</legend>
+            <fieldset className="map-basemap"><legend>Basemap</legend><RadioGroup value={layerId} onValueChange={(id) => { const chosen = layers.find((layer) => layer.id === id); if (chosen) setLayerId(chosen.id); }}
+                onKeyDown={(event) => {
+                    const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+                    const index = layers.findIndex((layer) => layer.id === (event.target as HTMLElement).dataset.layerId);
+                    if (step && index >= 0) setLayerId(layers[(index + step + layers.length) % layers.length].id);
+                }} aria-label="Basemap layers">
                 {layers.map((layer) => <label className={layer.id === layerId ? "map-basemap-option selected" : "map-basemap-option"} key={layer.id}>
-                    <input type="radio" name="basemap" value={layer.id} checked={layer.id === layerId} onChange={() => setLayerId(layer.id)} />
+                    <RadioGroupItem value={layer.id} data-layer-id={layer.id} aria-label={layer.label} />
                     <span><strong>{layer.label}</strong><small>{layer.detail}</small></span>
                 </label>)}
-            </fieldset>
+            </RadioGroup></fieldset>
             <details className="map-ion-options">
                 <summary>3D layers <span>Cesium ion</span></summary>
                 <div>
                     <label className="map-token"><span>Token</span><input type="password" value={ionToken} autoComplete="off" onChange={(event) => { setIonToken(event.target.value); setIonEnabled(false); setBuildingsEnabled(false); }} placeholder="This tab only" /></label>
-                    <label><input type="checkbox" checked={ionEnabled} disabled={!ionToken.trim()} onChange={(event) => setIonEnabled(event.target.checked)} /><span>World Terrain</span></label>
-                    <label><input type="checkbox" checked={buildingsEnabled} disabled={!ionToken.trim()} onChange={(event) => setBuildingsEnabled(event.target.checked)} /><span>OSM Buildings</span></label>
+                    <label><Checkbox checked={ionEnabled} disabled={!ionToken.trim()} onCheckedChange={(checked) => setIonEnabled(checked === true)} /><span>World Terrain</span></label>
+                    <label><Checkbox checked={buildingsEnabled} disabled={!ionToken.trim()} onCheckedChange={(checked) => setBuildingsEnabled(checked === true)} /><span>OSM Buildings</span></label>
                     <small>Online · Cesium ion plan applies</small>
                 </div>
             </details>

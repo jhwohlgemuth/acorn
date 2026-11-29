@@ -34,6 +34,8 @@
   .ok-wig{animation:ok-wig 2s infinite}
   .ok-wink{animation:ok-wink 1.6s infinite}
   .ok-caret{opacity:0;animation:ok-caret 1.6s infinite}
+  .ok-wink-tilt{animation:ok-wink-tilt 1.6s infinite ease-in-out}
+  @keyframes ok-wink-tilt{0%,20%,75%,100%{transform:rotate(0)}30%,60%{transform:rotate(4deg)}}
   @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh,.ok-sleep{opacity:1}}
   </style>
   <defs>
@@ -44,7 +46,7 @@
       <rect class="" x="23.2" y="40" width="4.6" height="8" rx="2.3" fill="#000"/><rect class="ok-wink" x="36.2" y="40" width="4.6" height="8" rx="2.3" fill="#000"/><path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
     </mask>
   </defs>
-  <g class="ok-body ">
+  <g class="ok-body ok-wink-tilt">
     <g mask="url(#oakley-wink-mask)" fill="currentColor"><path d="M12 33 C12 50 22 58.5 32 60 C42 58.5 52 50 52 33 Z"/><path d="M8 32 C8 19.5 19 13 32 13 C45 13 56 19.5 56 32 C56 34.6 54.2 36 51.5 36 L12.5 36 C9.8 36 8 34.6 8 32 Z"/></g>
     <path d="M32 13.5 C32 10 31 8 28.5 6.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
     <circle class="ok-led " cx="27.2" cy="6.2" r="3"/>

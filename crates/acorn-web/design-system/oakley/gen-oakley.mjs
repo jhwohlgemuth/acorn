@@ -68,6 +68,10 @@ const ACTION_CSS = (count) => `
   .ok-wink{animation:ok-wink 1.6s ${count}}
   .ok-caret{opacity:0;animation:ok-caret 1.6s ${count}}`;
 
+const WINK_TILT_CSS = (count) => `
+  .ok-wink-tilt{animation:ok-wink-tilt 1.6s ${count} ease-in-out}
+  @keyframes ok-wink-tilt{0%,20%,75%,100%{transform:rotate(0)}30%,60%{transform:rotate(4deg)}}`;
+
 const REDUCED = `
   @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-huh,.ok-sleep{opacity:1}}`;
 
@@ -85,7 +89,7 @@ const POSES = {
   hop: { features: () => pills(), body: 'ok-hop' },
   huh: { features: () => '<rect x="23.2" y="41" width="4.6" height="5" rx="2.3" fill="#000"/>' + pill(36.2), overlay: () => '<g class="ok-huh" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M55 41.5 C55 39.5 60 39.5 60 42 C60 43.4 57.6 44 57.6 45.5"/><circle cx="57.6" cy="48.3" r="1.4" fill="currentColor" stroke="none"/></g>' },
   wiggle: { features: () => happy(), body: 'ok-wig' },
-  wink: { features: () => pills('', 'ok-wink') + '<path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' },
+  wink: { features: () => pills('', 'ok-wink') + '<path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', body: 'ok-wink-tilt' },
   bored: { features: () => '<rect x="22.5" y="42" width="7" height="3" rx="1.5" fill="#000"/><rect x="35.5" y="42" width="7" height="3" rx="1.5" fill="#000"/>', overlay: () => '<g class="ok-bored-dots" fill="currentColor"><circle cx="51" cy="53" r="1.5"/><circle cx="56" cy="53" r="1.5"/><circle cx="61" cy="53" r="1.5"/></g>', body: 'ok-bored' },
   sleeping: { features: () => `<path d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>`, overlay: () => '<g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M36 2 H45 L36 10 H45" stroke-width="2.2"/><path d="M48 3 H54 L48 8 H54" stroke-width="1.8"/><path d="M57 4 H61 L57 7 H61" stroke-width="1.4"/></g>' },
 };
@@ -95,7 +99,7 @@ const svg = (name, pose) => {
   const count = pose.count ?? 'infinite';
   return `<svg xmlns="http://www.w3.org/2000/svg" class="oakley" width="64" height="64" viewBox="0 0 64 64" overflow="visible" role="img" aria-label="Oakley">
   <title>Oakley</title>
-  <style>${KEYFRAMES}${ACTION_CSS(count)}${REDUCED}
+  <style>${KEYFRAMES}${ACTION_CSS(count)}${name === 'wink' ? WINK_TILT_CSS(count) : ''}${REDUCED}
   </style>
   <defs>
     <mask id="${mask}">
@@ -130,6 +134,6 @@ writeFileSync(join(out, 'oakley-favicon.svg'), favicon);
 // Pixel variant: standalone previews loop their actions; "news" still settles after two passes.
 await import('./pixel.js');
 const pixelOut = join(out, 'pixel');
-const pixelCss = `.oakley{color:var(--oakley-ink,#98c379);--okp-n:infinite}.ok-led{fill:var(--oakley-led,currentColor)}\n${globalThis.OakleyPixel.CSS}`;
+const pixelCss = (name) => `.oakley{color:var(--oakley-ink,#98c379);--okp-n:infinite}.ok-led{fill:var(--oakley-led,currentColor)}\n${globalThis.OakleyPixel.CSS}${name === 'wink' ? globalThis.OakleyPixel.WINK_CSS : ''}`;
 mkdirSync(pixelOut, { recursive: true });
-globalThis.OakleyPixel.POSES.forEach((name) => writeFileSync(join(pixelOut, `oakley-pixel-${name}.svg`), globalThis.OakleyPixel.svg(name, { extra: ' xmlns="http://www.w3.org/2000/svg"' }).replace('<defs>', `<title>Oakley</title><style>${pixelCss}</style><defs>`) + '\n'));
+globalThis.OakleyPixel.POSES.forEach((name) => writeFileSync(join(pixelOut, `oakley-pixel-${name}.svg`), globalThis.OakleyPixel.svg(name, { extra: ' xmlns="http://www.w3.org/2000/svg"' }).replace('<defs>', `<title>Oakley</title><style>${pixelCss(name)}</style><defs>`) + '\n'));

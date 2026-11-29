@@ -48,6 +48,15 @@ try {
     await page.locator("#content-editor").press("ControlOrMeta+End");
     await page.keyboard.insertText("\n# local draft");
     await page.locator(".editor-draft").waitFor();
+    const bannerLines = page.locator(".editor-draft-message p");
+    assert.equal(await bannerLines.count(), 2, "save/discard banner keeps its two sentences separate");
+    assert.match(await bannerLines.nth(0).innerText(), /^Edited copy of .+\.$/);
+    assert.equal(await bannerLines.nth(1).innerText(), "Changes are kept here until you save or discard them.");
+    for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.ok(await bannerLines.evaluateAll(([first, second]) => first.getBoundingClientRect().bottom <= second.getBoundingClientRect().top), `save/discard sentences stay on separate lines at ${width}px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
     await selectFile("bamboo-shoots-after-rain", "index.md");
     const otherOriginal = await page.locator("#content").inputValue();
     await selectFile("kitsune-lantern-atlas", "index.yaml");
@@ -242,6 +251,8 @@ try {
     await mobileContext.close();
     await page.goto(`http://127.0.0.1:${server.address().port}${prefix}/settings`);
     const storage = page.locator("#browser-storage");
+    await page.locator("#app-data > summary").click();
+    await storage.locator("summary").click();
     await storage.getByRole("heading", { name: "Browser storage" }).waitFor();
     assert.match(await storage.innerText(), /Site usage.*ACORN saved workspace/s);
     assert.ok(await storage.locator("progress").count(), "browser quota has a usage meter");
@@ -266,6 +277,7 @@ try {
     stalled.on("pageerror", error => errors.push(error.message));
     await stalled.goto(`http://127.0.0.1:${server.address().port}${prefix}/settings`);
     await stalled.locator("#browser-storage").waitFor({ timeout: 15000 });
+    await stalled.locator("#browser-storage > summary").click();
     await stalled.getByRole("alert").getByText("The saved workspace database is not responding", { exact: false }).waitFor();
     assert.equal(await stalled.locator(".startup-recovery-warning").isVisible(), false, "Settings shows one recovery explanation");
     assert.equal(await stalled.getByRole("button", { name: "Delete all data" }).isDisabled(), true);

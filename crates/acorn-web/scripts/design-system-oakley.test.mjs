@@ -24,6 +24,21 @@ async function assertCenteredBlink(page, selector, closedTime) {
     assert.ok(blink.closed.height < blink.open.height / 2, `${selector} closes: ${JSON.stringify(blink)}`);
 }
 
+async function assertWinkTiltsRight(page, selector) {
+    const tilt = await page.locator(selector).evaluate((body) => {
+        const animation = body.getAnimations()[0];
+        animation.pause();
+        animation.currentTime = 800;
+        const wink = new DOMMatrix(getComputedStyle(body).transform).b;
+        animation.currentTime = 1500;
+        const settled = new DOMMatrix(getComputedStyle(body).transform).b;
+        animation.cancel();
+        return { wink, settled };
+    });
+    assert.ok(tilt.wink > 0.05, `${selector} tilts clockwise toward the right eye: ${JSON.stringify(tilt)}`);
+    assert.ok(Math.abs(tilt.settled) < 0.001, `${selector} returns upright: ${JSON.stringify(tilt)}`);
+}
+
 test("catalog links its Oakley specimen to the preview", () => {
     assert.match(catalog, /<section class="specimen" id="agent-avatar">/);
     assert.match(catalog, /href="oakley\/index\.html"/);
@@ -56,6 +71,7 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         await page.locator("#actionBtns").getByRole("button", { name: "Wink", exact: true }).click();
         assert.equal(await page.locator("#roAction").textContent(), "wink");
         assert.equal(await page.locator("#heroAv .ok-caret").count(), 1);
+        await assertWinkTiltsRight(page, "#heroAv .ok-wink-tilt");
         await page.locator("#actionBtns").getByRole("button", { name: "Huh?", exact: true }).click();
         assert.equal(await page.locator("#roAction").textContent(), "huh?");
         assert.equal(await page.locator("#heroAv .ok-huh").count(), 1);
@@ -89,6 +105,17 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "uswds", "Theme choice survives reload");
         await page.locator("#themeBtns").getByRole("button", { name: "System", exact: true }).click();
         assert.equal(await page.evaluate(() => document.documentElement.hasAttribute("data-theme")), false);
+        await page.locator("#themeBtns").getByRole("button", { name: "Grid", exact: true }).click();
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "grid");
+        assert.equal(await page.locator("#heroAv svg.oakley-pixel").count(), 1, "Grid selects Pixel Oakley");
+        assert.equal(await page.locator("#heroAv svg").evaluate((svg) => getComputedStyle(svg).color), "rgb(100, 219, 234)");
+        assert.equal(await page.locator(".stage").evaluate((stage) => getComputedStyle(stage).backgroundColor), "rgb(17, 29, 43)");
+        assert.equal(await page.locator(".stage").evaluate((stage) => getComputedStyle(stage).backgroundImage), "none");
+        assert.equal(await page.locator("#themeBtns button[aria-pressed='true']").evaluate((button) => getComputedStyle(button).borderRadius), "3px");
+        assert.equal(await page.locator("#sizesGrid figure").count(), 6);
+        await page.reload();
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "grid", "Grid theme survives reload");
+        await page.locator("#themeBtns").getByRole("button", { name: "System", exact: true }).click();
         await page.locator("#styleBtns").getByRole("button", { name: "Pixel", exact: true }).click();
         await assertCenteredBlink(page, "#states [data-st='idle'] .okp-blink", 4800);
         await page.locator("#actions [data-play='double-blink']").click();
@@ -96,6 +123,8 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         assert.equal(await page.locator("#heroAv svg.oakley-pixel").getAttribute("shape-rendering"), "crispEdges");
         await page.locator("#actionBtns").getByRole("button", { name: "Huh?", exact: true }).click();
         assert.equal(await page.locator("#heroAv .okp-huh").count(), 1);
+        await page.locator("#actionBtns").getByRole("button", { name: "Wink", exact: true }).click();
+        await assertWinkTiltsRight(page, "#heroAv .okp-wink-tilt");
         for (const [label, marker] of [["Bored", "okp-bored"], ["Sleeping", "okp-sleep"]]) {
             await page.locator("#actionBtns").getByRole("button", { name: label, exact: true }).click();
             assert.equal(await page.locator("#roAction").textContent(), label.toLowerCase());

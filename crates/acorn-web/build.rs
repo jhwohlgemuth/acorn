@@ -28,6 +28,25 @@ fn main() -> io::Result<()> {
         ("../../docs/src/_assets/dark/app-icon.png", "assets/generated/dark/app-icon.png"),
         ("../../docs/src/_assets/dark/app-icon.svg", "assets/generated/dark/app-icon.svg"),
         ("../../docs/src/_assets/dark/banner.png", "assets/generated/dark/banner.png"),
+        (
+            "../../docs/src/_assets/grid/app-icon-clu-v2.svg",
+            "assets/generated/grid/app-icon-clu.svg",
+        ),
+        (
+            "../../docs/src/_assets/grid/app-icon-neon-v2.svg",
+            "assets/generated/grid/app-icon-neon.svg",
+        ),
+        (
+            "../../docs/src/_assets/grid/app-icon-quorra-v2.svg",
+            "assets/generated/grid/app-icon-quorra.svg",
+        ),
+        (
+            "../../docs/src/_assets/grid/app-icon-rinzler-v2.svg",
+            "assets/generated/grid/app-icon-rinzler.svg",
+        ),
+        ("../../docs/src/_assets/grid/app-icon-v2.png", "assets/generated/grid/app-icon.png"),
+        ("../../docs/src/_assets/grid/app-icon-v2.svg", "assets/generated/grid/app-icon.svg"),
+        ("../../docs/src/_assets/grid/banner-v13.png", "assets/generated/grid/banner.png"),
         ("../../docs/src/_assets/light/app-icon.png", "assets/generated/light/app-icon.png"),
         ("../../docs/src/_assets/light/app-icon.svg", "assets/generated/light/app-icon.svg"),
         ("../../docs/src/_assets/light/banner.png", "assets/generated/light/banner.png"),
@@ -41,6 +60,7 @@ fn main() -> io::Result<()> {
     fs::create_dir_all("assets/generated/dark")
         .and_then(|()| fs::create_dir_all("assets/generated/editor"))
         .and_then(|()| fs::create_dir_all("assets/generated/geospatial"))
+        .and_then(|()| fs::create_dir_all("assets/generated/grid"))
         .and_then(|()| fs::create_dir_all("assets/generated/light"))
         .and_then(|()| fs::create_dir_all("assets/generated/skill"))
         .and_then(|()| fs::create_dir_all("assets/generated/uswds"))

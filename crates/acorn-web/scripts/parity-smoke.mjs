@@ -267,6 +267,82 @@ try {
         await page.locator("#theme-toggle").click();
         await shot("home-light");
         checks.push("Component baseline covers loaded Portfolio, drawer, mobile and both ACORN color modes");
+        const pages = ["Home", "Portfolio", "Research Activity", "Metadata standard", "FAIR assessment", "Readability", "Format metadata", "Convert", "Content diff", "Big-O comparison", "Discover identifiers", "Inspect identifier", "Geospatial", "Graph", "Settings", "Install", "ACORN Skill", "About"];
+        const gridTheme = await page.locator('[data-theme-choice="gridcn"]').count() ? "gridcn" : "grid";
+        for (const theme of ["dark", "light", "uswds", gridTheme]) {
+            await page.evaluate((choice) => window.acornChrome.theme.choose(choice), theme);
+            await page.locator(`.workspace[data-theme="${theme}"]`).waitFor();
+            for (const name of pages) {
+                await nav(name);
+                await page.evaluate(() => document.fonts.ready);
+                await shot(`matrix-${theme === gridTheme ? "gridcn" : theme}-${name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`);
+            }
+        }
+        checks.push("All browser page and review surfaces captured in Dark, Light, USWDS, and Grid");
+        const motionPage = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "no-preference" });
+        try {
+            for (const theme of ["dark", "light", "uswds", "grid"]) {
+                await motionPage.goto(`${origin}${prefix}/?theme=${theme}`);
+                const motionNav = motionPage.locator("#workspace-navigation nav");
+                await motionNav.locator('[data-nav-section="0"].is-active').waitFor();
+                const slide = motionPage.evaluate(() => new Promise((done) => {
+                    const marker = document.querySelector('[data-nav-section="0"]');
+                    marker.addEventListener("transitionrun", (event) => { if (event.propertyName === "transform") done(true); }, { once: true });
+                    setTimeout(() => done(false), 600);
+                }));
+                await motionNav.getByRole("link", { name: "Portfolio" }).click();
+                assert.equal(await slide, true, `${theme} nav highlight slides within Workspace`);
+                await motionNav.getByRole("link", { name: "Geospatial" }).click();
+                await motionNav.locator('[data-nav-section="1"].is-active').waitFor();
+                assert.equal(await motionNav.locator(".nav-slide-highlight.is-active").count(), 1, `${theme} nav highlight jumps between sections`);
+                assert.equal(await motionNav.locator('[data-nav-section="1"]').evaluate((node) => node.getAnimations().some((animation) => animation.playState === "running")), false);
+                const resumedSlide = motionPage.evaluate(() => new Promise((done) => {
+                    const marker = document.querySelector('[data-nav-section="1"]');
+                    marker.addEventListener("transitionrun", (event) => { if (event.propertyName === "transform") done(true); }, { once: true });
+                    setTimeout(() => done(false), 600);
+                }));
+                await motionNav.getByRole("link", { name: "Graph" }).click();
+                assert.equal(await resumedSlide, true, `${theme} nav highlight resumes sliding within Analyze`);
+                await motionNav.getByRole("link", { name: "Settings" }).click();
+                await motionNav.locator('[data-nav-section="2"].is-active').waitFor();
+                const applicationSlide = motionPage.evaluate(() => new Promise((done) => {
+                    const marker = document.querySelector('[data-nav-section="2"]');
+                    marker.addEventListener("transitionrun", (event) => { if (event.propertyName === "transform") done(true); }, { once: true });
+                    setTimeout(() => done(false), 600);
+                }));
+                await motionNav.getByRole("link", { name: "About" }).click();
+                assert.equal(await applicationSlide, true, `${theme} nav highlight resumes sliding within Application`);
+                await motionNav.getByRole("link", { name: "Home" }).click();
+                await motionNav.locator('[data-nav-section="0"].is-active').waitFor();
+                const returnedSlide = motionPage.evaluate(() => new Promise((done) => {
+                    const marker = document.querySelector('[data-nav-section="0"]');
+                    marker.addEventListener("transitionrun", (event) => { if (event.propertyName === "transform") done(true); }, { once: true });
+                    setTimeout(() => done(false), 600);
+                }));
+                await motionNav.getByRole("link", { name: "Portfolio" }).click();
+                assert.equal(await returnedSlide, true, `${theme} nav highlight resumes sliding when returning to Workspace`);
+                await motionNav.locator('[data-nav-section="0"]').evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
+                const replacementSlide = motionPage.evaluate(() => new Promise((done) => {
+                    document.addEventListener("transitionrun", (event) => {
+                        if (event.target.isConnected && event.target.classList?.contains("nav-slide-highlight") && event.propertyName === "transform") done(true);
+                    });
+                    setTimeout(() => done(false), 600);
+                }));
+                await motionPage.evaluate(() => {
+                    const workspace = document.querySelector(".workspace");
+                    const replacement = workspace.cloneNode(true);
+                    replacement.querySelectorAll(".nav-slide-highlight").forEach((marker) => { marker.classList.remove("is-active"); marker.removeAttribute("style"); });
+                    replacement.querySelector("#workspace-navigation nav").removeAttribute("data-nav-highlight-ready");
+                    replacement.querySelector('.nav-item.active').classList.remove("active");
+                    replacement.querySelector('a[aria-label="Review"]').classList.add("active");
+                    workspace.replaceWith(replacement);
+                });
+                await motionNav.locator('[data-nav-section="0"].is-active').waitFor();
+                assert.equal(await replacementSlide, true, `${theme} nav highlight slides across sidebar replacement`);
+            }
+        } finally { await motionPage.close(); }
+        assert.equal(await page.locator(".nav-slide-highlight.is-active").evaluate((node) => getComputedStyle(node).transitionDuration), "0s", "Reduced motion disables nav sliding");
+        checks.push("Sidebar highlight slides within sections and jumps between them in all four themes, with reduced-motion support");
     } else {
     if (process.env.ACORN_PARITY_SCOPE !== "index") {
     const tools = ["Research Activity", "Metadata standard", "Convert", "FAIR assessment", "Readability", "Content diff", "Big-O comparison", "Discover identifiers", "Inspect identifier"];
@@ -849,12 +925,25 @@ try {
     checks.push("Icon diff buttons switch formats exclusively and preserve both inputs");
     checks.push("JSON Patch distinguishes equal, changed, and invalid documents without clearing inputs");
     await nav("Settings");
+    await page.locator("#appearance-settings > summary").click();
     const themeSelectors = page.getByRole("group", { name: "Themes" });
     const acornTheme = themeSelectors.getByRole("group", { name: "ACORN theme" });
     assert.equal(await acornTheme.getByRole("group", { name: "ACORN color mode" }).getByRole("button").count(), 3);
     assert.equal(await acornTheme.locator(".theme-thumbnail").count(), 1);
     assert.equal(await themeSelectors.locator(".theme-selector-uswds .theme-thumbnail").count(), 1);
     assert.equal(await themeSelectors.locator(".theme-selector-uswds .theme-selector-note").innerText(), "Light only");
+    const gridTheme = themeSelectors.getByRole("group", { name: "Grid theme" });
+    const gridAccents = gridTheme.getByRole("group", { name: "Grid accent color" });
+    assert.equal(await gridTheme.locator(".theme-selector-note").innerText(), "Dark only");
+    assert.equal(await gridAccents.getByRole("button").count(), 5);
+    await gridTheme.getByRole("button", { name: "Use Grid theme" }).click();
+    assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "grid");
+    assert.equal(await gridTheme.getByRole("button", { name: "Use Grid theme" }).getAttribute("aria-pressed"), "true");
+    await gridAccents.getByRole("button", { name: "Clu accent" }).click();
+    assert.equal(await page.locator(".workspace").getAttribute("data-grid-accent"), "clu");
+    assert.equal(await page.locator(".workspace").evaluate((node) => getComputedStyle(node).getPropertyValue("--grid-accent").trim()), "#ffb454");
+    assert.equal(await page.evaluate(() => localStorage.getItem("acorn.grid.accent.v1")), "clu");
+    assert.equal(await page.locator(".theme-static-grid").isVisible(), true);
     await page.locator('[data-theme-choice="light"]').click();
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "light");
     await page.emulateMedia({ colorScheme: "dark" });
@@ -863,6 +952,7 @@ try {
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
     await page.emulateMedia({ colorScheme: "light" });
     await page.waitForFunction(() => document.querySelector(".workspace").dataset.theme === "light");
+    await page.locator("#release-settings > summary").click();
     await page.getByText(/App and bundled skill match/).waitFor();
     assert.ok(await page.locator(".theme-sun").isVisible());
     assert.equal(await page.locator(".theme-moon").isVisible(), false);
@@ -923,10 +1013,10 @@ try {
         await nav(route);
         if (name === "diff") {
             const example = page.locator(".input-heading .sample-action").first();
-            assert.equal(await example.evaluate((button) => getComputedStyle(button).backgroundColor), "rgb(0, 94, 162)");
-            assert.equal(await example.evaluate((button) => getComputedStyle(button).color), "rgb(255, 255, 255)");
+            assert.equal(await example.evaluate((button) => getComputedStyle(button).backgroundColor), "rgba(0, 0, 0, 0)");
+            assert.equal(await example.evaluate((button) => getComputedStyle(button).borderColor), "rgb(173, 173, 173)");
             await example.hover();
-            await page.waitForFunction(() => getComputedStyle(document.querySelector(".input-heading .sample-action")).backgroundColor === "rgb(26, 68, 128)");
+            await page.waitForFunction(() => getComputedStyle(document.querySelector(".input-heading .sample-action")).backgroundColor === "rgb(230, 230, 230)");
         }
         if (name === "geospatial") {
             await page.locator("#geospatial-map canvas").waitFor({ timeout: 60000 });
@@ -1014,8 +1104,8 @@ try {
     assert.ok(homeButtonBox && homeButtonBox.x - (layerButtonBox.x + layerButtonBox.width) >= 6, "Layer selector is separated from the Home control");
     assert.match(await layerButton.getAttribute("aria-label"), /^Map layers: /);
     await layerButton.click();
-    await page.locator(".map-basemap input").first().waitFor();
-    assert.equal(await page.locator(".map-basemap input").count(), 4, "Every basemap is directly discoverable");
+    await page.locator(".map-basemap [role=radio]").first().waitFor();
+    assert.equal(await page.locator(".map-basemap [role=radio]").count(), 4, "Every basemap is directly discoverable");
     await shot("geospatial-layers");
     await page.getByText("Natural Earth II", { exact: true }).click();
     assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");

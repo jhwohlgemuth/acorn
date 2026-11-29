@@ -15,7 +15,7 @@
   --font-body:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="uswds"]):not([data-theme="retro"]){
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="grid"]):not([data-theme="uswds"]):not([data-theme="retro"]){
   --bg:#1f2229;--panel:#252931;--raise:#2e333d;--line:#3c414e;
   --fg:#abb2bf;--muted:#969daa;--head:#c0c4ce;
   --accent:#98c379;--amber:#e5c07b;--blue:#61afef;--danger:#e06c75;--on-danger:#1f2229;color-scheme:dark}}
@@ -34,6 +34,18 @@
 :root[data-theme="uswds"] :is(.fab,.badge,.sw i,.app-dots i){border-radius:50%!important}
 :root[data-theme="uswds"] :is(button,select,input):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 :root[data-theme="uswds"] .app-side{background:#f0f0f0}
+:root[data-theme="grid"]{
+  --bg:#080d16;--panel:#111d2b;--raise:color-mix(in srgb,#64dbea 11%,#101b28);
+  --line:color-mix(in srgb,#64dbea 28%,#1a3244);
+  --fg:#d2e9ed;--muted:#9eb8c1;--head:#ecfbff;
+  --accent:#64dbea;--amber:#f5ce75;--blue:#64dbea;--danger:#ff7c85;--on-danger:#08121c;
+  color-scheme:dark}
+:root[data-theme="grid"] :is(h1,h2,h3){letter-spacing:.05em;text-transform:uppercase}
+:root[data-theme="grid"] :is(.stage,.card,.diagram,.app,.bands,.panel){
+  border-color:color-mix(in srgb,var(--accent) 44%,#172838);
+  box-shadow:0 0 14px color-mix(in srgb,var(--accent) 14%,transparent)}
+:root[data-theme="grid"] :is(button,select){border-radius:3px}
+:root[data-theme="grid"] .app-side{background:#0c1421}
 :root[data-theme="retro"]{
   --bg:#c7d1a4;--panel:#d3dbb2;--raise:#bcc794;--line:#3d4a24;
   --fg:#2c3618;--muted:#4c582c;--head:#1e2610;
@@ -98,6 +110,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 .band-light{background:#f7f8fa;--ink:#00662c;color:#5d6570}
 .band-neutral{background:#1f2229;--ink:#c0c4ce;color:#969daa}
 .band-uswds{background:#ffffff;--ink:#005ea2;color:#565c65}
+.band-grid{background:#080d16;--ink:#64dbea;color:#9eb8c1}
 .band-retro{background:#c7d1a4;--ink:#2c3618;color:#4c582c}
 .demo-ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .app{position:relative;height:420px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
@@ -149,6 +162,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 .ok-bored{animation:ok-bored 2.4s 1}
 .ok-sleep{opacity:0;animation:ok-sleep 2.6s 1}
 .ok-wig{animation:ok-wig 2s 1}
+.ok-wink-tilt{animation:ok-wink-tilt 1.6s ease-in-out 1}
 .ok-wink{animation:ok-wink 1.6s 1}
 .ok-caret{opacity:0;animation:ok-caret 1.6s 1}
 @keyframes ok-blink{0%,93%,100%{y:40px;height:8px}96%{y:43.5px;height:1px}}
@@ -163,6 +177,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 @keyframes ok-bored{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(2px)}}
 @keyframes ok-sleep{0%,15%,90%,100%{opacity:0;transform:translateY(2px)}25%,70%{opacity:1;transform:translateY(-2px)}}
 @keyframes ok-wig{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-7deg)}20%{transform:rotate(7deg)}30%{transform:rotate(-5deg)}40%{transform:rotate(3deg)}}
+@keyframes ok-wink-tilt{0%,20%,75%,100%{transform:rotate(0)}30%,60%{transform:rotate(4deg)}}
 @keyframes ok-wink{0%,20%,70%,100%{transform:scaleY(1)}26%,64%{transform:scaleY(0)}}
 @keyframes ok-caret{0%,22%,68%,100%{opacity:0}28%,62%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.oakley *{animation:none!important}.ok-arc,.ok-huh,.ok-sleep{opacity:1}}
@@ -197,7 +212,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
     </div>
     <div class="ctrl-group">
       <span class="eyebrow" style="color:var(--muted)">Theme</span>
-      <div class="ctrl-row" id="themeBtns" role="group" aria-label="Theme"><button type="button" data-choice="system" aria-pressed="true">System</button><button type="button" data-choice="dark" aria-pressed="false">Dark</button><button type="button" data-choice="light" aria-pressed="false">Light</button><button type="button" data-choice="uswds" aria-pressed="false">USWDS</button><button type="button" data-choice="retro" aria-pressed="false">Retro</button></div>
+      <div class="ctrl-row" id="themeBtns" role="group" aria-label="Theme"><button type="button" data-choice="system" aria-pressed="true">System</button><button type="button" data-choice="dark" aria-pressed="false">Dark</button><button type="button" data-choice="light" aria-pressed="false">Light</button><button type="button" data-choice="grid" aria-pressed="false">Grid</button><button type="button" data-choice="uswds" aria-pressed="false">USWDS</button><button type="button" data-choice="retro" aria-pressed="false">Retro</button></div>
     </div>
     <div class="ctrl-group">
       <span class="eyebrow" style="color:var(--muted)">Style</span>
@@ -286,12 +301,13 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
   <div class="sec-head">
     <span class="eyebrow">Sizes</span>
     <h2>From hero to favicon</h2>
-    <p class="muted">Dark, Light, neutral ink, and USWDS. The waves read down to 32px and fade into the cap below that. The favicon drops them. The Retro band shows the Pixel style at whole-pixel multiples of its 26-unit frame.</p>
+    <p class="muted">Dark, Light, Grid, neutral ink, and USWDS. The waves read down to 32px and fade into the cap below that. The favicon drops them. The Retro band shows the Pixel style at whole-pixel multiples of its 26-unit frame.</p>
   </div>
   <div class="bands">
     <div class="band band-dark" id="sizesDark"></div>
     <div class="band band-light" id="sizesLight"></div>
     <div class="band band-neutral" id="sizesNeutral"></div>
+    <div class="band band-grid" id="sizesGrid"></div>
     <div class="band band-uswds" id="sizesUswds"></div>
     <div class="band band-retro" id="sizesRetro"></div>
   </div>
@@ -321,7 +337,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 <script src="pixel.js"></script>
 <script>
 (() => {
-  document.head.append(Object.assign(document.createElement('style'), { textContent: globalThis.OakleyPixel.CSS }));
+  document.head.append(Object.assign(document.createElement('style'), { textContent: globalThis.OakleyPixel.CSS + globalThis.OakleyPixel.WINK_CSS }));
   const NUT = 'M12 33 C12 50 22 58.5 32 60 C42 58.5 52 50 52 33 Z';
   const CAP = 'M8 32 C8 19.5 19 13 32 13 C45 13 56 19.5 56 32 C56 34.6 54.2 36 51.5 36 L12.5 36 C9.8 36 8 34.6 8 32 Z';
   const STEM = 'M32 13.5 C32 10 31 8 28.5 6.8';
@@ -348,7 +364,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
     hop: { label: 'Hop', desc: 'A small squash, hop, and land.', ms: 1900, when: 'Chat opens', features: () => pills(''), body: 'ok-hop' },
     huh: { label: 'Huh?', desc: 'One eye squints as a question mark pops up beside Oakley.', ms: 1900, when: 'Needs clarification', features: () => '<rect x="23.2" y="41" width="4.6" height="5" rx="2.3" fill="#000"/>' + pill(36.2), overlay: () => '<g class="ok-huh" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M55 41.5 C55 39.5 60 39.5 60 42 C60 43.4 57.6 44 57.6 45.5"/><circle cx="57.6" cy="48.3" r="1.4" fill="currentColor" stroke="none"/></g>' },
     wiggle: { label: 'Wiggle', desc: 'An excited side-to-side rock with happy eyes.', ms: 2100, when: 'All checks pass', features: () => happy(''), body: 'ok-wig' },
-    wink: { label: 'Wink', desc: 'The right eye closes into a thick caret, then opens.', ms: 1700, when: 'Chat closes', features: () => pills('', 'ok-wink') + '<path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' },
+    wink: { label: 'Wink', desc: 'The right eye closes into a thick caret as Oakley tilts toward it, then opens.', ms: 1700, when: 'Chat closes', features: () => pills('', 'ok-wink') + '<path class="ok-caret" d="M35.2 45.6 L38.5 42.2 L41.8 45.6" fill="none" stroke="#000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', body: 'ok-wink-tilt' },
     bored: { label: 'Bored', desc: 'Heavy-lidded eyes, a slow slump, and a trailing ellipsis.', ms: 2500, when: 'Manual', features: () => '<rect x="22.5" y="42" width="7" height="3" rx="1.5" fill="#000"/><rect x="35.5" y="42" width="7" height="3" rx="1.5" fill="#000"/>', overlay: () => '<g class="ok-bored-dots" fill="currentColor"><circle cx="51" cy="53" r="1.5"/><circle cx="56" cy="53" r="1.5"/><circle cx="61" cy="53" r="1.5"/></g>', body: 'ok-bored' },
     sleeping: { label: 'Sleeping', desc: 'Closed eyes and three drifting Zs, shrinking from left to right.', ms: 2700, when: 'Manual', features: () => `<path d="M22.5 43.5 Q25.5 47 28.5 43.5 M35.5 43.5 Q38.5 47 41.5 43.5" ${STROKE}/>`, overlay: () => '<g class="ok-sleep" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M36 2 H45 L36 10 H45" stroke-width="2.2"/><path d="M48 3 H54 L48 8 H54" stroke-width="1.8"/><path d="M57 4 H61 L57 7 H61" stroke-width="1.4"/></g>' },
   };
@@ -412,6 +428,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
   ladder($('sizesDark'), [128, 64, 44, 32, 24, 16]);
   ladder($('sizesLight'), [128, 64, 44, 32, 24, 16]);
   ladder($('sizesNeutral'), [64, 32, 16]);
+  ladder($('sizesGrid'), [128, 64, 44, 32, 24, 16]);
   ladder($('sizesUswds'), [128, 64, 44, 32, 24, 16]);
   ladder($('sizesRetro'), [104, 78, 52, 26], true);
   const applyTheme = (choice) => {
@@ -419,7 +436,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
     if (choice === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', choice);
     $('themeBtns').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.choice === choice)));
     try { localStorage.setItem('oakley-preview-theme', choice); } catch { }
-    if (choice === 'retro') applyStyle('pixel');
+    if (choice === 'grid' || choice === 'retro') applyStyle('pixel');
   };
   $('themeBtns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyTheme(b.dataset.choice); });
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -516,7 +533,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
   }
   $('styleBtns').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) applyStyle(b.dataset.style); });
   const read = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
-  if (['dark', 'light', 'uswds', 'retro'].includes(read('oakley-preview-theme'))) applyTheme(read('oakley-preview-theme'));
+  if (['dark', 'light', 'grid', 'uswds', 'retro'].includes(read('oakley-preview-theme'))) applyTheme(read('oakley-preview-theme'));
   if (read('oakley-preview-style') === 'pixel') applyStyle('pixel');
   $('reset').addEventListener('click', resetDemo);
   resetDemo();

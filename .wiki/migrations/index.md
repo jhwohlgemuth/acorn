@@ -6,6 +6,6 @@
 
 ## Planned
 
-- [acorn-web shadcn-style component transition](acorn-web-shadcn-components.md) — Prove locally bundled UI SDK Web Components, create separate shadcn-style catalog and Oakley design previews, then migrate eligible Dioxus and React controls while preserving the production appearance.
+- [acorn-web GridCN theme and components](acorn-web-shadcn-components.md) — Baseline, viability proof, dark-only fourth theme, and React map controls are accepted locally; separate GridCN catalog and Oakley previews remain.
 - [Mise development-tool integration](mise-toolchain-integration.md) — Use one locked, multiplatform tool inventory for local Make workflows and CI while preserving `rust-toolchain.toml` as the stable Rust contract.
 - [Podman-only Makefile migration](podman-makefile.md) — Replace Docker CLI and Buildx recipes with Podman-native build, run, publication, and multi-architecture manifest workflows across Linux, macOS, and Windows.

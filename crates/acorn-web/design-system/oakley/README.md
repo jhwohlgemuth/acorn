@@ -2,7 +2,7 @@
 
 Oakley is the ACORN agent's avatar: a small acorn head that sits in a corner of the ACORN browser and will open the agent chat and show its messages. This folder holds its design reference. The live browser now shows an animated, noninteractive idle preview; [ACK-03B](../../../../.wiki/features/assisted-rad-workspace.md#ack-03b--open-the-copilotkit-chat-from-the-oakley-launcher) plans to make it the launcher and face of the CopilotKit chat island, with its states driven by the agent run.
 
-- [`index.html`](index.html) is the interactive preview: anatomy, states, actions, sizes, and a working corner-launcher demo in System, Dark, Light, USWDS, and Retro themes, with a Smooth or Pixel style switch. Run `make oakley-preview` to serve and open it (port 8000; set `DESIGN_SYSTEM_PORT` to change it, and `make web-stop` stops it), or open the file directly. The [component catalog](../index.html#agent-avatar) shows the static states beside the other ACORN components and links here.
+- [`index.html`](index.html) is the interactive preview: anatomy, states, actions, sizes, and a working corner-launcher demo in System, Dark, Light, Grid, USWDS, and Retro themes, with a Smooth or Pixel style switch. Run `make oakley-preview` to serve and open it (port 8000; set `DESIGN_SYSTEM_PORT` to change it, and `make web-stop` stops it), or open the file directly. The [component catalog](../index.html#agent-avatar) shows the static states beside the other ACORN components and links here.
 - [`gen-oakley.mjs`](gen-oakley.mjs) is the source of truth for the smooth SVG shapes and timing. It writes [`svg/`](svg/).
 - [`pixel.js`](pixel.js) is the single source for the pixel style. The preview loads it as a script, and the generator imports it to write [`svg/pixel/`](svg/pixel/).
 - `scripts/design-system-oakley.test.mjs` checks the preview in Chromium: `npm --prefix crates/acorn-web run test:design-system`.
@@ -32,7 +32,9 @@ Rejected during review: pixel visor face, circuit-board cap, colored illustratio
 | `--oakley-ink` | `#98c379` | Body color. Use `#00662c` on light themes, or the theme's text color for a neutral look. |
 | `--oakley-led` | `currentColor` | Antenna light. Optional status colors: thinking amber `#e5c07b`, news blue `#61afef`. |
 
-In the browser's USWDS theme, Oakley uses primary blue `#005ea2` ink to match the blue ACORN app icon, with gold `#936f38` (thinking) and cyan `#009ec1` (news) as optional status lights. The preview page's Theme control switches between System, Dark, Light, and USWDS; USWDS also squares corners and uses the system font stack, following the [USWDS theme](../../../../.wiki/features/uswds-browser-theme.md).
+In the browser's USWDS theme, Oakley uses primary blue `#005ea2` ink to match the blue ACORN app icon, with gold `#936f38` (thinking) and cyan `#009ec1` (news) as optional status lights. The preview page's Theme control switches between System, Dark, Light, Grid, USWDS, and Retro; USWDS also squares corners and uses the system font stack, following the [USWDS theme](../../../../.wiki/features/uswds-browser-theme.md).
+
+Grid follows the browser theme's dark surfaces and accent-tinted borders. Selecting Grid defaults the preview to Pixel Oakley; the live Grid launcher uses the same idle pixel SVG in the selected accent. The preview still allows comparison with the Smooth style.
 
 ## States
 
@@ -57,7 +59,7 @@ An action is a one-shot animation layered on the current state. In the app each 
 | Hop | Small squash, hop, and land | 1.8 s | Chat opens | [hop](svg/oakley-hop.svg) |
 | Huh? | One eye squints as a question mark pops up | 1.8 s | Needs clarification | [huh](svg/oakley-huh.svg) |
 | Wiggle | Side-to-side rock with happy eyes | 2 s | All checks pass | [wiggle](svg/oakley-wiggle.svg) |
-| Wink | Right eye closes into a thick caret (`^`), then opens | 1.6 s | Chat closes | [wink](svg/oakley-wink.svg) |
+| Wink | Right eye closes into a thick caret (`^`) as Oakley tilts toward it, then opens and straightens | 1.6 s | Chat closes | [wink](svg/oakley-wink.svg) |
 | Bored | Heavy-lidded eyes, a slow slump, and an ellipsis | 2.4 s | Manual | [bored](svg/oakley-bored.svg) |
 | Sleeping | Closed eyes and three drifting Zs, smaller from left to right | 2.6 s | Manual | [sleeping](svg/oakley-sleeping.svg) |
 

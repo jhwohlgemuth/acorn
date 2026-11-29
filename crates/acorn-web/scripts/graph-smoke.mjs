@@ -685,11 +685,14 @@ try {
     await page.locator('.graph-direct-relationships > summary').click();
     assert.match(await page.locator(".graph-inspector").innerText(), /relation type: References/);
     await page.locator('nav a[title="Settings"]').click();
+    await page.waitForFunction(() => localStorage.getItem('acorn.graph.view.v1') !== null);
     await page.getByRole("button", { name: "Delete all data" }).click();
-    await page.waitForFunction(() => localStorage.getItem('acorn.graph.view.v1') === null);
-    await page.waitForTimeout(300);
+    await page.locator(".sidebar-session").getByText("0 activities · 0 files", { exact: true }).waitFor();
     const graphDeletion = await page.evaluate(() => ({ saved: localStorage.getItem('acorn.graph.view.v1') !== null, clearAvailable: typeof window.acornGraphView?.clear === 'function', status: document.querySelector('.page[data-page="settings"] [role="alert"]')?.textContent ?? '' }));
-    assert.equal(graphDeletion.saved, false, `Delete all data clears the saved graph view: ${JSON.stringify(graphDeletion)}`);
+    assert.equal(graphDeletion.saved, true, `Delete all data preserves the saved graph view: ${JSON.stringify(graphDeletion)}`);
+    await page.locator("#appearance-settings > summary").click();
+    await page.getByRole("button", { name: "Clear saved settings" }).click();
+    await page.waitForFunction(() => localStorage.getItem('acorn.graph.view.v1') === null);
     await page.locator('nav a[title="Graph"]').click();
     await page.getByText("No validated research activities are loaded.", { exact: false }).waitFor();
     assert.equal(new URL(page.url()).searchParams.has("gsel"), false);

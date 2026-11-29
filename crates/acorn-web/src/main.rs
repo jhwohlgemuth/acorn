@@ -169,6 +169,11 @@ fn app() -> Element {
             r#type: "image/svg+xml",
             href: asset!("/assets/generated/dark/app-icon.svg"),
             "data-dark-icon": asset!("/assets/generated/dark/app-icon.svg"),
+            "data-grid-clu-icon": asset!("/assets/generated/grid/app-icon-clu.svg"),
+            "data-grid-neon-icon": asset!("/assets/generated/grid/app-icon-neon.svg"),
+            "data-grid-quorra-icon": asset!("/assets/generated/grid/app-icon-quorra.svg"),
+            "data-grid-rinzler-icon": asset!("/assets/generated/grid/app-icon-rinzler.svg"),
+            "data-grid-tron-icon": asset!("/assets/generated/grid/app-icon.svg"),
             "data-light-icon": asset!("/assets/generated/light/app-icon.svg"),
             "data-uswds-icon": asset!("/assets/generated/uswds/app-icon.svg"),
         }

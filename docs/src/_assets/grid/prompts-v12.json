@@ -1,0 +1,5 @@
+{
+  "generator": "built-in image_gen",
+  "banner": "Use case: precise-object-edit. Make ONE tiny targeted edit to this ACORN banner: pixelate the smooth curved cyan ACORN STEM that rises from the top of the cap and bends to the RIGHT of the oak leaf. Replace ONLY that curved stem's smooth outline and rounded tip with crisp horizontal/vertical staircase edges and a square-ended tip, using exactly the SAME pixel block size and grid alignment as the existing acorn body. Preserve the stem's overall shape, length, thickness, attachment and rightward bend. Keep the oak LEAF itself smooth and unchanged, in its current LEFT-OF-STEM position. Do not pixelate, move or alter the leaf. Keep all angular solid ice-white a c R n letters, acorn outline, pixel size of body, four cap grooves, lower inset stroke, tilt and spacing exactly unchanged. Cyan #64dbea stem, existing navy acorn fill. Flat uniform colors. Same canvas size and genuine transparent background. No new details, no typography changes, no glow, haze, blur, gradients, shadows, texture, or extra marks. Only change the curved rightward acorn stem into matching pixel steps.",
+  "reference": "banner-v11.png"
+}

@@ -25,9 +25,9 @@ Keep ACORN's existing Node adapter tests, native browser smoke, synthetic Stream
 
 # Current evidence
 
-Evidence rechecked on 2026-11-09 against `10b17f22` and the current worktree:
+Evidence rechecked on 2026-11-28 against `40d86b55` and the current worktree for the tool inventory; external evaluator and MCP observations below retain their original dates:
 
-- `crates/acorn-wasm/web/webmcp.js` names nine tools: FAIR assessment, readability, Big-O comparison, metadata crosswalk, content diff, persistent-identifier discovery, one-identifier inspection, metadata-standard validation, and Research Activity validation. Its sorted registry exposes those tools through the imperative `document.modelContext.registerTool()` API that `webmcp-evals` supports.
+- `crates/acorn-wasm/web/webmcp.js` names ten tools: FAIR assessment, readability, Big-O comparison, metadata crosswalk, content diff, metadata formatting, persistent-identifier discovery, one-identifier inspection, metadata-standard validation, and Research Activity validation. Its sorted registry exposes those tools through the imperative `document.modelContext.registerTool()` API that `webmcp-evals` supports.
 - `crates/acorn-wasm/web/webmcp.test.mjs` uses a fake model context to cover adapter validation and registration without launching a browser. `make test-webmcp` runs that contract suite.
 - `crates/acorn-wasm/examples/webmcp/smoke.js` and the `?smoke=1` demo route already exercise native registration, discovery, execution, serialization, strict schemas, annotations, bounds, timing, Permissions Policy, manual parity, and disposal in a supported browser. The reference run documented in `crates/acorn-wasm/examples/webmcp/README.md` passed with Chrome 154 on macOS on 2026-10-09.
 - `make build-wasm` builds the browser WASM package, stages the demo under `target/acorn-wasm/webmcp/`, runs `make test-webmcp`, verifies staged package contents, and runs the WASM Node tests. The documented local origin is `http://127.0.0.1:8000/webmcp/` after `python3 -m http.server 8000 --directory target/acorn-wasm`.
@@ -57,16 +57,14 @@ The strongest approach is a layered test suite: protocol checks for compatibilit
 
 Inspector is a hands-on debugging tool as well as an automation option; the conformance suite is more focused on protocol requirements. Neither replaces tests of your server’s actual business behavior. [Inspector documentation](https://github.com/modelcontextprotocol/inspector/blob/main/docs/test-servers.md) · [Conformance suite](https://github.com/modelcontextprotocol/conformance)
 
-If you share your SDK and transport (stdio or HTTP), I can suggest a concrete CI setup. ACORN's known answer is Rust with `rmcp`, a stdio server, and a Streamable HTTP outbound client, so the phases below make that setup concrete.
-
 For ACORN, this maps to fast Rust unit/integration and checked-in contract tests on every change, pinned Inspector smoke checks against the built stdio server, applicable client conformance scenarios on release paths, opt-in live public-server checks, and infrequent model-backed WebMCP/Plugins evaluations.
 
 # Boundaries and decisions
 
 ## In scope
 
-- One deterministic `evals.json` suite with valid concrete calls for all nine current tools and natural-language messages reusable by `browser` mode.
-- Selection cases that distinguish identifier discovery from one-identifier inspection, Research Activity validation from metadata-standard validation, FAIR assessment from validation, unified diff from JSON Patch, and crosswalk source/target requirements.
+- One deterministic `evals.json` suite with valid concrete calls for all ten current tools and natural-language messages reusable by `browser` mode.
+- Selection cases that distinguish identifier discovery from one-identifier inspection, Research Activity validation from metadata-standard validation, FAIR assessment from validation, formatting from crosswalk, unified diff from JSON Patch, and crosswalk source/target requirements.
 - A repository-local npm tool directory with an exact `webmcp-evals` version and committed lockfile. Do not rely on a floating `npx webmcp-evals` install for repeatable repository gates.
 - One script that starts an isolated loopback server, waits for readiness, invokes the evaluator, preserves reports, stops only the server process it created, and fails clearly when staged artifacts, Chrome support, or tool discovery are unavailable.
 - Named Make targets for deterministic smoke and opt-in model-backed browser evaluation.
@@ -225,11 +223,11 @@ python3 .agents/skills/planning/scripts/validate_wiki.py .
 
 # Dependencies and coordination
 
-- WME-01 can begin on the current nine-tool surface. It owns only new evaluation data and does not wait for other plans.
+- WME-01 can begin on the current ten-tool surface. It owns only new evaluation data and does not wait for other plans.
 - WME-02 follows WME-01 and claims the CI/build lock for the Makefile change. It must serialize with coverage throughput, report visual regression, runner pools, Mise, Podman, and other phases editing `Makefile`.
 - WME-03 follows the deterministic harness so agent failures can be separated from registration, launch, and execution failures. It does not require CI credentials.
 - WME-04 requires a named CI runner with a supported Chrome channel and WebMCP enabled, plus accepted WME-02 smoke evidence. Missing runner/browser support blocks CI wiring without blocking local evaluation.
-- Big-O comparison is now the ninth WebMCP tool. WME-01 must include its canonical fixture-derived request in the accepted evaluation matrix; this plan does not edit `webmcp.js`.
+- Big-O comparison and metadata formatting are the ninth and tenth WebMCP tools. WME-01 must include their canonical fixture-derived requests in the accepted evaluation matrix; this plan does not edit `webmcp.js`.
 - Upstream `webmcp-evals` is experimental. Version changes are deliberate lockfile updates followed by the deterministic suite, report-schema inspection, and one recorded model baseline. Do not accept a floating update during an unrelated ACORN change.
 - WME-06 can proceed independently of the WebMCP phases. It consumes the current outbound MCP client and CLI without changing their production behavior. Coordinate its new compiled-binary test file with CLI coverage work, but do not take the Ask capability-routing lock.
 - WME-07 follows WME-06 and requires explicit authorization to create or use a personal plugin in ChatGPT Work. The OpenAI Plugins quickstart is an independent control, not a release dependency for ACORN's offline tests or WebMCP suite.
@@ -242,7 +240,7 @@ python3 .agents/skills/planning/scripts/validate_wiki.py .
 
 - Parse each committed suite as JSON and verify every expected function name equals a tool registered by the staged page.
 - Run `make test-webmcp`, `make test-webmcp-package`, and `make build-wasm` before the external evaluator so an adapter/package defect is reported at its owning layer.
-- Run the deterministic evaluator twice from clean temporary Chrome profiles. Confirm all nine tools are discovered, every case executes, reports are written under `target/`, and the wrapper stops its loopback server after success and failure.
+- Run the deterministic evaluator twice from clean temporary Chrome profiles. Confirm all ten tools are discovered, every case executes, reports are written under `target/`, and the wrapper stops its loopback server after success and failure.
 - Deliberately change one expected tool name and one required argument in a temporary worktree or disposable copy; verify the smoke command exits nonzero, then restore the accepted suite.
 - Run the browser suite for five runs with the recorded provider/model. Inspect the JSON report for exact trajectories and ensure similar-domain prompts select the intended tool.
 - Run the existing synthetic Streamable HTTP and compiled-binary stdio client tests before the public MCP smoke. Confirm the public fixture contains only the HTTPS URL, no bearer-token environment name, and one allowlisted `roll_dice` policy with `network-read` and explicit bounds.
@@ -256,7 +254,7 @@ python3 .agents/skills/planning/scripts/validate_wiki.py .
 
 # Acceptance criteria
 
-- A locked `webmcp-evals` installation and committed suite exercise all nine current ACORN WebMCP tools through a live staged page.
+- A locked `webmcp-evals` installation and committed suite exercise all ten current ACORN WebMCP tools through a live staged page.
 - `make test-webmcp-evals-smoke` is API-key-free, starts and cleans up its own loopback server, writes inspectable reports under `target/`, and returns nonzero for missing tools, mismatched calls/arguments, unsupported Chrome, or execution errors.
 - The existing adapter, package, WASM, and native-browser smoke checks continue to pass and retain ownership of strict negative/result behavior.
 - An explicit model-backed command records five runs per case for a named provider/model and passes direct and ambiguity cases without storing or logging credentials.
@@ -272,7 +270,7 @@ python3 .agents/skills/planning/scripts/validate_wiki.py .
 
 # Execution phases
 
-## WME-01 — Define the nine-tool trajectory suite
+## WME-01 — Define the ten-tool trajectory suite
 
 - Status: ready
 - Budget: 5 active hours maximum

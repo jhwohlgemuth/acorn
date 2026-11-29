@@ -57,10 +57,16 @@ pub(crate) fn cancel_remote_file_load() {
 pub(crate) fn cancel_remote_load() {
     EventName::from(["cancel", "remote", "load"]).fire(js!("window.acornRemote?.cancel()"));
 }
+pub(crate) fn choose_grid_accent(accent: &str) {
+    EventName::from(["choose", "grid", "accent"]).fire(js!("window.acornChrome?.theme.chooseAccent({accent})"));
+}
+pub(crate) fn choose_syntax_theme(theme: &str) {
+    EventName::from(["choose", "syntax", "theme"]).fire(js!("window.acornChrome?.theme.chooseSyntax({theme})"));
+}
 pub(crate) fn choose_theme(mode: &str) {
     EventName::from(["choose", "theme"]).fire(js!("window.acornChrome?.theme.choose({mode})"));
 }
-pub(crate) async fn clear_app_data() -> Result<(bool, bool, bool, bool), String> {
+pub(crate) async fn clear_app_data() -> Result<(bool, bool), String> {
     query("clear_app_data", js_file!("clear-app-data.js", ())).await
 }
 pub(crate) async fn clear_appearance() -> Result<bool, String> {
@@ -249,9 +255,7 @@ pub(crate) fn notify_storage(key: &str) {
     EventName::from(["notify", "storage"]).fire( js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.notifyStorage({key});"));
 }
 pub(crate) fn notify_workspace_deleted() {
-    EventName::from(["notify", "workspace", "deleted"]).fire(js!(
-        "window.acornChrome?.theme.reset(); window.acornChrome?.notifications.notify('All app data deleted.', 'success')"
-    ));
+    EventName::from(["notify", "workspace", "deleted"]).fire(js!("window.acornChrome?.notifications.notify('Workspace data deleted.', 'success')"));
 }
 pub(crate) fn notify_workspace_save_failure(message: &str) {
     EventName::from(["notify", "workspace", "save", "failure"]).fire(js!("window.acornChrome?.notifications.notify({message}, 'warning')"));

@@ -1,0 +1,8 @@
+{
+  "generator": "built-in image_gen",
+  "banner": "Use case: precise-object-edit / compositing. Reference 1 is the current Grid banner to edit. Reference 2 is the ORIGINAL ACORN LOGO and supplies the ACTUAL OAK-LEAF SILHOUETTE. Replace ONLY the abstract diamond/kite leaf in reference 1 with the recognizable actual oak leaf from reference 2, adapted to the SAME VERY SMALL pixel grid already used by reference 1's acorn. Faithfully follow the original leaf's elongated asymmetrical silhouette, multiple pointed lobes and deep narrow notches, tapered tip, and natural lean. Fill leaf uniformly electric cyan #64dbea. Rasterize its contours into tiny crisp horizontal/vertical staircase steps using the fine pixel size of reference 1, not the earlier coarse square-block leaf. No diamond, spear, simple generic oval, sprout, broad cross, geometric planes, central stripe or invented vein. Preserve the leaf's original relative size against the cap and its attachment to the curved stem. KEEP EVERYTHING ELSE in reference 1 exactly unchanged: fine-pixel outlined dark navy acorn, tilt, scale, contour thickness, all four cap marks, lower curved detail, and smooth solid ice-white geometric a c R n letters. Only the leaf changes. The acorn must stay outlined cyan with navy fill. Flat solid colors, genuine transparent background and letter counters. No glow, haze, blur, gradients, shadows, highlights, bevels, texture or added decoration. Same wide banner composition and dimensions.",
+  "references": [
+    "banner-v8.png",
+    "../dark/banner.png"
+  ]
+}

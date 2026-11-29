@@ -25,6 +25,12 @@ const server = createServer(async (request, response) => {
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const browser = await ({ chromium, firefox, webkit })[process.argv[4] || "chromium"].launch();
+async function waitForResultsPanel(page, collapsed) {
+    await page.locator(collapsed ? ".tool-grid.results-collapsed" : ".tool-grid:not(.results-collapsed)").waitFor();
+    await page.locator(".tool-grid").evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished));
+    });
+}
 async function assertPidUnderlineColors(page) {
     const colors = await page.evaluate(() => {
         const workspace = document.querySelector(".workspace");
@@ -86,6 +92,7 @@ try {
     assert.equal(await dashboard.locator("#workspace-navigation, .mobile-bar, .page-toolbar").count(), 0, "the dashboard tab contains no workspace navigation or toolbar");
     assert.equal(await dashboard.locator("main").evaluate(node => getComputedStyle(node).marginLeft), "0px", "the dashboard uses the full tab width");
     await page.locator('nav a[title="Settings"]').click();
+    await page.locator("#browser-storage > summary").click();
     await page.getByRole("button", { name: "Delete all data" }).click();
     await dashboard.waitForFunction(() => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === "0");
     await page.locator('nav a[title="Home"]').click();
@@ -159,24 +166,31 @@ try {
     assert.equal(await editor.locator('#tool-result-content').isVisible(), false, 'Ctrl+Shift+backslash hides Results from editor focus');
     await editor.keyboard.press('Meta+Shift+\\');
     assert.equal(await editor.locator('#tool-result-content').isVisible(), true, 'Command+Shift+backslash restores Results');
+    await waitForResultsPanel(editor, false);
+    assert.ok(await editor.locator(".tool-grid").evaluate(node => getComputedStyle(node).transitionDuration.split(",").some(duration => parseFloat(duration) > 0)), "the Results panel animates when toggled");
     await editor.getByRole("button", { name: "Hide results" }).click();
+    await waitForResultsPanel(editor, true);
     assert.equal(await editor.locator("#tool-result-content").isVisible(), false, "hiding results hides their content");
     assert.ok((await editor.locator(".results-toggle .legacy-icon").innerHTML()).includes("M14 8l-3 4 3 4"), "the collapsed results use the panel icon");
     assert.ok(await editor.locator(".tool-input-column").evaluate(node => node.getBoundingClientRect().width) > expandedEditorWidth, "hiding results gives the editor more width");
     assert.ok(await editor.locator(".results").evaluate(node => node.getBoundingClientRect().width <= 48), "the hidden results use a narrow reopen control");
     await editor.getByRole("button", { name: "Show results" }).press("Enter");
+    await waitForResultsPanel(editor, false);
     assert.equal(await editor.locator("#tool-result-content").isVisible(), true, "keyboard activation restores the results");
     assert.equal(await editor.locator(".results-toggle .legacy-icon").innerHTML(), expandedResultsIcon, "the results toggle restores its expanded icon");
     await editor.setViewportSize({ width: 390, height: 844 });
+    await waitForResultsPanel(editor, false);
     assert.ok(await editor.locator(".code-editor:has(#content)").isVisible(), "the editor remains visible at a narrow width");
     assert.ok(await editor.locator(".code-editor:has(#content)").evaluate(node => node.getBoundingClientRect().bottom < innerHeight), "the editor leaves room for results at a narrow width");
     assert.ok(await editor.locator(".results").evaluate(node => node.getBoundingClientRect().bottom <= innerHeight + 1), "results fit the editor tab viewport at a narrow width");
     const expandedEditorHeight = await editor.locator(".tool-input-column").evaluate(node => node.getBoundingClientRect().height);
     await editor.getByRole("button", { name: "Hide results" }).click();
+    await waitForResultsPanel(editor, true);
     assert.ok(await editor.locator(".tool-input-column").evaluate(node => node.getBoundingClientRect().height) > expandedEditorHeight, "hiding results gives the editor more height on narrow screens");
     const collapsedResultsHeight = await editor.locator(".results").evaluate(node => node.getBoundingClientRect().height);
     assert.ok(collapsedResultsHeight <= 48, `the hidden results remain accessible on narrow screens (${collapsedResultsHeight}px)`);
     await editor.getByRole("button", { name: "Show results" }).click();
+    await waitForResultsPanel(editor, false);
     await editor.setViewportSize({ width: 1280, height: 720 });
     const popoutEditor = editor.locator(".code-editor:has(#content)");
     await popoutEditor.locator(".editor-run-action").waitFor();

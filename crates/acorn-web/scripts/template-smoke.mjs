@@ -158,6 +158,14 @@ try {
     assert.equal(await popout.locator("details.loaded-tree").count(), 0);
     assert.equal(await popout.getByRole("button", { name: /From Template/ }).count(), 0);
     assert.equal(await popout.locator("#content").inputValue(), await page.locator("#content").inputValue());
+    await page.evaluate(() => window.acornChrome.theme.choose("dark"));
+    await popout.locator('.workspace[data-theme="dark"]').waitFor();
+    await page.evaluate(() => window.acornChrome.theme.chooseAccent("clu"));
+    await popout.locator('.workspace[data-theme="grid"][data-grid-accent="clu"]').waitFor();
+    await page.evaluate(() => window.acornChrome.theme.chooseSyntax("nord"));
+    await popout.locator('.workspace[data-syntax-theme="nord"]').waitFor();
+    await page.evaluate(() => window.acornChrome.theme.reset());
+    await popout.locator('.workspace[data-theme="light"][data-grid-accent="tron"][data-syntax-theme="auto"]').waitFor();
     await page.getByRole("button", { name: /From Template/ }).click();
     await selectContentTemplates.getByRole("button", { name: /Collaboration project/ }).click();
     await preview.getByText("collaboration/index.json").waitFor();

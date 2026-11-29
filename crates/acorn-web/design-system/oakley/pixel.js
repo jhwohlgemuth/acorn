@@ -28,7 +28,7 @@ globalThis.OakleyPixel = (() => {
     hop: { features: () => eyes(), body: 'okp-hop' },
     huh: { features: () => rect(6, 13, 2, 2) + rect(12, 13, 2, 3), overlay: () => `<path class="okp-huh" d="${path([[18, 10], [19, 10], [20, 11], [19, 12], [19, 13], [19, 15]])}" fill="currentColor"/>` },
     wiggle: { features: () => happy(), body: 'okp-wig' },
-    wink: { features: () => eyes('', 'okp-wink') + caret(11, 'okp-caret') },
+    wink: { features: () => eyes('', 'okp-wink') + caret(11, 'okp-caret'), body: 'okp-wink-tilt' },
     bored: { features: () => rect(5, 14, 3, 1) + rect(12, 14, 3, 1), overlay: () => `<path class="okp-bored-dots" d="${path([[16, 19], [18, 19], [20, 19]])}" fill="currentColor"/>`, body: 'okp-bored' },
     sleeping: { features: () => `<path d="${path([[5, 14], [6, 15], [7, 15], [8, 14], [11, 14], [12, 15], [13, 15], [14, 14]])}" fill="#000"/>`, overlay: () => `<g class="okp-sleep" fill="currentColor"><path d="${path([[10, -3], [11, -3], [12, -3], [13, -3], [12, -2], [11, -1], [10, 0], [11, 0], [12, 0], [13, 0]])}"/><path d="${path([[15, -2], [16, -2], [17, -2], [16, -1], [15, 0], [16, 0], [17, 0]])}"/><path d="${path([[19, -1], [20, -1], [20, 0], [19, 1], [20, 1]])}"/></g>` },
   };
@@ -65,9 +65,11 @@ globalThis.OakleyPixel = (() => {
 @keyframes okp-wink{0%{opacity:1}25%{opacity:0}65%{opacity:1}}
 @keyframes okp-caret{0%{opacity:0}25%{opacity:1}65%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.oakley-pixel *{animation:none!important}.okp-huh,.okp-sleep{opacity:1}}`;
+  const WINK_CSS = `.okp-wink-tilt{animation:okp-wink-tilt 1.6s step-end var(--okp-n,1)}
+@keyframes okp-wink-tilt{0%,20%,75%,100%{transform:rotate(0)}30%,60%{transform:rotate(4deg)}}`;
   const svg = (pose, { id = `oakley-pixel-${pose}-mask`, size = 64, label = pose, ledStyle = '', extra = '' } = {}) => {
     const p = POSES[pose];
     return `<svg class="oakley oakley-pixel" width="${size}" height="${size}" viewBox="-3 -4 26 26" shape-rendering="crispEdges" overflow="visible" role="img" aria-label="Oakley, ${label}"${extra}><defs><mask id="${id}"><rect x="-3" y="-4" width="26" height="26" fill="#fff"/>${p.features()}</mask></defs><g class="okp-body ${p.body || ''}"><path mask="url(#${id})" fill="currentColor" d="${path(BODY)}"/><rect class="ok-led ${p.led || ''}"${ledStyle} x="6" y="0" width="2" height="2"/>${p.overlay ? p.overlay() : ''}</g></svg>`;
   };
-  return { CSS, POSES: Object.keys(POSES), svg };
+  return { CSS, WINK_CSS, POSES: Object.keys(POSES), svg };
 })();

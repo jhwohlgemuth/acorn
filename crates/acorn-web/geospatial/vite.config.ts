@@ -23,6 +23,7 @@ export default defineConfig(({ command }) => ({
     base: "./",
     define: { "process.env.NODE_ENV": JSON.stringify(command === "serve" ? "development" : "production") },
     plugins: [react()],
+    resolve: { alias: { "@": resolve("src") } },
     build: {
         lib: { entry: resolve("src/main.tsx"), formats: ["es"], fileName: () => "map.js", cssFileName: "map" },
         sourcemap: false,

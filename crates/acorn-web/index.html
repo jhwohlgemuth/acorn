@@ -19,24 +19,39 @@ html[data-loader-preview] #main[data-styles-ready]:has(.workspace)+#boot{display
 html[data-theme=light],html[data-theme=light] #boot{background:#f7f8fa;color:#242931}
 html[data-theme=dark],html[data-theme=dark] #boot{background:#1f2229;color:#abb2bf}
 html[data-theme=dark] #boot img{color-scheme:dark}
+html[data-theme=grid],html[data-theme=grid] #boot{background:#080d16;color:#e8faff;color-scheme:dark}
 html[data-theme=uswds],html[data-theme=uswds] #boot{background:#fff;color:#1b1b1b;color-scheme:light}
 </style>
 <script>
 if (new URLSearchParams(location.search).get('preview-loader') === '1') document.documentElement.setAttribute('data-loader-preview', '');
 window.acornThemeOverride = new URLSearchParams(location.search).get('theme');
+if (window.acornThemeOverride === 'gridcn') window.acornThemeOverride = 'grid';
 window.acornInitialEditorId = new URLSearchParams(location.search).get('acorn-editor') || /^acorn-editor:([^:]+):/.exec(window.name)?.[1] || '';
-if (!['dark', 'light', 'uswds'].includes(window.acornThemeOverride)) window.acornThemeOverride = '';
+if (!['dark', 'grid', 'light', 'uswds'].includes(window.acornThemeOverride)) window.acornThemeOverride = '';
 window.acornInitialThemeMode = 'system';
 try {
     const savedTheme = localStorage.getItem('acorn.theme.v1');
-    if (['dark', 'light', 'system', 'uswds'].includes(savedTheme)) window.acornInitialThemeMode = savedTheme;
+    if (['dark', 'grid', 'light', 'system', 'uswds'].includes(savedTheme)) window.acornInitialThemeMode = savedTheme;
+} catch {}
+window.acornInitialGridAccent = 'tron';
+try {
+    const savedAccent = localStorage.getItem('acorn.grid.accent.v1');
+    if (['clu', 'neon', 'quorra', 'rinzler', 'tron'].includes(savedAccent)) window.acornInitialGridAccent = savedAccent;
+} catch {}
+window.acornInitialSyntaxTheme = 'auto';
+try {
+    const savedSyntax = localStorage.getItem('acorn.syntax.theme.v1');
+    if (['acorn-light', 'auto', 'github', 'gruvbox', 'nord', 'one-dark', 'solarized', 'uswds', 'vscode'].includes(savedSyntax)) window.acornInitialSyntaxTheme = savedSyntax;
 } catch {}
 const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 window.acornInitialTheme = 'light';
 if (window.acornInitialThemeMode === 'dark' || (window.acornInitialThemeMode === 'system' && systemDark)) window.acornInitialTheme = 'dark';
 if (window.acornInitialThemeMode === 'uswds') window.acornInitialTheme = 'uswds';
+if (window.acornInitialThemeMode === 'grid') window.acornInitialTheme = 'grid';
 if (window.acornThemeOverride) window.acornInitialTheme = window.acornThemeOverride;
 document.documentElement.dataset.theme = window.acornInitialTheme;
+document.documentElement.dataset.gridAccent = window.acornInitialGridAccent;
+document.documentElement.dataset.syntaxTheme = window.acornInitialSyntaxTheme;
 window.acornInitialReviewFragment = '';
 if (/\/(review|metadata|research-activity|metadata-standard)$/.test(location.pathname)) window.acornInitialReviewFragment = location.hash.slice(1);
 try { window.acornInitialSidebarCollapsed = sessionStorage.getItem('acorn-sidebar-collapsed') === 'true'; }

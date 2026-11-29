@@ -62,6 +62,34 @@ test("a tour import finishing after navigation cannot reopen the tour", async ()
     await pending;
     assert.equal(opened, false);
 });
+test("chrome applies Grid artwork to the current workspace after navigation", async () => {
+    let workspace = { dataset: {} };
+    const accentButtons = Array.from({ length: 2 }, () => ({ pressed: "false", setAttribute(name, value) { if (name === "aria-pressed") this.pressed = value; } }));
+    const syntaxButtons = ["auto", "nord"].map((choice) => ({ dataset: { syntaxThemeChoice: choice }, pressed: "false", setAttribute(name, value) { if (name === "aria-pressed") this.pressed = value; } }));
+    const favicon = {
+        dataset: { darkIcon: "/dark.svg", lightIcon: "/light.svg", uswdsIcon: "/uswds.svg" },
+        getAttribute: (name) => ({ "data-grid-clu-icon": "/clu.svg", "data-grid-tron-icon": "/tron.svg" })[name],
+    };
+    const context = await effectContext({
+        document: { documentElement: { dataset: {} }, getElementById: (id) => id === "app-favicon" ? favicon : null, querySelector: (selector) => selector === ".workspace" ? workspace : null, querySelectorAll: (selector) => selector === "[data-syntax-theme-choice]" ? syntaxButtons : selector.includes('="clu"') ? accentButtons : [] },
+        setTimeout: () => 1,
+        window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
+    });
+    const previous = workspace;
+    workspace = { dataset: {} };
+    context.window.acornChrome.theme.chooseAccent("clu");
+    assert.equal(workspace.dataset.theme, "grid");
+    assert.equal(workspace.dataset.gridAccent, "clu");
+    assert.deepEqual(accentButtons.map((button) => button.pressed), ["true", "true"]);
+    assert.equal(favicon.href, "/clu.svg");
+    assert.equal(previous.dataset.theme, "light");
+    context.window.acornChrome.theme.chooseSyntax("nord");
+    assert.equal(workspace.dataset.syntaxTheme, "nord");
+    assert.deepEqual(syntaxButtons.map((button) => button.pressed), ["false", "true"]);
+    context.window.acornChrome.theme.choose("dark");
+    assert.equal(workspace.dataset.theme, "dark");
+    assert.equal(favicon.href, "/dark.svg");
+});
 test("chrome follows system changes until an explicit theme choice and resets to system", async () => {
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");
@@ -77,12 +105,83 @@ test("chrome follows system changes until an explicit theme choice and resets to
     theme.update(true);
     assert.deepEqual(states, [["dark", "system"], ["light", "system"], ["dark", "dark"], ["dark", "dark"], ["light", "system"], ["dark", "system"]]);
 });
+test("syntax themes persist independently of appearance and reset to automatic", async () => {
+    const context = await effectContext();
+    const values = new Map();
+    const storage = () => ({ getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) });
+    const states = [];
+    const theme = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
+    theme.chooseSyntax("nord");
+    theme.choose("light");
+    theme.chooseSyntax("github");
+    theme.chooseSyntax("gruvbox");
+    theme.chooseSyntax("solarized");
+    theme.chooseSyntax("vscode");
+    theme.chooseSyntax("unknown");
+    assert.equal(values.get("acorn.syntax.theme.v1"), "vscode");
+    assert.deepEqual(states, [["light", "nord"], ["light", "nord"], ["light", "github"], ["light", "gruvbox"], ["light", "solarized"], ["light", "vscode"]]);
+    const restored = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
+    restored.sync();
+    assert.deepEqual(states.at(-1), ["light", "vscode"]);
+    restored.reset();
+    assert.equal(values.has("acorn.syntax.theme.v1"), false);
+    assert.deepEqual(states.at(-1), ["light", "auto"]);
+});
 test("explicit theme tiles remain selected across system changes", async () => {
     const context = await effectContext();
     const states = [];
     const theme = context.createTheme(true, (rendered, mode) => states.push([rendered, mode]));
     theme.choose("light"); theme.update(true); theme.choose("dark"); theme.update(false); theme.choose("system"); theme.choose("invalid");
     assert.deepEqual(states, [["light", "light"], ["light", "light"], ["dark", "dark"], ["dark", "dark"], ["light", "system"]]);
+});
+test("Grid accents apply, persist, and reset with the dark theme", async () => {
+    const context = await effectContext();
+    const saved = new Map();
+    const storage = () => ({ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
+    const states = [];
+    const theme = context.createTheme(false, (rendered, mode, fromUrl, accent) => states.push([rendered, mode, fromUrl, accent]), storage);
+    theme.choose("grid");
+    theme.chooseAccent("clu");
+    theme.update(true);
+    assert.equal(saved.get("acorn.theme.v1"), "grid");
+    assert.equal(saved.get("acorn.grid.accent.v1"), "clu");
+    const preview = context.createTheme(false, (rendered, mode, fromUrl, accent) => states.push([rendered, mode, fromUrl, accent]), storage, "grid");
+    preview.sync();
+    theme.choose("light");
+    theme.chooseAccent("rinzler");
+    assert.equal(saved.get("acorn.grid.accent.v1"), "rinzler");
+    theme.chooseAccent("neon");
+    assert.equal(saved.get("acorn.grid.accent.v1"), "neon");
+    theme.reset();
+    assert.deepEqual(states, [["grid", "grid", false, "tron"], ["grid", "grid", false, "clu"], ["grid", "grid", false, "clu"], ["grid", "grid", true, "clu"], ["light", "light", false, "clu"], ["grid", "grid", false, "rinzler"], ["grid", "grid", false, "neon"], ["dark", "system", false, "tron"]]);
+    assert.equal(saved.has("acorn.theme.v1"), false);
+    assert.equal(saved.has("acorn.grid.accent.v1"), false);
+});
+test("Grid title glitch uses random delays and stops outside Grid", async () => {
+    const context = await effectContext();
+    const scheduled = new Map();
+    const classes = new Set();
+    const title = { classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) } };
+    let enabled = false;
+    let nextId = 0;
+    const schedule = (callback, delay) => { const id = ++nextId; scheduled.set(id, { callback, delay }); return id; };
+    const cancel = (id) => scheduled.delete(id);
+    const glitch = context.createGridTitleGlitch({ enabled: () => enabled, find: () => title }, schedule, cancel, () => .5);
+    glitch.sync();
+    assert.equal(scheduled.size, 0);
+    enabled = true;
+    glitch.sync();
+    glitch.sync();
+    assert.deepEqual([...scheduled.values()].map(({ delay }) => delay), [11800]);
+    const [timer, { callback }] = [...scheduled][0];
+    scheduled.delete(timer);
+    callback();
+    assert.equal(classes.has("grid-title-glitch"), true);
+    assert.deepEqual([...scheduled.values()].map(({ delay }) => delay), [320, 11800]);
+    enabled = false;
+    glitch.sync();
+    assert.equal(classes.has("grid-title-glitch"), false);
+    assert.equal(scheduled.size, 0);
 });
 test("USWDS persists, ignores system changes, and URL preview stays temporary", async () => {
     const context = await effectContext();
@@ -168,6 +267,7 @@ test("leaving the drawer layout closes an open drawer through its state-owning c
             documentElement: { dataset: {} },
             getElementById: (id) => id === "nav-toggle" ? toggle : null,
             querySelector: (selector) => selector === ".workspace" ? { dataset: {} } : null,
+            querySelectorAll: () => [],
         },
         setTimeout, clearTimeout,
     };
@@ -336,9 +436,13 @@ test("tour handles reduced motion, completion, route teardown and missing target
     await tour.start();
     assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Load a repository bucket", "Explore the workspace"]);
     tour.cancel();
+    tourTheme = "grid";
+    await tour.start();
+    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Load a repository bucket", "Explore the workspace"]);
+    tour.cancel();
     missing = true;
     await tour.start();
-    assert.equal(driven, 4);
+    assert.equal(driven, 5);
     assert.match(notices.at(-1), /unavailable/);
 });
 test("URL theme overrides a saved choice without changing storage", async () => {

@@ -148,6 +148,13 @@ try {
     await page.locator('#workspace-navigation nav a[title="Home"] svg').click();
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     await page.getByRole("button", { name: "Expand sidebar" }).click();
+    await page.waitForFunction(() => {
+        const sidebar = document.querySelector(".sidebar");
+        const active = sidebar?.querySelector(".nav-item.active");
+        const highlight = sidebar?.querySelector(".nav-slide-highlight.is-active");
+        return sidebar && active && highlight && Math.abs(sidebar.getBoundingClientRect().width - 220) < 0.5
+            && Math.abs(highlight.getBoundingClientRect().width - active.getBoundingClientRect().width) < 0.5;
+    });
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     const portfolioLayout = page.getByRole("group", { name: "Portfolio layout" });
@@ -763,9 +770,10 @@ try {
     await tourPage.locator("#tour-start").waitFor({ state: "hidden" });
     await tourPage.locator('nav a[title="Settings"]').click();
     await tourPage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    await tourPage.locator("#appearance-settings > summary").click();
     await tourPage.waitForFunction(() => Boolean(window.acornDashboardLayout && window.acornChrome?.tour));
     await tourPage.getByRole("button", { name: "Clear saved settings" }).click();
-    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, and dashboard settings cleared.", { exact: true }).waitFor();
+    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, and graph settings cleared.", { exact: true }).waitFor();
     assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
     await tourPage.locator('nav a[title="Home"]').click();
     await tourPage.getByRole("button", { name: "Take a tour" }).waitFor();
@@ -773,9 +781,19 @@ try {
     const themePage = await browser.newPage({ colorScheme: "light" });
     await themePage.goto(`${origin}${prefix}/settings`);
     await themePage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    assert.equal(await themePage.locator("details.settings-section").count(), 6, "All Settings cards are disclosures");
+    assert.equal(await themePage.locator("details.settings-section[open]").count(), 0, "Settings cards start closed");
+    assert.equal(await themePage.locator("details.settings-section > summary h2 .nav-icon").count(), 6, "Every Settings title has an icon");
+    await themePage.locator("#appearance-settings > summary").click();
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true", "System is the initial theme choice");
+    assert.equal(await themePage.locator("[data-syntax-theme-choice]").count(), 9, "Settings offers both new syntax themes");
+    await themePage.locator("[data-syntax-theme-choice=github]").click();
+    assert.equal(await themePage.locator(".syntax-theme-preview").evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    await themePage.locator("[data-syntax-theme-choice=vscode]").click();
+    assert.equal(await themePage.locator(".syntax-theme-preview .token.keyword").evaluate((node) => getComputedStyle(node).color), "rgb(0, 0, 255)");
     await themePage.getByRole("button", { name: "Dark", exact: true }).click();
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), "dark");
+    assert.equal(await themePage.locator(".syntax-theme-preview").evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(30, 30, 30)");
     const darkToggle = themePage.locator("#theme-toggle");
     const restingBackground = await darkToggle.evaluate((button) => getComputedStyle(button).backgroundColor);
     await darkToggle.hover();
@@ -783,11 +801,27 @@ try {
     assert.notEqual(await darkToggle.evaluate((button) => getComputedStyle(button).backgroundColor), restingBackground, "The dark theme toggle highlights on hover");
     await themePage.reload();
     await themePage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    await themePage.locator("#appearance-settings > summary").click();
     assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "dark", "A saved theme is applied on reload");
     assert.equal(await themePage.getByRole("button", { name: "Dark", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await themePage.locator("[data-syntax-theme-choice=vscode]").getAttribute("aria-pressed"), "true", "The syntax theme survives reload");
     await themePage.getByRole("button", { name: "Collapse sidebar" }).click();
     await themePage.evaluate(() => {
         window.acornDashboardLayout.save("portfolio", { order: ["statuses"], hidden: [] });
+        localStorage.setItem("acorn.tour.completed.v1", "true");
+        localStorage.setItem("acorn.bucket-history.v1", JSON.stringify({ repositories: ["https://example.com/bucket"], refs: [] }));
+    });
+    await themePage.locator("#browser-storage > summary").click();
+    await themePage.getByRole("button", { name: "Delete all data" }).click();
+    await themePage.waitForFunction(() => localStorage.getItem("acorn.bucket-history.v1") === null);
+    await themePage.locator(".notifications .notification-text").getByText("Workspace data deleted.", { exact: true }).waitFor();
+    assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "dark", "Data deletion leaves the active theme selected");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), "dark", "Data deletion preserves appearance");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), "vscode", "Data deletion preserves code colors");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), "true", "Data deletion preserves tour completion");
+    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Data deletion preserves dashboard layout");
+    assert.equal(await themePage.evaluate(() => sessionStorage.getItem("acorn-sidebar-collapsed")), "true", "Data deletion preserves sidebar setting");
+    await themePage.evaluate(() => {
         const remove = Storage.prototype.removeItem;
         Storage.prototype.removeItem = function (key) { if (key === "acorn.dashboard.layout.v1") throw Error("storage denied"); return remove.call(this, key); };
         window.__restoreRemoveItem = () => { Storage.prototype.removeItem = remove; };
@@ -797,16 +831,20 @@ try {
     assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Failed removal retains the saved layout");
     await themePage.evaluate(() => window.__restoreRemoveItem());
     await themePage.getByRole("button", { name: "Clear saved settings" }).click();
-    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, and dashboard settings cleared.", { exact: true }).waitFor();
+    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, and graph settings cleared.", { exact: true }).waitFor();
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
     assert.equal(await themePage.evaluate(() => sessionStorage.getItem("acorn-sidebar-collapsed")), null);
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "light");
     await themePage.getByRole("button", { name: "Collapse sidebar" }).waitFor();
     await themePage.reload();
     await themePage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    await themePage.locator("#appearance-settings > summary").click();
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true", "Clearing settings restores the System default after reload");
+    assert.equal(await themePage.locator("[data-syntax-theme-choice=auto]").getAttribute("aria-pressed"), "true", "Clearing settings restores Match theme");
     await themePage.close();
     const previewPage = await browser.newPage({ colorScheme: "dark" });
     await previewPage.goto(`${origin}${prefix}/settings?preview-loader=1&theme=light`);
