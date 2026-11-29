@@ -46,6 +46,7 @@ try {
     assert.deepEqual(await page.locator(".home .load-tile > button strong").allTextContents(), ["Open file or folder", "Start from template", "Drop content"]);
     const homeTilesShareRow = () => page.locator(".home .load-tile").evaluateAll(tiles => tiles.every(tile => Math.abs(tile.getBoundingClientRect().top - tiles[0].getBoundingClientRect().top) < 2));
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     assert.equal(await homeTilesShareRow(), true);
     await page.getByRole("button", { name: /Start from template/ }).click();

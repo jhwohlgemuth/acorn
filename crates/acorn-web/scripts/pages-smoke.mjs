@@ -401,6 +401,7 @@ try {
     assert.equal(await page.getByRole("button", { name: "Reset dashboard" }).isDisabled(), true);
     await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId).join(",")), "activities,organizations,contributors,top-topics,statuses,identifiers");
     assert.equal(await page.locator(".portfolio-dashboard .metric").first().evaluate((tile) => getComputedStyle(tile).flexDirection), "column", "Narrow number tiles stack value and label");
     const narrowDonut = await page.locator(".status-donut").evaluate((tile) => {
@@ -498,6 +499,7 @@ try {
         assert.ok((await action.boundingBox()).width <= 32, `${name} fits a compact result row`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Identifier actions fit a 390px viewport");
     await page.setViewportSize({ width: 1280, height: 720 });
     const retainedDiscoverInput = await page.locator("#content").inputValue();
@@ -549,6 +551,7 @@ try {
     await vocabularyChoices.getByRole("button", { name: "Off", exact: true }).click();
     for (const width of [1280, 320]) {
         await page.setViewportSize({ width, height: 720 });
+        if (width === 320) await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
         const buttons = await page.locator(".vocabulary-choices button").evaluateAll((items) => items.map((item) => item.getBoundingClientRect()));
         assert.equal(buttons.length, 3, "Research Activity shows all vocabulary options");
         assert.ok(buttons.every((button) => button.top === buttons[0].top), `Vocabulary options stay on one line at ${width}px`);
@@ -694,8 +697,8 @@ try {
     assert.ok(homeButtonBox && homeButtonBox.x - (layerButtonBox.x + layerButtonBox.width) >= 6, "Layer selector is separated from the Home control");
     assert.match(await layerButton.getAttribute("aria-label"), /^Map layers: /);
     await layerButton.click();
-    await page.locator(".map-basemap input").first().waitFor();
-    assert.equal(await page.locator(".map-basemap input").count(), 4, "Every basemap is directly discoverable");
+    await page.getByRole("radiogroup", { name: "Basemap layers" }).getByRole("radio").first().waitFor();
+    assert.equal(await page.getByRole("radiogroup", { name: "Basemap layers" }).getByRole("radio").count(), 4, "Every basemap is directly discoverable");
     await page.locator("#geospatial-map").screenshot({ path: resolve(root, "geospatial-layer-control.png") });
     await page.getByText("Natural Earth II", { exact: true }).click();
     assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");
@@ -708,6 +711,7 @@ try {
         assert.equal((await page.request.get(new URL(href, page.url()).href)).status(), 200, `${title} is bundled`);
     }
     await page.setViewportSize({ width: 320, height: 720 });
+    await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.ok(await page.locator(".channel-mark").evaluateAll((marks) => marks.every((mark) => mark.getBoundingClientRect().right <= innerWidth)), "Channel marks fit a narrow viewport");
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.locator('nav a[title="Home"]').click();
@@ -790,7 +794,7 @@ try {
     await themePage.locator("[data-syntax-theme-choice=github]").click();
     assert.equal(await themePage.locator(".syntax-theme-preview").evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
     await themePage.locator("[data-syntax-theme-choice=vscode]").click();
-    assert.equal(await themePage.locator(".syntax-theme-preview .token.keyword").evaluate((node) => getComputedStyle(node).color), "rgb(0, 0, 255)");
+    assert.equal(await themePage.locator(".syntax-theme-preview .token.keyword").first().evaluate((node) => getComputedStyle(node).color), "rgb(0, 0, 255)");
     await themePage.getByRole("button", { name: "Dark", exact: true }).click();
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), "dark");
     assert.equal(await themePage.locator(".syntax-theme-preview").evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(30, 30, 30)");
