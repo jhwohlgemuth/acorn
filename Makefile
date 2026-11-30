@@ -592,6 +592,11 @@ web-pages: web-build ## Build static Pages assets, the design Storybook, and the
 	@cp $(WEB_PUBLIC)/index.html $(WEB_PUBLIC)/404.html
 	@touch $(WEB_PUBLIC)/.nojekyll
 
+web-pages-check: ## Run the GitHub Pages publication check, build, and browser tests locally.
+	@$(MAKE) check-release-apps
+	@$(MAKE) web-pages WEB_BASE_PATH=/acorn
+	@$(MAKE) web-test-pages WEB_BASE_PATH=/acorn
+
 web-prepare: web-editor-bundle ## Stage canonical documentation artwork and the WebMCP adapter.
 	@python3 crates/acorn-web/scripts/stage-assets.py
 
@@ -682,6 +687,7 @@ DEV_DEPENDENCIES = \
 	mdbook-mermaid \
 	mdbook-pikchr \
 	sqruff \
+	tauri-cli@2.13.0 \
 	wasm-pack
 # Use a dedicated Dioxus executable: some environments map `dx` to Deno.
 DIOXUS ?= $(CURDIR)/target/tools/dioxus/bin/dx
@@ -811,6 +817,7 @@ TASKS = desktop-build desktop-check desktop-companion desktop-dev \
 	web-map \
 	web-package \
 	web-pages \
+	web-pages-check \
 	web-prepare \
 	web-preview \
 	web-publish \

@@ -73,16 +73,8 @@ jobs:
           npm ci --prefix crates/acorn-web
           cd crates/acorn-web
           npx playwright install --with-deps --only-shell chromium
-      - name: Check application publication policy
-        run: make check-release-apps
-      - name: Build Pages site and design Storybook
-        env:
-          WEB_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-        run: make web-pages
-      - name: Test navigation, direct routes, Storybook and Oakley
-        env:
-          WEB_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-        run: make web-test-pages
+      - name: Check, build, and test Pages site
+        run: make web-pages-check
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: target/dx/acorn-web/release/web/public
