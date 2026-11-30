@@ -3,6 +3,26 @@ name: Deploy ACORN browser and Storybook to Pages
 on:
   push:
     branches: [main]
+    paths:
+      - .github/workflows/acorn-web-pages.yml
+      - .oxlintrc.json
+      - Cargo.lock
+      - Cargo.toml
+      - Makefile
+      - crates/acorn-analysis/**
+      - crates/acorn-cli/assets/skills/acorn/**
+      - crates/acorn-core/**
+      - crates/acorn-diff/**
+      - crates/acorn-macros/**
+      - crates/acorn-schema/**
+      - crates/acorn-service/**
+      - crates/acorn-wasm/**
+      - crates/acorn-web/**
+      - docs/src/_assets/**
+      - rust-toolchain.toml
+      - scripts/package-acorn-skill.py
+      - tests/fixtures/**
+      - xtask/**
   workflow_dispatch:
 
 permissions:
