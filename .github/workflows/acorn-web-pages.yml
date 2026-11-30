@@ -1,8 +1,6 @@
 name: Deploy ACORN browser and Storybook to Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

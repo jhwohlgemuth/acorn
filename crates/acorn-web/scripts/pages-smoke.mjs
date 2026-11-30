@@ -85,10 +85,11 @@ try {
     assert.equal(await page.locator("#boot span").textContent(), "Plant an acorn, grow your science 🌱");
     await page.waitForFunction(() => { const image = document.querySelector("#boot img"); return image && image.complete && image.naturalWidth > 0; });
     await page.locator("#boot").waitFor({ state: "hidden" });
-    const oakley = page.getByRole("img", { name: "Oakley, ACORN agent chat preview" });
+    const oakley = page.getByRole("button", { name: "Chat with Oakley" });
     await oakley.waitFor({ state: "visible" });
-    assert.equal(await oakley.locator(".oakley-eyes").first().evaluate((eye) => getComputedStyle(eye).animationName), "oakley-preview-blink", "Oakley blinks in the live UI");
-    const blink = await oakley.locator(".oakley-eyes").first().evaluate((eye) => {
+    const eye = oakley.locator(".ok-blink").first();
+    assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "ok-blink", "Oakley blinks in the live UI");
+    const blink = await eye.evaluate((eye) => {
         const animation = eye.getAnimations()[0];
         animation.pause();
         animation.currentTime = 0;
@@ -100,18 +101,9 @@ try {
     });
     assert.ok(Math.abs(blink.openCenter - blink.closedCenter) < 0.5, `Oakley's blink stays centered: ${JSON.stringify(blink)}`);
     assert.ok(blink.closedHeight < blink.openHeight / 2, `Oakley's eyes close during a blink: ${JSON.stringify(blink)}`);
-    const leftEye = oakley.locator(".oakley-eye-left");
-    const restingX = await leftEye.evaluate((eye) => parseFloat(getComputedStyle(eye).x));
-    await oakley.hover();
-    await page.waitForTimeout(250);
-    assert.ok(await leftEye.evaluate((eye) => parseFloat(getComputedStyle(eye).x)) < restingX - 2, "Oakley glances left on hover");
-    await page.mouse.move(0, 0);
-    await page.waitForTimeout(250);
-    assert.ok(Math.abs(await leftEye.evaluate((eye) => parseFloat(getComputedStyle(eye).x)) - restingX) < 0.2, "Oakley looks forward after hover");
     assert.equal(await oakley.evaluate((avatar) => getComputedStyle(avatar).color), "rgb(0, 102, 44)", "Oakley uses the light-theme ink");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    assert.equal(await oakley.locator(".oakley-eyes").first().evaluate((eye) => getComputedStyle(eye).animationName), "none", "Oakley respects reduced motion");
-    assert.equal(await leftEye.evaluate((eye) => getComputedStyle(eye).transitionDuration), "0s", "Oakley's glance respects reduced motion");
+    assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "none", "Oakley respects reduced motion");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.waitForFunction(() => { const image = document.querySelector(".home-banner img"); return image?.complete && image.naturalWidth > 0; });
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).position !== "static");
