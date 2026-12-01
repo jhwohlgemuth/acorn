@@ -14,7 +14,7 @@ use crate::{
         http::HttpResponse,
     },
 };
-use acorn_core::{time::UnitOfTime, Scheme};
+use acorn_core::{time::UnitOfTime, Scheme, Untrusted};
 use acorn_macros::With;
 use core::{fmt, time::Duration};
 use secrecy::ExposeSecret;
@@ -303,8 +303,8 @@ impl InferenceFinishReason {
                 model: Some(model),
                 request_id: Some(request_id),
             },
-            structured,
-            text,
+            structured: structured.map(Untrusted::new),
+            text: Untrusted::new(text),
             usage,
         }
     }

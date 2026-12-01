@@ -131,9 +131,12 @@ async fn smoke(contents: &[u8]) {
         .infer_checked(&general_content_request())
         .await
         .expect("run general-content Ollama prompt");
-    assert!(!general.text.trim().is_empty(), "Ollama general-content prompt returned no text");
+    assert!(
+        !general.text.satisfies(|text| text.trim().is_empty()),
+        "Ollama general-content prompt returned no text"
+    );
     assert_eq!(general.provenance.backend, "ollama");
-    println!("{} General summary:\n{}", "[Ollama → ACORN]".cyan().bold(), general.text);
+    println!("{} General summary:\n{}", "[Ollama → ACORN]".cyan().bold(), general.text.terminal());
     let (activity, request) = hydrated_request();
     let activity = serde_json::to_string_pretty(&activity).expect("serialize hydrated RAD fixture");
     println!(
@@ -145,13 +148,13 @@ async fn smoke(contents: &[u8]) {
         "[ACORN → Ollama]".green().bold()
     );
     let result = client.infer_checked(&request).await.expect("run hydrated Ollama prompt");
-    assert!(!result.text.trim().is_empty(), "Ollama prompt returned no text");
+    assert!(!result.text.satisfies(|text| text.trim().is_empty()), "Ollama prompt returned no text");
     assert_eq!(result.provenance.backend, "ollama");
     println!(
         "{} Summary received ({} characters):\n{}",
         "[Ollama → ACORN]".cyan().bold(),
-        result.text.chars().count(),
-        result.text
+        result.text.terminal().to_string().chars().count(),
+        result.text.terminal()
     );
     println!("{} Now propose a safe, reviewable repair.", "[ACORN → Ollama]".green().bold());
     let report = vec![fix_reference()]

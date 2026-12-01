@@ -132,11 +132,14 @@ async fn smoke_mode(mode: EndpointMode, contents: &[u8]) {
         .infer_checked(&general_content_request())
         .await
         .expect("run general-content OpenAI-compatible prompt");
-    assert!(!general.text.trim().is_empty(), "{mode:?} general-content prompt returned no text");
+    assert!(
+        !general.text.satisfies(|text| text.trim().is_empty()),
+        "{mode:?} general-content prompt returned no text"
+    );
     println!(
         "{} General summary:\n{}",
         format!("[OpenAI-compatible {mode:?} → ACORN]").cyan().bold(),
-        general.text
+        general.text.terminal()
     );
     let (activity, request) = hydrated_request();
     let activity = serde_json::to_string_pretty(&activity).expect("serialize hydrated RAD fixture");
@@ -149,12 +152,12 @@ async fn smoke_mode(mode: EndpointMode, contents: &[u8]) {
         format!("[ACORN → OpenAI-compatible {mode:?}]").green().bold()
     );
     let result = client.infer_checked(&request).await.expect("run hydrated OpenAI-compatible prompt");
-    assert!(!result.text.trim().is_empty(), "{mode:?} prompt returned no text");
+    assert!(!result.text.satisfies(|text| text.trim().is_empty()), "{mode:?} prompt returned no text");
     println!(
         "{} Summary received ({} characters):\n{}",
         format!("[OpenAI-compatible {mode:?} → ACORN]").cyan().bold(),
-        result.text.chars().count(),
-        result.text
+        result.text.terminal().to_string().chars().count(),
+        result.text.terminal()
     );
     println!(
         "{} Now propose a safe, reviewable repair.",

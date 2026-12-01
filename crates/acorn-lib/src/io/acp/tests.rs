@@ -5,6 +5,7 @@ use crate::agent::{PromptContext, PromptScriptHydrator};
 use crate::analyzer::fix::{CheckReference, CheckReferences, FixOptions, IntoFixes};
 use acorn_cmd::{find_executable, CommandSpec};
 use acorn_core::Noul;
+use acorn_core::Untrusted;
 #[cfg(feature = "exec")]
 use acorn_schema::agent::PromptTemplateConfiguration;
 use acorn_schema::{
@@ -101,7 +102,7 @@ fn test_acp_inference_forwards_hydrated_zon_prompt_body() {
     let result = runtime()
         .block_on(client.infer_checked(&request(body)))
         .expect("forward hydrated ZON prompt");
-    assert_eq!(result.text, "zon prompt received");
+    assert_eq!(result.text, Untrusted::new("zon prompt received"));
 }
 #[cfg(feature = "exec")]
 #[test]
@@ -120,7 +121,7 @@ fn test_acp_inference_forwards_script_prompt_to_both_agent_ids() {
         let result = runtime()
             .block_on(Client::new(fake.config(agent_id)).infer_checked(&request))
             .expect("forward Rhai prompt through ACP");
-        assert_eq!(result.text, "fake response");
+        assert_eq!(result.text, Untrusted::new("fake response"));
         assert_eq!(result.provenance.agent.as_deref(), Some(agent_id));
     }
 }
@@ -153,7 +154,7 @@ fn test_acp_inference_streams_text_and_structured_output() {
     let fake = FakeAgent::compile();
     let client = Client::new(fake.config("fake"));
     let text = runtime().block_on(client.infer_checked(&request("plain"))).expect("stream text");
-    assert_eq!(text.text, "fake response");
+    assert_eq!(text.text, Untrusted::new("fake response"));
     assert_eq!(text.provenance.agent.as_deref(), Some("fake"));
     assert_eq!(text.provenance.request_id.as_deref(), Some("fake-session"));
     let mut structured_request = request("structured");
@@ -161,7 +162,7 @@ fn test_acp_inference_streams_text_and_structured_output() {
     let structured = runtime()
         .block_on(client.infer_checked(&structured_request))
         .expect("stream structured output");
-    assert_eq!(structured.structured, Some(json!({"answer": 42})));
+    assert_eq!(structured.structured, Some(Untrusted::new(json!({"answer": 42}))));
 }
 #[test]
 fn test_acp_inference_times_out() {
@@ -178,7 +179,7 @@ fn test_acp_observer_receives_text_and_cannot_change_permissions() {
     let observer = Arc::new(Observer::default());
     let client = Client::new(fake.config("fake")).with_observer(observer.clone() as Arc<dyn SessionObserver>);
     let text = runtime().block_on(client.infer_checked(&request("plain"))).expect("stream text");
-    assert_eq!(text.text, "fake response");
+    assert_eq!(text.text, Untrusted::new("fake response"));
     assert!(observer
         .events
         .lock()
@@ -292,7 +293,7 @@ fn test_claude_policy_negotiates_before_typed_inference_and_denies_permissions()
     let structured = runtime()
         .block_on(client.infer_checked(&request("structured").with_response_schema(Some(json!({"type":"object"})))))
         .expect("restricted typed inference");
-    assert_eq!(structured.structured, Some(json!({"answer":42})));
+    assert_eq!(structured.structured, Some(Untrusted::new(json!({"answer":42}))));
     let denied = runtime().block_on(client.infer_checked(&request("permission")));
     assert!(matches!(denied, Err(Error::PermissionDenied { .. })));
 }

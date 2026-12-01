@@ -8,7 +8,7 @@ use crate::{
     },
     util::constants::app::APPLICATION,
 };
-use acorn_core::time::UnitOfTime;
+use acorn_core::{time::UnitOfTime, Untrusted};
 use acorn_macros::With;
 use acorn_schema::agent::ModelSelector;
 use agent_client_protocol::{
@@ -417,7 +417,11 @@ impl InferencePermissionPolicy {
 }
 impl InferenceResult {
     fn from_acp(config: &AgentProcessConfig, request: &InferenceRequest, completion: PromptCompletion) -> Self {
-        let structured = request.response_schema.as_ref().and_then(|_| serde_json::from_str(&completion.text).ok());
+        let structured = request
+            .response_schema
+            .as_ref()
+            .and_then(|_| serde_json::from_str::<serde_json::Value>(&completion.text).ok())
+            .map(Untrusted::new);
         Self {
             finish_reason: completion.stop_reason.into(),
             provenance: InferenceProvenance {
@@ -427,7 +431,7 @@ impl InferenceResult {
                 request_id: Some(completion.session_id),
             },
             structured,
-            text: completion.text,
+            text: Untrusted::new(completion.text),
             usage: None,
         }
     }

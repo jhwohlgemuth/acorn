@@ -75,6 +75,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | WME-06 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | outbound MCP client integration tests |
 | SCU-02A | [Grid component catalog and Oakley design previews](features/grid-design-previews.md) | browser design-system catalog preview |
 | CMD-01 | [Centralize Rust subprocess construction through cmd! and args!](refactors/command-macro-convergence.md) | Command runtime API. |
+| UNT-04 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | Analyzer/check contract |
 
 ## Acceptance and external systems
 

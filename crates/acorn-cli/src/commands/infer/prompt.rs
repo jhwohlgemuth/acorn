@@ -66,7 +66,7 @@ impl Render for InferenceResult {
     fn render(&self, output: InferenceOutputFormat) -> Void {
         match output {
             | InferenceOutputFormat::Human => {
-                println!("{}", self.text);
+                println!("{}", human_output(self));
                 Ok(())
             }
             | InferenceOutputFormat::Json => render_json(&Output::Result { result: self }),
@@ -272,6 +272,10 @@ fn expand_paths(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
             }
         })
         .map(|values| values.into_iter().collect())
+}
+/// Terminal-safe human rendering of untrusted inference text.
+pub(super) fn human_output(result: &InferenceResult) -> String {
+    result.text.terminal().to_string()
 }
 fn merge_data(values: Vec<Value>) -> Result<Map<String, Value>> {
     values.into_iter().try_fold(Map::new(), |data, value| match value {

@@ -1,7 +1,9 @@
-use super::super::prompt::{apply_sets, decode, run, source, Options, PromptSource};
+use super::super::prompt::{apply_sets, decode, human_output, run, source, Options, PromptSource};
 use crate::cli::arguments::{
     AcpAgentKind, InferenceArgs, InferenceBackendKind, InferenceEndpointMode, InferenceOutputFormat, PromptDataFormatArg, PromptRun,
 };
+use acorn::agent::{InferenceFinishReason, InferenceProvenance, InferenceResult};
+use acorn_core::Untrusted;
 use acorn_schema::validation::Validate;
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre::Result;
@@ -206,6 +208,22 @@ fn test_globbed_inputs_are_sorted_and_merged() {
         arguments.load(None).expect("load prompt data").get("text"),
         Some(&Value::String("first\n\nsecond".to_string()))
     );
+}
+#[test]
+fn test_human_output_strips_terminal_controls_from_model_text() {
+    let result = InferenceResult {
+        finish_reason: InferenceFinishReason::Stop,
+        provenance: InferenceProvenance {
+            agent: None,
+            backend: "memory".to_string(),
+            model: None,
+            request_id: None,
+        },
+        structured: None,
+        text: Untrusted::new("\u{1b}[2J\u{1b}]0;x\u{7}ok"),
+        usage: None,
+    };
+    assert_eq!(human_output(&result), "ok");
 }
 #[test]
 fn test_set_accepts_typed_scalars_and_rejects_type_changes() {

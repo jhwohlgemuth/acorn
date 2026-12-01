@@ -7,6 +7,7 @@ use crate::analyzer::{check, CheckCategory, CheckSeverity};
 use acorn_core::prelude::Box;
 use acorn_core::util::{constants::app::APPLICATION, MimeType};
 use acorn_core::Noul;
+use acorn_core::Untrusted;
 use acorn_schema::{
     standard::Standard::ResearchActivityData,
     vocabulary::{VocabularyFuzzyMode, VocabularyOutcome},
@@ -70,7 +71,7 @@ fn result(reference: &CheckReference) -> InferenceResult {
             model: Some("fixture-model".to_string()),
             request_id: Some("fixture-request".to_string()),
         },
-        structured: Some(json!({
+        structured: Some(Untrusted::new(json!({
             "fixes": [{
                 "actions": [{
                     "description": "Replace an invalid title",
@@ -99,8 +100,8 @@ fn result(reference: &CheckReference) -> InferenceResult {
                 "target": "activity.json"
             }],
             "version": FIX_ENVELOPE_VERSION
-        })),
-        text: String::new(),
+        }))),
+        text: Untrusted::new(String::new()),
         usage: Some(InferenceUsage {
             input_tokens: Some(10),
             output_tokens: Some(20),

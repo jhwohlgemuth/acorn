@@ -2,6 +2,7 @@ use super::*;
 use crate::agent::{InMemoryBackend, InferenceFinishReason, InferenceProvenance, InferenceResult};
 use crate::analyzer::fix::FixOptions;
 use crate::io::mcp::{CapabilitySelectionContext, ExecutionContext, ExecutionOutcome};
+use acorn_core::Untrusted;
 use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
@@ -41,7 +42,7 @@ async fn test_configured_fix_proposal_builds_reviewable_diff_without_writing() {
             model: Some("fixture".to_string()),
             request_id: Some("fixture-request".to_string()),
         },
-        structured: Some(json!({
+        structured: Some(Untrusted::new(json!({
             "fixes": [{
                 "actions": [{
                     "description": "Replace invalid email",
@@ -70,8 +71,8 @@ async fn test_configured_fix_proposal_builds_reviewable_diff_without_writing() {
                 "target": target
             }],
             "version": "1"
-        })),
-        text: String::new(),
+        }))),
+        text: Untrusted::new(String::new()),
         usage: None,
     });
     let output = AnalysisFixInput { analysis: analysis.clone() }

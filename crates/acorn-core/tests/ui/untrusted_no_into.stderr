@@ -1,0 +1,32 @@
+error[E0277]: the trait bound `String: From<Untrusted>` is not satisfied
+ --> tests/ui/untrusted_no_into.rs:5:27
+  |
+5 |     let _: String = value.into();
+  |                           ^^^^ the trait `From<Untrusted>` is not implemented for `String`
+  |
+  = help: `String` implements trait `From<T>`:
+            From<&String>
+            From<&mut str>
+            From<&str>
+            From<Box<str>>
+            From<Cow<'_, str>>
+            From<char>
+            From<typed_path::common::utf8::pathbuf::Utf8PathBuf<T>>
+            From<uuid::Uuid>
+  = note: required for `Untrusted` to implement `Into<String>`
+
+error[E0277]: the trait bound `String: From<Untrusted>` is not satisfied
+ --> tests/ui/untrusted_no_into.rs:6:13
+  |
+6 |     let _ = String::from(Untrusted::<String>::new("text"));
+  |             ^^^^^^ the trait `From<Untrusted>` is not implemented for `String`
+  |
+  = help: `String` implements trait `From<T>`:
+            From<&String>
+            From<&mut str>
+            From<&str>
+            From<Box<str>>
+            From<Cow<'_, str>>
+            From<char>
+            From<typed_path::common::utf8::pathbuf::Utf8PathBuf<T>>
+            From<uuid::Uuid>

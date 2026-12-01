@@ -144,6 +144,7 @@ dependencies = [
  "strsim",
  "strum 0.28.0",
  "triomphe",
+ "trybuild",
  "urlencoding",
 ]
 

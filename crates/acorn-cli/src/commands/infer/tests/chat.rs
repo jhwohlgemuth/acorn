@@ -14,6 +14,7 @@ use acorn::analyzer::{
 use acorn::util::StringConversion;
 use acorn_core::util::MimeType;
 use acorn_core::Noul;
+use acorn_core::Untrusted;
 use acorn_core::{
     time::{Milliseconds, UnitOfTime},
     Location,
@@ -113,7 +114,7 @@ fn result(reason: InferenceFinishReason, text: &str) -> InferenceResult {
             request_id: None,
         },
         structured: None,
-        text: text.to_string(),
+        text: Untrusted::new(text),
         usage: None,
     }
 }
@@ -131,6 +132,16 @@ async fn test_absolute_confirmed_metadata_path_can_be_attached() {
     assert!(driver.state().target().is_some());
 }
 #[tokio::test]
+async fn test_assistant_answer_strips_terminal_controls_from_model_text() {
+    let backend = InMemoryBackend::new(result(InferenceFinishReason::Stop, "\u{1b}[2J\u{1b}]0;x\u{7}ok\n"));
+    let mut driver = ChatDriver::new(&backend, fixtures(), true, None, None, Milliseconds::new(3000));
+    assert_eq!(driver.reply("Check this").await.expect("reply"), "ok");
+    assert!(matches!(
+        driver.state().events().last(),
+        Some(ChatEvent::Turn(turn)) if turn.role == ChatRole::Assistant && turn.text == "ok"
+    ));
+}
+#[tokio::test]
 async fn test_cancellation_does_not_record_an_assistant_turn() {
     let backend = InMemoryBackend::new(result(InferenceFinishReason::Stop, "Late reply"));
     let mut driver = ChatDriver::new(&backend, fixtures(), true, None, None, Milliseconds::new(3000));
@@ -141,6 +152,13 @@ async fn test_cancellation_does_not_record_an_assistant_turn() {
         .events()
         .iter()
         .any(|event| matches!(event, ChatEvent::Turn(turn) if turn.role == ChatRole::Assistant)));
+}
+#[tokio::test]
+async fn test_control_only_answer_is_rejected_as_empty() {
+    let backend = InMemoryBackend::new(result(InferenceFinishReason::Stop, "\u{1b}[2J\u{1b}]0;x\u{7}"));
+    let mut driver = ChatDriver::new(&backend, fixtures(), true, None, None, Milliseconds::new(3000));
+    assert!(driver.reply("Check this").await.is_err());
+    assert!(matches!(driver.state().events().last(), Some(ChatEvent::Failed(message)) if message.contains("empty answer")));
 }
 #[test]
 fn test_fix_execution_root_matches_only_the_reviewed_path() {

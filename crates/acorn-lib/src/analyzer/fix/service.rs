@@ -142,13 +142,16 @@ impl TryFrom<InferenceResult> for SuggestionEnvelope {
     fn try_from(result: InferenceResult) -> Result<Self, Self::Error> {
         match result.finish_reason.is_refusal() {
             | true => Err(eyre!("Inference backend refused the fix suggestion request")),
-            | false => result
-                .structured
-                .map_or_else(
-                    || serde_json::from_str(&result.text).map_err(|why| eyre!("Fix response is not valid JSON — {why}")),
-                    Ok,
-                )
-                .and_then(Self::parse),
+            | false => result.structured.map_or_else(
+                || {
+                    result.text.verify(|text| {
+                        serde_json::from_str(&text)
+                            .map_err(|why| eyre!("Fix response is not valid JSON — {why}"))
+                            .and_then(Self::parse)
+                    })
+                },
+                |structured| structured.verify(Self::parse),
+            ),
         }
     }
 }

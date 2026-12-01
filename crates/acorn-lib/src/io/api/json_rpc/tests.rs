@@ -6,6 +6,7 @@ use crate::agent::{
 };
 use crate::analyzer::fix::{CheckReference, FixOptions, FixReport, FixSuggestionRequest, IntoFixes, FIX_ENVELOPE_VERSION};
 use acorn_core::util::constants::app::APPLICATION;
+use acorn_core::Untrusted;
 use acorn_schema::agent::{FrontMatter, PromptFileAsset};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -37,7 +38,7 @@ fn fix_reference() -> CheckReference {
 }
 fn fix_result(reference: &CheckReference) -> InferenceResult {
     InferenceResult {
-        structured: Some(serde_json::json!({
+        structured: Some(Untrusted::new(serde_json::json!({
             "fixes": [{
                 "actions": [{
                     "instructions": "Replace the title with a valid value",
@@ -64,8 +65,8 @@ fn fix_result(reference: &CheckReference) -> InferenceResult {
                 "target": "activity.json"
             }],
             "version": FIX_ENVELOPE_VERSION
-        })),
-        text: String::new(),
+        }))),
+        text: Untrusted::new(String::new()),
         ..inference_result()
     }
 }
@@ -93,7 +94,7 @@ fn inference_result() -> InferenceResult {
             request_id: Some("registered-request".to_string()),
         },
         structured: None,
-        text: "registered result".to_string(),
+        text: Untrusted::new("registered result"),
         usage: None,
     }
 }

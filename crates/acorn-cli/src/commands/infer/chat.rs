@@ -175,7 +175,7 @@ impl<'a, B: InferenceBackend> ChatDriver<'a, B> {
                         }
                         | Some(Ok(result)) => {
                             self.provenance = Some(result.provenance.clone());
-                            let answer = result.text.trim().to_string();
+                            let answer = result.text.terminal().to_string().trim().to_string();
                             if answer.is_empty() {
                                 let message = "Metadata conversation returned an empty answer";
                                 self.state = self.state.dispatch(ChatAction::Failure(message.to_string())).state;

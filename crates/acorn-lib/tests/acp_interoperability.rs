@@ -135,8 +135,11 @@ fn run_agent_interoperability<A: AgentProfile>() {
     let general = runtime
         .block_on(client.infer_checked(&general_content_request()))
         .expect("run general-content ACP prompt");
-    assert!(!general.text.trim().is_empty(), "ACP general-content prompt returned no text");
-    println!("{} General summary:\n{}", response_label.as_str().cyan().bold(), general.text);
+    assert!(
+        !general.text.satisfies(|text| text.trim().is_empty()),
+        "ACP general-content prompt returned no text"
+    );
+    println!("{} General summary:\n{}", response_label.as_str().cyan().bold(), general.text.terminal());
     let (activity, request) = hydrated_request();
     let activity = serde_json::to_string_pretty(&activity).expect("serialize hydrated RAD fixture");
     println!(
@@ -148,12 +151,12 @@ fn run_agent_interoperability<A: AgentProfile>() {
         request_label.as_str().green().bold()
     );
     let result = runtime.block_on(client.infer_checked(&request)).expect("run hydrated ACP prompt");
-    assert!(!result.text.trim().is_empty(), "ACP prompt returned no text");
+    assert!(!result.text.satisfies(|text| text.trim().is_empty()), "ACP prompt returned no text");
     println!(
         "{} Summary received ({} characters):\n{}",
         response_label.as_str().cyan().bold(),
-        result.text.chars().count(),
-        result.text
+        result.text.terminal().to_string().chars().count(),
+        result.text.terminal()
     );
     println!("{} Now propose a safe, reviewable repair.", request_label.as_str().green().bold());
     let report = runtime

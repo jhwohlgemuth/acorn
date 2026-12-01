@@ -4,6 +4,7 @@ use crate::error::ApiResult;
 use acorn_core::{
     prelude::{Box, String},
     time::{Milliseconds, UnitOfTime},
+    Untrusted,
 };
 use acorn_macros::With;
 use acorn_schema::agent::{FrontMatter, PromptFileAsset, PromptTemplateConfiguration};
@@ -145,9 +146,9 @@ pub struct InferenceResult {
     /// Secret-free backend provenance.
     pub provenance: InferenceProvenance,
     /// Parsed structured output when available.
-    pub structured: Option<Value>,
+    pub structured: Option<Untrusted<Value>>,
     /// Final text assembled by the backend.
-    pub text: String,
+    pub text: Untrusted<String>,
     /// Usage reported by the backend when available.
     pub usage: Option<InferenceUsage>,
 }

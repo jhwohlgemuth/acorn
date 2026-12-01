@@ -4,6 +4,7 @@ use crate::agent::{
 };
 use crate::io::config::ApplicationConfiguration;
 use crate::test::server::TestServer;
+use acorn_core::Untrusted;
 use alloc::sync::Arc;
 use axum::{routing::post, Json, Router};
 use core::sync::atomic::{AtomicBool, Ordering};
@@ -66,7 +67,7 @@ fn fake(reason: InferenceFinishReason, text: &str) -> FakeBackend {
                 request_id: Some("request-1".to_string()),
             },
             structured: None,
-            text: text.to_string(),
+            text: Untrusted::new(text),
             usage: None,
         },
     }

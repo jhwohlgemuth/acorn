@@ -6,6 +6,7 @@ use crate::{
     test::server::TestServer,
 };
 use acorn_core::Noul;
+use acorn_core::Untrusted;
 use acorn_schema::agent::{FrontMatter, PromptFileAsset};
 use alloc::sync::Arc;
 use axum::{extract::State as AxumState, http::StatusCode, routing::post, Json, Router};
@@ -219,7 +220,7 @@ async fn test_ollama_client_uses_chat_endpoint_and_reports_ollama_provenance() {
     );
     let result = client.infer_checked(&request("local prompt")).await.expect("Ollama-compatible inference");
     assert_eq!(result.provenance.backend, "ollama");
-    assert_eq!(result.text, "same response");
+    assert_eq!(result.text, Untrusted::new("same response"));
     let recorded = {
         let requests = state.requests.lock().unwrap_or_else(PoisonError::into_inner);
         assert_eq!(requests.len(), 1);
@@ -289,7 +290,7 @@ async fn test_endpoint_modes_send_distinct_structured_output_shapes() {
         .infer_checked(&structured)
         .await
         .expect("chat structured inference");
-    assert_eq!(responses_result.structured, Some(json!({"answer":42})));
+    assert_eq!(responses_result.structured, Some(Untrusted::new(json!({"answer":42}))));
     assert_eq!(chat_result.structured, responses_result.structured);
     {
         let requests = state.requests.lock().unwrap_or_else(PoisonError::into_inner);
@@ -365,7 +366,7 @@ async fn test_provider_errors_and_refusals_are_typed() {
     ));
     let refusal = client.infer_checked(&request("refuse")).await.expect("typed refusal");
     assert_eq!(refusal.finish_reason, InferenceFinishReason::Refusal);
-    assert_eq!(refusal.text, "request refused");
+    assert_eq!(refusal.text, Untrusted::new("request refused"));
     assert_eq!(
         refusal.usage,
         Some(InferenceUsage {
@@ -403,7 +404,7 @@ async fn test_structured_output_fallback_parses_without_advertised_capability() 
         .infer_checked(&structured)
         .await
         .expect("structured fallback");
-    assert_eq!(result.structured, Some(json!({"answer":42})));
+    assert_eq!(result.structured, Some(Untrusted::new(json!({"answer":42}))));
     {
         let requests = state.requests.lock().unwrap_or_else(PoisonError::into_inner);
         assert_eq!(requests.first().and_then(|(_, body)| body.get("text")), None);

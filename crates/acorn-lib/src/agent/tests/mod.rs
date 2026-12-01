@@ -3,6 +3,8 @@ use super::prompt::{Prompt, PromptFileAssetExt, Rendered};
 use super::*;
 #[cfg(feature = "template")]
 use acorn_core::Noul;
+#[cfg(any(feature = "acp", feature = "analysis"))]
+use acorn_core::Untrusted;
 #[cfg(feature = "template")]
 use acorn_schema::agent::PromptTemplateConfiguration;
 use acorn_schema::agent::{FrontMatter, PromptFileAsset};
@@ -57,8 +59,8 @@ fn result() -> InferenceResult {
             model: Some("test-model".to_string()),
             request_id: Some("test-request".to_string()),
         },
-        structured: Some(json!({"summary": "done"})),
-        text: "done".to_string(),
+        structured: Some(Untrusted::new(json!({"summary": "done"}))),
+        text: Untrusted::new("done"),
         usage: Some(InferenceUsage {
             input_tokens: Some(3),
             output_tokens: Some(1),
@@ -266,6 +268,17 @@ fn test_inference_contract_round_trips_without_transport_or_secret_fields() {
     assert!(!text.contains("api_key"));
     assert!(!text.contains("http_status"));
     assert!(!text.contains("permission_request_id"));
+}
+#[cfg(any(feature = "acp", feature = "analysis"))]
+#[test]
+fn test_inference_result_wire_format_and_schema_are_unchanged_by_untrusted() {
+    let encoded = serde_json::to_value(result()).unwrap();
+    assert_eq!(encoded.get("text"), Some(&json!("done")));
+    assert_eq!(encoded.get("structured"), Some(&json!({"summary": "done"})));
+    assert_eq!(serde_json::from_value::<InferenceResult>(encoded).unwrap(), result());
+    let schema = serde_json::to_value(schemars::schema_for!(InferenceResult)).unwrap();
+    assert_eq!(schema.pointer("/properties/text/type"), Some(&json!("string")));
+    assert!(!schema.to_string().contains("Untrusted"));
 }
 #[cfg(any(feature = "acp", feature = "analysis"))]
 #[tokio::test]

@@ -17,7 +17,7 @@ use acorn_core::prelude::{Box, String, Vec};
 use acorn_core::util::constants::app::APPLICATION;
 use acorn_core::util::SemanticVersion;
 use acorn_core::util::{MarkdownSupport, MimeType};
-use acorn_core::Location;
+use acorn_core::{Location, Untrusted};
 use acorn_schema::agent::tools::ToolEffects;
 use acorn_schema::agent::tools::{ToolDefinition, ToolExposure, ToolResult};
 #[cfg(feature = "agentic")]
@@ -163,8 +163,8 @@ struct InferenceTaskInput {
 #[derive(Debug, JsonSchema, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct InferenceTaskOutput {
-    text: String,
-    structured: Option<Value>,
+    text: Untrusted<String>,
+    structured: Option<Untrusted<Value>>,
     provenance: InferenceProvenance,
     usage: Option<InferenceUsage>,
 }
@@ -366,7 +366,7 @@ impl TryFrom<InferenceResult> for InferenceTaskOutput {
     type Error = Report;
 
     fn try_from(result: InferenceResult) -> Result<Self, Self::Error> {
-        match (result.finish_reason, result.text.trim().is_empty()) {
+        match (result.finish_reason, result.text.satisfies(|text| text.trim().is_empty())) {
             | (InferenceFinishReason::Stop, false) => Ok(Self {
                 text: result.text,
                 structured: result.structured,
@@ -512,11 +512,15 @@ impl ToolRegistry {
                                 };
                                 result
                                     .and_then(InferenceTaskOutput::try_from)
-                                    .and_then(|output| match response_validator.as_ref() {
-                                        | Some(validator) if !output.structured.as_ref().is_some_and(|value| validator.is_valid(value)) => {
-                                            Err(eyre!("Inference result failed the declared response schema"))
+                                    .and_then(|output| {
+                                        let structured = output.structured.as_ref();
+                                        let conforms = response_validator.as_ref().is_none_or(|validator| {
+                                            structured.is_some_and(|value| value.satisfies(|value| validator.is_valid(value)))
+                                        });
+                                        match conforms {
+                                            | true => Ok(output),
+                                            | false => Err(eyre!("Inference result failed the declared response schema")),
                                         }
-                                        | _ => Ok(output),
                                     })
                                     .and_then(|output| {
                                         serde_json::to_value(output).map_err(|why| eyre!("Failed to serialize inference result — {why}"))

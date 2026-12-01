@@ -50,5 +50,5 @@ fn main() -> Result<()> {
                         .and_then(|runtime| runtime.block_on(Client::new(config).infer_checked(&request)).map_err(Into::into))
                 })
         })
-        .map(|result| println!("{}", result.text))
+        .map(|result| println!("{}", result.text.terminal()))
 }

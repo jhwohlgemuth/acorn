@@ -104,6 +104,7 @@ Order favors remaining capability work and readiness; acceptance-only and indefi
 | 56 | [Generic ask executor adapters](features/ask-executor-adapters.md) | waiting-on-validation | high | high | A− | High | Heterogeneous executor matrix/release waits for owner-deferred PAR-16; existing non-Needle adapters remain available. |
 | 57 | [Needle 2 to Needle 3 upgrade](migrations/needle-3-upgrade.md) | waiting-on-validation | high | medium | A | High | Needle and Windows work deferred; historical Linux passes do not close the native Windows release row. |
 | 58 | [Headless CI SharePoint JSONL download](features/sharepoint-headless-ci-download/index.md) | planned | high | high | A− | High | Shared auth exists; SPD-26 accepted capture/native handoff and tenant federation approval precede HCI. |
+| 59 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | planned | high | medium | not-assessed | High | Added 2026-12-01 after the portfolio review. `Untrusted` type, lint gate and typed inference boundary implemented; UNT-03 closed the CLI terminal sinks; UNT-04 per-fix approval is ready; fix text/payload phases follow. |
 
 ## Coordination records
 

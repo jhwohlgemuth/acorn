@@ -3,6 +3,7 @@ use crate::agent::{
     InferenceBackend, InferenceCapabilities, InferenceFinishReason, InferenceFuture, InferenceProvenance, InferenceRequest, InferenceResult,
 };
 use crate::io::config::ApplicationConfiguration;
+use acorn_core::Untrusted;
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, Ordering};
 use serde_json::json;
@@ -53,7 +54,7 @@ fn backend(finish_reason: InferenceFinishReason, text: &str) -> FakeBackend {
                 request_id: Some("session-1".to_string()),
             },
             structured: None,
-            text: text.to_string(),
+            text: Untrusted::new(text),
             usage: None,
         },
     }
