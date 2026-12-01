@@ -138,7 +138,7 @@ Windows and Intel macOS remain owner-deferred in the existing portfolio. Native 
 - Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: MR !28 merged; owner authorizes unattended integration and merge after passing tests
-- Exact write set: modular implementation paths in commit `11393084`; `.wiki/refactors/modular-app-themes/{index,progress}.md`; `.wiki/{index,plan-network,parallel-execution}.md`; `.wiki/refactors/index.md`
+- Exact write set: modular implementation paths in commit `11393084`; `crates/acorn-web/design-system/storybook/test.mjs`; `.wiki/refactors/modular-app-themes/{index,progress}.md`; `.wiki/{index,plan-network,parallel-execution}.md`; `.wiki/refactors/index.md`
 - Primary integration lock: Shared frontend theme runtime
 - Outcome: Preserve the new main components and styles in generated templates, push a main-based MR and establish current-source validation. Keep native/control acceptance explicit in the remaining phases.
 - Focused validation: generator/schema/watch tests, runtime/map tests, browser build and lint, matched production visual checks, applicable native and CI checks
