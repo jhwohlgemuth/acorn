@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "light",
+  "label": "Light",
+  "group": "ACORN",
+  "note": "",
+  "order": 1,
+  "colorScheme": "light",
+  "defaultSyntax": "acorn-light",
+  "branding": "light",
+  "pickerClass": "theme-selector-acorn",
+  "preview": false,
+  "effect": "none",
+  "accents": [],
+  "description": "Using your saved theme preference.",
+  "assets": []
+}

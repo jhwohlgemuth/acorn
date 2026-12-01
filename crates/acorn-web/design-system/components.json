@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "baselineRevision": "44cdd382",
-  "themes": ["dark", "light", "uswds"],
+  "themes": ["dark", "light", "uswds", "retro", "grid"],
   "components": [
     {"id":"type-color","name":"Type and color","category":"foundation","source":"assets/app.css:1","selector":".workspace, h1, .muted","states":["heading","body","muted","surface"],"role":"text and decorative swatches","keyboard":"none","anchor":"#type-color"},
     {"id":"icons","name":"Icons","category":"foundation","source":"src/ui.rs:309","selector":".nav-icon","states":["decorative","labeled"],"role":"image or hidden decoration","keyboard":"none","anchor":"#icons"},

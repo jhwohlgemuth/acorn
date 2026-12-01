@@ -24,6 +24,7 @@ mod snapshot;
 mod software;
 mod syntax;
 mod tabs;
+mod themes_generated;
 mod ui;
 mod window_sync;
 mod workspace;

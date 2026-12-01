@@ -6,6 +6,16 @@
 <meta name="description" content="ACORN Research Intelligence: local tools for Research Activity Data">
 <link rel="icon" href="data:,">
 <style>
+html[data-theme=dark]{--canvas:#1f2229;--side:#252931;--card:#252931;--border:#3c414e;--text:#abb2bf;--muted:#969daa;--hover:#2e333d;--active:#2e333d;--focus:#61afef;--heading:#c0c4ce;--link:#61afef;--code:#282c34;--button-shadow:#435675;--button-accent-shadow:#397552;--status-active:#61afef;--status-canceled:#e9989e;--status-completed:#98c379;--status-paused:#e5c07b;color-scheme:dark}
+html[data-theme=dark],html[data-theme=dark] #boot{background:var(--canvas);color:var(--text)}
+html[data-theme=light]{--canvas:#f7f8fa;--side:#fff;--card:#fff;--border:#d6dae1;--text:#242931;--muted:#5d6570;--hover:#edf1ef;--active:#e1f0e7;--focus:#00662c;--heading:#242931;--link:#00662c;--code:#f7f8fa;--button-shadow:#343b45;--button-accent-shadow:#174b2e;--status-active:#005a9c;--status-canceled:#8f231b;--status-completed:#176d39;--status-paused:#825000;color-scheme:light}
+html[data-theme=light],html[data-theme=light] #boot{background:var(--canvas);color:var(--text)}
+html[data-theme=uswds]{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--canvas:#fff;--side:#f0f0f0;--card:#fff;--border:#adadad;--text:#1b1b1b;--muted:#565c65;--hover:#e6e6e6;--active:#d9e8f6;--focus:#005ea2;--heading:#1b1b1b;--link:#005ea2;--code:#f0f0f0;--button-shadow:#454545;--button-accent-shadow:#1a4480;--status-active:#005ea2;--status-canceled:#b50909;--status-completed:#216e1f;--status-paused:#936f38;--code-selection:#005ea233;--syntax-call:#1a4480;--syntax-deleted:#b50909;--syntax-keyword:#005ea2;--syntax-name:#775540;--syntax-number:#936f38;--syntax-operator:#07648d;--syntax-property:#1a4480;--syntax-string:#216e1f;--syntax-type:#162e51;color-scheme:light}
+html[data-theme=uswds],html[data-theme=uswds] #boot{background:var(--canvas);color:var(--text)}
+html[data-theme=retro]{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--canvas:#c7d1a4;--side:#bcc794;--card:#d3dbb2;--border:#3d4a24;--text:#2c3618;--muted:#4c582c;--hover:#bcc794;--active:#aebd84;--focus:#24506b;--heading:#1e2610;--link:#2c3618;--code:#e6ebd2;--button-shadow:#3d4a24;--button-accent-shadow:#3d4a24;--status-active:#24506b;--status-canceled:#7a2a1a;--status-completed:#2c3618;--status-paused:#6b5a12;color-scheme:light}
+html[data-theme=retro],html[data-theme=retro] #boot{background:var(--canvas);color:var(--text)}
+html[data-theme=grid]{--grid-accent:#64dbea;--grid-edge:color-mix(in srgb,var(--grid-accent) 44%,#172838);--canvas:color-mix(in srgb,var(--grid-accent) 3%,#080d16);--side:color-mix(in srgb,var(--grid-accent) 6%,#0c1421);--card:color-mix(in srgb,var(--grid-accent) 8%,#111d2b);--border:color-mix(in srgb,var(--grid-accent) 30%,#1a3244);--text:#d2e9ed;--muted:#9eb8c1;--hover:color-mix(in srgb,var(--grid-accent) 11%,#101b28);--active:color-mix(in srgb,var(--grid-accent) 18%,#102332);--focus:var(--grid-accent);--heading:#ecfbff;--link:var(--grid-accent);--code:color-mix(in srgb,var(--grid-accent) 5%,#0b1825);--button-bg:transparent;--button-shadow:transparent;--button-accent-shadow:transparent;--status-active:var(--grid-accent);--status-canceled:#ff5151;--status-completed:var(--grid-accent);--status-paused:#f5ce75;color-scheme:dark}
+html[data-theme=grid],html[data-theme=grid] #boot{background:var(--canvas);color:var(--text)}
 html{background:#1f2229;color:#abb2bf}
 #main:not([data-styles-ready]){visibility:hidden}
 #main[data-styles-ready]:has(.workspace)+#boot{display:none}
@@ -23,17 +33,19 @@ html[data-theme=grid],html[data-theme=grid] #boot{background:#080d16;color:#e8fa
 html[data-theme=uswds],html[data-theme=uswds] #boot{background:#fff;color:#1b1b1b;color-scheme:light}
 html[data-theme=retro],html[data-theme=retro] #boot{background:#c7d1a4;color:#2c3618;color-scheme:light;font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 html[data-theme=retro] #boot button{border:2px solid #3d4a24;border-radius:0;box-shadow:3px 3px 0 #3d4a24}
+
 </style>
 <script>
+window.acornThemes = [{"schemaVersion":1,"id":"dark","label":"Dark","group":"ACORN","note":"","order":0,"colorScheme":"dark","defaultSyntax":"one-dark","branding":"dark","pickerClass":"theme-selector-acorn","preview":false,"effect":"none","accents":[],"description":"Using your saved theme preference.","assets":[]},{"schemaVersion":1,"id":"light","label":"Light","group":"ACORN","note":"","order":1,"colorScheme":"light","defaultSyntax":"acorn-light","branding":"light","pickerClass":"theme-selector-acorn","preview":false,"effect":"none","accents":[],"description":"Using your saved theme preference.","assets":[]},{"schemaVersion":1,"id":"uswds","label":"USWDS","group":"","note":"Light only","order":2,"colorScheme":"light","defaultSyntax":"uswds","branding":"uswds","pickerClass":"theme-selector-uswds","preview":false,"effect":"none","accents":[],"description":"Using the USWDS appearance.","assets":[]},{"schemaVersion":1,"id":"retro","label":"Retro","group":"","note":"Field Terminal \u00b7 Light only","order":3,"colorScheme":"light","defaultSyntax":"acorn-light","branding":"light","pickerClass":"theme-selector-retro","preview":false,"effect":"none","accents":[],"description":"Using the light Retro appearance.","assets":[]},{"schemaVersion":1,"id":"grid","label":"Grid","group":"","note":"Dark only","order":4,"colorScheme":"dark","defaultSyntax":"one-dark","branding":"grid","pickerClass":"theme-selector-grid-theme","preview":false,"effect":"grid-glitch","accents":[{"id":"tron","label":"Tron"},{"id":"clu","label":"Clu"},{"id":"quorra","label":"Quorra"},{"id":"rinzler","label":"Hot pink"},{"id":"neon","label":"Neon green"}],"description":"Using the dark Grid appearance.","assets":[]}];
 if (new URLSearchParams(location.search).get('preview-loader') === '1') document.documentElement.setAttribute('data-loader-preview', '');
 window.acornThemeOverride = new URLSearchParams(location.search).get('theme');
 if (window.acornThemeOverride === 'gridcn') window.acornThemeOverride = 'grid';
 window.acornInitialEditorId = new URLSearchParams(location.search).get('acorn-editor') || /^acorn-editor:([^:]+):/.exec(window.name)?.[1] || '';
-if (!['dark', 'grid', 'light', 'retro', 'uswds'].includes(window.acornThemeOverride)) window.acornThemeOverride = '';
+if (!window.acornThemes.some(theme => theme.id === window.acornThemeOverride)) window.acornThemeOverride = '';
 window.acornInitialThemeMode = 'system';
 try {
     const savedTheme = localStorage.getItem('acorn.theme.v1');
-    if (['dark', 'grid', 'light', 'retro', 'system', 'uswds'].includes(savedTheme)) window.acornInitialThemeMode = savedTheme;
+    if ((savedTheme === 'system' || window.acornThemes.some(theme => theme.id === savedTheme))) window.acornInitialThemeMode = savedTheme;
 } catch {}
 window.acornInitialGridAccent = 'tron';
 try {
@@ -46,12 +58,8 @@ try {
     if (['acorn-light', 'auto', 'dracula', 'github', 'gruvbox', 'material-dark', 'night-owl', 'nord', 'one-dark', 'solarized', 'uswds', 'vscode'].includes(savedSyntax)) window.acornInitialSyntaxTheme = savedSyntax;
 } catch {}
 const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-window.acornInitialTheme = 'light';
-if (window.acornInitialThemeMode === 'dark' || (window.acornInitialThemeMode === 'system' && systemDark)) window.acornInitialTheme = 'dark';
-if (window.acornInitialThemeMode === 'uswds') window.acornInitialTheme = 'uswds';
-if (window.acornInitialThemeMode === 'retro') window.acornInitialTheme = 'retro';
-if (window.acornInitialThemeMode === 'grid') window.acornInitialTheme = 'grid';
-if (window.acornThemeOverride) window.acornInitialTheme = window.acornThemeOverride;
+window.acornInitialTheme = window.acornThemeOverride || (window.acornInitialThemeMode === 'system' ? systemDark ? 'dark' : 'light' : window.acornInitialThemeMode);
+document.documentElement.dataset.colorScheme = window.acornThemes.find(theme => theme.id === window.acornInitialTheme).colorScheme;
 document.documentElement.dataset.theme = window.acornInitialTheme;
 document.documentElement.dataset.gridAccent = window.acornInitialGridAccent;
 document.documentElement.dataset.syntaxTheme = window.acornInitialSyntaxTheme;

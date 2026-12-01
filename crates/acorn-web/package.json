@@ -6,7 +6,8 @@
     "build:editor": "node scripts/build-editor.mjs",
     "models": "node scripts/model-viewer.mjs",
     "test:design-system": "node --test scripts/design-system-catalog.test.mjs scripts/design-system-oakley.test.mjs",
-    "test:models-viewer": "node scripts/model-viewer-smoke.mjs"
+    "test:models-viewer": "node scripts/model-viewer-smoke.mjs",
+    "prebuild:editor": "python3 scripts/build-themes.py"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

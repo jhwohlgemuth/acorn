@@ -6,4 +6,4 @@ default_platform = "web"
 title = "ACORN Research Intelligence"
 
 [web.watcher]
-watch_path = ["src", "assets"]
+watch_path = ["src", "assets", "themes", "index.template.html", "scripts/build-themes.py"]

@@ -19,7 +19,17 @@ fn main() -> io::Result<()> {
             }
         }
     }
-    let status = Command::new("python3").arg("../../scripts/package-acorn-skill.py").status();
+    println!("cargo:rerun-if-changed=themes");
+    println!("cargo:rerun-if-changed=assets/app.template.css");
+    println!("cargo:rerun-if-changed=index.template.html");
+    println!("cargo:rerun-if-changed=scripts/build-themes.py");
+    let status = Command::new("python3").arg("scripts/build-themes.py").status().and_then(|status| {
+        if status.success() {
+            Command::new("python3").arg("../../scripts/package-acorn-skill.py").status()
+        } else {
+            Err(io::Error::other("could not generate theme packages"))
+        }
+    });
     if !status.is_ok_and(|status| status.success()) {
         return Err(io::Error::other("could not prepare the bundled ACORN skill"));
     }

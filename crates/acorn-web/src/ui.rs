@@ -794,30 +794,31 @@ fn InfoPage(page: String) -> Element {
                                     span { class: "theme-selector-name", "ACORN" }
                                 }
                                 div { class: "theme-choices", role: "group", "aria-label": "ACORN color mode",
-                                    for mode in ["Light", "Dark", "System"] {
-                                        button { "aria-label": mode, "data-theme-choice": mode.to_lowercase(), "aria-pressed": "false", onclick: move |_| { let mode = mode.to_lowercase(); script::choose_theme(&mode); }, "{mode}" }
+                                    for theme in crate::themes_generated::THEMES.iter().filter(|theme| theme.group == "ACORN").rev() {
+                                        button { "aria-label": theme.label, "data-theme-choice": theme.id, "aria-pressed": "false", onclick: move |_| { script::choose_theme(theme.id); }, "{theme.label}" }
                                     }
+                                    button { "aria-label": "System", "data-theme-choice": "system", "aria-pressed": "false", onclick: move |_| { script::choose_theme("system"); }, "System" }
                                 }
                             }
-                            button { class: "theme-selector theme-selector-uswds", "data-theme-choice": "uswds", "aria-pressed": "false", onclick: move |_| { script::choose_theme("uswds"); },
-                                span { class: "theme-thumbnail", "aria-hidden": "true", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
-                                span { class: "theme-selector-name", "USWDS" }
-                                span { class: "theme-selector-note", "Light only" }
-                            }
-                            button { class: "theme-selector theme-selector-retro", "data-theme-choice": "retro", "aria-pressed": "false", onclick: move |_| { script::choose_theme("retro"); },
-                                span { class: "theme-thumbnail", "aria-hidden": "true", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
-                                span { class: "theme-selector-name", "Retro" }
-                                span { class: "theme-selector-note", "Field Terminal · Light only" }
-                            }
-                            div { class: "theme-selector theme-selector-grid-theme", role: "group", "aria-label": "Grid theme", "data-grid-accent": "tron",
-                                button { class: "theme-selector-activate", "data-theme-choice": "grid", "aria-label": "Use Grid theme", "aria-pressed": "false", onclick: move |_| { script::choose_theme("grid"); },
-                                    span { class: "theme-thumbnail", "aria-hidden": "true", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
-                                    span { class: "theme-selector-name", "Grid" }
-                                }
-                                span { class: "theme-selector-note", "Dark only" }
-                                div { class: "grid-accent-choices", role: "group", "aria-label": "Grid accent color",
-                                    for (accent, label) in [("tron", "Tron"), ("clu", "Clu"), ("quorra", "Quorra"), ("rinzler", "Hot pink"), ("neon", "Neon green")] {
-                                        button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
+                            for theme in crate::themes_generated::THEMES.iter().filter(|theme| theme.group != "ACORN") {
+                                if theme.accents.is_empty() {
+                                    button { class: "theme-selector {theme.picker_class}", "data-theme-choice": theme.id, "aria-pressed": "false", onclick: move |_| { script::choose_theme(theme.id); },
+                                        span { class: "theme-thumbnail", "aria-hidden": "true", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                        span { class: "theme-selector-name", "{theme.label}" }
+                                        span { class: "theme-selector-note", "{theme.note}" }
+                                    }
+                                } else {
+                                    div { class: "theme-selector {theme.picker_class}", role: "group", "aria-label": "{theme.label} theme", "data-grid-accent": "tron",
+                                        button { class: "theme-selector-activate", "data-theme-choice": theme.id, "aria-label": "Use {theme.label} theme", "aria-pressed": "false", onclick: move |_| { script::choose_theme(theme.id); },
+                                            span { class: "theme-thumbnail", "aria-hidden": "true", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                            span { class: "theme-selector-name", "{theme.label}" }
+                                        }
+                                        span { class: "theme-selector-note", "{theme.note}" }
+                                        div { class: "grid-accent-choices", role: "group", "aria-label": "Grid accent color",
+                                            for (accent, label) in theme.accents.iter().copied() {
+                                                button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1179,8 +1180,17 @@ fn Shell() -> Element {
         .ok()
         .and_then(|value| value.as_string())
         .unwrap_or_else(|| "auto".into());
+    let initial_color_scheme = crate::themes_generated::THEMES
+        .iter()
+        .find(|theme| theme.id == initial_theme)
+        .map_or("dark", |theme| theme.color_scheme);
+    let initial_branding = crate::themes_generated::THEMES
+        .iter()
+        .find(|theme| theme.id == initial_theme)
+        .map_or("dark", |theme| theme.branding);
     let initially_dark = initial_theme == "dark";
     let initially_uswds = initial_theme == "uswds";
+    let initially_retro = initial_theme == "retro";
     let route = use_route::<Route>();
     let window_type = WindowType::for_route(&route, editor_popout());
     let current = match route {
@@ -1197,7 +1207,7 @@ fn Shell() -> Element {
     }));
     if window_type.is_dashboard() || window_type.is_code_editor() {
         rsx! {
-            div { class: "workspace standalone-window", "data-theme": initial_theme, "data-grid-accent": initial_grid_accent.clone(), "data-syntax-theme": initial_syntax_theme.clone(),
+            div { class: "workspace standalone-window", "data-theme": initial_theme, "data-color-scheme": initial_color_scheme, "data-branding": initial_branding, "data-grid-accent": initial_grid_accent.clone(), "data-syntax-theme": initial_syntax_theme.clone(),
                 div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions" }
                 div { id: "notification-template", class: "notification", "data-kind": "info", hidden: true,
                     span { class: "notification-icon notification-icon-success", Icon { name: "check" } }
@@ -1211,7 +1221,7 @@ fn Shell() -> Element {
     } else {
         rsx! {
             document::Link { rel: "stylesheet", href: asset!("/assets/vendor/driver.css") }
-            div { class: format!("workspace {} {}", if collapsed() { "compact" } else { "" }, if drawer() { "drawer-open" } else { "" }), onkeydown: move |event| { if event.key() == Key::Escape && drawer() { drawer.set(false); script::focus_nav_toggle(); } }, "data-theme": initial_theme, "data-grid-accent": initial_grid_accent, "data-syntax-theme": initial_syntax_theme,
+            div { class: format!("workspace {} {}", if collapsed() { "compact" } else { "" }, if drawer() { "drawer-open" } else { "" }), onkeydown: move |event| { if event.key() == Key::Escape && drawer() { drawer.set(false); script::focus_nav_toggle(); } }, "data-theme": initial_theme, "data-color-scheme": initial_color_scheme, "data-branding": initial_branding, "data-grid-accent": initial_grid_accent, "data-syntax-theme": initial_syntax_theme,
                 a { class: "skip", href: "#content-main", "Skip to content" }
                 header { class: "mobile-bar", span { AppName {} } button { id: "nav-toggle", onclick: move |_| { drawer.toggle(); if drawer() { script::focus_nav_link(); } }, "aria-expanded": drawer(), "aria-controls": "workspace-navigation", "aria-label": "Toggle navigation", Icon { name: match drawer() { true => "panel", false => "panel-open" } } } }
                 aside { id: "workspace-navigation", class: "sidebar", "aria-label": "Workspace navigation",
@@ -1271,7 +1281,7 @@ fn Shell() -> Element {
                     span { class: "notification-icon notification-icon-info", Icon { name: "info" } }
                     span { class: "notification-text" }
                     button { "aria-label": "Dismiss notification", "Dismiss" } }
-                main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", span { class: "theme-flag", "aria-hidden": "true", "🇺🇸" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-retro", "Retro" } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
+                main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", span { class: "theme-flag", "aria-hidden": "true", "🇺🇸" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-retro theme-static-package", hidden: !initially_retro, "Retro" } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
                     for (accent, label) in [("tron", "Tron"), ("clu", "Clu"), ("quorra", "Quorra"), ("rinzler", "Hot pink"), ("neon", "Neon green")] {
                         button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
                     }
