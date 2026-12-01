@@ -3,7 +3,7 @@ type: Plan
 title: Resolve workspace dependency audit findings
 description: Triage and remediate the unignored RustSec findings in the workspace lockfile, then restore the dependency audit gate.
 created: "2026-11-11"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-schema, acorn-server]
@@ -13,17 +13,19 @@ execution: phased
 phase_budget_hours: 5
 ---
 
+# Currency review — 2026-12-01
+
+Scope: `Cargo.lock`, `root/library/schema manifests`, `Makefile audit policy`, `cached cargo audit JSON from this review`; overlapping history through `b8579271` and the existing uncommitted tree. The fresh cached lockfile scan reports 53 vulnerability entries across 22 package names, including the one existing RUSTSEC-2023-0071 exception: 52 unignored entries under that policy. Database freshness is unknown (no last-updated/commit metadata), and no network refresh or reachability assessment was performed. AUD-01 must refresh and triage; the old count of 38 is obsolete. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
 # Goal
 
 Restore a passing `make audit` for the workspace. Own dependency and lockfile remediation separately from completed feature plans. Preserve supported behavior and feature boundaries while upgrading dependencies.
 
 # Current evidence
 
-On November 11, 2026, `cargo audit --no-fetch --json` reported 39 vulnerability entries in `Cargo.lock`; 38 remain after excluding `RUSTSEC-2023-0071`, which `make audit` already ignores. They span 18 package names: `ammonia`, `calamine`, `crossbeam-epoch`, `crypto-bigint`, `libsqlite3-sys`, `libz-sys`, `lopdf`, `pulldown-cmark`, `quinn-proto`, `rmcp`, `rustls`, `rustls-webpki`, `webpki-root-certs`, `webpki-roots`, `zip`, `zstd`, `zstd-safe`, and `zstd-sys`. No finding names `ron`. The scan used the locally cached advisory database; refresh it during triage.
+On 2026-11-30, `cargo audit --no-fetch --json` against the current `Cargo.lock` reported 53 vulnerability entries across 22 package names. The existing Makefile exception `RUSTSEC-2023-0071` accounts for one entry, leaving **52 unignored entries**. The command exited 1 as expected for findings. The cached database reports 1,566 advisories but no last-updated or commit metadata; freshness is unknown and no network refresh was performed.
 
-The prior RON validation run passed dependency-usage analysis but failed the advisory scan. A November 11 `make audit` retry began rebuilding dependency-usage analysis and was interrupted after the independent lockfile scan confirmed the blocker; it is not a passing full audit.
-
-The workspace directly declares `rmcp` 1.x and `rustls` in `Cargo.toml`, `ammonia` in `crates/acorn-schema/Cargo.toml`, and `zip` and `zstd` in `crates/acorn-lib/Cargo.toml`. The locked `rmcp` 1.7.0 and `zip` 6.0.0/8.6.0 findings require compatibility review because the advisory database lists fixes at `rmcp` 3.9.0 and `zip` 9.0.0. Other findings may be resolvable within compatible version ranges. An advisory finding in the lockfile does not by itself establish that a vulnerable API is reachable in a particular feature or target.
+Affected package names: `ammonia`, `calamine`, `cookie`, `crossbeam-epoch`, `crypto-bigint`, `libsqlite3-sys`, `libz-sys`, `lopdf`, `pulldown-cmark`, `quinn-proto`, `quinn-udp`, `rmcp`, `rsa`, `rustls`, `rustls-webpki`, `url`, `webpki-root-certs`, `webpki-roots`, `zip`, `zstd`, `zstd-safe`, `zstd-sys`. These are lockfile entries, not an assessment of reachable vulnerable APIs for a selected feature/target. AUD-01 must refresh advisories, map dependency/feature paths and review fixes before changing manifests or exceptions. This is not a passing `make audit`; dependency-usage analysis was not rerun.
 
 # Boundaries and ownership
 

@@ -1,30 +1,65 @@
 //! Capability-scoped traversal of one explicitly selected directory.
+use super::SafePath;
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 use cap_std::{
     ambient_authority,
     fs::{Dir, OpenOptions},
 };
 use std::{
+    fs,
     io::{self, Read},
     path::Path,
 };
 
+/// Bounded binary files from a selected directory.
+pub type BinaryFolder = SelectedFolder<Vec<u8>>;
+/// Bounded UTF-8 files from a selected directory.
+pub type TextFolder = SelectedFolder<String>;
 #[derive(Default)]
-struct Intake {
-    result: TextFolder,
+struct Intake<T> {
+    result: SelectedFolder<T>,
     bytes: usize,
     visited: usize,
 }
-
-/// Bounded text files and a partial-intake rejection count.
+/// Bounded files and a partial-intake rejection count.
 #[derive(Debug, Default)]
-pub struct TextFolder {
-    /// Sanitized relative names and UTF-8 contents in lexical order.
-    pub files: Vec<(String, String)>,
+pub struct SelectedFolder<T> {
+    /// Sanitized relative names and contents in lexical order.
+    pub files: Vec<(String, T)>,
     /// Rejected entries; one final rejection also represents a traversal ceiling.
     pub skipped: usize,
 }
-fn read_file(directory: &Dir, name: &str) -> io::Result<String> {
+impl BinaryFolder {
+    /// Stage all files beneath a caller-owned private root, rejecting partial snapshots.
+    ///
+    /// The caller must own the destination exclusively. Empty directories are not payload files.
+    pub fn stage_complete(&self, root: &Path) -> io::Result<()> {
+        let total = self.files.iter().fold(0usize, |sum, (_, bytes)| sum.saturating_add(bytes.len()));
+
+        let invalid_selected_folder = self.skipped != 0
+            || self.files.is_empty()
+            || self.files.len() > 500
+            || total > 32 * 1024 * 1024
+            || self.files.iter().any(|(_, bytes)| bytes.len() > 2 * 1024 * 1024);
+        if invalid_selected_folder {
+            Err(io::Error::new(io::ErrorKind::InvalidData, "Incomplete or oversized folder snapshot"))
+        } else {
+            self.files.iter().try_for_each(|(name, bytes)| {
+                SafePath::new(name)
+                    .and_then(|path| path.materialize_under(root))
+                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+                    .and_then(|path| fs::create_dir_all(SafePath::parent_or_current(&path)).and_then(|()| fs::write(path, bytes)))
+            })
+        }
+    }
+}
+/// Load regular files of any format using the same bounds as [`read_text_folder`].
+///
+/// Callers requiring a complete snapshot must reject any nonzero `skipped` count.
+pub fn read_binary_folder(path: &Path) -> io::Result<BinaryFolder> {
+    read_folder(path, |_| true, Ok)
+}
+fn read_file(directory: &Dir, name: &str) -> io::Result<Vec<u8>> {
     let mut options = OpenOptions::new();
     options.read(true).follow(FollowSymlinks::No);
     directory.open_with(name, &options).and_then(|file| {
@@ -37,11 +72,25 @@ fn read_file(directory: &Dir, name: &str) -> io::Result<String> {
                     if bytes.len() > 2 * 1024 * 1024 {
                         Err(io::Error::new(io::ErrorKind::InvalidData, "File too large"))
                     } else {
-                        String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+                        Ok(bytes)
                     }
                 })
             }
         })
+    })
+}
+fn read_folder<T: Default>(path: &Path, supported: fn(&str) -> bool, decode: fn(Vec<u8>) -> io::Result<T>) -> io::Result<SelectedFolder<T>> {
+    path.symlink_metadata().and_then(|metadata| {
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            Err(io::Error::new(io::ErrorKind::InvalidInput, "Select a real directory"))
+        } else {
+            Dir::open_ambient_dir(path, ambient_authority()).map(|directory| {
+                let mut intake = Intake::default();
+                visit(&directory, "", 0, &mut intake, supported, decode);
+                intake.result.files.sort_by(|left, right| left.0.cmp(&right.0));
+                intake.result
+            })
+        }
     })
 }
 /// Load at most 500 UTF-8 files, 2 MiB each and 32 MiB total, without following links.
@@ -49,17 +98,8 @@ fn read_file(directory: &Dir, name: &str) -> io::Result<String> {
 /// Traversal stops at 10,000 entries and 20 path components. Only the selected
 /// ambient root is opened; descendant access is capability-scoped and no-follow.
 pub fn read_text_folder(path: &Path) -> io::Result<TextFolder> {
-    path.symlink_metadata().and_then(|metadata| {
-        if metadata.file_type().is_symlink() || !metadata.is_dir() {
-            Err(io::Error::new(io::ErrorKind::InvalidInput, "Select a real directory"))
-        } else {
-            Dir::open_ambient_dir(path, ambient_authority()).map(|directory| {
-                let mut intake = Intake::default();
-                visit(&directory, "", 0, &mut intake);
-                intake.result.files.sort_by(|left, right| left.0.cmp(&right.0));
-                intake.result
-            })
-        }
+    read_folder(path, supported, |bytes| {
+        String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
     })
 }
 fn supported(name: &str) -> bool {
@@ -73,12 +113,11 @@ fn supported(name: &str) -> bool {
             )
         })
 }
-fn visit(directory: &Dir, prefix: &str, depth: usize, intake: &mut Intake) {
+fn visit<T>(directory: &Dir, prefix: &str, depth: usize, intake: &mut Intake<T>, supported: fn(&str) -> bool, decode: fn(Vec<u8>) -> io::Result<T>) {
     if depth >= 20 || intake.visited >= 10000 || intake.result.files.len() >= 500 {
         intake.result.skipped = intake.result.skipped.saturating_add(1);
     } else {
         match directory.entries() {
-            | Err(_) => intake.result.skipped = intake.result.skipped.saturating_add(1),
             | Ok(entries) => {
                 let remaining = 10000usize.saturating_sub(intake.visited);
                 let mut entries = entries.take(remaining.saturating_add(1)).collect::<Vec<_>>();
@@ -102,18 +141,21 @@ fn visit(directory: &Dir, prefix: &str, depth: usize, intake: &mut Intake) {
                             })
                         });
                         match entry {
-                            | Err(_) => intake.result.skipped = intake.result.skipped.saturating_add(1),
                             | Ok((name, kind)) => {
                                 let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
                                 if kind.is_dir() {
                                     match directory.open_dir_nofollow(&name) {
-                                        | Ok(child) => visit(&child, &relative, depth.saturating_add(1), intake),
+                                        | Ok(child) => visit(&child, &relative, depth.saturating_add(1), intake, supported, decode),
                                         | Err(_) => intake.result.skipped = intake.result.skipped.saturating_add(1),
                                     }
                                 } else if kind.is_file() && supported(&name) {
-                                    match read_file(directory, &name) {
-                                        | Ok(content) if intake.bytes.saturating_add(content.len()) <= 32 * 1024 * 1024 => {
-                                            intake.bytes = intake.bytes.saturating_add(content.len());
+                                    let loaded_file = read_file(directory, &name).and_then(|bytes| {
+                                        let length = bytes.len();
+                                        decode(bytes).map(|content| (content, length))
+                                    });
+                                    match loaded_file {
+                                        | Ok((content, length)) if intake.bytes.saturating_add(length) <= 32 * 1024 * 1024 => {
+                                            intake.bytes = intake.bytes.saturating_add(length);
                                             intake.result.files.push((relative, content));
                                         }
                                         | _ => intake.result.skipped = intake.result.skipped.saturating_add(1),
@@ -122,10 +164,12 @@ fn visit(directory: &Dir, prefix: &str, depth: usize, intake: &mut Intake) {
                                     intake.result.skipped = intake.result.skipped.saturating_add(1);
                                 }
                             }
+                            | Err(_) => intake.result.skipped = intake.result.skipped.saturating_add(1),
                         }
                     }
                 }
             }
+            | Err(_) => intake.result.skipped = intake.result.skipped.saturating_add(1),
         }
     }
 }

@@ -44,7 +44,6 @@ pub async fn run(
             .map_or_else(|| args![], |path| args!["--tls-key", path.display().to_string()]),
     ];
     match (validation, target, detach) {
-        | (Err(why), _, _) => Err(why),
         | (Ok(()), Some(ContainerTarget::Context(location)), _) => {
             Err(eyre!("--context '{location}' not supported for serve grpc; use --host with SSH alias"))
         }
@@ -73,6 +72,7 @@ pub async fn run(
         | (Ok(()), Some(ContainerTarget::Local) | None, false) => {
             let config = ServerConfig::resolve(ServerArgs {
                 allow_mutation,
+                offline,
                 disable_json_rpc: true,
                 grpc_bind: Some(address),
                 tls_cert: tls.certificate.map(Path::to_path_buf),
@@ -81,12 +81,13 @@ pub async fn run(
             })
             .map_err(|why| eyre!(why.to_string()));
             match config {
-                | Err(why) => Err(why),
                 | Ok(config) => {
                     let durable = allow_mutation.then(|| Arc::new(OperationQueue::configured()) as Arc<dyn DurableOperations>);
                     serve_with_durable(config, durable).await.map_err(|why| eyre!(why.to_string()))
                 }
+                | Err(why) => Err(why),
             }
         }
+        | (Err(why), _, _) => Err(why),
     }
 }

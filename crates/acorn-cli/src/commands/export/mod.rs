@@ -236,6 +236,23 @@ impl ExportHandler for PdfExportHandler {
             #[cfg(feature = "pdf")]
             {
                 match resolve_paths(&request.path, &request.options).await {
+                    | Ok(paths) if request.dry_run && request.combine => {
+                        if paths.is_empty() || paths.len() > 500 {
+                            Err(eyre!("Combined PDF requires 1–500 activities"))
+                        } else {
+                            request
+                                .output
+                                .as_deref()
+                                .ok_or_else(|| eyre!("Missing PDF output directory"))
+                                .map(|output| {
+                                    info!(
+                                        "=> {} Would write combined PDF {}",
+                                        Label::dry_run(),
+                                        output.join("acorn-combined.pdf").display()
+                                    )
+                                })
+                        }
+                    }
                     | Ok(paths) if request.dry_run => paths.into_iter().try_for_each(|path| {
                         request
                             .output
@@ -253,21 +270,28 @@ impl ExportHandler for PdfExportHandler {
                                 .show_labels(request.show_aspect_labels)
                                 .show_scores(request.show_aspect_scores)
                                 .build();
-                            let progress = with_progress(
-                                paths,
-                                |path| format!("Generating PDF for {}", path.file_name_with_parent()),
-                                |path| {
-                                    let output = output.clone();
-                                    async move {
-                                        let pdf_options = CommandOptions::init().path(path.clone()).maybe_output(output).build();
-                                        pdf::create(page, pdf_options, chart_options).await
-                                    }
-                                },
-                                |count| format!("{}Done! Exported {} PDF{}", Label::CHECKMARK, count.green(), suffix(count)),
-                                Some(1),
-                                request.progress_type,
-                            );
-                            let result = progress.await;
+                            let result = if request.combine {
+                                match output.as_deref() {
+                                    | Some(output) => pdf::create_combined(page, paths, output, chart_options).await,
+                                    | None => Err(eyre!("Missing PDF output directory")),
+                                }
+                            } else {
+                                let progress = with_progress(
+                                    paths,
+                                    |path| format!("Generating PDF for {}", path.file_name_with_parent()),
+                                    |path| {
+                                        let output = output.clone();
+                                        async move {
+                                            let pdf_options = CommandOptions::init().path(path.clone()).maybe_output(output).build();
+                                            pdf::create(page, pdf_options, chart_options).await
+                                        }
+                                    },
+                                    |count| format!("{}Done! Exported {} PDF{}", Label::CHECKMARK, count.green(), suffix(count)),
+                                    Some(1),
+                                    request.progress_type,
+                                );
+                                progress.await.map(|_| ())
+                            };
                             session.close().await;
                             match result {
                                 | Ok(_) => Ok(()),
@@ -901,5 +925,6 @@ pub fn tools(output: Option<&Path>, dry_run: bool) -> ApiResult<()> {
             .map(|()| info!("{} Exported Needle tools to {}", Label::pass(), destination.display())),
     }
 }
+
 #[cfg(test)]
 mod tests;

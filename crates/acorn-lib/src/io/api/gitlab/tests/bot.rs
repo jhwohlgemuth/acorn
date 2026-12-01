@@ -204,6 +204,7 @@ fn user() -> UserMetadata {
         url: "https://example.com/tester".to_string(),
     }
 }
+
 #[test]
 fn test_bot_authored_completion_events_do_not_create_operations() {
     let merge = WebhookDelivery {
@@ -757,22 +758,6 @@ fn test_merge_request_process_command_selects_named_workflow() {
         crate::io::api::json_rpc::MethodName::from(["webhooks", "gitlab", "note"])
     );
 }
-#[test]
-fn test_note_poll_queues_authorized_graduation_shape_once() {
-    let queue = operation_queue();
-    let config = Config::new(Options::default(), "127.0.0.1:0".parse().unwrap()).with_operation_queue(queue.clone());
-    let bot = Server::new(config);
-    let mut source = event("2026-07-06T00:00:01Z", "MergeRequest");
-    source.note.as_mut().unwrap().body = "/acorn graduate".to_string();
-    bot.process_events(vec![source.clone()]).unwrap();
-    assert_eq!(queue.counts().unwrap().queued, 1);
-    bot.process_events(vec![source.clone()]).unwrap();
-    assert_eq!(queue.counts().unwrap().queued, 1);
-    source.identifier += 1;
-    source.note.as_mut().unwrap().author.is_bot = true;
-    bot.process_events(vec![source]).unwrap();
-    assert_eq!(queue.counts().unwrap().queued, 1);
-}
 #[tokio::test]
 async fn test_note_poll_page_failure_preserves_cursor_and_queue() {
     let repository = Arc::new(Mutex::new(GitLabEventRepository {
@@ -825,6 +810,22 @@ async fn test_note_poll_paginates_and_resumes_from_durable_cursor() {
     }
     server.stop().await.unwrap();
 }
+#[test]
+fn test_note_poll_queues_authorized_graduation_shape_once() {
+    let queue = operation_queue();
+    let config = Config::new(Options::default(), "127.0.0.1:0".parse().unwrap()).with_operation_queue(queue.clone());
+    let bot = Server::new(config);
+    let mut source = event("2026-07-06T00:00:01Z", "MergeRequest");
+    source.note.as_mut().unwrap().body = "/acorn graduate".to_string();
+    bot.process_events(vec![source.clone()]).unwrap();
+    assert_eq!(queue.counts().unwrap().queued, 1);
+    bot.process_events(vec![source.clone()]).unwrap();
+    assert_eq!(queue.counts().unwrap().queued, 1);
+    source.identifier += 1;
+    source.note.as_mut().unwrap().author.is_bot = true;
+    bot.process_events(vec![source]).unwrap();
+    assert_eq!(queue.counts().unwrap().queued, 1);
+}
 #[tokio::test]
 async fn test_note_poll_worker_rejects_graduation_without_developer_access() {
     let requests = Arc::new(AtomicUsize::new(0));
@@ -850,6 +851,127 @@ async fn test_note_poll_worker_rejects_graduation_without_developer_access() {
     server.stop().await.unwrap();
 }
 #[test]
+fn test_observation_rejects_weak_secrets_and_non_origin_allowlists() {
+    for origin in [
+        "*",
+        "null",
+        "https://user:pass@example.org",
+        "https://example.org/path",
+        "https://example.org?token=x",
+    ] {
+        assert!(Config::new(Options::default(), "127.0.0.1:0".parse().unwrap())
+            .with_observation(Some("a".repeat(32)), vec![origin.into()])
+            .is_err());
+    }
+    assert!(Config::new(Options::default(), "127.0.0.1:0".parse().unwrap())
+        .with_observation(Some("short".into()), Vec::new())
+        .is_err());
+}
+#[tokio::test]
+async fn test_observation_releases_stream_capacity_when_a_client_disconnects() {
+    use tower::ServiceExt;
+    let token = "observation-test-token-0123456789abcdef";
+    let config = Config::new(Options::default(), "127.0.0.1:0".parse().unwrap())
+        .with_observation(Some(token.into()), Vec::new())
+        .unwrap();
+    let bot = Server::new(config);
+    let request = || {
+        axum::http::Request::builder()
+            .uri("/events")
+            .header("Authorization", format!("Bearer {token}"))
+            .body(axum::body::Body::empty())
+            .unwrap()
+    };
+    let mut streams = Vec::new();
+    for _ in 0..16 {
+        let response = bot.router().oneshot(request()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        streams.push(response);
+    }
+    assert_eq!(bot.router().oneshot(request()).await.unwrap().status(), StatusCode::TOO_MANY_REQUESTS);
+    drop(streams.pop());
+    assert_eq!(bot.router().oneshot(request()).await.unwrap().status(), StatusCode::OK);
+}
+#[tokio::test]
+async fn test_observation_requires_dedicated_bearer_and_exact_origin() {
+    let token = "observation-test-token-0123456789abcdef";
+    let config = Config::new(Options::default(), "127.0.0.1:0".parse().unwrap())
+        .with_observation(Some(token.into()), vec!["https://workspace.example".into()])
+        .unwrap();
+    let bot = Server::new(config);
+    let server = TestServer::start(bot.router()).await.unwrap();
+    let client = reqwest::Client::new();
+    for route in ["state", "events"] {
+        let url = format!("{}/{route}", server.base_url);
+        assert_eq!(client.get(&url).send().await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            client.get(&url).bearer_auth("wrong-token").send().await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            client
+                .get(&url)
+                .bearer_auth(token)
+                .header("Origin", "https://wrong.example")
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            client
+                .get(format!("{url}?token=untrusted"))
+                .bearer_auth(token)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::BAD_REQUEST
+        );
+        let response = client
+            .request(reqwest::Method::OPTIONS, &url)
+            .header("Origin", "https://workspace.example")
+            .header("Access-Control-Request-Method", "GET")
+            .header("Access-Control-Request-Headers", "Authorization")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert_eq!(
+            response.headers().get("access-control-allow-origin").unwrap(),
+            "https://workspace.example"
+        );
+    }
+    let mut response = client
+        .get(format!("{}/events", server.base_url))
+        .bearer_auth(token)
+        .header("Origin", "https://workspace.example")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers().get("cache-control").unwrap(), "no-store");
+    let initial = tokio::time::timeout(core::time::Duration::from_secs(3), response.chunk())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let text = String::from_utf8_lossy(&initial);
+    assert!(text.contains("event: state"));
+    assert!(text.contains("poll_count"));
+    assert!(!text.contains(token));
+    bot.drain().await.unwrap();
+    let changed = tokio::time::timeout(core::time::Duration::from_secs(3), response.chunk())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&changed).contains("\"accepting\":false"));
+    drop(response);
+    server.stop().await.unwrap();
+}
+#[test]
 fn test_processing_updates_after_to_latest_event_timestamp() {
     let config = Config::new(Options::default(), "127.0.0.1:0".parse().unwrap());
     let bot = Server::new(config);
@@ -862,6 +984,39 @@ fn test_processing_updates_after_to_latest_event_timestamp() {
     assert_eq!(summary.latest_after, Some("2026-07-06T00:00:03Z".to_string()));
     assert_eq!(summary.processed_count, 1);
     assert_eq!(bot.snapshot().unwrap().after, "2026-07-06T00:00:03Z");
+}
+#[tokio::test]
+async fn test_reviewed_note_capture_is_bounded_and_admission_does_not_run_work() {
+    let repository = Arc::new(Mutex::new(GitLabEventRepository {
+        events: (10..=110).map(|id| graduation_event(id, "2026-07-06T00:00:01Z")).collect(),
+        ..GitLabEventRepository::default()
+    }));
+    let server = gitlab_event_server(Arc::clone(&repository)).await;
+    let options = Options::with_token("test").domain(&server.base_url).identifier("30").build();
+    let options = options.with_params(vec![
+        crate::param!(KeyValuePair, "target_type", "note"),
+        crate::param!(KeyValuePair, "sort", "asc"),
+    ]);
+    assert!(crate::io::api::gitlab::events_bounded(&options, 100).await.is_err());
+    let captured = crate::io::api::gitlab::events_bounded(&options, 500).await.unwrap();
+    assert_eq!(captured.len(), 101);
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("notes.db");
+    let queue = OperationQueue::from(database.clone());
+    let selected = captured.first().unwrap();
+    assert!(crate::io::api::gitlab::bot::intake::prepare_note(selected).unwrap().is_some());
+    assert!(!database.exists());
+    crate::io::api::gitlab::bot::intake::admit_note(&queue, selected).unwrap();
+    crate::io::api::gitlab::bot::intake::admit_note(&queue, selected).unwrap();
+    let mut changed = selected.clone();
+    changed.author_username = "changed-author".into();
+    assert!(crate::io::api::gitlab::bot::intake::prepare_note(&changed).unwrap().is_some());
+    assert!(crate::io::api::gitlab::bot::intake::admit_note(&queue, &changed).is_err());
+    assert_eq!(queue.counts().unwrap().queued, 1);
+    assert_eq!(queue.callback_counts().unwrap().queued, 0);
+    let source = format!("{}:30", crate::io::api::gitlab::service_url(&options).unwrap());
+    assert!(queue.gitlab_event_cursor(&source).unwrap().is_none());
+    server.stop().await.unwrap();
 }
 #[tokio::test]
 async fn test_router_health_endpoint_returns_ok() {
@@ -902,10 +1057,18 @@ async fn test_router_liveness_remains_up_while_readiness_and_ingress_stop_during
 }
 #[tokio::test]
 async fn test_router_state_endpoint_returns_initial_snapshot() {
-    let config = Config::new(Options::default(), "127.0.0.1:0".parse().unwrap()).with_after("2026-07-06T00:00:00Z");
+    let config = Config::new(Options::default(), "127.0.0.1:0".parse().unwrap())
+        .with_after("2026-07-06T00:00:00Z")
+        .with_observation(Some("observation-test-token-0123456789abcdef".into()), Vec::new())
+        .unwrap();
     let bot = Server::new(config);
     let server = TestServer::start(bot.router()).await.unwrap();
-    let response = reqwest::get(format!("{}/state", server.base_url)).await.unwrap();
+    let response = reqwest::Client::new()
+        .get(format!("{}/state", server.base_url))
+        .bearer_auth("observation-test-token-0123456789abcdef")
+        .send()
+        .await
+        .unwrap();
     let status = response.status();
     let json = response.json::<serde_json::Value>().await.unwrap();
     assert_eq!(status, reqwest::StatusCode::OK);

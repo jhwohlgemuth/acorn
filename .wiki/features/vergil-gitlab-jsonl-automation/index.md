@@ -1,9 +1,9 @@
 ---
 type: Plan
 title: "Automated JSONL management with the Vergil GitLab bot"
-description: "Deploy and accept unattended JSONL admission, human-reviewed graduation, cleanup, reporting and callbacks on Vergil after the independent manual MVP."
+description: "Accept the isolated Vergil GitLab bot first, then complete deferred Power Automate pilot integration and delivery acceptance."
 created: "2026-10-24"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-lib, acorn-schema]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Vergil operator runbook/configuration examples`, `retained callback and review contracts`, `bot/intake implementation and tests`; overlapping history through `b8579271` and the existing uncommitted tree. Generic bot observation, provisioning and reviewed callbacks are implemented, but they do not establish a running Vergil deployment. BOT authority/native boot/test-receiver/recovery/report/schedule acceptance remains; PA integration stays deferred until BOT-03. No live bot or service was contacted. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -22,6 +26,7 @@ Reusable status streaming and its later authentication phase belong to the [GitL
 Supporting material: [ACRE configuration examples](configuration-examples.md), [callback schema](_assets/callback-event.schema.json), and [notification walkthrough](../powerapps-jsonl-intake/notification-walkthrough.md). Callback/bot sources and acceptance files are in `_assets/`.
 
 # Current evidence
+
 
 October 26 SharePoint-aware review against `58c22da4` plus the current working tree retained these deployment gates. Focused source checks and retained evidence do not establish new Vergil service or callback acceptance. SharePoint is now the accepted default, and the original GitLab intake/catalog flows are Off. The SharePoint route hands a downloaded local JSONL file to manual CLI ingestion; this plan does not implement an automatic SharePoint-to-GitLab or SharePoint-to-Vergil bridge.
 
@@ -41,7 +46,11 @@ The SharePoint list is an immutable receipt history, and its collected JSONL is 
 
 The owner-only callback receiver remains separate from the standard SharePoint app. Its Dataverse/external-auth requirements and this plan's GitLab/MR/package dependencies do not become prerequisites for standard form access or local PDFs. Keep routine save Teams notices, optional manual milestone notifications and future authenticated bot delivery distinct.
 
-BOT-01 resolves bot/review ownership and callback authentication decisions formerly bundled into PA-02. It supplies the protected GitLab runtime binding for PA-03; **service boot can be tested before callbacks** when callback configuration is omitted. PA-04 separately connects the authenticated external receiver. PA-05 waits for service acceptance and explicit source ownership/handoff, not shared-environment migration. Enable only approved callback settings and preserve durable queue semantics while delivery is unavailable. PA-05 may already create the draft MR and queue callbacks; PA-06/07 accept duplicate-safe review/delivery and human graduation/merge; PA-08 then publishes an artifact, BOT-03 accepts schedule/replay, and PA-09 accepts routed end-to-end behavior.
+The execution order is BOT-01 → BOT-04 → BOT-05 → BOT-02/BOT-06 → BOT-07 → BOT-03, followed by the deferred PA stage. BOT-07 follows BOT-06; BOT-03 joins BOT-02 and BOT-07. New BOT-04–07 isolate the boot, intake, review/graduation and report-baseline outcomes formerly bundled with PA integration. Existing unfinished IDs are preserved. No BOT phase depends on a PA phase.
+
+BOT-01 owns GitLab/service authority and the isolated test contract. BOT work uses a fresh approved GitLab target, isolated database/package namespace, and an approved test callback receiver with no real notification recipients. The current `options.powerAutomate` configuration namespace is reused; renaming it or adding a callback-disable mode is outside this plan refactor. Test-receiver availability and fault injection must be verified before dependent execution. Failure to resolve or deliver a callback is not evidence of a supported disabled mode.
+
+After BOT-03, PA-03 binds the final pilot runtime and PA-04 approves/connects the real Power Automate receiver. PA-05 accepts the actual source handback; PA-06/07 accept real delivery and human graduation/merge; PA-08 publishes the pilot artifact; PA-10 accepts pilot scheduling and real receiver recovery; PA-09 closes routed acceptance. The PA stage reuses BOT evidence where revisions/configuration match and tests integration differences. It cannot be scheduled ahead of BOT completion. The test database and receipts never seed the pilot.
 
 Manual receipts are not bot admission rows. The [handback procedure and offline rehearsal](../manual-jsonl-ingestion-graduation/handback.md) are accepted. For a GitLab inbox only, before touching a manually processed source, PA-05 must approve its actual reconciled source/index baseline using that procedure, or certify a fresh isolated fixture with no manual processing. The rehearsal does not authorize production cleanup or seed the bot database. Never run one-shot intake and the service against the same inbox concurrently. No bot self-merges; human review/merge is explicit. No gateway or public Vergil endpoint is required for GitLab polling.
 
@@ -49,7 +58,9 @@ The current `PowerAutomateCallbackResolver` in `crates/acorn-lib/src/io/api/powe
 
 # Acceptance and validation
 
-One authorized envelope must yield one routed draft MR and reviewed canonical entry, exact-byte inbox cleanup, one immutable report package, and the correct durable callback outcome after replay/restart. Two authorized routes affect only their indexes; an unauthorized record affects none. Preserve rejected/unadmitted and concurrently appended bytes. Record actual flow, service, commit, merge request, package and receipt identities with secret values redacted. Reporting worker isolation remains owned by [runner-pool isolation](../../refactors/ci-runner-pools.md); target-specific ASPECT graduation remains in [sponsor highlights clarity](../sponsor-highlights-clarity.md).
+BOT acceptance requires an isolated authorized envelope, exact cleanup, reviewed human merge, immutable test package, scheduled replay and durable test-receiver recovery, without Power Platform access. Deferred PA acceptance additionally requires the actual pilot bindings and real Teams/email receipt semantics. Neither stage substitutes for the other.
+
+For final pilot acceptance, one authorized envelope must yield one routed draft MR and reviewed canonical entry, exact-byte inbox cleanup, one immutable report package, and the correct durable callback outcome after replay/restart. Two authorized routes affect only their indexes; an unauthorized record affects none. Preserve rejected/unadmitted and concurrently appended bytes. Record actual flow, service, commit, merge request, package and receipt identities with secret values redacted. Reporting worker isolation remains owned by [runner-pool isolation](../../refactors/ci-runner-pools.md); target-specific ASPECT graduation remains in [sponsor highlights clarity](../sponsor-highlights-clarity.md).
 
 Each phase is a bounded external acceptance outcome. If a code or shared template defect is discovered, add a dedicated repair phase with exact files rather than extending an operational phase. Retire only this plan after its acceptance; preserve the independent form plan and durable manual guides.
 
@@ -59,38 +70,111 @@ Use the [Vergil operator runbook](vergil-operator-runbook.md) after the relevant
 
 # Execution phases
 
-`waiting-on-validation` (“Waiting on validation”) means the implementation exists and the phase awaits acceptance evidence. Prerequisites and external blockers still apply; this status does not mean ready to execute or accepted. Phases that still need deployment, integration or policy setup retain their existing status.
+## BOT track — execute first
 
-## BOT-01 — Establish bot authority, credentials and callback contract
+The next four phases are **BOT-01 → BOT-04 → BOT-05 → BOT-02**. BOT-06 can follow BOT-05 on its own review lock; final scheduling joins recovery and reporting evidence. All phases retain their external prerequisites and five-hour active-time limit.
+
+## BOT-01 — Establish bot authority and isolated acceptance contract
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: Vergil deployment owner, human review authority and callback authentication authority available
-- Exact write set: Vergil protected runtime configuration and GitLab principal binding; Power Platform callback policy; `.wiki/features/vergil-gitlab-jsonl-automation/bot-access-decisions.md`
+- Prerequisites: Vergil deployment owner, GitLab review/merge authority and isolated test-receiver owner available
+- Exact write set: Vergil protected runtime configuration and GitLab principal binding; isolated GitLab test target and test-receiver authority record; `.wiki/features/vergil-gitlab-jsonl-automation/bot-access-decisions.md`
 - Primary integration lock: deployment approvals
-- Outcome: Name owners, verify branch access with the existing bot credential reference and approve the exact external callback authentication/intermediary contract.
-- Focused validation: Dated authority/secret-reference records, no exposed values; current credential validity; approved ingress/egress and licensing; verify configured recipient/store IDs. An OAuth-only receiver cannot be assumed compatible with the current sender.
-- Handoff: Release PA-03 boot and PA-04 endpoint integration independently; no shared deployment requirement.
+- Outcome: Name owners, verify current bot credentials and branch access, and approve an isolated GitLab inbox/index/package target plus a sender-compatible test callback receiver with no Teams/email recipients. Power Automate policy and production receiver approval belong to deferred PA-04.
+- Focused validation: Record dated secret references without values; recheck the recorded November 23, 2026 expiry and renew if needed. Approve fixture ownership, test-receiver access/authentication, durable receipt and fault-injection capability, and prohibit production receipt reuse. Receiver availability is an external prerequisite, not assumed evidence.
+- Handoff: Release BOT-04 boot. Record the exact isolated target and receiver contract for BOT-05; no Power Platform access is required.
 
-## PA-03 — Prove a native ARM64 Vergil service boot
+## BOT-04 — Prove a native ARM64 Vergil service boot
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: BOT-01 GitLab/service approval; pinned ARM64 binary and protected GitLab configuration
-- Exact write set: Vergil managed service definition, persistent operation database and protected ACRE/runtime config without JSONL intake; `.wiki/features/vergil-gitlab-jsonl-automation/vergil-boot.md`
+- Exact write set: Vergil managed service definition, persistent isolated operation database and protected ACRE/runtime config without JSONL intake; `.wiki/features/vergil-gitlab-jsonl-automation/bot-boot.md`
 - Primary integration lock: Vergil service
 - Outcome: Run native ARM64 ACORN polling with supervision, healthy state, a successful GitLab poll and retained cursor after restart.
-- Focused validation: Check architecture/version, /health, /ready and /state poll_count/last_error; restart with same database and no --after; redact logs. Omit callback settings when not yet accepted.
-- Handoff: Record service revision and GitLab access; healthy review-note polling does not establish JSONL intake acceptance.
+- Focused validation: Check architecture/version, /health, /ready and /state poll_count/last_error; restart with the same database and no --after; redact logs. Omit the Power Automate provider for this initial review-note polling boot.
+- Handoff: Record service revision and GitLab access for BOT-05. Boot acceptance does not establish JSONL intake or Power Automate integration.
 
-## PA-04 — Connect the authenticated external callback receiver
+## BOT-05 — Accept isolated GitLab intake and test callback binding
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: BOT-04; BOT-01-approved fresh isolated inbox/index and canonical folder/member registry; approved test receiver available
+- Exact write set: Isolated GitLab inbox/index/review branch; Vergil isolated source config and database; protected test-receiver binding and receipt store; `.wiki/features/vergil-gitlab-jsonl-automation/bot-intake.md`
+- Primary integration lock: intake route
+- Outcome: Certify a fresh fixture with no manual processing, record source/config/index digests and database ownership, stop the service and run one authorized intake run --config. Inspect durable admission, exact cleanup and any draft MR before resuming the same service/database against the isolated test receiver.
+- Focused validation: Preserve UUID/digest/routing; reject unauthorized records independently of catalog membership; retain unadmitted bytes. Verify the protected callback reference resolves only to the approved test receiver, persists exact event bytes and webhook-id, and cannot send Teams/email. The existing options.powerAutomate configuration namespace remains in use; this is not a live Power Platform integration. Do not use a missing URL as a delivery-disable switch.
+- Handoff: Supply the isolated baseline and draft MR to BOT-02 and BOT-06. One-shot intake does not deliver callbacks; resume the worker only after the test-receiver binding is verified. Any missing receiver capability or runtime defect blocks acceptance and needs its own bounded repair phase.
+
+## BOT-02 — Accept append-cleanup races and restart recovery
+
+- Status: blocked
+- Validation readiness: Recovery behavior is implemented and locally tested; the remaining work is the live isolated recovery matrix after BOT-05.
+- Budget: 5 active hours maximum
+- Prerequisites: BOT-05; approved isolated fault fixtures
+- Exact write set: BOT-01-approved isolated GitLab inbox concurrency fixtures; Vergil service/database test state; `.wiki/features/vergil-gitlab-jsonl-automation/bot-recovery.md`
+- Primary integration lock: intake route
+- Outcome: Prove snapshot admission and cleanup preserve concurrent append/rejection and recover after lost responses/restarts.
+- Focused validation: Test before/after-cleanup response loss, changed bytes under one ID, malformed/unauthorized lines and concurrent append; immutable admission never reroutes on changed config. Inspect exact bytes and operation counts.
+- Handoff: Record recovery evidence without touching production receipts or claiming producer concurrency coverage.
+
+## BOT-06 — Accept isolated review and human graduation
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: BOT-05; named reviewer and merge authority; supported isolated graduation candidate
+- Exact write set: Isolated GitLab draft MR and canonical index; Vergil isolated operation/callback database and test-receiver receipts; `.wiki/features/vergil-gitlab-jsonl-automation/bot-review-graduation.md`
+- Primary integration lock: isolated pilot repository
+- Outcome: Accept one correctly routed review operation after replay, a supported graduation through the polled review-note path, and explicit human approval/merge. Reuse the BOT-05 draft MR. Callback checks use only the approved test receiver.
+- Focused validation: Compare the retained source, proposed entry and intake export diff/receipt; verify pagination/cursor recovery and one operation after restart. Record the authorized note and human-merged commit. An ordinary update is not a graduation candidate, and test-receiver acknowledgement is not Teams/email acceptance.
+- Handoff: Supply the exact reviewed merged revision to BOT-07. Preserve isolated evidence for the later PA-06/07 integration checks.
+
+## BOT-07 — Publish the isolated report baseline
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: BOT-01 approved endpoint/authentication; existing manual receiver/ledger accepted
+- Prerequisites: BOT-06; approved reporting runner isolation (RUN-04/05 evidence or an equivalent approved isolated setup); usable shared template
+- Exact write set: Isolated GitLab reporting include and generic test package; protected test-receiver reporting binding; `.wiki/features/vergil-gitlab-jsonl-automation/bot-report-baseline.md`
+- Primary integration lock: scheduled artifact publication
+- Outcome: Pin the shared reporting include to an immutable revision and publish one report package from the exact isolated merged source. Direct artifact callbacks exclusively to the approved test receiver.
+- Focused validation: Compare a local dry-run at a fixed commit/cutoff with published manifest/PDF/checksum/package and durable test receipt. Keep fixture output out of real sponsor packages. A publication or callback error is a failed acceptance, not a successful callback-free run.
+- Handoff: Supply immutable package and template evidence to BOT-03. Shared-template defects require a separate bounded repair phase; production pilot publication remains deferred PA-08.
+
+## BOT-03 — Accept isolated scheduling and callback recovery
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: BOT-02, BOT-07; approved isolated schedule owner and protected reporting variables; fault-capable test receiver
+- Exact write set: Isolated GitLab protected reporting schedule and package replay fixtures; Vergil isolated callback queue and test-receiver receipts; `.wiki/features/vergil-gitlab-jsonl-automation/scheduled-replay.md`
+- Primary integration lock: scheduled artifact publication
+- Outcome: Activate the isolated schedule and prove repeated publication and callback delivery have no duplicate accepted effect at the test receiver. This closes the BOT track without calling Power Automate or sending Teams/email.
+- Focused validation: Inspect package count, unchanged/report-no-changes behavior, persisted webhook-id through sender restart/lost HTTP response, and durable test-receiver acknowledgement/deduplication. Preserve exact payloads across retries. Test-receiver success does not establish connector delivery or uncertain-email recovery.
+- Handoff: Record isolated schedule/replay evidence and the complete BOT acceptance baseline. Only then release the deferred PA integration stage; retire the full plan only after PA-09.
+
+## Deferred PA integration — execute after BOT-03
+
+Every PA phase below is deferred until BOT acceptance. PA-03 and PA-04 can then proceed independently; PA-05 follows PA-03, PA-06 joins PA-05 and PA-04, and PA-07 → PA-08 → PA-10 → PA-09 complete the pilot. New PA-10 retains real receiver schedule/recovery acceptance separately from the isolated BOT-03 evidence and the bounded PA-09 routing phase. These are integration and changed-binding checks, not a second implementation of the BOT runtime.
+
+## PA-03 — Bind the accepted bot to the deferred pilot runtime
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: BOT-03; approved pilot target and protected runtime binding
+- Exact write set: Vergil pilot service/environment and persistent pilot database; `.wiki/features/vergil-gitlab-jsonl-automation/vergil-boot.md`
+- Primary integration lock: Vergil service
+- Outcome: Apply the accepted BOT-04 service recipe to the final pilot target and record configuration differences from the isolated BOT baseline. Keep intake and external callbacks disabled until their respective PA gates pass.
+- Focused validation: Verify pilot project access, health/readiness, polling and durable cursor restart. Reuse identical binary/supervisor evidence; repeat only checks affected by target, credential, database or configuration changes. Do not transplant test admissions into the pilot database.
+- Handoff: Release PA-05 pilot baseline acceptance. PA-04 may proceed independently after BOT-03.
+
+## PA-04 — Connect the authenticated external callback receiver
+
+- Status: blocked
+- Budget: 5 active hours maximum
+- Prerequisites: BOT-03; callback authentication/policy authority and existing manual receiver/ledger available
 - Exact write set: pilot callback flow HTTP trigger and response contract; protected `POWER_AUTOMATE_CALLBACK_URL` and approved auth references; `.wiki/features/vergil-gitlab-jsonl-automation/callback-integration.md`
 - Primary integration lock: Power Automate credentials
-- Outcome: Connect the implemented receipt and Teams/email receiver to the approved sender contract using webhook-id and exact event bytes.
+- Outcome: Approve the exact sender-compatible external authentication/intermediary contract and recipient/store bindings, then connect the implemented receipt and Teams/email receiver using webhook-id and exact event bytes. Do not assume Entra bearer/signing support in the current resolver. Missing authentication support requires a separate bounded implementation phase before integration.
 - Focused validation: Reject unauthorized requests; validate all five event shapes; durable receipt before 2xx; exact replay after lost response/flow restart; one recorded send or explicit uncertain-send hold; verify run-history redaction and preserve recipients.
 - Handoff: Supply only protected endpoint references and delivery acceptance evidence; any sender-auth implementation gap needs a separate bounded phase.
 
@@ -99,24 +183,12 @@ Use the [Vergil operator runbook](vergil-operator-runbook.md) after the relevant
 - Status: blocked
 - Validation readiness: Admission and cleanup are implemented. Live acceptance requires PA-03 and approval of the actual reconciled baseline or fresh isolated fixture.
 - Budget: 5 active hours maximum
-- Prerequisites: PA-03; owner-approved source/index baseline using the [verified handback procedure](../manual-jsonl-ingestion-graduation/handback.md), or certified fresh isolated inbox; approved canonical folder/member registry
+- Prerequisites: PA-03; owner-approved actual pilot source/index baseline using the [verified handback procedure](../manual-jsonl-ingestion-graduation/handback.md), or certified fresh pilot inbox; approved canonical folder/member registry
 - Exact write set: Vergil JSONL source config and persistent database; pilot project `22464` isolated inbox/index baseline and resulting review branch/draft MR; `.wiki/features/vergil-gitlab-jsonl-automation/vergil-intake.md`
 - Primary integration lock: intake route
 - Outcome: Record the actual source/index/config commits and digests, reconciliation approval or fresh-fixture certificate, and worker/database owner. Stop the service and run one authorized `acorn intake run --config` against the owned GitLab snapshot (never the SharePoint list/export), prove durable admission and exact cleanup, and inspect any resulting draft MR before resuming that service/database. This command also executes bounded review work; it is not an admission-only switch.
 - Focused validation: Preserve UUID/digest/routing, validate authorization independently of catalog membership, inspect exact admitted bytes and queued review operation, confirm nonadmitted lines remain. Do not configure unaccepted callback delivery.
-- Handoff: Freeze source/config/service revisions and any review branch/MR plus queued callback IDs for recovery and PA-06. The one-shot command does not run the callback worker; do not resume callback delivery until PA-04 is accepted. Producer boundary cases stay in the form plan.
-
-## BOT-02 — Accept append-cleanup races and restart recovery
-
-- Status: blocked
-- Validation readiness: Recovery behavior is implemented and locally tested; the remaining work is the live isolated recovery matrix after PA-05.
-- Budget: 5 active hours maximum
-- Prerequisites: PA-05; approved isolated fault fixtures
-- Exact write set: pilot project `22464` isolated inbox concurrency fixtures; Vergil service/database test state; `.wiki/features/vergil-gitlab-jsonl-automation/bot-recovery.md`
-- Primary integration lock: intake route
-- Outcome: Prove snapshot admission and cleanup preserve concurrent append/rejection and recover after lost responses/restarts.
-- Focused validation: Test before/after-cleanup response loss, changed bytes under one ID, malformed/unauthorized lines and concurrent append; immutable admission never reroutes on changed config. Inspect exact bytes and operation counts.
-- Handoff: Record recovery evidence without touching production receipts or claiming producer concurrency coverage.
+- Handoff: Freeze pilot source/config/service revisions and any review branch/MR plus queued callback IDs for PA-06. BOT-02 already owns isolated recovery evidence; rerun only cases invalidated by pilot differences. The one-shot command does not run the callback worker; do not resume pilot callback delivery until PA-04 is accepted. Never copy isolated test admissions into the pilot database.
 
 ## PA-06 — Accept duplicate-safe review and callback delivery
 
@@ -151,27 +223,27 @@ Use the [Vergil operator runbook](vergil-operator-runbook.md) after the relevant
 - Primary integration lock: scheduled artifact publication
 - Outcome: Pin the shared reporting include to an immutable revision and publish one report package plus artifact-ready callback from the exact merged source.
 - Focused validation: Compare local dry-run at fixed commit/cutoff with published manifest/PDF/checksum/package and callback receipt; keep TEST ONLY data out of real sponsor output. Unexpected shared-template defects need their own repair.
-- Handoff: Record immutable artifact evidence; schedule/replay acceptance is BOT-03.
+- Handoff: Record immutable pilot artifact evidence. Reuse the BOT-07/BOT-03 reporting and schedule recipes; PA-10 accepts the actual pilot schedule and real receiver recovery.
 
-## BOT-03 — Accept scheduled publication and callback recovery
+## PA-10 — Accept pilot scheduling and real callback recovery
 
-- Status: planned
+- Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: PA-08; approved schedule owner and protected reporting variables
-- Exact write set: project `22464` protected reporting schedule; package replay fixtures; Vergil callback queue; `.wiki/features/vergil-gitlab-jsonl-automation/scheduled-replay.md`
+- Prerequisites: PA-08; approved pilot schedule owner and protected variables; real receiver fault-injection authority
+- Exact write set: Project `22464` protected reporting schedule and replay fixtures; Vergil pilot callback queue and Power Automate receipt ledger; `.wiki/features/vergil-gitlab-jsonl-automation/pilot-scheduled-replay.md`
 - Primary integration lock: scheduled artifact publication
-- Outcome: Activate the approved schedule and prove repeated publication and callback delivery have no duplicate accepted effect.
-- Focused validation: Inspect package count, unchanged/report-no-changes behavior, persisted webhook-id through sender restart/lost HTTP response and channel receipt state; uncertain email remains held for review.
-- Handoff: Record schedule ownership, cadence, replay and recovery evidence before final routing acceptance.
+- Outcome: Apply the accepted BOT-03 schedule/replay recipe to the actual pilot and real receiver, validating only changed bindings and connector delivery semantics.
+- Focused validation: Verify package count, unchanged/report-no-changes behavior, stable webhook-id after sender restart/lost HTTP response, and actual per-channel receipt state. Hold uncertain email for reconciliation; test-receiver evidence cannot substitute for real delivery evidence.
+- Handoff: Record pilot cadence, ownership and recovery evidence for PA-09. Unavailable fault injection remains a blocker; defects require a separate bounded repair phase.
 
 ## PA-09 — Validate routed automation and retire the bot plan
 
 - Status: blocked
-- Validation readiness: Routing behavior is implemented; final live end-to-end acceptance and its operator record wait for BOT-02 and BOT-03.
+- Validation readiness: Routing, scheduling and durable delivery exist; final live acceptance uses the real pilot receiver after PA-10, separately from isolated BOT evidence.
 - Budget: 5 active hours maximum
-- Prerequisites: BOT-02, BOT-03; two authorized routes and one unauthorized fixture
-- Exact write set: project `22464` isolated ACRE registry and routed indexes; `.wiki/features/vergil-gitlab-jsonl-automation/bot-operations.md`; this plan and portfolio index/network/lane entries
+- Prerequisites: PA-10; two authorized pilot routes and one unauthorized fixture; all BOT evidence retained
+- Exact write set: Project `22464` isolated ACRE registry and routed indexes; `.wiki/features/vergil-gitlab-jsonl-automation/bot-operations.md`; this plan and portfolio index/network/lane entries
 - Primary integration lock: Power Automate operational record
-- Outcome: Prove two authorized routes and unauthorized no-write behavior through automated review/reporting, publish the durable operator runbook, and retire only this plan.
-- Focused validation: Inspect isolated routed diffs, admission/cleanup, review/merge, artifacts and callbacks; preserve rejected source; verify handback/reset and internal links; run wiki validation.
+- Outcome: Accept routed end-to-end behavior for two authorized routes and unauthorized no-write behavior; preserve the durable operator record and retire only this plan.
+- Focused validation: Inspect routed diffs, preserved rejected bytes, admission/cleanup, human review/merge, immutable artifacts and real callback receipts. Reference the accepted PA-10 schedule/recovery evidence. Verify handback/reset, internal links and wiki validation.
 - Handoff: Remove this plan and its portfolio entries after preserving evidence. Independent form/shared-deployment and manual work retain their own lifecycle.

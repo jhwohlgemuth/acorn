@@ -3,7 +3,7 @@ type: Plan
 title: "Bound and extend portable diff operations"
 description: "Add deterministic resource limits, safe output boundaries, complete patch construction, configurable unified rendering, and bounded sequence-aware array diffs."
 created: "2026-09-30"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [workspace, acorn-diff, acorn-lib, acorn-cli]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-diff/src/lib.rs and json_patch/`, `benches/diff.rs`, `diff tests`, `docs/src/packages/acorn-diff.md`; overlapping history through `b8579271` and the existing uncommitted tree. Portable deterministic diff/patch and benchmark surfaces exist; typed resource budgets, richer patch/sequence APIs and resource-failure tests remain distinct work. Existing generic test success is not evidence for absent limits. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

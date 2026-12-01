@@ -3,7 +3,7 @@ type: Plan
 title: "Power Automate Teams workflow bot"
 description: "Package and accept a Workflows-authored Teams assistant whose solution-aware flows provide durable, policy-bounded capabilities."
 created: "2026-11-05"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [power-platform, teams, dataverse]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Teams bot retained November 5 vertical-slice evidence and solution/interaction contract`, `Power Platform child records`; overlapping history through `b8579271` and the existing uncommitted tree. The owner request/reply slice remains narrower than the proposed governed assistant. No accepted multi-user correlation/privacy, managed solution, Dataverse effect ledger or deployment evidence closes PAB-02 onward. External tenant state was not revalidated. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

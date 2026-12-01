@@ -77,6 +77,11 @@ impl Process for SourceDocuments {
         let report = Report::new(checks.as_slice(), discoveries, inputs)
             .with_candidates(candidate_results)
             .with_citation_format(*citation_format);
+        let report = if options.extension.drafts {
+            report.with_drafts(*fuzzy, None)
+        } else {
+            report
+        };
         finalize_report(checks.as_slice(), &report, output_policy, !failures.is_empty())
     }
 }

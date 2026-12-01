@@ -5,7 +5,7 @@ use data_encoding::HEXLOWER;
 use directories::ProjectDirs;
 use ring::digest::{Algorithm, Context, SHA256};
 #[cfg(feature = "selected-folder")]
-pub use selected_folder::{read_text_folder, TextFolder};
+pub use selected_folder::{read_binary_folder, read_text_folder, BinaryFolder, SelectedFolder, TextFolder};
 #[cfg(unix)]
 use std::fs::set_permissions;
 #[cfg(unix)]

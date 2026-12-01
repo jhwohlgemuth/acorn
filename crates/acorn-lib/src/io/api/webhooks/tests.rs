@@ -471,6 +471,134 @@ async fn test_provider_pipeline_is_durable_sorted_and_dispatchable() {
     assert_eq!(queue.counts().unwrap().succeeded, 2);
     assert!(queue.runtime_timestamps().unwrap().last_success_at.is_some());
 }
+#[tokio::test]
+async fn test_reviewed_callbacks_bind_target_payload_and_revision() {
+    let queue = store::OperationQueue::from(temp_dir().join(format!("acorn-review-stale-{}.db", nanoid::nanoid!())));
+    queue
+        .enqueue_callback("review-stale", "audit", &serde_json::json!({"projectId":7}))
+        .unwrap();
+    let snapshot = queue.review_callbacks().unwrap().remove(0);
+    let service = RecordingService::default();
+    let worker = store::CallbackWorker::new(queue.clone(), service.clone(), FakeCallbackResolver, SignedDuration::from_mins(5));
+    assert!(worker.run_reviewed(&snapshot, "wrong-target").await.is_err());
+    queue
+        .with_connection(|connection| {
+            connection
+                .execute(
+                    "UPDATE webhook_callbacks SET payload_json=? WHERE callback_key=?",
+                    params!["{\"projectId\":8}", snapshot.key],
+                )
+                .map(|_| ())
+                .map_err(Into::into)
+        })
+        .unwrap();
+    let target = store::reviewed::destination_checksum(&FakeCallbackResolver.resolve("audit").unwrap());
+    assert!(worker.run_reviewed(&snapshot, &target).await.is_err());
+    assert_eq!(service.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(queue.callback_attempts("review-stale").unwrap(), 0);
+}
+#[tokio::test]
+async fn test_reviewed_callbacks_keep_receipts_and_exclude_new_work() {
+    let queue = store::OperationQueue::from(temp_dir().join(format!("acorn-review-exact-{}.db", nanoid::nanoid!())));
+    queue
+        .enqueue_callback("review-exact", "audit", &serde_json::json!({"projectId":7}))
+        .unwrap();
+    let snapshot = queue.review_callbacks().unwrap().remove(0);
+    queue
+        .enqueue_callback("not-reviewed", "audit", &serde_json::json!({"projectId":8}))
+        .unwrap();
+    let service = RecordingService::default();
+    let worker = store::CallbackWorker::new(queue.clone(), service.clone(), FakeCallbackResolver, SignedDuration::from_mins(5));
+    let target = store::reviewed::destination_checksum(&FakeCallbackResolver.resolve("audit").unwrap());
+    let first = worker.run_reviewed(&snapshot, &target).await.unwrap();
+    assert_eq!(first.status_code, 202);
+    assert_eq!(worker.run_reviewed(&snapshot, &target).await.unwrap(), first);
+    assert_eq!(
+        queue.reviewed_callback_outcome(&snapshot, &target).unwrap().get("state").unwrap(),
+        "delivered"
+    );
+    assert_eq!(service.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(queue.callback_state("not-reviewed").unwrap(), Some(store::OperationState::Queued));
+    assert_eq!(queue.callback_attempts("not-reviewed").unwrap(), 0);
+    assert!(!serde_json::to_string(&first).unwrap().contains("credential=secret"));
+}
+#[test]
+fn test_reviewed_callbacks_never_create_or_mutate_during_preview() {
+    let absent = temp_dir().join(format!("acorn-missing-review-{}/queue.db", nanoid::nanoid!()));
+    assert!(store::OperationQueue::from(absent.clone()).review_callbacks().is_err());
+    assert!(!absent.parent().unwrap().exists());
+    let path = temp_dir().join(format!("acorn-review-readonly-{}.db", nanoid::nanoid!()));
+    let queue = store::OperationQueue::from(path.clone());
+    queue
+        .enqueue_callback(
+            "review-readonly",
+            "audit",
+            &serde_json::json!({"projectId":"project-seven","event":"artifact-ready","secret":"must not appear in preview"}),
+        )
+        .unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let review = queue.review_callbacks().unwrap();
+    assert_eq!(review.len(), 1);
+    assert_eq!(review.first().unwrap().summary.get("projectId").unwrap(), "project-seven");
+    assert_eq!(review.first().unwrap().summary.get("event").unwrap(), "artifact-ready");
+    assert!(!serde_json::to_string(&review).unwrap().contains("must not appear"));
+    assert_eq!(before, std::fs::read(&path).unwrap());
+    assert_eq!(queue.callback_attempts("review-readonly").unwrap(), 0);
+    queue
+        .enqueue_callback("oversized-unicode", "audit", &serde_json::json!({"text":"é".repeat(70_000)}))
+        .unwrap();
+    assert!(queue.review_callbacks().is_err());
+    assert_eq!(queue.callback_attempts("oversized-unicode").unwrap(), 0);
+}
+#[tokio::test]
+async fn test_reviewed_callbacks_report_inflight_without_another_claim() {
+    let queue = store::OperationQueue::from(temp_dir().join(format!("acorn-review-inflight-{}.db", nanoid::nanoid!())));
+    queue
+        .enqueue_callback("review-inflight", "audit", &serde_json::json!({"projectId":7}))
+        .unwrap();
+    let snapshot = queue.review_callbacks().unwrap().remove(0);
+    let service = RecordingService::default();
+    let target = store::reviewed::destination_checksum(&FakeCallbackResolver.resolve("audit").unwrap());
+    assert_eq!(
+        queue.reviewed_callback_outcome(&snapshot, &target).unwrap().get("state").unwrap(),
+        "pending"
+    );
+    let claim = queue.claim_callback(SignedDuration::from_mins(5)).unwrap().unwrap();
+    let worker = store::CallbackWorker::new(queue.clone(), service.clone(), FakeCallbackResolver, SignedDuration::from_mins(5));
+    assert!(worker.run_reviewed(&snapshot, &target).await.is_err());
+    assert_eq!(
+        queue.reviewed_callback_outcome(&snapshot, &target).unwrap().get("state").unwrap(),
+        "in-flight"
+    );
+    assert_eq!(service.calls.load(Ordering::SeqCst), 0);
+    queue.fail_callback(claim, "interrupted fixture").unwrap();
+    assert_eq!(
+        queue.reviewed_callback_outcome(&snapshot, &target).unwrap().get("state").unwrap(),
+        "failed"
+    );
+}
+#[tokio::test]
+async fn test_reviewed_callbacks_require_fresh_review_after_failure() {
+    let queue = store::OperationQueue::from(temp_dir().join(format!("acorn-review-failure-{}.db", nanoid::nanoid!())));
+    queue
+        .enqueue_callback("review-failed", "audit", &serde_json::json!({"projectId":7}))
+        .unwrap();
+    let snapshot = queue.review_callbacks().unwrap().remove(0);
+    let service = RecordingService {
+        error: true,
+        ..RecordingService::default()
+    };
+    let worker = store::CallbackWorker::new(queue.clone(), service.clone(), FakeCallbackResolver, SignedDuration::from_mins(5));
+    let target = store::reviewed::destination_checksum(&FakeCallbackResolver.resolve("audit").unwrap());
+    let error = worker.run_reviewed(&snapshot, &target).await.unwrap_err().to_string();
+    assert!(!error.contains("sig=leak"));
+    assert!(worker.run_reviewed(&snapshot, &target).await.is_err());
+    assert_eq!(service.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        queue.callback_state("review-failed").unwrap(),
+        Some(store::OperationState::RetryableFailure)
+    );
+}
 #[test]
 fn test_runtime_callback_errors_persist_through_terminal_failure() {
     let queue = store::OperationQueue::from(temp_dir().join(format!("acorn-webhook-callback-terminal-{}.db", nanoid::nanoid!())));

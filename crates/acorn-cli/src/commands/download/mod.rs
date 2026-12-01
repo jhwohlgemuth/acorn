@@ -40,6 +40,7 @@ use owo_colors::OwoColorize;
 use std::path::PathBuf;
 use tracing::error;
 pub mod model;
+pub mod transfer;
 /// Install or resolve the pinned Chromium build used by PDF export.
 #[cfg(feature = "pdf")]
 pub async fn chromium(offline: bool) -> Result<(), Report> {

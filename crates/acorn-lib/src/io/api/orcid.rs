@@ -27,6 +27,7 @@
 //! println!("ORCiD Search Response: {:#?}", api::orcid::search(params).await);
 //! ```
 use crate::io::api::{self, Configuration, Param, Params, RemoteResource, ValueValidator, INCLUDED_ENDPOINTS};
+use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::io::ApiResult;
 use crate::param;
 use crate::util::constants::app::DEFAULT_ORCID_DOMAIN;
@@ -366,13 +367,21 @@ pub async fn record(options: &Options) -> ApiResult<SearchResult> {
 /// let result: ApiResult<SearchResponse> = orcid::search(&options).await;
 /// ```
 pub async fn search(options: &Options) -> ApiResult<SearchResponse> {
+    search_with(options, &ReqwestHttpService::default()).await
+}
+/// Search through a bounded, credential-safe injectable transport.
+pub(crate) async fn search_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<SearchResponse> {
     let name = "ORCiD";
     let action = "search";
-    let params = Params::new().with_custom(options.params()).build();
-    let data = Some(params);
+    let params = Params::new().with_auth_secret(&options.token, None).with_custom(options.params()).build();
     match INCLUDED_ENDPOINTS.find_by_name(name) {
         | Some(endpoint) => {
-            let response = endpoint.invoke_with::<SearchField, OutputColumn>(action, data).await;
+            let endpoint = endpoint.with_domain(options.domain());
+            let response = endpoint
+                .execute_resource_with::<SearchField, OutputColumn>(service, action, Some(params), None, None, 4 * 1024 * 1024)
+                .await
+                .and_then(|response| response.success("read ORCID search"))
+                .and_then(super::response_content);
             endpoint.handle::<SearchResponse>(response)
         }
         | None => Err(eyre!("{name} API endpoint not found")),

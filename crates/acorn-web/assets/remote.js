@@ -231,7 +231,7 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     }
     signal.throwIfAborted();
     if (!files.length) throw failedRequest || new Error("No supported research files found at this location.");
-    return { files, skipped, unavailable, reasons, source: { kind: source.kind, host: new URL(source.origin).host, project: source.project, path: source.path, revision } };
+    return { files, skipped, unavailable, reasons, reference: source.ref, file: source.file, source: { kind: source.kind, host: new URL(source.origin).host, project: source.project, path: source.path, revision } };
 }
 async function loadRemoteFile(input, maximum, signal, fetcher = fetch, workspaceFile = false) {
     const url = parseFileUrl(input);
@@ -325,3 +325,99 @@ async function readRemoteBytes(response, maximum) {
 }
 window.acornRemote = createRemoteLoader();
 window.dispatchEvent?.(new Event("acorn-remote-ready"));
+
+function createBotObserver(fetcher = fetch) {
+    let controller;
+    let status = { active: false, message: "Not connected", snapshot: null };
+    const stop = () => {
+        controller?.abort();
+        controller = undefined;
+        status = { ...status, active: false, message: "Disconnected. Reconnect for a fresh snapshot." };
+        return status;
+    };
+    const project = (value) => {
+        const count = (value) => Number.isSafeInteger(value) && value >= 0;
+        if (typeof value?.after !== "string" || value.after.length > 128 || !count(value.poll_count) || !count(value.processed_count) ||
+            typeof value.webhook?.ready !== "boolean" || typeof value.webhook?.accepting !== "boolean" || !count(value.webhook?.active_claims)) {
+            throw new Error("Bot state does not match the supported observation contract.");
+        }
+        return { after: value.after, poll_count: value.poll_count, processed_count: value.processed_count,
+            last_error: value.last_error == null ? null : "Bot operation failed; inspect bot logs",
+            webhook: { ready: value.webhook.ready, accepting: value.webhook.accepting, active_claims: value.webhook.active_claims } };
+    };
+    const pump = async (response, current) => {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        let buffer = "";
+        let timeout;
+        try {
+            while (!current.signal.aborted) {
+                timeout = setTimeout(() => current.abort(), 45000);
+                const { done, value } = await reader.read();
+                clearTimeout(timeout);
+                if (done) break;
+                if (value.byteLength + new TextEncoder().encode(buffer).byteLength > 65536) throw new Error("Bot stream exceeded its buffer limit.");
+                buffer += decoder.decode(value, { stream: true });
+                let boundary;
+                while ((boundary = /\r?\n\r?\n/.exec(buffer))) {
+                    const frame = buffer.slice(0, boundary.index);
+                    buffer = buffer.slice(boundary.index + boundary[0].length);
+                    if (new TextEncoder().encode(frame).byteLength > 16384) throw new Error("Bot event exceeded its size limit.");
+                    const lines = frame.split(/\r?\n/);
+                    if (lines.includes("event: state")) {
+                        const snapshot = project(JSON.parse(lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n")));
+                        if (controller === current) status = { ...status, active: true, message: "Connected", snapshot, received_at: Date.now() };
+                    }
+                }
+                if (new TextEncoder().encode(buffer).byteLength > 16384) throw new Error("Bot event exceeded its size limit.");
+            }
+            if (controller === current) status = { ...status, active: false, message: "Stream ended. Reconnect for a fresh snapshot." };
+        } catch {
+            if (controller === current) status = { ...status, active: false, message: "Bot stream stopped, became stale or returned invalid data. Reconnect for a fresh snapshot." };
+        } finally {
+            clearTimeout(timeout);
+            await reader.cancel().catch(() => {});
+            if (controller === current) controller = undefined;
+        }
+    };
+    return {
+        async control(request) {
+            let result;
+            if (window.__TAURI__?.core?.invoke) result = await window.__TAURI__.core.invoke("control_bot", { request });
+            else if (request.kind === "status") result = status;
+            else if (request.kind === "disconnect") result = stop();
+            else {
+                if (request.kind !== "connect" || request.consent !== true) throw new Error("Confirm connecting to this bot origin.");
+                const origin = new URL(request.origin);
+                if (request.origin !== origin.origin || !(origin.protocol === "https:" || (origin.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname)))) {
+                    throw new Error("Use an exact HTTPS origin or HTTP loopback origin, without credentials, a path or query.");
+                }
+                if (typeof request.token !== "string" || request.token.length < 32 || request.token.length > 4096 || !/^[\x21-\x7e]+$/.test(request.token)) {
+                    throw new Error("Enter the dedicated bot observation bearer (32–4096 non-whitespace ASCII characters).");
+                }
+                stop();
+                const current = new AbortController();
+                controller = current;
+                status = { active: true, origin: origin.origin, message: "Connecting…", snapshot: null };
+                const timeout = setTimeout(() => current.abort(), 15000);
+                let failure = "Connection failed. Verify the credential, origin, network and bot browser-origin allowlist.";
+                try {
+                    const response = await fetcher(`${origin.origin}/events`, { headers: { Authorization: `Bearer ${request.token}`, Accept: "text/event-stream" },
+                        signal: current.signal, redirect: "error", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+                    clearTimeout(timeout);
+                    if (response.status === 401) { failure = "Bot rejected the observation credential. Update it and reconnect."; throw new Error(failure); }
+                    if (!response.ok || !response.headers.get("content-type")?.startsWith("text/event-stream")) throw new Error("Bot refused the observation stream.");
+                    void pump(response, current);
+                    result = status;
+                } catch {
+                    if (controller === current) { current.abort(); controller = undefined; status = { ...status, active: false, message: failure }; }
+                    throw new Error(status.message);
+                } finally { clearTimeout(timeout); }
+            }
+            return result;
+        },
+        stop,
+    };
+}
+window.acornBot = createBotObserver();
+window.addEventListener?.("pagehide", () => window.acornBot.stop());

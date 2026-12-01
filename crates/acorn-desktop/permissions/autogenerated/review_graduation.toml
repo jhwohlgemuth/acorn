@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-review-graduation"
+description = "Enables the review_graduation command without any pre-configured scope."
+commands.allow = ["review_graduation"]
+
+[[permission]]
+identifier = "deny-review-graduation"
+description = "Denies the review_graduation command without any pre-configured scope."
+commands.deny = ["review_graduation"]

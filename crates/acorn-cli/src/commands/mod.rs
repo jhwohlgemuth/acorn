@@ -59,6 +59,7 @@ macro_rules! preflight {
     };
 }
 pub(crate) use preflight;
+
 fn patch_without_suggestions(arguments: &arguments::Check) -> bool {
     !arguments.suggest_fixes && arguments.output.is_patch()
 }
@@ -153,85 +154,98 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 verbose,
                 ..
             } = arguments.as_ref();
-            initialize_database_with_policy(config, true).await?;
-            check::run(
-                path,
-                paste,
-                branch,
-                commit,
-                filter,
-                ignore,
-                skip,
-                disable_website_checks,
-                all,
-                exit_on_first_error,
-                merge_request,
-                skip_verify_checksum,
-                no_fail,
-                raw,
-                terse,
-                standard,
-                readability_metric,
-                fuzzy,
-                verbose,
-                offline,
-                watch,
-                *ignore_sync_failure,
-                resolve_poll_interval(args),
-                vale_directory,
-                format,
-                application_config,
-                *suggest_fixes,
-                *output,
-                inference,
-            )
-            .await
+            match initialize_database_with_policy(config, true).await {
+                | Ok(()) => {
+                    check::run(
+                        path,
+                        paste,
+                        branch,
+                        commit,
+                        filter,
+                        ignore,
+                        skip,
+                        disable_website_checks,
+                        all,
+                        exit_on_first_error,
+                        merge_request,
+                        skip_verify_checksum,
+                        no_fail,
+                        raw,
+                        terse,
+                        standard,
+                        readability_metric,
+                        fuzzy,
+                        verbose,
+                        offline,
+                        watch,
+                        *ignore_sync_failure,
+                        resolve_poll_interval(args),
+                        vale_directory,
+                        format,
+                        application_config,
+                        *suggest_fixes,
+                        *output,
+                        inference,
+                    )
+                    .await
+                }
+                | Err(why) => Err(why),
+            }
         }),
         | Some(Commands::Create { command, .. }) => match command {
             | Some(CreateCommands::Mcp(arguments)) => create::mcp::run(arguments),
             | Some(CreateCommands::Bot(args)) => with_runtime(async {
-                initialize_database(config).await?;
-                let bind = args.common.bind_address_if_configured();
-                let poll_interval = Some(args.common.poll_interval);
-                let target = ContainerTarget::from_args(args.target.host.clone(), args.target.context.clone());
-                create::bot::run(
-                    &args.common.identifier,
-                    &args.name,
-                    &args.image,
-                    &args.common.runtime,
-                    &bind,
-                    &poll_interval,
-                    &args.common.after,
-                    &args.domain,
-                    args.common.event_source,
-                    &args.common.public_url,
-                    args.common.register_webhook,
-                    &args.common.config,
-                    &args.volume,
-                    target.as_ref(),
-                    args.detach.detach,
-                )
-                .await
+                match initialize_database(config).await {
+                    | Ok(()) => {
+                        let bind = args.common.bind_address_if_configured();
+                        let poll_interval = Some(args.common.poll_interval);
+                        let target = ContainerTarget::from_args(args.target.host.clone(), args.target.context.clone());
+                        create::bot::run(
+                            &args.common.identifier,
+                            &args.name,
+                            &args.image,
+                            &args.common.runtime,
+                            &bind,
+                            &poll_interval,
+                            &args.common.after,
+                            &args.domain,
+                            args.common.event_source,
+                            &args.common.public_url,
+                            args.common.register_webhook,
+                            &args.common.config,
+                            &args.volume,
+                            target.as_ref(),
+                            args.detach.detach,
+                            &args.config_volume,
+                        )
+                        .await
+                    }
+                    | Err(why) => Err(why),
+                }
             }),
             | Some(CreateCommands::Runner(args)) => with_runtime(async {
-                initialize_database(config).await?;
-                let target = ContainerTarget::from_args(args.target.host.clone(), args.target.context.clone());
-                create::runner::run(
-                    &args.config,
-                    args.no_config,
-                    &args.description,
-                    &args.name,
-                    &args.server,
-                    &args.repo,
-                    &args.group,
-                    &args.project,
-                    &args.tags,
-                    &args.untagged,
-                    &args.runtime,
-                    target.as_ref(),
-                    &args.verbose,
-                )
-                .await
+                match initialize_database(config).await {
+                    | Ok(()) => {
+                        let target = ContainerTarget::from_args(args.target.host.clone(), args.target.context.clone());
+                        create::runner::run(
+                            &args.config,
+                            args.no_config,
+                            &args.description,
+                            &args.name,
+                            &args.server,
+                            &args.repo,
+                            &args.group,
+                            &args.project,
+                            &args.tags,
+                            &args.untagged,
+                            &args.runtime,
+                            target.as_ref(),
+                            &args.verbose,
+                        )
+                        .await
+                    }
+                    | Err(why) => Err(why),
+                }
             }),
             | Some(CreateCommands::Secret { paste }) => create::secret::run(*paste),
             | None => Err(eyre::eyre!("No subcommand provided for 'create'")),
@@ -245,7 +259,11 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 check,
                 ..
             } = arguments.as_ref();
-            doctor::run(fix, interactive, report, check, offline)
+            if arguments.preview_fixes || arguments.fix_id.is_some() {
+                doctor::review::run(arguments.fix_id.as_deref(), arguments.reviewed_digest.as_deref(), offline)
+            } else {
+                doctor::run(fix, interactive, report, check, offline)
+            }
         }
         | Some(Commands::Diff(arguments)) => diff::run(arguments),
         | Some(Commands::Download(arguments)) => match arguments.unsupported_bucket_flag() {
@@ -263,6 +281,7 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 }
                 | Some(DownloadCommands::Needle) => with_runtime(download::needle(&arguments.verbose, offline)),
                 | Some(DownloadCommands::Vale) => with_runtime(download::vale(offline)),
+                | Some(DownloadCommands::Reviewed { command }) => with_runtime(download::transfer::run(command, offline)),
                 | _ => with_runtime(async {
                     match initialize_database(config).await {
                         | Ok(()) => match &arguments.command {
@@ -282,7 +301,9 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                                 }
                             }
                             | Some(DownloadCommands::Needle) => download::needle(&arguments.verbose, offline).await,
-                            | Some(DownloadCommands::Chromium | DownloadCommands::Vale) => Err(eyre::eyre!("Internal download dispatch error")),
+                            | Some(DownloadCommands::Chromium | DownloadCommands::Vale | DownloadCommands::Reviewed { .. }) => {
+                                Err(eyre::eyre!("Internal download dispatch error"))
+                            }
                             | None => download::run(arguments, &config.database_path, threads, offline, config.no_local_database).await,
                         },
                         | Err(why) => Err(why),
@@ -324,39 +345,43 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                     verbose,
                     ..
                 } = arguments.as_ref();
-                initialize_database(config).await?;
-                export::run_with_import_context(
-                    output,
-                    path,
-                    branch,
-                    chrome_path,
-                    commit,
-                    filter,
-                    ignore,
-                    *show_aspect_labels,
-                    *show_aspect_scores,
-                    format,
-                    *archive_format,
-                    reference,
-                    from,
-                    to,
-                    export_config,
-                    crosswalk_contact.as_deref(),
-                    local_identifier.as_deref(),
-                    combine,
-                    merge_request,
-                    raw,
-                    skip,
-                    *dry_run,
-                    *strict,
-                    *target,
-                    since.as_deref(),
-                    *full_timestamp,
-                    threads,
-                    verbose,
-                    offline,
-                )
-                .await
+                match initialize_database(config).await {
+                    | Ok(()) => {
+                        export::run_with_import_context(
+                            output,
+                            path,
+                            branch,
+                            chrome_path,
+                            commit,
+                            filter,
+                            ignore,
+                            *show_aspect_labels,
+                            *show_aspect_scores,
+                            format,
+                            *archive_format,
+                            reference,
+                            from,
+                            to,
+                            export_config,
+                            crosswalk_contact.as_deref(),
+                            local_identifier.as_deref(),
+                            combine,
+                            merge_request,
+                            raw,
+                            skip,
+                            *dry_run,
+                            *strict,
+                            *target,
+                            since.as_deref(),
+                            *full_timestamp,
+                            threads,
+                            verbose,
+                            offline,
+                        )
+                        .await
+                    }
+                    | Err(why) => Err(why),
+                }
             }),
         },
         | Some(Commands::Infer(arguments)) => match &arguments.command {
@@ -382,27 +407,34 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 standard,
                 verbose,
             } = arguments.as_ref();
-            initialize_database_with_policy(config, true).await?;
-            let options = CommandOptions::init()
-                .maybe_path(path.clone())
-                .maybe_branch(branch.clone())
-                .maybe_commit(commit.clone())
-                .maybe_filter(filter.clone())
-                .maybe_ignore(ignore.clone())
-                .merge_request(*merge_request)
-                .offline(offline)
-                .dry_run(*dry_run)
-                .fuzzy((*fuzzy).into())
-                .interactive(*interactive)
-                .no_color(*no_color)
-                .verbose(*verbose)
-                .quiet(verbose.is_silent())
-                .threads(threads)
-                .build();
-            format::run(application_config, *enrich, provider, *standard, &options).await
+            match initialize_database_with_policy(config, true).await {
+                | Ok(()) => {
+                    let options = CommandOptions::init()
+                        .maybe_path(path.clone())
+                        .maybe_branch(branch.clone())
+                        .maybe_commit(commit.clone())
+                        .maybe_filter(filter.clone())
+                        .maybe_ignore(ignore.clone())
+                        .merge_request(*merge_request)
+                        .offline(offline)
+                        .supported(true)
+                        .dry_run(*dry_run)
+                        .fuzzy((*fuzzy).into())
+                        .interactive(*interactive)
+                        .no_color(*no_color)
+                        .verbose(*verbose)
+                        .quiet(verbose.is_silent())
+                        .threads(threads)
+                        .build();
+                    format::run(application_config, *enrich, provider, *standard, &options).await
+                }
+                | Err(why) => Err(why),
+            }
         }),
+        | Some(Commands::Gather(arguments)) if arguments.drafts && !config.no_local_database => Err(eyre!("--drafts requires --no-local-database")),
         | Some(Commands::Gather(arguments)) => with_runtime(async {
             let arguments::Gather {
+                drafts,
                 filter,
                 format,
                 fuzzy,
@@ -428,62 +460,70 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 verbose,
                 ..
             } = arguments.as_ref();
-            initialize_database(config).await?;
-            let remote = osti.as_ref().map(|view| {
-                let organization = lab.map(|value| value.to_string()).or_else(|| organization.clone());
-                let organization_role = lab.map_or_else(
-                    || organization_role.as_ref().map(Into::into).unwrap_or_default(),
-                    |_| RemoteOrganizationRole::SiteOwner,
-                );
-                discovery::RemoteSearchRequest::init()
-                    .provider(discovery::RemoteProvider::Osti)
-                    .entity(view.into())
-                    .queries(input.iter().chain(text.iter()).cloned().collect())
-                    .maybe_organization(organization)
-                    .maybe_organization_ror(lab.and_then(|value| value.ror()))
-                    .organization_role(organization_role)
-                    .limit(*limit)
-                    .offset(*offset)
-                    .all(*all)
-                    .build()
-            });
-            let citation_format = discovery::CitationFormat::resolve(*raw, *resolve, *citation_format);
-            let options = discovery::Options {
-                common: CommonRuntime {
-                    filter: filter.iter().cloned().collect(),
-                    ignore: ignore.iter().cloned().collect(),
-                    offline,
-                    quiet: verbose.is_silent(),
-                    ..Default::default()
-                },
-                output: output.clone(),
-                extension: discovery::DiscoveryExtension {
-                    citation_format,
-                    database_path: config.database_path.clone(),
-                    enrich: *enrich,
-                    format: raw.then_some(context::OutputFormat::Raw).or_else(|| format.as_ref().map(Into::into)),
-                    fuzzy: (*fuzzy).into(),
-                    input: input.clone(),
-                    max_depth: *max_depth,
-                    merge_request: *merge_request,
-                    no_local_database: config.no_local_database,
-                    watching: watch.is_some(),
-                    resolve: *resolve,
-                    standard: *standard,
-                    text: text.clone(),
-                    terse: *terse,
-                    verbosity: match verbose.filter() {
-                        | VerbosityFilter::Off => None,
-                        | VerbosityFilter::Error => Some(1),
-                        | VerbosityFilter::Warn => Some(2),
-                        | VerbosityFilter::Info => Some(3),
-                        | VerbosityFilter::Debug => Some(4),
-                        | VerbosityFilter::Trace => Some(5),
-                    },
-                    remote,
-                },
-            };
-            gather::run(options, watch).await
+            match initialize_database(config).await {
+                | Ok(()) => {
+                    let remote = osti.as_ref().map(|view| {
+                        let organization = lab.map(|value| value.to_string()).or_else(|| organization.clone());
+                        let organization_role = lab.map_or_else(
+                            || organization_role.as_ref().map(Into::into).unwrap_or_default(),
+                            |_| RemoteOrganizationRole::SiteOwner,
+                        );
+                        discovery::RemoteSearchRequest::init()
+                            .provider(discovery::RemoteProvider::Osti)
+                            .entity(view.into())
+                            .queries(input.iter().chain(text.iter()).cloned().collect())
+                            .maybe_organization(organization)
+                            .maybe_organization_ror(lab.and_then(|value| value.ror()))
+                            .organization_role(organization_role)
+                            .limit(*limit)
+                            .offset(*offset)
+                            .all(*all)
+                            .build()
+                    });
+                    let citation_format = discovery::CitationFormat::resolve(*raw, *resolve, *citation_format);
+                    let options = discovery::Options {
+                        common: CommonRuntime {
+                            filter: filter.iter().cloned().collect(),
+                            ignore: ignore.iter().cloned().collect(),
+                            offline,
+                            quiet: verbose.is_silent(),
+                            ..Default::default()
+                        },
+                        output: output.clone(),
+                        extension: discovery::DiscoveryExtension {
+                            citation_format,
+                            database_path: config.database_path.clone(),
+                            drafts: *drafts,
+                            enrich: *enrich,
+                            format: drafts
+                                .then_some(context::OutputFormat::Json)
+                                .or_else(|| raw.then_some(context::OutputFormat::Raw))
+                                .or_else(|| format.as_ref().map(Into::into)),
+                            fuzzy: (*fuzzy).into(),
+                            input: input.clone(),
+                            max_depth: *max_depth,
+                            merge_request: *merge_request,
+                            no_local_database: config.no_local_database,
+                            watching: watch.is_some(),
+                            resolve: *resolve,
+                            standard: *standard,
+                            text: text.clone(),
+                            terse: *terse,
+                            verbosity: match verbose.filter() {
+                                | VerbosityFilter::Off => None,
+                                | VerbosityFilter::Error => Some(1),
+                                | VerbosityFilter::Warn => Some(2),
+                                | VerbosityFilter::Info => Some(3),
+                                | VerbosityFilter::Debug => Some(4),
+                                | VerbosityFilter::Trace => Some(5),
+                            },
+                            remote,
+                        },
+                    };
+                    gather::run(options, watch).await
+                }
+                | Err(why) => Err(why),
+            }
         }),
         | Some(Commands::Link(arguments)) => with_runtime(async {
             let arguments::Link {
@@ -497,8 +537,10 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 verbose,
                 ..
             } = arguments.as_ref();
-            initialize_database_with_policy(config, true).await?;
-            link::run(path, branch, commit, ignore, application_config, *dry_run, *merge_request, verbose).await
+            match initialize_database_with_policy(config, true).await {
+                | Ok(()) => link::run(path, branch, commit, ignore, application_config, *dry_run, *merge_request, verbose).await,
+                | Err(why) => Err(why),
+            }
         }),
         | Some(Commands::Mcp { command, config }) => with_runtime(mcp::run(config, command, offline)),
         | Some(Commands::Skill) => skill::run(),
@@ -550,6 +592,41 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
             }),
         },
         | Some(Commands::Intake { command }) => match command {
+            | IntakeCommands::Review { command } => match command {
+                | crate::cli::arguments::intake_review::Review::Candidate {
+                    database,
+                    draft,
+                    expected,
+                    yes,
+                } => intake::candidate::run(database, draft, expected.as_deref(), *yes),
+                | crate::cli::arguments::intake_review::Review::Sources { source } => {
+                    intake::capture::sources(&source.config, &source.origin, &source.kind, &source.after, &source.before)
+                }
+                | crate::cli::arguments::intake_review::Review::Capture {
+                    source,
+                    binding,
+                    output,
+                    yes,
+                } => with_runtime(intake::capture::capture(
+                    &source.config,
+                    &source.origin,
+                    &source.kind,
+                    &source.after,
+                    &source.before,
+                    binding,
+                    output,
+                    *yes,
+                    offline,
+                )),
+                | crate::cli::arguments::intake_review::Review::Admit {
+                    config,
+                    review,
+                    sha256,
+                    ids,
+                    receipts,
+                    yes,
+                } => intake::capture::admit(config, review, sha256, ids, receipts, *yes),
+            },
             | IntakeCommands::Run(options) => match (&options.index, &options.config) {
                 | (Some(index), None) => intake::graduation::execute(index, options, intake::graduation::ask)
                     .and_then(|value| serde_json::to_string_pretty(&value).map_err(Into::into))
@@ -563,7 +640,39 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 submission_id,
                 output,
             } => with_runtime(intake::export(config, submission_id, output)),
-            | IntakeCommands::Deliver { config } => with_runtime(intake::deliver(config)),
+            | IntakeCommands::Deliver {
+                config,
+                preview,
+                receipts,
+                review,
+                sha256,
+                callback_ids,
+                yes,
+            } => {
+                if *receipts {
+                    if *preview || *yes {
+                        Err(eyre!("Receipt inspection cannot use --preview or --yes"))
+                    } else {
+                        intake::delivery::receipts(config, review.as_deref(), sha256.as_deref(), callback_ids)
+                    }
+                } else if !preview && review.is_none() && sha256.is_none() && callback_ids.is_empty() && !yes {
+                    if offline {
+                        Err(eyre!("Callback delivery is unavailable with --offline; use --preview or --receipts"))
+                    } else {
+                        with_runtime(intake::deliver(config))
+                    }
+                } else {
+                    with_runtime(intake::delivery::execute(
+                        config,
+                        *preview,
+                        review.as_deref(),
+                        sha256.as_deref(),
+                        callback_ids,
+                        *yes,
+                        offline,
+                    ))
+                }
+            }
             | IntakeCommands::Stage { config, source, batch } => with_runtime(intake::stage(config, source, *batch, offline, &args.verbose)),
             | IntakeCommands::Inspect { config, batch_id } => intake::inspect(config, batch_id, &args.verbose),
             | IntakeCommands::Apply {
@@ -582,6 +691,7 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
         },
         | Some(Commands::Report(arguments)) => with_runtime(async {
             match initialize_database(config).await {
+                | Ok(()) if arguments.prepared.is_some() => report::prepared::run(arguments, offline).await,
                 | Ok(()) => report::run(arguments, offline).await,
                 | Err(why) => Err(why),
             }
@@ -610,38 +720,52 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 Err(eyre::eyre!("--allow-mutation requires local database persistence"))
             }
             | Some(ServeCommands::Grpc(arguments)) => with_runtime(async {
-                if arguments.allow_mutation {
-                    initialize_database(config).await?;
+                let initialized_database = if arguments.allow_mutation {
+                    initialize_database(config).await
+                } else {
+                    Ok(())
+                };
+                match initialized_database {
+                    | Ok(()) => {
+                        let target = ContainerTarget::from_args(arguments.target.host.clone(), arguments.target.context.clone());
+                        serve::grpc::run(
+                            arguments.bind,
+                            arguments.allow_mutation,
+                            offline,
+                            arguments.detach.detach,
+                            target.as_ref(),
+                            &arguments.runtime,
+                            serve::grpc::TlsPaths::new(arguments.tls_cert.as_deref(), arguments.tls_key.as_deref()),
+                        )
+                        .await
+                    }
+                    | Err(why) => Err(why),
                 }
-                let target = ContainerTarget::from_args(arguments.target.host.clone(), arguments.target.context.clone());
-                serve::grpc::run(
-                    arguments.bind,
-                    arguments.allow_mutation,
-                    offline,
-                    arguments.detach.detach,
-                    target.as_ref(),
-                    &arguments.runtime,
-                    serve::grpc::TlsPaths::new(arguments.tls_cert.as_deref(), arguments.tls_key.as_deref()),
-                )
-                .await
             }),
             | Some(ServeCommands::Mcp(arguments)) if arguments.allow_mutation && config.no_local_database => {
                 Err(eyre::eyre!("--allow-mutation requires local database persistence"))
             }
             | Some(ServeCommands::Mcp(arguments)) => with_runtime(async {
-                if arguments.allow_mutation {
-                    initialize_database(config).await?;
+                let initialized_database = if arguments.allow_mutation {
+                    initialize_database(config).await
+                } else {
+                    Ok(())
+                };
+                match initialized_database {
+                    | Ok(()) => {
+                        let target = ContainerTarget::from_args(arguments.target.host.clone(), arguments.target.context.clone());
+                        serve::mcp::run(
+                            offline,
+                            arguments.allow_mutation,
+                            arguments.detach.detach,
+                            config.database_path.clone(),
+                            target.as_ref(),
+                            &arguments.runtime,
+                        )
+                        .await
+                    }
+                    | Err(why) => Err(why),
                 }
-                let target = ContainerTarget::from_args(arguments.target.host.clone(), arguments.target.context.clone());
-                serve::mcp::run(
-                    offline,
-                    arguments.allow_mutation,
-                    arguments.detach.detach,
-                    config.database_path.clone(),
-                    target.as_ref(),
-                    &arguments.runtime,
-                )
-                .await
             }),
             | Some(ServeCommands::Rpc(arguments)) if arguments.allow_mutation && config.no_local_database => {
                 Err(eyre::eyre!("--allow-mutation requires local database persistence"))
@@ -665,6 +789,8 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
             | Some(ExecCommands::Check(arguments)) => with_runtime(async { exec::run_check(&arguments.script, &arguments.input).await }),
             | Some(ExecCommands::CheckSafe(arguments)) => exec::run_check_safe(&arguments.script, arguments.format.as_ref()),
             | Some(ExecCommands::Hook { command }) => match command {
+                | Some(ExecHookCommands::Apply { review, yes }) => exec::reviewed::apply(review, *yes),
+                | Some(ExecHookCommands::Review(arguments)) => exec::reviewed::review(arguments, offline),
                 | Some(ExecHookCommands::Check(arguments)) => {
                     exec::run_hook_check(&arguments.script, &arguments.manifest, arguments.hook, &arguments.input, offline)
                 }

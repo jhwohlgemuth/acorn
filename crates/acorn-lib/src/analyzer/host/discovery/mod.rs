@@ -62,6 +62,7 @@ pub mod osti;
 pub use acorn_schema::software::SoftwareSnapshot;
 #[cfg(feature = "diagnostics")]
 pub use diagnostics::HostSnapshot;
+
 /// Gather command options shared with discovery analysis.
 pub type Options = RuntimeOptions<DiscoveryExtension, PathBuf>;
 trait DeserializeMetadata: for<'de> Deserialize<'de> {
@@ -284,6 +285,8 @@ pub struct DiscoveryExtension {
     pub citation_format: CitationFormat,
     /// Optional database path
     pub database_path: Option<PathBuf>,
+    /// Include review-only project drafts in JSON output with database persistence disabled.
+    pub drafts: bool,
     /// Whether gathered RAD documents should be enriched before analysis.
     pub enrich: bool,
     /// Report format
@@ -461,6 +464,8 @@ pub struct RemoteSearchResponse {
 pub struct Report {
     checks: Vec<Record>,
     discoveries: Records,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    drafts: Option<Vec<serde_json::Value>>,
     #[builder(default)]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     remote: Vec<RemoteSearchResponse>,
@@ -493,6 +498,46 @@ impl<'a> From<&'a Records> for &'a [SourceDocument] {
 impl DeserializeMetadata for api::citeas::Citations {}
 impl DeserializeMetadata for api::handle::Record {}
 impl DeserializeMetadata for api::orcid::SearchResponse {}
+impl<'a> TryFrom<&'a Record> for ArtifactCandidate {
+    type Error = &'a Record;
+    fn try_from(record: &'a Record) -> Result<Self, Self::Error> {
+        match record {
+            | Record::Discovery {
+                identifier,
+                identifier_type,
+                metadata,
+                resolution_status,
+                source,
+                source_format,
+            } => {
+                let kind = identifier_type.clone();
+                kind.is_project_identifier()
+                    .then(|| {
+                        let value = Identifier {
+                            kind,
+                            value: identifier.clone(),
+                        };
+                        let normalized = value.normalized().unwrap_or_else(|| Identifier::new(identifier.clone()));
+                        let provenance = Provenance::Discovery {
+                            source: source.clone(),
+                            source_format: source_format.clone(),
+                            identifier: identifier.clone(),
+                            resolution_status: resolution_status.to_string(),
+                            observed_at: Timestamp::now().to_string(),
+                        };
+                        let candidate = Self {
+                            identifiers: vec![normalized],
+                            provenance: vec![serde_json::to_value(provenance).unwrap_or_default()],
+                            ..Self::default()
+                        };
+                        candidate.resolved(metadata.as_deref(), identifier_type)
+                    })
+                    .ok_or(record)
+            }
+            | Record::Check { .. } | Record::Finding { .. } => Err(record),
+        }
+    }
+}
 impl ArtifactCandidate {
     fn new(identifiers: Vec<Identifier>, provenance: Vec<serde_json::Value>) -> Self {
         Self {
@@ -769,47 +814,6 @@ impl ArtifactCandidate {
             related,
             technology,
             contact: self.contact.or(candidate.contact),
-        }
-    }
-}
-impl<'a> TryFrom<&'a Record> for ArtifactCandidate {
-    type Error = &'a Record;
-
-    fn try_from(record: &'a Record) -> Result<Self, Self::Error> {
-        match record {
-            | Record::Discovery {
-                identifier,
-                identifier_type,
-                metadata,
-                resolution_status,
-                source,
-                source_format,
-            } => {
-                let kind = identifier_type.clone();
-                kind.is_project_identifier()
-                    .then(|| {
-                        let value = Identifier {
-                            kind,
-                            value: identifier.clone(),
-                        };
-                        let normalized = value.normalized().unwrap_or_else(|| Identifier::new(identifier.clone()));
-                        let provenance = Provenance::Discovery {
-                            source: source.clone(),
-                            source_format: source_format.clone(),
-                            identifier: identifier.clone(),
-                            resolution_status: resolution_status.to_string(),
-                            observed_at: Timestamp::now().to_string(),
-                        };
-                        let candidate = Self {
-                            identifiers: vec![normalized],
-                            provenance: vec![serde_json::to_value(provenance).unwrap_or_default()],
-                            ..Self::default()
-                        };
-                        candidate.resolved(metadata.as_deref(), identifier_type)
-                    })
-                    .ok_or(record)
-            }
-            | Record::Check { .. } | Record::Finding { .. } => Err(record),
         }
     }
 }
@@ -1612,27 +1616,6 @@ impl RemoteResolution {
     }
 }
 impl RemoteSearchRequest {
-    /// Return whether neither a direct query nor an organization filter was supplied.
-    pub fn is_empty(&self) -> bool {
-        self.queries.is_empty() && self.organization.as_deref().is_none_or(str::is_empty)
-    }
-    /// Return whether the selected provider supports the requested entity.
-    pub fn supports_entity(&self) -> bool {
-        self.provider.capabilities().entities.contains(&self.entity)
-    }
-    fn queries(&self) -> Vec<String> {
-        match self.queries.is_empty() {
-            | true => vec![String::new()],
-            | false => self.queries.clone(),
-        }
-    }
-    /// Run the remote search and emit its gather report
-    pub async fn run(&self, options: &Options) -> ApiResult<()> {
-        match self.fetch(options.extension.resolve, options.common.offline).await {
-            | Ok(responses) => self.process(responses, options),
-            | Err(why) => Err(why),
-        }
-    }
     /// Fetch and optionally resolve normalized remote search responses without producing output or persistence side effects.
     pub async fn fetch(&self, resolve: bool, offline: bool) -> ApiResult<Vec<RemoteSearchResponse>> {
         match (offline, self.is_empty()) {
@@ -1643,6 +1626,10 @@ impl RemoteSearchRequest {
                 | (_, responses) => responses,
             },
         }
+    }
+    /// Return whether neither a direct query nor an organization filter was supplied.
+    pub fn is_empty(&self) -> bool {
+        self.queries.is_empty() && self.organization.as_deref().is_none_or(str::is_empty)
     }
     /// Process previously fetched remote responses using gather output and persistence options.
     pub fn process(&self, responses: Vec<RemoteSearchResponse>, options: &Options) -> ApiResult<()> {
@@ -1680,19 +1667,39 @@ impl RemoteSearchRequest {
                             .collect::<ApiResult<Vec<_>>>()
                             .map(|results| results.into_iter().flatten().collect())
                     }
-                }?;
-                let persistence_checks = candidates.iter().map(|result| {
-                    let locator = result.iid.clone().unwrap_or_else(|| "candidate".to_string());
-                    let context = Some(self.provider.to_string());
-                    LifecycleState::from(result.action).check(locator, context, None)
-                });
-                let checks = checks.into_iter().chain(persistence_checks).collect::<Vec<_>>();
-                let report = Report::new(&checks, Records::default(), inputs)
-                    .with_remote(responses)
-                    .with_candidates(candidates)
-                    .with_citation_format(*citation_format);
-                finalize_report(&checks, &report, output_policy, false)
+                };
+                candidates.and_then(|candidates| {
+                    let persistence_checks = candidates.iter().map(|result| {
+                        let locator = result.iid.clone().unwrap_or_else(|| "candidate".to_string());
+                        let context = Some(self.provider.to_string());
+                        LifecycleState::from(result.action).check(locator, context, None)
+                    });
+                    let checks = checks.into_iter().chain(persistence_checks).collect::<Vec<_>>();
+                    let report = Report::new(&checks, Records::default(), inputs)
+                        .with_remote(responses)
+                        .with_candidates(candidates)
+                        .with_citation_format(*citation_format);
+                    let report = if options.extension.drafts {
+                        report.with_drafts(*fuzzy, self.organization_ror.as_deref())
+                    } else {
+                        report
+                    };
+                    finalize_report(&checks, &report, output_policy, false)
+                })
             }
+        }
+    }
+    fn queries(&self) -> Vec<String> {
+        match self.queries.is_empty() {
+            | true => vec![String::new()],
+            | false => self.queries.clone(),
+        }
+    }
+    /// Run the remote search and emit its gather report
+    pub async fn run(&self, options: &Options) -> ApiResult<()> {
+        match self.fetch(options.extension.resolve, options.common.offline).await {
+            | Ok(responses) => self.process(responses, options),
+            | Err(why) => Err(why),
         }
     }
     /// Search the configured remote provider
@@ -1717,6 +1724,10 @@ impl RemoteSearchRequest {
             | Ok(None) => Ok(Vec::new()),
             | Err(why) => Err(why),
         }
+    }
+    /// Return whether the selected provider supports the requested entity.
+    pub fn supports_entity(&self) -> bool {
+        self.provider.capabilities().entities.contains(&self.entity)
     }
 }
 impl RemoteSearchResponse {
@@ -1753,59 +1764,60 @@ impl RemoteSearchResponse {
         fuzzy: VocabularyFuzzyMode,
         organization_ror: Option<&str>,
     ) -> ApiResult<Vec<CandidatePersistence>> {
-        let RemoteSearchResponse { provider, matches, .. } = self;
-        matches
-            .into_iter()
-            .filter_map(|value| match value.entity {
-                | RemoteEntity::Project => {
-                    let identifiers = value
-                        .pid
-                        .as_deref()
-                        .and_then(|identifier| Identifier::new(identifier).normalized())
-                        .into_iter()
-                        .chain(organization_ror.and_then(|ror| Identifier::new(ror).normalized()))
-                        .collect();
-                    let prov = Provenance::Osti {
-                        provider_identifier: value.identifier.clone(),
-                        entity: value.entity,
-                        metadata: value.metadata.clone(),
-                        observed_at: Timestamp::now().to_string(),
-                    };
-                    let RemoteMatch {
-                        identifier,
-                        keywords,
-                        sponsors,
-                        partners,
-                        related,
-                        technology,
-                        title,
-                        url,
-                        websites,
-                        description,
-                        ..
-                    } = value;
-                    let candidate = ArtifactCandidate::init()
-                        .identifiers(identifiers)
-                        .maybe_canonical_url(url)
-                        .title(title)
-                        .maybe_description(description)
-                        .authors(Vec::new())
-                        .provider_ids(vec![format!("{provider}-project:{identifier}")])
-                        .provenance(vec![serde_json::to_value(prov).unwrap_or_default()])
-                        .websites(websites)
-                        .keywords(keywords)
-                        .sponsors(sponsors)
-                        .partners(partners)
-                        .related(related)
-                        .technology(technology)
-                        .build();
-                    Some(candidate)
-                }
-                | RemoteEntity::Person | RemoteEntity::Organization | RemoteEntity::Repository => None,
-            })
+        self.project_candidates(organization_ror)
             .filter_map(|candidate| ResearchActivityCandidate::from_candidate(candidate, fuzzy))
             .map(|candidate| database.create_or_enrich(candidate))
             .collect()
+    }
+    fn project_candidates(self, organization_ror: Option<&str>) -> impl Iterator<Item = ArtifactCandidate> + '_ {
+        let RemoteSearchResponse { provider, matches, .. } = self;
+        matches.into_iter().filter_map(move |value| match value.entity {
+            | RemoteEntity::Project => {
+                let identifiers = value
+                    .pid
+                    .as_deref()
+                    .and_then(|identifier| Identifier::new(identifier).normalized())
+                    .into_iter()
+                    .chain(organization_ror.and_then(|ror| Identifier::new(ror).normalized()))
+                    .collect();
+                let prov = Provenance::Osti {
+                    provider_identifier: value.identifier.clone(),
+                    entity: value.entity,
+                    metadata: value.metadata.clone(),
+                    observed_at: Timestamp::now().to_string(),
+                };
+                let RemoteMatch {
+                    identifier,
+                    keywords,
+                    sponsors,
+                    partners,
+                    related,
+                    technology,
+                    title,
+                    url,
+                    websites,
+                    description,
+                    ..
+                } = value;
+                let candidate = ArtifactCandidate::init()
+                    .identifiers(identifiers)
+                    .maybe_canonical_url(url)
+                    .title(title)
+                    .maybe_description(description)
+                    .authors(Vec::new())
+                    .provider_ids(vec![format!("{provider}-project:{identifier}")])
+                    .provenance(vec![serde_json::to_value(prov).unwrap_or_default()])
+                    .websites(websites)
+                    .keywords(keywords)
+                    .sponsors(sponsors)
+                    .partners(partners)
+                    .related(related)
+                    .technology(technology)
+                    .build();
+                Some(candidate)
+            }
+            | RemoteEntity::Person | RemoteEntity::Organization | RemoteEntity::Repository => None,
+        })
     }
 }
 impl Report {
@@ -1821,42 +1833,6 @@ impl Report {
             .discoveries(discoveries)
             .summary(summary)
             .build()
-    }
-    /// Select the citation format used by resolved raw output.
-    pub fn with_citation_format(self, citation_format: CitationFormat) -> Self {
-        Self { citation_format, ..self }
-    }
-    /// Attach remote search results to this report.
-    pub fn with_remote(self, remote: Vec<RemoteSearchResponse>) -> Self {
-        let Self {
-            checks,
-            discoveries,
-            summary,
-            candidates,
-            citation_format,
-            ..
-        } = self;
-        let matches = remote.iter().map(|response| response.matches.len()).sum();
-        Self {
-            checks,
-            discoveries,
-            remote,
-            candidates,
-            summary: Summary { matches, ..summary },
-            citation_format,
-        }
-    }
-    /// Attach canonical candidate persistence results to this report.
-    pub fn with_candidates(self, candidates: Vec<CandidatePersistence>) -> Self {
-        let counts = PersistenceCounts::from_results(&candidates);
-        Self {
-            candidates,
-            summary: Summary {
-                candidates: counts,
-                ..self.summary
-            },
-            ..self
-        }
     }
     /// Serialize the report in the selected format.
     pub fn serialize(&self, format: OutputFormat) -> ApiResult<String> {
@@ -1930,13 +1906,6 @@ impl Report {
             | OutputFormat::Yaml => serde_norway::to_string(self).map_err(EyreReport::from),
         }
     }
-    /// Build the title used for terminal table output.
-    pub fn title(&self) -> String {
-        format!(
-            "ACORN gather: {} inputs, {} discoveries, {} matches, {} failures",
-            self.summary.inputs, self.summary.discoveries, self.summary.matches, self.summary.failures
-        )
-    }
     /// Convert the report to terminal table headers and rows.
     pub fn table(&self) -> (Vec<&'static str>, Vec<Vec<String>>) {
         let discoveries = self.discoveries.0.iter().filter_map(|record| match record {
@@ -1973,6 +1942,79 @@ impl Report {
         });
         (vec!["Type", "Value", "Status", "Source"], discoveries.chain(remote).collect())
     }
+    /// Build the title used for terminal table output.
+    pub fn title(&self) -> String {
+        format!(
+            "ACORN gather: {} inputs, {} discoveries, {} matches, {} failures",
+            self.summary.inputs, self.summary.discoveries, self.summary.matches, self.summary.failures
+        )
+    }
+    /// Attach canonical candidate persistence results to this report.
+    pub fn with_candidates(self, candidates: Vec<CandidatePersistence>) -> Self {
+        let counts = PersistenceCounts::from_results(&candidates);
+        Self {
+            candidates,
+            summary: Summary {
+                candidates: counts,
+                ..self.summary
+            },
+            ..self
+        }
+    }
+    /// Select the citation format used by resolved raw output.
+    pub fn with_citation_format(self, citation_format: CitationFormat) -> Self {
+        Self { citation_format, ..self }
+    }
+    /// Include partial project drafts and evidence without admitting database candidates.
+    pub fn with_drafts(self, fuzzy: VocabularyFuzzyMode, organization_ror: Option<&str>) -> Self {
+        let candidates = self
+            .discoveries
+            .candidates()
+            .into_iter()
+            .chain(
+                self.remote
+                    .iter()
+                    .cloned()
+                    .flat_map(|response| response.project_candidates(organization_ror)),
+            )
+            .collect();
+        let drafts = group_artifacts(candidates)
+            .into_iter()
+            .map(|candidate| {
+                serde_json::json!({
+                    "identities": candidate.identity_keys(),
+                    "data": candidate.to_partial_rad_json_with_vocabulary(fuzzy),
+                    "provenance": candidate.provenance,
+                })
+            })
+            .collect();
+        Self {
+            drafts: Some(drafts),
+            ..self
+        }
+    }
+    /// Attach remote search results to this report.
+    pub fn with_remote(self, remote: Vec<RemoteSearchResponse>) -> Self {
+        let Self {
+            checks,
+            discoveries,
+            summary,
+            candidates,
+            citation_format,
+            drafts,
+            ..
+        } = self;
+        let matches = remote.iter().map(|response| response.matches.len()).sum();
+        Self {
+            checks,
+            discoveries,
+            remote,
+            candidates,
+            summary: Summary { matches, ..summary },
+            citation_format,
+            drafts,
+        }
+    }
 }
 impl ResearchActivityCandidate {
     fn from_candidate(candidate: ArtifactCandidate, fuzzy: VocabularyFuzzyMode) -> Option<Self> {
@@ -1997,16 +2039,6 @@ impl TryFrom<ArtifactCandidate> for ResearchActivityCandidate {
         }
     }
 }
-impl ResolutionOutcome<String> {
-    fn into_parts(self) -> (Option<String>, ResolutionStatus) {
-        let status = self.status();
-        let metadata = match self {
-            | Self::Resolved(metadata) | Self::Failed(metadata) => Some(metadata),
-            | Self::NotRequested | Self::Unsupported => None,
-        };
-        (metadata, status)
-    }
-}
 impl<T> From<ApiResult<T>> for ResolutionOutcome<String>
 where
     T: Serialize,
@@ -2019,6 +2051,16 @@ where
             },
             | Err(why) => Self::Failed(why.to_string()),
         }
+    }
+}
+impl ResolutionOutcome<String> {
+    fn into_parts(self) -> (Option<String>, ResolutionStatus) {
+        let status = self.status();
+        let metadata = match self {
+            | Self::Resolved(metadata) | Self::Failed(metadata) => Some(metadata),
+            | Self::NotRequested | Self::Unsupported => None,
+        };
+        (metadata, status)
     }
 }
 impl<T> ResolutionOutcome<T> {
@@ -2172,5 +2214,6 @@ fn same_artifact(left: &ArtifactCandidate, right: &ArtifactCandidate) -> bool {
         && normalized_authors(&left.authors) == normalized_authors(&right.authors);
     canonical_match || metadata_match
 }
+
 #[cfg(test)]
 mod tests;

@@ -13,6 +13,9 @@ use nanoid::nanoid;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+/// Exact read-only review and transactional admission of discovery candidates.
+pub mod reviewed;
+
 trait ConnectionExt {
     fn persist_candidate(&self, candidate: ResearchActivityCandidate) -> ApiResult<CandidatePersistence>;
     fn create_candidate(&self, candidate: ResearchActivityCandidate) -> ApiResult<CandidatePersistence>;

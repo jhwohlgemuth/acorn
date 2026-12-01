@@ -31,6 +31,9 @@ This document contains the help content for the `acorn-cli` command-line program
 * [`acorn-cli download`↴](#acorn-cli-download)
 * [`acorn-cli download model`↴](#acorn-cli-download-model)
 * [`acorn-cli download needle`↴](#acorn-cli-download-needle)
+* [`acorn-cli download reviewed`↴](#acorn-cli-download-reviewed)
+* [`acorn-cli download reviewed apply`↴](#acorn-cli-download-reviewed-apply)
+* [`acorn-cli download reviewed plan`↴](#acorn-cli-download-reviewed-plan)
 * [`acorn-cli export`↴](#acorn-cli-export)
 * [`acorn-cli infer`↴](#acorn-cli-infer)
 * [`acorn-cli infer run`↴](#acorn-cli-infer-run)
@@ -40,6 +43,11 @@ This document contains the help content for the `acorn-cli` command-line program
 * [`acorn-cli import model`↴](#acorn-cli-import-model)
 * [`acorn-cli import spec`↴](#acorn-cli-import-spec)
 * [`acorn-cli intake`↴](#acorn-cli-intake)
+* [`acorn-cli intake review`↴](#acorn-cli-intake-review)
+* [`acorn-cli intake review candidate`↴](#acorn-cli-intake-review-candidate)
+* [`acorn-cli intake review admit`↴](#acorn-cli-intake-review-admit)
+* [`acorn-cli intake review capture`↴](#acorn-cli-intake-review-capture)
+* [`acorn-cli intake review sources`↴](#acorn-cli-intake-review-sources)
 * [`acorn-cli intake run`↴](#acorn-cli-intake-run)
 * [`acorn-cli intake export`↴](#acorn-cli-intake-export)
 * [`acorn-cli intake deliver`↴](#acorn-cli-intake-deliver)
@@ -66,7 +74,9 @@ This document contains the help content for the `acorn-cli` command-line program
 * [`acorn-cli exec check`↴](#acorn-cli-exec-check)
 * [`acorn-cli exec check-safe`↴](#acorn-cli-exec-check-safe)
 * [`acorn-cli exec hook`↴](#acorn-cli-exec-hook)
+* [`acorn-cli exec hook apply`↴](#acorn-cli-exec-hook-apply)
 * [`acorn-cli exec hook check`↴](#acorn-cli-exec-hook-check)
+* [`acorn-cli exec hook review`↴](#acorn-cli-exec-hook-review)
 * [`acorn-cli exec manifest`↴](#acorn-cli-exec-manifest)
 * [`acorn-cli exec manifest check`↴](#acorn-cli-exec-manifest-check)
 
@@ -429,6 +439,7 @@ Bot server container
   Default value: `acorn:latest`
 * `-D`, `--domain <DOMAIN>` — GitLab domain override (e.g., code.ornl.gov)
 * `--volume <VOLUME>` — Persistent named volume for bot state
+* `--config-volume <VOLUME>` — Existing configuration volume containing .acorn, mounted read-only instead of the local config path
 * `--host <URI|ALIAS>` — SSH URI or alias of the remote host (e.g. ssh://user@host, my-alias).
 
    The local client and SSH configuration are used. Published ports and volumes belong to the remote host.
@@ -672,6 +683,9 @@ Diagnose and correct system requirements for using acorn
 
 ###### **Options:**
 
+* `--preview-fixes` — Preview registered host repair commands and their review digests without applying changes
+* `--fix-id <ID>` — Apply one current registered host repair matching the separately reviewed digest
+* `--reviewed-digest <SHA256>` — SHA-256 from the matching --preview-fixes result; changed host plans are refused
 * `-f`, `--fix` — Auto-correct systems issues where possible
 * `-i`, `--interactive` — Start interactive TUI to selectively apply fixes
 * `-r`, `--report` — Choose to output a JSON issue report to stdout
@@ -841,6 +855,7 @@ Download research activity data from buckets or model weights for local inferenc
 
 * `model` — Download model weights for use with ACORN research harnesses and local inference
 * `needle` — Download and verify the pinned Needle 3 engine, model, and license for this platform
+* `reviewed` — Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer
 
 ###### **Arguments:**
 
@@ -954,6 +969,46 @@ Download model weights for use with ACORN research harnesses and local inference
 Download and verify the pinned Needle 3 engine, model, and license for this platform
 
 **Usage:** `acorn-cli download needle`
+
+
+
+## `acorn-cli download reviewed`
+
+Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer
+
+**Usage:** `acorn-cli download reviewed <COMMAND>`
+
+###### **Subcommands:**
+
+* `apply` — Download an exact review into a new directory; emit verified file receipts
+* `plan` — Read immutable file metadata and emit a review; no payload files are downloaded
+
+
+
+## `acorn-cli download reviewed apply`
+
+Download an exact review into a new directory; emit verified file receipts
+
+**Usage:** `acorn-cli download reviewed apply [OPTIONS] --plan <PLAN> --review <REVIEW> --destination <DESTINATION>`
+
+###### **Options:**
+
+* `--plan <PLAN>` — JSON plan returned by `download reviewed plan`
+* `--review <REVIEW>` — Exact SHA-256 shown in the reviewed plan
+* `--destination <DESTINATION>` — New destination directory; its parent must already exist
+* `--consent` — Confirm the complete file list, destination and license evidence
+
+
+
+## `acorn-cli download reviewed plan`
+
+Read immutable file metadata and emit a review; no payload files are downloaded
+
+**Usage:** `acorn-cli download reviewed plan --source <SOURCE>`
+
+###### **Options:**
+
+* `--source <SOURCE>` — Source JSON containing provider, origin, repository, revision and relative files
 
 
 
@@ -1340,6 +1395,7 @@ Directory inputs are searched recursively. Use `--max-depth 1` to search only di
 
 ###### **Options:**
 
+* `--drafts` — Preview partial project drafts as JSON without database persistence
 * `--fuzzy <MODE>` — Controlled-vocabulary fuzzy matching profile
 
   Default value: `strict`
@@ -1592,12 +1648,109 @@ Process Power Automate JSONL intake and reviewed project changes
 
 ###### **Subcommands:**
 
+* `review` — Capture remote intake, review exact items, then admit only the selection
 * `run` — Graduate a local index, or poll the configured GitLab intake worker
 * `export` — Export a reviewed project change as a unified diff and JSON receipt
 * `deliver` — Deliver ready durable callback intents once, without running a bot
 * `stage` — Stage JSONL from a local path, file URI, or GitLab file URL for local review
 * `inspect` — Inspect a staged batch, including project routes and proposed diffs
 * `apply` — Apply one staged proposal or reviewed batch
+
+
+
+## `acorn-cli intake review`
+
+Capture remote intake, review exact items, then admit only the selection
+
+**Usage:** `acorn-cli intake review <COMMAND>`
+
+###### **Subcommands:**
+
+* `candidate` — Review or admit one discovery draft to an explicitly selected local SQLite database
+* `admit` — Admit retained selected items without running workers or callbacks
+* `capture` — Fetch one bounded source without opening or modifying the operation queue
+* `sources` — Inspect source and existing database identity offline before capture
+
+
+
+## `acorn-cli intake review candidate`
+
+Review or admit one discovery draft to an explicitly selected local SQLite database
+
+**Usage:** `acorn-cli intake review candidate [OPTIONS] --database <DATABASE> --draft <DRAFT>`
+
+###### **Options:**
+
+* `--database <DATABASE>` — Existing local candidate database; preview does not migrate it
+* `--draft <DRAFT>` — Discovery draft JSON containing data, identities and provenance
+* `--expected <EXPECTED>` — Exact previously returned review JSON; required for admission
+* `--yes` — Confirm this reviewed database write
+
+
+
+## `acorn-cli intake review admit`
+
+Admit retained selected items without running workers or callbacks
+
+**Usage:** `acorn-cli intake review admit [OPTIONS] --config <CONFIG> --review <REVIEW> --sha256 <SHA256> --item-id <IDS> --receipts <RECEIPTS>`
+
+###### **Options:**
+
+* `--config <CONFIG>` — Original ACRE configuration
+* `--review <REVIEW>` — Private capture file
+* `--sha256 <SHA256>` — Exact captured SHA-256
+* `--item-id <IDS>` — Exact captured item identity; repeat for each selected item
+* `--receipts <RECEIPTS>` — New private file for durable per-item receipts
+* `--yes` — Confirm this exact selection and local queue write
+
+
+
+## `acorn-cli intake review capture`
+
+Fetch one bounded source without opening or modifying the operation queue
+
+**Usage:** `acorn-cli intake review capture [OPTIONS] --config <CONFIG> --origin <ORIGIN> --kind <KIND> --binding <BINDING> --output <OUTPUT>`
+
+###### **Options:**
+
+* `--config <CONFIG>` — ACRE configuration used to authorize the source
+* `--origin <ORIGIN>` — Exact HTTPS GitLab origin bound to the credential
+* `--kind <KIND>` — Capture the configured JSONL inbox or merge-request notes
+
+  Possible values: `jsonl`, `notes`
+
+* `--after <AFTER>` — GitLab after date for notes (YYYY-MM-DD)
+
+  Default value: ``
+* `--before <BEFORE>` — GitLab before date for notes, at most 31 days after start
+
+  Default value: ``
+* `--binding <BINDING>` — Source binding returned by sources
+* `--output <OUTPUT>` — New private capture file (contains original submissions)
+* `--yes` — Confirm read-only network access to the displayed source
+
+
+
+## `acorn-cli intake review sources`
+
+Inspect source and existing database identity offline before capture
+
+**Usage:** `acorn-cli intake review sources [OPTIONS] --config <CONFIG> --origin <ORIGIN> --kind <KIND>`
+
+###### **Options:**
+
+* `--config <CONFIG>` — ACRE configuration used to authorize the source
+* `--origin <ORIGIN>` — Exact HTTPS GitLab origin bound to the credential
+* `--kind <KIND>` — Capture the configured JSONL inbox or merge-request notes
+
+  Possible values: `jsonl`, `notes`
+
+* `--after <AFTER>` — GitLab after date for notes (YYYY-MM-DD)
+
+  Default value: ``
+* `--before <BEFORE>` — GitLab before date for notes, at most 31 days after start
+
+  Default value: ``
 
 
 
@@ -1637,11 +1790,17 @@ Export a reviewed project change as a unified diff and JSON receipt
 
 Deliver ready durable callback intents once, without running a bot
 
-**Usage:** `acorn-cli intake deliver --config <CONFIG>`
+**Usage:** `acorn-cli intake deliver [OPTIONS] --config <CONFIG>`
 
 ###### **Options:**
 
 * `--config <CONFIG>` — Explicit ACRE configuration used for intake and reporting
+* `--preview` — Inspect eligible callbacks without changing the queue or contacting destinations
+* `--receipts` — Read durable outcomes for a prior reviewed selection without sending
+* `--review <REVIEW>` — Exact JSON review produced by --preview
+* `--sha256 <SHA256>` — SHA-256 shown by the reviewed preview
+* `--callback-id <CALLBACK_IDS>` — Exact reviewed callback identity; repeat to select multiple callbacks
+* `--yes` — Confirm the exact selected callback POSTs
 
 
 
@@ -1788,6 +1947,8 @@ Generate bounded artifacts and publish immutable GitLab packages
 
 ###### **Options:**
 
+* `--prepared <DIRECTORY>` — Review or publish retained request.json and report.pdf bytes without regenerating the PDF
+* `--reviewed-digest <SHA256>` — Exact digest returned by the prepared report dry run; required before publication
 * `-c`, `--config <PATH>` — Application configuration containing PowerAutomate project mappings
 * `--commit <SHA>` — Exact merged default-branch commit used as report input
 * `--combine` — Write one local PDF containing the title, selected projects, and final legend
@@ -2184,7 +2345,22 @@ Validate or evaluate a manifest-authorized workflow hook
 
 ###### **Subcommands:**
 
+* `apply` — Apply exact retained hook proposals after explicit review
 * `check` — Evaluate one hook without applying its proposals
+* `review` — Inspect capabilities, or evaluate against an exact prior inspection
+
+
+
+## `acorn-cli exec hook apply`
+
+Apply exact retained hook proposals after explicit review
+
+**Usage:** `acorn-cli exec hook apply [OPTIONS] --review <REVIEW>`
+
+###### **Options:**
+
+* `--review <REVIEW>` — JSON returned by consented hook evaluation
+* `--yes` — Authorize the exact reviewed writes
 
 
 
@@ -2205,6 +2381,24 @@ Evaluate one hook without applying its proposals
 * `--input <FILE>` — Input file to evaluate against
 * `-v`, `--verbose` — Increase logging verbosity
 * `-q`, `--quiet` — Decrease logging verbosity
+
+
+
+## `acorn-cli exec hook review`
+
+Inspect capabilities, or evaluate against an exact prior inspection
+
+**Usage:** `acorn-cli exec hook review [OPTIONS] --script <SCRIPT> --manifest <MANIFEST> --input <INPUT> --root <ROOT> --hook <HOOK>`
+
+###### **Options:**
+
+* `--script <SCRIPT>` — Selected source script
+* `--manifest <MANIFEST>` — Selected manifest
+* `--input <INPUT>` — Selected input beneath root
+* `--root <ROOT>` — Allowed common filesystem root
+* `--hook <HOOK>` — Authorized workflow hook
+* `--expected <EXPECTED>` — Exact prior inspection; supplying it authorizes evaluation, never writes
+* `--network` — Permit only the manifest's declared HTTPS reads during evaluation
 
 
 

@@ -64,6 +64,22 @@ test("all built stories pass interactions; themes, controls, docs and mobile ren
                 throw new Error(`${story.id}: ${error.message}\n${consoleErrors.slice(-3).join("\n")}\n${await page.locator("body").innerText()}`);
             });
         }
+        const thinking = stories.find((story) => story.title === "Agent/Agent avatar (Oakley)" && story.name === "Thinking");
+        await page.goto(`${base}/iframe.html?id=${thinking.id}&viewMode=story`);
+        await page.locator('.story-preview[data-checks="passed"]').waitFor();
+        assert.equal(await page.locator(".story-shell").getAttribute("data-motion"), "animated");
+        const barMotion = await page.locator(".story-preview .ok-bar").first().evaluate((bar) => {
+            const animation = bar.getAnimations()[0];
+            animation.pause();
+            animation.currentTime = 0;
+            const start = getComputedStyle(bar).transform;
+            animation.currentTime = 450;
+            return { start, midpoint: getComputedStyle(bar).transform };
+        });
+        assert.notEqual(barMotion.start, barMotion.midpoint, "Thinking bars animate");
+        await page.goto(`${base}/iframe.html?id=${thinking.id}&viewMode=story&globals=motion:paused`);
+        await page.locator('.story-preview[data-checks="passed"]').waitFor();
+        assert.equal(await page.locator(".story-preview .ok-bar").first().evaluate((bar) => bar.getAnimations().length), 0);
         const oakley = stories.find((story) => story.title === "Agent/Oakley playground" && story.name === "Interactive Preview");
         await page.goto(`${base}/iframe.html?id=${oakley.id}&viewMode=story`);
         await page.locator('.story-preview[data-checks="passed"]').waitFor();

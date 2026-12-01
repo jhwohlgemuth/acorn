@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-provision-bot"
+description = "Enables the provision_bot command without any pre-configured scope."
+commands.allow = ["provision_bot"]
+
+[[permission]]
+identifier = "deny-provision-bot"
+description = "Denies the provision_bot command without any pre-configured scope."
+commands.deny = ["provision_bot"]

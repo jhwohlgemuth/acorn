@@ -4,6 +4,7 @@ pub(crate) use acorn_web::media;
 pub(crate) use acorn_web::url_intent;
 use dioxus::prelude::*;
 
+mod bot;
 mod dashboard;
 mod desktop_chat;
 mod details;
@@ -17,6 +18,7 @@ mod sample;
 mod script;
 mod search_ui;
 mod skill;
+mod snapshot;
 mod syntax;
 mod ui;
 mod window_sync;
@@ -24,7 +26,6 @@ mod workspace;
 
 #[derive(Clone, Copy)]
 struct RecoveryTimedOut(Signal<bool>);
-
 fn app() -> Element {
     let mut session = use_context_provider(|| Signal::new(String::new()));
     let mut url_entry = use_context_provider(|| Signal::new(None::<url_intent::UrlEntry>));
@@ -111,10 +112,11 @@ fn app() -> Element {
             if !restored() {
                 continue;
             }
-            if let Some(next) = serde_json::from_value::<acorn_web::session::Workspace>(value)
+
+            let restored_workspace = serde_json::from_value::<acorn_web::session::Workspace>(value)
                 .ok()
-                .and_then(acorn_web::session::Workspace::restored)
-            {
+                .and_then(acorn_web::session::Workspace::restored);
+            if let Some(next) = restored_workspace {
                 if next.selected.is_some() || next.files.is_empty() {
                     let content = next.content();
                     if *session.peek() != content {
@@ -180,6 +182,7 @@ fn app() -> Element {
         document::Link { rel: "license", title: "Lucide icon license", href: asset!("/assets/vendor/lucide.LICENSE") }
         document::Link { rel: "license", title: "Devicon icon license", href: asset!("/assets/vendor/devicon.LICENSE") }
         document::Link { rel: "license", title: "Simple Icons license", href: asset!("/assets/vendor/simple-icons.LICENSE") }
+        document::Link { rel: "license", title: "KaTeX license", href: asset!("/assets/vendor/katex.LICENSE") }
         document::Link { id: "app-stylesheet", rel: "stylesheet", href: asset!("/assets/app.css") }
         document::Script { src: asset!("/assets/url-state.js") }
         document::Script { r#type: "module", src: asset!("/assets/window-sync.js") }
@@ -191,6 +194,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/dashboard-layout.js") }
         document::Script { src: asset!("/assets/graph.js"), "data-layout": asset!("/assets/graph-force.js") }
         document::Script { src: asset!("/assets/syntax.js"), "data-prism": asset!("/assets/vendor/prism.js") }
+        document::Script { src: asset!("/assets/complexity-math.js"), "data-katex": asset!("/assets/vendor/katex.min.js") }
         if restored() {
             if recovery_timed_out() {
                 div { class: "startup-recovery-warning error", role: "alert",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-publish-report"
+description = "Enables the publish_report command without any pre-configured scope."
+commands.allow = ["publish_report"]
+
+[[permission]]
+identifier = "deny-publish-report"
+description = "Denies the publish_report command without any pre-configured scope."
+commands.deny = ["publish_report"]

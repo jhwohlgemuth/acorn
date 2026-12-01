@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-send-delivery"
+description = "Enables the send_delivery command without any pre-configured scope."
+commands.allow = ["send_delivery"]
+
+[[permission]]
+identifier = "deny-send-delivery"
+description = "Denies the send_delivery command without any pre-configured scope."
+commands.deny = ["send_delivery"]

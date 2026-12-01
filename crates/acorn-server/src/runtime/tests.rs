@@ -31,45 +31,7 @@ async fn wait_for_ready(client: &reqwest::Client, address: core::net::SocketAddr
     .await
     .expect("server readiness deadline");
 }
-#[tokio::test]
-async fn test_injected_operation_and_external_shutdown() {
-    let address = free_address();
-    let definition =
-        OperationDefinition::new::<Value, Value>(MethodName::from(["test", "echo"]), OperationEffects::default()).expect("operation definition");
-    let registry = OperationRegistry::default()
-        .register_definition(definition, |input: Value, _| async move { Ok(input) })
-        .expect("injected operation");
-    let (stop, stopped) = oneshot::channel::<()>();
-    let server = tokio::spawn(serve_with_registry(config(address), registry, async move {
-        stopped.await.map_err(Into::into)
-    }));
-    let client = reqwest::Client::new();
-    wait_for_ready(&client, address).await;
-    let response = client
-        .post(format!("http://{address}/rpc"))
-        .bearer_auth("injected-secret")
-        .header("content-type", "application/json")
-        .body(json!({"jsonrpc":"2.0","id":1,"method":"acorn.test.echo","params":{"value":"injected"}}).to_string())
-        .send()
-        .await
-        .expect("injected request");
-    assert!(response.status().is_success());
-    let result: Value = serde_json::from_str(&response.text().await.expect("response body")).expect("injected result");
-    assert_eq!(result.get("result"), Some(&json!({"value":"injected"})));
-    stop.send(()).expect("shutdown receiver");
-    tokio::time::timeout(core::time::Duration::from_secs(2), server)
-        .await
-        .expect("server shutdown deadline")
-        .expect("server task")
-        .expect("graceful shutdown");
-}
-#[tokio::test]
-async fn test_listener_bind_failure_is_reported() {
-    let occupied = TcpListener::bind("127.0.0.1:0").expect("occupied listener");
-    let address = occupied.local_addr().expect("occupied address");
-    let result = serve_with_registry(config(address), OperationRegistry::default(), core::future::pending()).await;
-    assert!(result.is_err(), "occupied listener must fail");
-}
+
 #[tokio::test]
 async fn test_external_shutdown_drains_inflight_request() {
     let address = free_address();
@@ -114,6 +76,58 @@ async fn test_external_shutdown_drains_inflight_request() {
     assert!(request.await.expect("request task").expect("drained request").status().is_success());
     server.await.expect("server task").expect("graceful drain");
 }
+#[tokio::test]
+async fn test_injected_operation_and_external_shutdown() {
+    let address = free_address();
+    let definition =
+        OperationDefinition::new::<Value, Value>(MethodName::from(["test", "echo"]), OperationEffects::default()).expect("operation definition");
+    let registry = OperationRegistry::default()
+        .register_definition(definition, |input: Value, _| async move { Ok(input) })
+        .expect("injected operation");
+    let (stop, stopped) = oneshot::channel::<()>();
+    let server = tokio::spawn(serve_with_registry(config(address), registry, async move {
+        stopped.await.map_err(Into::into)
+    }));
+    let client = reqwest::Client::new();
+    wait_for_ready(&client, address).await;
+    let response = client
+        .post(format!("http://{address}/rpc"))
+        .bearer_auth("injected-secret")
+        .header("content-type", "application/json")
+        .body(json!({"jsonrpc":"2.0","id":1,"method":"acorn.test.echo","params":{"value":"injected"}}).to_string())
+        .send()
+        .await
+        .expect("injected request");
+    assert!(response.status().is_success());
+    let result: Value = serde_json::from_str(&response.text().await.expect("response body")).expect("injected result");
+    assert_eq!(result.get("result"), Some(&json!({"value":"injected"})));
+    stop.send(()).expect("shutdown receiver");
+    tokio::time::timeout(core::time::Duration::from_secs(2), server)
+        .await
+        .expect("server shutdown deadline")
+        .expect("server task")
+        .expect("graceful shutdown");
+}
+#[tokio::test]
+async fn test_listener_bind_failure_is_reported() {
+    let occupied = TcpListener::bind("127.0.0.1:0").expect("occupied listener");
+    let address = occupied.local_addr().expect("occupied address");
+    let result = serve_with_registry(config(address), OperationRegistry::default(), core::future::pending()).await;
+    assert!(result.is_err(), "occupied listener must fail");
+}
+#[cfg(unix)]
+#[test]
+fn test_live_local_socket_is_not_replaced() {
+    let directory = tempfile::tempdir_in(std::env::var_os("HOME").expect("home directory")).expect("socket fixture");
+    let data = directory.path().join("daemon");
+    crate::local::prepare_private_dir(&data).expect("private socket directory");
+    let socket = crate::local::socket_path(&data, 19477);
+    let active = std::os::unix::net::UnixListener::bind(&socket).expect("active socket");
+    let error = bind_local_socket(socket.clone()).err().expect("second listener must fail");
+    assert_eq!(error.kind(), io::ErrorKind::AddrInUse);
+    assert!(socket.exists());
+    drop(active);
+}
 #[cfg(unix)]
 #[tokio::test]
 async fn test_local_socket_recovers_stale_path_and_handles_authenticated_call() {
@@ -147,16 +161,42 @@ async fn test_local_socket_recovers_stale_path_and_handles_authenticated_call() 
     server.await.expect("server task").expect("graceful shutdown");
     assert!(!socket.exists());
 }
-#[cfg(unix)]
-#[test]
-fn test_live_local_socket_is_not_replaced() {
-    let directory = tempfile::tempdir_in(std::env::var_os("HOME").expect("home directory")).expect("socket fixture");
-    let data = directory.path().join("daemon");
-    crate::local::prepare_private_dir(&data).expect("private socket directory");
-    let socket = crate::local::socket_path(&data, 19477);
-    let active = std::os::unix::net::UnixListener::bind(&socket).expect("active socket");
-    let error = bind_local_socket(socket.clone()).err().expect("second listener must fail");
-    assert_eq!(error.kind(), io::ErrorKind::AddrInUse);
-    assert!(socket.exists());
-    drop(active);
+#[tokio::test]
+async fn test_offline_registry_rejects_network_operations() {
+    let address = free_address();
+    let definition = OperationDefinition::new::<Value, Value>(
+        MethodName::from(["test", "network"]),
+        OperationEffects {
+            network_read: true,
+            ..OperationEffects::default()
+        },
+    )
+    .expect("definition");
+    let registry = OperationRegistry::default()
+        .register_definition(definition, |input: Value, _| async move { Ok(input) })
+        .expect("registry");
+    let (stop, stopped) = oneshot::channel::<()>();
+    let mut configuration = config(address);
+    configuration.offline = true;
+    let server = tokio::spawn(serve_with_registry(
+        configuration,
+        registry,
+        async move { stopped.await.map_err(Into::into) },
+    ));
+    let client = reqwest::Client::new();
+    wait_for_ready(&client, address).await;
+    let response: Value = client
+        .post(format!("http://{address}/rpc"))
+        .bearer_auth("injected-secret")
+        .json(&json!({"jsonrpc":"2.0","id":1,"method":"acorn.test.network","params":{}}))
+        .send()
+        .await
+        .expect("response")
+        .json()
+        .await
+        .expect("JSON response");
+    assert!(response.get("error").is_some());
+    assert!(response.get("result").is_none());
+    stop.send(()).expect("shutdown");
+    server.await.expect("task").expect("shutdown result");
 }

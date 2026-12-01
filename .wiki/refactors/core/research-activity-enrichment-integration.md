@@ -3,7 +3,7 @@ type: Plan
 title: "Complete structured research-activity enrichment"
 description: "Map provider and logbook evidence into the existing activity date, contributor, rights, and funding fields with deterministic merge and conflict behavior."
 created: "2026-09-21"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [acorn-schema, acorn-lib]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-schema/src/standard/rads/common.rs`, `crates/acorn-lib/src/io/adapter/mod.rs and io/api/osti.rs`, `host enrichment tests`; overlapping history through `b8579271` and the existing uncommitted tree. Typed contributors and provider enrichment are present. The planned deterministic typed contributor/date/funding merge policy and cross-provider consumer integration remain. Reviewed desktop copies consume existing enrichment rather than establish ENR policy. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

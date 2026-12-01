@@ -1,4 +1,4 @@
-//! Real companion exercised against an isolated OpenAI-compatible HTTP fixture.
+//! Real companion exercised against isolated endpoint fixtures and an opt-in local Needle model.
 use super::*;
 use crate::fs::file_checksum;
 use alloc::sync::Arc;
@@ -89,5 +89,40 @@ async fn test_real_endpoint_chat_responses_refusal_and_cancel() {
         assert_eq!(auth, "Bearer synthetic-endpoint-token");
         assert_eq!(body.get("model").unwrap(), "fixture-model");
         assert!(!body.to_string().contains("synthetic-endpoint-token"));
+    }
+}
+#[test]
+#[ignore = "requires ACORN_DESKTOP_TEST_COMPANION and ACORN_DESKTOP_TEST_NEEDLE_MODEL; runs only a local model"]
+fn test_real_needle_preview_never_executes_handlers() {
+    let _guard = super::super::tests::FIXTURE_LOCK.lock().unwrap();
+    let companion = PathBuf::from(std::env::var_os("ACORN_DESKTOP_TEST_COMPANION").expect("explicit test companion"));
+    let model = PathBuf::from(std::env::var_os("ACORN_DESKTOP_TEST_NEEDLE_MODEL").expect("explicit local ModelKit"));
+    let digest = file_checksum(&companion, None).unwrap().checksum_value;
+    for prompt in ["Return the ACORN version", "Do not delete or change any local files"] {
+        let result = preview_route(&companion, &digest, &model, prompt, CancellationToken::new()).expect("local Needle preview");
+        assert_eq!(result.get("finish_reason").unwrap(), "preview");
+        assert_eq!(
+            result.get("provenance").unwrap(),
+            &json!({"backend":"needle","preview":true,"offline":true})
+        );
+        let route: Value = serde_json::from_str(result.get("text").unwrap().as_str().unwrap()).unwrap();
+        assert_eq!(route.pointer("/response/success").unwrap(), true, "{route}");
+        assert!(route.pointer("/response/error").unwrap().is_null(), "{route}");
+        assert!(
+            [
+                "invalid-input",
+                "needs-input",
+                "permission-required",
+                "proposed",
+                "unavailable",
+                "withheld"
+            ]
+            .contains(&route.get("outcome").unwrap().as_str().unwrap()),
+            "{route}"
+        );
+        if let Some(execution) = route.get("execution") {
+            assert!(execution.get("content").unwrap().is_null(), "{route}");
+            assert_eq!(execution.get("effects_may_have_occurred").unwrap(), false, "{route}");
+        }
     }
 }

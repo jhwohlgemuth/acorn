@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const root = resolve(process.argv[2]);
+const engine = process.argv[3] ?? "chromium";
+const screenshots = process.env.ACORN_UI_SCREENSHOT_DIR;
+if (screenshots) await mkdir(screenshots, {recursive:true});
+assert.ok(["chromium", "webkit"].includes(engine), "Use chromium or webkit");
 const types = {
   ".css": "text/css",
   ".html": "text/html",
@@ -37,9 +41,26 @@ const server = createServer(async (request, response) => {
   }
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
-const browser = await chromium.launch();
+const browser = await ({ chromium, webkit })[engine].launch();
 try {
+  const webPage = await browser.newPage();
+  await webPage.goto(`http://127.0.0.1:${server.address().port}/home`);
+  await webPage.locator(".sidebar").getByRole("link", {name: "Install", exact: true}).waitFor();
+  assert.equal(await webPage.locator(".sidebar").getByRole("link", {name: "Desktop", exact: true}).count(), 0);
+  assert.equal(await webPage.locator(".sidebar").getByRole("link", {name:"Bot",exact:true}).count(), 0);
+  await webPage.close();
   const page = await browser.newPage();
+  const choice = (label, value) => page.getByRole("group", {name: label, exact: true}).locator(`button[data-value="${value}"]`);
+  const desktopTab = (name) => page.getByRole("group", {name: "Desktop section", exact: true}).getByRole("button", {name, exact: true});
+  const category = (name) => page.getByRole("group", {name: "Categories to run", exact: true}).getByRole("button", {name, exact: true});
+  const selectedChoice = (label) => page.getByRole("group", {name: label, exact: true}).locator('button[aria-pressed="true"]').getAttribute("data-value");
+  const loadFile = async (file) => {
+    await page.evaluate((file) => {
+      const channel = new BroadcastChannel("acorn.workspace.live.v1");
+      channel.postMessage({sender: "desktop-smoke", payload: {files: [file], selected: file.path, validations: {}, skipped: 0}});
+      channel.close();
+    }, file);
+  };
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
@@ -57,51 +78,71 @@ try {
       core: {
         invoke: (name, payload) => {
           window.desktopCalls.push({ name, payload });
+          let result;
           if (name === "save_text") {
-            if (window.saveTextFailure) return Promise.reject(new Error("synthetic-private-save-path"));
-            return Promise.resolve(!window.saveTextCancelled);
+            if (window.saveTextFailure) result = Promise.reject(new Error("synthetic-private-save-path"));
+            else result = Promise.resolve(!window.saveTextCancelled);
           }
-          if (["credential_status", "save_credential", "delete_credential"].includes(name)) {
-            if (window.credentialUnavailable) return Promise.reject(new Error("synthetic-secret-must-not-echo"));
-            if (name === "save_credential") window.credentialStored = true;
-            if (name === "delete_credential") window.credentialStored = false;
-            return Promise.resolve({scope: payload.scope ?? payload.request.scope, handle: "fixture-handle", stored: window.credentialStored});
+          else if (name === "save_skill_archive") {
+            if (window.skillArchiveFailure) result = Promise.reject(new Error("synthetic-private-archive-path"));
+            else result = Promise.resolve(!window.skillArchiveCancelled);
           }
-          if (name === "renderer_status") return Promise.resolve(window.rendererReady);
-          if (name === "prepare_export") {
-            if (window.cancelReference) {window.cancelReference = false; return Promise.reject(new Error("Reference selection cancelled"));}
-            return Promise.resolve({id: ++window.exportId, name: `acorn-export.${payload.request.format === "powerpoint" ? "pptx" : payload.request.format}`, bytes: 1024});
+          else if (["credential_status", "save_credential", "delete_credential"].includes(name)) {
+            if (window.credentialUnavailable) result = Promise.reject(new Error("synthetic-secret-must-not-echo"));
+            else {
+              if (name === "save_credential") window.credentialStored = true;
+              else if (name === "delete_credential") window.credentialStored = false;
+              result = Promise.resolve({scope: payload.scope ?? payload.request.scope, handle: "fixture-handle", stored: window.credentialStored});
+            }
           }
-          if (name === "save_export") return Promise.resolve(false);
-          if (name === "discard_export") return Promise.resolve();
-          if (name === "run_local" && window.localCancelled) return Promise.resolve(null);
-          if (name === "run_local" && window.localFailure) return Promise.reject("Selected Vale folder must contain an executable vale and a .vale.ini file.");
-          if (name === "run_local") return Promise.resolve({checks: [{category: "schema", success: true}], execution: {version: 1, categories: [{category: "schema", state: "executed"}, {category: "link", state: "skipped", reason: "offline"}, {category: "crosswalk", state: "unsupported"}]}, fixes: {}});
-          if (name === "select_mcp_configuration") return Promise.resolve(window.cancelMcpSelection ? null : {id:1, name:"fixture.acorn.json", servers:[{name:"fixture", tools:["echo"], transport:"streamable-http", origin:"https://fixture.invalid"}]});
-          if (name === "run_mcp") {
-            if (window.mcpFailure) return Promise.reject(new Error("synthetic-private-mcp-token"));
-            if (window.mcpPending) return new Promise((_resolve, reject) => {window.rejectDesktop = reject;});
-            return Promise.resolve(payload.request.operation.kind === "list" ? [{name:"echo"}] : {content:[{type:"text",text:"MCP fixture reply"}], isError:false});
+          else if (name === "renderer_status") result = Promise.resolve(window.rendererReady);
+          else if (name === "prepare_export") {
+            if (window.cancelReference) {window.cancelReference = false; result = Promise.reject(new Error("Reference selection cancelled"));}
+            else result = Promise.resolve({id: ++window.exportId, name: `acorn-export.${payload.request.format === "powerpoint" ? "pptx" : payload.request.format}`, bytes: 1024});
           }
-          if (name === "companion_status") return Promise.resolve("0.8.1");
-          if (name === "open_folder") return Promise.resolve(null);
-          if (name === "open_text") return Promise.resolve(window.nextDesktopFile ?? { path: "example.json", content: "{}" });
-          if (name === "cancel_ask") {
+          else if (name === "save_export") result = Promise.resolve(false);
+          else if (name === "discard_export") result = Promise.resolve();
+          else if (name === "run_local" && window.localCancelled) result = Promise.resolve(null);
+          else if (name === "run_local" && window.localFailure) result = Promise.reject("Selected Vale folder must contain an executable vale and a .vale.ini file.");
+          else if (name === "run_local") result = Promise.resolve({checks: [{category: "schema", success: true}], execution: {version: 1, categories: [{category: "schema", state: "executed"}, {category: "link", state: "skipped", reason: "offline"}, {category: "crosswalk", state: "unsupported"}]}, fixes: {}});
+          else if (name === "select_mcp_configuration") result = Promise.resolve(window.cancelMcpSelection ? null : {id:1, name:"fixture.acorn.json", servers:[{name:"fixture", tools:["echo"], transport:"streamable-http", origin:"https://fixture.invalid"}]});
+          else if (name === "run_mcp") {
+            if (window.mcpFailure) result = Promise.reject(new Error("synthetic-private-mcp-token"));
+            else if (window.mcpPending) result = new Promise((_resolve, reject) => {window.rejectDesktop = reject;});
+            else result = Promise.resolve(payload.request.operation.kind === "list" ? [{name:"echo"}] : {content:[{type:"text",text:"MCP fixture reply"}], isError:false});
+          }
+          else if (name === "control_bot") {
+            if (payload.request.kind === "connect") window.botState = {active:true,message:"Connected",snapshot:null};
+            else if (payload.request.kind === "disconnect") window.botState = {active:false,message:"Disconnected",snapshot:null};
+            result = Promise.resolve(window.botState ?? {active:false,message:"Not connected",snapshot:null});
+          }
+          else if (name === "companion_status") result = Promise.resolve("0.8.1");
+          else if (name === "open_folder") result = Promise.resolve(null);
+          else if (name === "open_text") result = Promise.resolve(window.nextDesktopFile ?? { path: "example.json", content: "{}" });
+          else if (name === "cancel_ask") {
             window.rejectDesktop?.(new Error("Cancelled by user"));
-            return Promise.resolve();
+            result = Promise.resolve();
           }
-          return new Promise((resolveReply, rejectReply) => {
+          else result = new Promise((resolveReply, rejectReply) => {
             window.resolveDesktop = resolveReply;
             window.rejectDesktop = rejectReply;
           });
+          return result;
         },
       },
     };
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/home`);
   const launcher = page.getByRole("button", { name: "Chat with Oakley" });
-  await page.getByRole("button", { name: "Open folder", exact: true }).click();
-  await page.getByRole("button", { name: "Open file", exact: true }).click();
+  await launcher.waitFor();
+  const version = await page.locator("#app-version .version-value").textContent();
+  assert.equal(await page.locator("a#app-version").getAttribute("href"), `https://code.ornl.gov/research-enablement/acorn/-/releases/v${version}`);
+  assert.equal(await page.locator(".page-toolbar").getByRole("button", {name: /^Open (file|folder)$/}).count(), 0);
+  assert.equal(await page.locator(".sidebar").getByRole("link", {name: "Install", exact: true}).count(), 0);
+  await page.getByRole("button", {name: "Open file or folder", exact: false}).click();
+  const picker = page.waitForEvent("filechooser");
+  await page.getByRole("button", {name: "Files", exact: true}).click();
+  await (await picker).setFiles({name: "example.json", mimeType: "application/json", buffer: Buffer.from("{}")});
   await launcher.click();
   await page.locator("#oakley-settings > summary").click();
   await page.getByRole("group", {name: "Share selected file and its validation findings", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
@@ -161,7 +202,7 @@ try {
   );
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Cancelled" }).waitFor();
-  await page.getByLabel("Agent", { exact: true }).selectOption("codex");
+  await choice("Agent", "codex").click();
   assert.equal(await send.isDisabled(), true, "Changing agent resets consent");
   await page.getByRole("button", { name: "Clear conversation" }).click();
   assert.equal(await page.locator('[role="log"]').textContent(), "");
@@ -191,64 +232,169 @@ try {
   await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   assert.equal(await send.isDisabled(), true, "Offline policy prevents starting an installed ACP agent");
   await page.getByRole("group", {name: "Offline (local endpoints only)", exact: true}).getByRole("button", {name: "OFF", exact: true}).click();
+  if (process.env.ACORN_ACCEPT_DEFERRED_NEEDLE === "1") {
+  await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Needle", exact: true}).click();
+  assert.equal(await send.isDisabled(), true);
+  await page.locator("#oakley-message").fill("Preview a local validation route");
+  await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
+  await send.click();
+  await page.waitForFunction(() => window.desktopCalls.filter(call => call.name === "ask").at(-1).payload.request.needle === true);
+  const needleRequest = await page.evaluate(() => window.desktopCalls.filter(call => call.name === "ask").at(-1).payload.request);
+  assert.equal(needleRequest.offline, true);
+  assert.equal(needleRequest.endpoint, null);
+  assert.equal(needleRequest.context, "");
+  assert.deepEqual(needleRequest.turns, []);
+  await page.evaluate(() => window.resolveDesktop({text:"Route preview only", provenance:{backend:"needle", preview:true}, finish_reason:"preview"}));
+  await page.getByText("Route preview only", {exact:false}).waitFor();
   await page.getByRole("button", { name: "Clear conversation" }).click();
+  }
   await page.locator("#oakley-message").press("Escape");
   assert.equal(await launcher.getAttribute("aria-expanded"), "false");
+  const navigation = await page.locator(".sidebar a.nav-item").evaluateAll(nodes => nodes.map(node => node.getAttribute("aria-label")));
+  assert.equal(navigation[navigation.indexOf("Desktop") + 1], "Bot");
+  const botLink = page.locator(".sidebar").getByRole("link", {name:"Bot",exact:true});
+  assert.equal(await botLink.locator("svg.bot-icon .legacy-icon > *").count() > 0, true);
+  await botLink.click();
+  await page.getByRole("heading", {name:"Bot",exact:true}).waitFor();
+  const botTab = (name) => page.getByRole("group", {name:"Bot section",exact:true}).getByRole("button", {name,exact:true});
+  for (const [name, heading] of [["Status","Bot status"],["Setup","Persistent GitLab bot"],["Services","Local daemon"]]) {
+    await botTab(name).click();
+    const panel = page.getByRole("region", {name,exact:true});
+    await panel.waitFor();
+    assert.equal(await panel.locator(":scope > details").first().evaluate(node => node.open), true);
+    await panel.getByRole("heading", {name:heading,exact:true}).waitFor();
+    if (name === "Services") assert.equal(await panel.locator(":scope > details").nth(1).evaluate(node => node.open), false);
+    if (screenshots) await page.screenshot({path:resolve(screenshots, `${engine}-bot-${name.toLowerCase()}.png`),fullPage:true,animations:"disabled"});
+  }
+  assert.equal(await page.evaluate(() => window.desktopCalls.filter(call => call.name === "control_bot" && call.payload.request.kind === "connect").length), 0);
+  await botTab("Status").click();
+  const observation = page.getByRole("region", {name:"Status",exact:true});
+  await observation.getByLabel("Bot origin", {exact:true}).fill("https://private-bot.example");
+  await observation.getByLabel("Credential profile", {exact:true}).fill("observation");
+  await botTab("Setup").click();
+  await botTab("Status").click();
+  assert.equal(await observation.getByLabel("Credential profile", {exact:true}).inputValue(), "observation");
+  const connectBot = observation.getByRole("button", {name:"Connect / reconnect",exact:true});
+  assert.equal(await connectBot.isDisabled(), true);
+  await choice("Connect to this bot using the selected observation credential", "on").click();
+  await connectBot.click();
+  await observation.getByRole("status").filter({hasText:/^Connected$/}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.find(call => call.name === "control_bot" && call.payload.request.kind === "connect").payload.request), {kind:"connect",origin:"https://private-bot.example",profile:"observation",consent:true});
+  await observation.getByRole("button", {name:"Disconnect",exact:true}).click();
   await page.getByRole("link", { name: "Desktop", exact: true }).click();
+  assert.equal(await page.locator(".desktop-settings select, .desktop-settings input[type=checkbox]").count(), 0);
+  const sections = page.locator(".desktop-settings > [role=region] > details.desktop-section");
+  assert.equal(await sections.count(), 14);
+  assert.equal(await page.getByRole("heading", {name:"Bot status",exact:true,includeHidden:true}).count(), 0);
+  assert.equal(await page.getByRole("heading", {name:"Roadmap", exact:true, includeHidden:true}).count(), 0);
+  assert.equal(await desktopTab("Files").getAttribute("aria-pressed"), "true");
+  for (const name of ["Files", "Models", "Integrations", "Automation"]) {
+    await desktopTab(name).click();
+    await page.getByRole("region", {name, exact:true}).waitFor();
+    assert.equal(await desktopTab(name).getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".desktop-settings > [role=region]:visible").count(), 1);
+    if (screenshots) await page.screenshot({path:resolve(screenshots, `${engine}-desktop-${name.toLowerCase()}.png`),fullPage:true,animations:"disabled"});
+    const visibleSections = await sections.filter({visible:true}).all();
+    for (const [index, section] of visibleSections.entries()) {
+      const initiallyOpen = visibleSections.length <= 2 && index === 0;
+      assert.equal(await section.evaluate(node => node.open), initiallyOpen, `${name}: only the first section in a small tab starts open`);
+      if (!initiallyOpen) await section.locator(":scope > summary").click();
+    }
+    assert.deepEqual(await page.locator(".desktop-settings :is(summary,h2,h3,h4):visible").evaluateAll(nodes =>
+      nodes.filter(node => !node.querySelector("svg.nav-icon .legacy-icon > *")).map(node => node.textContent.trim())), [], "Every visible section title has an icon");
+    await page.setViewportSize({width: 390, height: 844});
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth);
+    await page.setViewportSize({width: 1280, height: 720});
+  }
+  assert.equal(await desktopTab("About").count(), 0);
+  await desktopTab("Integrations").click();
+  await page.getByRole("heading", {name: "CLI Companion", exact: true}).waitFor();
+  assert.equal(await page.locator(".desktop-settings pre code:visible").textContent(), "acorn --version");
   assert.equal(await page.evaluate(() => window.desktopCalls.filter((call) => call.name === "companion_status").length), 0);
   await page.getByRole("button", { name: "Verify companion", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "version and integrity verified" }).waitFor();
-  for (const standard of ["acre", "cff", "czml", "datacite", "dcat", "dcmi", "huwise", "invenio", "kitfile", "modelkit", "rads", "raid", "text"]) {
-    await page.getByLabel("Check standard", { exact: true }).selectOption(standard);
-    assert.equal(await page.getByRole("checkbox", {name: "schema", exact: true}).isEnabled(), true, standard);
+  await desktopTab("Files").click();
+  await choice("Check standard", "raid").focus();
+  await page.keyboard.press("Enter");
+  await page.locator('[data-choice-group="Check standard"] button[data-value="raid"][aria-pressed="true"]').waitFor();
+  await choice("Check standard", "rads").click();
+  for (const section of await sections.filter({visible:true}).all()) {
+    await section.locator(":scope > summary").click();
+    assert.equal(await section.getAttribute("open"), null);
+    await section.locator(":scope > summary").click();
   }
-  await page.getByLabel("Check standard", { exact: true }).selectOption("rads");
+  assert.equal(await selectedChoice("Check standard"), "rads", "Collapsing sections preserves options");
+  await page.setViewportSize({width: 390, height: 844});
+  await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth);
+  await page.setViewportSize({width: 1280, height: 720});
+  for (const [label, value] of [["Check standard", "rads"], ["Check source format", "json"]]) {
+    assert.equal(await selectedChoice(label), value, `${label} displays its actual default on first mount`);
+  }
+  await desktopTab("Models").click();
+  await desktopTab("Files").focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await selectedChoice("Check standard"), "rads", "Switching tabs preserves entered options");
+  for (const standard of ["acre", "cff", "czml", "datacite", "dcat", "dcmi", "huwise", "invenio", "kitfile", "modelkit", "rads", "raid", "text"]) {
+    await choice("Check standard", standard).click();
+    assert.equal(await category("Schema").isEnabled(), true, standard);
+  }
+  await choice("Check standard", "rads").click();
+  assert.equal(await category("Crosswalk").isDisabled(), true);
+  assert.equal(await category("Prose").getAttribute("aria-pressed"), "false");
+  await category("All").click();
+  assert.equal(await category("Prose").getAttribute("aria-pressed"), "true");
+  assert.equal(await category("Crosswalk").getAttribute("aria-pressed"), "false");
+  await category("All").click();
+  await page.waitForFunction(() => [...document.querySelectorAll('[aria-label="Categories to run"] button')].every(button => button.getAttribute("aria-pressed") !== "true"));
+  assert.equal(await page.locator('[aria-label="Categories to run"] button[aria-pressed="true"]').count(), 0);
+  await category("All").click();
+  await category("Prose").focus();
+  await page.keyboard.press("Space");
+  assert.equal(await category("Prose").getAttribute("aria-pressed"), "false");
+  assert.equal(await category("Schema").getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: "Check selected content", exact: true }).click();
   await page.getByText('"checks":', { exact: false }).waitFor();
   for (const state of ["executed", "skipped", "unsupported"]) {
-    assert.ok((await page.locator("details").filter({has: page.getByText("CLI report", {exact: true})}).textContent()).includes(`"state": "${state}"`));
+    assert.ok((await page.locator('details:has(> summary:text-is("CLI report"))').textContent()).includes(`"state": "${state}"`));
   }
   const local = await page.evaluate(() => window.desktopCalls.find((call) => call.name === "run_local"));
   assert.deepEqual(local.payload.request.skip, ["prose", "crosswalk"]);
   assert.equal(local.payload.request.offline, true);
   assert.equal(local.payload.request.content, "{}");
-  const report = page.locator("details").filter({has: page.getByText("CLI report", {exact: true})});
+  const report = page.locator('details:has(> summary:text-is("CLI report"))');
   const staleReport = page.getByRole("status").filter({hasText: "Check report is stale"});
   for (const file of [{path: "second.json", content: "{}"}, {path: "second.json", content: '{"changed":true}'}]) {
-    await page.evaluate((next) => { window.nextDesktopFile = next; }, file);
-    await page.getByRole("button", {name: "Open file", exact: true}).click();
+    await loadFile(file);
     await staleReport.waitFor();
     assert.equal(await report.count(), 0, "Changed selection or bytes hide the previous findings");
     await page.getByRole("button", {name: "Check selected content", exact: true}).click();
     await report.waitFor();
     assert.ok((await report.textContent()).includes(file.path), "Report identifies its original source");
   }
-  await page.getByLabel("Check source format", {exact: true}).selectOption("jsonc");
+  await choice("Check source format", "jsonc").click();
   await staleReport.waitFor();
   assert.equal(await report.count(), 0, "Changed check settings hide the previous findings");
-  await page.getByLabel("Check source format", {exact: true}).selectOption("json");
+  await choice("Check source format", "json").click();
   await report.waitFor();
-  await page.getByLabel("Offline checks", {exact: true}).uncheck();
+  await choice("Offline checks", "off").click();
   await staleReport.waitFor();
   assert.equal(await report.count(), 0, "Changing network mode invalidates the report");
-  await page.getByLabel("Offline checks", {exact: true}).check();
+  await choice("Offline checks", "on").click();
   await report.waitFor();
   const pickerExtensions = ["cff", "json", "jsonld", "json-ld", "md", "markdown", "rdf", "rdfxml", "rdf-xml", "ttl", "turtle", "txt", "yaml", "yml"];
   assert.ok(pickerExtensions.length > 0);
   for (const extension of pickerExtensions) {
     const file = {path: `picker.${extension}`, content: "{}"};
-    await page.evaluate((next) => {window.nextDesktopFile = next;}, file);
-    await page.getByRole("button", {name: "Open file", exact: true}).click();
+    await loadFile(file);
     await page.getByText(`Selected: ${file.path}`, {exact: true}).first().waitFor();
   }
   await page.getByRole("button", {name: "Run local diagnostics", exact: true}).click();
   await report.waitFor();
-  await page.evaluate(() => {window.nextDesktopFile = {path: "example.json", content: "{}"};});
-  await page.getByRole("button", {name: "Open file", exact: true}).click();
+  await loadFile({path: "example.json", content: "{}"});
   await page.getByText("Selected: example.json", {exact: true}).first().waitFor();
   assert.equal(await report.count(), 1, "Diagnostics remain independent of the selected file");
   assert.equal(await staleReport.count(), 0);
-  await page.getByRole("checkbox", {name:"prose", exact:true}).check();
+  await category("Prose").click();
   await page.evaluate(() => {window.localCancelled = true;});
   await page.getByRole("button", {name:"Check selected content", exact:true}).click();
   await report.filter({hasText:"Cancelled"}).waitFor();
@@ -256,41 +402,42 @@ try {
   await page.getByRole("button", {name:"Check selected content", exact:true}).click();
   await page.getByRole("alert").filter({hasText:"Selected Vale folder must contain"}).waitFor();
   await page.evaluate(() => {window.localFailure = false;});
-  await page.getByRole("checkbox", {name:"prose", exact:true}).uncheck();
+  await category("Prose").click();
   await page.getByRole("button", {name:"Check selected content", exact:true}).click();
   await report.waitFor();
-  await page.getByLabel("Offline checks", { exact: true }).uncheck();
+  await choice("Offline checks", "off").click();
   assert.equal(await page.getByRole("button", { name: "Check selected content", exact: true }).isDisabled(), true);
-  await page.getByLabel("Allow network checks using links in the selected content", {exact: true}).check();
+  await choice("Allow network checks using links in the selected content", "on").click();
   assert.equal(await page.getByRole("button", { name: "Check selected content", exact: true }).isEnabled(), true);
-  await page.getByLabel("Check source format", {exact: true}).selectOption("yaml");
+  await choice("Check source format", "yaml").click();
   assert.equal(await page.getByRole("button", { name: "Check selected content", exact: true }).isDisabled(), true, "Changed check options invalidate network consent");
+  await desktopTab("Integrations").click();
   const selectMcp = page.getByRole("button", {name:"Select MCP configuration", exact:true});
   assert.equal(await selectMcp.isDisabled(), true);
-  const trustMcp = page.getByLabel("Trust this configuration to launch its configured processes or contact its servers", {exact:true});
-  await trustMcp.check();
+  const trustMcp = choice("Trust this configuration to launch its configured processes or contact its servers", "on");
+  await trustMcp.click();
   await page.evaluate(() => {window.cancelMcpSelection = true;});
   await selectMcp.click();
   await page.getByRole("status").filter({hasText:"MCP configuration selection cancelled"}).waitFor();
   await page.evaluate(() => {window.cancelMcpSelection = false;});
-  await trustMcp.check();
+  await trustMcp.click();
   await selectMcp.click();
   await page.getByText("Configuration: fixture.acorn.json", {exact:true}).waitFor();
   const listMcp = page.getByRole("button", {name:"List MCP tools", exact:true});
   const callMcp = page.getByRole("button", {name:"Call MCP tool", exact:true});
-  const consentMcp = page.getByLabel("Allow this MCP server to receive the displayed tool arguments", {exact:true});
+  const consentMcp = choice("Allow this MCP server to receive the displayed tool arguments", "on");
   assert.equal(await listMcp.isDisabled(), true);
-  await page.getByLabel("MCP offline mode", {exact:true}).uncheck();
-  await consentMcp.check();
+  await choice("MCP offline mode", "off").click();
+  await consentMcp.click();
   await listMcp.click();
-  const mcpReport = page.locator("details").filter({has:page.getByText("MCP result", {exact:true})});
+  const mcpReport = page.locator('details:has(> summary:text-is("MCP result"))');
   await mcpReport.waitFor();
   await page.getByLabel("MCP arguments", {exact:true}).fill('{"query":"fixture"}');
   assert.equal(await callMcp.isDisabled(), true, "Changed arguments require fresh MCP consent");
   assert.equal(await mcpReport.count(), 0);
-  await page.getByLabel("Use saved MCP endpoint credential", {exact:true}).check();
+  await choice("Use saved MCP endpoint credential", "on").click();
   await page.getByLabel("MCP credential profile", {exact:true}).fill("work");
-  await consentMcp.check();
+  await consentMcp.click();
   await callMcp.click();
   await mcpReport.filter({hasText:"MCP fixture reply"}).waitFor();
   const mcpRequest = await page.evaluate(() => window.desktopCalls.filter(call => call.name === "run_mcp").at(-1).payload.request);
@@ -305,11 +452,43 @@ try {
   await page.getByRole("button", {name:"Cancel MCP operation", exact:true}).click();
   await page.getByRole("alert").filter({hasText:"MCP operation failed"}).waitFor();
   await page.evaluate(() => {window.mcpPending = false;});
+  await page.getByRole("link", {name: "Export", exact: true}).click();
+  await page.getByRole("heading", {name: "Input", exact: true}).waitFor();
+  await page.getByRole("heading", {name: "Results", exact: true}).waitFor();
+  const exportContent = page.locator(".loaded-tree");
+  await exportContent.locator(":scope > summary").click();
+  for (const name of ["Choose file", "From URL", "From Template"]) {
+    await exportContent.getByRole("button", {name, exact: false}).waitFor();
+  }
+  await exportContent.getByRole("button", {name: "From URL", exact: false}).click();
+  await exportContent.getByLabel("File URL", {exact: true}).waitFor();
+  await exportContent.getByRole("button", {name: "From Template", exact: false}).click();
+  await exportContent.getByRole("region", {name: "Project templates"}).waitFor();
+  await exportContent.locator(":scope > summary").click();
+  const exportSettings = page.locator(".tool-settings");
+  assert.equal(await exportSettings.getAttribute("open"), null);
   const preparePdf = page.getByRole("button", {name: "Prepare export", exact: true});
-  assert.equal(await preparePdf.isDisabled(), true);
+  assert.equal(await preparePdf.isEnabled(), true, "PDF can be prepared without opening Settings or manually checking the renderer");
+  assert.equal(await choice("Output", "pdf").isVisible(), true);
+  assert.equal(await choice("Output", "powerpoint").isVisible(), true);
+  if (screenshots) await page.screenshot({path:resolve(screenshots, `${engine}-export.png`),fullPage:true,animations:"disabled"});
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
+  if (screenshots) await page.screenshot({path:resolve(screenshots, `${engine}-export-narrow.png`),fullPage:true,animations:"disabled"});
+  const widths = await page.evaluate(() => ({page:document.documentElement.scrollWidth, viewport:innerWidth}));
+  assert.ok(widths.page <= widths.viewport, `Export fits a narrow screen: ${JSON.stringify(widths)}`);
+  await page.setViewportSize({width:1280,height:720});
+  await preparePdf.click();
+  await page.getByRole("button", {name: "Save prepared export", exact: true}).waitFor();
+  assert.equal(await page.evaluate(() => window.desktopCalls.filter(call => call.name === "renderer_status").length), 0);
+  await exportSettings.locator(":scope > summary").click();
+  for (const [label, value] of [["Output", "pdf"], ["Source", "json"], ["Document", "fact-sheet"]]) {
+    assert.equal(await selectedChoice(label), value);
+  }
+  assert.equal(await preparePdf.isEnabled(), true);
   await page.getByRole("button", {name: "Check PDF renderer", exact: true}).click();
   await page.getByRole("status").filter({hasText: "No supported renderer"}).waitFor();
-  assert.equal(await preparePdf.isDisabled(), true);
+  assert.equal(await preparePdf.isEnabled(), true, "Optional renderer diagnostics do not gate native preparation");
   await page.evaluate(() => {window.rendererReady = true;});
   await page.getByRole("button", {name: "Check PDF renderer", exact: true}).click();
   await page.getByRole("status").filter({hasText: "Installed Chrome"}).waitFor();
@@ -322,7 +501,7 @@ try {
   assert.equal(exportRequest.target, "fact-sheet");
   assert.equal(exportRequest.since, null);
   assert.equal(Object.hasOwn(exportRequest, "path"), false);
-  await page.getByLabel("Show ASPECT labels", {exact: true}).check();
+  await choice("ASPECT labels", "on").click();
   assert.equal(await savePdf.isDisabled(), true, "Changed export options invalidate the prepared snapshot");
   await preparePdf.click();
   await savePdf.click();
@@ -332,8 +511,8 @@ try {
   await page.getByRole("button", {name: "Discard prepared export", exact: true}).click();
   assert.equal(await savePdf.count(), 0);
   assert.equal(await page.evaluate(() => window.desktopCalls.filter(call => call.name === "discard_export").length), 1);
-  await page.getByLabel("Export output format", {exact: true}).selectOption("docx");
-  assert.equal(await page.getByLabel("Export document", {exact: true}).inputValue(), "updates");
+  await choice("Output", "docx").click();
+  assert.equal(await selectedChoice("Document"), "updates");
   await page.getByLabel("Updates since", {exact: true}).fill("2020-01-01T00:00:00Z");
   await preparePdf.click();
   await savePdf.waitFor();
@@ -342,9 +521,9 @@ try {
   assert.equal(docx.target, "updates");
   assert.equal(docx.show_aspect_labels, false);
   assert.equal(await page.getByRole("button", {name: "Check PDF renderer"}).count(), 0);
-  await page.getByLabel("Export output format", {exact: true}).selectOption("powerpoint");
+  await choice("Output", "powerpoint").click();
   await page.getByText("Prepare export opens a native picker", {exact:false}).waitFor();
-  assert.equal(await page.getByLabel("Export document", {exact: true}).inputValue(), "fact-sheet");
+  assert.equal(await selectedChoice("Document"), "fact-sheet");
   assert.equal(await savePdf.isDisabled(), true);
   await preparePdf.click();
   await savePdf.waitFor();
@@ -357,6 +536,23 @@ try {
   const pptx = await page.evaluate(() => window.desktopCalls.filter(call => call.name === "prepare_export").at(-1).payload.request);
   assert.equal(pptx.format, "powerpoint");
   assert.equal(Object.hasOwn(pptx, "reference"), false);
+  await exportSettings.locator(":scope > summary").click();
+  const yaml = "meta:\n  identifier: yaml-export-fixture\n";
+  await loadFile({path:"activity.yaml", content:yaml});
+  await page.waitForFunction(() => document.querySelector('[data-choice-group="Source"] button[data-value="yaml"][aria-pressed="true"]'));
+  for (const format of ["pdf", "powerpoint"]) {
+    await choice("Output", format).click();
+    assert.equal(await exportSettings.getAttribute("open"), null);
+    await preparePdf.click();
+    await savePdf.waitFor();
+    const request = await page.evaluate(() => window.desktopCalls.filter(call => call.name === "prepare_export").at(-1).payload.request);
+    assert.equal(request.source_format, "yaml");
+    assert.equal(request.content, yaml);
+    assert.equal(request.format, format);
+  }
+  await page.getByRole("link", {name: "Desktop", exact: true}).click();
+  await desktopTab("Integrations").click();
+  await page.locator(".desktop-section > summary").evaluateAll(nodes => nodes.forEach(node => { node.parentElement.open = true; }));
   const credential = page.getByLabel("Protected credential", {exact: true});
   const saveCredential = page.getByRole("button", {name: "Save or replace credential", exact: true});
   const deleteCredential = page.getByRole("button", {name: "Delete credential", exact: true});
@@ -367,7 +563,7 @@ try {
   assert.equal(await deleteCredential.isDisabled(), true);
   await credential.fill("synthetic-secret-must-not-echo");
   assert.equal(await saveCredential.isDisabled(), true);
-  await page.getByLabel("Store or replace this credential for the displayed provider, origin and profile", {exact: true}).check();
+  await choice("Store or replace this credential for the displayed provider, origin and profile", "on").click();
   await saveCredential.click();
   await page.getByRole("status").filter({hasText: "Credential saved in the protected store"}).waitFor();
   assert.equal(await credential.inputValue(), "");
@@ -382,7 +578,7 @@ try {
   await page.getByRole("status").filter({hasText: "Credential deleted from the protected store"}).waitFor();
   await page.evaluate(() => {window.credentialUnavailable = true;});
   await credential.fill("synthetic-secret-must-not-echo");
-  await page.getByLabel("Store or replace this credential for the displayed provider, origin and profile", {exact: true}).check();
+  await choice("Store or replace this credential for the displayed provider, origin and profile", "on").click();
   await saveCredential.click();
   await page.getByRole("alert").filter({hasText: "Credential save failed"}).waitFor();
   assert.equal((await page.locator("body").textContent()).includes("synthetic-secret-must-not-echo"), false);
@@ -407,14 +603,34 @@ try {
   await page.waitForFunction(() => window.skillNotices.length === 1);
   assert.deepEqual(await page.evaluate(() => window.skillNotices), [{message: "Save unavailable. Copy the result instead.", kind: "warning"}]);
   assert.equal((await page.locator("body").textContent()).includes("synthetic-private-save-path"), false);
+  const skillManifest = JSON.parse(await readFile(`${root}/acorn-skill/manifest.json`, "utf8"));
+  const saveArchive = page.getByRole("button", {name: "Download skill folder", exact: true});
+  await page.evaluate(() => {window.skillNotices = [];});
+  await saveArchive.click();
+  await page.waitForFunction(() => window.skillNotices.some(({message}) => message.startsWith("Skill archive saved.")));
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.find(({name}) => name === "save_skill_archive").payload), {
+    version: skillManifest.appVersion, sha256: skillManifest.archive.sha256,
+  });
+  await page.evaluate(() => {window.skillNotices = []; window.skillArchiveCancelled = true;});
+  await saveArchive.click();
+  await page.waitForFunction(() => window.desktopCalls.filter(({name}) => name === "save_skill_archive").length === 2);
+  assert.deepEqual(await page.evaluate(() => window.skillNotices), [], "Cancelled archive save produces no success notice");
+  await page.evaluate(() => {window.skillArchiveCancelled = false; window.skillArchiveFailure = true;});
+  await saveArchive.click();
+  await page.waitForFunction(() => window.skillNotices.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.skillNotices), [{message: "Could not export the bundled Skill archive. Reload the matching app and try again.", kind: "warning"}]);
   const web = await browser.newPage();
   await web.goto(`http://127.0.0.1:${server.address().port}/host`);
   await web.getByRole("heading", { name: "Desktop features unavailable in this browser" }).waitFor();
   assert.equal(await web.getByRole("button", { name: "Verify companion" }).count(), 0);
+  await web.goto(`http://127.0.0.1:${server.address().port}/bot`);
+  await web.getByText("Bot controls require the ACORN desktop application.", {exact:true}).waitFor();
+  assert.equal(await web.getByRole("heading", {name:"Bot status",exact:true}).count(), 0);
+  assert.equal(await web.locator(".sidebar").getByRole("link", {name:"Bot",exact:true}).count(), 0);
   await web.close();
   assert.deepEqual(errors, []);
   console.log(
-    "Desktop fixture smoke passed: Oakley consent/reply/cancel, companion status, native picker formats, category controls, local report source/content/settings freshness, diagnostics independence, consent freshness, export readiness/staleness/cancel/discard, DOCX options, PowerPoint reference cancellation, protected credential consent/scope/delete/redaction, native Skill bytes/cancel/failure and browser isolation.",
+    "Desktop fixture smoke passed: Oakley consent/reply/cancel, companion status, file loading and workspace updates, sliding choices and keyboard selection, responsive Desktop tabs and section icons, preserved tab state, JSON/YAML document exports without opening Settings, responsive layout, sidebar visibility and release link, category controls, local report source/content/settings freshness, diagnostics independence, consent freshness, export readiness/staleness/cancel/discard, DOCX options, PowerPoint reference cancellation, protected credential consent/scope/delete/redaction, native Skill bytes/cancel/failure and browser isolation.",
   );
 } finally {
   await browser.close();

@@ -190,6 +190,20 @@ pub async fn current_user(options: &Options) -> ApiResult<GitLabIdentity> {
 ///
 /// See <https://docs.gitlab.com/api/events/#list-all-visible-events-for-a-project> for more information
 pub async fn events(options: &Options) -> ApiResult<EventsResponse> {
+    events_with_limit(options, None).await
+}
+/// Read a complete event selection within an explicit item budget, refusing truncated captures.
+///
+/// This performs no queue access, cursor update or event handling. Ordinary bot polling keeps
+/// its existing unbounded pagination contract through [`events`].
+pub async fn events_bounded(options: &Options, maximum: usize) -> ApiResult<EventsResponse> {
+    if maximum == 0 || maximum > 500 {
+        Err(eyre!("Reviewed event captures require a limit from 1 to 500"))
+    } else {
+        events_with_limit(options, Some(maximum)).await
+    }
+}
+async fn events_with_limit(options: &Options, maximum: Option<usize>) -> ApiResult<EventsResponse> {
     let template = "gitlab::api";
     let action = "events";
     let path = format!("{template}::{action}");
@@ -210,6 +224,9 @@ pub async fn events(options: &Options) -> ApiResult<EventsResponse> {
                     let response = endpoint.invoke_with::<EventFilterKey, EmptyField>(action, Some(params)).await;
                     match endpoint.handle::<EventsResponse>(response) {
                         | Ok(events) => {
+                            if maximum.is_some_and(|maximum| all.len().saturating_add(events.len()) > maximum) {
+                                break Err(eyre!("GitLab event capture exceeds its reviewed item limit; narrow the date window"));
+                            }
                             let more = events.len() == 100;
                             all.extend(events);
                             match more {

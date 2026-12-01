@@ -40,12 +40,12 @@ impl Detail {
             .to_owned();
         Self {
             title,
-            subtitle: workspace.source.as_ref().map_or_else(
+            subtitle: workspace.source_for(&file.path).map_or_else(
                 || file.path.clone(),
-                |source| {
+                |(source, relative)| {
                     format!(
                         "{} · {}/{} @ {}",
-                        file.path,
+                        relative,
                         source.host,
                         source.project,
                         source.revision.chars().take(12).collect::<String>()
@@ -240,7 +240,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                     div { class: "details-heading",
                         p { class: "details-eyebrow", "{detail.subtitle}" }
                         h2 { id: "details-title", tabindex: "-1", "{detail.title}" }
-                        if let Some(href) = snapshot.source.as_ref().and_then(|source| detail.path.as_deref().and_then(|path| source.link(path))) {
+                        if let Some(href) = detail.path.as_deref().and_then(|path| snapshot.source_link(path)) {
                             p { class: "details-provenance", a { href, target: "_blank", rel: "noopener noreferrer", "View source at loaded revision ↗" } }
                         }
                     }

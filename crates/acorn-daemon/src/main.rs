@@ -44,13 +44,18 @@ enum Command {
 #[derive(Debug, Parser)]
 #[command(about = "Run persistent ACORN APIs and configured jobs", version)]
 struct Cli {
+    /// Request macOS administrator authorization through a native dialog for service changes.
+    #[cfg(target_os = "macos")]
+    #[arg(long, global = true)]
+    native_authorization: bool,
     #[command(subcommand)]
     command: Command,
 }
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn core::error::Error>> {
     tracing_subscriber::fmt().init();
-    match Cli::parse().command {
+    let cli = Cli::parse();
+    match cli.command {
         | Command::Run { config } => {
             let path = config.map_or_else(|| TargetPaths::resolve().map(|targets| targets.config().to_path_buf()), Ok);
             match path {
@@ -73,16 +78,25 @@ async fn main() -> Result<(), Box<dyn core::error::Error>> {
         #[cfg(target_os = "macos")]
         | Command::Install { config, linger } => match linger {
             | true => Err(Box::new(std::io::Error::other("--linger applies only to Linux")) as Box<dyn core::error::Error>),
-            | false => macos::install(&config).map_err(|error| Box::new(error) as Box<dyn core::error::Error>),
+            | false => macos::control(macos::ServiceAction::Install(&config), cli.native_authorization)
+                .map_err(|error| Box::new(error) as Box<dyn core::error::Error>),
         },
         #[cfg(target_os = "macos")]
-        | Command::Uninstall => macos::uninstall().map_err(|error| Box::new(error) as Box<dyn core::error::Error>),
+        | Command::Uninstall => {
+            macos::control(macos::ServiceAction::Uninstall, cli.native_authorization).map_err(|error| Box::new(error) as Box<dyn core::error::Error>)
+        }
         #[cfg(target_os = "macos")]
-        | Command::Start => macos::start().map_err(|error| Box::new(error) as Box<dyn core::error::Error>),
+        | Command::Start => {
+            macos::control(macos::ServiceAction::Start, cli.native_authorization).map_err(|error| Box::new(error) as Box<dyn core::error::Error>)
+        }
         #[cfg(target_os = "macos")]
-        | Command::Stop => macos::stop().map_err(|error| Box::new(error) as Box<dyn core::error::Error>),
+        | Command::Stop => {
+            macos::control(macos::ServiceAction::Stop, cli.native_authorization).map_err(|error| Box::new(error) as Box<dyn core::error::Error>)
+        }
         #[cfg(target_os = "macos")]
-        | Command::Restart => macos::restart().map_err(|error| Box::new(error) as Box<dyn core::error::Error>),
+        | Command::Restart => {
+            macos::control(macos::ServiceAction::Restart, cli.native_authorization).map_err(|error| Box::new(error) as Box<dyn core::error::Error>)
+        }
         #[cfg(target_os = "macos")]
         | Command::Status => macos::status().map_err(|error| Box::new(error) as Box<dyn core::error::Error>),
     }

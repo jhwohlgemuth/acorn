@@ -4,7 +4,7 @@ type: Plan
 title: Evaluate ACORN WebMCP and MCP interoperability
 description: Add reproducible browser WebMCP evaluations and remote MCP client interoperability checks without replacing ACORN's existing protocol contract tests.
 created: "2026-11-07"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [acorn-wasm, acorn-lib, acorn-cli]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-wasm/web/webmcp.js and adapter tests`, `examples/webmcp`, `MCP client fixtures`, `Make/npm manifests`; overlapping history through `b8579271` and the existing uncommitted tree. The ten-tool adapter and synthetic HTTP/compiled stdio tests are present. Independent evaluator trajectories, Inspector/conformance integration and authorized live/plugin controls are not installed acceptance. External package versions and URLs retain their earlier observation dates; refresh before pinning or running them. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

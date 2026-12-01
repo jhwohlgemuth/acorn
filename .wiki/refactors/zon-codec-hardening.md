@@ -3,7 +3,7 @@ type: Plan
 title: "Review and harden the ZON codec"
 description: "Audit the pinned ZON encoder and decoder, simplify duplicated grammar logic, and strengthen conformance evidence without changing the public wire contract."
 created: "2026-09-22"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [acorn-schema]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-schema/src/standard/zon/{decode,encode,mod}.rs`, `ZON tests`, `docs/src/concepts/zon.md`; overlapping history through `b8579271` and the existing uncommitted tree. The hand-written root/table/scalar parser, escaping and existing tests remain. Proposed grammar consolidation, conformance/property coverage and measured parser decisions are unfinished. No parser replacement or new dependency is approved by this currency check. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

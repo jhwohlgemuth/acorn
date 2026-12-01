@@ -17,7 +17,6 @@ use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
 
 const MAX_PACKAGE_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
-
 /// Lifecycle for an immutable GitLab package.
 #[async_trait]
 pub trait PackageLifecycle {
@@ -90,6 +89,24 @@ pub struct ReportManifest {
     /// Deterministic generic-package version.
     pub version: String,
 }
+#[async_trait]
+impl PackageLifecycle for Package {
+    async fn download(&self) -> ApiResult<Option<ReportManifest>> {
+        self.download_with(&ReqwestHttpService::default()).await
+    }
+    fn new(client: Options, options: PackageOptions) -> ApiResult<Self> {
+        options
+            .validate()
+            .map_err(|why| eyre!("Invalid GitLab package options — {why}"))
+            .map(|()| Self { client, options })
+    }
+    async fn publish(&self, manifest: &ReportManifest, pdf: Option<&[u8]>) -> ApiResult<()> {
+        self.publish_with(manifest, pdf, &ReqwestHttpService::default()).await
+    }
+    fn url(&self, version: &str, file_name: &str) -> ApiResult<String> {
+        self.file_url(version, file_name)
+    }
+}
 impl Package {
     /// Download through an injected HTTP service.
     pub(super) async fn download_with(&self, service: &impl HttpService) -> ApiResult<Option<ReportManifest>> {
@@ -141,6 +158,111 @@ impl Package {
             | Err(why) => Err(why),
         }
     }
+    fn file_params(&self, version: &str, file_name: &str) -> ApiResult<Vec<Param>> {
+        self.client
+            .identifier()
+            .ok_or_else(|| eyre!("GitLab project identifier is required"))
+            .and_then(|project| self.options.file_params(project, version, file_name))
+    }
+    fn file_url(&self, version: &str, file_name: &str) -> ApiResult<String> {
+        self.file_params(version, file_name).and_then(|params| {
+            Endpoint::from_template("gitlab::api")
+                .map(|endpoint| endpoint.with_domain(self.client.domain()))
+                .and_then(|endpoint| endpoint.resource_url("package-file", Some(params)))
+        })
+    }
+    /// Publish reviewed bytes after checking both exact target files for conflicting content.
+    ///
+    /// Matching files are reused on retry. Concurrent writers still require GitLab's group-level
+    /// duplicate-file prohibition; the read-before-write check cannot provide server-side atomicity.
+    pub async fn publish_reviewed(&self, manifest: &ReportManifest, pdf: &[u8]) -> ApiResult<()> {
+        let valid = self.options.contains(manifest)
+            && manifest.status == ReportStatus::Published
+            && manifest.checksum.as_deref() == Some(HEXLOWER.encode(digest(&SHA256, pdf).as_ref()).as_str())
+            && pdf.len() <= MAX_PACKAGE_RESPONSE_BYTES;
+        let encoded = if valid {
+            serde_json::to_vec_pretty(manifest).map_err(|why| eyre!(why)).map(|mut bytes| {
+                bytes.push(b'\n');
+                bytes
+            })
+        } else {
+            Err(eyre!("Reviewed PDF must match the manifest and fit the 8 MiB package verification limit"))
+        };
+        match encoded {
+            | Ok(bytes) => {
+                let service = ReqwestHttpService::default();
+                let pdf_existing = self.review_file(&service, &manifest.version, "report.pdf", pdf).await;
+                let manifest_existing = self.review_file(&service, &manifest.version, "manifest.json", &bytes).await;
+                match (pdf_existing, manifest_existing) {
+                    | (Ok(pdf_present), Ok(manifest_present)) => {
+                        let pdf_upload = if pdf_present {
+                            Ok(())
+                        } else {
+                            match self.file_params(&manifest.version, "report.pdf") {
+                                | Ok(params) => self.upload(&service, params, pdf, "application/pdf").await,
+                                | Err(why) => Err(why),
+                            }
+                        };
+                        match pdf_upload {
+                            | Ok(()) if manifest_present => Ok(()),
+                            | Ok(()) => match self.file_params(&manifest.version, "manifest.json") {
+                                | Ok(params) => self.upload(&service, params, &bytes, "application/json").await,
+                                | Err(why) => Err(why),
+                            },
+                            | Err(why) => Err(why),
+                        }
+                    }
+                    | (Err(why), _) | (_, Err(why)) => Err(why),
+                }
+            }
+            | Err(why) => Err(why),
+        }
+    }
+    /// Publish a reviewed no-change ledger only when the package has no PDF and its manifest matches.
+    ///
+    /// Concurrent-writer protection still requires GitLab's duplicate-file prohibition.
+    pub async fn publish_reviewed_no_changes(&self, manifest: &ReportManifest) -> ApiResult<()> {
+        let valid = self.options.contains(manifest)
+            && manifest.status == ReportStatus::NoChanges
+            && manifest.checksum.is_none()
+            && manifest.entry_identifiers.is_empty();
+        let encoded = if valid {
+            serde_json::to_vec_pretty(manifest).map_err(|why| eyre!(why)).map(|mut bytes| {
+                bytes.push(b'\n');
+                bytes
+            })
+        } else {
+            Err(eyre!("A no-change manifest must contain no entries or PDF checksum"))
+        };
+        match encoded {
+            | Ok(bytes) => {
+                let service = ReqwestHttpService::default();
+                let absent = match self.file_params(&manifest.version, "report.pdf") {
+                    | Ok(params) => match self.request_resource(&service, "package-file", params, None, None).await {
+                        | Ok(response) if response.status_code == 404 => Ok(()),
+                        | Ok(response) if (200..=299).contains(&response.status_code) => {
+                            Err(eyre!("A PDF already exists at this no-change package target"))
+                        }
+                        | Ok(response) => Err(eyre!("Cannot inspect no-change package target: HTTP {}", response.status_code)),
+                        | Err(why) => Err(why),
+                    },
+                    | Err(why) => Err(why),
+                };
+                match absent {
+                    | Ok(()) => match self.review_file(&service, &manifest.version, "manifest.json", &bytes).await {
+                        | Ok(true) => Ok(()),
+                        | Ok(false) => match self.file_params(&manifest.version, "manifest.json") {
+                            | Ok(params) => self.upload(&service, params, &bytes, "application/json").await,
+                            | Err(why) => Err(why),
+                        },
+                        | Err(why) => Err(why),
+                    },
+                    | Err(why) => Err(why),
+                }
+            }
+            | Err(why) => Err(why),
+        }
+    }
     /// Publish through an injected HTTP service.
     pub(super) async fn publish_with(&self, manifest: &ReportManifest, pdf: Option<&[u8]>, service: &impl HttpService) -> ApiResult<()> {
         let expected_checksum = pdf.map(|bytes| HEXLOWER.encode(digest(&SHA256, bytes).as_ref()));
@@ -179,19 +301,6 @@ impl Package {
             }
         }
     }
-    fn file_url(&self, version: &str, file_name: &str) -> ApiResult<String> {
-        self.file_params(version, file_name).and_then(|params| {
-            Endpoint::from_template("gitlab::api")
-                .map(|endpoint| endpoint.with_domain(self.client.domain()))
-                .and_then(|endpoint| endpoint.resource_url("package-file", Some(params)))
-        })
-    }
-    fn file_params(&self, version: &str, file_name: &str) -> ApiResult<Vec<Param>> {
-        self.client
-            .identifier()
-            .ok_or_else(|| eyre!("GitLab project identifier is required"))
-            .and_then(|project| self.options.file_params(project, version, file_name))
-    }
     async fn request_resource(
         &self,
         service: &impl HttpService,
@@ -215,6 +324,20 @@ impl Package {
             | (Err(why), _) | (_, Err(why)) => Err(why),
         }
     }
+    async fn review_file(&self, service: &impl HttpService, version: &str, name: &str, bytes: &[u8]) -> ApiResult<bool> {
+        match self.file_params(version, name) {
+            | Ok(params) => match self.request_resource(service, "package-file", params, None, None).await {
+                | Ok(response) if response.status_code == 404 => Ok(false),
+                | Ok(response) if (200..=299).contains(&response.status_code) && response.body == bytes => Ok(true),
+                | Ok(response) if (200..=299).contains(&response.status_code) => {
+                    Err(eyre!("Reviewed package target already contains different bytes"))
+                }
+                | Ok(response) => Err(eyre!("Cannot inspect reviewed package target: HTTP {}", response.status_code)),
+                | Err(why) => Err(why),
+            },
+            | Err(why) => Err(why),
+        }
+    }
     async fn upload(&self, service: &impl HttpService, params: Vec<Param>, body: &[u8], content_type: &str) -> ApiResult<()> {
         match self
             .request_resource(service, "package-file::upload", params.clone(), Some(body.to_vec()), Some(content_type))
@@ -229,24 +352,6 @@ impl Package {
             | Ok(response) => Err(eyre!("GitLab package upload failed with HTTP {}", response.status_code)),
             | Err(why) => Err(why),
         }
-    }
-}
-#[async_trait]
-impl PackageLifecycle for Package {
-    fn new(client: Options, options: PackageOptions) -> ApiResult<Self> {
-        options
-            .validate()
-            .map_err(|why| eyre!("Invalid GitLab package options — {why}"))
-            .map(|()| Self { client, options })
-    }
-    async fn download(&self) -> ApiResult<Option<ReportManifest>> {
-        self.download_with(&ReqwestHttpService::default()).await
-    }
-    async fn publish(&self, manifest: &ReportManifest, pdf: Option<&[u8]>) -> ApiResult<()> {
-        self.publish_with(manifest, pdf, &ReqwestHttpService::default()).await
-    }
-    fn url(&self, version: &str, file_name: &str) -> ApiResult<String> {
-        self.file_url(version, file_name)
     }
 }
 impl PackageOptions {

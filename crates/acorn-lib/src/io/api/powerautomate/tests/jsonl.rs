@@ -31,7 +31,6 @@ async fn admit(
     .await
     .unwrap()
 }
-
 fn configuration() -> ApplicationConfiguration {
     serde_json::from_value(serde_json::json!({
         "folders": [{"id":"pilot", "aliases":["folder-name"], "members":["Scientist@Example.org"]},
@@ -41,7 +40,6 @@ fn configuration() -> ApplicationConfiguration {
     }))
     .unwrap()
 }
-
 fn multi_configuration() -> ApplicationConfiguration {
     serde_json::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -49,11 +47,9 @@ fn multi_configuration() -> ApplicationConfiguration {
     )))
     .unwrap()
 }
-
 fn queue() -> OperationQueue {
     OperationQueue::from(temp_dir().join(format!("acorn-jsonl-{}.db", nanoid::nanoid!())))
 }
-
 fn raw(selector: &str, uuid: &str) -> String {
     let form = Submission {
         project_id: selector.to_string(),
@@ -62,13 +58,11 @@ fn raw(selector: &str, uuid: &str) -> String {
     };
     serde_json::to_string(&form).unwrap()
 }
-
 async fn server() -> TestServer {
     TestServer::start(Router::new().route("/api/v4/projects/42/packages", get(|| async { Json(serde_json::json!([])) })))
         .await
         .unwrap()
 }
-
 fn snapshot(content: &str, commit: &str) -> Snapshot {
     Snapshot {
         content: content.to_string(),
@@ -426,6 +420,44 @@ async fn test_restart_replay_uses_original_route_and_rejects_changed_bytes() {
     assert!(!is_admitted(&snapshot(&formatted, "third").lines[0], &restarted).unwrap());
     assert_eq!(restarted.counts().unwrap().queued, 1);
     assert_eq!(reads.load(Ordering::SeqCst), 1);
+    server.stop().await.unwrap();
+}
+#[tokio::test]
+async fn test_reviewed_preparation_has_no_queue_effect_and_admits_only_selected_payload() {
+    use crate::io::api::powerautomate::jsonl::reviewed::{admit_record, prepare_snapshot};
+    let server = server().await;
+    let options = Options::with_token("test").domain(&server.base_url).identifier("42").build();
+    let configuration = configuration();
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("reviewed.db");
+    let queue = OperationQueue::from(database.clone());
+    let content = format!(
+        "{}\n{}\n",
+        raw("folder-name", "123e4567-e89b-12d3-a456-426614174000"),
+        raw("folder-name", "123e4567-e89b-12d3-a456-426614174001")
+    );
+    let captured = prepare_snapshot(
+        &snapshot(&content, &"a".repeat(40)),
+        configuration.power_automate().unwrap(),
+        &configuration.registry(),
+        &options,
+    )
+    .await
+    .unwrap();
+    assert!(!database.exists());
+    let selected = captured.first().unwrap().as_ref().unwrap();
+    assert!(selected.admission.is_some());
+    admit_record(&queue, selected).unwrap();
+    assert_eq!(queue.counts().unwrap().queued, 1);
+    admit_record(&queue, selected).unwrap();
+    assert_eq!(queue.counts().unwrap().queued, 1);
+    let mut changed = selected.clone();
+    let mut payload: AdmittedSubmission = serde_json::from_str(changed.admission.as_ref().unwrap()).unwrap();
+    payload.path = "another/index.json".into();
+    changed.admission = Some(serde_json::to_string(&payload).unwrap());
+    assert!(admit_record(&queue, &changed).is_err());
+    assert_eq!(queue.counts().unwrap().queued, 1);
+    assert_eq!(queue.callback_counts().unwrap().queued, 0);
     server.stop().await.unwrap();
 }
 #[test]

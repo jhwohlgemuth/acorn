@@ -1,5 +1,6 @@
 #![allow(clippy::indexing_slicing, clippy::unwrap_used)]
 
+mod drafts;
 mod finalization;
 use super::*;
 use crate::io::api::osti::SearchResults;
@@ -8,6 +9,7 @@ use crate::io::read_file;
 use acorn_schema::discovery::{Person, ProjectOrganization};
 use alloc::collections::BTreeMap;
 use std::fs::remove_file;
+
 #[tokio::test]
 async fn test_analysis_materializes_source_content_without_discoveries() {
     let sources = vec![SourceDocument::init()
@@ -447,6 +449,7 @@ fn test_isni_url_is_not_discovered_as_orcid() {
 #[test]
 fn test_markdown_report_contains_checks_and_summary() {
     let report = Report {
+        drafts: None,
         checks: vec![Record::Check {
             category: CheckCategory::Schema,
             locator: None,
@@ -882,6 +885,7 @@ fn test_remote_types_convert_to_osti_types() {
 #[test]
 fn test_report_table_contains_only_discoveries() {
     let report = Report {
+        drafts: None,
         checks: vec![Record::Check {
             category: CheckCategory::Schema,
             locator: None,

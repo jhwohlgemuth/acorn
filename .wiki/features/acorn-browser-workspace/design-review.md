@@ -1,6 +1,6 @@
 # OKF Browser design specification — November 11, 2026
 
-The [OKF Browser](https://www.jasonwohlgemuth.com/okf-plan-browser/home) is the design authority for ACORN's browser and desktop UI. The individual SVGs for all 16 sidebar tabs linked from the [plan](index.md#design-preview) apply its shell and page hierarchy to ACORN, with additional theme, responsive and grouped comparison boards. They specify intended appearance; they are not screenshots of an implemented ACORN application.
+The [OKF Browser](https://www.jasonwohlgemuth.com/okf-plan-browser/home) is the design authority for ACORN's browser and desktop UI. The individual SVGs for all 16 sidebar tabs linked from the [plan](index.md#current-evidence) apply its shell and page hierarchy to ACORN, with additional theme, responsive and grouped comparison boards. They specify intended appearance; they are not screenshots of an implemented ACORN application.
 
 ## Verified reference and preview evidence
 

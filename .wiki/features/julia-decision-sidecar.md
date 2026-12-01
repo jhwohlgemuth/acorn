@@ -3,7 +3,7 @@ type: Plan
 title: Julia decision sidecar profile
 description: Release an advisory Julia Choice and Noul sidecar behind the shared ask router after parity and quality gates.
 created: "2026-10-18"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-core]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/sidecar/mod.rs`, `sidecar module inventory`, `inference tests/documentation`, `Cargo manifests`; overlapping history through `b8579271` and the existing uncommitted tree. The generic Sidecar boundary exists; no Julia runner, pinned assets, decision protocol or accepted quality corpus is registered. Preserve protocol/parity/resource gates and the ADP release dependency; no hosted Beam substitution is implied. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

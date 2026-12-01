@@ -12,7 +12,8 @@ export APPIMAGE_EXTRACT_AND_RUN=1
 export NO_STRIP=1
 export PATCHELF=/usr/bin/patchelf
 test -s target/dx/acorn-web/release/web/public/index.html
-cargo build --locked -p acorn-cli --bin acorn
+cargo build --locked -p acorn-cli --bin acorn --features exec
+cargo build --locked -p acorn-daemon --bin acornd
 python3 crates/acorn-desktop/stage-companion.py
 cargo test --locked -p acorn-host --features command,selected-folder
 ACORN_DESKTOP_TEST_COMPANION=/work/target/debug/acorn cargo test --locked -p acorn-host --features command,selected-folder test_real_ -- --ignored --skip test_real_pdf_export

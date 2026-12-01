@@ -8,6 +8,8 @@ pub mod config;
 pub mod hooks;
 pub mod manifest;
 pub mod result;
+/// Read-only effect review and exact application of retained hook proposals.
+pub mod reviewed;
 pub mod runtime;
 
 /// Parse and validate the executable-extension ABI version header.

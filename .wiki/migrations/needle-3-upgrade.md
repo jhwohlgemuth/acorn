@@ -3,7 +3,7 @@ type: Plan
 title: "Needle 2 to Needle 3 upgrade"
 description: "Validate the shipped Needle 3 engine, weights, protocol, and policy on Windows x86_64."
 created: "2026-09-22"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [workspace, acorn-lib, acorn-cli]
@@ -12,6 +12,10 @@ status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `scripts/needle/validate-windows-x86_64.ps1`, `Needle constants/docs`, `CI Windows job and GSR evidence`; overlapping history through `b8579271` and the existing uncommitted tree. Pinned Needle 3 and dated Linux checks exist. Windows release-host acceptance remains unobserved; prior runner 403 is historical, not a fresh service diagnosis. Needle work is indefinitely deferred and requires explicit owner resumption. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Project code boundaries
 
@@ -81,7 +85,7 @@ Delete this plan after Windows x86_64 validation passes, then remove its migrati
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: GSR-02; PowerShell and access to the build artifact on the native Windows x86_64 GitLab shell runner tagged `windows-x86_64`
+- Prerequisites: explicit owner resumption of Needle and Windows work; GSR-02; PowerShell and access to the build artifact on the native Windows x86_64 GitLab shell runner tagged `windows-x86_64`
 - Exact write set: Windows x86_64 release host, `docs/src/inference/needle.md`
 - Primary integration lock: Needle host matrix
 - Outcome: Run the manual Windows job, verify native Ctrl+C cancellation and child/session cleanup, and record the pinned acquisition, inference, policy, offline, and process evidence.

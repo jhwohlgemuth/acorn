@@ -43,6 +43,14 @@ pub enum DownloadError {
         /// Redacted source URL.
         url: String,
     },
+    /// The response ended before the reviewed byte count was reached.
+    #[error("download size mismatch (expected {expected}, got {actual})")]
+    SizeMismatch {
+        /// Reviewed byte count.
+        expected: u64,
+        /// Received byte count.
+        actual: u64,
+    },
     /// The destination has no usable sibling partial filename.
     #[error("download destination has no filename: {0:?}")]
     InvalidDestination(PathBuf),
@@ -66,6 +74,7 @@ pub enum DownloadError {
 #[derive(Clone, Debug, Default)]
 pub struct DownloadExpectation {
     checksum: Option<Checksum>,
+    exact_bytes: Option<u64>,
     maximum_bytes: Option<u64>,
 }
 /// Metadata for an installed download.
@@ -77,15 +86,6 @@ pub struct DownloadReceipt {
     pub path: PathBuf,
 }
 struct PartialCleanup(PathBuf);
-fn ring_algorithm(algorithm: ChecksumAlgorithm) -> Result<&'static RingAlgorithm, DownloadError> {
-    match algorithm {
-        | ChecksumAlgorithm::Sha1 => Ok(&SHA1_FOR_LEGACY_USE_ONLY),
-        | ChecksumAlgorithm::Sha256 => Ok(&SHA256),
-        | ChecksumAlgorithm::Sha384 => Ok(&SHA384),
-        | ChecksumAlgorithm::Sha512 => Ok(&SHA512),
-        | unsupported => Err(DownloadError::UnsupportedChecksum(unsupported)),
-    }
-}
 impl DownloadExpectation {
     /// Create an unconstrained expectation.
     pub fn new() -> Self {
@@ -96,9 +96,15 @@ impl DownloadExpectation {
         self.checksum = Some(checksum);
         self
     }
+    /// Require exactly the reviewed byte count, including rejection of a shorter response.
+    pub fn with_exact_bytes(mut self, expected: u64) -> Self {
+        self.exact_bytes = Some(expected);
+        self.maximum_bytes = Some(expected);
+        self
+    }
     /// Reject a response larger than `maximum` bytes.
     pub fn with_maximum_bytes(mut self, maximum: u64) -> Self {
-        self.maximum_bytes = Some(maximum);
+        self.maximum_bytes = Some(self.exact_bytes.map_or(maximum, |exact| maximum.min(exact)));
         self
     }
 }
@@ -107,27 +113,13 @@ impl Drop for PartialCleanup {
         let _ = remove_file_sync(&self.0);
     }
 }
-/// Stream a URL to a sibling partial file and install it without replacing a destination.
-pub async fn download_to(
-    client: &HttpClient,
-    url: &str,
-    destination: impl AsRef<Path>,
-    expectation: DownloadExpectation,
-) -> Result<DownloadReceipt, DownloadError> {
-    let destination = destination.as_ref().to_path_buf();
-    match destination.exists() {
-        | true => Err(DownloadError::DestinationExists(destination)),
-        | false => match partial_path(&destination) {
-            | Ok(partial) => {
-                let _cleanup = PartialCleanup(partial.clone());
-                let result = download_partial(client, url, &destination, &partial, expectation).await;
-                if result.is_err() {
-                    let _ = remove_file(&partial).await;
-                }
-                result
-            }
-            | Err(error) => Err(error),
-        },
+async fn create_destination_parent(destination: &Path) -> Result<(), DownloadError> {
+    match destination.parent() {
+        | Some(parent) => create_dir_all(parent).await.map_err(|source| DownloadError::Io {
+            path: parent.to_path_buf(),
+            source,
+        }),
+        | None => Ok(()),
     }
 }
 async fn download_partial(
@@ -136,15 +128,26 @@ async fn download_partial(
     destination: &Path,
     partial: &Path,
     expectation: DownloadExpectation,
+    headers: Option<reqwest::header::HeaderMap>,
 ) -> Result<DownloadReceipt, DownloadError> {
     let response = match client.parse_and_authorize(url) {
         | Ok(parsed) => {
             let diagnostic = redact_url(parsed.as_str());
-            client
-                .response(Method::GET, parsed)
-                .await
-                .map(|response| (response, diagnostic))
-                .map_err(Into::into)
+            let request = {
+                #[cfg(feature = "netrc")]
+                {
+                    match headers {
+                        | Some(headers) => client.request_with_headers(Method::GET, parsed.as_str(), headers).await,
+                        | None => client.response(Method::GET, parsed).await,
+                    }
+                }
+                #[cfg(not(feature = "netrc"))]
+                {
+                    let _ = headers;
+                    client.response(Method::GET, parsed).await
+                }
+            };
+            request.map(|response| (response, diagnostic)).map_err(Into::into)
         }
         | Err(error) => Err(error.into()),
     }
@@ -157,6 +160,10 @@ async fn download_partial(
                 | Ok(file) => {
                     let result = write_response(file, response, partial, &diagnostic, expectation.maximum_bytes)
                         .await
+                        .and_then(|bytes| match expectation.exact_bytes {
+                            | Some(expected) if bytes != expected => Err(DownloadError::SizeMismatch { expected, actual: bytes }),
+                            | _ => Ok(bytes),
+                        })
                         .and_then(|bytes| {
                             verify_checksum(partial, expectation.checksum)
                                 .and_then(|()| install_partial(partial, destination))
@@ -180,13 +187,50 @@ async fn download_partial(
         | Err(error) => Err(error),
     }
 }
-async fn create_destination_parent(destination: &Path) -> Result<(), DownloadError> {
-    match destination.parent() {
-        | Some(parent) => create_dir_all(parent).await.map_err(|source| DownloadError::Io {
-            path: parent.to_path_buf(),
-            source,
-        }),
-        | None => Ok(()),
+/// Stream a URL to a sibling partial file and install it without replacing a destination.
+pub async fn download_to(
+    client: &HttpClient,
+    url: &str,
+    destination: impl AsRef<Path>,
+    expectation: DownloadExpectation,
+) -> Result<DownloadReceipt, DownloadError> {
+    download_with(client, url, destination.as_ref(), expectation, None).await
+}
+/// Download with explicit credential headers under the client's redirect and origin policy.
+///
+/// The caller must select the credential for the URL's exact origin. Reviewed private
+/// transfers should disable redirects; this function never discovers credentials.
+#[cfg(feature = "netrc")]
+pub async fn download_to_with_headers(
+    client: &HttpClient,
+    url: &str,
+    destination: impl AsRef<Path>,
+    expectation: DownloadExpectation,
+    headers: reqwest::header::HeaderMap,
+) -> Result<DownloadReceipt, DownloadError> {
+    download_with(client, url, destination.as_ref(), expectation, Some(headers)).await
+}
+async fn download_with(
+    client: &HttpClient,
+    url: &str,
+    destination: &Path,
+    expectation: DownloadExpectation,
+    headers: Option<reqwest::header::HeaderMap>,
+) -> Result<DownloadReceipt, DownloadError> {
+    let destination = destination.to_path_buf();
+    match destination.exists() {
+        | true => Err(DownloadError::DestinationExists(destination)),
+        | false => match partial_path(&destination) {
+            | Ok(partial) => {
+                let _cleanup = PartialCleanup(partial.clone());
+                let result = download_partial(client, url, &destination, &partial, expectation, headers).await;
+                if result.is_err() {
+                    let _ = remove_file(&partial).await;
+                }
+                result
+            }
+            | Err(error) => Err(error),
+        },
     }
 }
 fn install_partial(partial: &Path, destination: &Path) -> Result<(), DownloadError> {
@@ -217,6 +261,15 @@ fn partial_path(destination: &Path) -> Result<PathBuf, DownloadError> {
         .file_name()
         .map(|name| destination.with_file_name(format!(".{}.{}.acorn-part", name.to_string_lossy(), nanoid::nanoid!(8))))
         .ok_or_else(|| DownloadError::InvalidDestination(destination.to_path_buf()))
+}
+fn ring_algorithm(algorithm: ChecksumAlgorithm) -> Result<&'static RingAlgorithm, DownloadError> {
+    match algorithm {
+        | ChecksumAlgorithm::Sha1 => Ok(&SHA1_FOR_LEGACY_USE_ONLY),
+        | ChecksumAlgorithm::Sha256 => Ok(&SHA256),
+        | ChecksumAlgorithm::Sha384 => Ok(&SHA384),
+        | ChecksumAlgorithm::Sha512 => Ok(&SHA512),
+        | unsupported => Err(DownloadError::UnsupportedChecksum(unsupported)),
+    }
 }
 fn validate_download_response(response: Response, diagnostic: &str, maximum: Option<u64>) -> Result<Response, DownloadError> {
     if !response.status().is_success() {

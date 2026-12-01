@@ -3,14 +3,18 @@ type: Plan
 title: "Split ACORN along layered crate boundaries"
 description: "Coordinate the remaining package ownership boundaries, including the static browser and Tauri interface roots, and their prerequisite plans."
 created: "2026-08-07"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: critical
 package: [workspace, acorn-lib, acorn-core, acorn-schema, acorn-analysis, acorn-host, acorn-wasm, acorn-web, acorn-desktop, acorn-service, acorn-server, acorn-daemon, acorn-store, acorn-cmd]
 tags: [refactor, architecture, crate-extraction, portability, dependencies]
-status: in-progress
+status: planned
 execution: coordination
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Cargo workspace members`, `ARCHITECTURE.md`, `API/CLI/enrichment/container child plans`, `current web and desktop crates`; overlapping history through `b8579271` and the existing uncommitted tree. The web and desktop crates are implemented, not proposed roots. Keep coordination only for unfinished ownership/extraction contracts, linking executable children; no broad crate rewrite or duplicate execution phases are introduced. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -18,11 +22,11 @@ Coordinate the remaining extraction from `acorn-lib` into portable domains, adap
 
 # Current evidence
 
-- `acorn-core`, `acorn-schema`, `acorn-analysis`, `acorn-cmd`, `acorn-host`, `acorn-service`, `acorn-server`, `acorn-daemon`, and `acorn-store` exist under `crates/`. Portable values, schema codecs, analysis data, command execution, initial native capabilities, application policy, protocol listeners, foreground scheduling, and daemon history have distinct owners.
+- `acorn-core`, `acorn-schema`, `acorn-analysis`, `acorn-cmd`, `acorn-host`, `acorn-service`, `acorn-server`, `acorn-daemon`, `acorn-store`, `acorn-web`, and `acorn-desktop` exist under `crates/`. Portable values, schema codecs, analysis data, command execution, initial native capabilities, application policy, protocol listeners, foreground scheduling, and daemon history have distinct owners.
 - `acorn-lib` still combines analyzer host execution, provider clients, persistence, export, and workflows. Its broad `std` feature enables unrelated native capabilities.
 - The outbound MCP client still combines service policy with native child-process and HTTP transports; extraction must preserve its landed contract.
 - The [shared API client](api/shared-client-contract.md) plan prepares `acorn-api` without creating its target package. The [acornd plan](../features/acornd-service.md) has delivered an initial `acorn-store` adapter for daemon history; it does not extract existing `acorn-lib` persistence.
-- The [browser and Tauri workspace plan](../features/acorn-browser-workspace/index.md) is the atomic consumer plan for two new interface roots. `acorn-web` composes the portable crates with `acorn-wasm` into one static Dioxus/WASM application; `acorn-desktop` embeds that application and delegates selected-file operations and bounded selected-root traversal to `acorn-host`. Neither interface may depend on `acorn-lib` or absorb reusable adapter/domain ownership.
+- The [browser and Tauri workspace plan](../features/acorn-browser-workspace/index.md) owns remaining acceptance of the two implemented interface roots. `acorn-web` composes the portable crates with `acorn-wasm` into one static Dioxus/WASM application; `acorn-desktop` embeds that application and delegates selected-file operations and bounded selected-root traversal to `acorn-host`. Neither interface may depend on `acorn-lib` or absorb reusable adapter/domain ownership.
 
 # Target package graph
 

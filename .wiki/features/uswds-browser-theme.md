@@ -3,15 +3,19 @@ type: Plan
 title: Add an optional USWDS theme to the ACORN browser workspace
 description: Add a selectable, persistent USWDS-inspired browser appearance grounded in official design tokens and component guidance, with accessible states across the existing workspace.
 created: "2026-11-23"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [acorn-web]
 tags: [browser, theme, uswds, accessibility, design-system]
-status: in-progress
+status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-web/assets/effects.js and app.css`, `design-system catalog`, `parity/cross-engine scripts`, `browser README`; overlapping history through `b8579271` and the existing uncommitted tree. USWDS implementation and automated browser evidence exist. USW-05 retains actual screen-reader announcements and live-map keyboard observation. No active implementation is underway and no accessibility pass is inferred from source or an accessibility tree. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal and boundary
 
@@ -21,17 +25,13 @@ First establish an **ACORN browser design system** describing the components act
 
 This is a **USWDS-informed theme for ACORN**, not a claim that the entire application implements official USWDS components or meets federal conformance requirements. The linked [designer guide](https://designsystem.digital.gov/documentation/getting-started-for-designers/) points to official Figma/Sketch kits, live component HTML, design tokens, and component-specific accessibility notes. Use those as the visual and behavioral reference. The [developer guide](https://designsystem.digital.gov/documentation/getting-started-for-developers/) describes installing and compiling USWDS Sass; decide whether a scoped, pinned Sass build is justified in USW-01 before changing dependencies. A token translation into existing CSS is the initial implementation path because the current browser build has one app stylesheet and no USWDS pipeline. If fidelity requires the actual package, document its version, license, asset weight, and build integration in a revised bounded phase before adoption.
 
-The terminal theme picker, report/PDF/PPTX templates, public documentation site, and a future full React/shadcn migration are outside this plan. Do not add a government banner, agency identifier, or claim of official endorsement to an ACORN research tool merely to make it look federal. Keep the current brand and task content; adapt the style of appropriate controls.
+The terminal theme picker, report/PDF/PPTX templates, public documentation site, and any UI framework replacement are outside this plan. Do not add a government banner, agency identifier, or claim of official endorsement to an ACORN research tool merely to make it look federal. Keep the current brand and task content; adapt the style of appropriate controls.
 
-# Current evidence — November 23, 2026
+# Current evidence
 
-- **USW-00–04 accepted on the current worktree:** The offline static [catalog](../../crates/acorn-web/design-system/README.md) (16 families at acceptance; 17 since the November 27 Oakley `agent-avatar` specimen) links every JSON record to one specimen and source locator, imports production app and map CSS, and has Dark, Light, and USWDS displays. The catalog test passed three checks in Chromium at desktop and 390px; `target/catalog-{dark,light,uswds}.png` contains visual handoff captures. Static editor, drawer, and map shells are explicitly identified as non-interactive specimens.
-- **USWDS reference:** [USWDS 3.14.0](https://github.com/uswds/uswds/releases/tag/v3.14.0) system/theme tokens and official button, input, table, alert, accessibility, and designer guidance were inspected. The [official Figma kit manifest](https://github.com/uswds/uswds-for-designers) describes components, tokens, fonts, and smart layouts; the binary kit is not bundled. The browser README records resolved token values, ACORN exceptions, font and Sass decision, and measured CSS delta. The theme uses one app stylesheet and no runtime theme download.
-- **Implementation:** `index.html` restores `uswds` before paint; `assets/effects.js` persists and previews named modes; `src/ui.rs` exposes the fourth Settings choice and an unlinked flag followed by a USWDS text link to the official homepage in place of the light/dark toggle. Scoped CSS styles shared controls, diagnostics/results, and map controls. The **Use example** action uses the USWDS primary button colors. The Dark/Light parity path remains separate. Focused JS/contrast tests passed 25 cases, catalog 3, map 8, and `cargo check -p acorn-web` and `make web-check` passed. Final root and `/acorn/` Pages builds and smokes passed; prefixed Chromium parity passed 49 checks with mobile, zoom, focus, URL, and route screenshots. The latest root Pages artifact passed 49 Chromium parity checks, including the USWDS text link and unlinked flag; Firefox 159 and WebKit 27.2 passed USWDS persistence and Settings exit checks.
-- **Icon and banner follow-up:** The shared `Icon` component maps all 42 ACORN icon names to the locally bundled USWDS 3.14.0 sprite; one SVG per control preserves existing interaction selectors and labels. The user-saved `docs/src/_assets/uswds/banner.png` replaces the ACORN Home illustration only in USWDS mode. The icon and banner parity pass checked the sprite load and clear banner/subtitle spacing at desktop and 390×667 mobile sizes. `make web-test-pages` and the offline catalog test passed. The official government-site banner component is not used.
-- **Theme artwork layout:** `docs/src/_assets/{dark,light,uswds}/` now gives each theme `app-icon.svg`, `app-icon.png`, and `banner.png`; the browser build stages matching generated paths. The Light PNG is rendered from its existing vector. The unused dark flag artwork remains at `uswds/banner-dark.png`. README and book image references point to the new paths. The `/acorn/` Pages build, 49-check parity, and route smoke passed after the move.
-- **Manual keyboard observation:** On the local root Pages artifact in native Chrome, Settings exposed the selected USWDS choice and a visible focus ring; Tab moved from Portfolio search to its regular-expression control; the file tree exposed its search control in order; a selected file opened the details drawer with focus on Close; Right Arrow selected the Source tab; Escape closed the drawer and returned focus to the selected file. The Geospatial organization table opened a labeled drawer. The map did not initialize in this native session, so its controls were not observed there.
-- **Remaining acceptance:** Record actual screen-reader announcements on representative forms, editor, navigation, drawer, and map controls, plus keyboard behavior on the live map when available. macOS VoiceOver was enabled for a review attempt and restored to off afterward; its caption panel was configured to show spoken text, but the available window capture did not expose that panel or audio. The native browser accessibility tree is useful evidence for roles and focus, not a substitute for an observed screen-reader pass.
+The USWDS named theme, bundled icons/artwork, production styling and component catalog are implemented. The [workspace guide](../../crates/acorn-web/README.md), catalog, `assets/effects.test.mjs`, map tests and browser smoke scripts preserve token mappings, exceptions, offline behavior and earlier automated evidence. Existing Dark/Light and Grid preferences remain regression boundaries.
+
+USW-05 retains observed screen-reader announcements on representative forms, editor, navigation, drawer and map controls, plus live-map keyboard behavior. The earlier VoiceOver attempt did not yield observable spoken output; source/accessibility-tree inspection is not that acceptance. No implementation lock is held while waiting for this manual session.
 
 # Design contract
 
@@ -44,7 +44,7 @@ The terminal theme picker, report/PDF/PPTX templates, public documentation site,
 # Dependencies and decisions
 
 - USW-00–04 are implemented and accepted in the current worktree. USW-05 holds final manual accessibility acceptance and plan retirement. Shared browser files remain under the browser UI/style lock until acceptance closes.
-- Share the browser UI/style lock with [browser workspace](acorn-browser-workspace/index.md), [shadcn-style component transition](../migrations/acorn-web-shadcn-components.md), [browser performance](../refactors/browser-performance.md), and [frontend build quality](../testing/frontend-build-quality.md). Coordinate exact write sets before touching active web files. SCU's visual parity baseline applies to existing light/dark; its screenshots should use an explicit theme and exclude the new opt-in state from its zero-difference claim. A future React migration must carry forward the `uswds` preference contract, not block this theme.
+- Share the browser UI/style lock with [browser workspace](acorn-browser-workspace/index.md), [Grid design previews](grid-design-previews.md), [browser performance](../refactors/browser-performance.md), and [frontend build quality](../testing/frontend-build-quality.md). Coordinate exact write sets before touching active web files. SCU's visual parity baseline applies to existing light/dark; its screenshots should use an explicit theme and exclude the new opt-in state from its zero-difference claim. MTH must preserve the `uswds` preference contract and existing appearance while migrating theme packaging.
 - No dependency on ABW-19 hosted private-provider acceptance, desktop creation, or the shadcn component migration. Final local acceptance uses synthetic data and a built Pages artifact. Recheck static asset size against existing browser performance budgets; a future hosted publication remains ABW's owner.
 
 # Acceptance criteria
@@ -60,7 +60,7 @@ The terminal theme picker, report/PDF/PPTX templates, public documentation site,
 
 ## USW-05 — Accept accessibility, build, and user documentation
 
-- Status: in-progress
+- Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: stable shared browser tree
 - Exact write set: `crates/acorn-web/README.md`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `.wiki/features/uswds-browser-theme.md`

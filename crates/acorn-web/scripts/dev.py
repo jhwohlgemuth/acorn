@@ -1,4 +1,5 @@
 """Coordinate Dioxus and route-local Vite development; stop both process groups together."""
+import json
 import os
 from pathlib import Path
 import signal
@@ -7,6 +8,7 @@ import sys
 import time
 import urllib.request
 
+from frontend import ready
 from process_control import registration
 from rust import environment as rust_environment
 
@@ -54,7 +56,9 @@ signal.signal(signal.SIGINT, lambda *_: sys.exit(130))
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 with registration("web-dev") as stop_request:
     try:
-        frontend_port = int(sys.argv[sys.argv.index("--port") + 1])
+        desktop = sys.argv[1] == "--native-shell"
+        command = sys.argv[2:] if desktop else sys.argv[1:]
+        frontend_port = int(command[command.index("--port") + 1])
         environment = {**rust_environment(), "ACORN_WEB_DEV_ORIGIN": f"http://127.0.0.1:{frontend_port}", "ACORN_MAP_DEV_URL": "http://127.0.0.1:8083"}
         processes.append(launch(["npm", "run", "dev"], root / "crates/acorn-web/geospatial", environment))
         for attempt in range(100):
@@ -70,7 +74,23 @@ with registration("web-dev") as stop_request:
         else:
             raise RuntimeError("Vite did not become ready")
         if not stop_request.exists():
-            processes.append(launch(sys.argv[1:], root, environment))
+            processes.append(launch(command, root, environment))
+            if desktop:
+                print("Waiting for ACORN's HTML, JavaScript and WebAssembly before opening the desktop window…", flush=True)
+                deadline = time.monotonic() + 1800
+                available = False
+                while all(process.poll() is None for process in processes) and not stop_request.exists() and not available:
+                    available = ready(environment["ACORN_WEB_DEV_ORIGIN"])
+                    if not available:
+                        if time.monotonic() >= deadline:
+                            raise RuntimeError("ACORN frontend did not become ready within 30 minutes; inspect the build output above")
+                        time.sleep(0.5)
+                if available and not stop_request.exists() and all(process.poll() is None for process in processes):
+                    configuration = {"build": {"beforeDevCommand": None, "devUrl": environment["ACORN_WEB_DEV_ORIGIN"]}}
+                    processes.append(launch(
+                        ["cargo", "tauri", "dev", "--config", "tauri.bundle.conf.json", "--config", json.dumps(configuration)],
+                        root / "crates/acorn-desktop", environment,
+                    ))
             while all(process.poll() is None for process in processes) and not stop_request.exists():
                 time.sleep(0.2)
             if not stop_request.exists():

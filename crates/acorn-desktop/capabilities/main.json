@@ -5,6 +5,6 @@
     "main"
   ],
   "permissions": [
-    "allow-chat", "allow-companion-status", "allow-selected-files", "allow-local-checks", "allow-native-export", "allow-protected-credentials", "allow-outbound-mcp"
+    "allow-chat", "allow-companion-status", "allow-selected-files", "allow-local-checks", "allow-native-export", "allow-protected-credentials", "allow-outbound-mcp", "allow-local-server", "allow-bot-observation", "allow-reviewed-transfer", "allow-daemon-service", "allow-integration-provisioning", "allow-trusted-automation", "allow-reviewed-reports", "allow-reviewed-intake", "allow-remote-intake-review"
   ]
 }

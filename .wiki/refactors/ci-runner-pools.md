@@ -3,7 +3,7 @@ type: Plan
 title: "Isolate GitLab CI test and reporting runners"
 description: "Route Rust, fuzz, and scheduled artifact-creation jobs to dedicated runners with isolated configuration, credentials, and build storage."
 created: "2026-08-18"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [workspace]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `.gitlab-ci.yml`, `.gitlab/ci/`, `runner creation source`, `runner-pool isolation contract`; overlapping history through `b8579271` and the existing uncommitted tree. Jobs retain the shared tests resource group and existing arm64/amd64 tags; repository files do not prove dedicated runner-manager tokens or isolated build/config volumes. RUN-01 still needs runner administration and capacity. The macOS runner does not establish this separate pool-isolation outcome. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Project code boundaries
 

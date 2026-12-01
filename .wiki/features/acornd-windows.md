@@ -10,8 +10,12 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 created: "2026-11-26"
-updated: "2026-11-29"
+updated: "2026-12-01"
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-daemon/src/install/`, `crates/acorn-daemon/src/main.rs`, `crates/acorn-cli/src/commands/daemon/remote.rs`, `daemon documentation`; overlapping history through `b8579271` and the existing uncommitted tree. The shared daemon and Linux/macOS installers do not implement Windows SCM hosting, registration or the Windows SSH acceptance chain. Windows remains owner-deferred; native host/admin and release evidence are prerequisites when resumed. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

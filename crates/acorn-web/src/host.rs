@@ -1,22 +1,149 @@
 //! Native capabilities within the shared application; browser tools remain independent.
-use crate::{desktop_chat, script};
+use crate::{
+    desktop_chat, script,
+    snapshot::SnapshotSave,
+    syntax::CodeBlock,
+    ui::{prepare_template, Icon, Route, TemplatePrompt},
+    workspace::LoadedFiles,
+};
+use acorn_core::util::MimeType;
+use acorn_web::{
+    operations::Tool,
+    session::{SuppliedFile, Workspace},
+};
 use dioxus::prelude::*;
 
 mod credentials;
+mod daemon;
 mod export;
+mod extension;
+mod intake;
 mod local;
 mod mcp;
+mod model;
+mod prerequisite;
+mod provision;
+mod report;
+mod server;
+mod transfer;
 
 #[component]
+pub(crate) fn Bots() -> Element {
+    let mut tab = use_signal(|| "status");
+    rsx! {
+        if desktop_chat::available() {
+            div { class: "review-modes", role: "group", "aria-label": "Bot section",
+                for (name, label, icon) in [("status", "Status", "bot"), ("setup", "Setup", "settings"), ("services", "Services", "database")] {
+                    button { id: "bot-tab-{name}", r#type: "button", "aria-pressed": tab() == name, "aria-controls": "bot-panel-{name}", onclick: move |_| tab.set(name), Icon { name: icon } "{label}" }
+                }
+            }
+            div { class: "card desktop-settings",
+                div { id: "bot-panel-status", role: "region", "aria-labelledby": "bot-tab-status", hidden: tab() != "status",
+                    crate::bot::Bot {}
+                }
+                div { id: "bot-panel-setup", role: "region", "aria-labelledby": "bot-tab-setup", hidden: tab() != "setup",
+                    provision::bot::Bot {}
+                }
+                div { id: "bot-panel-services", role: "region", "aria-labelledby": "bot-tab-services", hidden: tab() != "services",
+                    daemon::Daemon {}
+                    server::Servers {}
+                }
+            }
+        } else {
+            p { "Bot controls require the ACORN desktop application." }
+            Link { to: Route::Page { page: "install".into() }, "View install options →" }
+        }
+    }
+}
+#[component]
+pub(crate) fn Exports() -> Element {
+    let mut workspace = use_context::<Signal<Workspace>>();
+    let mut input = use_context::<Signal<String>>();
+    let mut busy = use_signal(|| false);
+    let mut error = use_signal(String::new);
+    let mut selected_template = use_signal(|| None::<(String, MimeType)>);
+    rsx! {
+        div {
+            if desktop_chat::available() {
+                p { class: "lede", "Select a research activity in JSON or YAML, choose PDF or PPTX, then prepare and save your document." }
+                if let Some((id, format)) = selected_template() {
+                    TemplatePrompt { id, initial_format: format, busy: busy(), oncancel: move |_| selected_template.set(None), oncreate: move |(id, format): (String, MimeType)| async move {
+                        busy.set(true); error.set(String::new());
+                        match prepare_template(&id, &format).await {
+                            Ok(loaded) => {
+                                input.set(loaded.content()); workspace.set(loaded);
+                                selected_template.set(None);
+                            }
+                            Err(why) => error.set(why),
+                        }
+                        busy.set(false);
+                    } }
+                }
+                if !error().is_empty() { p { role: "alert", class: "source-feedback", "{error}" } }
+                div { class: "export-sections",
+                export::NativeExport { source_picker: rsx! {
+                    LoadedFiles { summary: "Select content", selected_tool: Some(Tool::Format),
+                        onload: move |file: SuppliedFile| {
+                            error.set(String::new());
+                            let next = workspace.read().with_local_file(file);
+                            match next {
+                                Ok(next) => {input.set(next.content()); workspace.set(next);}
+                                Err(why) => error.set(why),
+                            }
+                        },
+                        ontemplate: move |template: (String, MimeType)| {error.set(String::new()); selected_template.set(Some(template));},
+                    }
+                } }
+                section { class: "card",
+                    h2 { class: "section-heading", Icon { name: "folder-open" } "Workspace folder" }
+                    SnapshotSave { source: None, disabled: false }
+                }
+                report::Reports {}
+                }
+                p { "Need a PDF renderer? " Link { to: Route::Page { page: "host".into() }, "Manage native prerequisites →" } }
+            } else {
+                p { "Document and archive exports require the ACORN desktop application." }
+                Link { to: Route::Page { page: "install".into() }, "View install options →" }
+            }
+        }
+    }
+}
+#[component]
 pub(crate) fn Host() -> Element {
+    let mut tab = use_signal(|| "files");
     let mut busy = use_signal(|| false);
     let mut status = use_signal(String::new);
     let mut error = use_signal(String::new);
     rsx! {
-        div { class: "card",
+        div {
             if desktop_chat::available() {
-                h2 { "Desktop companion" }
+                div { class: "review-modes", role: "group", "aria-label": "Desktop section",
+                    for (name, label, icon) in [("files", "Files", "folder-open"), ("models", "Models", "download"), ("integrations", "Integrations", "link"), ("automation", "Automation", "code")] {
+                        button { id: "desktop-tab-{name}", r#type: "button", "aria-pressed": tab() == name, "aria-controls": "desktop-panel-{name}", onclick: move |_| tab.set(name), Icon { name: icon } "{label}" }
+                    }
+                }
+            }
+        div { class: "card desktop-settings",
+            if desktop_chat::available() {
+                div { id: "desktop-panel-files", role: "region", "aria-labelledby": "desktop-tab-files", hidden: tab() != "files",
+                    local::LocalArtifacts {}
+                    local::LocalChecks {}
+                    intake::FolderIntake {}
+                }
+                div { id: "desktop-panel-models", role: "region", "aria-labelledby": "desktop-tab-models", hidden: tab() != "models",
+                    prerequisite::Prerequisites {}
+                    model::Models {}
+                    transfer::Transfers {}
+                }
+                div { id: "desktop-panel-automation", role: "region", "aria-labelledby": "desktop-tab-automation", hidden: tab() != "automation",
+                    extension::Extensions {}
+                }
+                div { id: "desktop-panel-integrations", role: "region", "aria-labelledby": "desktop-tab-integrations", hidden: tab() != "integrations",
+                details { class: "desktop-section settings-section",
+                summary { class: "settings-section-summary", h2 { Icon { name: "code" } "CLI Companion" } }
                 p { "ACORN uses its bundled command-line companion for native operations. Verify it before troubleshooting an agent connection." }
+                p { "To check the ACORN CLI installed on your PATH, run this command in a terminal:" }
+                CodeBlock { text: "acorn --version", language: "bash", label: "Copy version command" }
                 button { disabled: busy(), onclick: move |_| {
                     busy.set(true); status.set(String::new()); error.set(String::new());
                     spawn(async move {
@@ -29,23 +156,16 @@ pub(crate) fn Host() -> Element {
                 }, if busy() { "Verifying…" } else { "Verify companion" } }
                 if !status().is_empty() { p { role: "status", "{status}" } }
                 if !error().is_empty() { p { role: "alert", "{error}" } }
-                h2 { "Available now" }
-                ul {
-                    li { "Open a file or folder and save text using the toolbar’s native dialogs." }
-                    li { "Use Oakley to validate the selected research activity and discuss its findings with an installed agent or an OpenAI-compatible endpoint, including local Ollama." }
-                    li { "List and call allowlisted MCP tools from a trusted native-selected configuration." }
                 }
-                p { "Oakley asks before sharing content. Agent replies cannot edit files. Cancel stops the active request." }
-                local::LocalChecks {}
-                export::NativeExport {}
-                credentials::Credentials {}
-                mcp::McpTools {}
-                h2 { "Still in development" }
-                p { "Repository intake, model setup and managed services remain in development." }
+                    provision::Provision {}
+                    credentials::Credentials {}
+                    mcp::McpTools {}
+                }
             } else {
-                h2 { "Desktop features unavailable in this browser" }
+                h2 { class: "section-heading", Icon { name: "info" } "Desktop features unavailable in this browser" }
                 p { "Native file dialogs and installed agents require the ACORN desktop application. The browser’s local tools remain available." }
             }
+        }
         }
     }
 }

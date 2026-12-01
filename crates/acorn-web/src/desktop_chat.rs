@@ -1,44 +1,14 @@
 //! Shared Oakley interface with context review and native agent capabilities.
-use crate::{script, ui::Icon};
-use acorn_web::session::{Selection, Workspace};
+use crate::{
+    script,
+    ui::{ChoiceField, Icon},
+};
+use acorn_web::session::Workspace;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
 pub(crate) fn available() -> bool {
     js_sys::Reflect::has(&js_sys::global(), &"__TAURI_INTERNALS__".into()).unwrap_or(false)
-}
-
-#[component]
-pub(crate) fn DesktopFiles() -> Element {
-    let mut workspace = use_context::<Signal<Workspace>>();
-    let mut busy = use_signal(|| false);
-    rsx! {
-        button { disabled: busy(), onclick: move |_| {
-            busy.set(true);
-            spawn(async move {
-                match script::open_desktop_folder().await {
-                    Ok(Some(selection)) => { let loaded = workspace.read().replace(selection); workspace.set(loaded); },
-                    Ok(None) => {},
-                    Err(why) => script::notify_workspace_save_failure(&why),
-                }
-                busy.set(false);
-            });
-        }, "Open folder" }
-        button { disabled: busy(), onclick: move |_| {
-            busy.set(true);
-            spawn(async move {
-                match script::open_desktop_text().await {
-                    Ok(Some(file)) => {
-                        let loaded = workspace.read().replace(Selection { files: vec![file], skipped: 0 });
-                        workspace.set(loaded);
-                    },
-                    Ok(None) => {},
-                    Err(why) => script::notify_workspace_save_failure(&why),
-                }
-                busy.set(false);
-            });
-        }, "Open file" }
-    }
 }
 #[component]
 pub(crate) fn OakleyChat() -> Element {
@@ -71,11 +41,18 @@ pub(crate) fn OakleyChat() -> Element {
         String::new()
     };
     let endpoint = (transport() == "endpoint").then(|| json!({"origin":endpoint_origin(),"model":endpoint_model(),"mode":endpoint_mode(),"profile":endpoint_profile(),"use_saved_credential":saved_credential()}));
-    let consent_key = json!({"agent":agent(),"endpoint":endpoint,"offline":offline(),"context":context}).to_string();
+    let consent_key = json!({"agent":agent(),"endpoint":endpoint,"offline":offline(),"context":context,"needle":transport() == "needle"}).to_string();
     let confirmed = consent() == consent_key;
-    let connection_count = if native { 2 } else { 3 };
+    let connection_count = if native { 3 } else { 4 };
     let connection_index = match transport().as_str() {
         | "acp" => usize::from(!native),
+        | "needle" => {
+            if native {
+                2
+            } else {
+                3
+            }
+        }
         | "endpoint" => {
             if native {
                 1
@@ -136,21 +113,22 @@ pub(crate) fn OakleyChat() -> Element {
                 section { class: "oakley-chat-section",
                 h3 { "Research context" }
                 p { class: "oakley-selected-file", span { "Selected file" } strong { {selected.map_or("No file selected", |file| file.path.as_str())} } }
-                OakleyToggle { icon: "file", label: "Share selected file and its validation findings", checked: share(), disabled: working || selected.is_none(), onchange: move |checked| { share.set(checked); consent.set(String::new()); turns.set(Vec::new()); } }
+                OakleyToggle { icon: "file", label: "Share selected file and its validation findings", checked: share(), disabled: working || selected.is_none() || transport() == "needle", onchange: move |checked| { share.set(checked); consent.set(String::new()); turns.set(Vec::new()); } }
                 if share() { details { summary { "Review content to share" } pre { "{context}" } } }
                 }
                 section { class: "oakley-chat-section",
                 h3 { "Connection" }
                 div { class: "vocabulary-choices oakley-connection", role: "group", "aria-label": "Oakley connection", style: "--choice-count:{connection_count};--choice-index:{connection_index}",
-                    for (value, label, title) in [("browser", "Local", "Browser local tools"), ("acp", "Agent", "Installed ACP agent (Desktop)"), ("endpoint", "Endpoint", "OpenAI-compatible endpoint / Ollama (Desktop)")].into_iter().filter(|(value, _, _)| !native || *value != "browser") {
-                        button { r#type: "button", title, "aria-pressed": transport() == value, disabled: working || (!native && value != "browser"), onclick: move |_| { if transport() != value { transport.set(value.to_owned()); consent.set(String::new()); turns.set(Vec::new()); } }, Icon { name: match value { "browser" => "home", "acp" => "users", _ => "link" } } "{label}" }
+                    for (value, label, title) in [("browser", "Local", "Browser local tools"), ("acp", "Agent", "Installed ACP agent (Desktop)"), ("endpoint", "Endpoint", "OpenAI-compatible endpoint / Ollama (Desktop)"), ("needle", "Needle", "Offline one-shot route preview (Desktop)")].into_iter().filter(|(value, _, _)| !native || *value != "browser") {
+                        button { r#type: "button", title, "aria-pressed": transport() == value, disabled: working || (!native && value != "browser"), onclick: move |_| { if transport() != value { transport.set(value.to_owned()); consent.set(String::new()); turns.set(Vec::new()); if value == "needle" { share.set(false); offline.set(true); } } }, Icon { name: match value { "browser" => "home", "acp" => "users", _ => "link" } } "{label}" }
                     }
                 }
-                if transport() == "acp" { label { "Agent"
-                    select { "aria-label": "Agent", value: agent(), disabled: working, onchange: move |event| { agent.set(event.value()); consent.set(String::new()); turns.set(Vec::new()); },
-                        option { value: "claude", "Claude" } option { value: "codex", "Codex" } option { value: "opencode", "OpenCode" }
+                if transport() == "acp" {
+                    ChoiceField { label: "Agent", value: agent(), disabled: working,
+                        choices: [("claude", "Claude"), ("codex", "Codex"), ("opencode", "OpenCode")].into_iter().map(|(value, label)| (value.into(), label.into(), "")).collect(),
+                        width: 90, widths: Vec::new(), onchange: move |value| { agent.set(value); consent.set(String::new()); turns.set(Vec::new()); }
                     }
-                } } else if transport() == "endpoint" {
+                } else if transport() == "endpoint" {
                     label { "Endpoint origin" input { "aria-label": "Oakley endpoint origin", value: endpoint_origin(), disabled: working, maxlength: "512", oninput: move |event| { endpoint_origin.set(event.value()); consent.set(String::new()); turns.set(Vec::new()); } } }
                     label { "Model" input { "aria-label": "Oakley model", value: endpoint_model(), disabled: working, maxlength: "256", oninput: move |event| { endpoint_model.set(event.value()); consent.set(String::new()); turns.set(Vec::new()); } } }
                     label { "Protocol" select { "aria-label": "Oakley endpoint protocol", value: endpoint_mode(), disabled: working, onchange: move |event| { endpoint_mode.set(event.value()); consent.set(String::new()); turns.set(Vec::new()); }, option { value: "chat-completions", "Chat completions" } option { value: "responses", "Responses" } } }
@@ -158,7 +136,8 @@ pub(crate) fn OakleyChat() -> Element {
                     OakleyToggle { icon: "save", label: "Use saved endpoint credential", checked: saved_credential(), disabled: working, onchange: move |checked| { saved_credential.set(checked); consent.set(String::new()); turns.set(Vec::new()); } }
                     p { "Save endpoint credentials on the Desktop page using the same origin and profile. Remote endpoints require a saved credential; local endpoints can run without one." }
                 }
-                OakleyToggle { icon: "globe", label: "Offline (local endpoints only)", checked: offline(), disabled: working || !native, onchange: move |checked| { offline.set(checked); consent.set(String::new()); turns.set(Vec::new()); } }
+                if transport() == "needle" { p { "Preview one route with an existing local Needle model. Choose its folder after Send. Only your current message is used; no conversation history or selected file is shared, and no proposed operation runs." } }
+                OakleyToggle { icon: "globe", label: "Offline (local endpoints only)", checked: offline(), disabled: working || !native || transport() == "needle", onchange: move |checked| { offline.set(checked); consent.set(String::new()); turns.set(Vec::new()); } }
                 }
                 section { class: "oakley-chat-section",
                 h3 { "Permissions" }
@@ -186,7 +165,7 @@ pub(crate) fn OakleyChat() -> Element {
                 div { class: "oakley-chat-actions",
                     button { class: "primary", disabled: working || !native || !confirmed || too_large || message().trim().is_empty() || (transport() == "endpoint" && endpoint_model().trim().is_empty()) || (transport() == "acp" && offline()), onclick: move |_| {
                         let text = message();
-                        let request = json!({"agent":agent(),"endpoint":endpoint,"offline":offline(),"consent":true,"message":text,"context":context,"turns":turns().into_iter().rev().take(18).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>()});
+                        let request = json!({"agent":agent(),"endpoint":endpoint,"needle":transport() == "needle","offline":offline(),"consent":true,"message":text,"context":context,"turns":if transport() == "needle" { Vec::new() } else { turns().into_iter().rev().take(18).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>() }});
                         turns.set(turns().into_iter().rev().take(18).collect::<Vec<_>>().into_iter().rev().chain([json!({"role":"user","text":text})]).collect());
                         message.set(String::new()); error.set(String::new()); busy.set(true);
                         spawn(async move {
@@ -205,7 +184,6 @@ pub(crate) fn OakleyChat() -> Element {
         }
     }
 }
-
 #[component]
 fn OakleyToggle(icon: &'static str, label: &'static str, checked: bool, disabled: bool, onchange: EventHandler<bool>) -> Element {
     rsx! {

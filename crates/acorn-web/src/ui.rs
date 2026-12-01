@@ -201,13 +201,15 @@ fn BigOInputMode(discovered: bool, onchange: EventHandler<String>) -> Element {
         }
     }
 }
+/// Render a scrollable choice bar with a sliding selection indicator.
 #[component]
-fn ChoiceField(
+pub(crate) fn ChoiceField(
     label: &'static str,
     value: String,
     choices: Vec<(String, String, &'static str)>,
     width: usize,
     widths: Vec<usize>,
+    #[props(default)] disabled: bool,
     onchange: EventHandler<String>,
 ) -> Element {
     let widths: Vec<_> = (0..choices.len()).map(|index| widths.get(index).copied().unwrap_or(width)).collect();
@@ -223,7 +225,7 @@ fn ChoiceField(
             div { class: "choice-scroll", "data-choice-group": label,
                 div { class: if label == "Format" { "choice-bar format-choice-bar" } else { "choice-bar" }, style: "grid-template-columns:{columns};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
                     for (option, abbreviation, title) in choices {
-                        button { r#type: "button", title, "aria-pressed": value.as_str() == option.as_str(),
+                        button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(),
                             onclick: move |_| onchange.call(option.clone()), "{abbreviation}" }
                     }
                 }
@@ -424,7 +426,7 @@ pub(crate) async fn execute(tool: Tool, request: Request) -> Result<Value, Strin
 }
 #[component]
 pub(crate) fn FileInput(
-    onload: EventHandler<String>,
+    onload: EventHandler<SuppliedFile>,
     limit: usize,
     tool: Tool,
     ontemplate: EventHandler<(String, MimeType)>,
@@ -449,7 +451,7 @@ pub(crate) fn FileInput(
     let mut finish = move |file: SuppliedFile| {
         error.set(String::new());
         via_url.set(false);
-        onload.call(file.content);
+        onload.call(file);
         script::focus_content_editor();
     };
     rsx! {
@@ -573,7 +575,7 @@ fn Home() -> Element {
                     }
                 }
             }
-            Link { to: Route::Page { page: "install".into() }, "Prefer a desktop app? View install options →" }
+            if !crate::desktop_chat::available() { Link { to: Route::Page { page: "install".into() }, "Prefer a desktop app? View install options →" } }
             Footer {}
         }
     }
@@ -586,7 +588,7 @@ pub(crate) fn Icon(name: &'static str) -> Element {
         .uswds_symbol()
         .map(|id| format!(r#"<use href="{}#{id}"></use>"#, asset!("/assets/vendor/uswds-sprite.svg")));
     rsx! {
-        svg { class: "nav-icon", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.6", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", "focusable": "false", role: "img",
+        svg { class: if icon == IconName::Bot { "nav-icon bot-icon" } else { "nav-icon" }, view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "1.6", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", "focusable": "false", role: "img",
             g { class: "legacy-icon", dangerous_inner_html: artwork }
             if let Some(uswds_artwork) = uswds_artwork {
                 g { class: "usa-icon", dangerous_inner_html: uswds_artwork }
@@ -655,6 +657,8 @@ fn InfoPage(page: String) -> Element {
         | "s3a" => "S3A",
         | "install" => "Install ACORN Research Intelligence",
         | "host" => "Desktop",
+        | "bot" => "Bot",
+        | "export" => "Export",
         | "skill" => "ACORN Skill",
         | "settings" => "Settings",
         | "about" => "About ACORN Research Intelligence",
@@ -665,11 +669,14 @@ fn InfoPage(page: String) -> Element {
     } else {
         format!("{title} · {APP_NAME}")
     };
-    let source_summary = workspace
-        .read()
-        .source
-        .as_ref()
-        .map(|source| format!("{} · {}/{}", source.kind, source.host, source.project));
+    let sources = workspace.read().bucket_list();
+    let source_summary = (!sources.is_empty()).then(|| {
+        sources
+            .values()
+            .map(|bucket| format!("{} · {}/{}", bucket.source.kind, bucket.source.host, bucket.source.project))
+            .collect::<Vec<_>>()
+            .join("; ")
+    });
     let (saved_bytes, _, site_usage, site_quota) = storage_status();
     let site_estimate = site_usage.zip(site_quota).filter(|(_, quota)| *quota > 0);
     let saved_label = if recovery_timed_out() {
@@ -681,7 +688,7 @@ fn InfoPage(page: String) -> Element {
     };
     rsx! {
         document::Title { "{document_title}" }
-        section { class: "page info-page", "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "aspect" => "chart", "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "s3a" => "database", "install" => "download", "skill" => "book", "settings" => "settings", _ => "info" } }
+        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "aspect" => "chart", "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "s3a" => "database", "install" | "export" => "download", "skill" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
             "{title}"
         }
             match page.as_str() {
@@ -693,6 +700,8 @@ fn InfoPage(page: String) -> Element {
                 "dashboard" => rsx! { Portfolio { dashboard_only: true } },
                 "geospatial" => rsx! { Geospatial {} },
                 "host" => rsx! { crate::host::Host {} },
+                "bot" => rsx! { crate::host::Bots {} },
+                "export" => rsx! { crate::host::Exports {} },
                 "install" => rsx! { Install {} },
                 "skill" => rsx! { Skill { compact: false } },
                 "settings" => rsx! { p { class: "lede", "Appearance and your local session." }
@@ -884,7 +893,8 @@ pub(crate) fn parse_storage_status(value: &Value) -> (usize, bool, Option<u64>, 
         value["quota"].as_u64(),
     )
 }
-async fn prepare_template(id: &str, format: &MimeType) -> Result<Workspace, String> {
+/// Build and validate a workspace from a bundled template.
+pub(crate) async fn prepare_template(id: &str, format: &MimeType) -> Result<Workspace, String> {
     match templates::find(id) {
         | Some(template) => {
             let files = template.files_for(format).to_vec();
@@ -1091,7 +1101,7 @@ fn Shell() -> Element {
         script::sync_page_navigation();
     }));
     if window_type.is_dashboard() || window_type.is_code_editor() {
-        return rsx! {
+        rsx! {
             div { class: "workspace standalone-window", "data-theme": initial_theme, "data-grid-accent": initial_grid_accent.clone(), "data-syntax-theme": initial_syntax_theme.clone(),
                 div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions" }
                 div { id: "notification-template", class: "notification", "data-kind": "info", hidden: true,
@@ -1102,73 +1112,77 @@ fn Shell() -> Element {
                     button { "aria-label": "Dismiss notification", "Dismiss" } }
                 main { id: "content-main", tabindex: "-1", Outlet::<Route> {} }
             }
-        };
-    }
-    rsx! {
-        document::Link { rel: "stylesheet", href: asset!("/assets/vendor/driver.css") }
-        div { class: format!("workspace {} {}", if collapsed() { "compact" } else { "" }, if drawer() { "drawer-open" } else { "" }), onkeydown: move |event| { if event.key() == Key::Escape && drawer() { drawer.set(false); script::focus_nav_toggle(); } }, "data-theme": initial_theme, "data-grid-accent": initial_grid_accent, "data-syntax-theme": initial_syntax_theme,
-            a { class: "skip", href: "#content-main", "Skip to content" }
-            header { class: "mobile-bar", span { AppName {} } button { id: "nav-toggle", onclick: move |_| { drawer.toggle(); if drawer() { script::focus_nav_link(); } }, "aria-expanded": drawer(), "aria-controls": "workspace-navigation", "aria-label": "Toggle navigation", Icon { name: match drawer() { true => "panel", false => "panel-open" } } } }
-            aside { id: "workspace-navigation", class: "sidebar", "aria-label": "Workspace navigation",
-                div { class: "nav-controls",
-                    Link { to: Route::Home {}, class: "sidebar-brand", title: "ACORN home", "aria-label": "ACORN home", onclick: move |_| { if drawer() { drawer.set(false); } },
-                        img { class: "brand-icon-dark", src: asset!("/assets/generated/dark/app-icon.svg"), alt: "", width: "28", height: "28" }
-                        img { class: "brand-icon-grid", src: asset!("/assets/generated/grid/app-icon.png"), alt: "", width: "28", height: "28" }
-                        img { class: "brand-icon-light", src: asset!("/assets/generated/light/app-icon.svg"), alt: "", width: "28", height: "28" }
-                        img { class: "brand-icon-uswds", src: asset!("/assets/generated/uswds/app-icon.svg"), alt: "", width: "28", height: "28" }
-                        span { class: "sidebar-brand-name", "aria-hidden": "true", "ACORN" }
+        }
+    } else {
+        rsx! {
+            document::Link { rel: "stylesheet", href: asset!("/assets/vendor/driver.css") }
+            div { class: format!("workspace {} {}", if collapsed() { "compact" } else { "" }, if drawer() { "drawer-open" } else { "" }), onkeydown: move |event| { if event.key() == Key::Escape && drawer() { drawer.set(false); script::focus_nav_toggle(); } }, "data-theme": initial_theme, "data-grid-accent": initial_grid_accent, "data-syntax-theme": initial_syntax_theme,
+                a { class: "skip", href: "#content-main", "Skip to content" }
+                header { class: "mobile-bar", span { AppName {} } button { id: "nav-toggle", onclick: move |_| { drawer.toggle(); if drawer() { script::focus_nav_link(); } }, "aria-expanded": drawer(), "aria-controls": "workspace-navigation", "aria-label": "Toggle navigation", Icon { name: match drawer() { true => "panel", false => "panel-open" } } } }
+                aside { id: "workspace-navigation", class: "sidebar", "aria-label": "Workspace navigation",
+                    div { class: "nav-controls",
+                        Link { to: Route::Home {}, class: "sidebar-brand", title: "ACORN home", "aria-label": "ACORN home", onclick: move |_| { if drawer() { drawer.set(false); } },
+                            img { class: "brand-icon-dark", src: asset!("/assets/generated/dark/app-icon.svg"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-grid", src: asset!("/assets/generated/grid/app-icon.png"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-light", src: asset!("/assets/generated/light/app-icon.svg"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-uswds", src: asset!("/assets/generated/uswds/app-icon.svg"), alt: "", width: "28", height: "28" }
+                            span { class: "sidebar-brand-name", "aria-hidden": "true", "ACORN" }
+                        }
+                        button { class: "collapse", onclick: move |_| {
+                            let next = !collapsed();
+                            collapsed.set(next);
+                            let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &next.into());
+                            script::set_sidebar_collapsed(next);
+                        }, title: if collapsed() { "Expand sidebar" } else { "Collapse sidebar" }, "aria-label": if collapsed() { "Expand sidebar" } else { "Collapse sidebar" }, "aria-expanded": !collapsed(), "aria-controls": "workspace-navigation", Icon { name: match collapsed() { true => "panel-open", false => "panel" } } }
                     }
-                    button { class: "collapse", onclick: move |_| {
-                        let next = !collapsed();
-                        collapsed.set(next);
-                        let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &next.into());
-                        script::set_sidebar_collapsed(next);
-                    }, title: if collapsed() { "Expand sidebar" } else { "Collapse sidebar" }, "aria-label": if collapsed() { "Expand sidebar" } else { "Collapse sidebar" }, "aria-expanded": !collapsed(), "aria-controls": "workspace-navigation", Icon { name: match collapsed() { true => "panel-open", false => "panel" } } }
-                }
-                SidebarSession { onopen: move |_| { if drawer() { drawer.set(false); script::focus_main_heading(); } } }
-                nav { "aria-label": "Primary", onclick: move |_| { if drawer() { drawer.set(false); script::focus_main_heading(); } },
-                    span { class: "nav-slide-highlight", "data-nav-section": "0", "aria-hidden": "true" }
-                    p { class: "nav-heading", "WORKSPACE" }
-                    Link { to: Route::Home {}, class: if current == "home" { "nav-item active" } else { "nav-item" }, title: "Home", "aria-label": "Home", "aria-current": if current == "home" { "page" } else { "false" }, Icon { name: "home" } span { class: "nav-label", "Home" } }
-                    Link { to: Route::Page { page: "portfolio".into() }, class: if current == "portfolio" { "nav-item active" } else { "nav-item" }, title: "Portfolio", "aria-label": "Portfolio", "aria-current": if current == "portfolio" { "page" } else { "false" }, Icon { name: "portfolio" } span { class: "nav-label", "Portfolio" } }
-                    Link { to: Route::Page { page: "review".into() }, class: if review_active { "nav-item active" } else { "nav-item" }, title: "Review", "aria-label": "Review", "aria-current": if review_active { "page" } else { "false" }, Icon { name: "filecheck" } span { class: "nav-label", "Review" } }
-                    for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Crosswalk, "Convert")] {
-                        Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{label}" } }
+                    SidebarSession { onopen: move |_| { if drawer() { drawer.set(false); script::focus_main_heading(); } } }
+                    nav { "aria-label": "Primary", onclick: move |_| { if drawer() { drawer.set(false); script::focus_main_heading(); } },
+                        span { class: "nav-slide-highlight", "data-nav-section": "0", "aria-hidden": "true" }
+                        p { class: "nav-heading", "WORKSPACE" }
+                        Link { to: Route::Home {}, class: if current == "home" { "nav-item active" } else { "nav-item" }, title: "Home", "aria-label": "Home", "aria-current": if current == "home" { "page" } else { "false" }, Icon { name: "home" } span { class: "nav-label", "Home" } }
+                        Link { to: Route::Page { page: "portfolio".into() }, class: if current == "portfolio" { "nav-item active" } else { "nav-item" }, title: "Portfolio", "aria-label": "Portfolio", "aria-current": if current == "portfolio" { "page" } else { "false" }, Icon { name: "portfolio" } span { class: "nav-label", "Portfolio" } }
+                        Link { to: Route::Page { page: "review".into() }, class: if review_active { "nav-item active" } else { "nav-item" }, title: "Review", "aria-label": "Review", "aria-current": if review_active { "page" } else { "false" }, Icon { name: "filecheck" } span { class: "nav-label", "Review" } }
+                        for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Crosswalk, "Convert")] {
+                            Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{label}" } }
+                        }
+                        if crate::desktop_chat::available() {
+                            Link { to: Route::Page { page: "export".into() }, class: if current == "export" { "nav-item active" } else { "nav-item" }, title: "Export", "aria-label": "Export", "aria-current": if current == "export" { "page" } else { "false" }, Icon { name: "download" } span { class: "nav-label", "Export" } }
+                        }
+                        span { class: "nav-slide-highlight", "data-nav-section": "1", "aria-hidden": "true" }
+                        p { class: "nav-heading", "ANALYZE" }
+                        for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph"), ("aspect", "ASPECT", "chart"), ("s3a", "S3A", "database")] {
+                            Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
+                        }
+                        for tool in [Tool::Diff, Tool::BigO] {
+                            Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{tool.to_string()}" } }
+                        }
+                        span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
+                        p { class: "nav-heading", "APPLICATION" }
+                        for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => crate::desktop_chat::available(), "install" => !crate::desktop_chat::available(), _ => true }) {
+                            Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
+                        }
                     }
-                    span { class: "nav-slide-highlight", "data-nav-section": "1", "aria-hidden": "true" }
-                    p { class: "nav-heading", "ANALYZE" }
-                    for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph"), ("aspect", "ASPECT", "chart"), ("s3a", "S3A", "database")] {
-                        Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
-                    }
-                    for tool in [Tool::Diff, Tool::BigO] {
-                        Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{tool.to_string()}" } }
-                    }
-                    span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
-                    p { class: "nav-heading", "APPLICATION" }
-                    for (slug, name, icon) in [("host", "Desktop", "settings"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")] {
-                        Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
-                    }
-                }
-                div { class: "sidebar-bottom",
+                    div { class: "sidebar-bottom",
 
-                    span { id: "app-version", class: "version-badge", title: "{APP_NAME} version", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
-                    a { id: "webmcp-status", href: "https://mcpservers.org/learn/what-is-webmcp", target: "_blank", rel: "noopener noreferrer", "data-adapter": asset!("/assets/generated/webmcp.js"), span { class: "webmcp-label", "WebMCP" } " " span { class: "webmcp-state", span { class: "webmcp-icon", "aria-hidden": "true" } span { class: "webmcp-reason", "initializing" } } }
+                        a { id: "app-version", class: "version-badge", href: "https://code.ornl.gov/research-enablement/acorn/-/releases/v{VERSION}", target: "_blank", rel: "noopener noreferrer", title: "{APP_NAME} {VERSION} release notes", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
+                        a { id: "webmcp-status", href: "https://mcpservers.org/learn/what-is-webmcp", target: "_blank", rel: "noopener noreferrer", "data-adapter": asset!("/assets/generated/webmcp.js"), span { class: "webmcp-label", "WebMCP" } " " span { class: "webmcp-state", span { class: "webmcp-icon", "aria-hidden": "true" } span { class: "webmcp-reason", "initializing" } } }
+                    }
                 }
+                div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions" }
+                div { id: "notification-template", class: "notification", "data-kind": "info", hidden: true,
+                    span { class: "notification-icon notification-icon-success", Icon { name: "check" } }
+                    span { class: "notification-icon notification-icon-warning", Icon { name: "alert" } }
+                    span { class: "notification-icon notification-icon-info", Icon { name: "info" } }
+                    span { class: "notification-text" }
+                    button { "aria-label": "Dismiss notification", "Dismiss" } }
+                main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", span { class: "theme-flag", "aria-hidden": "true", "🇺🇸" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
+                    for (accent, label) in [("tron", "Tron"), ("clu", "Clu"), ("quorra", "Quorra"), ("rinzler", "Hot pink"), ("neon", "Neon green")] {
+                        button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
+                    }
+                } } } Outlet::<Route> {} }
+                crate::desktop_chat::OakleyChat {}
+                crate::details::DetailsDrawer {}
             }
-            div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions" }
-            div { id: "notification-template", class: "notification", "data-kind": "info", hidden: true,
-                span { class: "notification-icon notification-icon-success", Icon { name: "check" } }
-                span { class: "notification-icon notification-icon-warning", Icon { name: "alert" } }
-                span { class: "notification-icon notification-icon-info", Icon { name: "info" } }
-                span { class: "notification-text" }
-                button { "aria-label": "Dismiss notification", "Dismiss" } }
-            main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", if crate::desktop_chat::available() { crate::desktop_chat::DesktopFiles {} } button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", span { class: "theme-flag", "aria-hidden": "true", "🇺🇸" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
-                for (accent, label) in [("tron", "Tron"), ("clu", "Clu"), ("quorra", "Quorra"), ("rinzler", "Hot pink"), ("neon", "Neon green")] {
-                    button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
-                }
-            } } } Outlet::<Route> {} }
-            crate::desktop_chat::OakleyChat {}
-            crate::details::DetailsDrawer {}
         }
     }
 }
@@ -1316,8 +1330,9 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
         } }
     } }
 }
+/// Preview a template and confirm replacement of the current workspace.
 #[component]
-fn TemplatePrompt(
+pub(crate) fn TemplatePrompt(
     id: String,
     #[props(default = MimeType::Json)] initial_format: MimeType,
     #[props(default)] busy: bool,
@@ -1351,6 +1366,17 @@ fn TemplatePrompt(
                 p { role: "alert", "This template is unavailable. Choose one from the template picker." }
                 button { r#type: "button", onclick: move |_| { oncancel.call(()); script::focus_template_trigger(&close_id); }, "Close" }
             }
+        }
+    }
+}
+/// Render an explicit OFF/ON setting using the shared choice bar.
+#[component]
+pub(crate) fn ToggleField(label: &'static str, checked: bool, disabled: bool, onchange: EventHandler<bool>) -> Element {
+    rsx! {
+        ChoiceField { label, value: (if checked { "on" } else { "off" }).to_owned(),
+            choices: vec![("off".into(), "OFF".into(), "Off"), ("on".into(), "ON".into(), "On")],
+            width: 42, widths: Vec::new(), disabled,
+            onchange: move |value: String| { if (value == "on") != checked { onchange.call(value == "on"); } }
         }
     }
 }
@@ -1470,34 +1496,33 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                 .peek()
                 .as_ref()
                 .is_some_and(|source| Some(&source.path) == snapshot.selected.as_ref() && source.content == content);
-            if source_is_current {
-                return;
+            if !source_is_current {
+                drafts.set(BTreeMap::new());
+                let source = snapshot
+                    .files
+                    .iter()
+                    .find(|file| Some(&file.path) == snapshot.selected.as_ref() && file.content == content)
+                    .cloned();
+                let previous = request.peek().clone();
+                let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
+                    source
+                        .as_ref()
+                        .and_then(|file| file_format(&file.path))
+                        .unwrap_or(&previous.format)
+                        .to_owned()
+                } else {
+                    previous.format.clone()
+                };
+                let standard = standard_for_format_file(tool, source.as_ref().map(|file| MimeType::from(file.path.as_str())), &previous.standard);
+                editor_source.set(source);
+                example_loaded.set(false);
+                request.set(Request {
+                    input: content,
+                    format,
+                    standard,
+                    ..previous
+                });
             }
-            drafts.set(BTreeMap::new());
-            let source = snapshot
-                .files
-                .iter()
-                .find(|file| Some(&file.path) == snapshot.selected.as_ref() && file.content == content)
-                .cloned();
-            let previous = request.peek().clone();
-            let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
-                source
-                    .as_ref()
-                    .and_then(|file| file_format(&file.path))
-                    .unwrap_or(&previous.format)
-                    .to_owned()
-            } else {
-                previous.format.clone()
-            };
-            let standard = standard_for_format_file(tool, source.as_ref().map(|file| MimeType::from(file.path.as_str())), &previous.standard);
-            editor_source.set(source);
-            example_loaded.set(false);
-            request.set(Request {
-                input: content,
-                format,
-                standard,
-                ..previous
-            });
         }
     });
     use_effect(move || {
@@ -1714,7 +1739,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                     initial_url: url_prefill(),
                     selected_tool: Some(tool),
                     ontemplate: move |template: (String, MimeType)| toolbar_template.set(Some(template)),
-                    onload: move |text: String| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); request.set(Request { input: text, ..request() }); result.set(None); },
+                    onload: move |file: SuppliedFile| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); request.set(Request { input: file.content, ..request() }); result.set(None); },
                     onselect: move |file: SuppliedFile| {
                         let previous = request();
                         let content = drafts.read().get(&file.path).filter(|(source, _)| source == &file.content).map(|(_, draft)| draft.clone()).unwrap_or_else(|| file.content.clone());

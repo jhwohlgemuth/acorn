@@ -4,7 +4,7 @@ type: Plan
 title: Release-gated Beam inference integration
 description: Evaluate Beam through an explicitly configured inference endpoint after release and serving contracts are verified.
 created: "2026-10-08"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [acorn-lib, acorn-cli]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/api/openai/`, `crates/acorn-lib/tests/openai_interoperability.rs`, `inference documentation`; overlapping history through `b8579271` and the existing uncommitted tree. Generic OpenAI-compatible inference and synthetic interoperability tests are present. They establish no Beam release/model/serving contract. BEAM-01 retains its external release/license/protocol gate; upstream availability was not revalidated in this repository review. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

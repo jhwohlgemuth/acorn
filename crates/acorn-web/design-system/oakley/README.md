@@ -45,9 +45,11 @@ A state lasts until the agent's status changes.
 | State | Eyes | Antenna | Motion | SVG |
 | --- | --- | --- | --- | --- |
 | Idle | Pill eyes | Lit | Blinks every 5 s | [idle](svg/oakley-idle.svg) |
-| Thinking | Five-bar wave, like a synthesizer level display | Pulses | Loops | [thinking](svg/oakley-thinking.svg) |
+| Thinking | Five staggered bars, like a synthesizer level display | Pulses | Loops | [thinking](svg/oakley-thinking.svg) |
 | Speaking | Happy `^ ^` | Lit | Eyes bob while a reply streams | [speaking](svg/oakley-speaking.svg) |
 | Has news | Glance plus broadcast | Radio arcs | Plays twice, about 6 s, then settles on pill eyes with the antenna lit | [news](svg/oakley-news.svg) |
+
+Thinking bars must never all have equal height, including static exports and reduced-motion mode. Smooth bars have centered base heights of 4, 8, 12, 9, and 5 units and animate between half and full height; the center therefore always exceeds the first bar. Pixel bars retain staggered animation phases and rest at 1, 3, 5, 3, and 1 pixels.
 
 ## Actions
 

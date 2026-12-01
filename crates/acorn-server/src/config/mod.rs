@@ -36,6 +36,9 @@ pub struct ServerArgs {
     /// JSON-RPC listener address.
     #[arg(long)]
     pub json_rpc_bind: Option<SocketAddr>,
+    /// Forbid operations that declare external-system interaction.
+    #[arg(long)]
+    pub offline: bool,
     /// Maximum request and response bytes.
     #[arg(long)]
     pub max_request_bytes: Option<usize>,
@@ -64,6 +67,8 @@ pub struct ServerConfig {
     pub grpc_bind: Option<SocketAddr>,
     /// Enabled JSON-RPC bind address.
     pub json_rpc_bind: Option<SocketAddr>,
+    /// Forbid operations that declare external-system interaction.
+    pub offline: bool,
     /// Maximum request and response bytes.
     pub max_request_bytes: usize,
     /// Application request timeout.
@@ -85,6 +90,7 @@ impl fmt::Debug for ServerConfig {
             .field("allow_mutation", &self.allow_mutation)
             .field("grpc_bind", &self.grpc_bind)
             .field("json_rpc_bind", &self.json_rpc_bind)
+            .field("offline", &self.offline)
             .field("max_request_bytes", &self.max_request_bytes)
             .field("request_timeout", &self.request_timeout)
             .field("shutdown_grace", &self.shutdown_grace)
@@ -96,6 +102,16 @@ impl fmt::Debug for ServerConfig {
     }
 }
 impl ServerConfig {
+    fn environment_boolean(variable: &str) -> ServerResult<Option<bool>> {
+        env::var(variable)
+            .ok()
+            .map(|value| match value.to_ascii_lowercase().as_str() {
+                | "1" | "true" | "yes" => Ok(true),
+                | "0" | "false" | "no" => Ok(false),
+                | _ => Err(format!("Invalid boolean in {variable}").into()),
+            })
+            .transpose()
+    }
     /// Resolve and validate configuration from explicit arguments and the environment.
     pub fn resolve(args: ServerArgs) -> ServerResult<Self> {
         let token: ServerResult<String> = env::var(SERVICE_TOKEN)
@@ -162,6 +178,7 @@ impl ServerConfig {
             .map(
                 |((token, json_rpc_bind, grpc_bind, tls_cert, tls_key), max_request_bytes, request_timeout, shutdown_grace, allow_mutation)| Self {
                     allow_mutation,
+                    offline: args.offline,
                     grpc_bind,
                     json_rpc_bind,
                     max_request_bytes,
@@ -177,16 +194,6 @@ impl ServerConfig {
     /// Borrow the bearer secret for adapter construction.
     pub(crate) fn token(&self) -> &str {
         &self.token
-    }
-    fn environment_boolean(variable: &str) -> ServerResult<Option<bool>> {
-        env::var(variable)
-            .ok()
-            .map(|value| match value.to_ascii_lowercase().as_str() {
-                | "1" | "true" | "yes" => Ok(true),
-                | "0" | "false" | "no" => Ok(false),
-                | _ => Err(format!("Invalid boolean in {variable}").into()),
-            })
-            .transpose()
     }
 }
 fn address(cli: Option<SocketAddr>, variable: &str, default: SocketAddr) -> ServerResult<SocketAddr> {

@@ -5,6 +5,7 @@
 //! lookup rather than workflow enrichment.
 use crate::io::api::{Configuration, Endpoint, Param, Params, RemoteResource};
 use crate::io::enrichment::{Enrich, ResearchOutputMetadata};
+use crate::io::http::{HttpService, ReqwestHttpService};
 use crate::io::{workflow, ApiResult};
 use crate::util::constants::app::{DEFAULT_OPENALEX_DOMAIN, OPENALEX_WORK_FIELDS};
 use crate::util::constants::env::{OPENALEX_API_HOST, OPENALEX_API_KEY};
@@ -19,7 +20,6 @@ use acorn_schema::Website;
 use async_trait::async_trait;
 use color_eyre::eyre::eyre;
 use futures::stream::{self, StreamExt};
-use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
 
 /// Options for one OpenAlex work lookup.
@@ -314,6 +314,10 @@ pub(crate) fn merge_work_result(
 }
 /// Retrieve one OpenAlex work using the DOI in `options`
 pub async fn work(options: &Options) -> ApiResult<Work> {
+    work_with(options, &ReqwestHttpService::default()).await
+}
+/// Retrieve a work through a bounded, credential-safe injectable transport.
+pub(crate) async fn work_with(options: &Options, service: &(impl HttpService + Sync)) -> ApiResult<Work> {
     let template = "openalex";
     let action = "work";
     let identifier = options.identifier.as_ref().map(DOI::format).filter(|value| !value.is_empty());
@@ -322,13 +326,20 @@ pub async fn work(options: &Options) -> ApiResult<Work> {
             let params = Params::new()
                 .with_template("identifier", Some(identifier.as_str()))
                 .with_keyvalue("select", Some(OPENALEX_WORK_FIELDS))
-                .with_api_key(ExposeSecret::expose_secret(&options.token))
+                .with_auth_secret(&options.token, None)
                 .with_custom(options.params())
                 .build();
             match Endpoint::from_template(template).map(|endpoint| endpoint.with_domain(options.domain())) {
-                | Ok(endpoint) => endpoint
-                    .handle::<Work>(endpoint.invoke(action, Some(params)).await)
-                    .map_err(|why| eyre!("Failed to retrieve OpenAlex work — {why}")),
+                | Ok(endpoint) => {
+                    let response = endpoint
+                        .execute_resource(service, action, Some(params), None, None, 4 * 1024 * 1024)
+                        .await
+                        .and_then(|response| response.success("read OpenAlex work"))
+                        .and_then(super::response_content);
+                    endpoint
+                        .handle::<Work>(response)
+                        .map_err(|why| eyre!("Failed to retrieve OpenAlex work — {why}"))
+                }
                 | Err(why) => Err(why),
             }
         }

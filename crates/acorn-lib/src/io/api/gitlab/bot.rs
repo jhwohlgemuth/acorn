@@ -44,6 +44,9 @@
 //!     Ok(())
 //! }
 //! ```
+pub mod intake;
+mod observation;
+
 pub use super::webhook::{HookActor, HookPayload, MergeRequestAction, WebhookDelivery, WebhookOperation, WebhookOperationHandler};
 use super::{
     events, jsonl,
@@ -78,7 +81,7 @@ use axum::{
     extract::State as ServerState,
     http::StatusCode,
     routing::{get, post},
-    Extension, Json, Router,
+    Extension, Router,
 };
 use bon::Builder;
 use color_eyre::eyre::{eyre, WrapErr};
@@ -133,6 +136,7 @@ type SharedState = Arc<Mutex<State>>;
 /// ```
 #[derive(Clone)]
 pub struct Config {
+    observation: observation::Access,
     /// Address where the HTTP server listens.
     address: SocketAddr,
     /// Initial event cursor used when no durable cursor exists.
@@ -211,6 +215,7 @@ pub struct PollSummary {
 }
 #[derive(Clone)]
 struct RouterState {
+    observation: observation::Access,
     bot: SharedState,
     webhook: WebhookRuntime,
 }
@@ -344,7 +349,6 @@ impl Config {
                                                     .transpose()
                                             });
                                         let prepared = match admitted {
-                                            | Err(why) => Err(why),
                                             | Ok(Some(admitted)) => Ok((
                                                 options.clone().with_domain(admitted.domain).with_identifier(admitted.project.to_string()),
                                                 admitted.path,
@@ -385,6 +389,7 @@ impl Config {
                                                 };
                                                 prepared.map(|(path, entry, branch)| (options.clone(), path, entry, branch))
                                             }
+                                            | Err(why) => Err(why),
                                         };
                                         match prepared {
                                             | Ok((options, path, entry, branch)) => options
@@ -481,6 +486,10 @@ impl Config {
     /// ```
     pub fn with_handler(self, handler: MergeRequestNoteHandler) -> Self {
         Self { handler, ..self }
+    }
+    /// Configure the dedicated observation bearer and exact browser origins; absent tokens disable observation.
+    pub fn with_observation(self, token: Option<String>, origins: Vec<String>) -> ApiResult<Self> {
+        observation::Access::new(token, origins).map(|observation| Self { observation, ..self })
     }
     /// Return a copy of the configuration with a webhook operation handler
     pub fn with_operation_handler(self, operation_handler: WebhookOperationHandler) -> Self {
@@ -609,6 +618,7 @@ impl fmt::Display for Config {
 impl From<DeploymentConfig> for Config {
     fn from(deployment: DeploymentConfig) -> Self {
         Self {
+            observation: observation::Access::default(),
             address: SocketAddr::from(([127, 0, 0, 1], 3000)),
             after: String::new(),
             options: Options::default(),
@@ -626,6 +636,46 @@ impl From<DeploymentConfig> for Config {
             #[cfg(feature = "analysis")]
             analysis_options: AnalysisContext::default(),
         }
+    }
+}
+impl GitLabEventCursor {
+    fn initial(after: &str) -> ApiResult<Option<Self>> {
+        let after = after.trim();
+        match after.is_empty() {
+            | true => Ok(None),
+            | false => {
+                let timestamp = match after.len() == 10 {
+                    | true => format!("{after}T00:00:00Z"),
+                    | false => after.to_string(),
+                };
+                timestamp
+                    .parse::<Timestamp>()
+                    .map(|timestamp| {
+                        Some(Self {
+                            created_at: timestamp.to_string(),
+                            event_id: 0,
+                        })
+                    })
+                    .map_err(|why| eyre!("Invalid initial GitLab event cursor — {why}"))
+            }
+        }
+    }
+    fn query_date(&self) -> ApiResult<String> {
+        self.created_at
+            .parse::<Timestamp>()
+            .map_err(|why| eyre!("Invalid GitLab event cursor timestamp — {why}"))
+            .and_then(|timestamp| {
+                timestamp
+                    .checked_sub(SignedDuration::from_hours(24))
+                    .map_err(|why| eyre!("Failed to overlap GitLab event query date — {why}"))
+            })
+            .and_then(|overlap| {
+                let value = overlap.to_string();
+                value
+                    .get(..10)
+                    .map(str::to_string)
+                    .ok_or_else(|| eyre!("Failed to format GitLab event query date"))
+            })
     }
 }
 impl<'a> TryFrom<&'a EventDetails> for MergeRequestNoteEvent {
@@ -694,6 +744,49 @@ impl Server {
     /// Stop accepting webhook work and wait for active claims up to the configured grace period.
     pub async fn drain(&self) -> ApiResult<WebhookRuntimeState> {
         self.runtime.drain(self.config.shutdown_grace).await
+    }
+    fn enqueue_events(&self, response: EventsResponse) -> ApiResult<PollSummary> {
+        let Server { config, .. } = self;
+        let latest_after = response.iter().map(|event| event.created_at.as_str()).max().map(str::to_string);
+        let events: Vec<_> = response.iter().filter_map(|e| MergeRequestNoteEvent::try_from(e).ok()).collect();
+        let summary = PollSummary {
+            event_count: response.len(),
+            processed_count: events.len(),
+            latest_after,
+        };
+        let enqueue_result = response.iter().try_for_each(|source| match MergeRequestNoteEvent::try_from(source) {
+            | Ok(event) => (config.handler)(event).and_then(|()| match source.note.as_ref() {
+                | Some(note) => {
+                    let delivery = WebhookDelivery {
+                        delivery_id: format!("gitlab-event:{}", source.identifier),
+                        event: HookPayload::Note {
+                            actor: HookActor::new(
+                                source.project_id,
+                                source.author_id,
+                                &source.author_username,
+                                source.author.is_bot || note.author.is_bot,
+                            ),
+                            note_id: note.identifier,
+                            body: note.body.clone(),
+                            noteable_type: note.noteable_type.clone(),
+                            noteable_id: note.noteable_id,
+                            noteable_iid: note.noteable_iid,
+                            system: note.system,
+                            confidential: note.confidential,
+                            internal: note.internal,
+                        },
+                    };
+                    match delivery.operation() {
+                        | Ok(Some(operation)) => config.operation_queue.enqueue_spec(&delivery.delivery_id, &operation).map(|_| ()),
+                        | Ok(None) => Ok(()),
+                        | Err(why) => Err(why),
+                    }
+                }
+                | None => Ok(()),
+            }),
+            | Err(_) => Ok(()),
+        });
+        enqueue_result.map(|()| summary)
     }
     /// Health check handler.
     async fn health() -> &'static str {
@@ -937,49 +1030,6 @@ impl Server {
         self.enqueue_events(response)
             .and_then(|summary| self.record_success(&summary).map(|()| summary))
     }
-    fn enqueue_events(&self, response: EventsResponse) -> ApiResult<PollSummary> {
-        let Server { config, .. } = self;
-        let latest_after = response.iter().map(|event| event.created_at.as_str()).max().map(str::to_string);
-        let events: Vec<_> = response.iter().filter_map(|e| MergeRequestNoteEvent::try_from(e).ok()).collect();
-        let summary = PollSummary {
-            event_count: response.len(),
-            processed_count: events.len(),
-            latest_after,
-        };
-        let enqueue_result = response.iter().try_for_each(|source| match MergeRequestNoteEvent::try_from(source) {
-            | Ok(event) => (config.handler)(event).and_then(|()| match source.note.as_ref() {
-                | Some(note) => {
-                    let delivery = WebhookDelivery {
-                        delivery_id: format!("gitlab-event:{}", source.identifier),
-                        event: HookPayload::Note {
-                            actor: HookActor::new(
-                                source.project_id,
-                                source.author_id,
-                                &source.author_username,
-                                source.author.is_bot || note.author.is_bot,
-                            ),
-                            note_id: note.identifier,
-                            body: note.body.clone(),
-                            noteable_type: note.noteable_type.clone(),
-                            noteable_id: note.noteable_id,
-                            noteable_iid: note.noteable_iid,
-                            system: note.system,
-                            confidential: note.confidential,
-                            internal: note.internal,
-                        },
-                    };
-                    match delivery.operation() {
-                        | Ok(Some(operation)) => config.operation_queue.enqueue_spec(&delivery.delivery_id, &operation).map(|_| ()),
-                        | Ok(None) => Ok(()),
-                        | Err(why) => Err(why),
-                    }
-                }
-                | None => Ok(()),
-            }),
-            | Err(_) => Ok(()),
-        });
-        enqueue_result.map(|()| summary)
-    }
     /// Claim and process one durable webhook operation
     pub async fn process_next(&self) -> ApiResult<bool> {
         let Server { config, .. } = self;
@@ -1069,9 +1119,11 @@ impl Server {
         let router = Router::new()
             .route("/health", get(Self::health))
             .route("/ready", get(Self::ready))
-            .route("/state", get(Self::state_handler))
+            .route("/state", get(observation::state).options(observation::preflight))
+            .route("/events", get(observation::events).options(observation::preflight))
             .route("/webhooks/gitlab", post(webhook::receive))
             .with_state(RouterState {
+                observation: config.observation.clone(),
                 bot: Arc::clone(state),
                 webhook: runtime.clone(),
             })
@@ -1164,20 +1216,6 @@ impl Server {
             .map_err(|why| eyre!("GitLab bot state lock is poisoned: {why}"))
             .and_then(|state| runtime.state().map(|webhook| state.snapshot(webhook)))
     }
-    /// State endpoint handler.
-    async fn state_handler(ServerState(state): ServerState<RouterState>) -> Result<Json<StateSnapshot>, (StatusCode, String)> {
-        state
-            .bot
-            .lock()
-            .map_err(|why| (StatusCode::INTERNAL_SERVER_ERROR, format!("GitLab bot state lock is poisoned — {why}")))
-            .and_then(|bot| {
-                state
-                    .webhook
-                    .state()
-                    .map(|webhook| Json(bot.snapshot(webhook)))
-                    .map_err(|why| (StatusCode::INTERNAL_SERVER_ERROR, why.to_string()))
-            })
-    }
     async fn work_forever(&self) {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
         while self.runtime.is_accepting() {
@@ -1197,46 +1235,6 @@ impl Server {
         }
     }
 }
-impl GitLabEventCursor {
-    fn initial(after: &str) -> ApiResult<Option<Self>> {
-        let after = after.trim();
-        match after.is_empty() {
-            | true => Ok(None),
-            | false => {
-                let timestamp = match after.len() == 10 {
-                    | true => format!("{after}T00:00:00Z"),
-                    | false => after.to_string(),
-                };
-                timestamp
-                    .parse::<Timestamp>()
-                    .map(|timestamp| {
-                        Some(Self {
-                            created_at: timestamp.to_string(),
-                            event_id: 0,
-                        })
-                    })
-                    .map_err(|why| eyre!("Invalid initial GitLab event cursor — {why}"))
-            }
-        }
-    }
-    fn query_date(&self) -> ApiResult<String> {
-        self.created_at
-            .parse::<Timestamp>()
-            .map_err(|why| eyre!("Invalid GitLab event cursor timestamp — {why}"))
-            .and_then(|timestamp| {
-                timestamp
-                    .checked_sub(SignedDuration::from_hours(24))
-                    .map_err(|why| eyre!("Failed to overlap GitLab event query date — {why}"))
-            })
-            .and_then(|overlap| {
-                let value = overlap.to_string();
-                value
-                    .get(..10)
-                    .map(str::to_string)
-                    .ok_or_else(|| eyre!("Failed to format GitLab event query date"))
-            })
-    }
-}
 impl State {
     /// Convert internal bot state into a serializable public snapshot
     fn snapshot(&self, webhook: WebhookRuntimeState) -> StateSnapshot {
@@ -1254,6 +1252,18 @@ impl State {
             webhook,
         }
     }
+}
+/// Default merge request note handler used when no custom handler is provided.
+fn default_merge_request_note_handler(event: MergeRequestNoteEvent) -> ApiResult<()> {
+    info!(
+        "Processing GitLab merge request note event {} for MR !{}",
+        event.event_id, event.merge_request_iid
+    );
+    Ok(())
+}
+#[cfg(not(test))]
+fn default_operation_queue() -> OperationQueue {
+    OperationQueue::configured()
 }
 fn select_new_events(response: EventsResponse, cursor: Option<&GitLabEventCursor>) -> ApiResult<(EventsResponse, Option<GitLabEventCursor>)> {
     let threshold = cursor
@@ -1298,18 +1308,7 @@ fn select_new_events(response: EventsResponse, cursor: Option<&GitLabEventCursor
             .map(|(selected, newest, _)| (selected, newest))
     })
 }
-/// Default merge request note handler used when no custom handler is provided.
-fn default_merge_request_note_handler(event: MergeRequestNoteEvent) -> ApiResult<()> {
-    info!(
-        "Processing GitLab merge request note event {} for MR !{}",
-        event.event_id, event.merge_request_iid
-    );
-    Ok(())
-}
-#[cfg(not(test))]
-fn default_operation_queue() -> OperationQueue {
-    OperationQueue::configured()
-}
+
 #[cfg(test)]
 fn default_operation_queue() -> OperationQueue {
     OperationQueue::from(temp_dir().join(format!("acorn-gitlab-bot-{}.db", nanoid::nanoid!())))

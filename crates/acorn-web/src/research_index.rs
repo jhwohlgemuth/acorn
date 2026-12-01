@@ -104,7 +104,14 @@ impl Activity {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let project_id = string(&meta["identifier"]).map(str::to_lowercase).unwrap_or_else(|| path.to_lowercase());
+        let source = workspace.source_for(path).map_or(String::new(), |(source, _)| {
+            format!("{}:{}:{}:{}:", source.kind, source.host, source.project, source.path)
+        });
+        let relative_path = workspace.source_for(path).map_or(path, |(_, relative)| relative);
+        let project_key = string(&meta["identifier"])
+            .map(str::to_lowercase)
+            .unwrap_or_else(|| relative_path.to_lowercase());
+        let project_id = format!("{source}{project_key}");
         let related = ["related", "relatedResources"]
             .into_iter()
             .flat_map(|field| many(&meta[field]))
@@ -119,11 +126,11 @@ impl Activity {
                     .or_else(|| string(&resource["identifier"]))
                     .or_else(|| resource.get("identifier").and_then(|identifier| identifier.get("value")).and_then(string))
             })
-            .map(relation_key)
+            .map(|value| format!("{source}{}", relation_key(value)))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let relation_keys = [path, project_id.as_str()]
+        let relation_keys = [relative_path, project_key.as_str()]
             .into_iter()
             .chain(
                 ["doi", "handle", "raid"]
@@ -131,14 +138,11 @@ impl Activity {
                     .flat_map(|field| many(&meta[field]))
                     .filter_map(string),
             )
-            .map(relation_key)
+            .map(|value| format!("{source}{}", relation_key(value)))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let source = workspace
-            .source
-            .as_ref()
-            .map_or(String::new(), |source| format!("{}:{}:{}:", source.host, source.project, source.revision));
+
         let kind = string(&value["@type"]).unwrap_or("Research activity").to_string();
         let status = string(&meta["status"]).unwrap_or("Not provided").to_string();
         let search_text = format!(
@@ -151,7 +155,7 @@ impl Activity {
         );
         let text = format!("{search_text} {} {}", value["meta"], value["sections"]);
         Self {
-            id: format!("{source}{path}"),
+            id: format!("{source}{relative_path}"),
             path: path.to_string(),
             search_text: text,
             project_id,

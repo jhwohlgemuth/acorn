@@ -5,7 +5,7 @@ use crate::search_ui::SearchField;
 use crate::syntax::{Code, CodeBlock, CopyButton};
 use crate::ui::{Icon, ResultTree, Route};
 use acorn_analysis::{CheckCategory, CheckSeverity};
-use acorn_core::big_o::{Exponent, Expression, Term};
+use acorn_core::big_o::{Exponent, Expression, LatexExpression, Term};
 use acorn_diff::unified_diff;
 use acorn_web::{
     operations::Tool,
@@ -61,9 +61,9 @@ fn Complexity(value: Value) -> Element {
             p { class: "small muted", "A symbolic comparison under the applied assumptions." }
         }
         div { class: "complexity-expressions",
-            article { class: "complexity-expression", "data-side": "left", span { class: "complexity-expression-label", "Left" } CopyButton { text: left.clone(), label: "Copy left expression", icon_only: true } Code { text: left.clone(), language: "expression" } }
+            article { class: "complexity-expression", "data-side": "left", span { class: "complexity-expression-label", "Left" } CopyButton { text: left.clone(), label: "Copy left expression", icon_only: true } MathExpression { notation: left.clone() } }
             span { class: "complexity-versus", "aria-hidden": "true", "vs" }
-            article { class: "complexity-expression", "data-side": "right", span { class: "complexity-expression-label", "Right" } CopyButton { text: right.clone(), label: "Copy right expression", icon_only: true } Code { text: right.clone(), language: "expression" } }
+            article { class: "complexity-expression", "data-side": "right", span { class: "complexity-expression-label", "Right" } CopyButton { text: right.clone(), label: "Copy right expression", icon_only: true } MathExpression { notation: right.clone() } }
         }
         if let Some(samples) = samples {
             {let maximum = samples.iter().flat_map(|sample| [sample.left, sample.right]).map(f64::ln_1p).fold(0.0_f64, f64::max);
@@ -125,7 +125,7 @@ fn ComplexityPair(index: usize, value: Value) -> Element {
     let right = text(&value, "right").to_owned();
     rsx! {
         details { class: "complexity-pair", open: index == 0,
-            summary { strong { "Pair {number}" } " · {left} vs {right}" }
+            summary { strong { "Pair {number}" } " · " MathExpression { notation: left } " vs " MathExpression { notation: right } }
             div { class: "complexity-pair-content", Complexity { value } }
         }
     }
@@ -518,6 +518,20 @@ fn Inspection(value: Value) -> Element {
 }
 fn matches_query(value: &Value, pattern: &SearchPattern) -> bool {
     pattern.matches(&value.to_string())
+}
+#[component]
+fn MathExpression(notation: String) -> Element {
+    let latex = Expression::parse(&notation)
+        .ok()
+        .map(LatexExpression::from)
+        .map(|value| value.to_string());
+    rsx! {
+        if let Some(latex) = latex {
+            span { class: "complexity-math", "data-latex": latex, "data-notation": notation.clone(), "{notation}" }
+        } else {
+            code { "{notation}" }
+        }
+    }
 }
 #[component]
 fn PatchOperation(index: usize, operation: Value) -> Element {

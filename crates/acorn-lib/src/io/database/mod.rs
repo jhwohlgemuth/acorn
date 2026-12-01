@@ -36,25 +36,15 @@ pub mod schema;
 
 pub use artifact::ArtifactSource;
 pub(crate) use candidate::Provenance;
-pub use candidate::{CandidateAction, CandidatePersistence, ResearchActivityCandidate};
+pub use candidate::{reviewed, CandidateAction, CandidatePersistence, ResearchActivityCandidate};
 pub use logbook::LogbookGraduationPersistence;
-
 use schema::Table;
 
 static CONNECTION_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
 /// SQL parameters produced for dynamic queries.
 pub type QueryParams = backend::ParamsFromIter<Vec<Box<dyn backend::ToSql>>>;
 /// SQL query string paired with its bound parameters.
 pub type SelectQuery = (String, QueryParams);
-/// Result of a persist operation indicating whether data was downloaded or already existed.
-#[derive(Clone, Debug)]
-pub enum PersistStatus {
-    /// Data was downloaded and persisted (contains row count).
-    Downloaded(usize),
-    /// Table already contained data, no action taken.
-    AlreadyExists,
-}
 /// Write and access data in a database
 #[async_trait]
 pub trait Operations {
@@ -151,6 +141,14 @@ pub trait TableSchemaProvider: Copy + Into<Table> + 'static {
         P: Params,
         for<'row> R: Row + From<&'row BackendRow<'row>>;
 }
+/// Result of a persist operation indicating whether data was downloaded or already existed.
+#[derive(Clone, Debug)]
+pub enum PersistStatus {
+    /// Data was downloaded and persisted (contains row count).
+    Downloaded(usize),
+    /// Table already contained data, no action taken.
+    AlreadyExists,
+}
 /// Database handle for a given table schema provider type
 #[derive(Clone, Debug)]
 pub struct Database<T>
@@ -159,6 +157,43 @@ where
 {
     path: Option<PathBuf>,
     marker: PhantomData<T>,
+}
+#[async_trait]
+impl<S> Operations for Database<S>
+where
+    S: TableSchemaProvider + Sync,
+{
+    fn insert<R>(&self, value: R) -> ApiResult<usize>
+    where
+        R: Row,
+    {
+        let row: R = value;
+        self.with_connection(|conn| row.insert(conn))
+    }
+    async fn persist<P>(&self, data: Option<P>) -> ApiResult<usize>
+    where
+        P: DatabasePersistence + Send,
+    {
+        let database = Database::<Table>::from_path(self.path.as_ref());
+        match data {
+            | Some(rows) => rows.persist(database).await,
+            | None => Err(eyre!("Failed to persist data")),
+        }
+    }
+    async fn populate(&self, table: impl TableSchemaProvider + Send) -> ApiResult<PersistStatus> {
+        match self.row_count(table) {
+            | Ok(count) if count > 0 => Ok(PersistStatus::AlreadyExists),
+            | Ok(_) => table.into().populate(self.path.clone()).await.map(PersistStatus::Downloaded),
+            | Err(why) => Err(why),
+        }
+    }
+    fn select<T, P>(&self, _value: P) -> ApiResult<Option<T>>
+    where
+        T: Into<Table>,
+        P: Params,
+    {
+        Err(eyre!("Database query is not implemented"))
+    }
 }
 impl<T> Database<T>
 where
@@ -318,43 +353,6 @@ where
             path: None,
             marker: PhantomData,
         }
-    }
-}
-#[async_trait]
-impl<S> Operations for Database<S>
-where
-    S: TableSchemaProvider + Sync,
-{
-    fn insert<R>(&self, value: R) -> ApiResult<usize>
-    where
-        R: Row,
-    {
-        let row: R = value;
-        self.with_connection(|conn| row.insert(conn))
-    }
-    async fn persist<P>(&self, data: Option<P>) -> ApiResult<usize>
-    where
-        P: DatabasePersistence + Send,
-    {
-        let database = Database::<Table>::from_path(self.path.as_ref());
-        match data {
-            | Some(rows) => rows.persist(database).await,
-            | None => Err(eyre!("Failed to persist data")),
-        }
-    }
-    async fn populate(&self, table: impl TableSchemaProvider + Send) -> ApiResult<PersistStatus> {
-        match self.row_count(table) {
-            | Ok(count) if count > 0 => Ok(PersistStatus::AlreadyExists),
-            | Ok(_) => table.into().populate(self.path.clone()).await.map(PersistStatus::Downloaded),
-            | Err(why) => Err(why),
-        }
-    }
-    fn select<T, P>(&self, _value: P) -> ApiResult<Option<T>>
-    where
-        T: Into<Table>,
-        P: Params,
-    {
-        Err(eyre!("Database query is not implemented"))
     }
 }
 fn database_name() -> &'static str {

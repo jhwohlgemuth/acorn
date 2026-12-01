@@ -3,7 +3,7 @@ type: Plan
 title: "Shared Power Platform intake deployment"
 description: "Move the accepted approval-gated Sponsor Highlights solution from the owner pilot to a named shared environment, groups, connections, and notification destination."
 created: "2026-11-07"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: critical
 package: [power-platform, sharepoint]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Shared-deployment target/readiness contract`, `retained solution export/restore evidence`, `approval-release PA-41A`; overlapping history through `b8579271` and the existing uncommitted tree. No accepted named shared environment, role/owner/licensing/DLP and notification policy replaces the recorded prerequisites. Preserve isolated import acceptance and explicit future-link cutover; no external deployment performed in this review. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

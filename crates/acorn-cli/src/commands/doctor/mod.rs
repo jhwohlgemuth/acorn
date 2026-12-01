@@ -1,5 +1,7 @@
 //! Host diagnostic reporting and trusted remediation entry point.
 
+pub(crate) mod review;
+
 use crate::cli::arguments::Diagnostic;
 use crate::cli::CommandOptions;
 use crate::commands::preflight;

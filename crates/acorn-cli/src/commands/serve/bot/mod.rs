@@ -90,6 +90,7 @@ async fn run_detached(
         &None,
         target,
         detach,
+        &None,
     )
     .await
 }
@@ -191,6 +192,23 @@ async fn start(
         | Some(power_automate) => config.with_powerautomate(power_automate, routing),
         | None => Ok(config),
     };
+    let config = config.and_then(|config| {
+        config.with_observation(
+            std::env::var("ACORN_BOT_OBSERVATION_TOKEN").ok(),
+            std::env::var("ACORN_BOT_OBSERVATION_ORIGINS")
+                .ok()
+                .into_iter()
+                .flat_map(|origins| {
+                    origins
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|origin| !origin.is_empty())
+                        .map(str::to_string)
+                        .collect::<Vec<_>>()
+                })
+                .collect(),
+        )
+    });
     match config {
         | Ok(config) => {
             let config = match after {

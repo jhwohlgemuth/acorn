@@ -1,5 +1,18 @@
 use super::*;
 
+#[test]
+fn test_configuration_volume_replaces_only_the_local_configuration_mount() {
+    let original = vec![
+        OsString::from("--mount"),
+        OsString::from("type=bind,source=/local/config,target=/etc/acorn/.acorn,readonly"),
+        OsString::from("--mount"),
+        OsString::from("type=volume,source=state,target=/var/lib/acorn"),
+    ];
+    let replaced = configuration_volume(original, Some("reviewed-config"));
+    assert!(replaced.contains(&OsString::from("type=volume,source=reviewed-config,target=/etc/acorn,readonly")));
+    assert!(replaced.contains(&OsString::from("type=volume,source=state,target=/var/lib/acorn")));
+    assert!(!replaced.iter().any(|value| value.to_string_lossy().contains("/local/config")));
+}
 #[tokio::test]
 async fn test_remote_container_rejects_non_docker_runtime_before_execution() {
     // Runner path still valid, but bot container now allows podman via docker alias;
@@ -21,6 +34,7 @@ async fn test_remote_container_rejects_non_docker_runtime_before_execution() {
         &None,
         Some(&remote),
         true,
+        &None,
     )
     .await;
     assert!(result.is_err());
@@ -61,6 +75,7 @@ fn test_remote_container_targets_the_requested_docker_host() {
 fn test_webhook_container_is_reachable_durable_and_redacts_credentials() {
     temp_env::with_vars(
         [
+            ("ACORN_BOT_OBSERVATION_TOKEN", Some("observation-secret")),
             ("GITLAB_TOKEN", Some("outbound-secret")),
             ("GITLAB_WEBHOOK_TOKEN", Some("inbound-secret")),
             ("GITLAB_WEBHOOK_SIGNING_TOKEN", None),
@@ -84,12 +99,13 @@ fn test_webhook_container_is_reachable_durable_and_redacts_credentials() {
             .into_iter()
             .map(|value| value.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
-            assert!(args.windows(2).any(|values| values == ["--publish", "8080:8080"]));
+            assert!(args.windows(2).any(|values| values == ["--publish", "127.0.0.1:8080:8080"]));
             assert!(args
                 .windows(2)
                 .any(|values| { values == ["--mount", "type=volume,source=acorn-bot-42-state,target=/var/lib/acorn",] }));
             assert!(args.windows(2).any(|values| values == ["--bind", "0.0.0.0:8080"]));
             assert!(args.windows(2).any(|values| values == ["--env", "GITLAB_TOKEN"]));
+            assert!(args.windows(2).any(|values| values == ["--env", "ACORN_BOT_OBSERVATION_TOKEN"]));
             assert!(args.windows(2).any(|values| values == ["--env", "GITLAB_WEBHOOK_TOKEN"]));
             assert!(args
                 .windows(2)

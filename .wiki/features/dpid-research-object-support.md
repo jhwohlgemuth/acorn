@@ -3,7 +3,7 @@ type: Plan
 title: "Add read-only dPID research-object support"
 description: "Recognize dPIDs, resolve immutable versions and manifests, import resolver RO-Crate metadata into RAD, and preserve identity and provenance boundaries without adding minting or key custody."
 created: "2026-09-09"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-schema/src/pid/mod.rs`, `crates/acorn-schema/src/standard/mod.rs`, `PID tests`, `docs/src/concepts/persistent-identifiers.md`; overlapping history through `b8579271` and the existing uncommitted tree. No dPID variant, resolver adapter or RO-Crate import contract is registered. Existing DOI/Handle/RAD support does not satisfy versioned dPID provenance. Retain resolver fixtures and trust-policy work before any provider integration. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Project code boundaries
 

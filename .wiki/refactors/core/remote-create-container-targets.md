@@ -3,7 +3,7 @@ type: Plan
 title: "Harden container creation on remote Docker hosts"
 description: "Add preflight, rollback, cleanup, and live validation to SSH-backed remote container creation."
 created: "2026-07-26"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-lib]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-cli/src/commands/create/runner/`, `create/bot and host provisioning`, `container tests`, `create documentation`; overlapping history through `b8579271` and the existing uncommitted tree. Remote target support and desktop bot context-owned volume staging exist. Runner registration/GPU flows still require the plan-wide preflight/ownership/compensating rollback contract. Do not mark RCC complete from the separately scoped ABW bot repair. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Project code boundaries
 

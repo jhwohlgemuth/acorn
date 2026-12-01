@@ -1,6 +1,8 @@
 """Regression checks for browser toolchain selection and terminal cleanup."""
 from contextlib import nullcontext
 import importlib.util
+import io
+import json
 import os
 from pathlib import Path
 import runpy
@@ -16,6 +18,9 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "crates/acorn-web/scripts"
 SPEC = importlib.util.spec_from_file_location("rust", SCRIPTS / "rust.py")
 RUST = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUST)
+FRONTEND_SPEC = importlib.util.spec_from_file_location("frontend", SCRIPTS / "frontend.py")
+FRONTEND = importlib.util.module_from_spec(FRONTEND_SPEC)
+FRONTEND_SPEC.loader.exec_module(FRONTEND)
 CONTROL = MagicMock()
 CONTROL.registration.side_effect = lambda _: nullcontext(CONTROL.request)
 CONTROL.request.exists.return_value = False
@@ -30,7 +35,7 @@ class WebDevTests(unittest.TestCase):
         vite.wait.side_effect = RuntimeError("cleanup failed")
         dioxus = MagicMock(returncode=7)
         dioxus.poll.return_value = 7
-        with patch.dict(sys.modules, {"rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
+        with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=True), patch("termios.tcgetattr", return_value=terminal), \
                 patch("termios.tcsetattr") as restore, patch("signal.signal"), patch("os.killpg", create=True), \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), \
@@ -84,11 +89,73 @@ class WebDevTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertTrue(marker.exists(), f"{target} must prepare the missing CLI")
 
+    def test_desktop_waits_for_payload_and_shares_frontend_lifecycle(self):
+        vite = MagicMock(returncode=None, pid=12345)
+        vite.poll.return_value = None
+        dioxus = MagicMock(returncode=None, pid=23456)
+        dioxus.poll.return_value = None
+        desktop = MagicMock(returncode=0)
+        desktop.poll.return_value = 0
+        readiness = iter([False, True])
+        def ready(origin):
+            self.assertEqual(origin, "http://127.0.0.1:8084")
+            self.assertEqual(launch.call_count, 2, "Native app must not start before the payload is ready")
+            return next(readiness)
+        with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "process_control": CONTROL}), \
+                patch.object(sys, "argv", ["dev.py", "--native-shell", "dx", "serve", "--port", "8084"]), \
+                patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
+                patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), patch("time.sleep"), \
+                patch("urllib.request.urlopen"), patch.object(FRONTEND, "ready", side_effect=ready), \
+                patch("subprocess.Popen", side_effect=[vite, dioxus, desktop]) as launch:
+            with self.assertRaises(SystemExit) as exited:
+                runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
+        self.assertEqual(exited.exception.code, 0)
+        native_command = launch.call_args_list[2].args[0]
+        self.assertEqual(native_command[:3], ["cargo", "tauri", "dev"])
+        self.assertEqual(json.loads(native_command[-1])["build"], {"beforeDevCommand": None, "devUrl": "http://127.0.0.1:8084"})
+        self.assertEqual(launch.call_args_list[1].args[0], ["dx", "serve", "--port", "8084"])
+        vite.wait.assert_called_once_with(timeout=10)
+        dioxus.wait.assert_called_once_with(timeout=10)
+
+    def test_desktop_never_opens_when_frontend_exits_before_readiness(self):
+        vite = MagicMock(returncode=None, pid=12345)
+        vite.poll.return_value = None
+        dioxus = MagicMock(returncode=7)
+        dioxus.poll.return_value = 7
+        with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "process_control": CONTROL}), \
+                patch.object(sys, "argv", ["dev.py", "--native-shell", "dx", "serve", "--port", "8084"]), \
+                patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
+                patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), patch("urllib.request.urlopen"), \
+                patch("subprocess.Popen", side_effect=[vite, dioxus]) as launch:
+            with self.assertRaises(SystemExit) as exited:
+                runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
+        self.assertEqual(exited.exception.code, 7)
+        self.assertEqual(launch.call_count, 2)
+        vite.wait.assert_called_once_with(timeout=10)
+
+    def test_frontend_readiness_rejects_missing_payload_and_html_fallbacks(self):
+        cases = [
+            (b"<script src='/wasm/acorn-web.js'></script>", b"export default init;", "text/javascript", b"\x00asm\x01\x00\x00\x00", True),
+            (b"<h1>Another server</h1>", b"export default init;", "text/javascript", b"\x00asm\x01\x00\x00\x00", False),
+            (b"<script src='/wasm/acorn-web.js'></script>", b"<!doctype html>", "text/html", b"<!doctyp", False),
+            (b"<script src='/wasm/acorn-web.js'></script>", b"<!doctype html>", "text/javascript", b"\x00asm\x01\x00\x00\x00", False),
+            (b"<script src='/wasm/acorn-web.js'></script>", b"export default init;", "text/javascript", b"<!doctyp", False),
+            (b"<script src='/wasm/acorn-web.js'></script>", b"", "text/javascript", b"\x00asm\x01\x00\x00\x00", False),
+        ]
+        for html, source, content_type, wasm, expected in cases:
+            with self.subTest(content_type=content_type, source=source, wasm=wasm):
+                responses = [io.BytesIO(data) for data in [html, source, wasm]]
+                responses[1].headers = {"Content-Type": content_type}
+                with patch("urllib.request.urlopen", side_effect=responses):
+                    self.assertEqual(FRONTEND.ready("http://127.0.0.1:8084"), expected)
+        with patch("urllib.request.urlopen", side_effect=OSError("still starting")):
+            self.assertFalse(FRONTEND.ready("http://127.0.0.1:8084"))
+
     def test_dioxus_launch_failure_stops_vite_and_restores_terminal(self):
         termios = MagicMock(TCSADRAIN=1)
         vite = MagicMock(returncode=None, pid=12345)
         vite.poll.return_value = None
-        with patch.dict(sys.modules, {"rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "missing-dx", "serve", "--port", "8084"]), \
+        with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "missing-dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=True), patch("termios.tcgetattr", return_value=[]), \
                 patch("termios.tcsetattr") as restore, patch("signal.signal"), patch("os.killpg", create=True) as terminate, \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), \
@@ -126,7 +193,7 @@ class WebDevTests(unittest.TestCase):
         vite.poll.return_value = None
         dioxus = MagicMock(returncode=None, pid=23456)
         dioxus.poll.return_value = None
-        with patch.dict(sys.modules, {"rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
+        with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), \
                 patch("os.killpg", create=True) as terminate, patch.object(CONTROL.request, "exists", side_effect=[False, False, True, True]), \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), \
@@ -142,7 +209,7 @@ class WebDevTests(unittest.TestCase):
 
     def test_toolchain_failure_starts_no_servers_and_restores_terminal(self):
         termios = MagicMock(TCSADRAIN=1)
-        with patch.dict(sys.modules, {"rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
+        with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=True), patch("termios.tcgetattr", return_value=[]), \
                 patch("termios.tcsetattr") as restore, patch("signal.signal"), patch("subprocess.Popen") as launch, \
                 patch.object(RUST, "environment", side_effect=subprocess.CalledProcessError(1, "rustup")):

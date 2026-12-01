@@ -1,23 +1,27 @@
 ---
 type: Plan
-title: "Evaluate GridCN and add a dark Grid theme to acorn-web"
-description: "Use GridCN registry controls in the React map, preserve existing appearances, and prepare separate design previews."
+title: "Grid component catalog and Oakley design previews"
+description: "Prepare independent Grid design previews while preserving the existing Dioxus UI and map integration."
 created: "2026-11-17"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [acorn-web]
-tags: [migration, shadcn, gridcn, dioxus, react, visual-parity, accessibility]
+tags: [design-system, gridcn, dioxus, visual-parity, accessibility]
 status: planned
 execution: phased
 phase_budget_hours: 5
 ---
 
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-web/design-system/index.html`, `design-system/oakley/`, `geospatial Grid theme`, `design-system test scripts and README files`; overlapping history through `b8579271` and the existing uncommitted tree. Production Grid and its map-control island exist. Separate Grid catalog and Oakley preview sites are absent; SCU-02A/02B remain implementation work. The cancelled full React/shadcn migration is not a prerequisite or future handoff. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
 # Goal
 
-Keep the ACORN Dark, Light, and USWDS appearances visually stable. Add **Grid** as a fourth, dark-only appearance, informed by [GridCN](https://thegridcn.com). Use local GridCN registry components where the existing React geospatial island can use them without changing its bridge to Dioxus or Cesium. Maintain the release's single Rust WASM payload. The Rust Dioxus application remains the owner of routes and state.
+Prepare separate component-catalog and Oakley previews for the existing Grid theme. Preserve production Dark, Light, USWDS and Grid appearances, the current map bridge and the release's single Rust WASM payload. The Rust/Dioxus application remains the owner of routes and state. Grid and its local map controls are existing implementation evidence, not remaining migration work.
 
-The GridCN registry publishes React and Tailwind source, so it cannot be imported into Dioxus RSX as a Rust component. The prior UI SDK approach is superseded. A full React rewrite of the Dioxus shell is an architecture migration outside this plan. The component catalog and Oakley still need separate Grid-themed previews for side-by-side design review; those previews must not replace the current specimens or alter production behavior.
+The GridCN registry publishes React and Tailwind source, so it cannot be imported into Dioxus RSX as a Rust component. The prior UI SDK approach is superseded. The owner cancelled the full React/shadcn conversion on November 30. This plan retains only independent design previews; it authorizes no UI framework migration. The component catalog and Oakley still need separate Grid-themed previews for side-by-side design review; those previews must not replace the current specimens or alter production behavior.
 
 # Evidence and decision — November 28, 2026
 
@@ -36,7 +40,7 @@ Raw screenshot PNGs and disposable build outputs stay under ignored `target/`. T
 | Surface | Decision |
 | --- | --- |
 | React geospatial layer radio and checkboxes | Use pinned GridCN registry components with scoped CSS and retain native disclosure, password field, Cesium, and bridge. |
-| Dioxus shell, forms, Portfolio, details, and results | Keep their Rust/native implementation. GridCN TSX is not a Dioxus component; a later migration needs a separately approved architecture and behavior plan. |
+| Dioxus shell, forms, Portfolio, details, and results | Keep their Rust/native implementation. GridCN TSX is not a Dioxus component; no replacement is planned. |
 | CodeMirror, Driver.js, Cesium controls | Keep specialized integrations. |
 | Component catalog and Oakley | Add review-only GridCN previews in the two remaining bounded phases. |
 
@@ -54,7 +58,7 @@ The two remaining preview phases must remain offline, use synthetic data, cover 
 
 ## SCU-02A — Build a Grid component catalog preview
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: accepted fourth theme and map controls; settled current catalog revision
 - Exact write set: `crates/acorn-web/design-system/shadcn/index.html`, `crates/acorn-web/design-system/shadcn/preview.css`, `crates/acorn-web/design-system/README.md`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/scripts/design-system-shadcn.test.mjs`, and this plan

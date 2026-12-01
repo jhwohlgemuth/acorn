@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-review-model-config"
+description = "Enables the review_model_config command without any pre-configured scope."
+commands.allow = ["review_model_config"]
+
+[[permission]]
+identifier = "deny-review-model-config"
+description = "Denies the review_model_config command without any pre-configured scope."
+commands.deny = ["review_model_config"]

@@ -14,7 +14,7 @@ globalThis.OakleyPixel = (() => {
   const eyes = (cls = '', clsRight = cls) => rect(6, 13, 2, 3, cls) + rect(12, 13, 2, 3, clsRight);
   const caret = (x, cls = '') => `<path class="${cls}" d="${path([[x, 14], [x + 1, 13], [x + 2, 13], [x + 3, 14]])}" fill="#000"/>`;
   const happy = (cls = '') => `<g class="${cls}">${caret(5)}${caret(11)}</g>`;
-  const bars = () => [[5, 1, 0], [7, 1, -0.3], [9, 2, -0.15], [12, 1, -0.45], [14, 1, -0.6]].map(([x, w, delay]) => `<rect class="okp-bar" style="animation-delay:${delay}s" x="${x}" y="12" width="${w}" height="5" fill="#000"/>`).join('');
+  const bars = () => [[5, 1, 0, .2], [7, 1, -0.3, .6], [9, 2, -0.15, 1], [12, 1, -0.45, .6], [14, 1, -0.6, .2]].map(([x, w, delay, scale]) => `<rect class="okp-bar" style="animation-delay:${delay}s;transform:scaleY(${scale})" x="${x}" y="12" width="${w}" height="5" fill="#000"/>`).join('');
   const ARCS = [[[4, 1], [4, 0], [5, -1], [6, -2], [7, -2]], [[2, 1], [2, 0], [2, -1], [3, -2], [4, -3], [5, -4], [6, -4], [7, -4]]];
   const arcs = (count) => ARCS.map((pixels, i) => `<path class="okp-arc okp-arc${i + 1}" style="--an:${count}" d="${path(pixels)}" fill="currentColor"/>`).join('');
   const POSES = {

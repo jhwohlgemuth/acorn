@@ -4,7 +4,7 @@ type: Plan
 title: Frontend static analysis and release minification
 description: Gate browser and shared desktop frontend builds on CSS, JavaScript and TypeScript analysis, then produce verified minified release assets.
 created: "2026-11-12"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [acorn-web, acorn-wasm]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Frontend npm/TypeScript configuration`, `crates/acorn-web/build.rs`, `geospatial Vite config`, `Makefile and CI build stages`; overlapping history through `b8579271` and the existing uncommitted tree. Lint tooling is present; checked compiler coverage and final release-asset minification/ownership still need the retained phases. Desktop dev-launch fixes and a successful browser build do not establish whole-source checkJs or consistent release minification. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome
 
@@ -24,7 +28,6 @@ This plan's remaining type-checking and minification work covers `acorn-web` and
 
 On November 24, 2026, FBQ-OX1 and FBQ-CSS1 landed and were pruned. `make web-lint` runs pinned Oxlint 1.95.0 over 72 authored JS/TS files and Stylelint 18.1.0 with its recommended error preset over all six authored CSS files. File selection matched the repository inventory after generated/vendor exclusions. `make web-fix` exposes Oxlint's safe fixes and `make web-format` exposes pinned Oxfmt 0.80.0 as explicit source-writing actions; the existing formatting baseline is not yet Oxfmt-clean. A deliberate invalid CSS value stopped parallel `web-map`/`web-editor-bundle` before either bundle command; the restored parallel build, `make web-check`, and `make web-build` passed. Four browser acceptance tests, eight map tests, and 49 release browser parity checks passed. The release retained one WASM payload and nine operation exports. Separate TypeScript compiler coverage, minification, and final release acceptance remain open below.
 
-Targeted inspection on November 12, 2026 used HEAD `0d0cc366` plus the existing uncommitted browser implementation. These are source observations, not a new passing build or browser acceptance run. The November 7 portfolio-wide currency review remains current.
 
 - [Makefile](../../Makefile): `web-lint` is an ordered predecessor of `web-map` and `web-editor-bundle`; `web-build`, Pages, package, dev, check and test inherit the gate. The map build still installs its own npm lockfile and runs TypeScript/Vite.
 - [Browser npm manifest](../../crates/acorn-web/package.json) pins the accepted lint tools. The [map manifest](../../crates/acorn-web/geospatial/package.json) pins TypeScript 7.0.2 and Vite 8.3.8; its build runs `tsc --noEmit`. The [TS project](../../crates/acorn-web/geospatial/tsconfig.json) includes `src`, leaving `vite.config.ts` outside compiler checking.

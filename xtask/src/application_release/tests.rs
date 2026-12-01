@@ -220,7 +220,7 @@ fn test_upload_rejects_failed_put_and_transport_errors() {
     }
     assert!(upload_with(b"release", |_, _| Err("HTTP request failed".into())).is_err());
     for destination in ["http://example.test/package", "https://user:secret@example.test/package", "invalid"] {
-        assert!(upload_artifact(Path::new("missing"), destination).is_err());
+        assert!(upload_artifact_with_digest(Path::new("missing"), destination, None).is_err());
     }
 }
 #[test]

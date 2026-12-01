@@ -80,6 +80,63 @@ test("bucket progress reports listing stages and completed files including skipp
     assert.ok(updates.some(update => update.stage.includes("page 1")));
     assert.deepEqual(updates.filter(update => update.total !== undefined).map(update => [update.completed, update.total]), [[0,2],[1,2],[2,2]]);
 });
+test("bucket refresh retains effective references and file routes while downloads stay commit-pinned", async () => {
+    for (const provider of ["github", "gitlab"]) {
+        const root = provider === "github" ? "https://github.com/a/b" : "https://gitlab.com/a/b";
+        const route = provider === "github" ? "/" : "/-/";
+        for (const [suffix, override, reference, file, refreshed] of [
+            ["", "", "", false, ""],
+            [`${route}tree/main/data`, "", "main", false, `${route}tree/main/data`],
+            [`${route}blob/main/data/project.json`, "", "main", true, `${route}blob/main/data/project.json`],
+            [`${route}raw/main/data/project.json`, "", "main", true, `${route}blob/main/data/project.json`],
+            [`${route}tree/feature/research/data`, "feature/research", "feature/research", false, `${route}tree/feature%2Fresearch/data`],
+            [`${route}tree/main/data`, "release", "release", false, `${route}tree/release/data`],
+            [`${route}tree/${sha}/data`, "", sha, false, `${route}tree/${sha}/data`],
+        ]) {
+            const commitRequests = [];
+            const listingRequests = [];
+            const fileRequests = [];
+            let revision = sha;
+            let defaultBranch = "main";
+            const fetcher = async (url) => {
+                let result;
+                if (url.includes("/commits/")) {
+                    commitRequests.push(decodeURIComponent(url.split("/commits/")[1]));
+                    result = response(provider === "github" ? { sha: revision } : { id: revision });
+                }
+                else if (url.includes("/git/trees/") || url.includes("/repository/tree?")) {
+                    listingRequests.push(url);
+                    const entries = [{ type: "blob", path: "data/project.json", sha }];
+                    result = response(provider === "github" ? { tree: entries } : entries);
+                }
+                else if (url.includes("/git/blobs/") || url.includes("/repository/files/")) {
+                    fileRequests.push(url);
+                    result = response(provider === "github" ? { encoding: "base64", content: Buffer.from(revision).toString("base64") } : revision);
+                }
+                else result = response({ default_branch: defaultBranch });
+                return result;
+            };
+            const initial = await context.loadRemoteBucket(context.parseRemoteBucket(root + suffix, override), new AbortController().signal, fetcher);
+            assert.equal(initial.reference, reference);
+            assert.equal(initial.file, file);
+            assert.equal(initial.source.revision, sha);
+            // The Rust bucket URL tests cover the persisted metadata -> URL half of this round trip.
+            const restored = JSON.parse(JSON.stringify(initial));
+            revision = reference === sha ? sha : "b".repeat(40);
+            defaultBranch = "develop";
+            const updated = await context.loadRemoteBucket(context.parseRemoteBucket(root + refreshed, restored.reference), new AbortController().signal, fetcher);
+            assert.deepEqual(commitRequests, [reference || "main", reference || "develop"]);
+            assert.equal(updated.files[0].content, revision);
+            assert.equal(updated.source.revision, revision);
+            assert.equal(updated.file, file);
+            if (provider === "gitlab") {
+                assert.equal(listingRequests.length, file ? 0 : 2);
+                assert.ok(fileRequests[0].includes(`ref=${sha}`));
+                assert.ok(fileRequests[1].includes(`ref=${revision}`));
+            }
+        }
+    }
+});
 test("file loader cancels and supersedes requests without returning stale content", async () => {
     const loader = context.createRemoteFileLoader(async (url, { signal }) => url.endsWith("slow.txt") ? new Promise((resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })) : response("new"));
     const cancelled = loader.load("https://example.org/slow.txt", 10);

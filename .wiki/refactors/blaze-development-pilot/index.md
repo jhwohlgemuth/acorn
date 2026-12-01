@@ -4,7 +4,7 @@ type: Plan
 title: Coordinate incremental builds and reload development
 description: Connect measured incremental builds, daemon configuration reload, safe development restarts and isolated function hot reload while retaining Cargo and browser release gates.
 created: "2026-11-13"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [acorn-analysis, acorn-cli, acorn-cmd, acorn-core, acorn-daemon, acorn-diff, acorn-host, acorn-lib, acorn-macros, acorn-schema, acorn-server, acorn-service, acorn-tui, acorn-wasm, acorn-web, acorn-downstream-host-fixture, xtask]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Cargo workspace and Makefile`, `crates/acorn-web/scripts/dev.py`, `daemon reload paths`, `Blaze pilot host/measurement contract`; overlapping history through `b8579271` and the existing uncommitted tree. The Cargo/Dioxus/Vite development loop and daemon reload are real. No Blaze qualification, isolated all-crate performance evidence or supervised paired-binary/function reload acceptance exists. Preserve the pilot stop gates and authoritative Cargo builds. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome and recommendation
 
@@ -36,7 +40,6 @@ The [inventory](_assets/inventory.json) records every workspace package, source-
 
 Blaze was inspected from GitHub source commit **`39452df1ec738b68fbec6ff6e0d8919839d45355`**, committed at `2026-11-12T19:22:12Z`. Its source archive was read without installing or executing it. The local host reports arm64 and no `blaze` executable on PATH. A main-branch source snapshot does not prove which stable binary contains the same capabilities.
 
-No Cargo tests, Clippy run, browser run or performance experiment was performed for this documentation-only review. In particular, `make lint` mutates sources and is inappropriate in this concurrently modified tree. Test locations below establish available coverage, not a new passing run. The November 7 portfolio-wide currency review remains current; this pass updates only this plan and directly related developer-loop evidence.
 
 # Upstream findings
 

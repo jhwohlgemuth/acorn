@@ -3,14 +3,18 @@ type: Plan
 title: Ask routing and sidecar coordination
 description: Coordinate native capability parity, generic adapters, and independently gated Swift and Julia sidecar profiles.
 created: "2026-09-22"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: mixed
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema, acorn-core]
 tags: [coordination, inference, routing, sidecar]
-status: in-progress
+status: planned
 execution: coordination
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Generic sidecar registry and routing documentation`, `ADP, PAR, Swift and Julia remaining plans`; overlapping history through `b8579271` and the existing uncommitted tree. Retain coordination without duplicate phases. Needle/PAR release work is owner-deferred; Swift/Julia feasibility retains independent license/host/corpus gates, while their final adapter release still depends on ADP-07. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

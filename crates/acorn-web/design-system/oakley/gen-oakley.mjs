@@ -17,8 +17,8 @@ const STROKE = 'fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="rou
 const pill = (x, cls = '') => `<rect class="${cls}" x="${x}" y="40" width="4.6" height="8" rx="2.3" fill="#000"/>`;
 const pills = (cls = '', clsRight = cls) => pill(23.2, cls) + pill(36.2, clsRight);
 const happy = (cls = '') => `<g class="${cls}"><path d="M22.5 46 L25.5 43 L28.5 46 M35.5 46 L38.5 43 L41.5 46" ${STROKE}/></g>`;
-const bars = () => [-0.6, -0.15, -0.45, 0, -0.3]
-  .map((delay, i) => `<rect class="ok-bar" style="animation-delay:${delay}s" x="${21.4 + i * 4.6}" y="39" width="2.8" height="12" rx="1.4" fill="#000"/>`)
+const bars = () => [[4, -0.6], [8, -0.15], [12, -0.45], [9, 0], [5, -0.3]]
+  .map(([height, delay], i) => `<rect class="ok-bar" style="animation-delay:${delay}s" x="${21.4 + i * 4.6}" y="${45 - height / 2}" width="2.8" height="${height}" rx="1.4" fill="#000"/>`)
   .join('');
 const arcs = (cls) => {
   const point = (r, deg) => [LED[0] + r * Math.cos((deg * Math.PI) / 180), LED[1] + r * Math.sin((deg * Math.PI) / 180)].map((n) => +n.toFixed(2));
@@ -37,7 +37,7 @@ const KEYFRAMES = `
   .ok-blink{animation:ok-blink 5s infinite}
   @keyframes ok-blink{0%,93%,100%{y:40px;height:8px}96%{y:43.5px;height:1px}}
   .ok-bar{animation:ok-wave .9s infinite ease-in-out}
-  @keyframes ok-wave{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+  @keyframes ok-wave{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
   .ok-bob{animation:ok-bob .45s infinite ease-in-out alternate}
   @keyframes ok-bob{to{transform:translateY(-1.6px)}}
   .ok-pulse{animation:ok-pulse 1.1s infinite}

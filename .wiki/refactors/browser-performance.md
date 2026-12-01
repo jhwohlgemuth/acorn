@@ -4,7 +4,7 @@ type: Plan
 title: Browser workspace runtime performance
 description: Shrink the ROR and WASM payloads, and measure build, observer and caching changes for the deployed acorn-web app.
 created: "2026-11-14"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-wasm, acorn-schema]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-wasm/src/lib.rs`, `crates/acorn-web/assets/{worker,effects}.js`, `ROR build script`, `browser performance documentation`; overlapping history through `b8579271` and the existing uncommitted tree. Worker execution and prior focused render fixes are present. Bindings, ROR payload, observers and build/cache budgets still require their named changes and measurements. Project-map budget tests alone do not close BWP-03–08. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome
 
@@ -38,7 +42,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 
 # Dependencies and boundaries
 
-BWP-03 is independent and reduces per-operation work in the worker and fallback. BWP-04 replaces the ROR dataset format and serializes with [ABW-18](../features/acorn-browser-workspace/index.md#abw-18--accept-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an ABW-18 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-06 owns only `syntax.js` and its tests. BWP-08 adds a service worker and serializes static-asset assembly with ABW-18/35 and FBQ-04.
+BWP-03 is independent and reduces per-operation work in the worker and fallback. BWP-04 replaces the ROR dataset format and serializes with [ABW-18](../features/acorn-browser-workspace/index.md#abw-18--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an ABW-18 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-06 owns only `syntax.js` and its tests. BWP-08 adds a service worker and serializes static-asset assembly with ABW-18/35 and FBQ-04.
 
 WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
 

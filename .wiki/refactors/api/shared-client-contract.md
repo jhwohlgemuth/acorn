@@ -4,7 +4,7 @@ type: Plan
 title: Complete the shared API client contract
 description: Finish endpoint, request, invocation, configuration, error, health, and OpenAPI boundaries before extracting provider clients.
 created: "2026-10-03"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-schema]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/api/{orcid,ror,isni,handle}.rs`, `provider tests`, `API documentation`; overlapping history through `b8579271` and the existing uncommitted tree. Providers use ApiOptions but retain provider-specific request/status/auth/response behavior. The shared-client contract and staged consumer migrations are not complete. Keep the inventory/contract phases; no new acorn-api extraction is inferred from desktop endpoint support. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

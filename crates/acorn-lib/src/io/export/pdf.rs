@@ -178,11 +178,25 @@ pub async fn initialize_page(offline: bool, chrome_path: Option<&Path>) -> ApiRe
         | Err(why) => Err(why),
     }
 }
-/// Render HTML to an exact PDF output path with one browser page.
+/// Render HTML to an exact PDF output path after fonts and images are ready.
+///
+/// An unavailable or undecodable image fails before replacing the output file.
 pub async fn render_html_to_pdf(page: &Page, content: &str, output_path: &Path, margins: PdfMargins) -> ApiResult<()> {
     let margin = margins.is_full_bleed().then_some(0.0);
-    match page.set_content(content).await {
+    let ready = match page.set_content(content).await {
         | Ok(_) => page
+            .evaluate_function("async () => { await document.fonts.ready; return (await Promise.all(Array.from(document.images, image => image.decode().then(() => image.naturalWidth > 0, () => false)))).every(Boolean); }")
+            .await
+            .map_err(|why| eyre!("Failed to verify PDF images — {why}"))
+            .and_then(|result| result.into_value::<bool>().map_err(|why| eyre!("Invalid PDF image readiness result — {why}")))
+            .and_then(|loaded| match loaded {
+                | true => Ok(()),
+                | false => Err(eyre!("PDF images could not be loaded or decoded; supply the authored media before exporting")),
+            }),
+        | Err(why) => Err(eyre!("Failed to render PDF HTML — {why}")),
+    };
+    match ready {
+        | Ok(()) => page
             .save_pdf(
                 PrintToPdfParams {
                     margin_bottom: margin,
@@ -201,6 +215,6 @@ pub async fn render_html_to_pdf(page: &Page, content: &str, output_path: &Path, 
                 | true => Ok(()),
                 | false => Err(eyre!("Chromium did not create PDF at {}", output_path.display())),
             }),
-        | Err(why) => Err(eyre!("Failed to render PDF HTML — {why}")),
+        | Err(why) => Err(why),
     }
 }

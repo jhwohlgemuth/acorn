@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ACORN desktop publication catalog",
+  "description": "Structural schema; manifest.rs additionally enforces channel uniqueness, exact app version, immutable filenames, architecture policy and signing requirements.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "package",
+    "identifier",
+    "origin",
+    "project",
+    "homebrew_tap",
+    "channels"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "package": {
+      "const": "acorn-desktop"
+    },
+    "identifier": {
+      "const": "gov.ornl.acorn.desktop"
+    },
+    "origin": {
+      "const": "https://www.jasonwohlgemuth.com/acorn"
+    },
+    "project": {
+      "const": "https://code.ornl.gov/research-enablement/acorn"
+    },
+    "homebrew_tap": {
+      "const": "https://code.ornl.gov/research-enablement/homebrew-acorn.git"
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/publication"
+      }
+    }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "companion_sha256",
+        "daemon_sha256",
+        "frontend_sha256",
+        "revision",
+        "sha256",
+        "signed_and_notarized",
+        "skill_sha256",
+        "url",
+        "version"
+      ],
+      "properties": {
+        "architecture": {
+          "enum": [
+            "aarch64",
+            "x86_64"
+          ]
+        },
+        "companion_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "daemon_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "frontend_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{40}$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "signed_and_notarized": {
+          "type": "boolean"
+        },
+        "skill_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://www\\.jasonwohlgemuth\\.com/acorn/releases/v[0-9]+\\.[0-9]+\\.[0-9]+/acorn-desktop-[^/?#]+$",
+          "description": "Immutable GitLab generic-package URL in research-enablement/acorn; manifest.rs enforces exact version and filename."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
+        }
+      }
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifacts",
+        "channel",
+        "reason",
+        "state"
+      ],
+      "properties": {
+        "artifacts": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/artifact"
+          }
+        },
+        "channel": {
+          "enum": [
+            "appimage",
+            "debian",
+            "homebrew",
+            "scoop",
+            "winget"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "state": {
+          "enum": [
+            "available",
+            "deferred",
+            "pending",
+            "unavailable"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "available"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "artifacts": {
+                "minItems": 1
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "artifacts": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

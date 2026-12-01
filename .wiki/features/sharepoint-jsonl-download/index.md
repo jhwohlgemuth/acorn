@@ -3,7 +3,7 @@ type: Plan
 title: "SharePoint JSONL download for ACORN intake"
 description: "Add browser and device OAuth authorization, cross-platform protected credential caching with testing reset commands, and Graph file capture for SharePoint intake."
 created: "2026-10-26"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-host, acorn-lib]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-host/src/auth/ and tests`, `crates/acorn-lib/src/io/api/sharepoint/resolve.rs`, `CLI intake/source.rs`, `SharePoint command docs`; overlapping history through `b8579271` and the existing uncommitted tree. ACRE profiles, device flow, account verification and configured-document resolution exist. Browser authorization is a stub and the remaining protected-cache, capture/intake and native handoff phases are still required. Desktop PAT/endpoint storage does not supply OAuth cache or tenant-consent acceptance. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -56,9 +60,9 @@ OAuth 2.0 authorization code with PKCE is a standard protocol; Entra is the iden
 | SharePoint source adapter | Allowed site/document URL resolution to Graph identity and the required read scopes | Token exchange, refresh or cache implementations |
 | Intake adapter | JSONL bounds/validation, immutable local receipt, review staging, project authority and user-facing output | Entra protocol details or credential-store internals |
 
-The proposed host module is `acorn-host::auth`, with an OAuth 2.0 implementation, an Entra profile and a secure-cache adapter. Use a small typed request/result interface, not a registry of every possible authentication scheme. Callers supply validated authority/client/redirect information, target resource, requested scopes and interaction policy. Existing provider operations consume an injected, resource-scoped token acquisition capability so refresh stays outside their business logic. Preserve secret wrappers and dependency direction: `acorn-host` must not depend on `acorn-lib` to acquire credentials. Adapt at the existing provider/composition boundary without replacing GitLab PAT authentication.
+The implemented host module is `acorn-host::auth`, with shared token/device/identity contracts; browser OAuth and native secure-cache adapters remain queued. Use a small typed request/result interface, not a registry of every possible authentication scheme. Callers supply validated authority/client/redirect information, target resource, requested scopes and interaction policy. Existing provider operations consume an injected, resource-scoped token acquisition capability so refresh stays outside their business logic. Preserve secret wrappers and dependency direction: `acorn-host` must not depend on `acorn-lib` to acquire credentials. Adapt at the existing provider/composition boundary without replacing GitLab PAT authentication.
 
-The proposed optional ACRE `auth` attribute separates a reusable named authentication profile from the source profile's allowed host, site/drive/item identity and resource scopes. The ORNL URL is an acceptance fixture, never a compiled default. Another approved tenant, site, document or Entra-protected API must not require changes to the OAuth implementation. Standard protocol behavior is verified with two synthetic issuers; real support for additional providers, grant types and APIs still needs provider-specific acceptance.
+The implemented optional ACRE `auth` attribute separates a reusable named authentication profile from the source profile's allowed host, site/drive/item identity and resource scopes. The ORNL URL is an acceptance fixture, never a compiled default. Another approved tenant, site, document or Entra-protected API must not require changes to the OAuth implementation. Standard protocol behavior is verified with two synthetic issuers; real support for additional providers, grant types and APIs still needs provider-specific acceptance.
 
 Authentication reuse does not make tokens interchangeable. Token requests and cached access-token selection must include authority/tenant, application, account, resource audience and normalized scopes; only compatible grants may be reused. Refresh credentials follow the library/provider's documented cache rules and retain account/authority/client isolation. A Graph token must not be sent to SharePoint REST, Azure Key Vault or an arbitrary URL; another resource requires its own correctly scoped token. Consent is requested only for the operation selected by the caller. OIDC ID tokens are never used as API bearer tokens. The Entra profile uses library-validated OIDC identity for account binding.
 

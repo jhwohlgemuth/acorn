@@ -52,6 +52,8 @@ fn main() {
         eprintln!("  check-release-crates <crate>...  Verify the crates.io release list");
         eprintln!("  check-version              Verify all internal dep pins match workspace version");
         eprintln!("  package-web [--source DIR] [--output DIR]  Package browser assets");
+        eprintln!("  review-desktop CATALOG DIR  Review accepted desktop artifacts for GitLab publication");
+        eprintln!("  publish-desktop CATALOG DIR Upload and anonymously verify reviewed desktop artifacts");
         eprintln!("  publish-web [--output DIR] Upload a verified browser release");
         eprintln!("  release-version <version>  Update workspace version and sync internal deps");
         eprintln!("  sign-acornd-bundle FILE  Sign a paired daemon bundle with the protected release key");
@@ -61,7 +63,9 @@ fn main() {
     }
     let result = match args[1].as_str() {
         | "benchmark-history" => benchmark_history::run(&args[2..]),
-        | "check-release-apps" | "package-web" | "publish-web" | "upload-artifact" | "verify-web" => application_release::run(&args[1], &args[2..]),
+        | "check-release-apps" | "package-web" | "publish-web" | "review-desktop" | "publish-desktop" | "upload-artifact" | "verify-web" => {
+            application_release::run(&args[1], &args[2..])
+        }
         | "check-release-crates" => cmd_check_release_crates(&args[2..]),
         | "check-version" => cmd_check_version(),
         | "release-version" => {
@@ -75,7 +79,7 @@ fn main() {
         | "sign-acornd-bundle" => acornd_sign::run(&args[2..]),
         | _ => {
             eprintln!("Error: unknown command '{}'", args[1]);
-            eprintln!("Available commands: benchmark-history, check-release-apps, check-release-crates, check-version, package-web, publish-web, release-version, sign-acornd-bundle, upload-artifact, verify-web");
+            eprintln!("Available commands: benchmark-history, check-release-apps, check-release-crates, check-version, package-web, publish-web, review-desktop, publish-desktop, release-version, sign-acornd-bundle, upload-artifact, verify-web");
             std::process::exit(1);
         }
     };

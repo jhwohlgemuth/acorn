@@ -3,7 +3,7 @@ type: Plan
 title: Interactive metadata chat and terminal prompts
 description: Add inline, persistent metadata chat to acorn ask and reusable terminal feedback to format.
 created: "2026-10-20"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]
@@ -13,6 +13,10 @@ execution: phased
 phase_budget_hours: 5
 ---
 
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/agent/chat/`, `crates/acorn-cli/src/io/interactive/`, `crates/acorn-tui/src/`, `interactive-format documentation`; overlapping history through `b8579271` and the existing uncommitted tree. Multi-turn chat and single-select/interactive format review exist. The headless TUI consumer handoff and reusable multi-select remain separate IMC-12/14 work, then IMC-13 release. Completed ADP registration is not an implementation blocker for these controls. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
 # Goal
 
 Make `acorn ask --interactive` a multi-turn conversation for understanding, checking, and fixing metadata across the standards supported by `acorn check`. Keep its terminal interaction inline at the row where the command starts. Save each conversation in ACORN's standard platform data directory. Provide reusable Choose, multi-select Choose, Confirm, and Spin controls for other CLI commands, with `acorn format --interactive` as the first additional consumer.
@@ -21,12 +25,12 @@ The first usable interface is separate from `acorn tui`. The later chat-controll
 
 # Current evidence
 
-Implementation queue update on 2026-11-01: the optional sidecar feature and configured MCP, ACP, and endpoint adapter handoffs are complete, with ADP-05 next. `format --interactive` now renders plain and ACRE feedback inline, reviews typed enrichment and vocabulary choices with Skip, revalidates sources, and applies the reviewed workflow through configured hooks and the existing artifact transaction. Focused CLI/workflow tests, a PTY smoke run with a configured hook and vocabulary choices, and the generated help contract pass. IMC-12 is the next IMC phase after the ADP handoff.
+Implementation queue update on 2026-11-01: the optional sidecar feature and configured MCP, ACP, and endpoint adapter handoffs are complete, including ADP-05/09. `format --interactive` now renders plain and ACRE feedback inline, reviews typed enrichment and vocabulary choices with Skip, revalidates sources, and applies the reviewed workflow through configured hooks and the existing artifact transaction. Focused CLI/workflow tests, a PTY smoke run with a configured hook and vocabulary choices, and the generated help contract pass. IMC-12 and IMC-14 are ready on their separate locks.
 
 Checked on 2026-10-29 against the current implementation:
 
 - `ask` is a visible alias of `infer`. One-shot Needle and `infer run` remain available. `ask --interactive` now uses the configured ACP or OpenAI-compatible backend in an inline terminal viewport and saves a fresh JSONL transcript.
-- The [native routing plan](needle-router-native-parity.md) now has the caller-owned `ask` registry, opt-in route syntax, and a local `acorn.check` binding over `analyze_paths`. PAR-02 retains nonlocal and fix-preview parity work. The [generic adapter plan](ask-executor-adapters.md) owns configured external executor bindings. This plan consumes those contracts and does not create another general tool registry.
+- The [native routing plan](needle-router-native-parity.md) now has the caller-owned `ask` registry, opt-in route syntax, and a local `acorn.check` binding over `analyze_paths`. The native route matrix covers 46 bounded rows; final PAR-16 release is owner-deferred with Needle. The [generic adapter plan](ask-executor-adapters.md) owns configured external executor bindings. This plan consumes those contracts and does not create another general tool registry.
 - `analyzer/host/service::analyze_paths` dispatches local analysis across ACRE, CFF, CKAN, DataCite, DCAT, Document, Dublin Core, HuWise, Invenio, Kitfile, ModelKit, RAiD, RAD, and Text. OCI artifact checking follows a separate `check` path. `check --suggest-fixes` already produces bounded proposals and previews; it does not apply them.
 - `acorn-lib::io::chat_history::ChatSession` creates private, versioned JSONL files under `ask/sessions`, flushes complete records, redacts recognized credentials, and starts a new file on clear. The interactive command persists chat events and shows the saved path on exit.
 - Plain and ACRE formatting can write in place. Enriched formatting builds a `Workflow::Plan` before application, including companion artifacts and configured hook output. Ambiguous enrichment now retains bounded typed decisions alongside its existing text diagnostics.

@@ -38,6 +38,7 @@ use std::fs::{create_dir_all, read};
 use std::path::{Path, PathBuf};
 
 mod powerpoint;
+pub(crate) mod prepared;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ReportSelection {

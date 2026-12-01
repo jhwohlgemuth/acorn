@@ -3,7 +3,7 @@ type: Plan
 title: Centralize Rust subprocess construction through cmd! and args!
 description: Route Rust child-process creation through the ACORN command macros while preserving native process behavior and platform boundaries.
 created: "2026-11-27"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [acorn-cmd, acorn-cli, acorn-lib, acorn-host, acorn-daemon, acorn-macros, acorn-web, xtask]
@@ -13,6 +13,10 @@ execution: phased
 phase_budget_hours: 5
 ---
 
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-cmd/src/lib.rs and tests/execution.rs`, `daemon runner`, `CLI subprocess callers`, `downstream fixture`; overlapping history through `b8579271` and the existing uncommitted tree. cmd!/args! exist, while direct constructors and explicit argv collections remain outside the macro boundary. Rebaseline the historical call-site count before CMD-01; the prepared-builder and migration phases are still required. No command flow is changed by this review. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
 # Outcome
 
 Every Rust call site that constructs or runs a child process uses `cmd!`; every explicit argument collection supplied to a command is built with `args!`. Keep one private raw process-construction backend inside `acorn-cmd` to implement those macros. Preserve command argv bytes and order, environment, working directory, standard streams, process groups, timeouts, cancellation, exit handling, and platform behavior. This is a call-site and backend refactor, with no new shell evaluation or user-facing command syntax.
@@ -21,7 +25,7 @@ The existing literal and CLI-style forms of `cmd!` remain supported: they are pa
 
 # Current evidence — November 27, 2026
 
-Source inspection used the indexed tree, a current Rust-source inventory, `a78440bf`, and the dirty worktree. This is a planning audit, not a passing implementation test. The November 13 portfolio-wide currency review is current this month.
+Source inspection used the indexed tree, a current Rust-source inventory, `a78440bf`, and the dirty worktree. This is a planning audit, not a passing implementation test.
 
 | Verdict | Source observation | Planning consequence |
 |---|---|---|
@@ -52,9 +56,9 @@ Source inspection used the indexed tree, a current Rust-source inventory, `a7844
 
 ## CMD-01 — Add prepared command forms and consolidate the backend
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: NTR has released overlapping command-library and Workspace graph work; verify current macro forms and exact constructor inventory.
+- Prerequisites: claim command-library ownership; NTR implementation locks are released. Verify current macro forms and constructor inventory within this slice.
 - Exact write set: `crates/acorn-cmd/src/lib.rs`, `crates/acorn-cmd/src/runtime.rs`, `crates/acorn-cmd/src/tests.rs`.
 - Primary integration lock: Command runtime API.
 - Outcome: Add the `build`, `build async`, and `spec` macro forms, require `args!` for their structured argv, preserve existing forms, and route internal direct constructors through one private native backend. Cover renamed-crate hygiene in macro tests where possible without changing downstream fixtures yet.

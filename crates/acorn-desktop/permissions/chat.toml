@@ -5,8 +5,8 @@ commands.allow = ["ask", "cancel_ask"]
 
 [[permission]]
 identifier = "allow-selected-files"
-description = "Open and save text only through native user-owned dialogs."
-commands.allow = ["open_folder", "open_text", "save_text"]
+description = "Open and save text or the bundled Skill archive through native user-owned dialogs."
+commands.allow = ["open_extension", "open_folder", "open_text", "prepare_model_config", "review_model_config", "save_mcp_bundle", "save_skill_archive", "save_snapshot", "save_text"]
 
 [[permission]]
 identifier = "allow-companion-status"
@@ -15,20 +15,65 @@ commands.allow = ["companion_status"]
 
 [[permission]]
 identifier = "allow-local-checks"
-description = "Run bounded selected-content checks or read-only host diagnostics."
-commands.allow = ["run_local"]
+description = "Run bounded checks, restricted script review, offline folder discovery and configuration previews, consented public enrichment, diagnostics, endpoint-scoped fix suggestions and explicitly consented prerequisite acquisition."
+commands.allow = ["gather_remote", "run_local", "inspect_intake", "suggest_fixes"]
 
 [[permission]]
 identifier = "allow-native-export"
 description = "Prepare bounded exports and save native-owned artifacts through a user-selected destination."
-commands.allow = ["discard_export", "prepare_export", "renderer_status", "save_export"]
+commands.allow = ["discard_export", "prepare_bag_export", "prepare_export", "renderer_status", "save_export"]
 
 [[permission]]
 identifier = "allow-protected-credentials"
 description = "Inspect, save or delete a scoped credential in the operating system protected store."
-commands.allow = ["credential_status", "delete_credential", "save_credential"]
+commands.allow = ["credential_status", "delete_credential", "generate_credential", "save_credential"]
 
 [[permission]]
 identifier = "allow-outbound-mcp"
 description = "Select trusted MCP configuration and run bounded consented list/call operations without mutation approval."
 commands.allow = ["run_mcp", "select_mcp_configuration"]
+
+[[permission]]
+identifier = "allow-local-server"
+description = "Start, inspect and stop a window-owned authenticated loopback protocol server with explicit consent."
+commands.allow = ["control_server"]
+
+[[permission]]
+identifier = "allow-daemon-service"
+description = "Inspect daemon service status and authorize supported lifecycle actions using the pinned bundled daemon."
+commands.allow = ["control_daemon_service"]
+
+[[permission]]
+identifier = "allow-integration-provisioning"
+description = "Preview and explicitly authorize model metadata catalog imports or a scoped GitLab project runner through fixed companion operations."
+commands.allow = ["model_metadata", "provision_bot", "provision_runner"]
+
+[[permission]]
+identifier = "allow-trusted-automation"
+description = "Select a native script snapshot and run it once after source-bound consent and a separate native trust confirmation."
+commands.allow = ["run_automation", "select_automation", "reviewed_hook"]
+
+[[permission]]
+identifier = "allow-reviewed-reports"
+description = "Prepare and save frozen reports; publish only after exact-target review and consent using protected credentials."
+commands.allow = ["discard_report", "list_reports", "prepare_report", "publish_report", "save_report"]
+
+[[permission]]
+identifier = "allow-reviewed-intake"
+description = "Stage native-selected intake files and inspect/select logbook promotions; apply only retained reviews after separate mutation consent; preview callbacks read-only and send only exact reviewed IDs after separate consent."
+commands.allow = ["apply_intake", "stage_intake", "apply_graduation", "inspect_graduation", "review_graduation", "review_candidate", "reviewed_intake", "preview_delivery", "send_delivery"]
+
+[[permission]]
+identifier = "allow-remote-intake-review"
+description = "Retrieve admitted GitLab reviews or capture pinned JSONL sources after native selection and scoped network/local-write consent."
+commands.allow = ["export_intake_review", "stage_remote_intake"]
+
+[[permission]]
+identifier = "allow-bot-observation"
+description = "Connect to one explicitly consented bot event stream using an exact-origin protected credential; inspect or disconnect it."
+commands.allow = ["control_bot"]
+
+[[permission]]
+identifier = "allow-reviewed-transfer"
+description = "Read selected immutable file metadata and apply one exact review to a native-selected new directory."
+commands.allow = ["reviewed_transfer"]

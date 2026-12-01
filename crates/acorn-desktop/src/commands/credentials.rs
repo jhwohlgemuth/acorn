@@ -14,6 +14,10 @@ pub(crate) async fn credential_status(state: State<'_, CredentialState>, scope: 
 pub(crate) async fn delete_credential(state: State<'_, CredentialState>, scope: Scope) -> Result<Status, String> {
     run(state.inner().clone(), move || credentials::delete(&NativeStore, scope)).await
 }
+#[tauri::command]
+pub(crate) async fn generate_credential(state: State<'_, CredentialState>, scope: Scope, consent: bool) -> Result<Status, String> {
+    run(state.inner().clone(), move || credentials::generate(&NativeStore, scope, consent)).await
+}
 async fn run(state: CredentialState, operation: impl FnOnce() -> Result<Status, String> + Send + 'static) -> Result<Status, String> {
     tauri::async_runtime::spawn_blocking(move || {
         state

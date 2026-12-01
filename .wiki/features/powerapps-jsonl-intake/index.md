@@ -3,15 +3,19 @@ type: Plan
 title: "PowerApp and Power Automate highlight intake portfolio"
 description: "Coordinate the accepted SharePoint intake, report-first approval gate, consistent form experience, retained GitLab fallback, and later shared deployment."
 created: "2026-10-24"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: mixed
 impact: critical
 package: [workspace]
 tags: [powerapps, powerautomate, sharepoint, jsonl, intake, approval, reporting]
-status: in-progress
+status: planned
 execution: coordination
 priority: next
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Power Platform executable child plans and retained SharePoint acceptance/restore records`, `downloader and Vergil boundaries`; overlapping history through `b8579271` and the existing uncommitted tree. Keep this coordination record: approval release, fallback hardening, shared deployment and scheduled sync have independent unfinished outcomes. Do not duplicate their phases or infer production approval from isolated acceptance. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 > **Sanitized copy:** Account labels and related assets have been redacted. Historical checksums and import results describe the originals; see [privacy and reuse limits](../../privacy.md).
 

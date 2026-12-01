@@ -3,7 +3,7 @@ type: Plan
 title: "Replace Docker with Podman in the Makefile"
 description: "Move ACORN's local container build, image publication, and build-in-image tasks to Podman on Linux, macOS, and Windows without changing product runtime support."
 created: "2026-10-02"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [workspace]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Makefile Docker/Buildx recipes`, `container runtime CLI`, `docs/src/getting-started.md`, `CI job configuration`; overlapping history through `b8579271` and the existing uncommitted tree. Make still invokes Docker/Buildx for builds and publication. Existing CLI Podman/container support does not implement this Podman-only Make migration. Preserve platform qualification, multi-architecture publication and rollback phases; Windows rows remain deferred. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Project code boundaries
 

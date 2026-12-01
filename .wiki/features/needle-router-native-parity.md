@@ -3,7 +3,7 @@ type: Plan
 title: Needle routing and native capability parity
 description: Route acorn ask through one bounded native capability and measure parity with existing operations.
 created: "2026-10-18"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]
@@ -12,6 +12,10 @@ status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/mcp/tools/`, `tests/fixtures/routing/parity.json`, `docs/src/inference/capability-parity.md and routing-evaluation.md`; overlapping history through `b8579271` and the existing uncommitted tree. Native explicit routes and synthetic safety coverage exist; final PAR-16 release evidence is not complete. All Needle-related work is indefinitely owner-deferred, so PAR-16 is blocked on explicit resumption. Existing non-Needle capabilities retain their independent contracts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -167,9 +171,9 @@ Generic adapter implementation consumes the frozen registry and execution contra
 
 ## PAR-16 — Release native near parity
 
-- Status: ready
+- Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: Accepted synthetic safety matrix
+- Prerequisites: explicit owner resumption of indefinitely deferred Needle work; accepted synthetic safety matrix
 - Exact write set: `tests/fixtures/routing/parity.json`, `docs/src/inference/capability-parity.md`, `docs/src/inference/router.md`, `docs/src/SUMMARY.md`, `CommandLineHelp.md`, `.wiki/features/needle-router-native-parity.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: Router release gate
 - Outcome: Publish measured coverage, exclusions, explicit-dispatch examples, and the failed automatic-selection result before heterogeneous router release. Unscoped Needle selection remains preview-only.

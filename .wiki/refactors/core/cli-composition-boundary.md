@@ -4,7 +4,7 @@ type: Plan
 title: Establish the CLI composition boundary
 description: Normalize parser inputs, isolate startup services, share remote serve dispatch, and map command failures at one outer boundary.
 created: "2026-10-03"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-cli]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-cli/src/main.rs`, `cli/mod.rs and arguments/mod.rs`, `command/check and doctor`, `CLI tests`; overlapping history through `b8579271` and the existing uncommitted tree. The binary still composes Arguments/parser, tracing/startup and command dispatch, and commands retain CLI-specific inputs. Typed desktop host requests do not complete the normalized CLI composition/exit contract. Retain the bounded CLI phases. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

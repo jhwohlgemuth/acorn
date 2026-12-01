@@ -5,6 +5,7 @@ use strum::EnumString;
 pub(crate) enum IconName {
     Alert,
     Book,
+    Bot,
     Building,
     Chart,
     Check,
@@ -64,6 +65,9 @@ impl IconName {
             | Self::Book => {
                 r#"<path class="s" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z" />
       <path class="s" d="M4 6.5v13M9 10l2 2 4-4" />"#
+            }
+            | Self::Bot => {
+                r#"<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M12 3v4M2 12v5m20-5v5M9 17h6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="12" cy="2" r="1"/>"#
             }
             | Self::Building => r#"<path d="M3 21h18M5 21V5l7-3 7 3v16M9 8h1m4 0h1M9 12h1m4 0h1M9 16h1m4 0h1M11 21v-4h2v4"/>"#,
             | Self::Chart => r#"<path d="M4 3v17h17M7 16l4-3 4-5 5-4" fill="none" stroke="currentColor" stroke-width="1.6" />"#,
@@ -216,7 +220,7 @@ impl IconName {
             | Self::X => Some("close"),
             | Self::ZoomIn => Some("zoom_in"),
             | Self::ZoomOut => Some("zoom_out"),
-            | Self::Save | Self::Unknown => None,
+            | Self::Bot | Self::Save | Self::Unknown => None,
         }
     }
 }

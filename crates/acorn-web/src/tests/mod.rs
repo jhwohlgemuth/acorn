@@ -5,6 +5,8 @@ use acorn_web::search::SearchPattern;
 use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceSource};
 use serde_json::json;
 
+mod buckets;
+
 mod geospatial_tests {
     use acorn_web::geospatial::*;
     use acorn_web::research_index::ResearchIndex;
@@ -937,6 +939,8 @@ mod workspace;
 
 #[test]
 fn test_icon_name_parses_existing_names() {
+    assert_eq!("bot".parse::<IconName>(), Ok(IconName::Bot));
+    assert!(!IconName::Bot.legacy_artwork().is_empty());
     assert_eq!("filecheck".parse::<IconName>(), Ok(IconName::FileCheck));
     assert_eq!("folder-open".parse::<IconName>(), Ok(IconName::FolderOpen));
     assert_eq!("font-big".parse::<IconName>(), Ok(IconName::FontBig));

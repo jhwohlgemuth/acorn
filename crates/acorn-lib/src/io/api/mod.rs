@@ -565,184 +565,6 @@ impl ValueValidator for EmptyField {
         true
     }
 }
-impl Default for Endpoint {
-    fn default() -> Self {
-        Endpoint::at("example.com").scheme(Scheme::default()).build()
-    }
-}
-impl Endpoint {
-    /// Create an endpoint from explicit domain, scheme, and port parts.
-    ///
-    /// Unspecified parts fall back to the same defaults as [`Endpoint::default`].
-    pub fn from_parts(domain: String, scheme: Option<Scheme>, port: Option<u16>) -> Self {
-        Self {
-            domain,
-            scheme,
-            port,
-            ..Self::default()
-        }
-    }
-    fn is_loopback(&self) -> bool {
-        self.domain.eq_ignore_ascii_case("localhost")
-            || self
-                .domain
-                .trim_matches(['[', ']'])
-                .parse::<core::net::IpAddr>()
-                .is_ok_and(|address| address.is_loopback())
-    }
-    /// Get the base URL for the API endpoint, constructed from scheme, domain, and port if not provided
-    pub fn base(&self) -> String {
-        let Self { domain, root, .. } = self;
-        let scheme = self.scheme.as_ref().map_or("https".to_string(), |s| s.to_string());
-        let port = self.port.map_or(String::new(), |port| format!(":{port}"));
-        let root = root.as_ref().map_or(String::new(), |root| format!("/{root}"));
-        format!("{scheme}://{domain}{port}{root}")
-    }
-    /// Create a new endpoint with a custom domain while preserving all other properties
-    pub fn with_domain(&self, domain: impl Into<String>) -> Self {
-        let (domain, scheme, port) = Self::split_domain(domain.into().as_str());
-        Self {
-            domain,
-            scheme: scheme.or_else(|| self.scheme.clone()),
-            port: port.or(self.port),
-            ..self.clone()
-        }
-    }
-    /// Render a configured resource URL without issuing its request.
-    pub fn resource_url(&self, name: &str, data: Option<Vec<Param>>) -> ApiResult<String> {
-        let context = self.context_with::<EmptyField, EmptyField>(data);
-        self.resources
-            .find_by_name(name)
-            .map(|resource| render(&resource.template, &context))
-            .ok_or_else(|| eyre!("Resource '{name}' not found"))
-    }
-    /// Execute a configured resource through an injected HTTP service with an optional raw body.
-    pub(crate) async fn execute_resource(
-        &self,
-        service: &impl HttpService,
-        name: &str,
-        data: Option<Vec<Param>>,
-        body: Option<Vec<u8>>,
-        content_type: Option<&str>,
-        max_response_bytes: usize,
-    ) -> ApiResult<HttpResponse> {
-        let context = self.context_with::<EmptyField, EmptyField>(data.clone());
-        let request = match self.resources.find_by_name(name) {
-            | Some(Resource { method, template, .. }) => {
-                let headers = data.unwrap_or_default().into_headers();
-                let headers = match content_type {
-                    | Some(content_type) => HeaderValue::from_str(content_type)
-                        .map_err(|why| eyre!("Invalid API content type — {why}"))
-                        .map(|value| {
-                            let mut headers = headers;
-                            headers.insert(CONTENT_TYPE, value);
-                            headers
-                        }),
-                    | None => Ok(headers),
-                };
-                headers.map(|headers| {
-                    HttpRequest::init()
-                        .allow_anonymous_fallback(false)
-                        .maybe_body(body)
-                        .follow_redirects(false)
-                        .headers(headers)
-                        .max_response_bytes(max_response_bytes)
-                        .method(method)
-                        .sensitive_url(false)
-                        .url(render(&template, &context))
-                        .build()
-                })
-            }
-            | None => Err(eyre!("Resource '{name}' not found")),
-        };
-        match request {
-            | Ok(request) => service.execute(request).await,
-            | Err(why) => Err(why),
-        }
-    }
-    fn split_domain(value: &str) -> (String, Option<Scheme>, Option<u16>) {
-        Uri::parse(value)
-            .ok()
-            .and_then(|uri| {
-                uri.authority().map(|authority| {
-                    (
-                        authority.host().to_string(),
-                        Some(Scheme::from(uri.scheme().as_str())).filter(|scheme| *scheme != Scheme::Unsupported),
-                        authority.port_to_u16().ok().flatten(),
-                    )
-                })
-            })
-            .or_else(|| {
-                let authority = format!("//{}", value.trim());
-                UriRef::parse(authority.as_str()).ok().and_then(|uri| {
-                    uri.authority()
-                        .map(|parsed| (parsed.host().to_string(), None, parsed.port_to_u16().ok().flatten()))
-                })
-            })
-            .unwrap_or_else(|| (value.trim().to_string(), None, None))
-    }
-    /// Find an endpoint template by name from [`INCLUDED_ENDPOINTS`]
-    ///
-    /// # Example
-    /// ```ignore
-    /// let endpoint = Endpoint::from_template("gitlab")?.with_domain("my-gitlab.example.com");
-    /// ```
-    pub fn from_template(name: impl Into<String>) -> ApiResult<Self> {
-        let endpoint_name = name.into();
-        INCLUDED_ENDPOINTS
-            .find_by_name(&endpoint_name)
-            .ok_or_else(|| eyre!("Endpoint template '{endpoint_name}' not found in application configuration"))
-    }
-    async fn request_with<Q, F>(&self, name: impl Into<String> + Clone + Send, data: Option<Vec<Param>>) -> ApiResult<HttpResponse>
-    where
-        Q: QueryField + ValueValidator,
-        F: QueryField,
-    {
-        let Self { resources, .. } = self;
-        let context = self.context_with::<Q, F>(data.clone());
-        match resources.find_by_name(name) {
-            | Some(Resource { method, template, .. }) => {
-                let path = render(&template, &context);
-                let params = data.unwrap_or_default();
-                let headers = params.clone().into_headers();
-                let body = params.into_body();
-                let request = match method {
-                    | HttpMethod::Delete => delete(path),
-                    | HttpMethod::Get => get(path),
-                    | HttpMethod::Patch => patch(path).json(&body),
-                    | HttpMethod::Post => post(path).json(&body),
-                    | HttpMethod::Put => put(path).json(&body),
-                };
-                debug!("=> {} {}", Label::run(), request.cyan());
-                request.headers(headers).send().await
-            }
-            | None => Err(eyre!("Resource not found")),
-        }
-    }
-}
-impl From<Location> for Endpoint {
-    fn from(value: Location) -> Self {
-        let domain = value.host().unwrap_or_default();
-        let port = value.port();
-        Self::from_parts(domain, Some(value.scheme()), port)
-    }
-}
-impl From<Repository> for Endpoint {
-    fn from(value: Repository) -> Self {
-        value.location().into()
-    }
-}
-impl<'a> From<Uri<&'a str>> for Endpoint {
-    fn from(value: Uri<&'a str>) -> Self {
-        let domain = value.authority().map(|auth| auth.host().to_string()).unwrap_or_default();
-        let port = value.authority().and_then(|auth| auth.port_to_u16().ok()).flatten();
-        Self::from_parts(
-            domain,
-            Some(Scheme::from(value.scheme().as_str())).filter(|scheme| *scheme != Scheme::Unsupported),
-            port,
-        )
-    }
-}
 #[async_trait]
 impl RemoteResource for Endpoint {
     type Query = EmptyField;
@@ -852,6 +674,201 @@ impl RemoteResource for Endpoint {
             | Ok(response) => response_content(response),
             | Err(why) => Err(why),
         }
+    }
+}
+impl<'a> From<Uri<&'a str>> for Endpoint {
+    fn from(value: Uri<&'a str>) -> Self {
+        let domain = value.authority().map(|auth| auth.host().to_string()).unwrap_or_default();
+        let port = value.authority().and_then(|auth| auth.port_to_u16().ok()).flatten();
+        Self::from_parts(
+            domain,
+            Some(Scheme::from(value.scheme().as_str())).filter(|scheme| *scheme != Scheme::Unsupported),
+            port,
+        )
+    }
+}
+impl Default for Endpoint {
+    fn default() -> Self {
+        Endpoint::at("example.com").scheme(Scheme::default()).build()
+    }
+}
+impl Endpoint {
+    /// Get the base URL for the API endpoint, constructed from scheme, domain, and port if not provided
+    pub fn base(&self) -> String {
+        let Self { domain, root, .. } = self;
+        let scheme = self.scheme.as_ref().map_or("https".to_string(), |s| s.to_string());
+        let port = self.port.map_or(String::new(), |port| format!(":{port}"));
+        let root = root.as_ref().map_or(String::new(), |root| format!("/{root}"));
+        format!("{scheme}://{domain}{port}{root}")
+    }
+    /// Execute a configured resource through an injected HTTP service with an optional raw body.
+    pub(crate) async fn execute_resource(
+        &self,
+        service: &impl HttpService,
+        name: &str,
+        data: Option<Vec<Param>>,
+        body: Option<Vec<u8>>,
+        content_type: Option<&str>,
+        max_response_bytes: usize,
+    ) -> ApiResult<HttpResponse> {
+        self.execute_resource_with::<EmptyField, EmptyField>(service, name, data, body, content_type, max_response_bytes)
+            .await
+    }
+    /// Execute a bounded, non-redirecting resource with typed query and output fields.
+    pub(crate) async fn execute_resource_with<Q, F>(
+        &self,
+        service: &impl HttpService,
+        name: &str,
+        data: Option<Vec<Param>>,
+        body: Option<Vec<u8>>,
+        content_type: Option<&str>,
+        max_response_bytes: usize,
+    ) -> ApiResult<HttpResponse>
+    where
+        Q: QueryField + ValueValidator,
+        F: QueryField,
+    {
+        let context = self.context_with::<Q, F>(data.clone());
+        let request = match self.resources.find_by_name(name) {
+            | Some(Resource { method, template, .. }) => {
+                let headers = data.unwrap_or_default().into_headers();
+                let headers = match content_type {
+                    | Some(content_type) => HeaderValue::from_str(content_type)
+                        .map_err(|why| eyre!("Invalid API content type — {why}"))
+                        .map(|value| {
+                            let mut headers = headers;
+                            headers.insert(CONTENT_TYPE, value);
+                            headers
+                        }),
+                    | None => Ok(headers),
+                };
+                headers.map(|headers| {
+                    HttpRequest::init()
+                        .allow_anonymous_fallback(false)
+                        .maybe_body(body)
+                        .follow_redirects(false)
+                        .headers(headers)
+                        .max_response_bytes(max_response_bytes)
+                        .method(method)
+                        .sensitive_url(false)
+                        .url(render(&template, &context))
+                        .build()
+                })
+            }
+            | None => Err(eyre!("Resource '{name}' not found")),
+        };
+        match request {
+            | Ok(request) => service.execute(request).await,
+            | Err(why) => Err(why),
+        }
+    }
+    /// Create an endpoint from explicit domain, scheme, and port parts.
+    ///
+    /// Unspecified parts fall back to the same defaults as [`Endpoint::default`].
+    pub fn from_parts(domain: String, scheme: Option<Scheme>, port: Option<u16>) -> Self {
+        Self {
+            domain,
+            scheme,
+            port,
+            ..Self::default()
+        }
+    }
+    /// Find an endpoint template by name from [`INCLUDED_ENDPOINTS`]
+    ///
+    /// # Example
+    /// ```ignore
+    /// let endpoint = Endpoint::from_template("gitlab")?.with_domain("my-gitlab.example.com");
+    /// ```
+    pub fn from_template(name: impl Into<String>) -> ApiResult<Self> {
+        let endpoint_name = name.into();
+        INCLUDED_ENDPOINTS
+            .find_by_name(&endpoint_name)
+            .ok_or_else(|| eyre!("Endpoint template '{endpoint_name}' not found in application configuration"))
+    }
+    fn is_loopback(&self) -> bool {
+        self.domain.eq_ignore_ascii_case("localhost")
+            || self
+                .domain
+                .trim_matches(['[', ']'])
+                .parse::<core::net::IpAddr>()
+                .is_ok_and(|address| address.is_loopback())
+    }
+    async fn request_with<Q, F>(&self, name: impl Into<String> + Clone + Send, data: Option<Vec<Param>>) -> ApiResult<HttpResponse>
+    where
+        Q: QueryField + ValueValidator,
+        F: QueryField,
+    {
+        let Self { resources, .. } = self;
+        let context = self.context_with::<Q, F>(data.clone());
+        match resources.find_by_name(name) {
+            | Some(Resource { method, template, .. }) => {
+                let path = render(&template, &context);
+                let params = data.unwrap_or_default();
+                let headers = params.clone().into_headers();
+                let body = params.into_body();
+                let request = match method {
+                    | HttpMethod::Delete => delete(path),
+                    | HttpMethod::Get => get(path),
+                    | HttpMethod::Patch => patch(path).json(&body),
+                    | HttpMethod::Post => post(path).json(&body),
+                    | HttpMethod::Put => put(path).json(&body),
+                };
+                debug!("=> {} {}", Label::run(), request.cyan());
+                request.headers(headers).send().await
+            }
+            | None => Err(eyre!("Resource not found")),
+        }
+    }
+    /// Render a configured resource URL without issuing its request.
+    pub fn resource_url(&self, name: &str, data: Option<Vec<Param>>) -> ApiResult<String> {
+        let context = self.context_with::<EmptyField, EmptyField>(data);
+        self.resources
+            .find_by_name(name)
+            .map(|resource| render(&resource.template, &context))
+            .ok_or_else(|| eyre!("Resource '{name}' not found"))
+    }
+    fn split_domain(value: &str) -> (String, Option<Scheme>, Option<u16>) {
+        Uri::parse(value)
+            .ok()
+            .and_then(|uri| {
+                uri.authority().map(|authority| {
+                    (
+                        authority.host().to_string(),
+                        Some(Scheme::from(uri.scheme().as_str())).filter(|scheme| *scheme != Scheme::Unsupported),
+                        authority.port_to_u16().ok().flatten(),
+                    )
+                })
+            })
+            .or_else(|| {
+                let authority = format!("//{}", value.trim());
+                UriRef::parse(authority.as_str()).ok().and_then(|uri| {
+                    uri.authority()
+                        .map(|parsed| (parsed.host().to_string(), None, parsed.port_to_u16().ok().flatten()))
+                })
+            })
+            .unwrap_or_else(|| (value.trim().to_string(), None, None))
+    }
+    /// Create a new endpoint with a custom domain while preserving all other properties
+    pub fn with_domain(&self, domain: impl Into<String>) -> Self {
+        let (domain, scheme, port) = Self::split_domain(domain.into().as_str());
+        Self {
+            domain,
+            scheme: scheme.or_else(|| self.scheme.clone()),
+            port: port.or(self.port),
+            ..self.clone()
+        }
+    }
+}
+impl From<Location> for Endpoint {
+    fn from(value: Location) -> Self {
+        let domain = value.host().unwrap_or_default();
+        let port = value.port();
+        Self::from_parts(domain, Some(value.scheme()), port)
+    }
+}
+impl From<Repository> for Endpoint {
+    fn from(value: Repository) -> Self {
+        value.location().into()
     }
 }
 impl<T> FallbackResponse for Fallback<T>

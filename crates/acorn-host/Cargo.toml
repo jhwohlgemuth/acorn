@@ -20,6 +20,7 @@ async-trait = { workspace = true, optional = true }
 chrono = { version = "0.4.41", default-features = false, features = ["clock"], optional = true }
 data-encoding = { workspace = true, optional = true }
 directories = { workspace = true, optional = true }
+eserde = { workspace = true, optional = true }
 futures = { workspace = true, features = ["std"], optional = true }
 jsonc-parser = { workspace = true, optional = true }
 nanoid = { workspace = true, optional = true }
@@ -40,7 +41,7 @@ url = { version = "2.5.7", optional = true }
 [features]
 default = []
 auth = ["http", "dep:async-trait", "dep:chrono", "dep:oauth2", "dep:openidconnect", "dep:secrecy", "dep:serde", "dep:serde_json", "dep:tokio", "tokio/macros", "tokio/net", "tokio/rt", "tokio/sync"]
-command = ["fs", "dep:acorn-cmd", "dep:acorn-schema", "dep:serde", "dep:serde_json"]
+command = ["fs", "dep:acorn-cmd", "dep:acorn-schema", "dep:eserde", "dep:serde", "dep:serde_json"]
 config = ["dep:jsonc-parser", "dep:serde", "dep:serde_json", "dep:serde_norway"]
 download = ["fs", "http", "dep:futures", "dep:tokio"]
 fs = ["dep:tempfile", "acorn-core/digest", "dep:data-encoding", "dep:directories", "dep:nanoid", "dep:ring", "dep:url"]
@@ -49,6 +50,10 @@ netrc = ["dep:secrecy"]
 selected-folder = ["fs", "dep:cap-fs-ext", "dep:cap-std"]
 source = ["fs", "http", "dep:acorn-cmd", "dep:tokio"]
 terminal = ["dep:owo-colors"]
+transfer = ["command", "download", "netrc", "dep:rustix", "tokio/macros"]
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.4", features = ["fs"], optional = true }
 
 [dev-dependencies]
 axum = { workspace = true, features = ["http1", "json", "tokio"] }

@@ -22,6 +22,9 @@ use std::io::{stdin, stdout, IsTerminal};
 use std::path::{Path, PathBuf};
 
 const MAX_MANUAL_WORK: usize = 256;
+pub mod candidate;
+pub mod capture;
+pub mod delivery;
 pub mod graduation;
 mod source;
 /// Apply one proposal after a human reviews its stored source and proposed index.

@@ -82,6 +82,9 @@ try {
         const title = reviewTab ? "Review" : name;
         await page.locator(`nav a[title="${title}"]`).click();
         if (reviewTab) await page.getByRole("group", { name: "Review type" }).getByRole("button", { name: reviewTab, exact: true }).click();
+        if (name === "Settings" && await page.locator("#appearance-settings").getAttribute("open") === null) {
+            await page.locator("#appearance-settings > summary").click();
+        }
     };
     const shot = async (name) => page.screenshot({ path: resolve(output, `${name}.png`), fullPage: true });
     const noOverflow = async (name) => {
@@ -925,7 +928,6 @@ try {
     checks.push("Icon diff buttons switch formats exclusively and preserve both inputs");
     checks.push("JSON Patch distinguishes equal, changed, and invalid documents without clearing inputs");
     await nav("Settings");
-    await page.locator("#appearance-settings > summary").click();
     const themeSelectors = page.getByRole("group", { name: "Themes" });
     const acornTheme = themeSelectors.getByRole("group", { name: "ACORN theme" });
     assert.equal(await acornTheme.getByRole("group", { name: "ACORN color mode" }).getByRole("button").count(), 3);
@@ -1032,6 +1034,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "uswds");
     assert.equal(await page.locator("#theme-toggle").isVisible(), false);
     assert.equal(await page.locator(".theme-static").isVisible(), true);
+    await page.locator("#appearance-settings > summary").click();
     await page.locator('[data-theme-choice="dark"]').click();
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
     assert.equal(await page.locator("#theme-toggle").isVisible(), true);
@@ -1092,23 +1095,50 @@ try {
     await page.getByText(/ROR 2.15/).waitFor({ timeout: 60000 });
     await page.locator(".organization-table tbody tr").first().waitFor();
     await page.locator("#geospatial-map canvas").waitFor({ timeout: 60000 });
-    const layerButton = page.locator(".map-layer-widget > summary");
+    const layerButton = page.locator(".map-layer-widget:not(.map-czml) > summary");
     const layerButtonBox = await layerButton.boundingBox();
     assert.ok(layerButtonBox && layerButtonBox.width <= 32 && layerButtonBox.height <= 36, "Layer selector matches the compact Cesium controls");
     const layerIconBox = await layerButton.locator("svg").boundingBox();
     assert.ok(layerIconBox && layerIconBox.width >= 23 && layerIconBox.height >= 23, "Layer icon matches the visual scale of the Cesium controls");
     assert.ok(layerIconBox && Math.abs(layerIconBox.x + layerIconBox.width / 2 - layerButtonBox.x - layerButtonBox.width / 2) <= 1 && Math.abs(layerIconBox.y + layerIconBox.height / 2 - layerButtonBox.y - layerButtonBox.height / 2) <= 1, "Layer icon is centered within its control");
     const homeButtonBox = await page.locator(".cesium-home-button").boundingBox();
-    const perspectiveButtonBox = await page.locator(".cesium-sceneModePicker-button3D").boundingBox();
+    const perspectiveButtonBox = await page.locator(".cesium-sceneModePicker-wrapper > button").first().boundingBox();
     assert.ok(homeButtonBox && perspectiveButtonBox && layerButtonBox.height === homeButtonBox.height && layerButtonBox.height === perspectiveButtonBox.height, `Layers, Home and Perspective controls have equal rendered heights (${layerButtonBox.height}, ${homeButtonBox?.height}, ${perspectiveButtonBox?.height})`);
     assert.ok(homeButtonBox && homeButtonBox.x - (layerButtonBox.x + layerButtonBox.width) >= 6, "Layer selector is separated from the Home control");
-    assert.match(await layerButton.getAttribute("aria-label"), /^Map layers: /);
+    const czmlControl = page.getByLabel("Load CZML", { exact: true });
+    const czmlBox = await czmlControl.boundingBox();
+    assert.equal(czmlBox.height, layerButtonBox.height, "CZML matches the other icon controls");
+    await czmlControl.click();
+    const czmlPanel = page.locator(".map-czml-panel");
+    const czmlPicker = czmlPanel.getByLabel("Choose CZML", { exact: true });
+    const scene = JSON.parse(await readFile(new URL("../../../tests/fixtures/schema/czml/acorn/scene.czml", import.meta.url), "utf8"));
+    const geometry = scene.map(({ billboard: _billboard, ...packet }) => packet);
+    const rowsBeforeOverlay = await page.locator(".organization-table tbody tr").count();
+    await czmlPicker.setInputFiles({ name: "scene.czml", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(geometry)) });
+    await czmlPanel.getByRole("status").filter({ hasText: "scene.czml · 2 entities" }).waitFor();
+    await czmlPanel.getByRole("button", { name: "Play", exact: true }).click();
+    await czmlPanel.getByRole("button", { name: "Pause", exact: true }).click();
+    await czmlPanel.getByLabel("Timeline", { exact: true }).press("End");
+    assert.equal(await czmlPanel.getByLabel("Timeline", { exact: true }).inputValue(), "1000");
+    await czmlPicker.setInputFiles({ name: "resources.czml", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(scene)) });
+    await czmlPanel.getByRole("alert").filter({ hasText: "external resources are not supported" }).waitFor();
+    assert.equal(await czmlPanel.getByRole("status").filter({ hasText: "scene.czml · 2 entities" }).count(), 1, "Rejected replacement preserves the existing overlay");
+    await czmlPicker.setInputFiles({ name: "oversized.czml", mimeType: "application/json", buffer: Buffer.alloc(2 * 1024 * 1024 + 1, 32) });
+    await czmlPanel.getByRole("alert").filter({ hasText: "at most 2 MiB" }).waitFor();
+    await czmlPanel.getByRole("button", { name: "Clear overlay", exact: true }).click();
+    assert.equal(await czmlPanel.getByRole("status").count(), 0);
+    assert.equal(await page.locator(".organization-table tbody tr").count(), rowsBeforeOverlay, "Overlay changes preserve the project table");
+    await page.waitForFunction(() => document.activeElement === document.querySelector('.map-czml input[type="file"]'));
+    await page.keyboard.press("Escape");
+    assert.equal(await czmlControl.evaluate(node => node === document.activeElement), true);
+    checks.push("Local CZML loads geometry and playback, preserves an overlay after rejected replacements, and clears without changing project rows");
+    assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");
     await layerButton.click();
     await page.locator(".map-basemap [role=radio]").first().waitFor();
     assert.equal(await page.locator(".map-basemap [role=radio]").count(), 4, "Every basemap is directly discoverable");
     await shot("geospatial-layers");
-    await page.getByText("Natural Earth II", { exact: true }).click();
-    assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");
+    await page.getByRole("radio", { name: "Black Marble", exact: true }).click();
+    assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Black Marble");
     await layerButton.click();
     const mapHeight = await page.locator("#geospatial-map").evaluate((node) => node.clientHeight);
     await page.locator(".cesium-fullscreenButton").click();
@@ -1135,6 +1165,7 @@ try {
     checks.push("Layer selector matches the compact Cesium toolbar controls and exposes an accessible label");
     checks.push("Cesium fullscreen resizes and restores the map; Home centers on ORNL");
     await nav("Settings");
+    await page.locator("#browser-storage > summary").click();
     await page.getByRole("button", { name: "Delete all data", exact: true }).click();
     await nav("Discover identifiers");
     await page.locator("#content-editor").fill("ROR: https://ror.org/01qz5mb56 DOI: 10.5281/zenodo.10000001");
@@ -1311,6 +1342,7 @@ try {
     }
     checks.push("Portrait and landscape routes avoid horizontal overflow; desktop resize clears drawer inertness");
     await nav("Settings");
+    await page.locator("#browser-storage > summary").click();
     await page.getByRole("button", { name: "Delete all data", exact: true }).click();
     await nav("Portfolio");
     await page.getByRole("heading", { name: "No research activities loaded" }).waitFor();
@@ -1344,14 +1376,14 @@ try {
     await page.locator("#repository-token").fill("browser-test-secret");
     await page.getByRole("button", { name: "Save token", exact: true }).click();
     await page.getByText("Token •••••••• configured for all repository URLs.").waitFor();
-    for (const source of ["acorn-test/bucket", "https://gitlab.com/acorn-test/bucket"]) {
+    for (const [index, source] of ["acorn-test/bucket", "https://gitlab.com/acorn-test/bucket"].entries()) {
         await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill(source);
         await page.getByRole("combobox", { name: "Branch / tag / commit (optional)", exact: true }).fill(source.startsWith("https") ? "release/v1" : "main");
-        await page.getByRole("button", { name: "Load bucket", exact: true }).click();
-        await page.locator('.bucket-success[role="status"]').getByText(/Bucket loaded: 1 file/).waitFor();
-        await page.getByRole("button", { name: "Load bucket", exact: true }).waitFor();
+        await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click();
+        await page.locator('.bucket-success[role="status"]').getByText(`${index + 1} buckets · ${index + 1} files · 0 entries skipped · 0 downloads unavailable.`, { exact: true }).waitFor();
+        await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).waitFor();
     }
-    await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
+    await page.locator(".sidebar-session").getByText("2 activities · 2 files", { exact: true }).waitFor();
     await page.locator(".sidebar-session").click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     await nav("Home");
@@ -1369,14 +1401,14 @@ try {
     assert.equal(await page.evaluate(() => window.acornRemote.credentialStatus()), "");
     await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill("acorn-test/bucket");
     await page.getByRole("combobox", { name: "Branch / tag / commit (optional)", exact: true }).fill("pending");
-    await page.getByRole("button", { name: "Load bucket", exact: true }).click();
+    await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: /cancelled/ }).waitFor();
     if (pendingRemote) await pendingRemote.abort().catch(() => {});
     await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill("http://github.com/acorn-test/bucket");
-    await page.getByRole("button", { name: "Load bucket", exact: true }).click();
+    await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: /public HTTPS/ }).waitFor();
-    assert.ok(await page.locator(".loaded-tree > summary").textContent().then((text) => text.includes("1 loaded files")));
+    assert.ok(await page.locator(".loaded-tree > summary").textContent().then((text) => text.includes("2 loaded files")));
     await nav("Research Activity");
     assert.equal(await page.locator("#content").inputValue(), remoteContent);
     await page.locator("#content-editor .tok-propertyName").first().waitFor();
@@ -1762,7 +1794,7 @@ try {
     await reviewSave.getByText(/1 files loaded/).waitFor();
     await reviewSave.locator('nav a[title="Review"]').click();
     await reviewSave.locator("#content-editor").waitFor();
-    const reviewSaveButton = reviewSave.locator("#tool-save");
+    const reviewSaveButton = reviewSave.locator(".save-action");
     assert.equal(await reviewSaveButton.isDisabled(), true, "unchanged Review content cannot be saved");
     await reviewSave.locator("#content-editor").fill("");
     assert.equal(await reviewSaveButton.isDisabled(), true, "empty Review content cannot be saved");
@@ -1774,7 +1806,7 @@ try {
     assert.equal(await fullscreenSave.isVisible(), true);
     assert.ok((await fullscreenSave.boundingBox()).x > (await reviewSave.locator(".code-editor.is-fullscreen .editor-run-action").boundingBox()).x, "fullscreen Save follows Run");
     await reviewSave.locator("#content-editor").press("ControlOrMeta+s");
-    await reviewSave.waitForFunction(() => document.getElementById("tool-save")?.disabled === true);
+    await reviewSave.waitForFunction(() => document.querySelector(".editor-save-action")?.disabled === true);
     await reviewSave.waitForFunction(async expected => (await window.acornWorkspaceStorage.restore())?.files?.some(file => file.path === "review.json" && file.content === expected), firstSaved);
     const reviewPopupEvent = context.waitForEvent("page");
     await reviewSave.locator(".code-editor:has(#content)").getByRole("button", { name: "Open code editor in new tab" }).click();
@@ -1784,10 +1816,10 @@ try {
     assert.equal(await popupSave.isDisabled(), true, "popout Save starts disabled for unchanged content");
     const secondSaved = `${firstSaved} `;
     await reviewPopup.locator("#content-editor").fill(secondSaved);
-    await reviewPopup.waitForFunction(() => document.getElementById("tool-save")?.disabled === false);
+    await reviewPopup.waitForFunction(() => document.querySelector(".editor-save-action")?.disabled === false);
     assert.ok((await popupSave.boundingBox()).x > (await reviewPopup.locator(".editor-run-action").boundingBox()).x, "popout Save follows Run");
     await reviewPopup.locator("#content-editor").press("ControlOrMeta+s");
-    await reviewPopup.waitForFunction(() => document.getElementById("tool-save")?.disabled === true);
+    await reviewPopup.waitForFunction(() => document.querySelector(".editor-save-action")?.disabled === true);
     await reviewPopup.waitForFunction(async expected => (await window.acornWorkspaceStorage.restore())?.files?.some(file => file.path === "review.json" && file.content === expected), secondSaved);
     await reviewPopup.close();
     await reviewSave.close();

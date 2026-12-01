@@ -3,7 +3,7 @@ type: Plan
 title: Opt-in netrc authentication for native downloads
 description: Validate the completed native netrc download path on Windows and close its release checks.
 created: "2026-11-11"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [acorn-host, acorn-lib, acorn-cli]
@@ -12,6 +12,10 @@ status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-host/src/`, `netrc library/CLI fixtures`, `docs/src/packages/acorn-host.md`, `docs/src/cli-reference/configuration.md`, `current workspace check logs`; overlapping history through `b8579271` and the existing uncommitted tree. Host/library/CLI opt-in netrc implementation and macOS/Linux evidence remain valid. The broad Rust checks now have fresh local results; NTR-07 still requires native Windows validation when that owner-deferred track resumes. No Earthdata interoperability claim is added. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome and boundaries
 

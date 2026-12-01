@@ -50,6 +50,34 @@ fn work() -> Work {
     }))
     .expect("OpenAlex work fixture should deserialize")
 }
+
+#[tokio::test]
+async fn test_authenticated_work_uses_bounded_header_only_transport() {
+    use crate::io::api::Configuration;
+    use crate::io::http::{HttpRequest, HttpResponse, HttpService};
+    struct Provider;
+    #[async_trait::async_trait]
+    impl HttpService for Provider {
+        async fn execute(&self, request: HttpRequest) -> crate::io::ApiResult<HttpResponse> {
+            assert_eq!(request.headers.get("authorization").unwrap(), "Bearer fixture-openalex-key");
+            assert!(!request.url.contains("api_key"));
+            assert!(!request.url.contains("fixture-openalex-key"));
+            assert!(request.url.starts_with("https://api.openalex.org/works/doi:"));
+            assert!(!request.follow_redirects);
+            assert!(!request.allow_anonymous_fallback);
+            assert_eq!(request.max_response_bytes, Some(4 * 1024 * 1024));
+            Ok(HttpResponse {
+                body: serde_json::to_vec(&work()).unwrap(),
+                headers: http::HeaderMap::new(),
+                status_code: 200,
+            })
+        }
+    }
+    let mut options = Options::default().with_domain("api.openalex.org").with_identifier("10.1038/nature12373");
+    options.token = "fixture-openalex-key".to_string().into();
+    let result = openalex::work_with(&options, &Provider).await.unwrap();
+    assert_eq!(result.title, "Example work");
+}
 #[test]
 fn test_endpoint_uses_application_configuration() {
     let endpoint = Endpoint::from_template("openalex").expect("OpenAlex endpoint should be configured");
@@ -58,7 +86,6 @@ fn test_endpoint_uses_application_configuration() {
     assert_eq!(resource.name, "work");
     assert_eq!(resource.template, "{{ base }}/works/doi:{{ identifier }}{{ query }}");
 }
-
 #[test]
 fn test_work_failure_preserves_previous_success() {
     let first = openalex::merge_work_result(
@@ -109,7 +136,6 @@ fn test_work_merges_missing_fields_into_existing_output() {
     assert_eq!(output.funding.as_ref().map(Vec::len), Some(1));
     assert!(result.failures.is_empty());
 }
-
 #[tokio::test]
 async fn test_work_requires_doi() {
     assert!(openalex::work(&Options::default()).await.is_err());

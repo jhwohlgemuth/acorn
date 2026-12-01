@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-intake-review"
+description = "Enables the export_intake_review command without any pre-configured scope."
+commands.allow = ["export_intake_review"]
+
+[[permission]]
+identifier = "deny-export-intake-review"
+description = "Denies the export_intake_review command without any pre-configured scope."
+commands.deny = ["export_intake_review"]

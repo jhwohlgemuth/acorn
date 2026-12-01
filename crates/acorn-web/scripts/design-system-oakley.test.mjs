@@ -39,6 +39,43 @@ async function assertWinkTiltsRight(page, selector) {
     assert.ok(Math.abs(tilt.settled) < 0.001, `${selector} returns upright: ${JSON.stringify(tilt)}`);
 }
 
+test("thinking bars stay staggered during animation and with reduced motion", async () => {
+    const browser = await browserType.launch();
+    try {
+        const page = await browser.newPage();
+        const cases = [
+            [preview, "#states [data-st='thinking'] .ok-bar", false],
+            [preview, "#states [data-st='thinking'] .okp-bar", true],
+            [new URL("design-system/index.html", root), "#agent-avatar-thinking .ok-bar", false],
+            [new URL("design-system/oakley/svg/oakley-thinking.svg", root), ".ok-bar", false],
+            [new URL("design-system/oakley/svg/pixel/oakley-pixel-thinking.svg", root), ".okp-bar", false],
+        ];
+        for (const [url, selector, pixel] of cases) {
+            await page.emulateMedia({ reducedMotion: "no-preference" });
+            await page.goto(url.href);
+            if (url === preview) await page.locator(`[data-style='${pixel ? "pixel" : "smooth"}']`).click();
+            const bars = page.locator(selector);
+            assert.equal(await bars.count(), 5);
+            const minimumSpread = await bars.evaluateAll((elements) => {
+                const animations = elements.map((element) => element.getAnimations()[0]);
+                animations.forEach((animation) => animation.pause());
+                const spreads = Array.from({ length: 1801 }, (_, time) => {
+                    animations.forEach((animation) => { animation.currentTime = time; });
+                    const heights = elements.map((element) => element.height.baseVal.value * new DOMMatrix(getComputedStyle(element).transform).d);
+                    return Math.max(...heights) - Math.min(...heights);
+                });
+                return Math.min(...spreads);
+            });
+            assert.ok(minimumSpread > 0.1, `${url.href} stays staggered across two animation cycles`);
+            await page.emulateMedia({ reducedMotion: "reduce" });
+            const restHeights = await bars.evaluateAll((elements) => elements.map((element) => element.height.baseVal.value * new DOMMatrix(getComputedStyle(element).transform).d));
+            assert.deepEqual(restHeights, selector.includes("okp-bar") ? [1, 3, 5, 3, 1] : [4, 8, 12, 9, 5]);
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
 test("catalog links its Oakley specimen to the preview", () => {
     assert.match(catalog, /<section class="specimen" id="agent-avatar">/);
     assert.match(catalog, /href="oakley\/index\.html"/);

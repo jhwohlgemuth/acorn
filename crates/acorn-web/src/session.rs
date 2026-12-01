@@ -44,8 +44,23 @@ pub struct Workspace {
     /// Repository origin for a remote snapshot, if present.
     #[serde(default)]
     pub source: Option<WorkspaceSource>,
+    /// Repository snapshots keyed by their workspace path namespace.
+    #[serde(default)]
+    pub buckets: BTreeMap<String, WorkspaceBucket>,
     /// Skipped or rejected files from the last selection.
     pub skipped: usize,
+}
+/// One repository bucket and the requested ref used when refreshing it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkspaceBucket {
+    /// Credential-free source provenance pinned to the downloaded revision.
+    pub source: WorkspaceSource,
+    /// Branch, tag or commit originally requested; empty means the default branch.
+    pub reference: String,
+    /// Whether the original URL selected a file instead of a directory.
+    #[serde(default)]
+    pub file: bool,
 }
 /// Provenance of a repository snapshot without credentials or absolute file authority.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -76,6 +91,30 @@ impl Workspace {
             })
             .collect()
     }
+    /// Repository list including an older single-bucket workspace.
+    pub fn bucket_list(&self) -> BTreeMap<String, WorkspaceBucket> {
+        self.source.as_ref().map_or_else(
+            || {
+                self.buckets
+                    .iter()
+                    .map(|(prefix, bucket)| {
+                        let file = bucket.file || self.files.iter().any(|file| file.path == format!("{prefix}/{}", bucket.source.path));
+                        (prefix.clone(), WorkspaceBucket { file, ..bucket.clone() })
+                    })
+                    .collect()
+            },
+            |source| {
+                BTreeMap::from([(
+                    self.next_bucket_prefix(),
+                    WorkspaceBucket {
+                        source: source.clone(),
+                        reference: source.revision.clone(),
+                        file: self.files.iter().any(|file| file.path == source.path),
+                    },
+                )])
+            },
+        )
+    }
     /// Total encoded content bytes.
     pub fn bytes(&self) -> usize {
         self.files.iter().map(|file| file.content.len()).sum()
@@ -88,6 +127,50 @@ impl Workspace {
             .filter(|file| !MimeType::from(file.path.as_str()).is_image())
             .map(|file| file.content.clone())
             .unwrap_or_default()
+    }
+    fn namespaced(&self) -> Self {
+        match &self.source {
+            | None => self.clone(),
+            | Some(source) => {
+                let prefix = self.next_bucket_prefix();
+                let files = self
+                    .files
+                    .iter()
+                    .map(|file| SuppliedFile {
+                        path: format!("{prefix}/{}", file.path),
+                        content: file.content.clone(),
+                    })
+                    .collect();
+                let validations = self
+                    .validations
+                    .iter()
+                    .map(|(path, value)| (format!("{prefix}/{path}"), value.clone()))
+                    .collect();
+                let selected = self.selected.as_ref().map(|path| format!("{prefix}/{path}"));
+                let buckets = BTreeMap::from([(
+                    prefix,
+                    WorkspaceBucket {
+                        source: source.clone(),
+                        reference: source.revision.clone(),
+                        file: self.files.iter().any(|file| file.path == source.path),
+                    },
+                )]);
+                Self {
+                    files,
+                    validations,
+                    selected,
+                    buckets,
+                    source: None,
+                    skipped: self.skipped,
+                }
+            }
+        }
+    }
+    fn next_bucket_prefix(&self) -> String {
+        (1..=FILE_COUNT + 1)
+            .map(|number| format!("bucket-{number}"))
+            .find(|prefix| !self.buckets.contains_key(prefix) && !self.files.iter().any(|file| file.path.starts_with(&format!("{prefix}/"))))
+            .unwrap_or_else(|| "bucket-next".into())
     }
     /// Accept a selection atomically; total failure preserves the prior session.
     pub fn replace(&self, selection: Selection) -> Self {
@@ -117,6 +200,7 @@ impl Workspace {
                 files: accepted.into_values().collect(),
                 skipped,
                 source: None,
+                buckets: BTreeMap::new(),
                 validations: BTreeMap::new(),
             }
         }
@@ -132,16 +216,176 @@ impl Workspace {
             .selected
             .as_ref()
             .is_none_or(|path| checked.files.iter().any(|file| &file.path == path));
-        (checked.files == self.files && selected_exists).then_some(self)
+        let sources_valid = self.buckets.len() <= FILE_COUNT
+            && (self.source.is_none() || self.buckets.is_empty())
+            && self.source.as_ref().is_none_or(|source| source.link("index.json").is_some())
+            && self.buckets.iter().all(|(prefix, bucket)| {
+                !prefix.is_empty()
+                    && prefix.len() <= 64
+                    && prefix.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                    && bucket.reference.len() <= 1024
+                    && !bucket.reference.chars().any(char::is_control)
+                    && bucket.source.link("index.json").is_some()
+                    && self.files.iter().any(|file| file.path.starts_with(&format!("{prefix}/")))
+            });
+        (checked.files == self.files && selected_exists && sources_valid).then_some(self)
+    }
+    /// Resolve the exact repository and original path for a workspace file.
+    pub fn source_for<'a>(&'a self, path: &'a str) -> Option<(&'a WorkspaceSource, &'a str)> {
+        self.buckets
+            .iter()
+            .find_map(|(prefix, bucket)| path.strip_prefix(&format!("{prefix}/")).map(|relative| (&bucket.source, relative)))
+            .or_else(|| self.source.as_ref().map(|source| (source, path)))
+    }
+    /// Pinned source URL for a file from any loaded bucket.
+    pub fn source_link(&self, path: &str) -> Option<String> {
+        self.source_for(path).and_then(|(source, relative)| source.link(relative))
+    }
+    /// Append or refresh a bucket atomically within the combined workspace limits.
+    pub fn with_bucket(&self, selection: Selection, bucket: WorkspaceBucket) -> Result<Self, String> {
+        let WorkspaceBucket { source, reference, file } = bucket;
+        let base = self.namespaced();
+        let existing = base
+            .buckets
+            .iter()
+            .find(|(_, bucket)| {
+                bucket.source.kind == source.kind
+                    && bucket.source.host == source.host
+                    && bucket.source.project == source.project
+                    && bucket.source.path == source.path
+            })
+            .map(|(prefix, _)| prefix.clone());
+        let prefix = existing.clone().unwrap_or_else(|| base.next_bucket_prefix());
+        let scope = format!("{prefix}/");
+        let valid = Self::default().replace(selection.clone());
+        if source.link("index.json").is_none() || reference.len() > 1024 || reference.chars().any(char::is_control) {
+            Err("Repository provenance or reference is invalid. Existing sources are unchanged.".into())
+        } else if selection.files.is_empty() || valid.files.len() != selection.files.len() {
+            Err("The bucket exceeds file limits or contains invalid/duplicate paths. Existing sources are unchanged.".into())
+        } else {
+            let files = base
+                .files
+                .iter()
+                .filter(|file| !file.path.starts_with(&scope))
+                .cloned()
+                .chain(valid.files.into_iter().map(|file| SuppliedFile {
+                    path: format!("{scope}{}", file.path),
+                    content: file.content,
+                }))
+                .collect::<Vec<_>>();
+            let checked = Self::default().replace(Selection {
+                files: files.clone(),
+                skipped: 0,
+            });
+            if checked.files.len() != files.len() {
+                Err("Combined workspace exceeds its path, 500-file, 2 MiB per-file or 32 MiB total limit. Existing sources are unchanged.".into())
+            } else {
+                let selected = base
+                    .selected
+                    .filter(|path| checked.files.iter().any(|file| &file.path == path))
+                    .or(checked.selected.clone());
+                let validations = base.validations.into_iter().filter(|(path, _)| !path.starts_with(&scope)).collect();
+                let mut buckets = base.buckets;
+                buckets.insert(prefix, WorkspaceBucket { source, reference, file });
+                Ok(Self {
+                    buckets,
+                    selected,
+                    validations,
+                    skipped: selection.skipped,
+                    ..checked
+                })
+            }
+        }
+    }
+    /// Add a local source under a fresh namespace without replacing loaded repository files.
+    pub fn with_local_file(&self, file: SuppliedFile) -> Result<Self, String> {
+        let base = self.namespaced();
+        (1..=FILE_COUNT + 1)
+            .map(|number| format!("local-{number}/"))
+            .find(|prefix| !base.files.iter().any(|existing| existing.path.starts_with(prefix)))
+            .ok_or_else(|| "No local source namespace is available".to_string())
+            .and_then(|prefix| {
+                let path = format!("{prefix}{}", file.path);
+                let files = base
+                    .files
+                    .iter()
+                    .cloned()
+                    .chain(core::iter::once(SuppliedFile {
+                        path: path.clone(),
+                        content: file.content,
+                    }))
+                    .collect::<Vec<_>>();
+                let checked = Self::default().replace(Selection {
+                    files: files.clone(),
+                    skipped: 0,
+                });
+                if checked.files.len() != files.len() {
+                    Err("The local file exceeds workspace path, format or size limits. Existing sources are unchanged.".into())
+                } else {
+                    Ok(Self {
+                        selected: Some(path),
+                        validations: base.validations,
+                        buckets: base.buckets,
+                        skipped: base.skipped,
+                        ..checked
+                    })
+                }
+            })
+    }
+    /// Remove one bucket while retaining other files, selection and validation results.
+    pub fn without_bucket(&self, prefix: &str) -> Self {
+        let mut next = self.namespaced();
+        if next.buckets.remove(prefix).is_some() {
+            let scope = format!("{prefix}/");
+            next.files.retain(|file| !file.path.starts_with(&scope));
+            next.validations.retain(|path, _| !path.starts_with(&scope));
+            next.selected = next.selected.filter(|path| next.files.iter().any(|file| &file.path == path)).or_else(|| {
+                next.files
+                    .iter()
+                    .find(|file| !MimeType::from(file.path.as_str()).is_image())
+                    .map(|file| file.path.clone())
+            });
+        }
+        next
+    }
+}
+impl WorkspaceBucket {
+    /// Repository loader URL retaining the branch and file or directory selection.
+    pub fn load_url(&self) -> Option<String> {
+        let source = &self.source;
+        let path = if source.path.is_empty() {
+            Some(String::new())
+        } else {
+            encoded_path(&source.path)
+        };
+        source.link("index.json").zip(path).and_then(|(_, path)| {
+            let root = if source.kind == "github" { "github.com" } else { &source.host };
+            let project = encoded_path(&source.project);
+            project.and_then(|project| {
+                if self.reference.is_empty() {
+                    path.is_empty().then(|| format!("https://{root}/{project}"))
+                } else if self.reference.len() > 1024 || self.reference.chars().any(char::is_control) {
+                    None
+                } else {
+                    let separator = if source.kind == "gitlab" { "/-/" } else { "/" };
+                    let route = if self.file { "blob" } else { "tree" };
+                    Some(format!(
+                        "https://{root}/{project}{separator}{route}/{}/{path}",
+                        self.reference.percent_encode()
+                    ))
+                }
+            })
+        })
     }
 }
 impl WorkspaceSource {
     /// Construct a source file link pinned to the revision used for loading.
     pub fn link(&self, path: &str) -> Option<String> {
         let host = self.host.as_str();
-        let safe_host = !host.is_empty() && host.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'));
-        let safe_revision = self.revision.len() >= 40 && self.revision.bytes().all(|byte| byte.is_ascii_hexdigit());
-        (safe_host && safe_revision)
+        let safe_host = !host.is_empty() && host.len() <= 253 && host.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'));
+        let safe_revision = matches!(self.revision.len(), 40 | 64) && self.revision.bytes().all(|byte| byte.is_ascii_hexdigit());
+        let safe_path = self.path.len() <= 4096 && (self.path.is_empty() || encoded_path(&self.path).is_some());
+        (safe_host && safe_revision && safe_path && self.project.len() <= 2048 && path.len() <= 4096)
             .then(|| encoded_path(&self.project).zip(encoded_path(path)))
             .flatten()
             .and_then(|(project, path)| match self.kind.as_str() {
@@ -173,7 +417,6 @@ fn encoded_path(path: &str) -> Option<String> {
         .collect::<Option<Vec<_>>>()
         .map(|parts| parts.join("/"))
 }
-
 /// Unique normalized organization, contributor or identifier values in validated records.
 pub fn entities(records: &[(&SuppliedFile, &Value)], field: &str) -> BTreeSet<String> {
     records

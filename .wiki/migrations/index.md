@@ -1,11 +1,14 @@
-# Migration Plans
+# Migration plans
 
-## Waiting on validation
+Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio review](../index.md#portfolio-review). These entries describe remaining work.
 
-- [Needle 2 to Needle 3 upgrade](needle-3-upgrade.md) - Linux x86_64 passed on Oklahoma and Linux ARM64 passed on Dante; NDL-02 is blocked on GSR-02 because runner 55645 cannot finish a tagged job.
+## Implementation and design
 
-## Planned
+- [Unify development toolchains with mise](mise-toolchain-integration.md) — Locked tool census and native/CI/Make migration remain; no mise inventory is checked in.
+- [Replace Docker with Podman in the Makefile](podman-makefile.md) — Make still uses Docker/Buildx; Podman migration and platform/publication evidence remain.
 
-- [acorn-web GridCN theme and components](acorn-web-shadcn-components.md) — Baseline, viability proof, dark-only fourth theme, and React map controls are accepted locally; separate GridCN catalog and Oakley previews remain.
-- [Mise development-tool integration](mise-toolchain-integration.md) — Use one locked, multiplatform tool inventory for local Make workflows and CI while preserving `rust-toolchain.toml` as the stable Rust contract.
-- [Podman-only Makefile migration](podman-makefile.md) — Replace Docker CLI and Buildx recipes with Podman-native build, run, publication, and multi-architecture manifest workflows across Linux, macOS, and Windows.
+## Acceptance and deferred work
+
+- [Needle 2 to Needle 3 upgrade](needle-3-upgrade.md) — Needle and Windows work deferred; historical Linux passes do not close the native Windows release row.
+
+See the [dependency network](../plan-network.md) and [execution locks](../parallel-execution.md) before claiming a phase.

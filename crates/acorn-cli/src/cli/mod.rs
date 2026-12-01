@@ -387,6 +387,18 @@ pub enum Commands {
         command: Option<ExecCommands>,
     },
 }
+/// Shells with checked-in ACORN completion files.
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum CompletionShell {
+    /// Bash shell.
+    Bash,
+    /// Fish shell.
+    Fish,
+    /// PowerShell.
+    Powershell,
+    /// Zsh shell.
+    Zsh,
+}
 #[derive(Debug, Subcommand)]
 #[command(long_about = None)]
 pub enum CreateCommands {
@@ -413,6 +425,12 @@ pub enum DownloadCommands {
     Model(Box<arguments::DownloadModel>),
     /// Download and verify the pinned Needle 3 engine, model, and license for this platform
     Needle,
+    /// Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer
+    Reviewed {
+        /// Read metadata or explicitly apply a reviewed plan
+        #[command(subcommand)]
+        command: arguments::transfer::Reviewed,
+    },
     /// Install the pinned Vale build used by prose analysis
     #[command(hide = true)]
     Vale,
@@ -440,8 +458,19 @@ pub enum ExecCommands {
 #[derive(Debug, Subcommand)]
 #[command(long_about = None)]
 pub enum ExecHookCommands {
+    /// Apply exact retained hook proposals after explicit review
+    Apply {
+        /// JSON returned by consented hook evaluation
+        #[arg(long)]
+        review: PathBuf,
+        /// Authorize the exact reviewed writes
+        #[arg(long)]
+        yes: bool,
+    },
     /// Evaluate one hook without applying its proposals.
     Check(Box<arguments::ExecHookCheck>),
+    /// Inspect capabilities, or evaluate against an exact prior inspection
+    Review(Box<arguments::ExecHookReview>),
 }
 #[derive(Debug, Subcommand)]
 #[command(long_about = None)]
@@ -468,6 +497,11 @@ pub enum InferCommands {
 #[derive(Debug, Subcommand)]
 #[command(long_about = None)]
 pub enum IntakeCommands {
+    /// Capture remote intake, review exact items, then admit only the selection.
+    Review {
+        #[command(subcommand)]
+        command: arguments::intake_review::Review,
+    },
     /// Graduate a local index, or poll the configured GitLab intake worker.
     Run(IntakeRunArguments),
     /// Export a reviewed project change as a unified diff and JSON receipt.
@@ -487,6 +521,24 @@ pub enum IntakeCommands {
         /// Explicit ACRE configuration used for intake and reporting.
         #[arg(long, value_hint = ValueHint::FilePath)]
         config: PathBuf,
+        /// Inspect eligible callbacks without changing the queue or contacting destinations.
+        #[arg(long)]
+        preview: bool,
+        /// Read durable outcomes for a prior reviewed selection without sending.
+        #[arg(long)]
+        receipts: bool,
+        /// Exact JSON review produced by --preview.
+        #[arg(long, value_hint = ValueHint::FilePath)]
+        review: Option<PathBuf>,
+        /// SHA-256 shown by the reviewed preview.
+        #[arg(long)]
+        sha256: Option<String>,
+        /// Exact reviewed callback identity; repeat to select multiple callbacks.
+        #[arg(long = "callback-id")]
+        callback_ids: Vec<String>,
+        /// Confirm the exact selected callback POSTs.
+        #[arg(long)]
+        yes: bool,
     },
     /// Stage JSONL from a local path, file URI, or GitLab file URL for local review.
     Stage {
@@ -670,6 +722,9 @@ pub struct Arguments {
     pub command: Option<Commands>,
     #[arg(long, hide = true)]
     pub markdown_help: bool,
+    /// Write a shell completion script to standard output.
+    #[arg(long, hide = true, value_enum, value_name = "SHELL")]
+    pub generate_completions: Option<CompletionShell>,
 }
 /// Container struct for working with subcommand run functions
 #[derive(Builder, Clone, Debug, Default)]
@@ -778,6 +833,16 @@ pub struct WatchOptions {
     pub poll_interval: SignedDuration,
     /// Whether any watched source requires network polling.
     pub network: bool,
+}
+impl From<CompletionShell> for clap_complete::Shell {
+    fn from(shell: CompletionShell) -> Self {
+        match shell {
+            | CompletionShell::Bash => Self::Bash,
+            | CompletionShell::Fish => Self::Fish,
+            | CompletionShell::Powershell => Self::PowerShell,
+            | CompletionShell::Zsh => Self::Zsh,
+        }
+    }
 }
 /// Resolve paths supported by structured export, including JSON Lines batches.
 pub(crate) async fn resolve_export_paths(path: &Option<PathBuf>, options: &CommandOptions) -> ApiResult<Vec<PathBuf>> {

@@ -3,15 +3,19 @@ type: Plan
 title: Browser RADS project templates and editor URL intake
 description: Accept bundled RADS templates and URL entry in the shared packaged desktop frontend.
 created: "2026-11-24"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [acorn-web, acorn-desktop]
 tags: [browser, desktop, rads, templates, editor, deep-links]
-status: planned
+status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-web/src/templates.rs`, `crates/acorn-web/scripts/template-smoke.mjs`, `crates/acorn-web/README.md`, `desktop acceptance checklist`; overlapping history through `b8579271` and the existing uncommitted tree. Shared templates, editor URL intake and archive generation are implemented and have browser fixtures. Only TPL-06 packaged webview, keyboard/deep-link and native-save acceptance remains. Reuse available shell/file contracts; a browser fixture is not native dialog evidence. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome
 

@@ -22,7 +22,7 @@ pub(crate) fn Code(text: String, language: String, #[props(default)] copyable: b
 pub(crate) fn CodeBlock(text: String, language: String, #[props(default = "Copy code")] label: &'static str) -> Element {
     rsx! {
         div { class: "code-block",
-            div { class: "code-toolbar", CopyButton { text: text.clone(), label } }
+            div { class: "code-toolbar", CopyButton { text: text.clone(), label, icon_only: true } }
             div { class: "code-viewport",
                 pre { Code { text, language } }
                 div { class: "line-numbers", "aria-hidden": "true" }

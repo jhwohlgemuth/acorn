@@ -1,70 +1,54 @@
-# Feature Plans
+# Feature plans
 
+Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio review](../index.md#portfolio-review). These entries describe remaining work.
 
-November 28 ABW execution: the owner prioritized desktop MVP and Oakley Ask on the current shared frontend, with manual acceptance after implementation. The macOS MVP and native Linux Debian/AppImage builds on Oklahoma and Dante are ready for owner acceptance; Linux package builds have recorded automated evidence. The current Cargo manifest/lockfile worktree is still dirty under in-progress ABW phases; GAT-00 waits for an explicit handoff. ABW-15 retains Linux UI acceptance, and browser/map acceptance remains open.
+> Retained external acceptance assets are sanitized; see [privacy and reuse limits](../privacy.md).
 
-> **Sanitized copy:** Account labels and related assets have been redacted. Historical checksums and import results describe the originals; see [privacy and reuse limits](../privacy.md).
+## Implementation and design
 
-## Planned
+- [Browser and WebMCP metadata formatting parity](browser-format-parity.md) — FMT-09 shared Format/native-review integration is ready; FMT-10 retains cross-surface acceptance.
+- [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
+- [Grid component catalog and Oakley design previews](grid-design-previews.md) — SCU-02A/02B separate Grid catalog and Oakley previews remain; full frontend migration cancelled.
+- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — ACK-01 fit assessment can use the implemented shell; CopilotKit/A2UI and its reviewed workflow remain distinct from native Oakley.
+- [Database-backed artifact generation](database-backed-artifact-generation.md) — DBA-02 SQLite current/revision resolution is ready; renderers and provenance follow.
+- [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — SPD-04 browser OAuth and SPD-24 cache coordination ready; capture, native cache and tenant acceptance remain.
+- [Interactive metadata chat and terminal prompts](interactive-metadata-chat.md) — IMC-12 TUI consumer seam and IMC-14 multi-select are ready; final release follows.
+- [Model acquisition and metadata hardening](model-acquisition-hardening.md) — MOD-03 typed request/file-set API and consumer migration remain; independent producer artifacts and registry matrix pending.
+- [CZML standard data model](czml-standard-model/index.md) — CZM-14 public usage/classification documentation; optional AGI types require a confirmed consumer.
+- [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
+- [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
+- [Add read-only dPID research-object support](dpid-research-object-support.md) — Resolver/trust fixtures, PID/RO-Crate model and read-only adapters remain.
+- [Pilot optional CEL metadata validation profiles](cel-validation-profile-pilot.md) — Rule owner, representative corpus and enforceable runtime budgets before optional CEL integration.
+- [Azure Cosmos DB bucket downloads](azure-cosmos-buckets.md) — Named consumer/container and SDK qualification before Cosmos integration.
+- [Release-gated Beam inference integration](beam-inference-integration.md) — Verified model release/license/serving contract before Beam fixtures or integration.
+- [Swift SLM capability profile](swift-slm-profile.md) — Swift license/host/runner/quality gates remain; an available Mac is not a model acceptance result.
+- [Julia decision sidecar profile](julia-decision-sidecar.md) — Julia protocol, pinned runner/assets, parity and quality gates remain; final release depends on ADP.
+- [Install and operate the acornd background service](acornd-service.md) — macOS ARM64 daemon release wiring/publication, signed activation and SSH; final docs/gates. Recorded native runner/key readiness is not release acceptance.
+- [Automated JSONL management with the Vergil GitLab bot](vergil-gitlab-jsonl-automation/index.md) — BOT authority/boot/intake/recovery/review/report/schedule acceptance first; PA integration deferred until BOT-03.
+- [Power Automate Teams workflow bot](powerautomate-teams-bot/index.md) — Owner-only slice exists; PAB-02 interaction/privacy gate then governed solution, durable effects and pilot release.
+- [Intake approval pilot acceptance and cutover](powerapps-jsonl-intake/approval-release/index.md) — Participant/usability, role denial and real service-fault evidence before explicitly approved cutover.
+- [Shared Power Platform intake deployment](powerapps-jsonl-intake/shared-deployment/index.md) — PA-41A and named environment, owners, DLP/licensing/roles/storage policy before shared deployment.
+- [Windows acornd service, bundle, and acceptance](acornd-windows.md) — Windows SCM, registration, control, signed bundle and SSH remain owner-deferred.
+- [Headless CI SharePoint JSONL download](sharepoint-headless-ci-download/index.md) — Shared auth exists; SPD-26 accepted capture/native handoff and tenant federation approval precede HCI.
 
-- [Rust browser and Tauri desktop workspace for ACORN tools](acorn-browser-workspace/index.md) - The Dioxus browser has consolidated Review tabs, saved Portfolio tile order/visibility controls, and ASPECT/S3A construction routes. ABW-03/04/05/06/07/16/32 are accepted. ABW-19 is user-deferred pending a hosted new-build private-provider recheck; ABW-63–65 then add and accept multiple buckets before ABW-44/18 project-map work. ABW-72 adds bounded local CZML drop/picker overlays before ABW-08 browser functional acceptance. ABW-09 owns browser/macOS/Linux accessibility; deferred ABW-77 owns Windows accessibility, and ABW-78 owns final retirement. ABW-69 defines the later official React/shadcn/ui migration handoff. Desktop ABW-45–59 cover the host capability matrix after ABW-11/12/17 and before ABW-56 and native OS acceptance. ABW-70/71 add desktop and hosted-web bot status after the authenticated feed contract. See the [execution handoff](acorn-browser-workspace/execution-preparation.md).
-- [Research activity graph in the browser](browser-research-graph.md) - The searchable, accessible `/graph` and Turtle export are implemented; combined-source acceptance follows ABW-63–65.
-- [Browser RADS project templates and editor URL intake](browser-rads-templates.md) - The shared frontend now has three validated starters, a new-tab editor dropdown, project ZIP export, and bounded URL entry. TPL-06 awaits accepted ABW-11/12/17 packaged desktop and native-save evidence.
-- [Live bot observability over SSE](sse-bot-observability.md) - Coordination epic for the GitLab bot feed, later observation authentication, desktop dashboard, and authorized hosted-web view.
-- [Live GitLab bot status feed](gitlab-bot-live-status.md) - Add a bounded SSE view of bot state first, then authenticate bot observation before desktop or hosted browser connections.
-- [Browser and WebMCP metadata formatting parity](browser-format-parity.md) - Ship RAD JSON formatting through one portable WASM function, a tenth read-only WebMCP tool, and `/format`; expand only tested standard/syntax pairs, then reconcile the page with ABW-50 desktop local format.
-- [Optional USWDS browser theme](uswds-browser-theme.md) - The static ACORN component catalog and USWDS appearance are implemented; finish manual accessibility acceptance and retire the plan.
-- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) - After ABW-11 desktop integration acceptance, prove CopilotKit/A2UI compatibility and build a small allowlisted assistant display catalog if it passes; add opt-in Ask ACORN through the Oakley corner launcher and a CopilotKit chat island, grounded read-only tools, ACORN-backed fix previews, per-fix review, and explicit browser download or native save.
-- [Opt-in netrc authentication](netrc-support.md) - Native parser, selected-origin HTTPS Basic transport, verified BagIt download, and CLI flags are accepted. The supported subset is documented; NTR-07 waits for Windows native acceptance and a stable tree for auto-fixing lint. Earthdata compatibility remains outside the initial release claim.
-- [Interactive metadata chat and terminal prompts](interactive-metadata-chat.md) - Inline multi-turn `ask`, durable transcripts, reusable terminal controls, and interactive format review are in place; the TUI consumer seam, multi-select control, and release validation remain.
-- [CZML standard data model](czml-standard-model/index.md) - Add a portable, lossless `acorn_schema::standard::czml` model of CZML documents, packets, time-dynamic properties, materials, and core graphics, validated against pinned czml-writer schema examples, then register it as the approved `Standard::Czml`, with detection, schema checks, export, diff, and `--standard czml`.
-- [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) - Complete reusable OAuth 2.0/Entra browser/device authorization with ACRE auth profiles, verified account identity, scoped cache inspection/reset, cross-platform protected caching, existing Confirm controls and Graph file capture, consumed by SharePoint direct-URL intake and offline review; approved CLI tenant access is unverified, and it requires no operational app/flow changes.
-- [Model acquisition and metadata hardening](model-acquisition-hardening.md) - Complete identity-safe Hugging Face requests, exact GGUF metadata, and ModelKit/ModelPack interoperability evidence.
+## Acceptance and deferred work
 
-- [Power Automate Teams workflow bot](powerautomate-teams-bot/index.md) - Package a Workflows-authored Teams assistant as solution-aware flows with Dataverse sessions, requests, jobs, idempotent effects and receipts. The owner-only summarize request/reply slice is repaired and accepted; remaining phases decide the supported Teams interaction surface, then add ALM, durable routing, centralized responses, bounded capabilities, recovery and governed pilot release. The Sponsor Highlights intake and Vergil automation plans retain their own systems.
-
-- [Intake approval pilot acceptance and cutover](powerapps-jsonl-intake/approval-release/index.md) - Finish PA-40B/C participant retests and PA-40A usability/fidelity, plus PA-40D/E/F service authorization and fault acceptance, before PA-41/41A operational cutover and handoff. The isolated technical chain is accepted.
-- [Shared Power Platform intake deployment](powerapps-jsonl-intake/shared-deployment/index.md) - After PA-41A and target readiness, import the accepted solution into a named shared environment, accept it in isolation, then switch future links and notifications with rollback.
-
-- [Headless CI SharePoint JSONL download](sharepoint-headless-ci-download/index.md) - Follow SPD-26 shared functionality and acceptance on any one native OS with GitLab OIDC federation, ACRE workload profiles and read-only unattended capture/staging; seven bounded phases require approved app-only access and isolated live acceptance. No user credential cache or automatic apply/reporting.
-
-- [Installable acornd background service](acornd-service.md) - The source-built Linux MVP, macOS launchd implementation, and ACD-14 signed bundle verifier are accepted. ACD-27 native Mac acceptance has passed service identity, local control, jobs, automatic restart, and final-state verification after owner-reported lifecycle commands; logout, reboot, and uninstall remain open. ACD-15/18 signed Linux release and native local activation are accepted. ACD-31's SIGTERM cleanup repair merged; ACD-34 full v0.7.1 patch release and native upgrade are accepted, and ACD-32/33 retain native macOS/Windows local activation. Windows SCM, registration, local control, bundle, and SSH phases require a native Windows OS test environment for acceptance.
-- [Windows acornd service, bundle, and acceptance](acornd-windows.md) - Windows-only ACDW phases split from ACD: SCM hosting, registration, owner-verified control, signed bundle, local and SSH acceptance on a native Windows host.
-- [Automated JSONL management with the Vergil GitLab bot](vergil-gitlab-jsonl-automation/index.md) - PA-05/06/07/09 and BOT-02 are Waiting on validation, subject to their prerequisites. Service deployment, callback integration, reporting setup and authority decisions remain planned/blocked. This GitLab-only track is independent of SharePoint manual reporting and adds no bridge or list cleanup. Implemented runtime contracts await live deployment and end-to-end acceptance: protected runtime, callbacks, durable admission/cleanup, human review/merge and scheduled reporting.
-
-- [Sponsor highlights clarity](sponsor-highlights-clarity.md) - Add evidence-backed mission value, a consistent project synopsis, reviewed ASPECT graduation across schema, local CLI and other adapters, accessibility checks, and an approved distribution pilot.
-- [Grouped report separators](grouped-report-separators.md) - Extend the existing local --combine PDF with ordered project groups and full-page office dividers; keep individual report publication unchanged.
-- [Swift SLM capability profile](swift-slm-profile.md) - Release Tongue, Redact, and Title after licensing, host, artifact, and quality gates.
-- [Julia decision sidecar profile](julia-decision-sidecar.md) - Release advisory Choice and Noul decisions after independent parity and quality gates.
-- [Release-gated Beam inference integration](beam-inference-integration.md) - Verify released serving contracts, then evaluate an explicitly configured hosted or operator-owned endpoint independently of local SLM sidecars.
-
-- [Database-backed artifact generation](database-backed-artifact-generation.md) - Generate reproducible current or historical artifacts from canonical database state through existing typed renderers.
-- [CEL metadata validation-profile pilot](cel-validation-profile-pilot.md) - Evaluate bounded, optional institutional rules against existing Rust/Rhai behavior before adopting a CEL runtime; see the [OPA/CEL review](../_assets/opa-cel-review.md).
-- [dPID research-object support](dpid-research-object-support.md) - Recognize and resolve versioned dPIDs, import resolver RO-Crate metadata into RAD, and preserve manifest provenance through a read-only first release.
-- [Deterministic and assisted gather extraction](gather-extraction.md) - Selector requests and pure value normalization are implemented; HTML/CSS parser wiring waits for ABW’s manifest lock, followed by fetching, CLI/TUI composition, and explicit inference.
-- [Azure Cosmos DB bucket downloads](azure-cosmos-buckets.md) - After the provider-neutral source prerequisite, add a Cosmos DB for NoSQL container or logical partition as a read-only bucket source.
-
-## Waiting on validation
-
-- [Scheduled GitLab and SharePoint sync release](powerapps-jsonl-intake/scheduled-sync/index.md) - Catalog and approved-snapshot definitions are hardened and tested offline. SGS-01/02 need owner-selected isolated targets; SGS-03 activates an owned, monitored deployment after acceptance and PA-41A for operational mirroring.
-
-- [Needle routing and native capability parity](needle-router-native-parity.md) - Native routes cover 46/46 bounded rows; PAR-34's synthetic safety matrix is accepted and PAR-16 is ready for final explicit-dispatch release checks and documentation. Automatic Needle selection remains preview-only after failed calibration.
-- [Generic ask executor adapters](ask-executor-adapters.md) - Reusable local sidecar registration and configured CLI composition are landed with MCP, ACP, and endpoint bindings; remaining heterogeneous matrix and release evidence wait for PAR-16 native parity acceptance.
-- [Retained GitLab intake fallback hardening](powerapps-jsonl-intake/gitlab-fallback-hardening/index.md) - Complete isolated byte-boundary, concurrent-write and native-restore acceptance for the retained Off GitLab route; every remaining phase is blocked on authorized disposable systems or connector access, and passing evidence does not authorize restoration.
-
-## Epics
-
-- [Research Activity Index capability](research-activity-index/index.md) - ABW-40 private GitLab loading, ABW-42/43 projection/catalog, and ABW-60–62 catalog media are accepted; coordinates ABW-19 initial-index acceptance and ABW-63–65 multiple-bucket loading.
-- [PowerApp and Power Automate intake portfolio](powerapps-jsonl-intake/index.md) - Coordinates the accepted SharePoint baseline, report-first approval plans, retained GitLab fallback, shared deployment and boundaries with downloader, Teams, Vergil, editorial and enrichment work.
+- [Scheduled GitLab and SharePoint sync release](powerapps-jsonl-intake/scheduled-sync/index.md) — Offline definitions exist; named isolated targets/connector acceptance precede authorized activation.
+- [Retained GitLab intake fallback hardening](powerapps-jsonl-intake/gitlab-fallback-hardening/index.md) — Isolated byte-boundary, concurrent-writer and native restore acceptance need authorized disposable systems.
+- [ACORN CLI shell completion files](cli-shell-completions.md) — Completion implementation is complete; CSC-03 retains final lint/drift/help evidence after the dependency-build stall.
+- [Rust browser and Tauri desktop workspace for ACORN tools](acorn-browser-workspace/index.md) — Capability batch implemented; worksheet/native/provider/accessibility acceptance, Save-panel diagnosis and channel delivery remain. Windows, Needle and Apple signing deferred.
+- [Browser RADS project templates and editor URL intake](browser-rads-templates.md) — TPL-06 packaged template/deep-link/keyboard and native-save acceptance only.
+- [Research activity graph in the ACORN browser](browser-research-graph.md) — Graph/Turtle and bucket provenance implemented; GPH-07 combined-source acceptance remains.
+- [Add an optional USWDS theme to the ACORN browser workspace](uswds-browser-theme.md) — USW-05 observed screen-reader and live-map keyboard acceptance only.
+- [Live GitLab bot status feed](gitlab-bot-live-status.md) — Feed/auth implemented; GBO-01/02 sustained-client and deployment credential/origin acceptance remain.
+- [Opt-in netrc authentication for native downloads](netrc-support.md) — Implementation/macOS/Linux evidence accepted; NTR-07 native Windows acceptance deferred. Earthdata excluded.
+- [Needle routing and native capability parity](needle-router-native-parity.md) — PAR-16 final release is blocked on explicit resumption; all Needle work is indefinitely deferred.
+- [Generic ask executor adapters](ask-executor-adapters.md) — Heterogeneous executor matrix/release waits for owner-deferred PAR-16; existing non-Needle adapters remain available.
 
 ## Coordination
 
-- [Ask routing and sidecar coordination](slm-sidecars.md) - Orders the four independently executable plans without owning phases.
+- [PowerApp and Power Automate highlight intake portfolio](powerapps-jsonl-intake/index.md) — Coordinates approval release, fallback, shared deployment and scheduled sync; no duplicate phases.
+- [Live bot observability over SSE](sse-bot-observability.md) — Coordinates GBO live acceptance and ABW-70 native/deployment checks; hosted-web implementation accepted.
+- [Ask routing and sidecar coordination](slm-sidecars.md) — Coordinates deferred routing release and independent Swift/Julia feasibility; no duplicate phases.
 
-Application publishing now has checked browser/desktop coverage: browser preview ZIP/checksum build, upload and release-link integration is implemented; the desktop crate and unsigned development bundles are implemented, while ABW-23–30 still own signed artifacts and channels. Both are application artifacts, outside crates.io publishing. GitHub Pages is enabled and a mirror-triggered build/smoke/deploy workflow is configured locally; root and `/acorn/` Chromium checks pass. First hosted deployment and HTTPS enforcement await mirroring the workflow and certificate provisioning. GitLab archive public access and native publication remain unverified.
-
-ABW desktop checkpoint (November 29): unsigned macOS, Oklahoma x86-64 and Dante ARM64 builds include Oakley ACP and endpoint chat, selected-file checks, diagnostics, native exports, scoped credentials and outbound MCP tools. Real Keychain/Secret Service lifecycle tests, Linux package integrity checks and native Skill byte/cancel/failure smoke pass. Explicit Endpoint profiles now apply to chat and MCP HTTP requests. Repeatable category/network/transport fixtures and refreshed package checks pass; manual acceptance, broader category/standard coverage, routed inference and other native workflows remain open. See the [ABW plan](acorn-browser-workspace/index.md).
-
-ABW-54 endpoint chat and the separate ABW-75 outbound MCP slice are implemented and fixture-tested in the refreshed macOS/Linux packages. Both feed ABW-56; manual acceptance remains deferred. Their shared desktop command/consent lock is released at this checkpoint.
-
-Windows scheduling (November 29): the owner deferred all Windows-host work. ABW-76 → ABW-13, ABW-77 accessibility, and ABW-24 → ABW-28/29 publication form the grouped deferred track. ABW-48/53/56 and ABW-23/31 retain shared/macOS/Linux scope without Windows-host dependencies. ABW-09 accepts browser/macOS/Linux workflows; ABW-78 retires the plan only after both tracks close. Resume Windows only on explicit owner instruction; unavailable Windows rows remain unverified.
+See the [dependency network](../plan-network.md) and [execution locks](../parallel-execution.md) before claiming a phase.

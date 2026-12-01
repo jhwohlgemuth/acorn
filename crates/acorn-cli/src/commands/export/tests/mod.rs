@@ -19,7 +19,7 @@ use crate::commands::export::pdf::browser_executable;
 use crate::commands::export::{export_schema, run, run_with_import_context, tools, CrosswalkImportOptions};
 use crate::test::util::{fixture_path, temp_test_dir, TestCleanup};
 #[cfg(feature = "pdf")]
-use acorn::io::export::pdf::configured_browser_executable;
+use acorn::io::export::pdf::{configured_browser_executable, initialize_page, render_html_to_pdf, PdfMargins};
 #[cfg(feature = "pdf")]
 use acorn::util::constants::env::CHROME_PATH;
 use acorn_core::util::MimeType;
@@ -57,12 +57,9 @@ use which::which;
 mod updates;
 
 const OFFLINE: bool = true;
-
 #[cfg(feature = "pdf")]
 static PDF_VISUAL_TEST_LOCK: Mutex<()> = Mutex::new(());
-
 const TEST_THREADS: usize = 4;
-
 #[cfg(feature = "pdf")]
 async fn assert_pdf_visual_snapshot(test_name: &str, include_aspect: bool, snapshot: &str) -> Result<()> {
     let _guard = PDF_VISUAL_TEST_LOCK.lock().await;
@@ -116,7 +113,6 @@ async fn assert_pdf_visual_snapshot(test_name: &str, include_aspect: bool, snaps
         | Err(why) => Err(why),
     }
 }
-
 #[cfg(feature = "pdf")]
 fn copy_pdf_fixture(source: &Path, destination: &Path) -> Result<()> {
     create_dir_all(destination)
@@ -135,7 +131,6 @@ fn copy_pdf_fixture(source: &Path, destination: &Path) -> Result<()> {
                 })
         })
 }
-
 fn crosswalk_ready_activity() -> ResearchActivity {
     let orcid = AgentIdentifier::init()
         .value("https://orcid.org/0000-0002-1825-0097".to_string())
@@ -197,7 +192,6 @@ fn crosswalk_ready_activity() -> ResearchActivity {
         ..ResearchActivity::default()
     }
 }
-
 #[cfg(feature = "pdf")]
 fn pdf_test_browser() -> Result<PathBuf> {
     let configured = var_os(CHROME_PATH).map(PathBuf::from).filter(|path| path.is_file());
@@ -213,7 +207,6 @@ fn pdf_test_browser() -> Result<PathBuf> {
         .or(installed)
         .ok_or_else(|| eyre!("PDF visual snapshots require CHROME_PATH or an installed Chromium browser"))
 }
-
 #[cfg(feature = "pdf")]
 fn remove_aspect(path: &Path) -> Result<()> {
     read_to_string(path)
@@ -226,7 +219,6 @@ fn remove_aspect(path: &Path) -> Result<()> {
         .and_then(|value| serde_json::to_string_pretty(&value).map_err(|why| eyre!("Serialize PDF snapshot research activity — {why}")))
         .and_then(|content| write(path, content).map_err(|why| eyre!("Write PDF snapshot research activity — {why}")))
 }
-
 #[cfg(feature = "pdf")]
 fn render_first_pdf_page(pdf: &Path, output_prefix: &Path) -> Result<Vec<u8>> {
     which("pdftoppm")
@@ -244,7 +236,6 @@ fn render_first_pdf_page(pdf: &Path, output_prefix: &Path) -> Result<Vec<u8>> {
             | false => Err(eyre!("pdftoppm failed to render PDF visual snapshot with status {status}")),
         })
 }
-
 async fn run_structured_export(
     source: &Path,
     output: Option<PathBuf>,
@@ -281,7 +272,6 @@ async fn run_structured_export(
     )
     .await
 }
-
 fn silent() -> Verbosity {
     Verbosity::new(0, 1)
 }
@@ -1031,6 +1021,36 @@ async fn test_export_offline_rejects_remote_merge_request() {
     )
     .await;
     assert!(result.is_err_and(|why| why.to_string().contains("remote merge request")));
+}
+#[cfg(feature = "pdf")]
+#[tokio::test]
+#[ignore = "Requires installed Chromium"]
+async fn test_export_pdf_rejects_unavailable_images_before_replacing_output() {
+    let _guard = PDF_VISUAL_TEST_LOCK.lock().await;
+    let browser = pdf_test_browser().expect("installed test browser");
+    let session = initialize_page(true, Some(&browser)).await.expect("PDF session");
+    let directory = temp_test_dir("pdf-image-readiness");
+    let _cleanup = TestCleanup::new(directory.clone());
+    let output = directory.join("image.pdf");
+    write(&output, b"previous artifact").expect("existing output fixture");
+    let missing = render_html_to_pdf(
+        session.page(),
+        "<img src=\"data:image/png;base64,broken\">",
+        &output,
+        PdfMargins::Stylesheet,
+    )
+    .await;
+    assert!(missing
+        .expect_err("broken image must fail")
+        .to_string()
+        .contains("images could not be loaded"));
+    assert_eq!(read(&output).expect("preserved output"), b"previous artifact");
+    let valid = "<img src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Crect width='12' height='12' fill='green'/%3E%3C/svg%3E\">";
+    render_html_to_pdf(session.page(), valid, &output, PdfMargins::Stylesheet)
+        .await
+        .expect("decoded image PDF");
+    assert!(read(&output).expect("generated PDF").starts_with(b"%PDF-"));
+    session.close().await;
 }
 #[cfg(feature = "pdf")]
 #[tokio::test]

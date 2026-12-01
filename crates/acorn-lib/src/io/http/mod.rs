@@ -31,6 +31,9 @@ use tower::{service_fn, ServiceExt};
 use tracing::{debug, warn};
 
 pub mod policy;
+/// Exact read-only network authority for reviewed captures.
+#[cfg(feature = "agentic")]
+pub mod read_scope;
 /// Ordered UTF-8 header lookup helpers.
 pub trait HeaderMapExt {
     /// Return the first named header whose value is valid UTF-8.
@@ -64,6 +67,12 @@ pub enum HttpMethod {
     Post,
     /// HTTP PUT
     Put,
+}
+#[derive(Clone)]
+enum StreamClient {
+    Native(reqwest::Client),
+    #[cfg(feature = "netrc")]
+    Netrc(Arc<HostHttpClient>),
 }
 #[derive(Builder)]
 #[builder(start_fn = init)]
@@ -126,49 +135,26 @@ pub struct HttpResponseError {
 pub struct HttpResponseTooLarge {
     maximum: usize,
 }
+/// Options for a streaming download with one selected netrc context.
+#[cfg(feature = "netrc")]
+pub struct NetrcDownloadOptions<'a> {
+    /// The selected credentials for this operation.
+    pub credentials: &'a Netrc,
+    /// Caller headers, including any explicit provider authentication.
+    pub headers: Option<HeaderMap>,
+    /// Message used for a failed transfer.
+    pub error_message: Option<&'a str>,
+    /// Message used for a rejected credential.
+    pub auth_error_message: Option<&'a str>,
+    /// Current output length when resuming a transfer.
+    pub resume_from: Option<u64>,
+    /// Optional transport policy, including any additional trusted TLS roots.
+    pub http_policy: Option<HostHttpPolicy>,
+}
 /// Reqwest-backed async HTTP service adapter.
 #[derive(Clone, Debug)]
 pub struct ReqwestHttpService {
     client: reqwest::Client,
-}
-#[derive(Clone)]
-enum StreamClient {
-    Native(reqwest::Client),
-    #[cfg(feature = "netrc")]
-    Netrc(Arc<HostHttpClient>),
-}
-impl StreamClient {
-    fn diagnostic_url(&self, url: &str) -> String {
-        match self {
-            | Self::Native(_) => url.to_string(),
-            #[cfg(feature = "netrc")]
-            | Self::Netrc(_) => acorn_host::http::redact_url(url),
-        }
-    }
-    async fn get(&self, url: &str, headers: HeaderMap, resume_from: Option<u64>) -> ApiResult<reqwest::Response> {
-        let mut headers = headers;
-        headers.insert(USER_AGENT, HeaderValue::from_static(ACORN_USER_AGENT));
-        let headers = resume_from
-            .map(|offset| HeaderValue::from_str(&format!("bytes={offset}-")))
-            .transpose()
-            .map(|range| {
-                if let Some(range) = range {
-                    headers.insert(RANGE, range);
-                }
-                headers
-            });
-        match headers {
-            | Ok(headers) => match self {
-                | Self::Native(client) => client.get(url).headers(headers).send().await.map_err(|why| eyre!(why)),
-                #[cfg(feature = "netrc")]
-                | Self::Netrc(client) => client
-                    .request_with_headers(reqwest::Method::GET, url, headers)
-                    .await
-                    .map_err(|why| eyre!(why)),
-            },
-            | Err(why) => Err(eyre!(why)),
-        }
-    }
 }
 impl HeaderMapExt for HeaderMap {}
 impl From<&str> for HttpMethod {
@@ -293,6 +279,20 @@ impl fmt::Display for HttpResponseTooLarge {
         write!(formatter, "HTTP response exceeded its configured {}-byte limit", self.maximum)
     }
 }
+#[cfg(feature = "netrc")]
+impl<'a> NetrcDownloadOptions<'a> {
+    /// Create options for one netrc transfer with no headers or resume offset.
+    pub fn new(credentials: &'a Netrc) -> Self {
+        Self {
+            credentials,
+            headers: None,
+            error_message: None,
+            auth_error_message: None,
+            resume_from: None,
+            http_policy: None,
+        }
+    }
+}
 impl From<HttpMethod> for reqwest::Method {
     fn from(value: HttpMethod) -> Self {
         match value {
@@ -304,22 +304,29 @@ impl From<HttpMethod> for reqwest::Method {
         }
     }
 }
+#[async_trait]
+impl HttpService for ReqwestHttpService {
+    async fn execute(&self, request: HttpRequest) -> ApiResult<HttpResponse> {
+        #[cfg(feature = "agentic")]
+        let constrained = read_scope::constrain(request);
+        #[cfg(not(feature = "agentic"))]
+        let constrained: ApiResult<HttpRequest> = Ok(request);
+        match constrained {
+            | Ok(request) => match request.follow_redirects {
+                | true => execute_with_policy(self.client.clone(), request).await,
+                | false => match no_redirect_client() {
+                    | Ok(client) => execute_with_policy(client, request).await,
+                    | Err(why) => Err(why),
+                },
+            },
+            | Err(why) => Err(why),
+        }
+    }
+}
 impl Default for ReqwestHttpService {
     fn default() -> Self {
         let client = build_native_client(host_http_policy(), true).unwrap_or_else(|_| reqwest::Client::new());
         Self { client }
-    }
-}
-#[async_trait]
-impl HttpService for ReqwestHttpService {
-    async fn execute(&self, request: HttpRequest) -> ApiResult<HttpResponse> {
-        match request.follow_redirects {
-            | true => execute_with_policy(self.client.clone(), request).await,
-            | false => match no_redirect_client() {
-                | Ok(client) => execute_with_policy(client, request).await,
-                | Err(why) => Err(why),
-            },
-        }
     }
 }
 impl ReqwestHttpService {
@@ -332,6 +339,46 @@ impl ReqwestHttpService {
         let client = build_native_client(host_http_policy().without_timeout(), true).unwrap_or_else(|_| reqwest::Client::new());
         Self { client }
     }
+}
+impl StreamClient {
+    fn diagnostic_url(&self, url: &str) -> String {
+        match self {
+            | Self::Native(_) => url.to_string(),
+            #[cfg(feature = "netrc")]
+            | Self::Netrc(_) => acorn_host::http::redact_url(url),
+        }
+    }
+    async fn get(&self, url: &str, headers: HeaderMap, resume_from: Option<u64>) -> ApiResult<reqwest::Response> {
+        let mut headers = headers;
+        headers.insert(USER_AGENT, HeaderValue::from_static(ACORN_USER_AGENT));
+        let headers = resume_from
+            .map(|offset| HeaderValue::from_str(&format!("bytes={offset}-")))
+            .transpose()
+            .map(|range| {
+                if let Some(range) = range {
+                    headers.insert(RANGE, range);
+                }
+                headers
+            });
+        match headers {
+            | Ok(headers) => match self {
+                | Self::Native(client) => client.get(url).headers(headers).send().await.map_err(|why| eyre!(why)),
+                #[cfg(feature = "netrc")]
+                | Self::Netrc(client) => client
+                    .request_with_headers(reqwest::Method::GET, url, headers)
+                    .await
+                    .map_err(|why| eyre!(why)),
+            },
+            | Err(why) => Err(eyre!(why)),
+        }
+    }
+}
+#[cfg(feature = "netrc")]
+fn advertises_byte_ranges(headers: &HeaderMap) -> bool {
+    headers
+        .get(ACCEPT_RANGES)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.eq_ignore_ascii_case("bytes"))
 }
 fn anonymous_request(request: &HttpRequest) -> Option<HttpRequest> {
     let headers = request
@@ -381,36 +428,6 @@ pub async fn download_with_progress(
         | Err(why) => Err(why),
     }
 }
-/// Options for a streaming download with one selected netrc context.
-#[cfg(feature = "netrc")]
-pub struct NetrcDownloadOptions<'a> {
-    /// The selected credentials for this operation.
-    pub credentials: &'a Netrc,
-    /// Caller headers, including any explicit provider authentication.
-    pub headers: Option<HeaderMap>,
-    /// Message used for a failed transfer.
-    pub error_message: Option<&'a str>,
-    /// Message used for a rejected credential.
-    pub auth_error_message: Option<&'a str>,
-    /// Current output length when resuming a transfer.
-    pub resume_from: Option<u64>,
-    /// Optional transport policy, including any additional trusted TLS roots.
-    pub http_policy: Option<HostHttpPolicy>,
-}
-#[cfg(feature = "netrc")]
-impl<'a> NetrcDownloadOptions<'a> {
-    /// Create options for one netrc transfer with no headers or resume offset.
-    pub fn new(credentials: &'a Netrc) -> Self {
-        Self {
-            credentials,
-            headers: None,
-            error_message: None,
-            auth_error_message: None,
-            resume_from: None,
-            http_policy: None,
-        }
-    }
-}
 /// Stream a download with explicit netrc options and operation-local credential scope.
 ///
 /// Explicit authorization or provider-token headers take precedence. This path keeps
@@ -456,10 +473,6 @@ pub async fn download_with_progress_netrc(
             | Err(why) => Err(eyre!("Failed to initialize authenticated download — {why}")),
         },
     }
-}
-#[cfg(feature = "netrc")]
-fn has_explicit_auth_headers(headers: &HeaderMap) -> bool {
-    headers.keys().any(is_credential_header)
 }
 async fn execute_with_policy(client: reqwest::Client, request: HttpRequest) -> ApiResult<HttpResponse> {
     let anonymous = request.allow_anonymous_fallback.then(|| anonymous_request(&request)).flatten();
@@ -566,6 +579,10 @@ async fn execute_with_timeout(client: reqwest::Client, request: HttpRequest) -> 
 /// Utility method to employ best practices when making async HTTP GET requests.
 pub fn get(url: impl Into<String>) -> HttpRequestBuilder {
     HttpRequestBuilder::new(HttpMethod::Get, url)
+}
+#[cfg(feature = "netrc")]
+fn has_explicit_auth_headers(headers: &HeaderMap) -> bool {
+    headers.keys().any(is_credential_header)
 }
 /// Build a one-entry header map, skipping invalid names or values.
 pub fn header(name: &str, value: &str) -> HeaderMap {
@@ -922,12 +939,6 @@ pub async fn supports_byte_ranges_netrc(url: &str, headers: Option<HeaderMap>, c
         }
     }
 }
-#[cfg(feature = "netrc")]
-fn advertises_byte_ranges(headers: &HeaderMap) -> bool {
-    headers
-        .get(ACCEPT_RANGES)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.eq_ignore_ascii_case("bytes"))
-}
+
 #[cfg(test)]
 mod tests;

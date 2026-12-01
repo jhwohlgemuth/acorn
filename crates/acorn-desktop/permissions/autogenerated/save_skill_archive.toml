@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-skill-archive"
+description = "Enables the save_skill_archive command without any pre-configured scope."
+commands.allow = ["save_skill_archive"]
+
+[[permission]]
+identifier = "deny-save-skill-archive"
+description = "Denies the save_skill_archive command without any pre-configured scope."
+commands.deny = ["save_skill_archive"]

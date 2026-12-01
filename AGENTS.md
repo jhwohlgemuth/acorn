@@ -24,6 +24,9 @@ The two Rust skills are copied from [BeautifulRust](https://github.com/morganlin
 - No `unsafe` (`unsafe_code = "forbid"`).
 - No `?` operators in new Rust code.
 - No early returns in new code.
+- Keep `if` conditions and `match` scrutinees on one line; use named intermediate values for longer expressions. Put `Err` arms last while preserving error precedence.
+- Follow [sort](./.agents/skills/sort/SKILL.md) for declaration order and spacing within the changed scope.
+- Prefer dedicated test files over inline test bodies beside production code. Declare `#[cfg(test)] mod tests;` at the end of the subject module; sort independent `test_` functions alphabetically without blank lines between them.
 - Every public item has `///` docs (`missing_docs = "deny"`); intra-doc links must resolve.
 - No bare `.unwrap()` in production code (`unwrap_used = "warn"`; allowed in tests). See `acorn-dev` errors reference.
 - No new warnings from `cargo clippy --workspace --no-deps --all-targets`; code is `cargo fmt` clean.

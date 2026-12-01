@@ -44,6 +44,7 @@ fn render_services() -> ExportRenderServices {
         Vec::new(),
     )
 }
+
 #[test]
 fn test_bag_and_pdf_dry_runs_match_read_only_previews() {
     let root = tempdir().expect("temporary preview root");
@@ -142,7 +143,13 @@ async fn test_direct_and_shared_pdf_renderers_create_valid_artifacts() {
         .unwrap_or_else(|| PathBuf::from("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"));
     if chrome.is_file() {
         let root = tempdir().expect("PDF render root");
-        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/data/valid_project/index.json");
+        let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
+        let source = root.path().join("index.json");
+        fs::copy(fixtures.join("data/valid_project/index.json"), &source).expect("copy PDF source");
+        // The valid_project images are empty discovery placeholders, not decodable media.
+        for image in ["00.png", "01.png"] {
+            fs::copy(fixtures.join("export/00.png"), root.path().join(image)).expect("copy decodable sibling image");
+        }
         let before = fs::read(&source).expect("source bytes");
         let direct = Command::new(env!("CARGO_BIN_EXE_acorn"))
             .args(["--offline", "--no-local-database", "export"])
@@ -171,10 +178,6 @@ async fn test_direct_and_shared_pdf_renderers_create_valid_artifacts() {
         assert!(shared_pdf.starts_with(b"%PDF-"));
         assert!(direct_pdf.len() > 1_000);
         assert!(shared_pdf.len() > 1_000);
-        fs::copy(&source, root.path().join("index.json")).expect("copy native source");
-        for image in ["00.png", "01.png"] {
-            fs::copy(source.with_file_name(image), root.path().join(image)).expect("copy sibling image");
-        }
         let native = ExportRenderInput {
             source: PathBuf::from("index.json"),
             destination: PathBuf::from("native/valid-project.pdf"),

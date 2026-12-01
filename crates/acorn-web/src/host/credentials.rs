@@ -1,5 +1,8 @@
 //! Masked, explicitly scoped native credential management.
-use crate::script;
+use crate::{
+    script,
+    ui::{ChoiceField, Icon, ToggleField},
+};
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
@@ -8,6 +11,7 @@ pub(super) fn Credentials() -> Element {
     let mut busy = use_signal(|| false);
     let mut consent = use_signal(|| false);
     let mut error = use_signal(String::new);
+    let mut generation_consent = use_signal(String::new);
     let mut kind = use_signal(|| "github".to_string());
     let mut message = use_signal(String::new);
     let mut origin = use_signal(|| "https://github.com".to_string());
@@ -19,16 +23,12 @@ pub(super) fn Credentials() -> Element {
     let stored = status().is_some_and(|(key, value)| key == identity && value.get("stored").and_then(Value::as_bool) == Some(true));
     let checked = status().is_some_and(|(key, _)| key == identity);
     rsx! {
-        h2 { "Protected credentials" }
-        p { "Save a credential in your operating system’s protected store. Its provider or agent, origin and profile name define where it belongs. Oakley can use Endpoint credentials with the exact same origin and profile. Installed ACP agents use their native authentication; other saved credential types are not yet connected to operations." }
-        label { "Provider or agent" select { "aria-label": "Credential provider", value: kind(), disabled: busy(), onchange: move |event| {
-            let value = event.value();
+        details { class: "desktop-section settings-section",
+        summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Protected credentials" } }
+        p { "Save a credential in your operating system’s protected store. Its provider or agent, origin and profile name define where it belongs. Oakley can use Endpoint credentials with the exact same origin and profile. Installed ACP agents use their native authentication; Callback URL credentials supply the complete HTTPS callback URL, including its authentication query, to reviewed intake delivery." }
+        ChoiceField { label: "Credential provider", value: kind(), disabled: busy(), choices: [("callback", "Callback URL"), ("github", "GitHub"), ("gitlab", "GitLab"), ("claude", "Claude"), ("codex", "Codex"), ("opencode", "OpenCode"), ("daemon", "Daemon"), ("endpoint", "Endpoint")].into_iter().map(|(value, label)| (value.into(), label.into(), "")).collect(), width: 85, widths: Vec::new(), onchange: move |value: String| {
             origin.set(match value.as_str() {"github" => "https://github.com", "gitlab" => "https://gitlab.com", "claude" => "https://api.anthropic.com", "codex" => "https://api.openai.com", _ => ""}.into());
             kind.set(value); secret.set(String::new()); consent.set(false); message.set(String::new()); error.set(String::new());
-        },
-            option { value: "github", "GitHub" } option { value: "gitlab", "GitLab" }
-            option { value: "claude", "Claude" } option { value: "codex", "Codex" } option { value: "opencode", "OpenCode" }
-            option { value: "daemon", "Daemon" } option { value: "endpoint", "Endpoint" }
         } }
         label { "Origin" input { "aria-label": "Credential origin", value: origin(), disabled: busy(), maxlength: "512", placeholder: "https://service.example", oninput: move |event| {origin.set(event.value()); consent.set(false); secret.set(String::new()); message.set(String::new());} } }
         label { "Profile" input { "aria-label": "Credential profile", value: profile(), disabled: busy(), maxlength: "64", oninput: move |event| {profile.set(event.value()); consent.set(false); secret.set(String::new()); message.set(String::new());} } }
@@ -43,8 +43,27 @@ pub(super) fn Credentials() -> Element {
             }
         }, "Check credential status" }
         if checked { p { role: "status", if stored { "A protected credential is stored for this scope." } else { "No protected credential is stored for this scope." } } }
+        if ["daemon", "endpoint"].contains(&kind().as_str()) {
+            p { "Create a new 256-bit service secret directly in the protected store. The secret stays native and an existing credential is never replaced. This does not register a token with an external provider or configure a daemon's token file." }
+            ToggleField { label: "Create a secret for this origin and profile", checked: generation_consent() == identity, disabled: busy() || stored, onchange: {
+                let identity = identity.clone(); move |allow: bool| generation_consent.set(if allow {identity.clone()} else {String::new()})
+            } }
+            button { disabled: busy() || stored || generation_consent() != identity, onclick: {
+                let scope = scope.clone(); let identity = identity.clone();
+                move |_| { let scope = scope.clone(); let identity = identity.clone();
+                    busy.set(true); error.set(String::new()); message.set(String::new()); generation_consent.set(String::new()); secret.set(String::new());
+                    spawn(async move {
+                        match script::generate_desktop_credential(&scope).await {
+                            Ok(value) => {status.set(Some((identity, value))); message.set("New service secret created in the protected store.".into());},
+                            Err(why) => {status.set(None); error.set(why);},
+                        }
+                        busy.set(false);
+                    });
+                }
+            }, "Create protected secret" }
+        }
         label { "Credential" input { r#type: "password", "aria-label": "Protected credential", autocomplete: "off", spellcheck: "false", value: secret(), disabled: busy(), maxlength: "8192", oninput: move |event| {secret.set(event.value()); consent.set(false);} } }
-        label { input { r#type: "checkbox", checked: consent(), disabled: busy(), onchange: move |event| consent.set(event.checked()) } "Store or replace this credential for the displayed provider, origin and profile" }
+        ToggleField { label: "Store or replace this credential for the displayed provider, origin and profile", checked: consent(), disabled: busy(), onchange: move |checked: bool| consent.set(checked) }
         button { disabled: busy() || secret().is_empty() || !consent(), onclick: {
             let scope=scope.clone(); let identity=identity.clone();
             move |_| { let request=json!({"scope":scope,"secret":secret(),"consent":consent()}); let identity=identity.clone();
@@ -67,5 +86,6 @@ pub(super) fn Credentials() -> Element {
         if busy() { p { role: "status", "Contacting the protected store…" } }
         if !error().is_empty() { p { role: "alert", "{error}" } }
         if !message().is_empty() { p { role: "status", "{message}" } }
+        }
     }
 }

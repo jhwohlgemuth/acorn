@@ -517,16 +517,17 @@ impl fmt::Display for WebhookError {
     }
 }
 impl WebhookError {
-    pub(crate) fn new(kind: ErrorKind, message: &'static str) -> Self {
+    /// Return the stable error category.
+    pub fn kind(&self) -> ErrorKind {
+        self.kind
+    }
+    /// Construct a classified error with a static message that contains no credentials.
+    pub fn new(kind: ErrorKind, message: &'static str) -> Self {
         Self {
             kind,
             message,
             status_code: None,
         }
-    }
-    /// Return the stable error category.
-    pub fn kind(&self) -> ErrorKind {
-        self.kind
     }
     /// Convert the error into a stable HTTP response tuple.
     pub(crate) fn response(self) -> (StatusCode, String) {

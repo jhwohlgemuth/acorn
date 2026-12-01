@@ -1,7 +1,7 @@
 //! Concrete, feature-gated native host capabilities for ACORN consumers.
 #![forbid(unsafe_code)]
 
-#[cfg(any(feature = "source", feature = "netrc", all(any(feature = "auth", feature = "command"), test)))]
+#[cfg(any(feature = "source", feature = "netrc", feature = "command", all(feature = "auth", test)))]
 extern crate alloc;
 
 #[cfg(feature = "auth")]

@@ -16,6 +16,8 @@ use std::{
 use toml_edit::DocumentMut;
 use zip::{write::SimpleFileOptions, CompressionMethod, DateTime, ZipArchive, ZipWriter};
 
+mod desktop;
+
 const APPLICATIONS: [&str; 2] = ["acorn-desktop", "acorn-web"];
 const BROWSER: &str = "acorn-web";
 type TaskResult<T> = Result<T, String>;
@@ -118,6 +120,10 @@ fn inventory(root: &Path) -> TaskResult<Catalog> {
         })
     })
 }
+fn is_application_wasm(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name == "acorn-web_bg.wasm" || (name.starts_with("acorn-web_bg-dxh") && name.ends_with(".wasm"))
+}
 fn package_web(source: &Path, output: &Path, catalog: Catalog, revision: String) -> TaskResult<PathBuf> {
     let publishable = catalog
         .applications
@@ -157,10 +163,6 @@ fn package_web(source: &Path, output: &Path, catalog: Catalog, revision: String)
         })
     }
 }
-fn is_application_wasm(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    name == "acorn-web_bg.wasm" || (name.starts_with("acorn-web_bg-dxh") && name.ends_with(".wasm"))
-}
 fn publish_web(root: &Path, output: &Path) -> TaskResult<()> {
     verify_web(root, output).and_then(|archive| {
         let registry = env::var("PKG_REGISTRY_URL").map_err(|_| "PKG_REGISTRY_URL is required".to_string());
@@ -168,7 +170,11 @@ fn publish_web(root: &Path, output: &Path) -> TaskResult<()> {
             inventory(root).and_then(|catalog| {
                 [archive.clone(), archive.with_extension("zip.sha256")].iter().try_for_each(|path| {
                     let name = path.file_name().unwrap_or_default().to_string_lossy();
-                    upload_artifact(path, &format!("{}/acorn-web/v{}/{name}", registry.trim_end_matches('/'), catalog.version))
+                    upload_artifact_with_digest(
+                        path,
+                        &format!("{}/acorn-web/v{}/{name}", registry.trim_end_matches('/'), catalog.version),
+                        None,
+                    )
                 })
             })
         })
@@ -217,36 +223,45 @@ pub(crate) fn run(command: &str, args: &[String]) -> TaskResult<()> {
         .parent()
         .ok_or_else(|| "Cannot locate workspace root".to_string());
     root.and_then(|root| match (command, args) {
-        | ("upload-artifact", [source, destination]) => upload_artifact(Path::new(source), destination),
+        | ("review-desktop" | "publish-desktop", [catalog, directory]) => inventory(root)
+            .and_then(|inventory| desktop::release(Path::new(catalog), Path::new(directory), &inventory.version, command == "publish-desktop")),
+        | ("review-desktop" | "publish-desktop", _) => {
+            Err("Usage: cargo xtask review-desktop|publish-desktop CATALOG_JSON ARTIFACT_DIRECTORY".into())
+        }
+        | ("upload-artifact", [source, destination]) => upload_artifact_with_digest(Path::new(source), destination, None),
         | ("upload-artifact", _) => Err("Usage: cargo xtask upload-artifact FILE HTTPS_URL".into()),
-        | ("check-release-apps", []) => inventory(root).map(|catalog| {
-            catalog
-                .applications
-                .iter()
-                .for_each(|(name, app)| println!("{name}: {} ({})", app.state, app.delivery));
-        }),
+        | ("check-release-apps", []) => inventory(root)
+            .and_then(|catalog| desktop::check(root, &catalog.version).map(|()| catalog))
+            .map(|catalog| {
+                catalog
+                    .applications
+                    .iter()
+                    .for_each(|(name, app)| println!("{name}: {} ({})", app.state, app.delivery));
+            }),
         | ("check-release-apps", _) => Err("check-release-apps takes no arguments".into()),
         | _ => Paths::parse(root, command, args).and_then(|paths| match command {
-            | "package-web" => inventory(root).and_then(|catalog| {
-                Command::new("git")
-                    .args(["rev-parse", "HEAD"])
-                    .current_dir(root)
-                    .output()
-                    .map_err(|error| error.to_string())
-                    .and_then(|output| {
-                        if output.status.success() {
-                            package_web(
-                                &paths.source,
-                                &paths.output,
-                                catalog,
-                                String::from_utf8_lossy(&output.stdout).trim().into(),
-                            )
-                            .map(|archive| println!("{}", archive.display()))
-                        } else {
-                            Err("Cannot read source revision".into())
-                        }
-                    })
-            }),
+            | "package-web" => inventory(root)
+                .and_then(|catalog| desktop::check(root, &catalog.version).map(|()| catalog))
+                .and_then(|catalog| {
+                    Command::new("git")
+                        .args(["rev-parse", "HEAD"])
+                        .current_dir(root)
+                        .output()
+                        .map_err(|error| error.to_string())
+                        .and_then(|output| {
+                            if output.status.success() {
+                                package_web(
+                                    &paths.source,
+                                    &paths.output,
+                                    catalog,
+                                    String::from_utf8_lossy(&output.stdout).trim().into(),
+                                )
+                                .map(|archive| println!("{}", archive.display()))
+                            } else {
+                                Err("Cannot read source revision".into())
+                            }
+                        })
+                }),
             | "publish-web" => publish_web(root, &paths.output),
             | "verify-web" => verify_web(root, &paths.output).map(|path| println!("Verified {}", path.display())),
             | _ => Err(format!("Unknown application release command: {command}")),
@@ -275,7 +290,7 @@ fn transfer(client: &Client, method: Method, destination: &Url, token: &str, bod
         .find(|result| result.as_ref().is_ok_and(|(status, _)| *status != 429 && *status < 500))
         .unwrap_or_else(|| Err("Artifact HTTP request failed after four attempts".into()))
 }
-fn upload_artifact(source: &Path, destination: &str) -> TaskResult<()> {
+fn upload_artifact_with_digest(source: &Path, destination: &str, expected: Option<&str>) -> TaskResult<()> {
     Url::parse(destination).map_err(|_| "Invalid release URL".to_string()).and_then(|url| {
         if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
             Err("Release upload requires HTTPS without URL credentials".into())
@@ -284,13 +299,17 @@ fn upload_artifact(source: &Path, destination: &str) -> TaskResult<()> {
                 .map_err(|_| "CI_JOB_TOKEN is required".to_string())
                 .and_then(|token| {
                     fs::read(source).map_err(|error| error.to_string()).and_then(|bytes| {
-                        Client::builder()
-                            .redirect(Policy::none())
-                            .timeout(Duration::from_secs(120))
-                            .build()
-                            .map_err(|_| "Cannot initialize release HTTP client".to_string())
-                            .and_then(|client| upload_with(&bytes, |method, body| transfer(&client, method, &url, &token, body)))
-                            .map(|()| println!("Release artifact verified or uploaded: {destination}"))
+                        if expected.is_some_and(|expected| format!("{:x}", Sha256::digest(&bytes)) != expected) {
+                            Err("Release artifact changed after review".into())
+                        } else {
+                            Client::builder()
+                                .redirect(Policy::none())
+                                .timeout(Duration::from_secs(120))
+                                .build()
+                                .map_err(|_| "Cannot initialize release HTTP client".to_string())
+                                .and_then(|client| upload_with(&bytes, |method, body| transfer(&client, method, &url, &token, body)))
+                                .map(|()| println!("Release artifact verified or uploaded: {destination}"))
+                        }
                     })
                 })
         }

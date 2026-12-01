@@ -1,6 +1,7 @@
 //! Images associated with loaded research activities.
 use crate::session::{self, Workspace};
 use acorn_core::util::MimeType;
+use acorn_schema::standard::rads::ResearchActivity;
 use data_encoding::BASE64;
 use dioxus::prelude::*;
 use serde_json::Value;
@@ -31,28 +32,6 @@ impl Slide {
     }
 }
 impl Workspace {
-    /// Data URL for a loaded raster or SVG image.
-    pub fn image_file(&self, path: &str) -> Option<String> {
-        self.files.iter().find(|file| file.path == path).and_then(|file| {
-            let mime = MimeType::from(path);
-            if mime.is_raster_image() {
-                Some(file.content.clone())
-            } else if mime.is_svg() {
-                Some(format!("data:{mime};base64,{}", BASE64.encode(file.content.as_bytes())))
-            } else {
-                None
-            }
-        })
-    }
-    /// Carousel slides for a validated activity, including one fallback if no images exist.
-    pub fn slides(&self, record_path: &str, value: &Value) -> Vec<Slide> {
-        let images = self.activity_slides(record_path, value);
-        if images.is_empty() {
-            vec![Slide::placeholder("No image available")]
-        } else {
-            images
-        }
-    }
     fn activity_slides(&self, record_path: &str, value: &Value) -> Vec<Slide> {
         let folder = record_path.rsplit_once('/').map_or("", |(folder, _)| folder);
         let media = value.pointer("/meta/media").map(session::many).unwrap_or_default();
@@ -93,12 +72,55 @@ impl Workspace {
             referenced
         }
     }
+    /// Resolve a document's authored image from the same loaded source, without fetching it.
+    pub fn document_image(&self, record_path: &str, value: &Value) -> Result<Option<(String, String)>, String> {
+        serde_json::from_value::<ResearchActivity>(value.clone())
+            .map_err(|_| "Validate the selected research activity before including document images".to_string())
+            .and_then(|activity| {
+                activity
+                    .authored_image_url()
+                    .map(|reference| {
+                        let folder = record_path.rsplit_once('/').map_or("", |(folder, _)| folder);
+                        self.media_path(folder, &reference)
+                            .filter(|path| matches!(MimeType::from(path.as_str()), MimeType::Jpeg | MimeType::Png | MimeType::Webp))
+                            .and_then(|path| self.image_file(&path))
+                            .map(|data| (reference, data))
+                            .ok_or_else(|| {
+                                format!(
+                                    "Load the authored PNG, JPEG or WebP image for {record_path} from the same source before preparing this document"
+                                )
+                            })
+                    })
+                    .transpose()
+            })
+    }
+    /// Data URL for a loaded raster or SVG image.
+    pub fn image_file(&self, path: &str) -> Option<String> {
+        self.files.iter().find(|file| file.path == path).and_then(|file| {
+            let mime = MimeType::from(path);
+            if mime.is_raster_image() {
+                Some(file.content.clone())
+            } else if mime.is_svg() {
+                Some(format!("data:{mime};base64,{}", BASE64.encode(file.content.as_bytes())))
+            } else {
+                None
+            }
+        })
+    }
     fn media_path(&self, folder: &str, url: &str) -> Option<String> {
         let reference = url.split(['?', '#']).next().unwrap_or(url);
         if reference.starts_with("https://") || reference.starts_with("http://") {
+            let owner_path = format!("{folder}/index.json");
+            let owner = self.source_for(&owner_path).map(|(source, _)| source);
             self.files
                 .iter()
-                .find(|file| reference.ends_with(&format!("/{}", file.path)) && MimeType::from(file.path.as_str()).is_image())
+                .find(|file| {
+                    let candidate = self.source_for(&file.path);
+                    let relative = candidate.map_or(file.path.as_str(), |(_, path)| path);
+                    candidate.map(|(source, _)| source) == owner
+                        && reference.ends_with(&format!("/{relative}"))
+                        && MimeType::from(file.path.as_str()).is_image()
+                })
                 .map(|file| file.path.clone())
         } else {
             let path = if folder.is_empty() {
@@ -121,6 +143,15 @@ impl Workspace {
                     .unwrap_or_default()
             })
             .collect::<Vec<_>>();
+        if images.is_empty() {
+            vec![Slide::placeholder("No image available")]
+        } else {
+            images
+        }
+    }
+    /// Carousel slides for a validated activity, including one fallback if no images exist.
+    pub fn slides(&self, record_path: &str, value: &Value) -> Vec<Slide> {
+        let images = self.activity_slides(record_path, value);
         if images.is_empty() {
             vec![Slide::placeholder("No image available")]
         } else {

@@ -3,7 +3,7 @@ type: Plan
 title: "Retained GitLab intake fallback hardening"
 description: "Finish isolated boundary, concurrency, and native-restore acceptance for the retained Off GitLab Power Platform route without disturbing the SharePoint default."
 created: "2026-11-07"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [power-platform, gitlab]
@@ -12,6 +12,10 @@ status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Power Platform boundary-acceptance.md`, `restore-target-readiness.md`, `retained solution-export/PA17-RESTORE-HANDOFF.md`; overlapping history through `b8579271` and the existing uncommitted tree. Remaining byte-boundary, concurrent-writer and native callback-table restore cases have no new accepted service receipts. The removed test flow must be recreated in an authorized disposable target; historical Off state is not a fresh live observation. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

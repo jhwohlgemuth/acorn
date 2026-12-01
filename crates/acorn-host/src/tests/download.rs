@@ -29,7 +29,7 @@ async fn serve(body: &'static str) -> (String, tokio::task::JoinHandle<()>) {
 }
 
 #[tokio::test]
-async fn cancelled_download_removes_its_partial_file() {
+async fn test_cancelled_download_removes_its_partial_file() {
     let app = Router::new().route(
         "/",
         get(|| async {
@@ -62,13 +62,17 @@ async fn cancelled_download_removes_its_partial_file() {
     server.abort();
 }
 #[tokio::test]
-async fn failed_expectations_clean_up_and_do_not_replace_destinations() {
+async fn test_failed_expectations_clean_up_and_do_not_replace_destinations() {
     let (base, task) = serve("downloaded").await;
     let directory = tempfile::tempdir().expect("temporary directory");
     let destination = directory.path().join("artifact.bin");
     let client = HttpClient::new(HttpPolicy::new()).expect("HTTP client");
     let oversized = download_to(&client, &base, &destination, DownloadExpectation::new().with_maximum_bytes(3)).await;
     assert!(matches!(oversized, Err(DownloadError::TooLarge { .. })));
+    assert!(!destination.exists());
+    assert!(!has_partial(directory.path()));
+    let short = download_to(&client, &base, &destination, DownloadExpectation::new().with_exact_bytes(20)).await;
+    assert!(matches!(short, Err(DownloadError::SizeMismatch { expected: 20, actual: 10 })));
     assert!(!destination.exists());
     assert!(!has_partial(directory.path()));
     let mismatch = download_to(
@@ -88,7 +92,7 @@ async fn failed_expectations_clean_up_and_do_not_replace_destinations() {
     task.abort();
 }
 #[tokio::test]
-async fn successful_download_is_installed_without_a_partial_file() {
+async fn test_successful_download_is_installed_without_a_partial_file() {
     let (base, task) = serve("downloaded").await;
     let directory = tempfile::tempdir().expect("temporary directory");
     let destination = directory.path().join("artifact.bin");

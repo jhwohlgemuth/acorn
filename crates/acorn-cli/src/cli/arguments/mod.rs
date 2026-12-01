@@ -28,6 +28,10 @@ use jiff::SignedDuration;
 use std::path::PathBuf;
 use strum::EnumIs;
 
+/// Reviewed remote intake arguments.
+pub mod intake_review;
+pub mod transfer;
+
 /// Bot command arguments.
 pub(crate) mod bot {
     use super::{parse_executor, DetachArgs, Executor, PathBuf, RemoteTarget, ValueEnum, Verbosity};
@@ -99,6 +103,9 @@ pub(crate) mod bot {
         /// Persistent named volume for bot state
         #[arg(long, value_name = "VOLUME", help_heading = "OPTIONS")]
         pub(crate) volume: Option<String>,
+        /// Existing configuration volume containing .acorn, mounted read-only instead of the local config path
+        #[arg(long, value_name = "VOLUME", requires = "config", help_heading = "OPTIONS")]
+        pub(crate) config_volume: Option<String>,
         #[command(flatten)]
         pub(crate) target: RemoteTarget,
         #[command(flatten)]
@@ -106,7 +113,6 @@ pub(crate) mod bot {
         #[command(flatten)]
         pub(crate) verbose: Verbosity,
     }
-
     /// Arguments for `acorn serve bot`
     #[derive(Clone, Debug, Args)]
     #[command(long_about = None)]
@@ -756,6 +762,15 @@ pub(crate) struct Diff {
 #[derive(Clone, Debug, Args)]
 #[command(long_about = None)]
 pub(crate) struct Doctor {
+    /// Preview registered host repair commands and their review digests without applying changes.
+    #[arg(long, requires = "report", conflicts_with_all = ["fix", "interactive", "fix_id", "reviewed_digest"], help_heading = "FLAGS")]
+    pub(crate) preview_fixes: bool,
+    /// Apply one current registered host repair matching the separately reviewed digest.
+    #[arg(long, requires_all = ["report", "reviewed_digest"], conflicts_with_all = ["fix", "interactive", "preview_fixes"], value_name = "ID", help_heading = "OPTIONS")]
+    pub(crate) fix_id: Option<String>,
+    /// SHA-256 from the matching --preview-fixes result; changed host plans are refused.
+    #[arg(long, requires = "fix_id", value_name = "SHA256", help_heading = "OPTIONS")]
+    pub(crate) reviewed_digest: Option<String>,
     /// Auto-correct systems issues where possible
     #[arg(short, long, value_name = "BOOL", help_heading = "FLAGS")]
     pub(crate) fix: bool,
@@ -947,6 +962,31 @@ pub(crate) struct ExecHookCheck {
     pub(crate) input: PathBuf,
     #[command(flatten)]
     pub(crate) verbose: Verbosity,
+}
+/// Native-selected hook source and capability review.
+#[derive(Clone, Debug, Args)]
+pub(crate) struct ExecHookReview {
+    /// Selected source script
+    #[arg(long)]
+    pub(crate) script: PathBuf,
+    /// Selected manifest
+    #[arg(long)]
+    pub(crate) manifest: PathBuf,
+    /// Selected input beneath root
+    #[arg(long)]
+    pub(crate) input: PathBuf,
+    /// Allowed common filesystem root
+    #[arg(long)]
+    pub(crate) root: PathBuf,
+    /// Authorized workflow hook
+    #[arg(long, value_parser = parse_exec_hook)]
+    pub(crate) hook: Hook,
+    /// Exact prior inspection; supplying it authorizes evaluation, never writes
+    #[arg(long)]
+    pub(crate) expected: Option<PathBuf>,
+    /// Permit only the manifest's declared HTTPS reads during evaluation
+    #[arg(long, requires = "expected")]
+    pub(crate) network: bool,
 }
 #[derive(Clone, Debug, Args)]
 #[command(long_about = None)]
@@ -1178,6 +1218,9 @@ pub(crate) struct Format {
 #[derive(Clone, Debug, Args)]
 #[command(long_about = None)]
 pub(crate) struct Gather {
+    /// Preview partial project drafts as JSON without database persistence.
+    #[arg(long, conflicts_with_all = ["format", "raw", "terse"], help_heading = "FLAGS")]
+    pub(crate) drafts: bool,
     /// Files, directories, URLs, or PID values; piped standard input is included automatically.
     #[arg(value_name = "INPUT", value_hint = ValueHint::AnyPath)]
     pub(crate) input: Vec<String>,
@@ -1551,6 +1594,12 @@ pub(crate) struct RemoteTarget {
 #[builder(start_fn = init)]
 #[command(long_about = None)]
 pub(crate) struct Report {
+    /// Review or publish retained request.json and report.pdf bytes without regenerating the PDF.
+    #[arg(long, value_name = "DIRECTORY", help_heading = "OPTIONS")]
+    pub(crate) prepared: Option<PathBuf>,
+    /// Exact digest returned by the prepared report dry run; required before publication.
+    #[arg(long, requires = "prepared", value_name = "SHA256", help_heading = "OPTIONS")]
+    pub(crate) reviewed_digest: Option<String>,
     /// Application configuration containing PowerAutomate project mappings.
     #[arg(short, long, value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "OPTIONS")]
     pub(crate) config: Option<PathBuf>,
@@ -1570,7 +1619,7 @@ pub(crate) struct Report {
     #[arg(long, help_heading = "FLAGS")]
     pub(crate) full_timestamp: bool,
     /// Exclusive upper bound; MMM includes its final day. Defaults to the end of --from MMM.
-    #[arg(long, env = "ACORN_REPORT_THROUGH", required_unless_present = "from", value_name = "DATE|DDMMM|MMM|TIMESTAMP", value_parser = parse_report_bound, help_heading = "OPTIONS")]
+    #[arg(long, env = "ACORN_REPORT_THROUGH", required_unless_present_any = ["from", "prepared"], value_name = "DATE|DDMMM|MMM|TIMESTAMP", value_parser = parse_report_bound, help_heading = "OPTIONS")]
     pub(crate) through: Option<String>,
     /// Repository checkout root containing configured project paths.
     #[arg(long, default_value = ".", value_name = "PATH", value_hint = ValueHint::DirPath, help_heading = "OPTIONS")]
@@ -1872,7 +1921,9 @@ impl Download {
             ("--netrc-file", self.netrc_file.is_some()),
         ];
         match &self.command {
-            | Some(DownloadCommands::Model(_) | DownloadCommands::Needle) => flags.into_iter().find(|(_, selected)| *selected).map(|(flag, _)| flag),
+            | Some(DownloadCommands::Model(_) | DownloadCommands::Needle | DownloadCommands::Reviewed { .. }) => {
+                flags.into_iter().find(|(_, selected)| *selected).map(|(flag, _)| flag)
+            }
             | Some(_) => [("--netrc", self.netrc), ("--netrc-file", self.netrc_file.is_some())]
                 .into_iter()
                 .find(|(_, selected)| *selected)

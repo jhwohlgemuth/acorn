@@ -111,3 +111,31 @@ async fn test_direct_url_discoveries_match_native_records() {
     assert_eq!(first.get("identifier").and_then(Value::as_str), Some(native_first.identifier.as_str()));
     assert_eq!(first.get("source").and_then(Value::as_str), Some(native_first.source.as_str()));
 }
+#[test]
+fn test_draft_preview_requires_no_database_and_preserves_source() {
+    let root = tempdir().expect("temporary root");
+    let source = root.path().join("source.txt");
+    fs::write(&source, "doi:10.1234/example").unwrap();
+    Command::cargo_bin("acorn")
+        .unwrap()
+        .current_dir(root.path())
+        .args(["--offline", "gather", "--drafts", "source.txt"])
+        .assert()
+        .failure();
+    let output = Command::cargo_bin("acorn")
+        .unwrap()
+        .current_dir(root.path())
+        .env_remove("ACORN_DATABASE_PATH")
+        .args(["--offline", "--no-local-database", "gather", "--drafts", "source.txt"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        report.pointer("/drafts/0/data/meta/doi/0").and_then(Value::as_str),
+        Some("10.1234/example")
+    );
+    assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+    assert_eq!(fs::read_to_string(source).unwrap(), "doi:10.1234/example");
+    assert!(report.get("candidates").is_none());
+}

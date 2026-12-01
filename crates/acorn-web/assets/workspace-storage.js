@@ -60,19 +60,22 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     };
     const save = (workspace) => {
         const work = pending.then(async () => {
-            if (recoveryTimedOut) { failed = true; return false; }
-            if (!workspace.files?.length) return true;
-            try {
-                if (fallbackActive) saveFallback(workspace);
-                else {
-                    let db;
-                    try { if (indexedDB()) db = await open(); } catch {}
-                    if (db) await saveIndexed(workspace, db);
-                    else saveFallback(workspace);
-                }
-                failed = false;
-                return true;
-            } catch { failed = true; return false; }
+            let saved = false;
+            if (recoveryTimedOut) failed = true;
+            else if (Array.isArray(workspace.files)) {
+                try {
+                    if (fallbackActive) saveFallback(workspace);
+                    else {
+                        let db;
+                        try { if (indexedDB()) db = await open(); } catch {}
+                        if (db) await saveIndexed(workspace, db);
+                        else saveFallback(workspace);
+                    }
+                    failed = false;
+                    saved = true;
+                } catch { failed = true; }
+            }
+            return saved;
         });
         pending = work.then(() => {});
         return work;

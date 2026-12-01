@@ -3,7 +3,7 @@ type: Plan
 title: "Headless CI SharePoint JSONL download"
 description: "After SPD shared-functionality and single-platform acceptance, add reusable workload authentication and a read-only GitLab CI handoff for SharePoint JSONL snapshots."
 created: "2026-10-26"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-host, acorn-lib]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-host/src/auth/`, `crates/acorn-lib/src/io/config/application/auth.rs`, `CLI intake/source.rs`, `SharePoint resolver/tests`, `SPD remaining phases`; overlapping history through `b8579271` and the existing uncommitted tree. Shared TokenRequest/AccessTokenProvider, device grant, verified identity and cache seams exist. Browser authorization still returns Unsupported; headless workload federation and accepted SPD-26 capture/native handoff remain absent. Replace the obsolete claim that the auth directory/API does not exist; preserve HCI external app/tenant/runner gates. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -23,7 +27,7 @@ The first supported deployment is one approved Linux GitLab runner and one Entra
 
 # Current evidence
 
-Reviewed October 26, 2026 against `58c22da4` and the existing working tree. CodeGraph inspection of `crates/acorn-cli/src/commands/intake/source.rs` confirms local and GitLab capture; no SharePoint source is implemented there. The proposed `crates/acorn-host/src/auth/` and CLI auth command directories do not yet exist. SPD has 26 remaining phases, including the new single-platform handoff SPD-26, and explicitly excludes unattended application credentials. Its planned token-capability boundary is a design prerequisite, not an API already available to extend.
+The current tree has shared `acorn-host::auth` token, verified-identity, device-grant and cache contracts, ACRE auth profiles, and the SharePoint configured-document resolver. Browser authorization still returns `Unsupported`, and CLI intake has not completed the accepted Graph capture/native handoff. No workload-federation/app-only token mode or accepted SPD-26 handoff exists. HCI extends the implemented shared capability only after that remaining predecessor; delegated credentials are not unattended application credentials.
 
 The owner SharePoint download/local-report demonstration proves the manual path, not CI identity or unattended capture. The [PA intake portfolio](../powerapps-jsonl-intake/index.md) retains intended-user access and exporter acceptance independently. Before PA-41 the captured file follows the accepted current exporter; after PA-41 it follows the approval-gated baseline-plus-Approved-batches contract. HCI neither forces that transition nor proves review completeness. The current `.gitlab-ci.yml` includes external reporting/release templates; those schedules and existing jobs must remain operational. No runner, Entra registration, app-only permission, federation trust, or CI acceptance was verified during this planning task.
 
@@ -104,7 +108,7 @@ All proposed source paths below must be reconciled to SPD's accepted module layo
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: SPD-26 accepted shared functionality and one native platform; authorized application/SharePoint owner and access to inspect the named GitLab issuer/runner. SPD is not yet implemented and these external grants are unverified.
+- Prerequisites: SPD-26 accepted shared functionality and one native platform; authorized application/SharePoint owner and access to inspect the named GitLab issuer/runner. SPD shared implementation is partial; its required capture/native handoff and these external grants remain unverified.
 - Exact write set: `docs/src/cli-reference/commands/sharepoint-ci.md` (new feasibility record); this plan's `_assets/federation-readiness.json` (new sanitized evidence); authorized isolated Entra application/federated trust for the GitLab `research-enablement/experiments/power-automate` project (22464), selected read grant to an isolated acceptance file, and read-only inspection of `code.ornl.gov` OIDC/runner configuration. Record actual resource IDs before any mutation; no operational app registration or credential edits.
 - Primary integration lock: isolated CI federation provisioning.
 - Outcome: Freeze the actual cloud, client, exact issuer/audience/subject/ref, selected permission, resource IDs, runner identity and artifact policy. Prove an app-only read using approved provisioning tooling without printing credentials. Record precise denial if unavailable; do not substitute a user token. The developer's local ability to reach OIDC endpoints does not prove Entra can.

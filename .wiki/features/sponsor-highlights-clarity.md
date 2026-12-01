@@ -3,7 +3,7 @@ type: Plan
 title: "Make monthly sponsor highlights easier to interpret and reuse"
 description: "Add sponsor-facing project synthesis and reviewed, evidence-backed ASPECT graduation to the monthly highlights workflow."
 created: "2026-10-19"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: mixed
 impact: high
 package: [acorn-cli, acorn-lib, acorn-schema]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-schema/src/standard/rads/logbook.rs`, `database/logbook.rs`, `report/export templates and fixtures`, `editorial contract`; overlapping history through `b8579271` and the existing uncommitted tree. Generic logbook/graduation and combined reports exist, but the typed ASPECT evidence/target mapping and editorial pilot acceptance are not established by those paths. Retain the schema/integration chain and participant/distribution decisions. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

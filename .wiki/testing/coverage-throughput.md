@@ -4,7 +4,7 @@ type: Plan
 title: Speed up the local test and coverage loop
 description: Remove forced rebuilds, fixture-crate scope, and unbounded sleep-bound test time from `make cover` and `make test` so iteration uses incremental scoped runs.
 created: "2026-10-14"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [acorn-lib, acorn-cli, acorn-cmd]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Makefile cover/cover-cli/cover-lib`, `Cargo coverage profile`, `CI coverage job`, `nextest configuration inventory`; overlapping history through `b8579271` and the existing uncommitted tree. All three coverage targets still use --force-clean. No checked-in nextest timeout policy or measured incremental-coverage handoff closes COVT-01 onward. Current full-suite test success supplies correctness evidence only, not throughput improvement. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

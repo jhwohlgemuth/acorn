@@ -691,16 +691,16 @@ try {
     const perspectiveButtonBox = await page.locator(".cesium-sceneModePicker-button3D").boundingBox();
     assert.ok(homeButtonBox && perspectiveButtonBox && layerButtonBox.height === homeButtonBox.height && layerButtonBox.height === perspectiveButtonBox.height, `Layers, Home and Perspective controls have equal rendered heights (${layerButtonBox.height}, ${homeButtonBox?.height}, ${perspectiveButtonBox?.height})`);
     assert.ok(homeButtonBox && homeButtonBox.x - (layerButtonBox.x + layerButtonBox.width) >= 6, "Layer selector is separated from the Home control");
-    assert.match(await layerButton.getAttribute("aria-label"), /^Map layers: /);
+    assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");
     await layerButton.click();
     await page.getByRole("radiogroup", { name: "Basemap layers" }).getByRole("radio").first().waitFor();
     assert.equal(await page.getByRole("radiogroup", { name: "Basemap layers" }).getByRole("radio").count(), 4, "Every basemap is directly discoverable");
     await page.locator("#geospatial-map").screenshot({ path: resolve(root, "geospatial-layer-control.png") });
-    await page.getByText("Natural Earth II", { exact: true }).click();
-    assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");
+    await page.getByRole("radio", { name: "Black Marble", exact: true }).click();
+    assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Black Marble");
     await page.locator('nav a[title="Install"]').click();
     await page.getByRole("heading", { name: "Desktop channels" }).waitFor();
-    assert.deepEqual(await page.locator(".channel-mark").evaluateAll((marks) => marks.map((mark) => mark.dataset.brand)), ["windows", "windows", "debian", "appimage", "homebrew"]);
+    assert.deepEqual(await page.locator(".channel-mark").evaluateAll((marks) => marks.map((mark) => mark.dataset.brand)), ["appimage", "debian", "homebrew", "windows", "windows"]);
     await page.waitForFunction(() => [...document.querySelectorAll(".channel-mark img")].every((image) => image.complete && image.naturalWidth > 0));
     for (const title of ["Devicon icon license", "Simple Icons license"]) {
         const href = await page.locator(`link[title="${title}"]`).getAttribute("href");

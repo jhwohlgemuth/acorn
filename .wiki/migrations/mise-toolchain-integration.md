@@ -3,7 +3,7 @@ type: Plan
 title: "Unify development toolchains with mise"
 description: "Adopt a locked mise tool inventory for local development and CI while keeping Make as ACORN's task interface and rust-toolchain.toml as the stable Rust contract."
 created: "2026-10-31"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [workspace]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Makefile`, `rust-toolchain.toml`, `docs/src/getting-started.md`, `repository tool-config inventory`; overlapping history through `b8579271` and the existing uncommitted tree. No checked-in mise tool inventory/lock replaces the existing development setup. Preserve the explicit tool census, native resolution and CI/Make migration phases; installed local mise is not repository integration. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

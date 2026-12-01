@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "package": "acorn-desktop",
+  "identifier": "gov.ornl.acorn.desktop",
+  "origin": "https://www.jasonwohlgemuth.com/acorn",
+  "project": "https://code.ornl.gov/research-enablement/acorn",
+  "homebrew_tap": "https://code.ornl.gov/research-enablement/homebrew-acorn.git",
+  "channels": [
+    {"channel":"appimage","state":"pending","reason":"Linux bundles need final release acceptance and immutable publication.","artifacts":[]},
+    {"channel":"debian","state":"pending","reason":"Debian packages need final installation, upgrade and removal acceptance.","artifacts":[]},
+    {"channel":"homebrew","state":"pending","reason":"macOS publication requires signing, notarization and cask acceptance in the ACORN tap.","artifacts":[]},
+    {"channel":"scoop","state":"deferred","reason":"Windows release work is deferred.","artifacts":[]},
+    {"channel":"winget","state":"deferred","reason":"Windows release work is deferred.","artifacts":[]}
+  ]
+}

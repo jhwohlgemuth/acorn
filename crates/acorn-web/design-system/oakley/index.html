@@ -166,7 +166,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
 .ok-wink{animation:ok-wink 1.6s 1}
 .ok-caret{opacity:0;animation:ok-caret 1.6s 1}
 @keyframes ok-blink{0%,93%,100%{y:40px;height:8px}96%{y:43.5px;height:1px}}
-@keyframes ok-wave{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@keyframes ok-wave{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
 @keyframes ok-bob{to{transform:translateY(-1.6px)}}
 @keyframes ok-pulse{50%{opacity:.25}}
 @keyframes ok-glance{0%,15%{transform:translate(0,0)}25%,75%{transform:translate(-3px,-1.6px)}85%,100%{transform:translate(0,0)}}
@@ -347,7 +347,7 @@ label{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--
   const pill = (x, cls) => `<rect class="${cls || ''}" x="${x}" y="40" width="4.6" height="8" rx="2.3" fill="#000"/>`;
   const pills = (cls, clsRight) => pill(23.2, cls) + pill(36.2, clsRight === undefined ? cls : clsRight);
   const happy = (cls) => `<g class="${cls || ''}"><path d="M22.5 46 L25.5 43 L28.5 46 M35.5 46 L38.5 43 L41.5 46" ${STROKE}/></g>`;
-  const bars = () => [-0.6, -0.15, -0.45, 0, -0.3].map((d, i) => `<rect class="ok-bar" style="animation-delay:${d}s" x="${21.4 + i * 4.6}" y="39" width="2.8" height="12" rx="1.4" fill="#000"/>`).join('');
+  const bars = () => [[4, -0.6], [8, -0.15], [12, -0.45], [9, 0], [5, -0.3]].map(([height, d], i) => `<rect class="ok-bar" style="animation-delay:${d}s" x="${21.4 + i * 4.6}" y="${45 - height / 2}" width="2.8" height="${height}" rx="1.4" fill="#000"/>`).join('');
   const point = (r, deg) => [LED[0] + r * Math.cos(deg * Math.PI / 180), LED[1] + r * Math.sin(deg * Math.PI / 180)].map((n) => n.toFixed(2));
   const arc = (r, i, an) => `<path class="ok-arc ok-arc${i + 1}" style="--an:${an}" d="M${point(r, 200).join(' ')} A${r} ${r} 0 0 1 ${point(r, 290).join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`;
   const arcs = (an) => [6, 9.5].map((r, i) => arc(r, i, an)).join('');

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reviewed-transfer"
+description = "Enables the reviewed_transfer command without any pre-configured scope."
+commands.allow = ["reviewed_transfer"]
+
+[[permission]]
+identifier = "deny-reviewed-transfer"
+description = "Denies the reviewed_transfer command without any pre-configured scope."
+commands.deny = ["reviewed_transfer"]

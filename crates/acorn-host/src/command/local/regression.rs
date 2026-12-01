@@ -1,5 +1,7 @@
 //! Real companion fixtures for desktop category findings and network policy.
 use super::*;
+#[cfg(feature = "selected-folder")]
+use crate::command::snapshot::{PreparedSnapshot, SnapshotFile};
 use crate::fs::file_checksum;
 use alloc::sync::Arc;
 use axum::{http::StatusCode, routing::get, Router};
@@ -108,6 +110,60 @@ fn test_real_category_findings() {
         assert_eq!(category(&report, "crosswalk").get("state").unwrap(), "unsupported", "{standard}");
     }
 }
+#[test]
+#[ignore = "requires ACORN_DESKTOP_TEST_COMPANION"]
+fn test_real_czml_schema_rejects_malformed_packets() {
+    let _guard = super::super::tests::FIXTURE_LOCK.lock().unwrap();
+    let (path, digest) = companion();
+    let valid = run(
+        &path,
+        &digest,
+        &request(
+            include_str!("../../../../../tests/fixtures/schema/czml/acorn/scene.czml"),
+            "json",
+            "czml",
+            &["schema"],
+        ),
+        None,
+        CancellationToken::new(),
+    )
+    .unwrap();
+    assert_eq!(category(&valid, "schema").get("state").unwrap(), "executed");
+    assert!(
+        valid
+            .get("checks")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|finding| finding.get("success").unwrap() == true),
+        "{valid}"
+    );
+    let invalid: Value = serde_json::from_str(include_str!("../../../../../tests/fixtures/schema/czml/acorn/malformed.json")).unwrap();
+    for (name, packets) in invalid.as_object().unwrap() {
+        let report = run(
+            &path,
+            &digest,
+            &request(&packets.to_string(), "json", "czml", &["schema"]),
+            None,
+            CancellationToken::new(),
+        )
+        .unwrap();
+        assert_eq!(category(&report, "schema").get("state").unwrap(), "executed", "{name}");
+        assert!(
+            report.get("checks").unwrap().as_array().unwrap().iter().any(|finding| {
+                finding.get("category").unwrap() == "schema"
+                    && finding.get("success").unwrap() == false
+                    && finding.get("severity").unwrap() == "error"
+            }),
+            "{name}: {report}"
+        );
+        assert!(CATEGORIES
+            .into_iter()
+            .filter(|category| *category != "schema")
+            .all(|name| category(&report, name).get("state").unwrap() != "executed"));
+    }
+}
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires ACORN_DESKTOP_TEST_COMPANION; binds only loopback"]
 async fn test_real_link_network_policy() {
@@ -164,6 +220,38 @@ async fn test_real_link_network_policy() {
     }
     server.abort();
 }
+#[cfg(feature = "selected-folder")]
+#[test]
+#[ignore = "requires ACORN_DESKTOP_TEST_COMPANION; offline loaded repository snapshot"]
+fn test_real_loaded_snapshot_checks() {
+    let (path, digest) = companion();
+    let content = "{}";
+    let snapshot = PreparedSnapshot::try_from(vec![
+        SnapshotFile {
+            path: "project.json".into(),
+            content: content.into(),
+        },
+        SnapshotFile {
+            path: "notes.txt".into(),
+            content: "Sibling documentation".into(),
+        },
+    ])
+    .unwrap();
+    let result = run_snapshot(
+        &path,
+        &digest,
+        &request("loaded snapshot", "json", "rads", &["schema"]),
+        None,
+        snapshot,
+        CancellationToken::new(),
+    )
+    .unwrap();
+    assert_eq!(result.get("scope").unwrap(), "loaded-snapshot");
+    let report = result.get("report").unwrap();
+    assert_eq!(category(report, "schema").get("state").unwrap(), "executed");
+    assert!(!report.to_string().contains("acorn-snapshot-check"), "{report}");
+    assert!(!report.get("checks").unwrap().as_array().unwrap().is_empty());
+}
 #[cfg(unix)]
 #[test]
 #[ignore = "requires ACORN_DESKTOP_TEST_COMPANION; uses a synthetic Vale executable"]
@@ -199,4 +287,77 @@ fn test_real_prose_and_missing_prerequisites() {
         !directory.path().join("styles").exists(),
         "Explicit Vale installation must not be synchronized"
     );
+}
+#[test]
+#[ignore = "requires ACORN_DESKTOP_TEST_COMPANION"]
+fn test_real_standard_schema_findings_match_cli_goldens() {
+    let _guard = super::super::tests::FIXTURE_LOCK.lock().unwrap();
+    let (path, digest) = companion();
+    for (standard, format, content, expected) in [
+        (
+            "datacite",
+            "json",
+            include_str!("../../../../../tests/fixtures/schema/datacite-invalid-2-errors.json"),
+            &["Provide valid DOI value", "url"][..],
+        ),
+        (
+            "dcat",
+            "json",
+            include_str!("../../../../../tests/fixtures/schema/dcat-invalid-2-errors.json"),
+            &["url", "url"][..],
+        ),
+        (
+            "huwise",
+            "json",
+            include_str!("../../../../../tests/fixtures/schema/huwise-invalid-2-errors.json"),
+            &["email", "url"][..],
+        ),
+        (
+            "invenio",
+            "json",
+            include_str!("../../../../../tests/fixtures/schema/invenio-invalid-2-errors.json"),
+            &["required", "required"][..],
+        ),
+        (
+            "kitfile",
+            "yaml",
+            include_str!("../../../../../tests/fixtures/modelkit/check/one-schema-issue/Kitfile"),
+            &["Provide valid semantic version"][..],
+        ),
+        (
+            "modelkit",
+            "json",
+            include_str!("../../../../../tests/fixtures/modelkit/check/three-schema-issues/modelkit.json"),
+            &[
+                "Absolute paths are not supported (/absolute/model.gguf)",
+                "Provide valid semantic version",
+                "Provide valid semantic version",
+            ][..],
+        ),
+    ] {
+        let report = run(
+            &path,
+            &digest,
+            &request(content, format, standard, &["schema"]),
+            None,
+            CancellationToken::new(),
+        )
+        .unwrap();
+        let findings = report.get("checks").unwrap().as_array().unwrap();
+        assert_eq!(findings.len(), expected.len(), "{standard}: {report}");
+        assert!(findings.iter().all(|finding| finding.get("category").unwrap() == "schema"
+            && finding.get("success").unwrap() == false
+            && finding.get("severity").unwrap() == "error"));
+        let mut messages = findings
+            .iter()
+            .map(|finding| finding.get("message").unwrap().as_str().unwrap())
+            .collect::<Vec<_>>();
+        messages.sort_unstable();
+        assert_eq!(messages, expected, "{standard}");
+        assert_eq!(category(&report, "schema").get("state").unwrap(), "executed");
+        assert!(CATEGORIES
+            .into_iter()
+            .filter(|name| *name != "schema")
+            .all(|name| category(&report, name).get("state").unwrap() != "executed"));
+    }
 }

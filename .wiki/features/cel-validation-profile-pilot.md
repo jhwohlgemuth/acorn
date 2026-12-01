@@ -3,7 +3,7 @@ type: Plan
 title: "Pilot optional CEL metadata validation profiles"
 description: "Verify a bounded Rust CEL implementation and add explicitly selected local metadata rules through the existing analyzer pipeline."
 created: "2026-10-03"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli]
@@ -13,13 +13,17 @@ execution: phased
 phase_budget_hours: 5
 ---
 
+# Currency review — 2026-12-01
+
+Scope: `Cargo manifests`, `crates/acorn-lib/src/analyzer/`, `CLI check command/tests`, `.wiki/_assets/opa-cel-review.md`; overlapping history through `b8579271` and the existing uncommitted tree. Rust schema/analyzer checks and restricted Rhai remain the comparison baseline. No optional CEL runtime/profile integration is wired. Retain the named rule-owner, representative corpus and enforceable budget stop gates; upstream runtime claims retain their original inspection dates. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
 # Goal and recommendation
 
 Allow a team to express three concrete institutional metadata requirements without altering the RAD schema or writing a Rhai workflow. Ship an optional local CEL profile only if the runtime and authoring gates pass. See the [OPA/CEL assessment](../_assets/opa-cel-review.md) for technology comparisons, sources, alternatives, and estimates. OPA authorization, remote distribution, browser bindings, and cross-record policy are outside this atomic plan.
 
 # Current evidence
 
-Verified 2026-10-01: ACORN has ordered `ValidationReport` and `CheckBatch` results, analyzer execution states, restricted Rhai hooks, and shared operation effect enforcement. No OPA/CEL plan was found in the wiki. The inspected `cel-rust` `Program::compile` path parses source; full type checking and execution budgets must be verified against a pinned release before adoption. Existing functionality is the comparison baseline, not migration scope.
+Verified 2026-10-01: ACORN has ordered `ValidationReport` and `CheckBatch` results, analyzer execution states, restricted Rhai hooks, and shared operation effect enforcement. The inspected `cel-rust` `Program::compile` path parses source; full type checking and execution budgets must be verified against a pinned release before adoption. Existing functionality is the comparison baseline, not migration scope.
 
 # Dependencies and scheduling
 

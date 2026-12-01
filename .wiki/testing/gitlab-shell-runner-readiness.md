@@ -3,7 +3,7 @@ type: Plan
 title: GitLab shell runner readiness
 description: Document and verify ACORN's existing local shell registration path, then make a native Windows x86_64 GitLab runner available for platform tests.
 created: "2026-10-21"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [acorn-cli]
@@ -12,6 +12,10 @@ status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Windows CI job configuration`, `runner registration source/tests`, `retained job 4483744 evidence`; overlapping history through `b8579271` and the existing uncommitted tree. Local shell registration is implemented. The retained Windows job failed its final status update with 403; no newer successful tagged job is recorded. Keep GSR-02 blocked on resumed Windows work and an accepted job, without asserting the service still returns 403 today. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -71,7 +75,7 @@ A valid `verify` result does not mean job updates work. A 403 on "Checking for j
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: runner-administrator remediation or an external service change resolves runner 55645's 403 on final trace/status updates. Job 4483744 checked out the branch but was canceled and its final update failed; `gitlab-runner verify` alone does not prove job completion.
+- Prerequisites: owner resumes Windows work; runner-administrator remediation or an external service change resolves runner 55645's 403 on final trace/status updates. Job 4483744 checked out the branch but was canceled and its final update failed; `gitlab-runner verify` alone does not prove job completion.
 - Exact write set: GitLab project 16689 runner 55645 tags, one disposable CI job, `CONTRIBUTING.md`, `.wiki/testing/gitlab-shell-runner-readiness.md`, `.wiki/testing/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`, `.wiki/migrations/index.md`, `.wiki/migrations/needle-3-upgrade.md`, `.wiki/features/model-acquisition-hardening.md`, `.wiki/migrations/podman-makefile.md`
 - Primary integration lock: Windows runner host
 - Outcome: Finish a tagged PowerShell job on runner 55645 and record its native OS and architecture.

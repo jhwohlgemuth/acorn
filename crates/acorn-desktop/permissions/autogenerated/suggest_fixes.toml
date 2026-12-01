@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-suggest-fixes"
+description = "Enables the suggest_fixes command without any pre-configured scope."
+commands.allow = ["suggest_fixes"]
+
+[[permission]]
+identifier = "deny-suggest-fixes"
+description = "Denies the suggest_fixes command without any pre-configured scope."
+commands.deny = ["suggest_fixes"]

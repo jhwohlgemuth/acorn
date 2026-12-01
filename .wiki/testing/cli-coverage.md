@@ -4,7 +4,7 @@ type: Plan
 title: Close high-value CLI coverage gaps
 description: Add deterministic coverage for link, serve, SWHID, and stable binary error boundaries while consolidating crate-local test support.
 created: "2026-10-03"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [acorn-cli]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `CLI link/serve/SWHID commands`, `crate-local tests and shared test support`, `registry integration tests`; overlapping history through `b8579271` and the existing uncommitted tree. Substantial command and registry coverage now exists, including desktop-facing host tests. It does not close the plan-specific direct link/serve/SWHID and shared tracing-support matrix. Remove stale global call-site counts; re-inventory named behaviors in COV-01 before adding tests. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -24,7 +28,7 @@ Close the remaining high-value command and binary gaps in the current crate-loca
 - The outbound MCP command has dedicated compiled-binary interoperability and policy/error tests; it is not a remaining command gap.
 - Link has one compiled-binary gate test but no direct success, dry-run, invalid-input, ignore, or multi-file suite.
 - Serve and SWHID lack direct command coverage. Skill and TUI gaps are lower value unless another change touches them.
-- Binary coverage exists across 43 `cargo_bin` call sites plus the dedicated MCP binary tests, but several important missing-input and invalid-structured-input exits are not asserted consistently.
+- Binary coverage exists across the current registry and dedicated MCP binary tests, but several important missing-input and invalid-structured-input exits are not asserted consistently.
 - Download, import, and format tests repeat a tracing buffer writer. Fixture-root helpers are intentionally crate-local and should remain so.
 
 # Project code boundaries

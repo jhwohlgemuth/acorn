@@ -4,7 +4,7 @@ type: Plan
 title: Automate visual regression tests for report PowerPoint decks
 description: Generate representative report decks, render them with LibreOffice on Linux and Windows, and verify both source content and reviewed slide images.
 created: "2026-10-31"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: medium
 package: [acorn-cli]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-cli/src/commands/report/tests/powerpoint.rs`, `tests/fixtures/report/ and export/reference.pptx`, `Makefile`; overlapping history through `b8579271` and the existing uncommitted tree. OOXML/content/preservation tests render decks, but no reviewed LibreOffice pixel baseline matrix or native Windows visual acceptance is registered. Retain PVR renderer/baseline/CI phases; generated PPTX success alone is insufficient. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

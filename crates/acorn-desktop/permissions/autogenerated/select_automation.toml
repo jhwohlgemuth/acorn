@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-select-automation"
+description = "Enables the select_automation command without any pre-configured scope."
+commands.allow = ["select_automation"]
+
+[[permission]]
+identifier = "deny-select-automation"
+description = "Denies the select_automation command without any pre-configured scope."
+commands.deny = ["select_automation"]

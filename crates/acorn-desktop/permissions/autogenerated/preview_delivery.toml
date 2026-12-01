@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-preview-delivery"
+description = "Enables the preview_delivery command without any pre-configured scope."
+commands.allow = ["preview_delivery"]
+
+[[permission]]
+identifier = "deny-preview-delivery"
+description = "Denies the preview_delivery command without any pre-configured scope."
+commands.deny = ["preview_delivery"]

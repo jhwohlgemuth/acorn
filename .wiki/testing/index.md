@@ -1,12 +1,19 @@
-# Testing Plans
+# Testing plans
 
-- [CLI coverage](cli-coverage.md) - Close the remaining high-value link, serve, SWHID, binary-error, and test-support gaps.
-- [Coverage throughput](coverage-throughput.md) - Make the local test and coverage loop fast enough to run after every change.
-- [Frontend build quality](frontend-build-quality.md) - Repository-wide Oxlint and Stylelint gates are accepted; remaining phases cover compiler and release-asset checks.
-- [GitLab shell runner readiness](gitlab-shell-runner-readiness.md) - GSR-02 is blocked. Runner 55645 can start a tagged job, then loses the final status update.
-- [Invariant tests and Lean proofs](invariant-verification.md) - Add property tests for untested conversion and algebra laws, add codec and Big-O fuzz targets, and prove Big-O verdicts sound in Lean, linked to Rust through generated vectors.
-- [Portable PID verification](pid-verification.md) - Gate the pinned Verus toolchain and a feature-gated checksum crate, prove the shared ORCID/ISNI core, then connect production callers, consolidate PID helpers, and run public APIs under Miri.
-- [Report PowerPoint visual regression](powerpoint-report-visual-regression.md) - Generate report decks, verify slide content, and compare reviewed LibreOffice renders on Linux and native Windows.
-- [WebMCP and MCP interoperability](webmcp-evaluations.md) - Layer contract tests, Inspector smoke, conformance, browser evaluations, and independent live-client controls.
+Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio review](../index.md#portfolio-review). These entries describe remaining work.
 
-Persistent benchmark packages remain an operational test artifact, not a separate implementation plan. Comparisons use matching runner/hardware fingerprints and remain informational.
+## Implementation and design
+
+- [Speed up the local test and coverage loop](coverage-throughput.md) — COVT-01 ready: coverage still forces clean builds; measured scope/timeouts/profile work follows.
+- [Close high-value CLI coverage gaps](cli-coverage.md) — Named link/serve/SWHID/binary behavior matrix and shared test support remain; rebaseline coverage inventory.
+- [Frontend static analysis and release minification](frontend-build-quality.md) — Compiler coverage and consistent release-asset minification/ownership remain after accepted lint gates.
+- [Invariant tests and Lean proofs for portable algorithms](invariant-verification.md) — Additional codec/Big-O fuzzing and Lean proofs remain; diff laws wait for DIF-05/08.
+- [Consolidate and verify portable PID algorithms](pid-verification.md) — PID characterization, Verus checksum/toolchain proofs and public Miri acceptance remain.
+- [Automate visual regression tests for report PowerPoint decks](powerpoint-report-visual-regression.md) — Reviewed LibreOffice/native-Windows visual baselines and CI remain; OOXML tests alone are insufficient.
+- [Evaluate ACORN WebMCP and MCP interoperability](webmcp-evaluations.md) — Independent eval trajectories, Inspector/conformance and opt-in live/plugin controls remain.
+
+## Acceptance and deferred work
+
+- [GitLab shell runner readiness](gitlab-shell-runner-readiness.md) — GSR-02 needs resumed Windows work and a successful tagged job; last retained final-status 403 is historical.
+
+See the [dependency network](../plan-network.md) and [execution locks](../parallel-execution.md) before claiming a phase.

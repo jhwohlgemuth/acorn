@@ -3,7 +3,7 @@ type: Plan
 title: CZML standard data model
 description: Add a portable, validated acorn_schema::standard::czml model of CZML 1.0 documents, packets, time-dynamic properties, materials, and core graphics with schema-pinned conformance fixtures, then register it as the detectable, schema-checkable Standard::Czml, listed in the browser's standard picker.
 created: "2026-11-26"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-service, acorn-cli, acorn-wasm, acorn-web]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-schema/src/standard/czml/`, `tests/fixtures/schema/czml/`, `standard/codec and CLI selectors`, `README.md`; overlapping history through `b8579271` and the existing uncommitted tree. The portable model, standard registration and pinned 36-example corpus are implemented. README still lacks the promised schema-check/detection/export/diff usage section, so CZM-14 remains. Optional CZM-10 still requires an AGI consumer; lossless extension JSON already preserves those fields. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome and boundaries
 
@@ -44,15 +48,9 @@ The Cesium wiki's own `CZML-Structure.md` and `CZML-Content.md` (Cesium wiki HEA
 
 # Current evidence
 
-CZM-01–07 implemented lexical time and references, value forms, 44 properties, materials, 16 graphics, packets, document validation, and a JSON codec in `crates/acorn-schema/src/standard/czml/` and `codec.rs`. The 43 focused CZML tests, strict package Clippy, alloc-only schema build, and `make check-wasm` passed on November 26. Pinned CesiumJS 1.146 source (`CzmlDataSource.js:4637–4645`, `2630–2645`) requires a first `document` packet and version 1.x; `ReferenceProperty.js:205–250` defines escaped reference delimiters. The model enforces these rules. Interval duration support remains unresolved, so validation rejects durations with `czml_time_unsupported`.
+The portable CZML 1.0 model, 16 core graphics, lexical references/times, packet validation and codec are implemented in `crates/acorn-schema/src/standard/czml/`. The 36 pinned upstream examples and malformed fixtures preserve semantic JSON equality, packet/extension order and field diagnostics. Standard registration, CLI/WASM checks, schema export, semantic diff and browser selection are implemented; crosswalk/format and non-schema checks remain intentionally unsupported.
 
-CZM-08 copied all 36 pinned examples and generated the schema inventory. The conformance tests pass numeric JSON equality, lexical time, packet order, and extension-map order. The owner accepted semantic JSON equality for ordinary object keys on November 26, 2026; typed structs may reorder those keys on re-encoding.
-
-CZM-09 registered `Standard::Czml`, content detection, JSON/YAML schema export, and semantic diff. CZM-11 added native `.czml` and document-first `.json` classification with schema-only checks. CZM-12 accepts `--standard czml` in check, export, and diff; CZM-13 accepts it in the portable service and WASM parser. On November 26, 2026, 69 standard tests, 66 analysis tests, 10 semantic diff tests, 149 native host tests, 30 service tests, the CLI selector/check/schema-export tests, and the WASM parser test passed. Workspace check, strict all-target Clippy, `cargo fmt --all -- --check`, `make check-wasm`, and the wiki validator passed after the crosswalk guard and field-path repairs. The actual CLI process passed explicit and detected CZML check, JSON/YAML schema export, and an empty semantic patch for equal scenes. The initial in-process CLI test overflowed its default test thread stack; the production command passed and the CLI regression now runs it as a subprocess. CZM-11R repaired misplaced `clock` and `version` diagnostics to retain their field names; the packet suite and native host check over all ten malformed fixtures pass.
-
-CZM-15 lists CZML in the browser's Metadata and FAIR standard pickers, while the crosswalk source and destination selectors omit it. The FAIR worker reports CZML as unsupported. On November 26, 2026, all 88 native `acorn-web` tests, `make web-check`, and the existing 14 WASM tests passed; `make web-build` produced the single-payload browser app. A Chromium smoke selected CZML, validated the valid scene, displayed the malformed reference diagnostic, received the FAIR unsupported message, and confirmed both crosswalk exclusions. The malformed field path and message match `acorn check --standard czml`; the CLI terminal prints generic code `OTHER`, while the browser exposes portable code `czml_reference`. The standalone debug WASM integration test crashed in the Node test harness, so it was removed; the production browser smoke exercises the actual CZML worker path.
-
-The November 13 portfolio-wide review remains current. The remaining phases are final documentation/integration gates and optional AGI extension types if a consumer is confirmed.
+Source pins and compatibility decisions remain below. CZM-14 still needs the public README usage/classification note and final documentation handoff; broad Rust/portability checks have current evidence in the root index. Six AGI extension graphics remain lossless extension JSON. CZM-10 is conditional on a confirmed consumer, not required merely to load local CZML overlays.
 
 # Contract decisions
 
@@ -105,7 +103,7 @@ The November 13 portfolio-wide review remains current. The remaining phases are 
 
 ## CZM-10 — Type the AGI extension graphics
 
-- Status: planned
+- Status: blocked
 - Budget: 5 active hours maximum
 - Prerequisites: A confirmed consumer. The extensions are in czml-writer `Schema/Extensions/AGI/` and are not rendered by open-source CesiumJS, which is unverified beyond the schema's `agi_` prefix.
 - Exact write set: `crates/acorn-schema/src/standard/czml/graphics/agi.rs` (new), `crates/acorn-schema/src/standard/czml/graphics/mod.rs`, `crates/acorn-schema/src/standard/czml/packet.rs`, `crates/acorn-schema/src/standard/czml/property.rs` (`Direction`, `DirectionList`, `SensorVolumePortionToDisplay`), `crates/acorn-schema/src/standard/czml/enums.rs`, `crates/acorn-schema/src/standard/czml/tests/conformance.rs`, `tests/fixtures/schema/czml/schema-inventory.json`

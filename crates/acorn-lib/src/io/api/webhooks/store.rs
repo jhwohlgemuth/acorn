@@ -23,6 +23,8 @@ const INTAKE_MIGRATION: &str = include_str!("../../../../assets/migrations/0014_
 const GITLAB_EVENT_CURSOR_MIGRATION: &str = include_str!("../../../../assets/migrations/0015_create_gitlab_event_cursors.sql");
 const WEBHOOK_EFFECT_MIGRATION: &str = include_str!("../../../../assets/migrations/0013_create_webhook_effects.sql");
 const WEBHOOK_MIGRATION: &str = include_str!("../../../../assets/migrations/0012_create_webhook_runtime.sql");
+/// Read-only callback review and exact-record delivery.
+pub mod reviewed;
 /// Provider-neutral name for the durable webhook operation queue.
 pub type WebhookStore = OperationQueue;
 trait ConnectionExt {
@@ -126,6 +128,12 @@ pub struct ClaimedOperation {
     /// One-based attempt number.
     attempts: u32,
 }
+/// Last fully queued GitLab project event for one source.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct GitLabEventCursor {
+    pub(crate) created_at: String,
+    pub(crate) event_id: u64,
+}
 /// Immutable accepted intake payload retained after inbox cleanup.
 #[derive(Clone, Debug, Deserialize, Serialize, Validate)]
 pub struct IntakeAdmission {
@@ -163,12 +171,6 @@ pub struct IntakeRecord {
     pub admission: Option<String>,
     /// Inspectable rejection reason.
     pub rejection: Option<String>,
-}
-/// Last fully queued GitLab project event for one source.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct GitLabEventCursor {
-    pub(crate) created_at: String,
-    pub(crate) event_id: u64,
 }
 /// Database-backed queue for authenticated, normalized webhook events.
 #[derive(Clone, Debug)]
@@ -221,46 +223,10 @@ impl<S: HttpService, R: CallbackResolver> CallbackWorker<S, R> {
     /// Claim and attempt one callback, returning whether work was available.
     pub async fn run_once(&self) -> ApiResult<bool> {
         match self.runtime.initialize(&self.queue, self.stale_after) {
-            | Err(why) => Err(why),
             | Ok(()) => match self.runtime.claim(|| self.queue.claim_callback(self.stale_after)) {
                 | Ok(Some((callback, _claim))) => {
                     let result = match self.resolver.resolve(&callback.destination) {
-                        | Ok(destination) => {
-                            let (target, headers, signer) = destination.parts();
-                            match signer {
-                                | Some(signer) => {
-                                    let raw_body = callback.payload_json.as_bytes();
-                                    let dispatch = webhooks::dispatch_signed(
-                                        &self.service,
-                                        target,
-                                        raw_body,
-                                        headers,
-                                        signer,
-                                        &callback.callback_key,
-                                        Timestamp::now(),
-                                    );
-                                    dispatch.await.map(|result| result.status_code).map_err(|why| why.to_string())
-                                }
-                                | None => match CallbackHeader::public("webhook-id", &callback.callback_key) {
-                                    | Ok(identity) => {
-                                        let headers = headers
-                                            .iter()
-                                            .filter(|header| header.name.as_str() != "webhook-id")
-                                            .cloned()
-                                            .chain(once(identity))
-                                            .collect::<Vec<_>>();
-                                        match serde_json::from_str::<serde_json::Value>(&callback.payload_json) {
-                                            | Ok(payload) => webhooks::dispatch(&self.service, target, &payload, &headers)
-                                                .await
-                                                .map(|result| result.status_code)
-                                                .map_err(|why| why.to_string()),
-                                            | Err(why) => Err(format!("Failed to decode durable callback payload — {why}")),
-                                        }
-                                    }
-                                    | Err(why) => Err(why.to_string()),
-                                },
-                            }
-                        }
+                        | Ok(destination) => self.send_callback(&callback, &destination).await,
                         | Err(why) => Err(why.to_string()),
                     };
                     match result {
@@ -282,6 +248,35 @@ impl<S: HttpService, R: CallbackResolver> CallbackWorker<S, R> {
                 }
                 | Ok(None) => Ok(false),
                 | Err(why) => Err(why),
+            },
+            | Err(why) => Err(why),
+        }
+    }
+    async fn send_callback(&self, callback: &ClaimedCallback, destination: &super::CallbackDestination) -> Result<u16, String> {
+        let (target, headers, signer) = destination.parts();
+        match signer {
+            | Some(signer) => {
+                let raw_body = callback.payload_json.as_bytes();
+                let dispatch = webhooks::dispatch_signed(&self.service, target, raw_body, headers, signer, &callback.callback_key, Timestamp::now());
+                dispatch.await.map(|result| result.status_code).map_err(|why| why.to_string())
+            }
+            | None => match CallbackHeader::public("webhook-id", &callback.callback_key) {
+                | Ok(identity) => {
+                    let headers = headers
+                        .iter()
+                        .filter(|header| header.name.as_str() != "webhook-id")
+                        .cloned()
+                        .chain(once(identity))
+                        .collect::<Vec<_>>();
+                    match serde_json::from_str::<serde_json::Value>(&callback.payload_json) {
+                        | Ok(payload) => webhooks::dispatch(&self.service, target, &payload, &headers)
+                            .await
+                            .map(|result| result.status_code)
+                            .map_err(|why| why.to_string()),
+                        | Err(why) => Err(format!("Failed to decode durable callback payload — {why}")),
+                    }
+                }
+                | Err(why) => Err(why.to_string()),
             },
         }
     }
@@ -601,72 +596,6 @@ impl From<PathBuf> for OperationQueue {
     }
 }
 impl OperationQueue {
-    /// Read the last fully queued event for one GitLab project.
-    pub(crate) fn gitlab_event_cursor(&self, source: &str) -> ApiResult<Option<GitLabEventCursor>> {
-        self.migrate().and_then(|_| {
-            self.with_connection(|connection| {
-                let result = connection.query_row(
-                    "SELECT created_at, event_id FROM gitlab_event_cursors WHERE source = ?",
-                    params![source],
-                    |row| {
-                        row.get::<_, String>(0)
-                            .and_then(|created_at| row.get::<_, String>(1).map(|event_id| (created_at, event_id)))
-                    },
-                );
-                match result {
-                    | Ok((created_at, event_id)) => event_id
-                        .parse::<u64>()
-                        .map(|event_id| Some(GitLabEventCursor { created_at, event_id }))
-                        .map_err(|why| eyre!("Invalid GitLab event cursor ID — {why}")),
-                    | Err(why) if is_no_rows(&why) => Ok(None),
-                    | Err(why) => Err(eyre!("Failed to read GitLab event cursor — {why}")),
-                }
-            })
-        })
-    }
-    /// Persist the last event only after the complete project event scan was queued.
-    pub(crate) fn set_gitlab_event_cursor(&self, source: &str, cursor: &GitLabEventCursor) -> ApiResult<()> {
-        self.migrate().and_then(|_| {
-            self.with_connection(|connection| {
-                connection
-                    .execute(
-                        "INSERT INTO gitlab_event_cursors (source, created_at, event_id) VALUES (?, ?, ?)
-                         ON CONFLICT(source) DO UPDATE SET created_at = excluded.created_at, event_id = excluded.event_id",
-                        params![source, cursor.created_at, cursor.event_id.to_string()],
-                    )
-                    .map(|_| ())
-                    .map_err(|why| eyre!("Failed to persist GitLab event cursor — {why}"))
-            })
-        })
-    }
-    /// Count callback intents by durable delivery state.
-    pub fn callback_counts(&self) -> ApiResult<CallbackCounts> {
-        self.migrate().and_then(|_| {
-            self.with_connection(|connection| {
-                let count = |state: &str| {
-                    connection
-                        .query_row("SELECT COUNT(*) FROM webhook_callbacks WHERE state = ?", params![state], |row| {
-                            row.get::<_, i64>(0)
-                        })
-                        .map(|value| u64::try_from(value).unwrap_or_default())
-                };
-                count("queued")
-                    .and_then(|queued| count("retryable-failure").map(|retryable| (queued, retryable)))
-                    .and_then(|(queued, retryable)| count("running").map(|running| (queued, retryable, running)))
-                    .and_then(|(queued, retryable, running)| count("succeeded").map(|succeeded| (queued, retryable, running, succeeded)))
-                    .and_then(|(queued, retryable, running, succeeded)| {
-                        count("terminal-failure").map(|failed| CallbackCounts {
-                            queued,
-                            retryable,
-                            running,
-                            succeeded,
-                            failed,
-                        })
-                    })
-                    .map_err(|why| eyre!("Failed to count callback intents — {why}"))
-            })
-        })
-    }
     #[cfg(not(test))]
     fn before_settlement(&self) -> ApiResult<()> {
         Ok(())
@@ -697,6 +626,34 @@ impl OperationQueue {
                     )
                     .map(|value| u64::try_from(value).unwrap_or_default())
                     .map_err(|why| eyre!("Failed to count webhook callback attempts — {why}"))
+            })
+        })
+    }
+    /// Count callback intents by durable delivery state.
+    pub fn callback_counts(&self) -> ApiResult<CallbackCounts> {
+        self.migrate().and_then(|_| {
+            self.with_connection(|connection| {
+                let count = |state: &str| {
+                    connection
+                        .query_row("SELECT COUNT(*) FROM webhook_callbacks WHERE state = ?", params![state], |row| {
+                            row.get::<_, i64>(0)
+                        })
+                        .map(|value| u64::try_from(value).unwrap_or_default())
+                };
+                count("queued")
+                    .and_then(|queued| count("retryable-failure").map(|retryable| (queued, retryable)))
+                    .and_then(|(queued, retryable)| count("running").map(|running| (queued, retryable, running)))
+                    .and_then(|(queued, retryable, running)| count("succeeded").map(|succeeded| (queued, retryable, running, succeeded)))
+                    .and_then(|(queued, retryable, running, succeeded)| {
+                        count("terminal-failure").map(|failed| CallbackCounts {
+                            queued,
+                            retryable,
+                            running,
+                            succeeded,
+                            failed,
+                        })
+                    })
+                    .map_err(|why| eyre!("Failed to count callback intents — {why}"))
             })
         })
     }
@@ -945,6 +902,38 @@ impl OperationQueue {
             }
         }
     }
+    /// Admit a reviewed notification only if existing delivery and operation bytes still match.
+    ///
+    /// The comparison and enqueue share one transaction; a changed captured note cannot be
+    /// reported as an unchanged duplicate of a different previously queued operation.
+    pub fn enqueue_reviewed_spec(&self, delivery_id: &str, operation: &OperationSpec) -> ApiResult<EnqueueStatus> {
+        let delivery_id = format!("{}:{delivery_id}", operation.provider);
+        let operation_key = format!("{}:{}", operation.provider, operation.idempotency_key);
+        serde_json::to_string(&operation.notification)
+            .map_err(Into::into)
+            .and_then(|notification| {
+                self.migrate().and_then(|()| {
+                    self.with_transaction(|connection| {
+                        [
+                            ("SELECT event_json FROM webhook_operations WHERE operation_key = ?", &operation_key),
+                            ("SELECT event_json FROM webhook_deliveries WHERE delivery_id = ?", &delivery_id),
+                        ]
+                        .into_iter()
+                        .try_for_each(
+                            |(sql, key)| match connection.query_row(sql, params![key], |row| row.get::<_, String>(0)) {
+                                | Ok(previous) if previous == notification => Ok(()),
+                                | Ok(_) => Err(eyre!(
+                                    "Reviewed notification conflicts with existing durable bytes; capture and review again"
+                                )),
+                                | Err(why) if is_no_rows(&why) => Ok(()),
+                                | Err(why) => Err(eyre!("Cannot inspect reviewed notification identity — {why}")),
+                            },
+                        )
+                        .and_then(|()| connection.enqueue_notification(&delivery_id, &operation_key, &notification))
+                    })
+                })
+            })
+    }
     /// Persist a provider-namespaced JSON-RPC notification.
     pub fn enqueue_spec(&self, delivery_id: &str, operation: &OperationSpec) -> ApiResult<EnqueueStatus> {
         let delivery_id = format!("{}:{delivery_id}", operation.provider);
@@ -982,6 +971,29 @@ impl OperationQueue {
         let available_at = now.checked_add(SignedDuration::from_secs(backoff)).unwrap_or(now);
         self.settle_callback(callback_key, attempts, state, None, Some(error), available_at)
             .map(|_| state)
+    }
+    /// Read the last fully queued event for one GitLab project.
+    pub(crate) fn gitlab_event_cursor(&self, source: &str) -> ApiResult<Option<GitLabEventCursor>> {
+        self.migrate().and_then(|_| {
+            self.with_connection(|connection| {
+                let result = connection.query_row(
+                    "SELECT created_at, event_id FROM gitlab_event_cursors WHERE source = ?",
+                    params![source],
+                    |row| {
+                        row.get::<_, String>(0)
+                            .and_then(|created_at| row.get::<_, String>(1).map(|event_id| (created_at, event_id)))
+                    },
+                );
+                match result {
+                    | Ok((created_at, event_id)) => event_id
+                        .parse::<u64>()
+                        .map(|event_id| Some(GitLabEventCursor { created_at, event_id }))
+                        .map_err(|why| eyre!("Invalid GitLab event cursor ID — {why}")),
+                    | Err(why) if is_no_rows(&why) => Ok(None),
+                    | Err(why) => Err(eyre!("Failed to read GitLab event cursor — {why}")),
+                }
+            })
+        })
     }
     pub(crate) fn initialize(&self, stale_after: SignedDuration) -> ApiResult<RuntimeTimestamps> {
         self.migrate().and_then(|_| {
@@ -1059,6 +1071,36 @@ impl OperationQueue {
             })
         })
     }
+    /// Persist an explicitly reviewed intake observation without substituting an older payload.
+    ///
+    /// Duplicate checks and writes share one transaction. Unlike ordinary polling admission,
+    /// a conflicting normalized payload is refused even when its raw submission bytes match.
+    pub fn record_reviewed_intake(&self, record: &IntakeRecord, operation: Option<&OperationSpec>) -> ApiResult<IntakeRecord> {
+        self.migrate().and_then(|()| {
+            self.with_transaction(|connection| {
+                let previous = match record.operation_key.as_deref() {
+                    | Some(key) => connection.read_intake_admission(key),
+                    | None => Ok(None),
+                };
+                previous.and_then(|previous| {
+                    let changed_intake_record = previous.is_some_and(|previous| {
+                        previous.raw != record.raw || previous.digest != record.digest || record.admission.as_ref() != Some(&previous.payload)
+                    });
+                    if changed_intake_record {
+                        Err(eyre!("Reviewed intake conflicts with an existing admission; capture and review it again"))
+                    } else {
+                        record.prepare(connection, operation).and_then(|outcome| {
+                            if outcome.admission != record.admission || outcome.rejection != record.rejection {
+                                Err(eyre!("Reviewed intake outcome changed; capture and review it again"))
+                            } else {
+                                outcome.persist(connection).map(|()| outcome)
+                            }
+                        })
+                    }
+                })
+            })
+        })
+    }
     /// Requeue completed, cancelled, or terminal work for an explicit replay.
     pub fn replay(&self, operation_key: &str) -> ApiResult<bool> {
         self.migrate().and_then(|_| {
@@ -1079,6 +1121,21 @@ impl OperationQueue {
     pub(crate) fn runtime_timestamps(&self) -> ApiResult<RuntimeTimestamps> {
         self.migrate()
             .and_then(|_| self.with_connection(|connection| connection.read_runtime_timestamps()))
+    }
+    /// Persist the last event only after the complete project event scan was queued.
+    pub(crate) fn set_gitlab_event_cursor(&self, source: &str, cursor: &GitLabEventCursor) -> ApiResult<()> {
+        self.migrate().and_then(|_| {
+            self.with_connection(|connection| {
+                connection
+                    .execute(
+                        "INSERT INTO gitlab_event_cursors (source, created_at, event_id) VALUES (?, ?, ?)
+                         ON CONFLICT(source) DO UPDATE SET created_at = excluded.created_at, event_id = excluded.event_id",
+                        params![source, cursor.created_at, cursor.event_id.to_string()],
+                    )
+                    .map(|_| ())
+                    .map_err(|why| eyre!("Failed to persist GitLab event cursor — {why}"))
+            })
+        })
     }
     fn settle_callback(
         &self,

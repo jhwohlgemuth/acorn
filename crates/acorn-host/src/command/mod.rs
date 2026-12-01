@@ -9,9 +9,21 @@ use std::os::unix::fs::PermissionsExt;
 use std::{env, ffi::OsString, fs, path::Path};
 
 pub mod agent;
+pub mod daemon;
 pub mod export;
+pub mod extension;
+pub mod intake;
 pub mod local;
 pub mod mcp;
+pub mod model;
+pub mod prerequisite;
+pub mod provision;
+pub mod report;
+pub mod server;
+#[cfg(feature = "selected-folder")]
+pub mod snapshot;
+#[cfg(feature = "transfer")]
+pub mod transfer;
 
 /// Installed ACP profiles supported by the desktop chat.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]

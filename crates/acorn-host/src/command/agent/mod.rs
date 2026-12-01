@@ -1,10 +1,14 @@
 //! Bounded metadata chat with explicitly selected OpenAI-compatible endpoints.
-use super::ask_with;
-use acorn_cmd::CancellationToken;
+use super::{ask_with, command, private_directory, verify};
+use crate::fs::TempDir;
+use acorn_cmd::{CancellationToken, CaptureLimits, ExecutionOptions};
+use core::time::Duration;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::path::Path;
+use serde_json::{json, Value};
+use std::{fs, path::Path};
 use url::{Host, Url};
+
+pub mod fixes;
 
 /// OpenAI-compatible wire protocol selected by the user.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -111,6 +115,46 @@ fn loopback(url: &Url) -> bool {
         | None => false,
     }
 }
+/// Preview one offline Needle route using a native-selected existing model.
+///
+/// The executable, digest and model directory are native-owned authority. The
+/// prompt is inert text; no handler, mutation grant or remote binding is enabled.
+pub fn preview_route(companion: &Path, digest: &str, model: &Path, prompt: &str, cancellation: CancellationToken) -> Result<Value, String> {
+    if prompt.trim().is_empty() || prompt.len() > 8192 || prompt.contains('\0') {
+        Err("Enter a route prompt of 1–8192 bytes without NUL characters".into())
+    } else if !model.is_dir() {
+        Err("Select an existing local Needle model directory".into())
+    } else {
+        verify(companion, digest, cancellation.clone()).and_then(|_| {
+            TempDir::create("acorn-route").map_err(|_| "Cannot create private route workspace".to_string()).and_then(|directory| {
+                private_directory(directory.path()).and_then(|()| {
+                    fs::write(directory.path().join(".env"), "")
+                        .and_then(|()| fs::write(directory.path().join(".acorn.json"), "{}"))
+                        .map_err(|_| "Cannot isolate route configuration".to_string())
+                }).and_then(|()| {
+                    let options = ExecutionOptions::new().with_cancellation(cancellation)
+                        .with_capture_limits(CaptureLimits::new(Some(256 * 1024), Some(8192)))
+                        .with_timeout(Duration::from_secs(75));
+                    command(companion, None)
+                        .args(["--offline", "--no-local-database", "--no-clear-cache", "--quiet", "infer", "--route", "--route-preview", "--custom-location"])
+                        .arg(model).arg("--").arg(prompt).current_dir(directory.path())
+                        .checked_execute(&options)
+                        .map_err(|_| "Route preview failed, timed out or was cancelled. Check the selected local Needle model and its installed runtime.".to_string())
+                        .and_then(|output| {
+                            if output.stdout().truncated_bytes() > 0 || output.stdout().truncated_lines() > 0 {
+                                Err("Route preview exceeds the output limit".into())
+                            } else {
+                                serde_json::from_slice::<Value>(output.stdout().bytes())
+                                    .map_err(|_| "Needle returned an invalid route report".to_string())
+                                    .and_then(|route| serde_json::to_string_pretty(&route).map_err(|_| "Cannot display route report".to_string()))
+                                    .map(|text| json!({"text":text,"provenance":{"backend":"needle","preview":true,"offline":true},"finish_reason":"preview"}))
+                            }
+                        })
+                })
+            })
+        })
+    }
+}
 pub(super) fn redact(value: &mut Value, secret: &str) {
     match value {
         | Value::String(text) => *text = text.replace(secret, "[REDACTED]"),
@@ -131,57 +175,4 @@ pub(super) fn redact(value: &mut Value, secret: &str) {
 #[cfg(test)]
 mod regression;
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn endpoint(origin: &str) -> Endpoint {
-        Endpoint {
-            origin: origin.into(),
-            model: "fixture-model".into(),
-            mode: EndpointMode::ChatCompletions,
-            offline: false,
-        }
-    }
-
-    #[test]
-    fn test_endpoint_policy_before_process_creation() {
-        for origin in [
-            "http://remote.invalid",
-            "https://user:secret@remote.invalid",
-            "https://remote.invalid/path",
-            "https://remote.invalid?key=value",
-            "file:///tmp/model",
-        ] {
-            assert!(endpoint(origin).validate().is_err(), "{origin}");
-        }
-        let mut remote = endpoint("https://remote.invalid");
-        assert!(
-            ask_endpoint(Path::new("missing"), "", &remote, None, &json!({}), CancellationToken::new())
-                .unwrap_err()
-                .contains("saved credential")
-        );
-        remote.offline = true;
-        assert!(remote.validate().unwrap_err().contains("Offline"));
-        let mut local = endpoint("http://127.0.0.1:11434");
-        local.offline = true;
-        assert!(local.validate().is_ok());
-    }
-    #[cfg(unix)]
-    #[test]
-    fn test_endpoint_scoped_environment_and_redaction() {
-        let body = concat!("if [ \"$1\" = --version ]; then echo 'acorn-cli ", env!("CARGO_PKG_VERSION"), "'; exit; fi\n[ \"$OPENAI_API_KEY\" = synthetic-endpoint-secret ] || exit 8\n[ -z \"${ANTHROPIC_API_KEY-}\" ] || exit 9\n[ -f .env ] || exit 10\nprintf '%s' '{\"result\":{\"text\":\"synthetic-endpoint-secret reply\",\"provenance\":{\"secret\":\"synthetic-endpoint-secret\"}}}'");
-        let (_guard, _directory, companion, digest) = super::super::tests::fixture(body);
-        let result = ask_endpoint(
-            &companion,
-            &digest,
-            &endpoint("https://example.invalid"),
-            Some("synthetic-endpoint-secret"),
-            &json!({"message":"fixture"}),
-            CancellationToken::new(),
-        )
-        .unwrap();
-        assert!(!result.to_string().contains("synthetic-endpoint-secret"));
-        assert_eq!(result.get("text").unwrap(), "[REDACTED] reply");
-    }
-}
+mod tests;

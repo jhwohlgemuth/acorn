@@ -6,6 +6,7 @@ include:
     file: /gitlab/rust-release.gitlab-ci.yml
     ref: main
   - local: .gitlab/ci/acornd.yml
+  - local: .gitlab/ci/desktop.yml
 
 variables:
   BINARY_NAME: acorn

@@ -10,6 +10,13 @@ use std::{
 };
 
 type RhaiResult<T> = core::result::Result<T, Box<EvalAltResult>>;
+fn array_append(mut left: Array, right: Array) -> Array {
+    left.extend(right);
+    left
+}
+fn array_length(values: Array) -> i64 {
+    i64::try_from(values.len()).unwrap_or(i64::MAX)
+}
 fn automation_engine(arguments: &[String]) -> Engine {
     let script_arguments = arguments.to_vec();
     let mut engine = Engine::new();
@@ -38,20 +45,13 @@ fn automation_engine(arguments: &[String]) -> Engine {
     engine.register_fn("host_platform", host_platform);
     engine.register_fn("join_path", join_path);
     engine.register_fn("json", json);
-    engine.register_fn("print", |message: &str| println!("{message}"));
+    engine.on_print(|message| println!("{message}"));
     engine.register_fn("run", run_command);
     engine.register_fn("sha256", sha256);
     engine.register_fn("strip_prefix", strip_prefix);
     engine.register_fn("tree_matches", tree_matches);
     engine.register_fn("write_text", write_text);
     engine
-}
-fn array_append(mut left: Array, right: Array) -> Array {
-    left.extend(right);
-    left
-}
-fn array_length(values: Array) -> i64 {
-    i64::try_from(values.len()).unwrap_or(i64::MAX)
 }
 fn copy_file(source: &str, destination: &str) -> RhaiResult<i64> {
     fs::copy(source, destination)

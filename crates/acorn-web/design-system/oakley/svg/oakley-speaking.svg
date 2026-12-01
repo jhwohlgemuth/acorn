@@ -7,7 +7,7 @@
   .ok-blink{animation:ok-blink 5s infinite}
   @keyframes ok-blink{0%,93%,100%{y:40px;height:8px}96%{y:43.5px;height:1px}}
   .ok-bar{animation:ok-wave .9s infinite ease-in-out}
-  @keyframes ok-wave{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+  @keyframes ok-wave{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
   .ok-bob{animation:ok-bob .45s infinite ease-in-out alternate}
   @keyframes ok-bob{to{transform:translateY(-1.6px)}}
   .ok-pulse{animation:ok-pulse 1.1s infinite}

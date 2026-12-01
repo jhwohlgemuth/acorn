@@ -15,7 +15,7 @@ export default {
             toolbar: { title: "Motion", icon: "play", dynamicTitle: true, items: ["paused", "animated"] },
         },
     },
-    initialGlobals: { appearance: "dark", motion: "paused" },
+    initialGlobals: { appearance: "dark", motion: "animated" },
     parameters: {
         a11y: { context: ".story-preview", test: "todo" },
         controls: { expanded: true, sort: "alpha" },

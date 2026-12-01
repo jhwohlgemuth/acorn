@@ -1,6 +1,7 @@
 //! Executable Rhai extension commands.
 #[cfg(feature = "exec")]
 mod automation;
+pub(crate) mod reviewed;
 #[cfg(feature = "exec")]
 use acorn::analyzer::host::render::CheckRender;
 #[cfg(feature = "exec")]

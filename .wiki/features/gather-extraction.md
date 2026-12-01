@@ -4,7 +4,7 @@ type: Plan
 title: Deterministic and assisted gather extraction
 description: Add bounded CSS extraction to gather, then an explicitly selected typed inference fallback for unresolved required fields.
 created: "2026-10-03"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [workspace, acorn-lib, acorn-cli, acorn-tui]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/gather/extraction.rs`, `crates/acorn-lib/tests/gather_extraction.rs`, `tests/fixtures/gather/`, `Cargo manifests`; overlapping history through `b8579271` and the existing uncommitted tree. Typed selector requests and pure normalization exist; the HTML/CSS parser and bounded transport/composition remain. A dirty manifest is not an active ownership lock: GAT-00 may claim Workspace graph for dependency/MSRV/license qualification now, without waiting for ABW manual acceptance. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -26,7 +30,7 @@ Both modes feed the existing validated candidate boundary. Deterministic values 
 # Current evidence
 
 - November 28 GAT-01 and the pure normalization portion of GAT-02 are implemented in `io/gather/extraction.rs`. Immutable mappings validate destination fields, split the first `=`, preserve CSS, separate attribute selection, and reject duplicate destinations. Supplied match normalization preserves first-match provenance, collapses Unicode whitespace, drops empties, deduplicates, rejects ambiguous scalars, and reports missing required values. `tests/gather_extraction.rs` exercises the same source without enabling host analysis. CSS compilation, DOM extraction, fetching and CLI/TUI integration remain unimplemented.
-- GAT-00 is a newly identified prerequisite: the current library has no direct HTML/CSS parser dependency and no independent scraping/inference capability features. ABW owns the dirty workspace manifests/lockfile; do not edit them concurrently. The phase write sets below supersede the obsolete `src/scrape`/`src/inference` paths.
+- GAT-00 is a newly identified prerequisite: the current library has no direct HTML/CSS parser dependency and no independent scraping/inference capability features. The ABW implementation lock is released; claim Workspace graph before editing manifests/lockfile. The phase write sets below supersede the obsolete `src/scrape`/`src/inference` paths.
 
 - The existing gather command accepts files, directories, URLs, and text and performs identifier discovery; it does not yet expose the new HTML field-mapping contract.
 - ACORN has shared HTTP and offline policy. The global `--threads` setting controls Rayon CPU work and is not a network-concurrency contract.
@@ -100,9 +104,9 @@ Each step must pass before the next begins. The inference slice cannot weaken a 
 
 ## GAT-00 — Wire optional extraction dependencies
 
-- Status: blocked
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: ABW releases the workspace manifest/lockfile lock; verify dependency/MSRV/license compatibility before adoption.
+- Prerequisites: claim the Workspace graph lock; verify dependency/MSRV/license compatibility before adoption.
 - Exact write set: `Cargo.toml`, `Cargo.lock`, `crates/acorn-lib/Cargo.toml`, `crates/acorn-lib/src/io/gather/mod.rs`
 - Primary integration lock: Workspace graph
 - Outcome: Add an optional HTML/CSS parser behind an independent scraping capability, retaining selector contracts using existing dependencies under analysis and excluding parser dependencies from default/portable builds. Reconcile downstream CLI feature activation in a separate bounded phase if needed.
@@ -112,7 +116,7 @@ Each step must pass before the next begins. The inference slice cannot weaken a 
 
 ## GAT-02 — Implement pure deterministic extraction
 
-- Status: blocked
+- Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: GAT-00; accepted selector and normalization contract
 - Exact write set: `crates/acorn-lib/src/io/gather/extraction.rs`, `tests/fixtures/gather/extraction.html`

@@ -633,12 +633,17 @@ window.acornSkill = {
         try {
             await this.load(base, version);
             const url = new URL(base + "/", document.baseURI);
-            const { archive } = await skillBundles.get(`${url.href}:${version}`);
+            const { archive, manifest } = await skillBundles.get(`${url.href}:${version}`);
+            if (window.__TAURI__?.core) {
+                const saved = await window.__TAURI__.core.invoke("save_skill_archive", { version, sha256: manifest.archive.sha256 });
+                if (saved) window.acornChrome?.notifications.notify("Skill archive saved. Review it before adding it to your agent environment.", "success");
+            } else {
             const objectUrl = URL.createObjectURL(new Blob([archive], { type: "application/zip" }));
             const link = document.createElement("a"); link.href = objectUrl; link.download = `acorn-skill-${version}.zip`; link.click();
             setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
             window.acornChrome?.notifications.notify("Skill archive downloaded. Review it before adding it to your agent environment.", "success");
-        } catch (error) { window.acornChrome?.notifications.notify(error.message, "warning"); }
+            }
+        } catch { window.acornChrome?.notifications.notify("Could not export the bundled Skill archive. Reload the matching app and try again.", "warning"); }
     },
 };
 

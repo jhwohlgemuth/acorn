@@ -3,7 +3,7 @@ type: Plan
 title: "Intake approval pilot acceptance and cutover"
 description: "Accept the complete contributor-to-report workflow in isolation, then deploy the consistent apps and approval-gated exporter with explicit operational authorization and rollback."
 created: "2026-11-07"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: critical
 package: [power-platform, sharepoint, workspace]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Power Platform retained end-to-end acceptance, beta-repair verification and exporter failure-acceptance records`, `approval-release acceptance matrix`; overlapping history through `b8579271` and the existing uncommitted tree. Isolated technical/owner-context success does not close participant correction/review, denied-role, unchanged-window late-arrival or connector lost-response evidence. Retain PA-40A–F and explicitly approved PA-41/41A cutover. No live service state was rechecked or operational flow enabled. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

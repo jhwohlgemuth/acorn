@@ -3,7 +3,7 @@ type: Plan
 title: "Scheduled GitLab and SharePoint sync release"
 description: "Bind and accept the hardened catalog and approved-snapshot flows in isolation, then activate an owned and monitored deployment."
 created: "2026-11-24"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [power-platform, sharepoint, gitlab]
@@ -12,6 +12,10 @@ status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Scheduled-sync retained source definitions/tests and deployment instructions`, `approval exporter receipts`; overlapping history through `b8579271` and the existing uncommitted tree. Hardened catalog and approved-snapshot definitions are local/offline evidence, not installed acceptance. SGS-01/02 need named isolated targets and connectors; operational SGS-03 additionally requires PA-41A and owner-controlled activation. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome and current evidence
 

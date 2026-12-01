@@ -8,29 +8,63 @@ const SOURCE: &str = "https://code.ornl.gov/research-enablement/acorn/-/tree/mai
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[component]
 pub(crate) fn Install() -> Element {
+    let catalog = acorn_web::release::bundled();
+    let available = catalog
+        .as_ref()
+        .is_ok_and(|catalog| catalog.channels.iter().any(|row| row.state == acorn_web::release::State::Available));
     rsx! {
         p { class: "lede", "Choose the desktop app, the skill, or both." }
         div { class: "workflow-grid",
-            div { class: "card", h2 { "🖥️ ACORN Research Intelligence desktop" } p { "The local research application for Windows, macOS and Linux." } p { class: "status invalid", "Desktop packages are not published yet." } }
+            div { class: "card", h2 { "🖥️ ACORN Research Intelligence desktop" } p { "The local research application for macOS and Linux. Windows release work is deferred." }
+                if available { p { "Published downloads for this release are listed below." } }
+                else { p { class: "status invalid", "Desktop packages are not published yet." } }
+            }
             div { class: "card", h2 { "📖 ACORN Skill" } p { "Local research workflows for a compatible coding agent, matched to this app release." } Link { to: Route::Page { page: "skill".into() }, "Open the skill guide and download →" } }
         }
         h2 { "Desktop channels" }
-        for (name, description, icon, brand) in [
-            ("WinGet", "Windows · signed installer", asset!("/assets/install/windows.svg"), "windows"),
-            ("Scoop", "Windows · desktop archive", asset!("/assets/install/windows.svg"), "windows"),
-            ("Debian package", "Debian Linux · .deb", asset!("/assets/install/debian.svg"), "debian"),
-            ("AppImage", "Linux · portable application", asset!("/assets/install/appimage.svg"), "appimage"),
-            ("Homebrew cask", "macOS · notarized application", asset!("/assets/install/homebrew.svg"), "homebrew"),
-        ] {
-            div { class: "card channel-row",
-                div { class: "channel-main",
-                    span { class: "channel-mark", "data-brand": brand, img { src: icon, alt: "", width: "26", height: "26" } }
-                    div { h3 { "{name}" } p { class: "small muted", "{description}" } }
+        match catalog {
+            Ok(catalog) => rsx! {
+                for row in catalog.channels {
+                    {
+                        let (description, icon, brand) = match row.channel {
+                            acorn_web::release::Channel::Appimage => ("Linux · portable application", asset!("/assets/install/appimage.svg"), "appimage"),
+                            acorn_web::release::Channel::Debian => ("Debian Linux · .deb", asset!("/assets/install/debian.svg"), "debian"),
+                            acorn_web::release::Channel::Homebrew => ("macOS · notarized application", asset!("/assets/install/homebrew.svg"), "homebrew"),
+                            acorn_web::release::Channel::Scoop | acorn_web::release::Channel::Winget => ("Windows", asset!("/assets/install/windows.svg"), "windows"),
+                        };
+                        rsx! { div { class: "card",
+                            div { class: "channel-row",
+                                div { class: "channel-main",
+                                    span { class: "channel-mark", "data-brand": brand, img { src: icon, alt: "", width: "26", height: "26" } }
+                                    div { h3 { {row.channel.to_string()} } p { class: "small muted", "{description}" } }
+                                }
+                                span { class: "badge", {row.state.to_string()} }
+                            }
+                            p { "{row.reason}" }
+                            for artifact in row.artifacts {
+                                div { class: "install-artifact",
+                                    p { "Version {artifact.version} · {artifact.architecture}" }
+                                    a { href: artifact.url.clone(), rel: "noreferrer", "Download for {artifact.architecture}" }
+                                    CodeBlock { text: artifact.sha256.clone(), language: "text", label: "Copy SHA-256 checksum" }
+                                    details { summary { "Bundled component verification" }
+                                        p { "Source commit: " code { "{artifact.revision}" } }
+                                        p { "Skill SHA-256" } CodeBlock { text: artifact.skill_sha256, language: "text", label: "Copy Skill checksum" }
+                                        p { "Companion SHA-256" } CodeBlock { text: artifact.companion_sha256, language: "text", label: "Copy companion checksum" }
+                                        p { "Daemon SHA-256" } CodeBlock { text: artifact.daemon_sha256, language: "text", label: "Copy daemon checksum" }
+                                        p { "Frontend SHA-256" } CodeBlock { text: artifact.frontend_sha256, language: "text", label: "Copy frontend checksum" }
+                                    }
+                                }
+                            }
+                            if row.state == acorn_web::release::State::Available && row.channel == acorn_web::release::Channel::Homebrew {
+                                CodeBlock { text: "brew tap research-enablement/acorn https://code.ornl.gov/research-enablement/homebrew-acorn.git\nbrew install --cask research-enablement/acorn/acorn-desktop", language: "bash", label: "Copy Homebrew install commands" }
+                            }
+                        } }
+                    }
                 }
-                span { class: "badge", "Pending" }
-            }
+            },
+            Err(why) => rsx! { p { role: "alert", "Desktop download metadata is unavailable: {why}" } },
         }
-        p { class: "muted small", "No desktop version, architecture, checksum or installation command is advertised until its release is verified. These GUI channels are separate from the ACORN CLI." }
+        p { class: "muted small", "This catalog is bundled with the app and works offline. Versions, architectures, checksums and installation commands appear only for published channels. These GUI channels are separate from the ACORN CLI." }
         div { class: "card", h2 { "🔒 Your files remain yours" } p { "App updates replace the bundled skill. Exported skills and research files remain user-managed. Installing or removing the app will not silently change agent directories or the separately installed CLI." } }
     }
 }

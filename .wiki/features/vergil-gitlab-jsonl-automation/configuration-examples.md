@@ -2,6 +2,8 @@
 
 These complete configuration documents demonstrate the ACRE 2.0.0 contract in [the ACRE specification](../../../ACRE_SPEC.md). Root `folders`/`members`/`variables` and `options` ownership match the implemented schema, including the `options.powerAutomate.intake` source settings. A deployment lists only the variable references it needs, as shown here. These are remote/bucket examples for [Vergil automation](index.md); the [manual demo](../manual-jsonl-ingestion-graduation/walkthrough.md) needs a separate explicit registry with standalone local `file:` destinations.
 
+The examples below describe the final PA pilot bindings. BOT-04 boot omits the entire `options.powerAutomate` provider. BOT-05 and later BOT phases substitute the approved isolated GitLab target, database/package namespace and protected test-receiver reference; they must not resolve to the live Power Automate receiver. The existing configuration namespace remains unchanged. Before running callback-producing work, verify the test receiver is available and has no real notification recipients. Omitting a callback URL does not establish a queue-only mode.
+
 ## JSON — `.acorn.json`
 
 ```json

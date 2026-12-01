@@ -4,7 +4,7 @@ type: Plan
 title: Consolidate and verify portable PID algorithms
 description: Gate the Verus toolchain and a portable checksum crate, prove the shared ORCID/ISNI core, then consolidate PID helpers, add Miri, and extend production-connected checksum proofs.
 created: "2026-10-03"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: medium
 package: [workspace, acorn-core, acorn-pid-checksum, acorn-schema]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `PID/math modules and tests`, `Makefile`, `Cargo workspace`, `proof/toolchain inventory`, `docs/src/learn/developer.md`; overlapping history through `b8579271` and the existing uncommitted tree. Current PID/checksum/math implementation and tests exist, but the Verus checksum crate/toolchain integration and public Miri gate are absent. Preserve independent characterization, proof compatibility and CI phases; do not infer formal verification from property tests. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

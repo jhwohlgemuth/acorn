@@ -4,7 +4,7 @@ type: Plan
 title: Invariant tests and Lean proofs for portable algorithms
 description: Add property tests for untested conversion and algebra laws, add fuzz targets for untrusted parsers, and prove the Big-O dominance verdicts sound in Lean, linked to Rust through generated vectors.
 created: "2026-11-26"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: mixed
 impact: high
 package: [workspace, acorn-core, acorn-schema, acorn-lib, acorn-diff, acorn-cmd, acorn-service, acorn-store, acorn-web, acorn-fuzz]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `Existing property tests`, `fuzz/fuzz_targets/`, `diff API`, `Makefile`, `proof-project inventory`; overlapping history through `b8579271` and the existing uncommitted tree. The earlier law-test phases are pruned and their tests remain. Fuzz has RAD/location/PowerPoint targets; the additional codec/Big-O targets and Lean project are absent. INV-13 still depends on DIF-05/08. Passing Rust tests do not substitute for missing proof artifacts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

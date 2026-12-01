@@ -25,6 +25,8 @@ fn arguments(projects: Vec<String>) -> Report {
     )
     .expect("report configuration");
     Report {
+        prepared: None,
+        reviewed_digest: None,
         chrome_path: None,
         combine: false,
         commit: Some("0123456789abcdef".to_string()),
@@ -43,7 +45,6 @@ fn arguments(projects: Vec<String>) -> Report {
         verbose: Verbosity::default(),
     }
 }
-
 fn report_fixture_arguments() -> Report {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/report");
     let mut arguments = arguments(Vec::new());
@@ -249,6 +250,8 @@ async fn test_local_jsonl_apply_updates_report_source_and_renders_when_configure
     )
     .expect("report configuration file");
     let mut arguments = Report {
+        prepared: None,
+        reviewed_digest: None,
         chrome_path,
         combine: false,
         commit: Some("0000000000000000".to_string()),

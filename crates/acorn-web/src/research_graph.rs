@@ -241,7 +241,6 @@ pub(crate) fn graph_parameters(graph: &ResearchGraph) -> GraphParameters {
         diameter,
     }
 }
-
 #[component]
 fn GraphMetricCard(label: &'static str, metric: &'static str, score: f64, spectrum: MetricSpectrum) -> Element {
     let value = format!("{score:.2}");
@@ -334,27 +333,23 @@ fn point(node: &GraphNode, nodes: &[&GraphNode]) -> (f64, f64) {
     (400.0 + radius * angle.cos(), 400.0 + radius * angle.sin())
 }
 pub(crate) fn project(workspace: &Workspace) -> Result<ResearchGraph, String> {
-    let source = workspace.source.as_ref().map_or_else(
-        || "local".to_string(),
-        |origin| format!("{}:{}:{}:{}:{}", origin.kind, origin.host, origin.project, origin.path, origin.revision),
-    );
     let activities: Result<Vec<_>, _> = workspace
         .activities()
         .into_iter()
         .map(|(file, value)| {
+            let source = workspace.source_for(&file.path).map_or_else(
+                || "local".to_string(),
+                |(origin, _)| format!("{}:{}:{}:{}:{}", origin.kind, origin.host, origin.project, origin.path, origin.revision),
+            );
             serde_json::from_value::<ResearchActivity>(value.clone())
-                .map(|activity| (file.path.as_str(), activity))
+                .map(|activity| (source, file.path.as_str(), activity))
                 .map_err(|error| format!("{}: {error}", file.path))
         })
         .collect();
     activities.and_then(|activities| {
         let records: Vec<_> = activities
             .iter()
-            .map(|(path, activity)| GraphRecord {
-                source: &source,
-                path,
-                activity,
-            })
+            .map(|(source, path, activity)| GraphRecord { source, path, activity })
             .collect();
         ResearchGraph::from_records(&records)
     })
@@ -923,3 +918,7 @@ pub(crate) fn visible<'a>(
         .collect();
     (nodes, edges)
 }
+
+#[cfg(test)]
+#[path = "tests/research_graph.rs"]
+mod tests;

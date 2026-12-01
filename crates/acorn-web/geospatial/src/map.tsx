@@ -1,10 +1,11 @@
-import { Cartesian3, Color, createOsmBuildingsAsync, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, Terrain, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
+import { Cartesian3, Color, createOsmBuildingsAsync, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, SceneMode, Terrain, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import { type CesiumComponentRef, Entity, Scene, Viewer } from "resium";
 import type { State } from "./bridge";
+import { LocalCzml } from "./czml";
 import { Checkbox } from "./components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
-import { configureHome, focusLocation } from "./home";
+import { configureHome, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition } from "./home";
 
 const layers = [
     { id: "black-marble", label: "Black Marble", detail: "Offline · NASA night imagery" },
@@ -42,7 +43,7 @@ function createImagery(id: LayerId, base: string, onError: (message: string) => 
     return layer;
 }
 export function MapView({ state, base, select, error }: { state: State; base: string; select: (id: string) => void; error: (message: string) => void }) {
-    const [layerId, setLayerId] = useState<LayerId>("black-marble");
+    const [layerId, setLayerId] = useState<LayerId>("natural-earth");
     const [ionToken, setIonToken] = useState("");
     const [ionEnabled, setIonEnabled] = useState(false);
     const [buildingsEnabled, setBuildingsEnabled] = useState(false);
@@ -77,18 +78,23 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         if (viewer && chosen) focusLocation(viewer, chosen);
     }, [state.selected, chosen && chosen.latitude, chosen && chosen.longitude]);
     const selectedLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
-    return <><Viewer ref={viewerRef} full extend={configureHome} animation={false} timeline={false} baseLayer={imagery} terrain={ionTerrain} terrainProvider={ionTerrain ? undefined : terrain}
-        baseLayerPicker={false} geocoder={false} homeButton={true} sceneModePicker={true} navigationHelpButton={false}
+    return <><LocalCzml viewerRef={viewerRef} /><Viewer ref={viewerRef} full extend={configureHome} animation={false} timeline={false} baseLayer={imagery} terrain={ionTerrain} terrainProvider={ionTerrain ? undefined : terrain}
+        baseLayerPicker={false} geocoder={false} homeButton={true} sceneMode={SceneMode.COLUMBUS_VIEW} sceneModePicker={true} navigationHelpButton={false}
         infoBox={false} selectionIndicator={true} fullscreenButton={true} fullscreenElement="geospatial-map" requestRenderMode={true}
-        onSelectedEntityChange={(entity) => { if (entity) select(entity.id); }}
+        onSelectedEntityChange={(entity) => { if (entity && viewerRef.current?.cesiumElement?.entities.contains(entity)) select(entity.id); }}
         >
         <Scene onRenderError={() => error("WebGL rendering stopped. Use the organization table.")} />
+        <Entity id="ornl-landmark" name="Oak Ridge National Laboratory (ORNL)"
+            position={ornlLandmarkPosition}
+            orientation={ornlLandmarkOrientation}
+            model={{ uri: new URL("Assets/Models/ornl-marker.glb", base).href, minimumPixelSize: 64, scale: 1000, silhouetteColor: Color.WHITE, silhouetteSize: 1 }} />
         {state.markers.filter((marker) => marker.location).map((marker) => <Entity key={marker.id} id={marker.id}
             name={marker.project_ids.length ? `${marker.name} · ${marker.project_ids.length} ${marker.project_ids.length === 1 ? "project" : "projects"}` : marker.name}
             properties={{ ror: marker.id, country: marker.location!.country, latitude: marker.location!.latitude, longitude: marker.location!.longitude, references: marker.references, projectCount: marker.project_ids.length }}
             position={Cartesian3.fromDegrees(marker.location!.longitude, marker.location!.latitude)}
             point={{ pixelSize: marker.id === state.selected ? 15 : Math.min(12, 8 + marker.project_ids.length), color: Color.fromCssColorString(marker.project_ids.length > 1 ? "#f0b84b" : "#39ab68"), outlineColor: Color.WHITE, outlineWidth: 2 }} />)}
     </Viewer>
+    <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: ACORN (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>
     {state.markers.some((marker) => marker.location) && <div className="map-project-legend" aria-label="Map marker legend">
         <span><i className="map-marker-single" aria-hidden="true" />One project or added location</span>
         <span><i className="map-marker-shared" aria-hidden="true" />Shared by projects</span>

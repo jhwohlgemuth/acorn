@@ -3,7 +3,7 @@ type: Plan
 title: "Database-backed artifact generation"
 description: "Generate reproducible RAD, update, standards, document, and presentation artifacts from a selected canonical database snapshot."
 created: "2026-09-07"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/database/artifact.rs`, `database/logbook.rs`, `crates/acorn-host/src/command/report.rs`, `GitLab package tests`; overlapping history through `b8579271` and the existing uncommitted tree. ArtifactSource validates file/current/revision selection but does not yet resolve SQLite revisions into renderer inputs. Combined desktop reports and GitLab publication do not supply that resolver. DBA-02 remains ready, followed by the existing renderer/provenance chain. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

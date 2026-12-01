@@ -15,7 +15,13 @@ pub const DATABASE_BACKEND: &str = "ACORN_DATABASE_BACKEND";
 /// Environment variable used to override database path at runtime.
 pub const DATABASE_PATH: &str = "ACORN_DATABASE_PATH";
 /// Environment variables forwarded to detached GitLab bot containers
-pub const GITLAB_CONTAINER_ENV: [&str; 3] = ["GITLAB_TOKEN", "GITLAB_WEBHOOK_TOKEN", "GITLAB_WEBHOOK_SIGNING_TOKEN"];
+pub const GITLAB_CONTAINER_ENV: [&str; 5] = [
+    "ACORN_BOT_OBSERVATION_ORIGINS",
+    "ACORN_BOT_OBSERVATION_TOKEN",
+    "GITLAB_TOKEN",
+    "GITLAB_WEBHOOK_TOKEN",
+    "GITLAB_WEBHOOK_SIGNING_TOKEN",
+];
 /// Environment variable names used to resolve GitLab API tokens.
 pub const GITLAB_TOKEN_VARIABLE_NAMES: [&str; 3] = ["GITLAB_TOKEN", "PRIVATE_TOKEN", "CI_JOB_TOKEN"];
 /// Environment variable containing the bearer token for the gRPC endpoint.

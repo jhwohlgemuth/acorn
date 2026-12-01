@@ -19,6 +19,8 @@ for (const folder of ["Assets", "ThirdParty", "Widgets", "Workers"]) {
     }
 }
 cpSync(resolve("imagery/BlackMarble"), resolve("public/cesium/Assets/Textures/BlackMarble"), { recursive: true });
+mkdirSync(resolve("public/cesium/Assets/Models"), { recursive: true });
+cpSync(resolve("../assets/models/research/ornl-marker.glb"), resolve("public/cesium/Assets/Models/ornl-marker.glb"));
 export default defineConfig(({ command }) => ({
     base: "./",
     define: { "process.env.NODE_ENV": JSON.stringify(command === "serve" ? "development" : "production") },

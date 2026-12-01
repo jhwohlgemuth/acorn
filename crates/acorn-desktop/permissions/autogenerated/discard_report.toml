@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-discard-report"
+description = "Enables the discard_report command without any pre-configured scope."
+commands.allow = ["discard_report"]
+
+[[permission]]
+identifier = "deny-discard-report"
+description = "Denies the discard_report command without any pre-configured scope."
+commands.deny = ["discard_report"]

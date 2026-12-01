@@ -1,0 +1,78 @@
+# Candidate builds do not publish or change the bundled channel catalog.
+.desktop-candidate:
+  stage: build
+  timeout: 3 hours
+  needs: []
+  variables:
+    CARGO_INCREMENTAL: "0"
+    GIT_DEPTH: "0"
+    NODE_VERSION: "22.23.5"
+    RUSTUP_TOOLCHAIN: "1.98.0"
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+      when: manual
+      allow_failure: true
+    - when: never
+  script:
+    - python3 -m unittest discover -s crates/acorn-desktop/release -p 'test_*.py'
+    - python3 crates/acorn-desktop/release/build.py
+  artifacts:
+    name: "desktop-candidate-${CI_COMMIT_TAG}-${CI_JOB_ID}"
+    paths:
+      - bin/desktop-release/
+    expire_in: 30 days
+    when: always
+
+.desktop-linux-candidate:
+  extends: .desktop-candidate
+  image: ubuntu:22.04
+  before_script:
+    - apt-get update
+    - apt-get install --no-install-recommends --yes build-essential ca-certificates clang cmake curl desktop-file-utils file git libssl-dev libwebkit2gtk-4.1-dev patchelf pkg-config python3 python3-tomli squashfs-tools xz-utils
+    - mkdir -p target/tools
+    - curl --proto '=https' --tlsv1.2 -fsS https://sh.rustup.rs -o target/tools/rustup-init.sh
+    - sh target/tools/rustup-init.sh -y --profile minimal --default-toolchain "$RUSTUP_TOOLCHAIN" --target wasm32-unknown-unknown
+    - export PATH="${HOME}/.cargo/bin:${CI_PROJECT_DIR}/target/tools/node/bin:${CI_PROJECT_DIR}/target/tools/tauri/bin:${PATH}"
+    - |
+      case "$(uname -m)" in
+        aarch64|arm64) desktop_node_arch=arm64 ;;
+        x86_64) desktop_node_arch=x64 ;;
+        *) echo "Unsupported native desktop architecture" >&2; exit 1 ;;
+      esac
+      desktop_node_archive="node-v${NODE_VERSION}-linux-${desktop_node_arch}.tar.xz"
+      desktop_node_dist="https://nodejs.org/dist/v${NODE_VERSION}"
+      mkdir -p target/tools/node
+      curl -fsSL --retry 3 "${desktop_node_dist}/${desktop_node_archive}" -o "target/tools/${desktop_node_archive}"
+      curl -fsSL --retry 3 "${desktop_node_dist}/SHASUMS256.txt" -o target/tools/node-SHASUMS256.txt
+      (cd target/tools && awk -v archive="${desktop_node_archive}" '$2 == archive {print}' node-SHASUMS256.txt | sha256sum --check --strict -)
+      tar -xJf "target/tools/${desktop_node_archive}" --strip-components=1 -C target/tools/node
+    - cargo install --root target/tools/tauri tauri-cli --version 2.13.0 --locked
+
+build-desktop-linux-amd64:
+  extends: .desktop-linux-candidate
+  resource_group: desktop-linux-amd64
+  tags:
+    - amd64
+
+build-desktop-linux-arm64:
+  extends: .desktop-linux-candidate
+  resource_group: desktop-linux-arm64
+  tags:
+    - arm64
+
+build-desktop-macos-arm64:
+  extends: .desktop-candidate
+  resource_group: desktop-macos-signing
+  tags:
+    - macos
+  before_script:
+    # Installed Developer ID private key and notarytool profile stay in Keychain.
+    # These names must be protected variables; ACORND Minisign keys are unrelated.
+    - test -n "$ACORN_DESKTOP_SIGNING_IDENTITY"
+    - test -n "$ACORN_DESKTOP_NOTARY_PROFILE"
+    - test "$(uname -m)" = arm64
+    - python3 -c 'import tomllib'
+    - node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
+    - rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+    - cargo install --root target/tools/tauri tauri-cli --version 2.13.0 --locked
+    - export PATH="${CI_PROJECT_DIR}/target/tools/tauri/bin:${PATH}"

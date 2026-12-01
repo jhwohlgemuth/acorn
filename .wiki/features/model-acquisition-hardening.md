@@ -4,7 +4,7 @@ type: Plan
 title: Model acquisition and metadata hardening
 description: Make Hugging Face and OCI model acquisition identity-safe, standards-aware, metadata-preserving, and independently verifiable.
 created: "2026-10-03"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli]
@@ -13,6 +13,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/api/huggingface.rs`, `io/model/ and io/oci.rs`, `download/import tests`, `tests/fixtures/model/modctl/manifest.json and README.md`; overlapping history through `b8579271` and the existing uncommitted tree. RepositoryIdentifier is implemented, but broad Options and public resolved file sets remain. The modctl manifest contains producer provenance with no accepted artifacts. MOD-03 onward remains; API consumer ownership must be claimed per slice, not held indefinitely by ABW. Windows evidence remains deferred. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -29,7 +33,7 @@ The workflow remains a GGUF consumer. Supporting ModelPack packaging does not im
 # Current evidence
 
 - November 28 independent work: MOD-01/02 accepted: additive `RepositoryIdentifier` and path/case/length tests pass with 26 library and 18 CLI/TUI focused tests; existing `Options` and callers remain unchanged. MOD-09 producer preparation is recorded in `tests/fixtures/model/modctl/README.md` and `manifest.json`; no artifact acceptance is claimed.
-- November 28 MOD-01 execution: caller inspection also found `crates/acorn-cli/src/commands/import/model.rs`, `crates/acorn-lib/src/io/model/metadata.rs`, and `crates/acorn-lib/src/io/mcp/tools/native/import.rs`, plus download/import fixture constructors. MOD-05 includes these consumers before removing `Options` or public file-set construction. ABW is concurrently changing workspace/build and desktop files; shared consumer ownership is awaiting coordination before the API break.
+- November 28 MOD-01 execution: caller inspection also found `crates/acorn-cli/src/commands/import/model.rs`, `crates/acorn-lib/src/io/model/metadata.rs`, and `crates/acorn-lib/src/io/mcp/tools/native/import.rs`, plus download/import fixture constructors. MOD-05 includes these consumers before removing `Options` or public file-set construction. Claim shared consumer and manifest ownership for the API-breaking slice; the completed ABW implementation does not retain an indefinite lock.
 
 - ModelPack config decoding, descriptor size and SHA-256 verification, the five-role/four-encoding media matrix, bounded TAR/Zstandard extraction, collision handling, and normalized reporting are implemented.
 - Native ModelKit handling uses the public `acorn-schema::modelkit` contract. Fake-registry tests cover ModelKit, raw and archived ModelPack, annotated OCI, index resolution, and corrupt config bytes.
@@ -47,7 +51,7 @@ The workflow remains a GGUF consumer. Supporting ModelPack packaging does not im
 
 Use the landed safe archive, atomic publication, GGUF, ModelKit, and registry materialization boundaries. Shared endpoint/authentication helpers come from the API contract plan, but model acquisition owns repository identity, package discrimination, layer planning, and model metadata. Changes to `io/model/gguf/`, database schema code, the model planner, manifests, or CI/build files require their integration locks.
 
-MOD-11 is blocked on [GitLab shell runner readiness](../testing/gitlab-shell-runner-readiness.md) GSR-02. Runner 55645 cannot finish a tagged job. Linux registry validation may proceed independently.
+MOD-11 is blocked on [GitLab shell runner readiness](../testing/gitlab-shell-runner-readiness.md) GSR-02. The last retained runner-55645 acceptance job failed; no current successful tagged-job evidence is recorded, and Windows is owner-deferred. Linux registry validation may proceed independently.
 
 # Decisions
 

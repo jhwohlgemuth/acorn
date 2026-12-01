@@ -3,7 +3,7 @@ type: Plan
 title: Swift SLM capability profile
 description: Release bounded Tongue, Redact, and Title sidecars behind the shared ask router after license, host, and quality gates.
 created: "2026-10-18"
-updated: "2026-11-29"
+updated: "2026-12-01"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli]
@@ -12,6 +12,10 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 ---
+
+# Currency review — 2026-12-01
+
+Scope: `crates/acorn-lib/src/io/sidecar/mod.rs`, `scripts/slm/check-macos-host.sh`, `asset/module inventory`, `Swift profile contract`; overlapping history through `b8579271` and the existing uncommitted tree. No released Swift runner/assets or three-capability quality acceptance is registered. A macOS ARM64 development/release host does not prove Swift model licensing, native runtime compatibility or held-out quality. Preserve those independent gates. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
