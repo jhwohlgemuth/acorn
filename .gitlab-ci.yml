@@ -40,6 +40,9 @@ stages:
 .rust-test:
   extends: .rust-arm64
   resource_group: tests
+  before_script:
+    # Older published Rust images predate the desktop workspace member.
+    - pkg-config --exists 'glib-2.0 >= 2.70' webkit2gtk-4.1 || (apt-get update && apt-get install --no-install-recommends --yes pkg-config libwebkit2gtk-4.1-dev)
   variables:
     RUSTUP_TOOLCHAIN: stable
   hooks:
