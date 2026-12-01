@@ -144,6 +144,17 @@ Windows and Intel macOS remain owner-deferred in the existing portfolio. Native 
 - Focused validation: generator/schema/watch tests, runtime/map tests, browser build and lint, matched production visual checks, applicable native and CI checks
 - Handoff: Current-source evidence and a merge-ready modular MR; outstanding plan coverage remains visible until verified
 
+## MTH-14 — Validate current-source native packages
+
+- Status: in-progress
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-13 current-main browser builds frozen
+- Exact write set: `crates/acorn-desktop/{Cargo.toml,src/main.rs,src/visual_fixtures.rs,tauri.visual-fixtures.conf.json,scripts/visual-fixtures/{README.md,macos-capture.py,macos-probe.py,macos-window-list.swift,compare-macos-probes.mjs,compare-macos-probes.test.mjs,linux-census.py,linux-probe.py,linux-xvfb.py,compare-probes.mjs,native-responses.js,native-responses.test.mjs}}`; `.gitlab-ci.yml`; `.wiki/refactors/modular-app-themes/{index,progress}.md`
+- Primary integration lock: Shared frontend theme runtime
+- Outcome: Reuse the isolated debug fixture adapter against current-source packaged native builds and retain matched appearance evidence. Repair CI prerequisites without bypassing checks.
+- Focused validation: fixture response/comparator tests; native fixture unit tests and Clippy; packaged native before/after comparisons; MR pipeline
+- Handoff: Current native evidence, actual CI results and remaining coverage recorded
+
 ## MTH-01 — Expand the design and freeze settings coverage
 
 - Status: planned
