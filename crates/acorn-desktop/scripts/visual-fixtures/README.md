@@ -61,3 +61,7 @@ node crates/acorn-desktop/scripts/visual-fixtures/compare-probes.mjs /path/to/pr
 This verifies image/source/protocol/environment pairing and all three image pairs without tolerances. The result explicitly remains a probe rather than a full migration baseline. Keep viewport scroll, focus and disclosure state in the scene definition; viewport captures do not prove coverage of off-screen controls.
 
 Set `mode: "census"` in the Xvfb configuration to run `linux-census.py`. It opens native settings disclosures and traverses local choice buttons and select options, checking the selected state after each action. It never clicks operation buttons. Supply the frozen empty or fictional sample workspace using `workspace`; this seeds the application's existing localStorage recovery format in fresh XDG directories. Raw IndexedDB initialization has a separate intermittent warning state and must receive its own coverage. The census is structural evidence; it does not replace response fixtures, interaction states or per-theme screenshots.
+
+## Before/after matrices
+
+After both sides pass their repeatability checks, compare matching scene definitions with `compare-native-matrices.mjs before after report.json macos` (or `linux`). The comparator verifies fixture/protocol pairing, immutable image hashes and every repeated image pair. macOS uses the frozen full application viewport; Linux uses the full WebDriver viewport. Both drivers accept an optional `accent` per scene so all Grid variants use the same protocol.

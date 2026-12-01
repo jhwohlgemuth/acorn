@@ -91,7 +91,7 @@ def probe(config):
                     def execute(script, args=None):
                         return request(origin, "POST", prefix + "/execute/sync", {"script": script, "args": args or []})
                     wait_ready(lambda: execute("return Boolean(document.querySelector('.workspace') && window.acornChrome && window.acornWorkspace)"), "production application")
-                    execute("localStorage.setItem('acorn.theme.v1', arguments[0]); localStorage.setItem('acorn.tour.completed.v1','true');", [scene["theme"]])
+                    execute("localStorage.setItem('acorn.theme.v1', arguments[0]); localStorage.setItem('acorn.grid.accent.v1', arguments[1]); localStorage.setItem('acorn.syntax.theme.v1','auto'); localStorage.setItem('acorn.tour.completed.v1','true');", [scene["theme"], scene.get("accent", "tron")])
                     if "workspace" in config:
                         execute("localStorage.setItem('acorn.workspace.fallback.v1', JSON.stringify({schema:1,workspace:arguments[0]}));", [config["workspace"]])
                     initial = urllib.parse.urlsplit(request(origin, "GET", prefix + "/url"))
