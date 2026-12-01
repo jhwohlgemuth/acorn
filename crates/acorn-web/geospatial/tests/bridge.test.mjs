@@ -37,6 +37,7 @@ test("map bridge bounds its DTO and copies caller-owned state", () => {
     const copy = validateState(state);
     assert.equal(validateState({ ...state, theme: "uswds" }).theme, "uswds");
     assert.equal(validateState({ ...state, theme: "grid" }).theme, "grid");
+    assert.equal(validateState({ ...state, theme: "retro" }).theme, "retro");
     copy.markers[0].name = "changed";
     copy.projects[0].title = "changed";
     assert.equal(marker.name, "<b>Literal name</b>");

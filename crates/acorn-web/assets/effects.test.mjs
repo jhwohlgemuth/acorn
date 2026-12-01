@@ -586,3 +586,28 @@ test("workspace input retains only signature-matched raster images", async () =>
     assert.equal(result.files.find(file => file.path.endsWith("chart.webp")).content, `data:image/webp;base64,${Buffer.from(webp).toString("base64")}`);
     assert.equal(context.validWorkspacePath("project/cover.jpeg"), true);
 });
+
+test("Retro persists independently of system scheme, URL override and syntax preference", async () => {
+    const context = await effectContext();
+    const saved = new Map([["acorn.syntax.theme.v1", "nord"]]);
+    const storage = () => ({ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
+    const states = [];
+    const theme = context.createTheme(true, (...value) => states.push(value), storage);
+    theme.choose("retro");
+    theme.update(false);
+    assert.equal(saved.get("acorn.theme.v1"), "retro");
+    assert.equal(states.at(-1)[0], "retro");
+    assert.equal(states.at(-1)[4], "nord");
+    const reloaded = context.createTheme(true, (...value) => states.push(value), storage);
+    reloaded.sync();
+    assert.equal(states.at(-1)[0], "retro");
+    const overridden = context.createTheme(true, (...value) => states.push(value), storage, "light");
+    overridden.sync();
+    assert.equal(states.at(-1)[0], "light");
+    assert.equal(saved.get("acorn.theme.v1"), "retro");
+    overridden.refresh(true);
+    assert.equal(states.at(-1)[0], "retro");
+    const retroUrl = context.createTheme(true, (...value) => states.push(value), storage, "retro");
+    retroUrl.sync();
+    assert.equal(states.at(-1)[2], true);
+});
