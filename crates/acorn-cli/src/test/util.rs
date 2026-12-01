@@ -7,7 +7,7 @@
 )]
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicUsize, Ordering};
-use std::fs::{create_dir_all, read_dir, remove_dir_all};
+use std::fs::{canonicalize, create_dir_all, read_dir, remove_dir_all};
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -108,5 +108,5 @@ pub(crate) fn temp_test_dir(test_name: &str) -> PathBuf {
         .join(format!("{test_name}-{}-{unique}", std::process::id()));
     let _ = remove_dir_all(&temp);
     let _ = create_dir_all(&temp);
-    temp
+    canonicalize(&temp).unwrap_or(temp)
 }

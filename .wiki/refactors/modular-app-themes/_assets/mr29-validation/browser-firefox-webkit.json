@@ -1,0 +1,583 @@
+{
+  "complete": true,
+  "compared": 36,
+  "passed": 36,
+  "scenes": [
+    {
+      "scene": "firefox/dark-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2802
+      ],
+      "actualSize": [
+        1280,
+        2802
+      ],
+      "baselineMetadataSha256": "a93672f24f69056736a7803a29b6f971e79a360b569de59c4eecd24ffbd9ee29",
+      "candidateMetadataSha256": "0ea3b8083214a4d3a9208d7e758fee4a2029574e9d59d89df4285cb7bffcffd2"
+    },
+    {
+      "scene": "firefox/dark-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "8e5b1df60af83232f58531b80b9cc235c022237e10d1166c6a61d0e76076937c",
+      "candidateMetadataSha256": "6a9575f749dfa216543176d9f6ced9b4f7b999d49cd33a7f1cf7ad152e1d2491"
+    },
+    {
+      "scene": "firefox/grid-clu-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2804
+      ],
+      "actualSize": [
+        1280,
+        2804
+      ],
+      "baselineMetadataSha256": "6be5d4ebc36f9024ba01470f2c97e5b4d5a747c2961bf722603bb9377e659ff5",
+      "candidateMetadataSha256": "8694b1665019bc3a404fd1923ae0764a57f4b32b9c8fddb07f4d7a4bc13adb1a"
+    },
+    {
+      "scene": "firefox/grid-clu-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3591
+      ],
+      "actualSize": [
+        390,
+        3591
+      ],
+      "baselineMetadataSha256": "1fa3930ae4d3ca1e06b3109dc3fb5cf1ff75d42af3db825f6feed0e5feca55a7",
+      "candidateMetadataSha256": "32b26c9ffaaa35291db86e7c4959232d91639342e60fa32633176edbf3b03179"
+    },
+    {
+      "scene": "firefox/grid-neon-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2804
+      ],
+      "actualSize": [
+        1280,
+        2804
+      ],
+      "baselineMetadataSha256": "de24070221e049a060842f472c9d825d2183b6f45f229df947c6c9712bb76389",
+      "candidateMetadataSha256": "2dae1aba12f9203d8567fc3c31cfe701d1572cf6d695019e95476707fe20c434"
+    },
+    {
+      "scene": "firefox/grid-neon-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3591
+      ],
+      "actualSize": [
+        390,
+        3591
+      ],
+      "baselineMetadataSha256": "0bd58907c1f5101f4987ef50d06d88e75a7b85e3fc386cbf8fe70cc98fdadf82",
+      "candidateMetadataSha256": "508a3ca0f0ca45772b27f6072c12f20d52d02b16112617f3d34783bd9084eac0"
+    },
+    {
+      "scene": "firefox/grid-quorra-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2804
+      ],
+      "actualSize": [
+        1280,
+        2804
+      ],
+      "baselineMetadataSha256": "796e0eb1ad729ca8c04516784a7854175c03802d9c0f39941a879d7c75ed8105",
+      "candidateMetadataSha256": "871c171a47c4e47250d323bf2c9eb92d01006dcab9d70446c77f52ee474205b8"
+    },
+    {
+      "scene": "firefox/grid-quorra-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3591
+      ],
+      "actualSize": [
+        390,
+        3591
+      ],
+      "baselineMetadataSha256": "68f09271691a0cf2c19c1334a23c9ef7ff1377972da2761efd621cc36bd5e3ae",
+      "candidateMetadataSha256": "bd8fcffa67b6e23ec7ae849d5f3bbc032de63dba4d51975133222cac823228ab"
+    },
+    {
+      "scene": "firefox/grid-rinzler-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2804
+      ],
+      "actualSize": [
+        1280,
+        2804
+      ],
+      "baselineMetadataSha256": "f0a1640e4a4299bb362b0eebb2b5ee88327b5f7f245ae567039489f60dab402d",
+      "candidateMetadataSha256": "b79a8790a9139d5c82328653993e019459bb15f93f7367bc8589a9d9c72afa5f"
+    },
+    {
+      "scene": "firefox/grid-rinzler-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3591
+      ],
+      "actualSize": [
+        390,
+        3591
+      ],
+      "baselineMetadataSha256": "34500eece02ba63cefdb654e1960c1ab5857ed6c9a6886f307c063d093767fbc",
+      "candidateMetadataSha256": "af11b567bdd7ce5d0306c552195e1f7bd2230ebbfce53db0be89fcfeaf66a2c3"
+    },
+    {
+      "scene": "firefox/grid-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2804
+      ],
+      "actualSize": [
+        1280,
+        2804
+      ],
+      "baselineMetadataSha256": "6bdbab178fd9384b46292fb0b3ae675e82b29f56776dbb341694977b57f6575b",
+      "candidateMetadataSha256": "5fd839c1335d6395a6f2a43b7d06427c6d2b4fc67a4b2da71e714bb5e18f29ee"
+    },
+    {
+      "scene": "firefox/grid-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3591
+      ],
+      "actualSize": [
+        390,
+        3591
+      ],
+      "baselineMetadataSha256": "f86b0c360f648b448e6fd23d3b5ca6e08c7b20385dbd35551aa5677cdbec7f19",
+      "candidateMetadataSha256": "e8cbb748ac10ed8fcafd914daadd765bb2067342b6ae53045d97dbcf511cb110"
+    },
+    {
+      "scene": "firefox/light-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2802
+      ],
+      "actualSize": [
+        1280,
+        2802
+      ],
+      "baselineMetadataSha256": "61cd1b5da4b4d9385d388c5916d091b7b6e8548d4ebd79889c58e2d246575392",
+      "candidateMetadataSha256": "8b8feddf099a75e6aa427707f2a1140df785d604bd6086cc540989b1c19ad5d7"
+    },
+    {
+      "scene": "firefox/light-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "06229be5680f19186f247a2c718641dc5a05a970c8e6c89886cc2d94689fe3a3",
+      "candidateMetadataSha256": "053d0d2d5b549211a8cbb031b488370f544bfd48950833003458f646d0aa0d93"
+    },
+    {
+      "scene": "firefox/retro-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2862
+      ],
+      "actualSize": [
+        1280,
+        2862
+      ],
+      "baselineMetadataSha256": "04bafaa0f75a4be4ffef9b4f3112c7716458635d105d6c2a02bf0415f15c0c62",
+      "candidateMetadataSha256": "594136896e62f75ae48d8954d2942658badcb792a12f069929bd83f3dec09f05"
+    },
+    {
+      "scene": "firefox/retro-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3825
+      ],
+      "actualSize": [
+        390,
+        3825
+      ],
+      "baselineMetadataSha256": "1f09499a28049280944eb6b5a357749d49a53115ef461fcd78176740558538d5",
+      "candidateMetadataSha256": "c4c09dbe532873f71520fb44ff701b23d258f40e2ddae3e1775f3cefae81e93e"
+    },
+    {
+      "scene": "firefox/uswds-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2802
+      ],
+      "actualSize": [
+        1280,
+        2802
+      ],
+      "baselineMetadataSha256": "9a4e00e18115b661b159972bf81b1ae00f9a975c60dc0c30ad02cd30472c280d",
+      "candidateMetadataSha256": "30151bf482bbf8fa92c759942389487195fa81f8f5e9f8447cdd2ea906db73b6"
+    },
+    {
+      "scene": "firefox/uswds-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "bd7886ac25dff5558639fc21f27cbd97e97a7f1fd0a6e0f6c44e0db2fdb0de95",
+      "candidateMetadataSha256": "82a7dda2f88bb5023a097211a91eb526cc128cc74166e8978bde65c88b09c7f7"
+    },
+    {
+      "scene": "webkit/dark-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2799
+      ],
+      "actualSize": [
+        1280,
+        2799
+      ],
+      "baselineMetadataSha256": "63588b5b46e600bb51d0cc3c105e3fd4ec48526f3356df206d258e42bc6c9927",
+      "candidateMetadataSha256": "d4e8a56b52da51e9e54c78c8772eb96d00cca8e99bafb52928d55cf33c639b1e"
+    },
+    {
+      "scene": "webkit/dark-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3587
+      ],
+      "actualSize": [
+        390,
+        3587
+      ],
+      "baselineMetadataSha256": "b3c986584e265141c0776d726a918b55573f98fb44c1d2ef580f8f5098ea9020",
+      "candidateMetadataSha256": "7b378e31ea866413dcff175b8b86043e18b58094262e10f59e005228c83cefbf"
+    },
+    {
+      "scene": "webkit/grid-clu-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2801
+      ],
+      "actualSize": [
+        1280,
+        2801
+      ],
+      "baselineMetadataSha256": "b6b6e8783df721ff3872f6f6583ed83bfc40225070c7bec2d3b0f9cea759ed4a",
+      "candidateMetadataSha256": "e163f56111a01f11fe7f3ed0a3989b994592c93d5560139a5fe812e9e9d99bb6"
+    },
+    {
+      "scene": "webkit/grid-clu-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "bb167d986d04151e5087d7079c3ecc9e6812324e236b7514645d874a72a02673",
+      "candidateMetadataSha256": "95c711cfacc3d0e93dc25bc08d6d3f425b8428d16130ae72403e3b2c13e60244"
+    },
+    {
+      "scene": "webkit/grid-neon-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2801
+      ],
+      "actualSize": [
+        1280,
+        2801
+      ],
+      "baselineMetadataSha256": "54ab50e936d5dc7b384c72a548c3ac7060e17207729a017bae5ee818d5c87c10",
+      "candidateMetadataSha256": "d26b357fc97fbf6acef9e4a8ec8373c0e7501eb99889c1402998a4e647415197"
+    },
+    {
+      "scene": "webkit/grid-neon-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "514fdec5e7cfbeb2b4076c9135dbb5f1ed27de3ccff406b0043f1b3782d74c5b",
+      "candidateMetadataSha256": "950522dc10bff7d4b6fb99b5fb16e40954316dd9c972ea229c665dad8ecc874c"
+    },
+    {
+      "scene": "webkit/grid-quorra-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2801
+      ],
+      "actualSize": [
+        1280,
+        2801
+      ],
+      "baselineMetadataSha256": "28c21e02fe74c660521c840f4e2d1b71af246d28d4d2d12605c4ac0afa0e4de5",
+      "candidateMetadataSha256": "4f5517cc2bfd121926fac787514282fa071d701e555b843a8040d2194813b9c6"
+    },
+    {
+      "scene": "webkit/grid-quorra-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "730392a53c0fcadd3ee3699656216393528ce16217113096c266316a5cd3b0a8",
+      "candidateMetadataSha256": "6e20c0bdcd2674cc7c9066fe24b20f22412a1c24079b835dc063350aa2bd2490"
+    },
+    {
+      "scene": "webkit/grid-rinzler-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2801
+      ],
+      "actualSize": [
+        1280,
+        2801
+      ],
+      "baselineMetadataSha256": "b359a95f29b57df408430ed3e59e7b41f0dbba4a3aef7a5a7e0c319a3d190a7c",
+      "candidateMetadataSha256": "19c9e60ad5022497a9a1fb180eeb27c3ba78c324d4c26556d0fe346f58f7ff3f"
+    },
+    {
+      "scene": "webkit/grid-rinzler-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "b94dcfbf57f2f9d0b689f5ecf7d9f2d1023cca4686114ee533b4aa2fcd737e76",
+      "candidateMetadataSha256": "ae3e25c158eb66960f16c74d1617608ba9519a5443076c920bdfd1f277b6bccc"
+    },
+    {
+      "scene": "webkit/grid-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2801
+      ],
+      "actualSize": [
+        1280,
+        2801
+      ],
+      "baselineMetadataSha256": "182a7d3b29f024f3328b29b07537c8981e88cef2c5f7e281848b8df231d2ac0c",
+      "candidateMetadataSha256": "fd5f7caf8689d431cfe1117182e38841822dd14883dfa3e988d86788703e549e"
+    },
+    {
+      "scene": "webkit/grid-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3589
+      ],
+      "actualSize": [
+        390,
+        3589
+      ],
+      "baselineMetadataSha256": "78845ec2eb9cdaa09af65940f99c3afa75e7320a242ec9076088ca03bc0463de",
+      "candidateMetadataSha256": "94e21f91d14c65953be627e3bedba6b4defad4c0691450a3e3c547ff87a549ed"
+    },
+    {
+      "scene": "webkit/light-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2799
+      ],
+      "actualSize": [
+        1280,
+        2799
+      ],
+      "baselineMetadataSha256": "1d32f4618e021b05efb162befe4b16f9870d048d656baf0a0c01673b10dcfba7",
+      "candidateMetadataSha256": "c82cd668dc903c4d26f1ed5986a733141ee22197a53ac18dc9b97aea24d915ee"
+    },
+    {
+      "scene": "webkit/light-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3587
+      ],
+      "actualSize": [
+        390,
+        3587
+      ],
+      "baselineMetadataSha256": "db9c9d6a4ecc6c0f45e7c38c2e318feaa45b4133666f65c0016c7befd0f83f1d",
+      "candidateMetadataSha256": "78a6cddcd1def3bd94142690be6c2270525a9fca92a409d8117adae18b7864b4"
+    },
+    {
+      "scene": "webkit/retro-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2881
+      ],
+      "actualSize": [
+        1280,
+        2881
+      ],
+      "baselineMetadataSha256": "d9bc2ab8856b36b068912575a59e21a9948b77710e7501d95586d6e106dd4fd2",
+      "candidateMetadataSha256": "169faecc05b6858d12b7a5ed4766ea5b9bbfb14860f1c1ef7d3faebadec06b56"
+    },
+    {
+      "scene": "webkit/retro-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3843
+      ],
+      "actualSize": [
+        390,
+        3843
+      ],
+      "baselineMetadataSha256": "838b41fd1ca440ff19a67e489d4fa300d7c0e892bb6be631eca8520117916ffc",
+      "candidateMetadataSha256": "43e5438eed8225d762f855325b9ac2bddf89c0f9a5692e782e600b1712aeb90d"
+    },
+    {
+      "scene": "webkit/uswds-tron-settings-1280",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        1280,
+        2799
+      ],
+      "actualSize": [
+        1280,
+        2799
+      ],
+      "baselineMetadataSha256": "502b9806a1cbc6b475cdeeb471f8cdbaf62dbe3511a071cdd49b0e984240bf4c",
+      "candidateMetadataSha256": "4dbbf321093b8b013a368fd0f73f261d144881caa63246bf020f6a0b0c4aa635"
+    },
+    {
+      "scene": "webkit/uswds-tron-settings-390",
+      "pass": true,
+      "changedPixels": 0,
+      "maxChannelDelta": 0,
+      "expectedSize": [
+        390,
+        3587
+      ],
+      "actualSize": [
+        390,
+        3587
+      ],
+      "baselineMetadataSha256": "8d7ce8acb7a2c3673f505d8b0e30be5571d5bd5075b20dea8bddd14eac0125c1",
+      "candidateMetadataSha256": "e49b0b537c479db96db9421025f7a575c9a7585ac1af05855341a229a6e1fee8"
+    }
+  ]
+}
