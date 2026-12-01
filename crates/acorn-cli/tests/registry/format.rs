@@ -4,8 +4,26 @@ use acorn_schema::standard::cff::Cff;
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
 use assert_cmd::Command;
 use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::path::PathBuf;
+use std::thread;
 use tempfile::tempdir;
+
+fn orcid_response(request: &str) -> String {
+    let (identifier, given_names, family_names) = match (request.contains("Jason"), request.contains("Audrey")) {
+        | (true, false) => ("0000-0002-2057-9115", "Jason", "Wohlgemuth"),
+        | (false, true) => ("0009-0005-5568-6526", "Audrey", "Carson"),
+        | _ => panic!("unexpected ORCID request: {request}"),
+    };
+    let body = format!(
+        r#"<expanded-search:expanded-search xmlns:expanded-search="http://www.orcid.org/ns/expanded-search" num-found="1"><expanded-search:expanded-result><expanded-search:orcid-id>{identifier}</expanded-search:orcid-id><expanded-search:given-names>{given_names}</expanded-search:given-names><expanded-search:family-names>{family_names}</expanded-search:family-names></expanded-search:expanded-result></expanded-search:expanded-search>"#
+    );
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+}
 
 #[test]
 fn test_direct_acre_format_matches_native_formatter() {
@@ -44,8 +62,8 @@ fn test_direct_cff_format_matches_native_formatter() {
     };
     assert_eq!(fs::read_to_string(path).expect("formatted CFF"), expected);
 }
-#[tokio::test]
-async fn test_direct_enriched_format_matches_native_preview() {
+#[test]
+fn test_direct_enriched_format_matches_native_preview() {
     let root = tempdir().expect("temporary root");
     let path = root.path().join("CITATION.cff");
     let original = include_str!("../../../../tests/fixtures/CITATION.cff")
@@ -54,22 +72,41 @@ async fn test_direct_enriched_format_matches_native_preview() {
         .collect::<Vec<_>>()
         .join("\n");
     fs::write(&path, &original).expect("fixture");
-    let native = FormatPreviewInput {
-        input: InputReference::File(PathBuf::from("CITATION.cff")),
-        standard: FormatStandard::CitationFileFormat,
-        enrich: true,
-        providers: Vec::new(),
-        fuzzy: VocabularyFuzzyMode::Strict,
-    }
-    .preview(root.path(), false)
-    .await
-    .expect("native enrichment preview");
-    let output = Command::cargo_bin("acorn")
-        .expect("binary")
-        .current_dir(root.path())
-        .args(["--no-local-database", "format", "CITATION.cff", "--standard", "cff", "--enrich"])
-        .output()
-        .expect("direct enrichment");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("loopback ORCID API");
+    let domain = format!("http://{}", listener.local_addr().expect("loopback address"));
+    let server = thread::spawn(move || {
+        for _ in 0..4 {
+            let (mut stream, _) = listener.accept().expect("ORCID request");
+            let mut request = [0_u8; 2048];
+            let count = stream.read(&mut request).expect("read ORCID request");
+            let response = orcid_response(&String::from_utf8_lossy(&request[..count]));
+            stream.write_all(response.as_bytes()).expect("write ORCID response");
+        }
+    });
+    let (native, output) = temp_env::with_var("ORCID_SERVER_HOST", Some(domain.as_str()), || {
+        let native = tokio::runtime::Runtime::new()
+            .expect("runtime")
+            .block_on(
+                FormatPreviewInput {
+                    input: InputReference::File(PathBuf::from("CITATION.cff")),
+                    standard: FormatStandard::CitationFileFormat,
+                    enrich: true,
+                    providers: Vec::new(),
+                    fuzzy: VocabularyFuzzyMode::Strict,
+                }
+                .preview(root.path(), false),
+            )
+            .expect("native enrichment preview");
+        let output = Command::cargo_bin("acorn")
+            .expect("binary")
+            .current_dir(root.path())
+            .env("ORCID_SERVER_HOST", &domain)
+            .args(["--no-local-database", "format", "CITATION.cff", "--standard", "cff", "--enrich"])
+            .output()
+            .expect("direct enrichment");
+        (native, output)
+    });
+    server.join().expect("ORCID server");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let change = native.changes.first().expect("change");
     let expected = if change.diff.is_empty() { &original } else { &change.content };
