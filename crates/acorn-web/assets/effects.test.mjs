@@ -6,6 +6,7 @@ async function effectContext(extra = {}) {
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");
     const context = { window: {}, document: { getElementById: () => null, querySelector: () => null }, TextDecoder, btoa, setTimeout, clearTimeout, ...extra };
+    context.window.acornThemes = JSON.parse(await readFile(new URL("generated/themes/registry.json", import.meta.url), "utf8"));
     runInNewContext(await readFile(new URL("effects.js", import.meta.url), "utf8"), context);
     return context;
 }
@@ -47,6 +48,7 @@ test("a tour import finishing after navigation cannot reopen the tour", async ()
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");
     const context = { window: {}, document: { getElementById: () => null, querySelector: () => null }, setTimeout, clearTimeout };
+    context.window.acornThemes = JSON.parse(await readFile(new URL("generated/themes/registry.json", import.meta.url), "utf8"));
     runInNewContext(await readFile(new URL("effects.js", import.meta.url), "utf8"), context);
     let resolve;
     let opened = false;
@@ -89,6 +91,7 @@ test("chrome follows system changes until an explicit theme choice and resets to
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");
     const context = { window: {}, document: { getElementById: () => null, querySelector: () => null }, setTimeout, clearTimeout };
+    context.window.acornThemes = JSON.parse(await readFile(new URL("generated/themes/registry.json", import.meta.url), "utf8"));
     runInNewContext(await readFile(new URL("effects.js", import.meta.url), "utf8"), context);
     const states = [];
     const theme = context.createTheme(true, (rendered, mode) => states.push([rendered, mode]));
@@ -228,6 +231,7 @@ test("leaving the drawer layout closes an open drawer through its state-owning c
         },
         setTimeout, clearTimeout,
     };
+    context.window.acornThemes = JSON.parse(await readFile(new URL("generated/themes/registry.json", import.meta.url), "utf8"));
     runInNewContext(await readFile(new URL("effects.js", import.meta.url), "utf8"), context);
     window.dispatchEvent(new Event("resize"));
     assert.equal(clicks, 0, "resizing a closed drawer must not open it");
@@ -289,6 +293,7 @@ test("notifications stack and expire independently", async () => {
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");
     const context = { window: {}, document: { getElementById: () => null, querySelector: () => null }, setTimeout, clearTimeout };
+    context.window.acornThemes = JSON.parse(await readFile(new URL("generated/themes/registry.json", import.meta.url), "utf8"));
     runInNewContext(await readFile(new URL("effects.js", import.meta.url), "utf8"), context);
     const pending = new Map();
     let nextId = 0;
@@ -396,6 +401,7 @@ test("tour handles reduced motion, completion, route teardown and missing target
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");
     const context = { window: {}, document: { getElementById: () => null, querySelector: () => null }, setTimeout, clearTimeout };
+    context.window.acornThemes = JSON.parse(await readFile(new URL("generated/themes/registry.json", import.meta.url), "utf8"));
     runInNewContext(await readFile(new URL("effects.js", import.meta.url), "utf8"), context);
     let config;
     let focused = 0;

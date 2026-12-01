@@ -184,8 +184,8 @@ function createNotifier(show, schedule = setTimeout, cancel = clearTimeout) {
 }
 function createTheme(preference, apply, storage = () => window.localStorage, override = "", notify = () => {}) {
     let systemDark = preference;
-    const accents = ["clu", "neon", "quorra", "rinzler", "tron"];
-    const modes = ["dark", "grid", "light", "retro", "system", "uswds"];
+    const accents = window.acornThemes.flatMap((theme) => theme.accents.map((accent) => accent.id));
+    const modes = [...window.acornThemes.map((theme) => theme.id), "system"];
     const syntaxChoices = ["acorn-light", "auto", "github", "gruvbox", "nord", "one-dark", "solarized", "uswds", "vscode"];
     const readSaved = () => {
         let mode = "system";
@@ -203,7 +203,7 @@ function createTheme(preference, apply, storage = () => window.localStorage, ove
         return { mode, accent, syntax };
     };
     let { mode, accent, syntax } = readSaved();
-    let fromUrl = ["dark", "grid", "light", "retro", "uswds"].includes(override);
+    let fromUrl = window.acornThemes.some((theme) => theme.id === override);
     if (fromUrl) mode = override;
     const changed = (kind) => { sync(); notify(kind); };
 
@@ -259,7 +259,7 @@ function createTour(loadDriver, environment) {
                         ['#workspace-navigation a[aria-label="Content diff"]', "Compare and analyze", "Compare content changes, estimate algorithm complexity, or explore geospatial and research data tools."],
                         ['#workspace-navigation a[aria-label="Settings"]', "Manage your workspace", "Choose a theme, check saved workspace status, or clear data when you are finished."],
                     ]),
-                    ...(["grid", "retro", "uswds"].includes(environment.theme()) ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose other themes in Settings."]]),
+                    ...(window.acornThemes.find((theme) => theme.id === environment.theme())?.group !== "ACORN" ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose other themes in Settings."]]),
                 ].filter(([element]) => environment.find(element)).map(([element, title, description]) => ({ element, popover: { title, description } }));
                 silent = false;
                 active = driver({
@@ -302,40 +302,49 @@ function installChrome() {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const themeChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("acorn-theme") : null;
     const titleGlitch = createGridTitleGlitch({
-        enabled: () => document.documentElement.dataset.theme === "grid" && !reducedMotion.matches,
+        enabled: () => window.acornThemes.find((theme) => theme.id === document.documentElement.dataset.theme)?.effect === "grid-glitch" && !reducedMotion.matches,
         find: () => document.querySelector(".workspace main h1.page-title, .workspace main h1.home-subtitle"),
     });
     const theme = createTheme(preference.matches, (rendered, mode, fromUrl, accent, syntax) => {
         const currentWorkspace = document.querySelector(".workspace") || workspace;
+        const descriptor = window.acornThemes.find((theme) => theme.id === rendered);
         currentWorkspace.dataset.theme = rendered;
+        currentWorkspace.dataset.colorScheme = descriptor.colorScheme;
+        currentWorkspace.dataset.branding = descriptor.branding;
+        currentWorkspace.dataset.defaultSyntax = descriptor.defaultSyntax;
         currentWorkspace.dataset.gridAccent = accent;
         currentWorkspace.dataset.syntaxTheme = syntax;
         window.acornInitialTheme = rendered;
         window.acornInitialGridAccent = accent;
         window.acornInitialSyntaxTheme = syntax;
         document.documentElement.dataset.theme = rendered;
+        document.documentElement.dataset.colorScheme = descriptor.colorScheme;
+        document.documentElement.dataset.branding = descriptor.branding;
         document.documentElement.dataset.gridAccent = accent;
         document.documentElement.dataset.syntaxTheme = syntax;
         const favicon = document.getElementById("app-favicon");
-        if (favicon) favicon.href = rendered === "grid" ? favicon.getAttribute(`data-grid-${accent}-icon`) : rendered === "dark" ? favicon.dataset.darkIcon : rendered === "uswds" ? favicon.dataset.uswdsIcon : favicon.dataset.lightIcon;
+        if (favicon) favicon.href = descriptor.branding === "grid" ? favicon.getAttribute(`data-grid-${accent}-icon`) : favicon.dataset[`${descriptor.branding}Icon`];
         const button = document.getElementById("theme-toggle");
-        button?.setAttribute("aria-label", `Switch to ${rendered === "dark" ? "light" : "dark"} theme (current: ${mode === "system" ? `System ${rendered}` : mode === "uswds" ? "USWDS" : mode === "grid" ? "Grid" : mode === "retro" ? "Retro" : rendered})`);
-        if (["grid", "retro", "uswds"].includes(rendered)) button?.removeAttribute("aria-pressed");
+        if (button) button.hidden = descriptor.group !== "ACORN";
+        button?.setAttribute("aria-label", `Switch to ${rendered === "dark" ? "light" : "dark"} theme (current: ${mode === "system" ? `System ${rendered}` : descriptor.label})`);
+        if (descriptor.group !== "ACORN") button?.removeAttribute("aria-pressed");
         else button?.setAttribute("aria-pressed", String(rendered === "dark"));
+        const staticLabel = document.querySelector(".theme-static-package");
+        if (staticLabel) { staticLabel.textContent = descriptor.label; staticLabel.hidden = descriptor.group === "ACORN" || descriptor.branding === "grid" || descriptor.branding === "uswds"; }
         const label = document.getElementById("theme-label");
-        if (label) label.textContent = rendered === "uswds" ? "USWDS" : rendered === "grid" ? "Grid" : rendered === "retro" ? "Retro" : rendered === "dark" ? "Dark" : "Light";
-        for (const choice of ["dark", "grid", "light", "retro", "system", "uswds"]) {
+        if (label) label.textContent = descriptor.label;
+        for (const choice of [...window.acornThemes.map((theme) => theme.id), "system"]) {
             document.querySelector(`[data-theme-choice="${choice}"]`)?.setAttribute("aria-pressed", String(choice === mode));
         }
         const grid = document.querySelector(".theme-selector-grid-theme");
         if (grid) grid.dataset.gridAccent = accent;
-        for (const choice of ["clu", "neon", "quorra", "rinzler", "tron"]) {
+        for (const choice of window.acornThemes.flatMap((theme) => theme.accents.map((accent) => accent.id))) {
             document.querySelectorAll(`[data-grid-accent-choice="${choice}"]`).forEach((button) => button.setAttribute("aria-pressed", String(choice === accent)));
         }
         document.querySelectorAll("[data-syntax-theme-choice]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.syntaxThemeChoice === syntax)));
         const modeLabel = document.getElementById("theme-mode");
         if (modeLabel) {
-            modeLabel.textContent = mode === "system" ? "Following your system preference." : mode === "uswds" ? "Using the USWDS appearance." : mode === "grid" ? "Using the dark Grid appearance." : mode === "retro" ? "Using the light Retro appearance." : "Using your saved theme preference.";
+            modeLabel.textContent = mode === "system" ? "Following your system preference." : descriptor.description;
             if (fromUrl) modeLabel.textContent = "Using the theme from this URL.";
         }
         titleGlitch.sync();

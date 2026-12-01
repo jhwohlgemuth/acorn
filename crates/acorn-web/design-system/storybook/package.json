@@ -5,7 +5,9 @@
   "scripts": {
     "build": "storybook build --disable-telemetry",
     "dev": "storybook dev --port 6006 --no-open --disable-telemetry",
-    "test": "node --test test.mjs"
+    "test": "node --test test.mjs",
+    "prebuild": "python3 ../../scripts/build-themes.py",
+    "predev": "python3 ../../scripts/build-themes.py"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "10.6.9",

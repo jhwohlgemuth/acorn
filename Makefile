@@ -649,6 +649,14 @@ web-cli: ## Ensure the local Dioxus CLI exists, or validate an explicit override
 	@if [ "$(DIOXUS)" = "$(CURDIR)/target/tools/dioxus/bin/dx" ]; then case "$$("$(DIOXUS)" --version 2>/dev/null)" in "dioxus 0.7.10"*) ;; *) $(MAKE) web-setup ;; esac; fi
 	@command -v "$(DIOXUS)" >/dev/null 2>&1 || { echo "Dioxus CLI not executable: $(DIOXUS). Check DIOXUS or run make web-setup." >&2; exit 1; }
 
+web-theme-test: ## Check generated theme freshness, package discovery and visual comparison safeguards.
+	@python3 crates/acorn-web/scripts/build-themes.py --check
+	@python3 crates/acorn-web/scripts/test-build-themes.py
+	@node --test crates/acorn-web/scripts/theme-visual.test.mjs
+
+web-themes: ## Discover and validate local theme packages.
+	@python3 crates/acorn-web/scripts/build-themes.py
+
 web-deps: ## Install pinned browser frontend tooling.
 	@npm --prefix crates/acorn-web ci --ignore-scripts
 
@@ -667,9 +675,9 @@ web-fix: web-deps ## Apply safe Oxlint fixes to authored JavaScript and TypeScri
 web-format: web-deps ## Format authored repository JavaScript and TypeScript with Oxfmt.
 	@crates/acorn-web/node_modules/.bin/oxfmt --write 'crates/acorn-web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/examples/webmcp/**/*.{js,mjs,ts,tsx}' 'docs/**/*.{js,mjs,ts,tsx}' '!**/vendor/**' '!**/generated/**' '!**/dist/**' '!**/storybook-static/**' '!docs/mermaid.min.js'
 
-web-lint: web-deps ## Lint all authored repository JavaScript, TypeScript and CSS.
+web-lint: web-deps web-themes ## Lint all authored repository JavaScript, TypeScript and CSS.
 	@crates/acorn-web/node_modules/.bin/oxlint -c .oxlintrc.json --deny-warnings crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
-	@crates/acorn-web/node_modules/.bin/stylelint --config crates/acorn-web/stylelint.config.mjs --max-warnings 0 --ignore-pattern '**/generated/**' --ignore-pattern '**/vendor/**' 'crates/acorn-cli/assets/styles/**/*.css' 'crates/acorn-web/assets/**/*.css' 'crates/acorn-web/design-system/**/*.css' 'crates/acorn-web/geospatial/src/**/*.css' 'docs/*.css'
+	@crates/acorn-web/node_modules/.bin/stylelint --config crates/acorn-web/stylelint.config.mjs --max-warnings 0 --ignore-pattern '**/generated/**' --ignore-pattern '**/vendor/**' 'crates/acorn-cli/assets/styles/**/*.css' 'crates/acorn-web/assets/**/*.css' 'crates/acorn-web/themes/**/*.css' 'crates/acorn-web/design-system/**/*.css' 'crates/acorn-web/geospatial/src/**/*.css' 'docs/*.css'
 
 web-map: web-lint ## Build and stage the pinned offline organization map.
 	@npm --prefix crates/acorn-web/geospatial ci --ignore-scripts
@@ -713,7 +721,7 @@ web-bucket-test: ## Test repository refresh provenance, selections and bounded r
 	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-web --locked --offline --bin acorn-web buckets::
 	@node --test crates/acorn-web/assets/remote.test.mjs
 
-web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMCP.
+web-test: web-prepare web-theme-test ## Test browser bounds, ten real WASM operations and WebMCP.
 	@python3 -m unittest discover -s scripts/tests -p 'test_package_acorn_skill.py'
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_dev.py'
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_doctor.py'
@@ -910,6 +918,8 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	web-check \
 	web-cli \
 	web-deps \
+	web-themes \
+	web-theme-test \
 	web-dev \
 	web-doctor \
 	web-editor-bundle \

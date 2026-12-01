@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "requiredTokens": [
+    "--active",
+    "--border",
+    "--button-accent-shadow",
+    "--button-shadow",
+    "--canvas",
+    "--card",
+    "--code",
+    "--focus",
+    "--heading",
+    "--hover",
+    "--link",
+    "--muted",
+    "--side",
+    "--status-active",
+    "--status-canceled",
+    "--status-completed",
+    "--status-paused",
+    "--text"
+  ],
+  "branding": [
+    "dark",
+    "grid",
+    "light",
+    "uswds"
+  ],
+  "effects": [
+    "none",
+    "grid-glitch"
+  ],
+  "syntax": [
+    "acorn-light",
+    "github",
+    "gruvbox",
+    "nord",
+    "one-dark",
+    "solarized",
+    "uswds",
+    "vscode"
+  ]
+}

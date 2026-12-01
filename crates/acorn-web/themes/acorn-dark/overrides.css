@@ -1,0 +1,10 @@
+/* slot:38 */
+
+.workspace[data-theme=dark] #webmcp-status .webmcp-state{color:var(--text)}/* slot:65 */
+
+.workspace[data-theme=dark] .theme-selector-acorn{--preview-border:#3c414e;--preview-canvas:#1f2229;--preview-side:#252931;--preview-text:#c0c4ce;--preview-accent:#98c379}/* slot:111 */
+
+.workspace{--code-selection:#00b38f59;--syntax-call:#61afef;--syntax-deleted:#e06c75;--syntax-keyword:#c678dd;--syntax-name:#e5c07b;--syntax-number:#d19a66;--syntax-operator:#56b6c2;--syntax-property:#e06c75;--syntax-string:#98c379;--syntax-type:#e5c07b}/* slot:271 */
+html[data-theme=dark],html[data-theme=dark] #boot{background:#1f2229;color:#abb2bf}
+/* slot:272 */
+html[data-theme=dark] #boot img{color-scheme:dark}

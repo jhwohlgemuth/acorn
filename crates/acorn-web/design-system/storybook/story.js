@@ -1,3 +1,4 @@
+import { themes } from "../../assets/generated/themes/registry.mjs";
 import catalog from "../components.json";
 import markup from "../index.html?raw";
 import { expect, fn, userEvent } from "storybook/test";
@@ -87,13 +88,14 @@ function render(id, args, context) {
     const specimen = documentTemplate.getElementById(id).cloneNode(true);
     const shell = element("main", "", "workspace story-shell");
     shell.dataset.theme = context.globals.appearance ?? "dark";
+    shell.dataset.colorScheme = themes.find((theme) => theme.id === shell.dataset.theme).colorScheme;
     shell.dataset.motion = context.globals.motion ?? "paused";
     const heading = element("header", "", "story-heading");
     heading.append(element("p", `${component.category} / component laboratory`, "story-category"), element("h1", component.name), element("p", "Inspect visual states, native interactions, and accessibility findings. These synthetic specimens share production styles; application behavior is tested separately."));
     const preview = element("section", "", "story-preview");
     preview.setAttribute("aria-label", `${component.name} preview`);
     preview.dataset.checks = "pending";
-    specimen.querySelectorAll(".workspace").forEach((workspace) => { workspace.dataset.theme = shell.dataset.theme; });
+    specimen.querySelectorAll(".workspace").forEach((workspace) => { workspace.dataset.theme = shell.dataset.theme; workspace.dataset.colorScheme = shell.dataset.colorScheme; });
     specimen.querySelectorAll(".catalog-ref").forEach((reference) => reference.remove());
     if (args.specimen !== "all") {
         specimen.querySelectorAll(".catalog-item").forEach((item) => {

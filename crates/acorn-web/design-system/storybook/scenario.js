@@ -1,3 +1,4 @@
+import { themes } from "../../assets/generated/themes/registry.mjs";
 import { expect, fn } from "storybook/test";
 
 export function el(tag, attributes = {}, ...children) {
@@ -45,6 +46,7 @@ export function scenario({ description, source, args, argTypes, render, check })
         {
           class: "workspace story-shell",
           "data-theme": context.globals.appearance ?? "dark",
+          "data-color-scheme": themes.find((theme) => theme.id === (context.globals.appearance ?? "dark")).colorScheme,
           "data-motion": context.globals.motion ?? "paused",
           "data-scenario": title,
         },

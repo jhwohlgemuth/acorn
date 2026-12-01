@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "retro",
+  "label": "Retro",
+  "group": "",
+  "note": "Field Terminal \u00b7 Light only",
+  "order": 3,
+  "colorScheme": "light",
+  "defaultSyntax": "acorn-light",
+  "branding": "light",
+  "pickerClass": "theme-selector-retro",
+  "preview": false,
+  "effect": "none",
+  "accents": [],
+  "description": "Using the light Retro appearance.",
+  "assets": []
+}

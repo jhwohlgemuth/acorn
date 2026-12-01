@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "grid",
+  "label": "Grid",
+  "group": "",
+  "note": "Dark only",
+  "order": 4,
+  "colorScheme": "dark",
+  "defaultSyntax": "one-dark",
+  "branding": "grid",
+  "pickerClass": "theme-selector-grid-theme",
+  "preview": false,
+  "effect": "grid-glitch",
+  "accents": [
+    {
+      "id": "tron",
+      "label": "Tron"
+    },
+    {
+      "id": "clu",
+      "label": "Clu"
+    },
+    {
+      "id": "quorra",
+      "label": "Quorra"
+    },
+    {
+      "id": "rinzler",
+      "label": "Hot pink"
+    },
+    {
+      "id": "neon",
+      "label": "Neon green"
+    }
+  ],
+  "description": "Using the dark Grid appearance.",
+  "assets": []
+}

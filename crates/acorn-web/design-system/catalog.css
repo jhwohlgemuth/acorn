@@ -36,7 +36,7 @@ body{background:#fff;color:#1b1b1b}
 .specimen .sample-chart i:nth-child(3){height:90%;background:var(--status-completed)}
 .specimen .sample-map{display:flex;align-items:start;gap:12px;flex-wrap:wrap;min-height:150px;padding:8px;background:var(--canvas);border:1px solid var(--border)}
 .specimen .sample-map .map-project-legend,.specimen .sample-map .map-layer-widget,.specimen .sample-map .map-layer-panel,.specimen .sample-attribution{position:static}
-.specimen .sample-map .map-layer-panel{margin-top:6px}
+.specimen .sample-map .map-layer-panel{position:relative;margin-top:6px}
 .specimen .sample-map .map-layer-label{align-self:start}
 .specimen .sample-map :is(.map-project-legend,.map-layer-panel) .catalog-item-label{color:#fff;background:#323a42;border-color:#72808a}
 .specimen .workspace[data-theme=uswds] .sample-map :is(.map-project-legend,.map-layer-panel) .catalog-item-label{color:#1b1b1b;background:#f1f1f1;border-color:#aeb0b5}

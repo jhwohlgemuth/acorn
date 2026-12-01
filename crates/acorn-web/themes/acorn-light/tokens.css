@@ -1,0 +1,4 @@
+/* slot:2 */
+
+.workspace[data-color-scheme=light]{color-scheme:light;--canvas:#f7f8fa;--side:#fff;--card:#fff;--border:#d6dae1;--text:#242931;--muted:#5d6570;--hover:#edf1ef;--active:#e1f0e7;--focus:#00662c;--heading:#242931;--link:#00662c;--code:#f7f8fa;--button-shadow:#343b45;--button-accent-shadow:#174b2e;--status-active:#005a9c;--status-canceled:#8f231b;--status-completed:#176d39;--status-paused:#825000}/* slot:401 */
+.theme-selector-acorn{--preview-border:#d6dae1;--preview-canvas:#f7f8fa;--preview-side:#fff;--preview-text:#242931;--preview-accent:#00662c}
