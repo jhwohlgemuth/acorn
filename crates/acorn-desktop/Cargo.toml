@@ -31,6 +31,7 @@ tauri-build = { version = "=2.8.0", features = [] }
 [features]
 default = []
 custom-protocol = ["tauri/custom-protocol"]
+visual-fixtures = []
 
 [lints]
 workspace = true
