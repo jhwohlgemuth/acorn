@@ -13,6 +13,7 @@ description = "ACORN Research Intelligence browser application"
 [package.metadata.cargo-shear]
 # This enables the JS entropy backend for rustworkx-core's transitive rand dependency.
 ignored = ["getrandom"]
+ignored-paths = ["src/tests/snapshot_checks.rs"]
 
 [dependencies]
 acorn-analysis = { workspace = true, default-features = false, features = ["alloc"] }

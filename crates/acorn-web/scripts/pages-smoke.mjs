@@ -606,7 +606,7 @@ try {
     assert.equal(await page.locator('.diagnostic-group[data-category="fair"] .diagnostic').count(), 0);
     await fairTypes.getByRole("button", { name: /^All/ }).click();
     await page.getByRole("button", { name: "Metadata", exact: true }).click();
-    const discovery = await readFile(new URL("../assets/examples/discovery.txt", import.meta.url), "utf8");
+    const discovery = (await readFile(new URL("../assets/examples/discovery.txt", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
     await page.locator('nav a[title="Discover identifiers"]').click();
     await page.getByRole("heading", { name: "Discover identifiers", exact: true }).waitFor();
     await waitForServices(page);
@@ -681,14 +681,14 @@ try {
     await page.getByRole("link", { name: "Return Home", exact: true }).waitFor();
     await page.locator('nav a[title="Geospatial"]').click();
     await page.locator("#geospatial-map canvas").waitFor({ timeout: 60000 });
-    const layerButton = page.locator(".map-layer-widget > summary");
+    const layerButton = page.locator(".map-layer-widget:not(.map-czml) > summary");
     const layerButtonBox = await layerButton.boundingBox();
     assert.ok(layerButtonBox && layerButtonBox.width <= 32 && layerButtonBox.height <= 36, "Layer selector matches the compact Cesium controls");
     const layerIconBox = await layerButton.locator("svg").boundingBox();
     assert.ok(layerIconBox && layerIconBox.width >= 23 && layerIconBox.height >= 23, "Layer icon matches the visual scale of the Cesium controls");
     assert.ok(layerIconBox && Math.abs(layerIconBox.x + layerIconBox.width / 2 - layerButtonBox.x - layerButtonBox.width / 2) <= 1 && Math.abs(layerIconBox.y + layerIconBox.height / 2 - layerButtonBox.y - layerButtonBox.height / 2) <= 1, "Layer icon is centered within its control");
     const homeButtonBox = await page.locator(".cesium-home-button").boundingBox();
-    const perspectiveButtonBox = await page.locator(".cesium-sceneModePicker-button3D").boundingBox();
+    const perspectiveButtonBox = await page.locator(".cesium-sceneModePicker-wrapper > button").first().boundingBox();
     assert.ok(homeButtonBox && perspectiveButtonBox && layerButtonBox.height === homeButtonBox.height && layerButtonBox.height === perspectiveButtonBox.height, `Layers, Home and Perspective controls have equal rendered heights (${layerButtonBox.height}, ${homeButtonBox?.height}, ${perspectiveButtonBox?.height})`);
     assert.ok(homeButtonBox && homeButtonBox.x - (layerButtonBox.x + layerButtonBox.width) >= 6, "Layer selector is separated from the Home control");
     assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");

@@ -539,11 +539,11 @@ storybook-build: ## Build Storybook and Oakley into the Pages artifact's design 
 	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(abspath $(WEB_PUBLIC))/design"
 
 storybook-test: ## Test the published Storybook at WEB_BASE_PATH/design with Chromium.
-	@ACORN_STORYBOOK_ROOT="$(abspath $(WEB_PUBLIC))/design" ACORN_STORYBOOK_BASE="$(WEB_BASE_PATH)/design" npm --prefix crates/acorn-web/design-system/storybook test
+	@MSYS2_ENV_CONV_EXCL="ACORN_STORYBOOK_BASE" ACORN_STORYBOOK_ROOT="$(abspath $(WEB_PUBLIC))/design" ACORN_STORYBOOK_BASE="$(WEB_BASE_PATH)/design" npm --prefix crates/acorn-web/design-system/storybook test
 
 web-build: web-cli web-map web-prepare ## Build the release browser and verify its single WASM payload.
 	@python3 crates/acorn-web/scripts/clean-output.py
-	@python3 crates/acorn-web/scripts/rust.py "$(DIOXUS)" build --package acorn-web --platform web --release --profile web-release --debug-symbols false --base-path "$(WEB_BASE_PATH)" --locked
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" python3 crates/acorn-web/scripts/rust.py "$(DIOXUS)" build --package acorn-web --platform web --release --profile web-release --debug-symbols false --base-path "$(WEB_BASE_PATH)" --locked
 	@node crates/acorn-web/scripts/preload-wasm.mjs $(WEB_PUBLIC)
 	@python3 scripts/package-acorn-skill.py --output $(WEB_PUBLIC)/acorn-skill
 	@python3 scripts/package-acorn-skill.py --output $(WEB_PUBLIC)/acorn-skill --check
@@ -662,14 +662,14 @@ web-editor-bundle: web-lint ## Bundle the local CodeMirror editor and dependency
 	@npm --prefix crates/acorn-web run build:editor
 
 web-fix: web-deps ## Apply safe Oxlint fixes to authored JavaScript and TypeScript.
-	@crates/acorn-web/node_modules/.bin/oxlint -c .oxlintrc.json --fix crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
+	@npm --prefix crates/acorn-web exec -- oxlint -c .oxlintrc.json --fix crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
 
 web-format: web-deps ## Format authored repository JavaScript and TypeScript with Oxfmt.
-	@crates/acorn-web/node_modules/.bin/oxfmt --write 'crates/acorn-web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/examples/webmcp/**/*.{js,mjs,ts,tsx}' 'docs/**/*.{js,mjs,ts,tsx}' '!**/vendor/**' '!**/generated/**' '!**/dist/**' '!**/storybook-static/**' '!docs/mermaid.min.js'
+	@npm --prefix crates/acorn-web exec -- oxfmt --write 'crates/acorn-web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/web/**/*.{js,mjs,ts,tsx}' 'crates/acorn-wasm/examples/webmcp/**/*.{js,mjs,ts,tsx}' 'docs/**/*.{js,mjs,ts,tsx}' '!**/vendor/**' '!**/generated/**' '!**/dist/**' '!**/storybook-static/**' '!docs/mermaid.min.js'
 
 web-lint: web-deps ## Lint all authored repository JavaScript, TypeScript and CSS.
-	@crates/acorn-web/node_modules/.bin/oxlint -c .oxlintrc.json --deny-warnings crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
-	@crates/acorn-web/node_modules/.bin/stylelint --config crates/acorn-web/stylelint.config.mjs --max-warnings 0 --ignore-pattern '**/generated/**' --ignore-pattern '**/vendor/**' 'crates/acorn-cli/assets/styles/**/*.css' 'crates/acorn-web/assets/**/*.css' 'crates/acorn-web/design-system/**/*.css' 'crates/acorn-web/geospatial/src/**/*.css' 'docs/*.css'
+	@npm --prefix crates/acorn-web exec -- oxlint -c .oxlintrc.json --deny-warnings crates/acorn-web crates/acorn-wasm/web crates/acorn-wasm/examples/webmcp docs
+	@npm --prefix crates/acorn-web exec -- stylelint --config crates/acorn-web/stylelint.config.mjs --max-warnings 0 --ignore-pattern '**/generated/**' --ignore-pattern '**/vendor/**' 'crates/acorn-cli/assets/styles/**/*.css' 'crates/acorn-web/assets/**/*.css' 'crates/acorn-web/design-system/**/*.css' 'crates/acorn-web/geospatial/src/**/*.css' 'docs/*.css'
 
 web-map: web-lint ## Build and stage the pinned offline organization map.
 	@npm --prefix crates/acorn-web/geospatial ci --ignore-scripts
@@ -686,8 +686,8 @@ web-pages: web-build ## Build static Pages assets, the design Storybook, and the
 
 web-pages-check: ## Run the GitHub Pages publication check, build, and browser tests locally.
 	@$(MAKE) check-release-apps
-	@$(MAKE) web-pages WEB_BASE_PATH=/acorn
-	@$(MAKE) web-test-pages WEB_BASE_PATH=/acorn
+	@MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" $(MAKE) web-pages WEB_BASE_PATH=/acorn
+	@MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" $(MAKE) web-test-pages WEB_BASE_PATH=/acorn
 
 web-prepare: web-editor-bundle ## Stage canonical documentation artwork and the WebMCP adapter.
 	@python3 crates/acorn-web/scripts/stage-assets.py
@@ -726,15 +726,15 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 	@$(MAKE) web-test-wasm
 
 web-test-engines: ## Smoke-test browser effects in Firefox and WebKit (install their Playwright browsers first).
-	@node crates/acorn-web/scripts/cross-engine-smoke.mjs firefox "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@node crates/acorn-web/scripts/cross-engine-smoke.mjs webkit "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs firefox "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs webkit "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 
 web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and playwright install first).
 	@$(MAKE) storybook-test
-	@node crates/acorn-web/scripts/template-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@node crates/acorn-web/scripts/editor-app-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@node crates/acorn-web/scripts/tab-sync-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
-	@node crates/acorn-web/scripts/pages-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/template-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/editor-app-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/tab-sync-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/pages-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@node crates/acorn-web/scripts/syntax-smoke.mjs
 	@node crates/acorn-web/scripts/editor-smoke.mjs
 	@node --test crates/acorn-web/scripts/workspace-storage-browser.test.mjs

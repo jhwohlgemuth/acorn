@@ -9,6 +9,9 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Native Tauri shell for the shared ACORN research workspace"
 
+[package.metadata.cargo-shear]
+ignored-paths = ["release/manifest.rs"]
+
 [dependencies]
 acorn-cmd.workspace = true
 acorn-core = { workspace = true, default-features = false, features = ["alloc"] }

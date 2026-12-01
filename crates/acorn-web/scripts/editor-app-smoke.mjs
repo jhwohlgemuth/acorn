@@ -159,7 +159,17 @@ try {
     await page.waitForFunction(() => document.activeElement?.matches(".code-editor.is-fullscreen .editor-run-action:focus-visible"));
     assert.equal(await fullscreenRun.evaluate(node => getComputedStyle(node).outlineStyle), "none", "full-screen Run has no focus outline after Ctrl+R");
     const issueNav = editor.locator(".editor-issue-nav:not([hidden])");
-    await issueNav.waitFor();
+    await issueNav.waitFor().catch(async error => {
+        const state = await page.evaluate(() => ({
+            contentLength: document.getElementById("content")?.value.length,
+            fullscreen: document.querySelector(".code-editor:has(#content)")?.classList.contains("is-fullscreen"),
+            issueHidden: document.querySelector(".code-editor:has(#content) .editor-issue-nav")?.hidden,
+            result: document.querySelector(".results")?.textContent,
+            runDisabled: document.querySelector(".code-editor:has(#content) .editor-run-action")?.disabled,
+            url: location.href,
+        }));
+        throw new Error(`Issue navigation did not appear: ${JSON.stringify(state)}`, { cause: error });
+    });
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".code-editor.is-fullscreen .editor-issue-nav")).opacity) > .99);
     assert.equal(await editor.locator(".editor-run-group").evaluate(node => getComputedStyle(node).borderLeftWidth), "0px", "issue navigation uses its own row below Run");
     assert.match(await issueNav.locator(".editor-issue-position").innerText(), /^1 of /, "the first source issue is selected in full screen");

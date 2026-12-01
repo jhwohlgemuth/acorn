@@ -100,7 +100,7 @@ try {
     await editor.press("ControlOrMeta+z");
     assert.equal(await page.locator("#content").inputValue(), original, "undo restores source text");
     assert.equal((await page.locator(".editor-surface").first().boundingBox()).height, resizedHeight, "editing and folding preserve the chosen height");
-    await editor.press("ControlOrMeta+Shift+z");
+    await editor.press(process.platform === "darwin" ? "Meta+Shift+z" : "Control+y");
     assert.equal(await page.locator("#content").inputValue(), " " + original, "redo restores the edit");
     await editor.press("ControlOrMeta+z");
     await editor.press("ControlOrMeta+a");

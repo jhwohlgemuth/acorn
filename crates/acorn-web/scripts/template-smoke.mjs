@@ -6,7 +6,7 @@ import { chromium } from "playwright";
 
 const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
 const prefix = (process.argv[3] || "").replace(/\/$/, "");
-const starterCode = await readFile(new URL("../assets/templates/single-activity/index.json", import.meta.url), "utf8");
+const starterCode = (await readFile(new URL("../assets/templates/single-activity/index.json", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const server = createServer(async (request, response) => {
     try {
