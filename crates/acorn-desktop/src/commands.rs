@@ -405,8 +405,8 @@ pub(crate) async fn run_local(
 }
 #[tauri::command]
 pub(crate) async fn save_skill_archive(version: String, sha256: String) -> Result<bool, String> {
-    let archive = include_bytes!("../../acorn-web/assets/generated/skill/acorn-skill.zip");
-    let manifest = serde_json::from_str::<Value>(include_str!("../../acorn-web/assets/generated/skill/manifest.json"));
+    let archive = include_bytes!(concat!(env!("OUT_DIR"), "/acorn-skill/acorn-skill.zip"));
+    let manifest = serde_json::from_str::<Value>(include_str!(concat!(env!("OUT_DIR"), "/acorn-skill/manifest.json")));
     let digest = ring::digest::digest(&ring::digest::SHA256, archive)
         .as_ref()
         .iter()

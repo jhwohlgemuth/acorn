@@ -1,5 +1,10 @@
-//! Generate the native configuration and pin the staged companion digest.
+//! Stage native configuration and assets while pinning the companion digest.
+use std::{env, fs, io, path::PathBuf, process::Command};
+
 fn main() -> Result<(), Box<dyn core::error::Error>> {
+    stage_skill().and_then(|()| prepare_native())
+}
+fn prepare_native() -> Result<(), Box<dyn core::error::Error>> {
     println!("cargo:rerun-if-changed=../../target/desktop-companion/acorn.sha256");
     if let Ok(digest) = std::fs::read_to_string("../../target/desktop-companion/acorn.sha256") {
         println!("cargo:rustc-env=ACORN_COMPANION_SHA256={}", digest.trim());
@@ -64,4 +69,38 @@ fn main() -> Result<(), Box<dyn core::error::Error>> {
         "select_mcp_configuration",
     ])))
     .map_err(Into::into)
+}
+fn stage_skill() -> Result<(), Box<dyn core::error::Error>> {
+    println!("cargo:rerun-if-changed=../../scripts/package-acorn-skill.py");
+    println!("cargo:rerun-if-changed=../acorn-cli/assets/skills/acorn");
+    println!("cargo:rerun-if-changed=../../Cargo.toml");
+    for name in ["HEAD", "refs", "packed-refs", "index"] {
+        if let Ok(output) = Command::new("git").args(["rev-parse", "--git-path", name]).output() {
+            if output.status.success() {
+                println!("cargo:rerun-if-changed={}", String::from_utf8_lossy(&output.stdout).trim());
+            }
+        }
+    }
+    Command::new("python3")
+        .arg("../../scripts/package-acorn-skill.py")
+        .status()
+        .and_then(|status| {
+            status
+                .success()
+                .then_some(())
+                .ok_or_else(|| io::Error::other("could not prepare the bundled ACORN skill"))
+        })
+        .and_then(|()| {
+            env::var_os("OUT_DIR")
+                .map(PathBuf::from)
+                .map(|output| output.join("acorn-skill"))
+                .ok_or_else(|| io::Error::other("Cargo did not provide OUT_DIR"))
+        })
+        .and_then(|output| fs::create_dir_all(&output).map(|()| output))
+        .and_then(|output| {
+            ["acorn-skill.zip", "manifest.json"]
+                .into_iter()
+                .try_for_each(|file| fs::copy(format!("../../target/acorn-skill/{file}"), output.join(file)).map(|_| ()))
+        })
+        .map_err(|why| Box::new(why) as Box<dyn core::error::Error>)
 }
