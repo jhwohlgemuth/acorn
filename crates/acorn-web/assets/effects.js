@@ -185,7 +185,7 @@ function createNotifier(show, schedule = setTimeout, cancel = clearTimeout) {
 function createTheme(preference, apply, storage = () => window.localStorage, override = "", notify = () => {}) {
     let systemDark = preference;
     const accents = ["clu", "neon", "quorra", "rinzler", "tron"];
-    const modes = ["dark", "grid", "light", "system", "uswds"];
+    const modes = ["dark", "grid", "light", "retro", "system", "uswds"];
     const syntaxChoices = ["acorn-light", "auto", "github", "gruvbox", "nord", "one-dark", "solarized", "uswds", "vscode"];
     const readSaved = () => {
         let mode = "system";
@@ -203,7 +203,7 @@ function createTheme(preference, apply, storage = () => window.localStorage, ove
         return { mode, accent, syntax };
     };
     let { mode, accent, syntax } = readSaved();
-    let fromUrl = ["dark", "grid", "light", "uswds"].includes(override);
+    let fromUrl = ["dark", "grid", "light", "retro", "uswds"].includes(override);
     if (fromUrl) mode = override;
     const changed = (kind) => { sync(); notify(kind); };
 
@@ -259,7 +259,7 @@ function createTour(loadDriver, environment) {
                         ['#workspace-navigation a[aria-label="Content diff"]', "Compare and analyze", "Compare content changes, estimate algorithm complexity, or explore geospatial and research data tools."],
                         ['#workspace-navigation a[aria-label="Settings"]', "Manage your workspace", "Choose a theme, check saved workspace status, or clear data when you are finished."],
                     ]),
-                    ...(["grid", "uswds"].includes(environment.theme()) ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose other themes in Settings."]]),
+                    ...(["grid", "retro", "uswds"].includes(environment.theme()) ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose other themes in Settings."]]),
                 ].filter(([element]) => environment.find(element)).map(([element, title, description]) => ({ element, popover: { title, description } }));
                 silent = false;
                 active = driver({
@@ -319,12 +319,12 @@ function installChrome() {
         const favicon = document.getElementById("app-favicon");
         if (favicon) favicon.href = rendered === "grid" ? favicon.getAttribute(`data-grid-${accent}-icon`) : rendered === "dark" ? favicon.dataset.darkIcon : rendered === "uswds" ? favicon.dataset.uswdsIcon : favicon.dataset.lightIcon;
         const button = document.getElementById("theme-toggle");
-        button?.setAttribute("aria-label", `Switch to ${rendered === "dark" ? "light" : "dark"} theme (current: ${mode === "system" ? `System ${rendered}` : mode === "uswds" ? "USWDS" : mode === "grid" ? "Grid" : rendered})`);
-        if (["grid", "uswds"].includes(rendered)) button?.removeAttribute("aria-pressed");
+        button?.setAttribute("aria-label", `Switch to ${rendered === "dark" ? "light" : "dark"} theme (current: ${mode === "system" ? `System ${rendered}` : mode === "uswds" ? "USWDS" : mode === "grid" ? "Grid" : mode === "retro" ? "Retro" : rendered})`);
+        if (["grid", "retro", "uswds"].includes(rendered)) button?.removeAttribute("aria-pressed");
         else button?.setAttribute("aria-pressed", String(rendered === "dark"));
         const label = document.getElementById("theme-label");
-        if (label) label.textContent = rendered === "uswds" ? "USWDS" : rendered === "grid" ? "Grid" : rendered === "dark" ? "Dark" : "Light";
-        for (const choice of ["dark", "grid", "light", "system", "uswds"]) {
+        if (label) label.textContent = rendered === "uswds" ? "USWDS" : rendered === "grid" ? "Grid" : rendered === "retro" ? "Retro" : rendered === "dark" ? "Dark" : "Light";
+        for (const choice of ["dark", "grid", "light", "retro", "system", "uswds"]) {
             document.querySelector(`[data-theme-choice="${choice}"]`)?.setAttribute("aria-pressed", String(choice === mode));
         }
         const grid = document.querySelector(".theme-selector-grid-theme");
@@ -335,7 +335,7 @@ function installChrome() {
         document.querySelectorAll("[data-syntax-theme-choice]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.syntaxThemeChoice === syntax)));
         const modeLabel = document.getElementById("theme-mode");
         if (modeLabel) {
-            modeLabel.textContent = mode === "system" ? "Following your system preference." : mode === "uswds" ? "Using the USWDS appearance." : mode === "grid" ? "Using the dark Grid appearance." : "Using your saved theme preference.";
+            modeLabel.textContent = mode === "system" ? "Following your system preference." : mode === "uswds" ? "Using the USWDS appearance." : mode === "grid" ? "Using the dark Grid appearance." : mode === "retro" ? "Using the light Retro appearance." : "Using your saved theme preference.";
             if (fromUrl) modeLabel.textContent = "Using the theme from this URL.";
         }
         titleGlitch.sync();

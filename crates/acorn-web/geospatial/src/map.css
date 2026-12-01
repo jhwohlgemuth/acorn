@@ -163,3 +163,13 @@ details.map-layer-widget > summary svg { width: 24px; height: 24px; fill: none; 
 .map-czml input[type=file]::file-selector-button { margin-right:16px; }
 .map-czml ul { max-height:120px; overflow:auto; padding-left:20px; }
 .map-czml button { margin:4px 6px 4px 0; }
+
+[data-theme=retro] :is(.map-project-legend,.map-layer-panel,details.map-layer-widget > summary){font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#2c3618;background:#d3dbb2;border:2px solid #3d4a24;border-radius:0;box-shadow:3px 3px 0 #3d4a24}
+[data-theme=retro] .map-layer-widget :is(small,.map-basemap,.map-ion-options > summary span){color:#4c582c}
+[data-theme=retro] .map-basemap-option strong{color:#2c3618}
+[data-theme=retro] .map-basemap-option.selected{background:#bcc794;border-color:#3d4a24}
+[data-theme=retro] .map-layer-widget input{accent-color:#2c3618}
+[data-theme=retro] .map-layer-widget .map-token input{color:#2c3618;background:#e6ebd2;border:2px solid #3d4a24}
+[data-theme=retro] .map-layer-widget [data-slot=radio-group-item]{color:#2c3618}
+[data-theme=retro] .map-layer-widget [data-slot=checkbox][data-state=checked]{color:#c7d1a4;background:#2c3618;border-color:#3d4a24}
+[data-theme=retro] .map-layer-widget :is(button,input,summary):focus-visible{outline:3px solid #24506b;outline-offset:3px}

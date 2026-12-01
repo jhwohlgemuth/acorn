@@ -21,17 +21,19 @@ html[data-theme=dark],html[data-theme=dark] #boot{background:#1f2229;color:#abb2
 html[data-theme=dark] #boot img{color-scheme:dark}
 html[data-theme=grid],html[data-theme=grid] #boot{background:#080d16;color:#e8faff;color-scheme:dark}
 html[data-theme=uswds],html[data-theme=uswds] #boot{background:#fff;color:#1b1b1b;color-scheme:light}
+html[data-theme=retro],html[data-theme=retro] #boot{background:#c7d1a4;color:#2c3618;color-scheme:light;font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+html[data-theme=retro] #boot button{border:2px solid #3d4a24;border-radius:0;box-shadow:3px 3px 0 #3d4a24}
 </style>
 <script>
 if (new URLSearchParams(location.search).get('preview-loader') === '1') document.documentElement.setAttribute('data-loader-preview', '');
 window.acornThemeOverride = new URLSearchParams(location.search).get('theme');
 if (window.acornThemeOverride === 'gridcn') window.acornThemeOverride = 'grid';
 window.acornInitialEditorId = new URLSearchParams(location.search).get('acorn-editor') || /^acorn-editor:([^:]+):/.exec(window.name)?.[1] || '';
-if (!['dark', 'grid', 'light', 'uswds'].includes(window.acornThemeOverride)) window.acornThemeOverride = '';
+if (!['dark', 'grid', 'light', 'retro', 'uswds'].includes(window.acornThemeOverride)) window.acornThemeOverride = '';
 window.acornInitialThemeMode = 'system';
 try {
     const savedTheme = localStorage.getItem('acorn.theme.v1');
-    if (['dark', 'grid', 'light', 'system', 'uswds'].includes(savedTheme)) window.acornInitialThemeMode = savedTheme;
+    if (['dark', 'grid', 'light', 'retro', 'system', 'uswds'].includes(savedTheme)) window.acornInitialThemeMode = savedTheme;
 } catch {}
 window.acornInitialGridAccent = 'tron';
 try {
@@ -47,6 +49,7 @@ const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme
 window.acornInitialTheme = 'light';
 if (window.acornInitialThemeMode === 'dark' || (window.acornInitialThemeMode === 'system' && systemDark)) window.acornInitialTheme = 'dark';
 if (window.acornInitialThemeMode === 'uswds') window.acornInitialTheme = 'uswds';
+if (window.acornInitialThemeMode === 'retro') window.acornInitialTheme = 'retro';
 if (window.acornInitialThemeMode === 'grid') window.acornInitialTheme = 'grid';
 if (window.acornThemeOverride) window.acornInitialTheme = window.acornThemeOverride;
 document.documentElement.dataset.theme = window.acornInitialTheme;
