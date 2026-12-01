@@ -125,6 +125,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |
-| [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-R1 (in-progress) | Shared frontend theme runtime |
+| [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-13 (in-progress) | Shared frontend theme runtime |
 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | GSR-02 (blocked) | Windows runner host |
 | [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | INV-13 (blocked) | none (test leaf) |
