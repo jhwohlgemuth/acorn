@@ -107,15 +107,16 @@ def render(root):
     for package, styles in packages:
         # Parse only workspace token rules; thumbnail and child-control variables
         # retain their original cascade positions and do not leak into the root.
-        bodies = re.findall(r'\.workspace[^{}]*\{([^{}]*--canvas:[^{}]+)\}', styles[0])
-        declarations = ';'.join(part for body in bodies for part in body.split(';') if part.startswith('--') or part.startswith('font-family:'))
+        bodies = re.findall(r'\.workspace[^{}]*\{([^{}]*--canvas\s*:[^{}]+)\}', styles[0])
+        parts = (part.strip() for body in bodies for part in body.split(';'))
+        declarations = ';'.join(part for part in parts if re.match(r'(?:--[\w-]+|font-family)\s*:', part))
         identifier = package['id']
         if not bodies:
             raise ValueError(f'{identifier}: tokens must declare a workspace palette')
         roots.append(f'html[data-theme={identifier}]{{{declarations};color-scheme:{package["colorScheme"]}}}')
         roots.append(f'html[data-theme={identifier}],html[data-theme={identifier}] #boot{{background:var(--canvas);color:var(--text)}}')
         # Existing packages have explicit boot treatments, emitted later unchanged.
-        values = dict(part.split(':', 1) for part in declarations.split(';') if ':' in part)
+        values = {part.partition(':')[0].strip(): part.partition(':')[2].strip() for part in declarations.split(';') if ':' in part}
         thumbnail = ';'.join(f'--preview-{role}:{values[token]}' for role, token in [('border', '--border'), ('canvas', '--canvas'), ('side', '--side'), ('text', '--text'), ('accent', '--focus')])
         accent = f';--grid-accent:{values["--grid-accent"]}' if '--grid-accent' in values else ''
         previews.append(f':where(.theme-selector).{package["pickerClass"]}{{{thumbnail}{accent};text-align:left;align-items:stretch}}')
