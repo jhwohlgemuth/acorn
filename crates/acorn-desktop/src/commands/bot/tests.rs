@@ -28,6 +28,7 @@ fn transport_response(response: String) -> (String, thread::JoinHandle<String>) 
             }
         }
         .unwrap();
+        stream.set_nonblocking(false).unwrap();
         stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         stream.set_write_timeout(Some(Duration::from_secs(5))).unwrap();
         let mut request = Vec::new();
