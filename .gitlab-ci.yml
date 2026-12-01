@@ -45,6 +45,11 @@ stages:
     pre_get_sources_script:
       - rm -f "${CI_PROJECT_DIR}/.git/index.lock" "${CI_PROJECT_DIR}/.git/shallow.lock"
 
+.rust-test-native:
+  extends: .rust-test
+  before_script:
+    - pkg-config --exists webkit2gtk-4.1 || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes libwebkit2gtk-4.1-dev)
+
 # ---------------------------------------------------------------- prepare ----
 
 prepare-environment:
@@ -116,7 +121,7 @@ prepare-environment:
 # ------------------------------------------------------------------- test ----
 
 coverage:
-  extends: .rust-test
+  extends: .rust-test-native
   stage: test
   rules:
     - if: $CI_COMMIT_TAG
@@ -151,7 +156,7 @@ modelpack-drift:
     - sh scripts/check-modelpack-drift.sh
 
 test:
-  extends: .rust-test
+  extends: .rust-test-native
   stage: test
   rules:
     - if: $CI_COMMIT_TAG
@@ -169,7 +174,7 @@ test:
     - cargo package --workspace --exclude acorn-downstream-host-fixture --exclude acorn-web --exclude acorn-desktop --exclude xtask --no-verify --allow-dirty --locked --offline
 
 test-desktop:
-  extends: .rust-test
+  extends: .rust-test-native
   stage: test
   rules:
     - if: $CI_COMMIT_TAG
