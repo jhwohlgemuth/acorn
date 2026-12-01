@@ -138,7 +138,7 @@ Windows and Intel macOS remain owner-deferred in the existing portfolio. Native 
 - Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: MR !28 merged; owner authorizes unattended integration and merge after passing tests
-- Exact write set: modular implementation paths in commit `11393084`; `crates/acorn-web/design-system/storybook/test.mjs`; `.wiki/refactors/modular-app-themes/{index,progress}.md`; `.wiki/{index,plan-network,parallel-execution}.md`; `.wiki/refactors/index.md`
+- Exact write set: `.wiki/refactors/modular-app-themes/_assets/mr29-validation/{summary.json,browser-chromium.json,browser-firefox-webkit.json,native-macos.json,native-linux.json}`; modular implementation paths in commit `11393084`; `crates/acorn-web/design-system/storybook/test.mjs`; `.wiki/refactors/modular-app-themes/{index,progress}.md`; `.wiki/{index,plan-network,parallel-execution}.md`; `.wiki/refactors/index.md`
 - Primary integration lock: Shared frontend theme runtime
 - Outcome: Preserve the new main components and styles in generated templates, push a main-based MR and establish current-source validation. Keep native/control acceptance explicit in the remaining phases.
 - Focused validation: generator/schema/watch tests, runtime/map tests, browser build and lint, matched production visual checks, applicable native and CI checks
@@ -149,11 +149,22 @@ Windows and Intel macOS remain owner-deferred in the existing portfolio. Native 
 - Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: MTH-13 current-main browser builds frozen
-- Exact write set: `crates/acorn-desktop/{Cargo.toml,src/main.rs,src/visual_fixtures.rs,tauri.visual-fixtures.conf.json,scripts/visual-fixtures/{README.md,macos-capture.py,macos-probe.py,macos-window-list.swift,compare-macos-probes.mjs,compare-macos-probes.test.mjs,linux-census.py,linux-probe.py,linux-xvfb.py,compare-probes.mjs,native-responses.js,native-responses.test.mjs}}`; `.gitlab-ci.yml`; `.wiki/refactors/modular-app-themes/{index,progress}.md`
+- Exact write set: `crates/acorn-desktop/{Cargo.toml,src/main.rs,src/visual_fixtures.rs,tauri.visual-fixtures.conf.json,scripts/visual-fixtures/{README.md,macos-capture.py,macos-probe.py,macos-window-list.swift,compare-macos-probes.mjs,compare-macos-probes.test.mjs,compare-native-matrices.mjs,linux-census.py,linux-probe.py,linux-xvfb.py,compare-probes.mjs,native-responses.js,native-responses.test.mjs}}`; `.gitlab-ci.yml`; `.wiki/refactors/modular-app-themes/{index,progress}.md`
 - Primary integration lock: Shared frontend theme runtime
 - Outcome: Reuse the isolated debug fixture adapter against current-source packaged native builds and retain matched appearance evidence. Repair CI prerequisites without bypassing checks.
 - Focused validation: fixture response/comparator tests; native fixture unit tests and Clippy; packaged native before/after comparisons; MR pipeline
 - Handoff: Current native evidence, actual CI results and remaining coverage recorded
+
+## MTH-15 — Repair inherited test fixture portability
+
+- Status: in-progress
+- Budget: 5 active hours maximum
+- Prerequisites: current-main workspace test failures reproduced
+- Exact write set: `crates/acorn-cli/src/test/util.rs`; `crates/acorn-desktop/src/commands/bot/tests.rs`; `.wiki/refactors/modular-app-themes/{index,progress}.md`
+- Primary integration lock: Test fixture portability
+- Outcome: CLI temporary fixtures use canonical paths with a shared target cache; accepted mock-server sockets explicitly enter blocking mode on macOS. Preserve production behavior and assertions.
+- Focused validation: previously failing path-discovery and bot-transport tests, complete workspace tests and strict Clippy
+- Handoff: Passing integration checks and recorded environmental causes
 
 ## MTH-01 — Expand the design and freeze settings coverage
 

@@ -6,7 +6,7 @@
     clippy::unwrap_used
 )]
 use core::sync::atomic::{AtomicUsize, Ordering};
-use std::fs::{create_dir_all, read_dir, remove_dir_all};
+use std::fs::{canonicalize, create_dir_all, read_dir, remove_dir_all};
 use std::path::PathBuf;
 
 static TEST_DIR_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -48,7 +48,7 @@ pub(crate) fn temp_test_dir(test_name: &str) -> PathBuf {
         .join(format!("{test_name}-{}-{unique}", std::process::id()));
     let _ = remove_dir_all(&temp);
     let _ = create_dir_all(&temp);
-    temp
+    canonicalize(&temp).unwrap_or(temp)
 }
 /// RAII cleanup helper for test directories
 pub(crate) struct TestCleanup {

@@ -1,0 +1,38 @@
+{
+  "baseline": "95cf521f0fcd8dbe8776a5702cf48326b37f0055",
+  "mergedMain": "4c90c2f8d3a2b5b789f2b84075a2a215adb693c9",
+  "browserCandidate": "c6a1c665055e184e2a525a676d200000260a0747",
+  "nativeFixtureCommit": "f7febe3e8879b478b02b5e5417aad6d1221b53e7",
+  "browserRows": 306,
+  "browserRepetitionsPerSide": 3,
+  "browserExactMatches": 306,
+  "macosScenes": 18,
+  "macosExactPairs": 54,
+  "evidenceArchive": {
+    "files": 4821,
+    "bytes": 111849402,
+    "sha256": "a185aa7a9cd59d13e034a192e3e8a7e372084480d0f01a48bf93f666a106f108"
+  },
+  "artifactLocation": "/Users/o9w/.codex/worktrees/retro-theme/mth-evidence/acorn-mth-mr29-evidence.tar.gz; automatic approval review rejected package-registry upload",
+  "tests": {
+    "rootAndSubpathRetroSmoke": "Chromium, Firefox and WebKit pass",
+    "generator": 8,
+    "visualComparator": 7,
+    "catalogAndOakley": 7,
+    "nativeFixtureJavascript": 6,
+    "nativeFixtureRust": 2,
+    "sixthPackage": "Settings, startup, persistence and map pass in all three browsers; Storybook interactions pass for every discovered package; fixture removed",
+    "strictWasmClippy": "pass",
+    "strictNativeClippy": "pass",
+    "workspaceLint": "pass",
+    "workspaceTests": {
+      "passed": 3634,
+      "ignored": 48,
+      "command": "cargo nextest run --workspace --no-fail-fast"
+    },
+    "linuxNative": "33 scenes stable across three fresh profiles per side; 99 exact image pairs",
+    "fixturePortability": "11 focused tests pass after canonical temporary paths and blocking accepted sockets"
+  },
+  "linuxScenes": 33,
+  "linuxExactPairs": 99
+}
