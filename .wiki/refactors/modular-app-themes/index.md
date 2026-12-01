@@ -8,14 +8,14 @@ difficulty: medium
 impact: high
 package: [acorn-web, acorn-desktop]
 tags: [themes, design-system, accessibility, storybook, os:macos, os:linux]
-status: planned
+status: in-progress
 execution: phased
 phase_budget_hours: 5
 ---
 
 # Currency review — 2026-12-01
 
-Scope: `crates/acorn-web/assets/{app.css,effects.js}`, `src/ui.rs`, `geospatial bridge`, `design-system/components.json and Storybook`, `build.rs`; overlapping history through `b8579271` and the existing uncommitted tree. Theme IDs and styles remain registered across separate consumers; no generated package-discovery registry or production Retro package exists. Keep all before-image/contract phases and separate implementation authorization. The cancelled full frontend migration stays removed. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Current source: merged Retro MR !28 (`4c90c2f8`) and modular implementation rebased on main. The owner approved the revised monospace/hard-shadow/sliding-control/inline-search direction and authorized unattended implementation, frequent pushes and merging after tests pass. All five physical themes now have discovered packages and generated consumers in the working branch. See [the current execution checkpoint](progress.md) for exact source/build scope, passing checks and outstanding acceptance. The December 1 portfolio review remains current for unrelated plans.
 
 # Outcome and authority
 
@@ -25,9 +25,9 @@ Make a theme a versioned, locally bundled presentation artifact. Adding a theme 
 
 **Mandatory migration scope:** ACORN Dark (`dark`), ACORN Light (`light`), USWDS (`uswds`) and Grid (`grid`, including Tron, Clu, Quorra, Rinzler/hot-pink and Neon accents) must all move to the same automatically discovered package workflow as Retro. Leaving existing themes on a hard-coded legacy path does not satisfy this plan. Preserve `system` resolution, aliases, saved IDs, independent syntax choices and branding. Existing themes are behavior-preserving refactors, not redesigns.
 
-**Mandatory visual-preservation requirement:** capture and freeze extensive production screenshots before refactoring any existing theme or shared theme machinery. Accept each migrated theme only against its matched before screenshots under the [visual regression contract](visual-regression.md). The baseline covers pages, every settings section, component states, overlays and specialized surfaces, not a few representative landing pages. Capture and compare separately for each browser/native environment. No baseline captures or migrated-theme acceptance have been completed by this planning update.
+**Mandatory visual-preservation requirement:** capture and freeze extensive production screenshots before refactoring any existing theme or shared theme machinery. Accept each migrated theme only against its matched before screenshots under the [visual regression contract](visual-regression.md). The baseline covers pages, every settings section, component states, overlays and specialized surfaces, not a few representative landing pages. Capture and compare separately for each browser/native environment. Original-base browser comparisons are retained; rebased-main and native acceptance must still be completed before retirement.
 
-The owner requested assessment and a plan, not implementation. The initial Field Terminal mockup is a proposal inspired by Oakley's `retro` preview. No component has been accepted by the owner in this chat. Its 25 review sections are illustrative coverage of the 17 catalog families, five composed workflows and three application examples; they do not establish coverage of production settings.
+The owner authorized complete unattended work, approved the revised design, then requested a first legacy-architecture Retro MR and a second modular MR. MR !28 is merged. On December 1 the owner explicitly authorized merging the second MR once its tests pass. This delivery sequence does not turn incomplete native or control coverage into accepted evidence.
 
 **Mandatory owner requirement:** Retro must theme every control inside every page's settings sections. This includes nested, conditional, result-dependent, empty, disabled, invalid, selected and expanded/collapsed states, plus desktop-only and Oakley settings. A top-level Settings page or generic control gallery is insufficient. The [settings coverage contract](settings-coverage.md) is part of acceptance.
 
@@ -132,6 +132,17 @@ Windows and Intel macOS remain owner-deferred in the existing portfolio. Native 
 - Keyboard, contrast, forced colors, reduced motion, zoom and narrow layouts are checked against actual controls. Visual changes do not change native action authorization or stored data.
 
 # Execution phases
+
+## MTH-R1 — Reconcile the implementation with updated main
+
+- Status: in-progress
+- Budget: 5 active hours maximum
+- Prerequisites: MR !28 merged; owner authorizes unattended integration and merge after passing tests
+- Exact write set: modular implementation paths in commit `11393084`; `.wiki/refactors/modular-app-themes/{index,progress}.md`; `.wiki/{index,plan-network,parallel-execution}.md`; `.wiki/refactors/index.md`
+- Primary integration lock: Shared frontend theme runtime
+- Outcome: Preserve the new main components and styles in generated templates, push a main-based MR and establish current-source validation. Keep native/control acceptance explicit in the remaining phases.
+- Focused validation: generator/schema/watch tests, runtime/map tests, browser build and lint, matched production visual checks, applicable native and CI checks
+- Handoff: Current-source evidence and a merge-ready modular MR; outstanding plan coverage remains visible until verified
 
 ## MTH-01 — Expand the design and freeze settings coverage
 

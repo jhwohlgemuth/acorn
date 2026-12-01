@@ -1,4 +1,5 @@
 /* slot:234 */
 
 .workspace[data-theme=retro]{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light;--canvas:#c7d1a4;--side:#bcc794;--card:#d3dbb2;--border:#3d4a24;--text:#2c3618;--muted:#4c582c;--hover:#bcc794;--active:#aebd84;--focus:#24506b;--heading:#1e2610;--link:#2c3618;--code:#e6ebd2;--button-shadow:#3d4a24;--button-accent-shadow:#3d4a24;--status-active:#24506b;--status-canceled:#7a2a1a;--status-completed:#2c3618;--status-paused:#6b5a12}/* slot:405 */
+
 .theme-selector-retro{--preview-border:#3d4a24;--preview-canvas:#c7d1a4;--preview-side:#bcc794;--preview-text:#2c3618;--preview-accent:#3d4a24;text-align:left;align-items:stretch}

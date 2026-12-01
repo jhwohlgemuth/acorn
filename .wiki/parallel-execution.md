@@ -80,7 +80,7 @@ ABW's implementation interfaces and release tooling are available; its remaining
 
 Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACD macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 
-Needle remains indefinitely deferred; PAR-16 and dependent ADP release are not ready. Windows native work requires explicit resumption. Historical runner failures and licenses/host checks are evidence to revalidate, not standing authority or present-day availability guarantees. MTH requires its design/baseline and implementation authorization gates; frozen before images must survive any concurrent feature changes.
+Needle remains indefinitely deferred; PAR-16 and dependent ADP release are not ready. Windows native work requires explicit resumption. Historical runner failures and licenses/host checks are evidence to revalidate, not standing authority or present-day availability guarantees. MTH design/implementation and merge authority are granted; its frozen before images must remain source-paired across the new-main integration.
 
 ## Handoff
 
@@ -124,6 +124,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |
-| [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-01 (planned) | Retro design evidence |
+| [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-R1 (in-progress) | Shared frontend theme runtime |
 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | GSR-02 (blocked) | Windows runner host |
 | [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | INV-13 (blocked) | none (test leaf) |
