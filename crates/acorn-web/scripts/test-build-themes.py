@@ -54,6 +54,15 @@ class ThemeBuildTests(unittest.TestCase):
         self.assertNotIn('example', (self.root / 'assets/generated/themes/registry.mjs').read_text())
         self.assertNotIn('theme=example', (self.root / 'assets/app.css').read_text())
 
+    def test_formatted_token_declarations_preserve_root_palette_and_preview(self):
+        directory = self.fixture()
+        tokens = directory / 'tokens.css'
+        formatted = tokens.read_text().replace('{', '{\n    ').replace(';', ';\n    ').replace('}', '\n}')
+        tokens.write_text(re.sub(r'(--[\w-]+):', r'\1 : ', formatted))
+        BUILD.generate(self.root)
+        self.assertIn('--preview-canvas:#f7f8fa', (self.root / 'assets/app.css').read_text())
+        self.assertRegex((self.root / 'index.html').read_text(), r'html\[data-theme=example\]\{--canvas\s*:\s*#f7f8fa')
+
     def test_declared_assets_are_bundled_and_cannot_escape_package(self):
         directory = self.fixture()
         asset = directory / 'sample.svg'

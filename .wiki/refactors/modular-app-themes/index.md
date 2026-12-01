@@ -155,17 +155,6 @@ Windows and Intel macOS remain owner-deferred in the existing portfolio. Native 
 - Focused validation: fixture response/comparator tests; native fixture unit tests and Clippy; packaged native before/after comparisons; MR pipeline
 - Handoff: Current native evidence, actual CI results and remaining coverage recorded
 
-## MTH-15 — Repair inherited test fixture portability
-
-- Status: in-progress
-- Budget: 5 active hours maximum
-- Prerequisites: current-main workspace test failures reproduced
-- Exact write set: `crates/acorn-cli/src/test/util.rs`; `crates/acorn-desktop/src/commands/bot/tests.rs`; `.wiki/refactors/modular-app-themes/{index,progress}.md`
-- Primary integration lock: Test fixture portability
-- Outcome: CLI temporary fixtures use canonical paths with a shared target cache; accepted mock-server sockets explicitly enter blocking mode on macOS. Preserve production behavior and assertions.
-- Focused validation: previously failing path-discovery and bot-transport tests, complete workspace tests and strict Clippy
-- Handoff: Passing integration checks and recorded environmental causes
-
 ## MTH-01 — Expand the design and freeze settings coverage
 
 - Status: planned
