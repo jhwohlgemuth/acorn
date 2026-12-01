@@ -16,7 +16,7 @@
   "artifactLocation": "/Users/o9w/.codex/worktrees/retro-theme/mth-evidence/acorn-mth-mr29-evidence.tar.gz; automatic approval review rejected package-registry upload",
   "tests": {
     "rootAndSubpathRetroSmoke": "Chromium, Firefox and WebKit pass",
-    "generator": 8,
+    "generator": 9,
     "visualComparator": 7,
     "catalogAndOakley": 7,
     "nativeFixtureJavascript": 6,
@@ -31,8 +31,14 @@
       "command": "cargo nextest run --workspace --no-fail-fast"
     },
     "linuxNative": "33 scenes stable across three fresh profiles per side; 99 exact image pairs",
-    "fixturePortability": "11 focused tests pass after canonical temporary paths and blocking accepted sockets"
+    "fixturePortability": "11 focused tests pass after canonical temporary paths and blocking accepted sockets",
+    "wasmPortability": "make check-wasm passes",
+    "formattedTokens": "Indented declarations and spaces before colons work; existing generated outputs are byte-identical"
   },
   "linuxScenes": 33,
-  "linuxExactPairs": 99
+  "linuxExactPairs": 99,
+  "linuxEvidenceArchive": {
+    "sha256": "ed3c93718a9d8ee4d110febfa6e4001a4797ddbc6102f7176897d8bdf24c7d09",
+    "path": "/Users/o9w/.codex/worktrees/retro-theme/mth-evidence/acorn-mth-mr29-linux-evidence.tar.gz"
+  }
 }
