@@ -48,6 +48,7 @@ stages:
 .rust-test-native:
   extends: .rust-test
   before_script:
+    - mkdir -p target/dx/acorn-web/release/web/public
     - pkg-config --exists webkit2gtk-4.1 || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes libwebkit2gtk-4.1-dev)
 
 # ---------------------------------------------------------------- prepare ----
