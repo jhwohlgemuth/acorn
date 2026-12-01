@@ -18,8 +18,8 @@ crates=(
     acorn-macros
     acorn-diff
     acorn-cmd
-    acorn-host
     acorn-schema
+    acorn-host
     acorn-analysis
     acorn-service
     acorn-store
