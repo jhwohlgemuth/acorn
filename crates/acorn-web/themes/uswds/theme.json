@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "uswds",
+  "label": "USWDS",
+  "group": "",
+  "note": "Light only",
+  "order": 2,
+  "colorScheme": "light",
+  "defaultSyntax": "uswds",
+  "branding": "uswds",
+  "pickerClass": "theme-selector-uswds",
+  "preview": false,
+  "effect": "none",
+  "accents": [],
+  "description": "Using the USWDS appearance.",
+  "assets": []
+}

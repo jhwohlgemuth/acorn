@@ -48,6 +48,7 @@ mod source_naming;
 mod storage_sync;
 mod syntax;
 mod tabs;
+mod themes_generated;
 mod ui;
 mod view_memory;
 mod webmcp;

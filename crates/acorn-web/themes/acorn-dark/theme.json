@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "dark",
+  "label": "Dark",
+  "group": "ACORN",
+  "note": "",
+  "order": 0,
+  "colorScheme": "dark",
+  "defaultSyntax": "one-dark",
+  "branding": "dark",
+  "pickerClass": "theme-selector-acorn",
+  "preview": false,
+  "effect": "none",
+  "accents": [],
+  "description": "Using your saved theme preference.",
+  "assets": []
+}

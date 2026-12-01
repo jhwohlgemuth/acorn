@@ -1,3 +1,4 @@
+import { themeIds } from "../../../assets/generated/themes/registry.mjs";
 import "../../../assets/app.css";
 import "../../../geospatial/src/map.css";
 import "../../catalog.css";
@@ -8,7 +9,7 @@ export default {
     globalTypes: {
         appearance: {
             description: "Production component theme",
-            toolbar: { title: "Appearance", icon: "paintbrush", dynamicTitle: true, items: ["dark", "light", "uswds", "grid", "retro"] },
+            toolbar: { title: "Appearance", icon: "paintbrush", dynamicTitle: true, items: themeIds },
         },
         motion: {
             description: "Pause specimen animations for inspection",

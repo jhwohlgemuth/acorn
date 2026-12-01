@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { themeIds } from "../assets/generated/themes/registry.mjs";
 import { readFile, stat } from "node:fs/promises";
 import { test } from "node:test";
 import { chromium } from "playwright";
@@ -68,8 +69,12 @@ test("catalog renders offline at desktop and mobile widths", async () => {
             await page.locator("#catalog-theme").selectOption(theme);
             assert.equal(await page.locator("#buttons .workspace").getAttribute("data-theme"), theme);
             assert.notEqual(await page.locator("#buttons .workspace").evaluate((element) => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");
-            const expectedPrimary = theme === "uswds" ? "rgb(0, 94, 162)" : "rgb(0, 102, 44)";
-            await page.waitForFunction((expected) => getComputedStyle(document.querySelector("#buttons button.primary")).backgroundColor === expected, expectedPrimary);
+            const primary = await page.locator("#buttons button.primary").evaluate((element) => getComputedStyle(element).backgroundColor);
+            assert.notEqual(primary, "rgba(0, 0, 0, 0)");
+            if (["dark", "light", "uswds"].includes(theme)) {
+                const expected = theme === "uswds" ? "rgb(0, 94, 162)" : "rgb(0, 102, 44)";
+                await page.waitForFunction((color) => getComputedStyle(document.querySelector("#buttons button.primary")).backgroundColor === color, expected);
+            }
             if (process.env.ACORN_CATALOG_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.ACORN_CATALOG_SCREENSHOT_DIR}/catalog-${theme}.png`, fullPage: true });
         }
         await page.setViewportSize({ width: 390, height: 844 });

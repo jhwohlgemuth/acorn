@@ -5,11 +5,15 @@ import { extname, resolve, sep } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
 
 const root = resolve(process.argv[2]);
+const prefix = process.argv[4] ?? "";
+assert.ok(prefix === "" || /^\/[a-z0-9-]+$/.test(prefix));
 const output = resolve(process.argv[3] ?? "target/retro-validation");
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const server = createServer(async (request, response) => {
     try {
-        const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+        const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+        assert.ok(pathname.startsWith(`${prefix}/`));
+        const path = pathname.slice(prefix.length);
         const file = resolve(root, `.${path === "/" ? "/index.html" : path}`);
         assert.ok(file.startsWith(`${root}${sep}`));
         const bytes = await readFile(file).catch(() => null);
@@ -22,7 +26,7 @@ const server = createServer(async (request, response) => {
 });
 await mkdir(output, { recursive: true });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const origin = `http://127.0.0.1:${server.address().port}${prefix}`;
 try {
     for (const [engine, type] of Object.entries({ chromium, firefox, webkit })) {
         const browser = await type.launch();

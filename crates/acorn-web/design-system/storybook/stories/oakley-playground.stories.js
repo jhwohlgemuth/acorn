@@ -1,3 +1,4 @@
+import { themeIds } from "../../../assets/generated/themes/registry.mjs";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 
 export default {
@@ -8,7 +9,7 @@ export default {
         state: { control: "select", options: ["idle", "thinking", "speaking", "news"] },
         statusColors: { control: "boolean" },
         style: { control: "inline-radio", options: ["smooth", "pixel"] },
-        theme: { control: "select", options: ["system", "dark", "light", "grid", "uswds", "retro"] },
+        theme: { control: "select", options: ["system", ...themeIds] },
     },
     parameters: {
         a11y: { context: "iframe" },
