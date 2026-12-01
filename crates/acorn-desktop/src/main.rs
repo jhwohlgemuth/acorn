@@ -1,14 +1,19 @@
 //! Native presentation shell embedding the shared ACORN browser application.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(all(feature = "visual-fixtures", not(debug_assertions)))]
+compile_error!("Visual fixture control is restricted to debug builds");
+
 extern crate alloc;
 use tauri::Manager;
 
 mod commands;
 mod credentials;
+#[cfg(all(feature = "visual-fixtures", target_os = "macos"))]
+mod visual_fixtures;
 
 fn main() -> color_eyre::Result<()> {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(commands::ChatState::default())
         .manage(commands::credentials::CredentialState::default())
         .manage(commands::export::ExportState::default())
@@ -88,7 +93,10 @@ fn main() -> color_eyre::Result<()> {
             commands::transfer::reviewed_transfer,
             commands::save_skill_archive,
             commands::save_text
-        ])
-        .run(tauri::generate_context!())
-        .map_err(Into::into)
+        ]);
+    #[cfg(all(feature = "visual-fixtures", target_os = "macos"))]
+    let result = visual_fixtures::run(builder, tauri::generate_context!());
+    #[cfg(not(all(feature = "visual-fixtures", target_os = "macos")))]
+    let result = builder.run(tauri::generate_context!()).map_err(Into::into);
+    result
 }
