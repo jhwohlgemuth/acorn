@@ -119,7 +119,7 @@ test("all built stories pass interactions; themes, controls, docs and mobile ren
         await page.keyboard.press("Space");
         assert.equal(await page.locator(".story-preview details").evaluate((node) => node.open), false);
         const button = stories.find((story) => story.title === "Controls/Buttons" && story.name === "Primary");
-        for (const appearance of ["dark", "light", "uswds", "grid", "retro"]) {
+        for (const appearance of catalog.themes) {
             await page.goto(`${base}/iframe.html?id=${button.id}&viewMode=story&globals=appearance:${appearance}`);
             await page.locator('.story-preview[data-checks="passed"]').waitFor();
             assert.equal(await page.locator(".story-shell").getAttribute("data-theme"), appearance);
@@ -182,7 +182,7 @@ test("all built stories pass interactions; themes, controls, docs and mobile ren
         assert.deepEqual(errors, []);
         assert.deepEqual(failedResources, []);
         assert.equal(oakleyLayout.scroll <= oakleyLayout.width, true, JSON.stringify(oakleyLayout));
-        console.log(`Verified ${stories.length} stories at ${prefix || "/"}, ${responsive.length} mobile examples, dialog keyboard focus, five catalog themes, Oakley playground controls and six themes, and documentation.`);
+        console.log(`Verified ${stories.length} stories at ${prefix || "/"}, ${responsive.length} mobile examples, dialog keyboard focus, ${catalog.themes.length} catalog themes, Oakley playground controls and six themes, and documentation.`);
     } finally {
         await browser?.close();
         await new Promise((resolve) => server.close(resolve));
