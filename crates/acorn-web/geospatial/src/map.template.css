@@ -1,0 +1,186 @@
+#geospatial-map {
+    --map-control-background: var(--card, #303336);
+    --map-control-border: var(--border, #65717e);
+    --map-control-color: var(--text, #edffff);
+    --map-control-hover-background: var(--hover, #445566);
+    --map-control-hover-color: var(--text, #fff);
+    --map-control-radius: 4px;
+}
+/* theme-slot:408 */
+/* theme-slot:409 */
+#geospatial-map :is(.cesium-button, details.map-layer-widget > summary) {
+    color: var(--map-control-color);
+    fill: currentColor;
+    background: var(--map-control-background);
+    border: 1px solid var(--map-control-border);
+    border-radius: var(--map-control-radius);
+    box-shadow: none;
+    transform: none;
+}
+/* One evenly spaced row, on the same 38px pitch as the CZML and layer controls to its left. */
+#geospatial-map .cesium-viewer-toolbar { top: 7px; right: 8px; display: flex; gap: 6px; }
+#geospatial-map .cesium-viewer-toolbar :is(.cesium-toolbar-button:not(.cesium-sceneModePicker-dropDown-icon), .cesium-sceneModePicker-wrapper) { margin: 0; }
+#geospatial-map .acorn-fullscreen-slot { display: contents; }
+#geospatial-map :is(.cesium-viewer-toolbar .cesium-button, details.map-layer-widget > summary) {
+    box-sizing: border-box;
+    width: 32px;
+    height: 36px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+}
+#geospatial-map :is(.cesium-button, details.map-layer-widget > summary):is(:hover, :active) {
+    color: var(--map-control-hover-color);
+    background: var(--map-control-hover-background);
+    border-color: var(--focus, #aef);
+    box-shadow: none;
+}
+#geospatial-map :is(.cesium-button, details.map-layer-widget > summary):focus-visible {
+    outline: 2px solid var(--focus, #aef);
+    outline-offset: 2px;
+}
+#geospatial-map canvas:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+}
+.map-project-legend {
+    position: absolute;
+    z-index: 2;
+    top: 8px;
+    left: 8px;
+    display: grid;
+    gap: 4px;
+    padding: 7px 9px;
+    color: #fff;
+    background: rgba(23, 28, 34, .94);
+    border: 1px solid rgba(255, 255, 255, .35);
+    border-radius: 5px;
+    font: 11px/1.3 system-ui, sans-serif;
+}
+.map-project-legend span { display: flex; align-items: center; gap: 7px; }
+.map-project-legend i { width: 9px; height: 9px; flex: none; border: 1px solid #fff; border-radius: 50%; }
+.map-marker-single { background: #39ab68; }
+.map-marker-shared { background: #f0b84b; }
+.map-marker-site { background: #4f9fe0; }
+.map-project-legend small { opacity: .8; }
+.map-landmark-credit {
+    position: absolute;
+    bottom: 28px;
+    left: 8px;
+    right: 8px;
+    margin: 0;
+    color: #fff;
+    font: 11px/1.3 system-ui, sans-serif;
+    text-shadow: 0 1px 3px #000;
+    pointer-events: none;
+}
+.map-layer-widget {
+    position: absolute;
+    z-index: 2;
+    top: 7px;
+    /* One 38px toolbar slot left of the CZML control, which sits left of Reset view, the scene picker, full screen and Home. */
+    right: 198px;
+    margin: 0;
+    color: #fff;
+    font: 13px/1.3 system-ui, sans-serif;
+}
+.map-layer-widget details { margin: 0; }
+details.map-layer-widget[open] > summary, .map-layer-widget details[open] > summary { margin-bottom: 0; }
+details.map-layer-widget > summary {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 36px;
+    padding: 0;
+    cursor: pointer;
+    list-style: none;
+}
+details.map-layer-widget > summary::-webkit-details-marker { display: none; }
+details.map-layer-widget > summary svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.map-layer-panel { position: absolute; top: 0; right: 38px; width: min(230px, calc(100vw - 252px)); background: rgba(23, 28, 34, .96); border: 1px solid rgba(255, 255, 255, .35); border-radius: 5px; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.map-layer-panel > strong { display: block; padding: 8px 10px 0; }
+.map-layer-widget label { display: flex; gap: 7px; align-items: center; cursor: pointer; }
+.map-layer-widget small { color: #b8c1cc; }
+.map-layer-widget input { margin-top: 2px; accent-color: #39ab68; }
+.map-basemap { display: grid; gap: 4px; margin: 0; padding: 6px 10px 8px; border: 0; color: #b8c1cc; font-size: 11px; }
+.map-basemap legend { padding: 0 0 4px; }
+.map-layer-widget .map-basemap-option { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; margin: 0 -4px; padding: 5px 4px; border: 1px solid transparent; border-radius: 3px; }
+.map-basemap-option:hover { background: rgba(255, 255, 255, .08); }
+.map-basemap-option.selected { background: rgba(57, 171, 104, .16); border-color: rgba(57, 171, 104, .7); }
+.map-layer-widget .map-basemap-option input { width: 14px; height: 14px; margin: 1px 0 0; }
+.map-basemap [data-slot="radio-group"] { display: grid; gap: 4px; }
+.map-layer-widget [data-slot="radio-group-item"], .map-layer-widget [data-slot="checkbox"] { box-sizing: border-box; display: grid; place-items: center; flex: none; width: 14px; height: 14px; min-height: 0; margin: 1px 0 0; padding: 0; color: #39ab68; background: #fff; border: 1px solid #737b82; box-shadow: none; cursor: pointer; }
+.map-layer-widget [data-slot="radio-group-item"] { border-radius: 50%; }
+.map-layer-widget [data-slot="radio-group-indicator"] { display: grid; place-items: center; }
+.map-layer-widget [data-slot="radio-group-indicator"] svg { width: 7px; height: 7px; fill: currentColor; stroke: none; }
+.map-layer-widget [data-slot="checkbox"] { border-radius: 2px; }
+.map-layer-widget [data-slot="checkbox"][data-state="checked"] { color: #fff; background: #39ab68; border-color: #39ab68; }
+.map-layer-widget [data-slot="checkbox-indicator"] { display: grid; place-items: center; }
+.map-layer-widget [data-slot="checkbox-indicator"] svg { width: 12px; height: 12px; }
+.map-layer-widget [data-slot="checkbox"]:disabled { opacity: .55; cursor: not-allowed; }
+.map-layer-widget [data-slot="radio-group-item"]:focus-visible, .map-layer-widget [data-slot="checkbox"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.map-basemap-option > span { display: grid; gap: 1px; }
+.map-basemap-option strong { color: #fff; font-size: 12px; }
+.map-basemap-option small { font-size: 10px; }
+.map-ion-options { border-top: 1px solid rgba(255, 255, 255, .18); }
+.map-ion-options > summary { display: flex; justify-content: space-between; padding: 7px 10px; cursor: pointer; font-weight: 600; }
+.map-ion-options > summary span { color: #b8c1cc; font-size: 11px; font-weight: 400; }
+.map-ion-options > div { display: grid; gap: 6px; padding: 1px 10px 9px; }
+.map-layer-widget .map-token { display: grid; gap: 3px; align-items: stretch; }
+.map-layer-widget .map-token input { box-sizing: border-box; width: 100%; margin: 0; padding: 6px 7px; color: #fff; background: #11161b; border: 1px solid #65717e; border-radius: 3px; }
+#geospatial-map:fullscreen {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+}
+/* theme-slot:277 */
+/* theme-slot:280 */
+/* theme-slot:281 */
+/* theme-slot:282 */
+/* theme-slot:283 */
+/* theme-slot:284 */
+/* theme-slot:285 */
+/* theme-slot:286 */
+/* theme-slot:287 */
+/* theme-slot:288 */
+/* theme-slot:289 */
+/* theme-slot:290 */
+/* theme-slot:293 */
+/* theme-slot:294 */
+/* theme-slot:295 */
+
+.map-czml { z-index:3; right:160px; }
+.map-czml-panel { box-sizing:border-box; top:44px; right:-152px; width:min(310px,calc(100vw - 32px)); max-height:min(360px,55vh); overflow:auto; padding:10px; }
+.map-czml-panel > strong { padding:0; }
+.map-czml summary { cursor:pointer; }
+.map-czml p { margin:8px 0; }
+.map-czml label { display:grid; gap:5px; margin:8px 0; }
+.map-czml input { max-width:100%; }
+.map-czml input[type=file]::file-selector-button { margin-right:16px; }
+.map-czml ul { max-height:120px; overflow:auto; padding-left:20px; }
+.map-czml button { margin:4px 6px 4px 0; }
+
+/* theme-slot:296 */
+/* theme-slot:297 */
+/* theme-slot:298 */
+/* theme-slot:299 */
+/* theme-slot:300 */
+/* theme-slot:301 */
+/* theme-slot:302 */
+/* theme-slot:303 */
+/* theme-slot:304 */
+
+#geospatial-map :is(.acorn-reset-view-button, .cesium-fullscreenButton) {
+    display: inline-grid;
+    place-items: center;
+}
+#geospatial-map :is(.acorn-reset-view-button, .cesium-fullscreenButton) svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}

@@ -639,3 +639,4 @@ The shared native-only panels now include pinned repository-history checks, disc
 
 Retro (Field Terminal) is a light appearance available in Settings → Appearance or with `?theme=retro`. It uses the approved olive monochrome palette, monospace text, square borders and hard shadows. Sliding choices and inline Regex/Aa search modifiers retain their existing behavior. The preference persists across reloads and editor windows; the native desktop shares the same theme assets.
 
+Theme packages and their generated registry are documented in [themes/README.md](themes/README.md). Adding a local package updates startup validation, Settings, map validation and the component catalog/Storybook through `make web-themes`; application theme lists are generated.

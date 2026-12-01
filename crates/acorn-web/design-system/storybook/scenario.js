@@ -1,3 +1,4 @@
+import { themes } from "../../assets/generated/themes/registry.mjs";
 import { expect, fn } from "storybook/test";
 import catalog from "../components.json";
 
@@ -49,6 +50,7 @@ export function scenario({ pattern, description, source, args, argTypes, render,
         {
           class: "workspace story-shell",
           "data-theme": context.globals.appearance ?? "dark",
+          "data-color-scheme": themes.find((theme) => theme.id === (context.globals.appearance ?? "dark")).colorScheme,
           "data-motion": context.globals.motion ?? "paused",
           "data-scenario": title,
         },

@@ -22,11 +22,20 @@ fn main() -> io::Result<()> {
             }
         }
     }
-    let status = Command::new("python3").arg("../../scripts/package-skills.py").status();
-    let prepared = if status.is_ok_and(|status| status.success()) {
-        Ok(())
+    println!("cargo:rerun-if-changed=themes");
+    println!("cargo:rerun-if-changed=assets/app.template.css");
+    println!("cargo:rerun-if-changed=index.template.html");
+    println!("cargo:rerun-if-changed=scripts/build-themes.py");
+    let themes = Command::new("python3").arg("scripts/build-themes.py").status();
+    let prepared = if themes.is_ok_and(|status| status.success()) {
+        let skills = Command::new("python3").arg("../../scripts/package-skills.py").status();
+        if skills.is_ok_and(|status| status.success()) {
+            Ok(())
+        } else {
+            Err(io::Error::other("could not prepare the bundled skill catalog"))
+        }
     } else {
-        Err(io::Error::other("could not prepare the bundled skill catalog"))
+        Err(io::Error::other("could not generate theme packages"))
     };
     let assets = [
         ("../../docs/src/_assets/acorn-pixel.svg", "assets/generated/acorn-pixel.svg"),

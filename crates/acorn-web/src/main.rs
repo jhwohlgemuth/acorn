@@ -36,6 +36,7 @@ mod software;
 mod source_naming;
 mod syntax;
 mod tabs;
+mod themes_generated;
 mod ui;
 mod view_memory;
 mod window_sync;
