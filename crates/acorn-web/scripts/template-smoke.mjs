@@ -155,6 +155,8 @@ try {
     await selectContentTemplates.getByRole("button", { name: /Single activity/ }).click();
     await preview.getByText("starter/index.yaml").waitFor();
     await preview.locator(".template-preview .token").first().waitFor();
+    await preview.locator(".template-preview .token.key").first().waitFor();
+    assert.notEqual(await preview.locator(".token.key").first().evaluate(node => getComputedStyle(node).color), await preview.locator(".template-preview code").evaluate(node => getComputedStyle(node).color), "YAML preview keys have syntax coloring");
     await preview.getByRole("button", { name: "Cancel" }).click();
     const popoutPromise = context.waitForEvent("page");
     await page.locator(".code-editor:has(#content)").getByRole("button", { name: "Open code editor in new tab" }).click();

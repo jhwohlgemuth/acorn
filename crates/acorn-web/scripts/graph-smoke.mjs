@@ -138,14 +138,15 @@ try {
     assert.ok(Math.abs(legendWidth - canvasWidth) < 3, `legend stays within the graph column (${legendWidth}, ${canvasWidth})`);
     const legendTop = (await page.locator('.graph-legend').boundingBox()).y;
     const canvasBottom = (await page.locator('.graph-visual').boundingBox()).y + (await page.locator('.graph-visual').boundingBox()).height;
-    assert.ok(legendTop >= canvasBottom, `sticky legend stays below the graph canvas (${legendTop}, ${canvasBottom})`);
-    assert.ok(await page.locator('.graph-legend').evaluate(element => element.parentElement.classList.contains('graph-canvas-column')), 'legend belongs to the graph column');
-    assert.ok(await page.locator('.graph-panel-body').evaluate(element => element.clientHeight >= element.scrollHeight - 1), 'details panel grows to show all relationship rows');
-    assert.ok((await page.locator('.graph-side-panel').boundingBox()).height > (await page.locator('.graph-visual').boundingBox()).height, 'details panel expands beyond canvas height when needed');
+    assert.ok(legendTop >= canvasBottom && legendTop - canvasBottom < 16, `legend stays directly below the graph canvas (${legendTop}, ${canvasBottom})`);
+    assert.ok(await page.locator('.graph-legend').evaluate(element => element.parentElement.classList.contains('graph-layout')), 'legend has its own row below the canvas');
+    assert.ok(await page.locator('.graph-panel-body').evaluate(element => element.clientHeight < element.scrollHeight), 'long relationship lists scroll within the details panel');
+    const panelReachesCanvas = () => page.locator('.graph-side-panel').evaluate(panel => Math.abs(panel.getBoundingClientRect().bottom - document.querySelector('.graph-visual').getBoundingClientRect().bottom) < 2);
+    assert.ok(await panelReachesCanvas(), 'expanded details panel ends at the canvas bottom');
     const settingsWidth = (await page.locator('.graph-settings').boundingBox()).width;
     assert.ok(Math.abs(settingsWidth - canvasWidth) < 3, `settings align with the graph canvas (${settingsWidth}, ${canvasWidth})`);
     assert.ok(Math.abs((await page.locator('.graph-settings').boundingBox()).y - (await page.locator('.graph-side-panel').boundingBox()).y) < 3, 'details column starts beside Settings');
-    assert.equal(await page.locator('.graph-legend').evaluate(element => getComputedStyle(element).position), 'sticky');
+    assert.equal(await page.locator('.graph-legend').evaluate(element => getComputedStyle(element).position), 'static');
     assert.equal(await page.locator('.graph-legend').evaluate(element => getComputedStyle(element).backgroundColor), 'rgba(0, 0, 0, 0)', 'legend has no background');
     assert.ok(await page.locator('.graph-view-controls').evaluate(element => element.closest('.graph-visual') === element.offsetParent), 'graph controls overlay the canvas');
     assert.ok(await page.locator('.graph-view-controls').evaluate(element => element.classList.contains('skip-check-choices')), 'zoom and fit controls share the segmented settings treatment');
@@ -203,6 +204,7 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Toggle graph details' }).getAttribute('aria-expanded'), 'false');
     assert.equal(await page.locator('.graph-panel-toggle .legacy-icon').innerHTML(), sidebarExpandedIcon, 'collapsed graph panel uses the swapped icon');
     assert.ok((await page.locator('.graph-side-panel').boundingBox()).width < 70);
+    assert.ok(await panelReachesCanvas(), 'collapsed details panel ends at the canvas bottom');
     assert.ok((await page.locator('.graph-visual').boundingBox()).width > canvasWidth);
     assert.ok(Math.abs((await page.locator('.graph-settings').boundingBox()).width - (await page.locator('.graph-visual').boundingBox()).width) < 3, 'settings follow the expanded canvas');
     await page.setViewportSize({ width: 700, height: 850 });
@@ -500,6 +502,7 @@ try {
     assert.ok(await page.locator('.graph-neighborhood-choices').evaluate(element => element.classList.contains('vocabulary-choices')), 'Neighborhood reuses the Review Settings choice styling');
     assert.equal(await page.locator('.graph-neighborhood-choices button').count(), 2, 'Neighborhood offers two choices');
     assert.ok((await page.locator('.graph-legend').boundingBox()).y >= (await page.locator('.graph-visual').boundingBox()).y + (await page.locator('.graph-visual').boundingBox()).height, 'expanded Settings keeps legend below canvas');
+    assert.ok(await panelReachesCanvas(), 'expanded Settings keeps the details panel aligned with the canvas bottom');
     if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/, '-open.png'), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     const narrowSortBox = await page.locator('.graph-sort-control').boundingBox();

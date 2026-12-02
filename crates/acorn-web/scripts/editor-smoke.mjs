@@ -258,6 +258,17 @@ try {
     await editor.press("ControlOrMeta+End");
     assert.ok(await page.locator(".cm-foldPlaceholder").count() > 0, "offscreen nested objects stay folded at the end of a large document");
     assert.equal(await editor.textContent().then(text => text.includes('"title"')), false);
+    const yamlExample = 'title: "Example"\nactive: true\ncount: 42\nmissing: null\nquoted: "false"\n# false 42\nnotes: |\n  true and 42 are block text\n';
+    for (const language of ["yaml", "yml", "cff"]) {
+        await replace(yamlExample, language);
+        await editor.locator(".tok-bool").waitFor();
+        assert.equal(await editor.locator(".tok-bool").allTextContents().then(values => values.join("")), "true", `${language}: quoted and commented booleans stay out of primitive tokens`);
+        assert.equal(await editor.locator(".tok-number").allTextContents().then(values => values.join("")), "42", `${language}: numbers use numeric tokens`);
+        assert.equal(await editor.locator(".tok-atom").textContent(), "null", `${language}: null uses a constant token`);
+        assert.ok((await editor.locator(".tok-string").allTextContents()).some(value => value.includes("true and 42 are block text")), `${language}: block text uses string coloring`);
+        assert.equal(await editor.locator(".tok-bool").evaluate(node => getComputedStyle(node).color), await editor.locator(".tok-number").evaluate(node => getComputedStyle(node).color), `${language}: primitive colors match the shared syntax palette`);
+        assert.equal(await page.locator("#content").inputValue(), yamlExample);
+    }
     for (const [language, text] of [["yaml", "project:\n  title: ACORN\n  team:\n    - one\n    - two\n"], ["markdown", "# Science\n\nResearch notes\n\n## Methods\n\nMore notes\n"], ["xml", "<project>\n  <team>\n    <member>ACORN</member>\n  </team>\n</project>"], ["javascript", "function science() {\n  if (ready) {\n    run();\n  }\n}"]]) {
         await replace(text, language);
         await page.locator('.cm-foldGutter [title="Fold line"]').first().waitFor();

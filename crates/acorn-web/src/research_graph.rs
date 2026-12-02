@@ -692,6 +692,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     }
                 }
             }
+            }
             div { class: "graph-legend", role: "group", "aria-label": "Graph legend",
                 strong { "Legend" }
                 for (kind, label) in [(GraphNodeKind::Activity, "Activity"), (GraphNodeKind::Contributor, "Contributor"), (GraphNodeKind::Identifier, "Identifier"), (GraphNodeKind::Organization, "Organization"), (GraphNodeKind::Project, "Project"), (GraphNodeKind::Reference, "Unresolved reference")] {
@@ -700,7 +701,6 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     } "{label}" }
                 }
                 span { class: "graph-legend-item", span { class: "graph-legend-relation", "aria-hidden": "true" } "Explicit relation" }
-            }
             }
             section { class: "card graph-side-panel", "aria-label": "Graph details",
                 div { class: "graph-panel-header",

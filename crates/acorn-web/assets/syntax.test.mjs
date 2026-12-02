@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { yaml } from "@codemirror/lang-yaml";
+import { EditorState } from "@codemirror/state";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
+import { yamlScalarHighlights } from "../editor/yaml.js";
 const context = { window: {} };
 runInNewContext(await readFile(new URL("vendor/prism.js", import.meta.url), "utf8"), context);
 runInNewContext(await readFile(new URL("syntax.js", import.meta.url), "utf8"), context);
@@ -50,4 +53,31 @@ test("supported metadata and documentation grammars produce tokens", () => {
     for (const [language, text] of [["yaml", "title: Example\nvalid: true"], ["markdown", "# Title\n`code`"], ["rdf-xml", '<root id="1"/>'], ["diff", "-before\n+after\n"], ["jsonc", '{ /* note */ "x": 1 }'], ["turtle", '@prefix x: <https://example.org/> .'], ["zon", '.{ .name = "value" }']]) {
         assert.match(highlight(text, language), /class="token/, language);
     }
+});
+test("YAML aliases preserve mapping keys, scalars and source text in previews", () => {
+    const text = "title: Example\nvalid: true\ncount: 42\nmissing: null\nquoted: \"false\"\nnotes: |\n  Block text\n";
+    for (const language of ["yaml", "yml", "cff"]) {
+        const html = highlight(text, language);
+        assert.match(html, /class="token key atrule">title<\/span>/);
+        assert.match(html, /class="token boolean important">true<\/span>/);
+        assert.match(html, /class="token number">42<\/span>/);
+        assert.match(html, /class="token null important">null<\/span>/);
+        assert.equal(html.replace(/<[^>]*>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"), text);
+    }
+});
+test("YAML editor scalar colors respect parsed keys, quotes, comments and block text", () => {
+    const text = 'true: false\nquoted: "42"\ncomment: text # true 42\ncount: -2.5e3\nhex: 0xFF\nmissing: null\nempty: ~\nnotes: |\n  true 42\n';
+    const state = EditorState.create({ doc: text, extensions: yaml() });
+    const tokens = [];
+    yamlScalarHighlights(state, [{ from: 0, to: text.length }]).between(0, text.length, (from, to, mark) => tokens.push([state.sliceDoc(from, to), mark.spec.class]));
+    assert.deepEqual(tokens, [["false", "tok-bool"], ["-2.5e3", "tok-number"], ["0xFF", "tok-number"], ["null", "tok-atom"], ["~", "tok-atom"], ["  true 42", "tok-string"]]);
+});
+test("YAML editor scalar marks stay inside the visible range", () => {
+    const text = "first: true\nsecond: false\nthird: 42\n";
+    const state = EditorState.create({ doc: text, extensions: yaml() });
+    const from = text.indexOf("false");
+    const to = from + 2;
+    const tokens = [];
+    yamlScalarHighlights(state, [{ from, to }]).between(0, text.length, (start, end, mark) => tokens.push([start, end, mark.spec.class]));
+    assert.deepEqual(tokens, [[from, to, "tok-bool"]]);
 });

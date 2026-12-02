@@ -47,7 +47,26 @@ try {
             }
         }
     }
-    console.log("Read-only line numbers align with wrapping, scrolling and resizing; output preserves source text in both themes.");
+    const yaml = 'title: "Example"\nactive: true\ncount: 42\nmissing: null\nnotes: |\n  Block text\n';
+    for (const theme of ["dark", "light", "grid", "uswds", "retro"]) {
+        for (const syntax of ["auto", "github", "vscode"]) {
+            await page.evaluate(({ theme, syntax, yaml }) => {
+                const workspace = document.querySelector(".workspace");
+                workspace.dataset.theme = theme;
+                workspace.dataset.syntaxTheme = syntax;
+                const code = document.querySelector(".syntax");
+                code.className = "syntax language-yaml";
+                code.innerHTML = highlightCode(Prism, yaml, "yaml");
+            }, { theme, syntax, yaml });
+            const color = selector => page.locator(selector).first().evaluate(node => getComputedStyle(node).color);
+            assert.notEqual(await color(".token.key"), await color(".syntax"), `${theme}/${syntax}: YAML keys use the syntax palette`);
+            assert.equal(await color(".token.boolean"), await color(".token.number"), `${theme}/${syntax}: YAML primitive colors agree`);
+            assert.equal(await color(".token.null"), await color(".token.number"), `${theme}/${syntax}: YAML null uses constant coloring`);
+            assert.notEqual(await color(".token.scalar"), await color(".syntax"), `${theme}/${syntax}: YAML block text uses string coloring`);
+            assert.equal(await page.locator(".syntax").textContent(), yaml, "YAML highlighting preserves source text");
+        }
+    }
+    console.log("Read-only line numbers align with wrapping, scrolling and resizing; YAML colors follow five appearances and three syntax palettes; output preserves source text.");
 } finally {
     await browser.close();
 }

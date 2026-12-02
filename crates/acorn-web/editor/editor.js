@@ -12,6 +12,7 @@ import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { Decoration, drawSelection, EditorView, GutterMarker, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumberMarkers, lineNumbers } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { createEditorPopouts } from "./popout.js";
+import { yamlScalarHighlighting } from "./yaml.js";
 
 const languages = {
     expression: StreamLanguage.define({ token(stream) {
@@ -27,10 +28,10 @@ const languages = {
         stream.next(); return null;
     } }),
     javascript: javascript(), json: json(), markdown: markdown(),
-    toml: StreamLanguage.define(toml), turtle: StreamLanguage.define(turtle), xml: xml(), yaml: yaml(),
+    toml: StreamLanguage.define(toml), turtle: StreamLanguage.define(turtle), xml: xml(), yaml: [yaml(), yamlScalarHighlighting],
 };
 function languageName(language, text) {
-    const aliases = { cff: "yaml", "json-ld": "json", jsonc: "javascript", markup: "xml", "rdf-xml": "xml", text: "markdown", zon: "javascript" };
+    const aliases = { cff: "yaml", "json-ld": "json", jsonc: "javascript", markup: "xml", "rdf-xml": "xml", text: "markdown", yml: "yaml", zon: "javascript" };
     const selected = aliases[language] || language;
     return selected === "auto" ? (/^\s*[[{]/.test(text) ? "json" : /^\s*</.test(text) ? "xml" : "markdown") : selected;
 }
