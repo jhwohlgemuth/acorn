@@ -1,4 +1,4 @@
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { el, scenario } from "../scenario.js";
 
 const files = (args) =>
@@ -111,7 +111,10 @@ export default {
         });
         await step("Select a file and expose its content", async () => {
           const button = canvas.getAllByRole("button")[0];
-          button.focus();
+          await waitFor(async () => {
+            button.focus();
+            await expect(button).toHaveFocus();
+          });
           await userEvent.keyboard("{Enter}");
           await expect(button).toHaveAttribute("aria-pressed", "true");
           await expect(canvas.getByRole("status")).toHaveTextContent(button.dataset.path);

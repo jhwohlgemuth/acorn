@@ -400,7 +400,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 remote_loading.set(false);
                 }
             },
-                div { class: "repository-credential", h3 { "Private repository access" }
+                details { class: "repository-credential", summary { Icon { name: "shield" } "Private repository access" }
                     p { class: "small muted", "Save one token for repository loads in this tab. It is sent to the HTTPS host of each GitHub or GitLab repository URL you load; redirects to another host are rejected. GitLab needs read_api; GitHub needs Contents read." }
                     p { class: "small", if credential_status().is_empty() { "No token saved for this tab." } else { "Token •••••••• configured for {credential_status}." } }
                     label { class: "field", "Access token" input { id: "repository-token", r#type: "password", autocomplete: "off", spellcheck: "false" } }

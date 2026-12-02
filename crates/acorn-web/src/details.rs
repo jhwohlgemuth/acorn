@@ -244,7 +244,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                             p { class: "details-provenance", a { href, target: "_blank", rel: "noopener noreferrer", "View source at loaded revision ↗" } }
                         }
                     }
-                    button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, "×" }
+                    button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, Icon { name: "x" } }
                 }
                 if detail.project.is_none() && !image { div { class: "details-tabs", role: "tablist", "aria-label": "Details view",
                     for (name, label, icon) in [("overview", "Preview", "filecheck"), ("source", "Source", "code"), ("checks", "Checks", "check")] {

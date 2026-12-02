@@ -684,7 +684,7 @@ web-pages: web-build ## Build static Pages assets, the design Storybook, and the
 	@cp $(WEB_PUBLIC)/index.html $(WEB_PUBLIC)/404.html
 	@touch $(WEB_PUBLIC)/.nojekyll
 
-web-pages-check: ## Run the GitHub Pages publication check, build, and browser tests locally.
+web-pages-check: web-stop ## Stop local web servers, then run the Pages publication check, build, and browser tests.
 	@$(MAKE) check-release-apps
 	@MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" $(MAKE) web-pages WEB_BASE_PATH=/acorn
 	@MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" $(MAKE) web-test-pages WEB_BASE_PATH=/acorn

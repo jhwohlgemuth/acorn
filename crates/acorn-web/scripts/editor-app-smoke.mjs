@@ -220,6 +220,14 @@ try {
     const exampleChallenge = (await page.locator("#content").inputValue()).split("\n").find(line => line.includes('"challenge":'));
     assert.ok(exampleChallenge?.length > 250, "Review example includes a long text value");
     assert.equal(await wrapButton.getAttribute("aria-pressed"), "false", "wrap choice survives loading another source");
+    await page.evaluate(() => {
+        const line = document.getElementById("content").value.split("\n").findIndex(text => text.includes('"challenge":')) + 1;
+        window.acornEditors.reveal("content", line, 1);
+    });
+    await page.waitForFunction(() => {
+        const scroller = document.querySelector(".code-editor:has(#content) .cm-scroller");
+        return scroller && scroller.scrollWidth > scroller.clientWidth;
+    });
     assert.ok(await editor.locator(".cm-scroller").evaluate(node => node.scrollWidth > node.clientWidth), "long example scrolls horizontally with wrapping off");
     await wrapButton.click();
     assert.equal(await editor.locator(".cm-content.cm-lineWrapping").count(), 1, "long example wraps when enabled");
@@ -264,6 +272,8 @@ try {
     await page.locator("#app-data > summary").click();
     await storage.locator("summary").click();
     await storage.getByRole("heading", { name: "Browser storage" }).waitFor();
+    await storage.getByText("Site usage", { exact: true }).waitFor();
+    await storage.getByText("ACORN saved workspace", { exact: true }).waitFor();
     assert.match(await storage.innerText(), /Site usage.*ACORN saved workspace/s);
     assert.ok(await storage.locator("progress").count(), "browser quota has a usage meter");
     const download = page.waitForEvent("download");

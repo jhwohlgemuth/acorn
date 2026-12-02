@@ -764,7 +764,7 @@ fn InfoPage(page: String) -> Element {
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
                                 let cleared = script::clear_appearance().await.unwrap_or(false);
                                 settings_message.set(if cleared {
-                                    "Saved appearance, sidebar, tour, dashboard, and graph settings cleared."
+                                    "Saved appearance, sidebar, tour, dashboard, graph, and settings section states cleared."
                                 } else {
                                     "Some saved settings could not be cleared. Check browser storage and retry."
                                 }.into());
@@ -832,7 +832,7 @@ fn InfoPage(page: String) -> Element {
                         if !storage_message().is_empty() { p { role: "status", class: "status", "{storage_message}" } }
                         if !storage_error().is_empty() { p { role: "alert", class: "error", "{storage_error}" } }
                         if storage_status().1 && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
-                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, recent bucket inputs, and the repository token in this tab. Appearance, tour, dashboard, and graph settings remain until Clear saved settings is used." } }
+                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, recent bucket inputs, and the repository token in this tab. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
                     details { class: "card settings-section", id: "repository-access", summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Repository access" } }
                         p { class: "small muted", "One token is available in this tab for repositories on its provider and HTTPS host. Add or replace it beside the repository loader on Home." }
                         p { class: "small", if credential_status().is_empty() { "No repository token in this tab." } else { "Token •••••••• configured for {credential_status}." } }
@@ -845,9 +845,9 @@ fn InfoPage(page: String) -> Element {
                     details { class: "card settings-section", id: "recent-bucket-inputs", summary { class: "settings-section-summary", h2 { Icon { name: "list" } "Recent bucket inputs" } }
                         p { class: "small muted", "This browser remembers repository URLs and branch, tag, or commit entries for suggestions. It does not store a token in this history." }
                         p { class: "small", "{recent_inputs().0} repository URLs · {recent_inputs().1} refs remembered" }
-                        button { class: "danger", disabled: recent_inputs() == (0, 0), onclick: move |_| async move {
+                        div { class: "actions", button { class: "danger", disabled: recent_inputs() == (0, 0), onclick: move |_| async move {
                             if let Ok(counts) = script::clear_remote_history_counts().await { recent_inputs.set(counts); }
-                        }, "Clear recent bucket inputs" }
+                        }, "Clear recent bucket inputs" } }
                     }
                     details { class: "card settings-section", id: "release-settings", summary { class: "settings-section-summary", h2 { Icon { name: "download" } "Release" } } p { title: RAD_TITLE, "{APP_NAME} · v{VERSION}" } Skill { compact: true }
                         div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }

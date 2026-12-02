@@ -221,6 +221,40 @@ function createTheme(preference, apply, storage = () => window.localStorage, ove
         update(dark) { systemDark = dark; sync(); },
     };
 }
+function createSectionMemory(storage = () => window.localStorage) {
+    const key = "acorn.settings.sections.v1";
+    const read = () => {
+        try {
+            const raw = storage().getItem(key);
+            const saved = raw && raw.length <= 2048 ? JSON.parse(raw) : null;
+            return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+        } catch { return {}; }
+    };
+    return {
+        clear() { try { storage().removeItem(key); return true; } catch { return false; } },
+        restore(section, settle = (done) => requestAnimationFrame(() => requestAnimationFrame(done))) {
+            const open = read()[section.id];
+            if (typeof open === "boolean" && section.open !== open) {
+                section.dataset.restoring = "";
+                section.open = open;
+                settle(() => { delete section.dataset.restoring; });
+            }
+        },
+        save(section) { try { storage().setItem(key, JSON.stringify({ ...read(), [section.id]: section.open })); return true; } catch { return false; } },
+    };
+}
+function installSectionMemory() {
+    const memory = createSectionMemory();
+    const selector = ".info-page[data-page=settings] > details.settings-section[id]";
+    const restored = new WeakSet();
+    const restore = () => document.querySelectorAll(selector).forEach((section) => {
+        if (!restored.has(section)) { restored.add(section); memory.restore(section); }
+    });
+    document.addEventListener("toggle", (event) => { if (restored.has(event.target)) memory.save(event.target); }, true);
+    restore();
+    if (typeof MutationObserver === "function") new MutationObserver(restore).observe(document.documentElement, { childList: true, subtree: true });
+    window.acornSettingsSections = memory;
+}
 function createTour(loadDriver, environment) {
     let active;
     let generation = 0;
@@ -383,6 +417,7 @@ function installChrome() {
         }
     });
     installNavHighlight();
+    installSectionMemory();
     preference.addEventListener("change", (event) => theme.update(event.matches));
     reducedMotion.addEventListener("change", () => titleGlitch.sync());
     window.addEventListener("pageshow", () => titleGlitch.sync());

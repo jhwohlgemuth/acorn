@@ -259,9 +259,10 @@ Reproduce the project-site build and browser check locally:
 npm ci --prefix crates/acorn-web
 # One-time browser installation; Linux CI also passes --with-deps.
 crates/acorn-web/node_modules/.bin/playwright install --only-shell chromium
-make web-pages WEB_BASE_PATH=/acorn
-make web-test-pages WEB_BASE_PATH=/acorn
+make web-pages-check
 ```
+
+`make web-pages-check` stops this checkout's registered development and preview servers before checking publication coverage, building for `/acorn`, and running the browser tests. Stopping the map dev server releases the native Rolldown binding that Windows otherwise prevents `npm ci` from replacing. Before running `make web-map` or `make web-pages` directly, use `make web-stop`; stop any standalone `npm run dev` session separately.
 
 `make web-build` adds a `<link rel="preload">` for the hashed WASM to `index.html` (`scripts/preload-wasm.mjs`), and `index.html` shows a loading shell until the application mounts. `make web-test-pages` also fails if Discover at the 16 KiB editor limit takes 3 s or longer; November 14, 2026 release builds measured 67–77 ms in Chromium. Remaining runtime work is tracked in the [browser performance plan](../../.wiki/refactors/browser-performance.md).
 

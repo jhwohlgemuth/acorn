@@ -211,6 +211,7 @@ try {
     const dashboardSort = page.getByRole("group", { name: "Sort dashboard tiles" });
     const restoreHidden = page.getByRole("button", { name: "Restore hidden tiles" });
     await dashboardSettingsSummary.click();
+    await dashboardOpen.waitFor();
     assert.notEqual(await dashboardSettings.getAttribute("open"), null);
     const expandedDashboardSpacing = await measureDashboardSpacing();
     assert.ok(Math.abs(expandedDashboardSpacing.tileTop - expandedDashboardSpacing.settingsBottom - expandedDashboardSpacing.tileGap) < 1, `Expanded dashboard controls match tile spacing: ${JSON.stringify(expandedDashboardSpacing)}`);
@@ -343,7 +344,8 @@ try {
     const notificationBounds = await dashboardNotice.boundingBox();
     assert.ok(notificationIcon && notificationBounds && Math.abs(notificationIcon.y + notificationIcon.height / 2 - notificationBounds.y - notificationBounds.height / 2) < 1, "Notification icons are vertically centered");
     const dashboardToast = await dashboardNotice.boundingBox();
-    assert.ok(dashboardToast && dashboardToast.x + dashboardToast.width >= 1255 && dashboardToast.y + dashboardToast.height >= 640, "Dashboard change appears in the bottom right notification");
+    const notificationViewport = await page.evaluate(() => ({ width: document.documentElement.getBoundingClientRect().width, height: innerHeight }));
+    assert.ok(dashboardToast && dashboardToast.x + dashboardToast.width >= notificationViewport.width - 25 && dashboardToast.y + dashboardToast.height >= notificationViewport.height - 80, `Dashboard change appears in the bottom right notification: ${JSON.stringify({ dashboardToast, notificationViewport })}`);
     await page.evaluate(() => window.acornChrome.notifications.notify("Second timed notification"));
     const stacked = await page.locator(".notifications .notification").evaluateAll((notices) => notices.slice(-2).map((notice) => notice.getBoundingClientRect().toJSON()));
     assert.ok(stacked.length === 2 && stacked[0].bottom + 7 <= stacked[1].top, "Timed notifications stack vertically without overlapping");
@@ -773,7 +775,7 @@ try {
     await tourPage.locator("#appearance-settings > summary").click();
     await tourPage.waitForFunction(() => Boolean(window.acornDashboardLayout && window.acornChrome?.tour));
     await tourPage.getByRole("button", { name: "Clear saved settings" }).click();
-    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, and graph settings cleared.", { exact: true }).waitFor();
+    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, and settings section states cleared.", { exact: true }).waitFor();
     assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
     await tourPage.locator('nav a[title="Home"]').click();
     await tourPage.getByRole("button", { name: "Take a tour" }).waitFor();
@@ -801,7 +803,7 @@ try {
     assert.notEqual(await darkToggle.evaluate((button) => getComputedStyle(button).backgroundColor), restingBackground, "The dark theme toggle highlights on hover");
     await themePage.reload();
     await themePage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
-    await themePage.locator("#appearance-settings > summary").click();
+    await themePage.locator("#appearance-settings[open]").waitFor();
     assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "dark", "A saved theme is applied on reload");
     assert.equal(await themePage.getByRole("button", { name: "Dark", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await themePage.locator("[data-syntax-theme-choice=vscode]").getAttribute("aria-pressed"), "true", "The syntax theme survives reload");
@@ -831,7 +833,7 @@ try {
     assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Failed removal retains the saved layout");
     await themePage.evaluate(() => window.__restoreRemoveItem());
     await themePage.getByRole("button", { name: "Clear saved settings" }).click();
-    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, and graph settings cleared.", { exact: true }).waitFor();
+    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, and settings section states cleared.", { exact: true }).waitFor();
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), null);

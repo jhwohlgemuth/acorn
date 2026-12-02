@@ -59,7 +59,7 @@
         panel.addEventListener("close", () => {
             if (panel.open) return;
             delete window.acornPendingEditorReveal;
-            if (previousOverflow !== undefined) document.body.style.overflow = previousOverflow;
+            if (previousOverflow !== undefined) document.documentElement.style.overflow = previousOverflow;
             previousOverflow = undefined;
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             trigger = undefined;
@@ -75,8 +75,8 @@
             setup(panel);
             resize(panel, width, false);
             if (!panel.open) {
-                previousOverflow = document.body.style.overflow;
-                document.body.style.overflow = "hidden";
+                previousOverflow = document.documentElement.style.overflow;
+                document.documentElement.style.overflow = "hidden";
                 panel.showModal();
             }
             panel.querySelector(".details-body")?.scrollTo(0, 0);

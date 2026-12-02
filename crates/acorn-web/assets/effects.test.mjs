@@ -66,7 +66,7 @@ test("chrome applies Grid artwork to the current workspace after navigation", as
         getAttribute: (name) => ({ "data-grid-clu-icon": "/clu.svg", "data-grid-tron-icon": "/tron.svg" })[name],
     };
     const context = await effectContext({
-        document: { documentElement: { dataset: {} }, getElementById: (id) => id === "app-favicon" ? favicon : null, querySelector: (selector) => selector === ".workspace" ? workspace : null, querySelectorAll: (selector) => selector === "[data-syntax-theme-choice]" ? syntaxButtons : selector.includes('="clu"') ? accentButtons : [] },
+        document: { addEventListener() {}, documentElement: { dataset: {} }, getElementById: (id) => id === "app-favicon" ? favicon : null, querySelector: (selector) => selector === ".workspace" ? workspace : null, querySelectorAll: (selector) => selector === "[data-syntax-theme-choice]" ? syntaxButtons : selector.includes('="clu"') ? accentButtons : [] },
         setTimeout: () => 1,
         window: { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) },
     });
@@ -154,6 +154,39 @@ test("format-specific downloads preserve bytes and revoke object URLs", async ()
     timers[1]();
     assert.deepEqual(revoked, ["blob:test", "blob:test"]);
 });
+test("Settings section open states persist per section and clear", async () => {
+    const context = await effectContext();
+    const saved = new Map();
+    const storage = () => ({ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: (key) => saved.delete(key) });
+    const memory = context.createSectionMemory(storage);
+    const appearance = { dataset: {}, id: "appearance-settings", open: true };
+    const data = { dataset: {}, id: "app-data", open: false };
+    assert.equal(memory.save(appearance), true);
+    assert.equal(memory.save(data), true);
+    assert.deepEqual(JSON.parse(saved.get("acorn.settings.sections.v1")), { "appearance-settings": true, "app-data": false });
+    const restoredAppearance = { dataset: {}, id: "appearance-settings", open: false };
+    const restoredData = { dataset: {}, id: "app-data", open: true };
+    const unknown = { dataset: {}, id: "release-settings", open: true };
+    const settled = [];
+    const settle = (done) => settled.push(done);
+    memory.restore(restoredAppearance, settle);
+    memory.restore(restoredData, settle);
+    memory.restore(unknown, settle);
+    assert.equal(restoredAppearance.open, true);
+    assert.equal(restoredAppearance.dataset.restoring, "", "a restored section opens without animating");
+    assert.equal(settled.length, 2, "only sections whose state changed wait to settle");
+    settled.forEach((done) => done());
+    assert.equal("restoring" in restoredAppearance.dataset, false);
+    assert.equal("restoring" in unknown.dataset, false);
+    assert.equal(restoredData.open, false);
+    assert.equal(unknown.open, true);
+    saved.set("acorn.settings.sections.v1", "not json");
+    const untouched = { dataset: {}, id: "app-data", open: true };
+    memory.restore(untouched, settle);
+    assert.equal(untouched.open, true);
+    assert.equal(memory.clear(), true);
+    assert.equal(saved.has("acorn.settings.sections.v1"), false);
+});
 test("Grid accents apply, persist, and reset with the dark theme", async () => {
     const context = await effectContext();
     const saved = new Map();
@@ -221,6 +254,7 @@ test("leaving the drawer layout closes an open drawer through its state-owning c
     const context = {
         window, Event,
         document: {
+            addEventListener() {},
             documentElement: { dataset: {} },
             getElementById: (id) => id === "nav-toggle" ? toggle : null,
             querySelector: (selector) => selector === ".workspace" ? { dataset: {} } : null,

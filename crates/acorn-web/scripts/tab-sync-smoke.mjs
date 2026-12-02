@@ -137,6 +137,7 @@ try {
     await editor.locator(".results .empty").waitFor({ state: "detached" });
     assert.equal(await editor.locator(".results .result-settings").isVisible(), true, "Review result settings appear in the editor tab");
     await editor.locator(".results .result-settings > summary").click();
+    await editor.locator(".results .result-settings .result-controls").waitFor();
     assert.equal(await editor.locator(".results .result-settings .result-controls").isVisible(), true, "Review result settings can be opened");
     await editor.locator(".results .result-settings > summary").click();
     const toggleStyleProperties = ["backgroundColor", "borderTopWidth", "boxShadow", "paddingTop", "minHeight"];
@@ -257,6 +258,7 @@ try {
     assert.equal(await discoverEditor.locator(".review-modes:visible, .tool-settings:visible").count(), 0, "tool settings and Review modes stay in the main window");
     assert.equal(await discoverEditor.locator(".results .result-settings").isVisible(), true, "Discover result settings appear in the editor tab");
     await discoverEditor.locator(".results .result-settings > summary").click();
+    await discoverEditor.locator(".results .result-settings .result-controls").waitFor();
     assert.equal(await discoverEditor.getByRole("group", { name: "Filter identifiers by type" }).isVisible(), true, "Discover filters can be opened in the editor tab");
     await discoverEditor.locator(".results .result-settings > summary").click();
     await editor.locator("#content-editor").press("ControlOrMeta+End");
