@@ -51,7 +51,7 @@ try {
   await webPage.close();
   const page = await browser.newPage();
   const choice = (label, value) => page.getByRole("group", {name: label, exact: true}).locator(`button[data-value="${value}"]`);
-  const desktopTab = (name) => page.getByRole("group", {name: "Desktop section", exact: true}).getByRole("button", {name, exact: true});
+  const desktopTab = (name) => page.getByRole("tablist", { name: "Desktop section", exact: true }).getByRole("tab", {name, exact: true});
   const category = (name) => page.getByRole("group", {name: "Categories to run", exact: true}).getByRole("button", {name, exact: true});
   const selectedChoice = (label) => page.getByRole("group", {name: label, exact: true}).locator('button[aria-pressed="true"]').getAttribute("data-value");
   const loadFile = async (file) => {
@@ -256,7 +256,7 @@ try {
   assert.equal(await botLink.locator("svg.bot-icon .legacy-icon > *").count() > 0, true);
   await botLink.click();
   await page.getByRole("heading", {name:"Bot",exact:true}).waitFor();
-  const botTab = (name) => page.getByRole("group", {name:"Bot section",exact:true}).getByRole("button", {name,exact:true});
+  const botTab = (name) => page.getByRole("tablist", { name: "Bot section", exact: true }).getByRole("tab", {name,exact:true});
   for (const [name, heading] of [["Status","Bot status"],["Setup","Persistent GitLab bot"],["Services","Local daemon"]]) {
     await botTab(name).click();
     const panel = page.getByRole("region", {name,exact:true});
@@ -287,11 +287,11 @@ try {
   assert.equal(await sections.count(), 14);
   assert.equal(await page.getByRole("heading", {name:"Bot status",exact:true,includeHidden:true}).count(), 0);
   assert.equal(await page.getByRole("heading", {name:"Roadmap", exact:true, includeHidden:true}).count(), 0);
-  assert.equal(await desktopTab("Files").getAttribute("aria-pressed"), "true");
+  assert.equal(await desktopTab("Files").getAttribute("aria-selected"), "true");
   for (const name of ["Files", "Models", "Integrations", "Automation"]) {
     await desktopTab(name).click();
     await page.getByRole("region", {name, exact:true}).waitFor();
-    assert.equal(await desktopTab(name).getAttribute("aria-pressed"), "true");
+    assert.equal(await desktopTab(name).getAttribute("aria-selected"), "true");
     assert.equal(await page.locator(".desktop-settings > [role=region]:visible").count(), 1);
     if (screenshots) await page.screenshot({path:resolve(screenshots, `${engine}-desktop-${name.toLowerCase()}.png`),fullPage:true,animations:"disabled"});
     const visibleSections = await sections.filter({visible:true}).all();

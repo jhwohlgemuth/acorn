@@ -7,6 +7,7 @@ use crate::script;
 use crate::search_ui::SearchField;
 use crate::skill::{Install, Skill};
 use crate::syntax::{Code, CodeEditor};
+use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::url_intent::{Intent, UrlEntry};
 use crate::window_sync::{self, ToolSignals};
 use crate::workspace::{file_format, LoadedFiles, Loader, Portfolio};
@@ -26,6 +27,10 @@ use serde_json::Value;
 use strum::{EnumIs, IntoEnumIterator};
 
 const APP_NAME: &str = "ACORN Research Intelligence";
+/// Grid banner without its animated scan sweep, used when reduced motion is requested.
+const BANNER_GRID_STILL: Asset = asset!("/assets/generated/grid/banner-still.svg");
+/// Light banner artwork, inlined so each theme can recolor its letters through CSS.
+const BANNER_MARK: &str = include_str!("../assets/generated/light/banner.svg");
 const FORMAT_CHOICES: [(MimeType, &str, &str); 10] = [
     (MimeType::Json, "JSON", "JavaScript Object Notation"),
     (MimeType::Jsonc, "JSONC", "JavaScript Object Notation with Comments"),
@@ -40,6 +45,7 @@ const FORMAT_CHOICES: [(MimeType, &str, &str); 10] = [
 ];
 const FORMAT_WIDTHS: [usize; 10] = [42, 46, 60, 44, 37, 35, 32, 37, 34, 35];
 const RAD_TITLE: &str = "Research Activity Data";
+const REVIEW_TOOLS: [Tool; 3] = [Tool::Standard, Tool::Fair, Tool::Readability];
 const STANDARD_CHOICES: [(Standard, &str, &str); 12] = [
     (Standard::CitationFileFormat, "CFF", "Citation File Format"),
     (Standard::Ckan, "CKAN", "Comprehensive Knowledge Archive Network"),
@@ -532,7 +538,14 @@ fn Home() -> Element {
     rsx! {
         document::Title { "{APP_NAME}" }
         section { class: "home",
-            div { class: "home-banner", img { class: "banner-grid", src: asset!("/assets/generated/grid/banner.png"), alt: "ACORN", width: "320" } img { class: "banner-dark", src: asset!("/assets/generated/dark/banner.png"), alt: "ACORN", width: "320" } img { class: "banner-light", src: asset!("/assets/generated/light/banner.png"), alt: "ACORN", width: "320" } img { class: "banner-uswds", src: asset!("/assets/generated/uswds/banner.png"), alt: "ACORN", width: "320" } }
+            div { class: "home-banner",
+                picture { class: "banner-grid-picture",
+                    source { "media": "(prefers-reduced-motion: reduce)", "srcset": "{BANNER_GRID_STILL}" }
+                    img { class: "banner-grid", src: asset!("/assets/generated/grid/banner.svg"), alt: "ACORN", width: "320" }
+                }
+                div { class: "banner-mark", dangerous_inner_html: BANNER_MARK }
+                img { class: "banner-uswds", src: asset!("/assets/generated/uswds/banner.svg"), alt: "ACORN", width: "320" }
+            }
             div { class: "home-brand",
                 h1 { class: "home-subtitle", "Research Intelligence" }
             }
@@ -832,12 +845,12 @@ fn InfoPage(page: String) -> Element {
                         if !storage_message().is_empty() { p { role: "status", class: "status", "{storage_message}" } }
                         if !storage_error().is_empty() { p { role: "alert", class: "error", "{storage_error}" } }
                         if storage_status().1 && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
-                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, recent bucket inputs, and the repository token in this tab. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
+                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, recent bucket inputs, and repository tokens in this tab. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
                     details { class: "card settings-section", id: "repository-access", summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Repository access" } }
-                        p { class: "small muted", "One token is available in this tab for repositories on its provider and HTTPS host. Add or replace it beside the repository loader on Home." }
-                        p { class: "small", if credential_status().is_empty() { "No repository token in this tab." } else { "Token •••••••• configured for {credential_status}." } }
+                        p { class: "small muted", "Repository tokens are scoped to each provider and HTTPS host. Add or replace them beside the repository loader on Home." }
+                        p { class: "small", if credential_status().is_empty() { "No repository tokens in this tab." } else { "Repository tokens stored for {credential_status}." } }
                         div { class: "actions credential-actions", Link { to: Route::Home {}, "Add or replace token on Home →" }
-                            button { class: "danger", disabled: credential_status().is_empty(), onclick: move |_| async move { if matches!(script::clear_credential().await, Ok(true)) { credential_status.set(String::new()); credential_error.set(String::new()); credential_message.set("Token removed from this tab.".into()); } else { credential_error.set("Could not remove the repository token from this tab.".into()); credential_message.set(String::new()); } }, "Forget repository token" } }
+                            button { class: "danger", disabled: credential_status().is_empty(), onclick: move |_| async move { if matches!(script::clear_credential().await, Ok(true)) { credential_status.set(String::new()); credential_error.set(String::new()); credential_message.set("Repository tokens removed from this tab.".into()); } else { credential_error.set("Could not remove repository tokens from this tab.".into()); credential_message.set(String::new()); } }, "Forget all repository tokens" } }
                         if !credential_message().is_empty() { p { role: "status", class: "status", "{credential_message}" } }
                         if !credential_error().is_empty() { p { role: "alert", class: "error", "{credential_error}" } }
                         p { class: "small muted", "Tokens use session storage only in a secure browser context. They survive reloads in this tab, remain separate from saved workspace data, and expire when this tab session ends. Revoke a token at its provider if needed." }
@@ -1726,18 +1739,18 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
 
             h1 { class: "page-title", Icon { name: if review { "filecheck" } else { tool.icon() } } "{title}" }
             p { class: "lede", "{lede}" }
-            if review { div { class: "review-modes", role: "group", "aria-label": "Review type",
-                for mode in [Tool::Standard, Tool::Fair, Tool::Readability] {
-                    button { r#type: "button", "aria-pressed": tool == mode, onclick: move |_| {
+            if review { Tabs { label: "Review type", prefix: "review", class: "review-modes", panels: TabPanels::Shared("review-panel".into()), selected: tool.slug(),
+                items: REVIEW_TOOLS.iter().map(|mode| TabItem::new(mode.slug(), mode.to_string(), Some(mode.icon()))).collect::<Vec<_>>(),
+                onselect: move |name: String| {
+                    if let Some(mode) = REVIEW_TOOLS.into_iter().find(|mode| mode.slug() == name) {
                         selected_tool.set(mode);
                         if sync_review_url {
                             let fragment = match mode { Tool::Fair => "fair", Tool::Readability => "readability", Tool::Activity | Tool::Standard | Tool::Crosswalk | Tool::Diff | Tool::Discover | Tool::Format | Tool::Inspect | Tool::BigO => "" };
                             script::set_review_fragment(fragment);
                         }
-                    }, Icon { name: mode.icon() } "{mode}" }
-                }
-            } }
-            div { class: if is_editor_popout && !results_expanded() { "tool-grid results-collapsed" } else { "tool-grid" },
+                    }
+                } } }
+            div { class: if is_editor_popout && !results_expanded() { "tool-grid results-collapsed" } else { "tool-grid" }, id: review.then_some("review-panel"), role: review.then_some("tabpanel"), "aria-labelledby": review.then(|| format!("review-tab-{}", tool.slug())),
                 div { class: "tool-input-column",
                 if !is_editor_popout { LoadedFiles {
                     summary: "Select content".to_owned(),

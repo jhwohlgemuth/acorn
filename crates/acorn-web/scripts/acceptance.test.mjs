@@ -39,8 +39,8 @@ test("technology views embed unchanged attributed bytes with no external image r
 });
 
 test("staged theme banners match the canonical repository artwork", async () => {
-    for (const theme of ["dark", "light", "uswds"]) {
-        assert.deepEqual(await readFile(new URL(`generated/${theme}/banner.png`, assets)), await readFile(new URL(`../../../docs/src/_assets/${theme}/banner.png`, assets)));
+    for (const theme of ["grid", "light", "uswds"]) {
+        assert.deepEqual(await readFile(new URL(`generated/${theme}/banner.svg`, assets)), await readFile(new URL(`../../../docs/src/_assets/${theme}/banner.svg`, assets)));
     }
 });
 

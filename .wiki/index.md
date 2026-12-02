@@ -12,6 +12,8 @@ okf_version: "0.1"
 
 Evidence scope: source/feature/module and fixture inventories; current Rust, browser and desktop tests; README/book/architecture and release contracts; Make/CI configuration; overlapping Git history, including `bd7d229e` desktop delivery and subsequent Pages fixes; retained Power Platform and native acceptance receipts. CodeGraph was consulted before focused source inspection. Historical external receipts retain their original dates; sanitized evidence has the [documented reuse limits](privacy.md). No live tenant, runner, bot, registry, browser/assistive-technology session, package installation or release publication was performed in this review. Upstream package/service versions were not refreshed.
 
+Two executable plans were added after that review: agent-generated-content hardening on 2026-12-01 and first-class URN support on 2026-12-02. The current portfolio therefore contains **60 executable plans and 4 coordination records**; the dated 58-plan review count above remains the reviewed inventory rather than a retroactive claim about the new entries.
+
 Validation evidence: the same-tree Rust check logs reviewed from the preceding code cleanup report **3,634 tests passed, 48 skipped**, with the one leaky test passing an isolated rerun; 16 focused bot/auth/provision checks passed. Format, default-feature all-target workspace Clippy, portable `make check-wasm` and `acorn-web` WASM checks passed. These are earlier recorded runs, not reruns of all tests during this documentation review. This review ran non-mutating protobuf, shell and SQL lint successfully and a cached dependency scan. The all-feature Clippy attempt and one single-job retry stalled in the `aws-lc-sys` build script and were stopped (exit 143); neither is a pass or an application-source failure diagnosis. CSC-03 therefore remains open, including its final completion/help drift check. The planning validator, local Markdown heading-link check and `git diff --check -- .wiki` pass. Broad tests do not establish manual or external acceptance.
 
 The redundant Research Activity Index coordination record was retired; its outstanding acceptance remains explicitly in ABW-19/65. Completed ABW release identity/manifest/publication tooling has been pruned from the execution queue; its durable [release contract](../crates/acorn-desktop/release/contract.md) owns those details. Implemented capability phases now describe only remaining acceptance. Completed implementation ledgers, stale absent-module claims and indefinite ownership locks were removed. The cancelled full React/shadcn migration stays retired; modular Dioxus themes remain a separate, authorization-gated plan.
@@ -31,6 +33,7 @@ Capability/UX work precedes manual acceptance. These are eligible slices, not co
 
 | Phase | Remaining outcome | Primary lock |
 | --- | --- | --- |
+| URN-01 | Add the portable RFC 8141 URN type, normalization/equivalence rules and first-class PID classification. | Schema roots |
 | FMT-09 | Integrate existing native review affordances into the shared Format page. | Shared browser/desktop format presentation |
 | GAT-00 | Qualify and wire the bounded optional HTML/CSS extraction dependency. | Workspace graph |
 | SCU-02A → SCU-02B | Separate Grid catalog and Oakley design previews. | Design-system preview files, one slice at a time |
@@ -105,6 +108,7 @@ Order favors remaining capability work and readiness; acceptance-only and indefi
 | 57 | [Needle 2 to Needle 3 upgrade](migrations/needle-3-upgrade.md) | waiting-on-validation | high | medium | A | High | Needle and Windows work deferred; historical Linux passes do not close the native Windows release row. |
 | 58 | [Headless CI SharePoint JSONL download](features/sharepoint-headless-ci-download/index.md) | planned | high | high | A− | High | Shared auth exists; SPD-26 accepted capture/native handoff and tenant federation approval precede HCI. |
 | 59 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | planned | high | medium | not-assessed | High | Added 2026-12-01 after the portfolio review. `Untrusted` type, lint gate and typed inference boundary implemented; UNT-03 closed the CLI terminal sinks; UNT-04 per-fix approval is ready; fix text/payload phases follow. |
+| 60 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | planned | high | medium | A− | High | Added 2026-12-02 after the portfolio review. URN-01 portable RFC 8141 syntax, normalization, equivalence and PID classification is ready; typed RAD, WASM/WebMCP, browser/gather and documentation slices follow. |
 
 ## Coordination records
 

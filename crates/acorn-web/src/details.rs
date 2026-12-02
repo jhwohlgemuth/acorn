@@ -2,6 +2,7 @@ use crate::media::ImageCarousel;
 use crate::results::ResultView;
 use crate::script;
 use crate::syntax::{CodeBlock, CodeEditor};
+use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{Icon, Route};
 use acorn_web::research_index::{Project, ResearchIndex};
 use acorn_web::{
@@ -14,6 +15,11 @@ use alloc::rc::Rc;
 use dioxus::prelude::*;
 use serde_json::Value;
 
+const DETAIL_TABS: [(&str, &str, &str); 3] = [
+    ("overview", "Preview", "filecheck"),
+    ("source", "Source", "code"),
+    ("checks", "Checks", "check"),
+];
 #[derive(Clone, PartialEq)]
 pub(crate) struct Detail {
     title: String,
@@ -246,11 +252,9 @@ pub(crate) fn DetailsDrawer() -> Element {
                     }
                     button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, Icon { name: "x" } }
                 }
-                if detail.project.is_none() && !image { div { class: "details-tabs", role: "tablist", "aria-label": "Details view",
-                    for (name, label, icon) in [("overview", "Preview", "filecheck"), ("source", "Source", "code"), ("checks", "Checks", "check")] {
-                        button { id: "details-tab-{name}", role: "tab", "aria-selected": tab() == name, "aria-controls": "details-panel", tabindex: if tab() == name { "0" } else { "-1" }, onclick: move |_| tab.set(name), Icon { name: icon } "{label}" }
-                    }
-                } }
+                if detail.project.is_none() && !image { Tabs { label: "Details view", prefix: "details", class: "details-tabs", panels: TabPanels::Shared("details-panel".into()), selected: tab().to_owned(),
+                    items: DETAIL_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
+                    onselect: move |name: String| { if let Some((next, _, _)) = DETAIL_TABS.iter().find(|(value, _, _)| *value == name) { tab.set(*next); } } } }
                 div { id: "details-panel", class: "details-body", role: if detail.project.is_some() || image { "region" } else { "tabpanel" }, "aria-labelledby": if detail.project.is_some() || image { "details-title".to_string() } else { format!("details-tab-{tab}") }, tabindex: "0",
                     match tab() {
                         "source" => rsx! {

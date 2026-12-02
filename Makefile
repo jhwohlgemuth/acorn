@@ -536,10 +536,10 @@ storybook: ## Start the component Storybook and Oakley playground on port 6006.
 
 storybook-build: ## Build Storybook and Oakley into the Pages artifact's design directory.
 	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
-	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(abspath $(WEB_PUBLIC))/design"
+	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(CURDIR)/$(WEB_PUBLIC)/design"
 
 storybook-test: ## Test the published Storybook at WEB_BASE_PATH/design with Chromium.
-	@MSYS2_ENV_CONV_EXCL="ACORN_STORYBOOK_BASE" ACORN_STORYBOOK_ROOT="$(abspath $(WEB_PUBLIC))/design" ACORN_STORYBOOK_BASE="$(WEB_BASE_PATH)/design" npm --prefix crates/acorn-web/design-system/storybook test
+	@MSYS2_ENV_CONV_EXCL="ACORN_STORYBOOK_BASE" ACORN_STORYBOOK_ROOT="$(CURDIR)/$(WEB_PUBLIC)/design" ACORN_STORYBOOK_BASE="$(WEB_BASE_PATH)/design" npm --prefix crates/acorn-web/design-system/storybook test
 
 web-build: web-cli web-map web-prepare ## Build the release browser and verify its single WASM payload.
 	@python3 crates/acorn-web/scripts/clean-output.py
@@ -650,7 +650,12 @@ web-cli: ## Ensure the local Dioxus CLI exists, or validate an explicit override
 	@command -v "$(DIOXUS)" >/dev/null 2>&1 || { echo "Dioxus CLI not executable: $(DIOXUS). Check DIOXUS or run make web-setup." >&2; exit 1; }
 
 web-deps: ## Install pinned browser frontend tooling.
-	@npm --prefix crates/acorn-web ci --ignore-scripts
+	@for attempt in 1 2 3; do \
+		npm --prefix crates/acorn-web ci --ignore-scripts && break; \
+		test "$$attempt" -eq 3 && exit 1; \
+		echo "web-deps: transient Windows file lock; retrying ($$attempt/3)" >&2; \
+		sleep 2; \
+	done
 
 web-dev: web-stop web-cli web-map web-prepare ## Run coordinated Dioxus and map Fast Refresh servers on loopback.
 	@python3 crates/acorn-web/scripts/dev.py $(if $(filter 1,$(WEB_DESKTOP)),--native-shell) "$(DIOXUS)" serve --package acorn-web --platform web --addr 127.0.0.1 --port $(WEB_PORT) --open false --interactive false
@@ -672,7 +677,12 @@ web-lint: web-deps ## Lint all authored repository JavaScript, TypeScript and CS
 	@npm --prefix crates/acorn-web exec -- stylelint --config crates/acorn-web/stylelint.config.mjs --max-warnings 0 --ignore-pattern '**/generated/**' --ignore-pattern '**/vendor/**' 'crates/acorn-cli/assets/styles/**/*.css' 'crates/acorn-web/assets/**/*.css' 'crates/acorn-web/design-system/**/*.css' 'crates/acorn-web/geospatial/src/**/*.css' 'docs/*.css'
 
 web-map: web-lint ## Build and stage the pinned offline organization map.
-	@npm --prefix crates/acorn-web/geospatial ci --ignore-scripts
+	@for attempt in 1 2 3; do \
+		npm --prefix crates/acorn-web/geospatial ci --ignore-scripts && break; \
+		test "$$attempt" -eq 3 && exit 1; \
+		echo "web-map: transient Windows file lock; retrying ($$attempt/3)" >&2; \
+		sleep 3; \
+	done
 	@npm --prefix crates/acorn-web/geospatial run build
 	@node crates/acorn-web/scripts/stage-map.mjs
 

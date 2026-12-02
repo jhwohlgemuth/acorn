@@ -327,13 +327,15 @@ test("notifications stack and expire independently", async () => {
     const pending = new Map();
     let nextId = 0;
     const shown = new Map();
-    const notifications = context.createNotifier((message, tone, id) => { if (message) shown.set(id, { message, tone }); else shown.delete(id); }, (callback) => { const id = ++nextId; pending.set(id, callback); return id; }, (id) => pending.delete(id));
+    const delays = [];
+    const notifications = context.createNotifier((message, tone, id, duration) => { if (message) shown.set(id, { message, tone, duration }); else shown.delete(id); }, (callback, delay) => { const id = ++nextId; delays.push(delay); pending.set(id, callback); return id; }, (id) => pending.delete(id));
     const first = notifications.notify("first", "success");
     const second = notifications.notify("second");
-    assert.deepEqual([...shown.values()], [{ message: "first", tone: "success" }, { message: "second", tone: "info" }]);
+    assert.deepEqual([...shown.values()], [{ message: "first", tone: "success", duration: 6000 }, { message: "second", tone: "info", duration: 6000 }]);
+    assert.deepEqual(delays, [6000, 6000]);
     assert.equal(pending.size, 2);
     pending.get(first)();
-    assert.deepEqual([...shown.values()], [{ message: "second", tone: "info" }]);
+    assert.deepEqual([...shown.values()], [{ message: "second", tone: "info", duration: 6000 }]);
     notifications.dismiss(second);
     assert.equal(shown.size, 0);
     notifications.notify("third");

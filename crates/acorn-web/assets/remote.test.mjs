@@ -15,25 +15,23 @@ const context = { window: { isSecureContext: true, sessionStorage, acornWorkspac
 runInNewContext(await readFile(new URL("remote.js", import.meta.url), "utf8"), context);
 const sha = "a".repeat(40);
 const response = (data, status = 200) => new Response(typeof data === "string" ? data : JSON.stringify(data), { status });
-test("an existing project-bound tab token stays project-bound until explicitly replaced", async () => {
-    const key = "acorn.repository-credential.v1";
-    sessionStorage.setItem(key, JSON.stringify({ kind: "gitlab", host: "code.ornl.gov", project: "group/first", token: "legacy-token" }));
+test("legacy app credentials are ignored until replaced with a host-scoped token", async () => {
+    sessionStorage.setItem("acorn.repository-credential.v1", JSON.stringify({ scope: "app", token: "legacy-token" }));
     context.window.acornWorkspace.cancel = () => {};
     const seen = [];
     context.fetch = async (url, options) => { seen.push({ url, options }); return response({ message: "401 Unauthorized" }, 401); };
     const loader = context.createRemoteLoader();
-    assert.match(loader.credentialStatus(), /code\.ornl\.gov\/group\/first \(repository only/);
-    await assert.rejects(loader.load("https://code.ornl.gov/group/first", ""), /rejected the configured token/);
-    assert.equal(seen[0].options.headers.Authorization, "Bearer legacy-token");
-    seen.length = 0;
-    await assert.rejects(loader.load("https://code.ornl.gov/group/second", ""), /Save a repository token/);
+    assert.equal(loader.credentialStatus(), "");
+    await assert.rejects(loader.load("https://code.ornl.gov/group/first", ""), /requires authentication/);
     assert.equal(Object.hasOwn(seen[0].options.headers, "Authorization"), false);
-    assert.equal(loader.setCredential("legacy-token"), "all repository URLs");
-    assert.equal(loader.credentialStatus(), "all repository URLs");
     seen.length = 0;
+    assert.equal(loader.setCredential("https://code.ornl.gov/group/first", "host-token"), "code.ornl.gov");
+    assert.equal(loader.credentialStatus("https://code.ornl.gov/group/second"), "code.ornl.gov");
     await assert.rejects(loader.load("https://code.ornl.gov/group/second", ""), /rejected the configured token/);
-    assert.equal(seen[0].options.headers.Authorization, "Bearer legacy-token");
-    loader.clearCredential();
+    assert.equal(seen[0].options.headers.Authorization, "Bearer host-token");
+    assert.equal(loader.clearCredential("https://code.ornl.gov/group/second"), true);
+    assert.equal(sessionValues.has("acorn.repository-credential.v1"), false);
+    assert.equal(sessionValues.has("acorn.repository-credentials.v2"), false);
 });
 test("bucket history persists recent unique inputs, bounds suggestions and clears only its own key", () => {
     const values = new Map([["unrelated", "keep"]]);
@@ -207,7 +205,34 @@ test("GitLab identifies the failing listing page", async () => {
 });
 test("GitLab identifies the request stage when network access fails", async () => {
     const source = context.parseRemoteBucket("https://code.ornl.gov/research-enablement/buckets/nssd");
-    await assert.rejects(context.loadRemoteBucket(source, new AbortController().signal, async () => { throw new TypeError("Failed to fetch"); }, "private-demo-token"), /project details.*network or CORS.*saved token was sent/i);
+    await assert.rejects(context.loadRemoteBucket(source, new AbortController().signal, async () => { throw new TypeError("Failed to fetch"); }, "private-demo-token"), (error) => {
+        assert.match(error.message, /project details.*saved token was configured.*before transmitting/i);
+        assert.deepEqual(JSON.parse(JSON.stringify(error.diagnostic)), {
+            classification: "host-unreachable",
+            host: "code.ornl.gov",
+            origin: "unknown",
+            provider: "GitLab",
+            stage: "Project details",
+            tokenConfigured: true,
+        });
+        return true;
+    });
+});
+test("GitLab distinguishes a blocked authenticated preflight from an unreachable host", async () => {
+    const source = context.parseRemoteBucket("https://code.ornl.gov/research-enablement/buckets/nssd");
+    const seen = [];
+    await assert.rejects(context.loadRemoteBucket(source, new AbortController().signal, async (url, options) => {
+        seen.push({ url, options });
+        if (options.headers.Authorization) throw new TypeError("Failed to fetch");
+        return response({ message: "404 Not Found" }, 404);
+    }, "private-demo-token"), (error) => {
+        assert.equal(error.diagnostic.classification, "authenticated-request-blocked");
+        assert.match(error.message, /reachable.*authenticated request/i);
+        return true;
+    });
+    assert.equal(seen.length, 2);
+    assert.equal(seen[0].options.headers.Authorization, "Bearer private-demo-token");
+    assert.equal(Object.hasOwn(seen[1].options.headers, "Authorization"), false);
 });
 test("GitLab keeps available files when one raw request fails", async () => {
     const source = context.parseRemoteBucket("https://code.ornl.gov/research-enablement/buckets/nssd");
@@ -304,14 +329,32 @@ test("nested GitLab project 401 distinguishes a rejected token from an unmatched
     context.window.acornWorkspace.cancel = () => {};
     context.fetch = async (url, options) => { seen.push({ url, options }); return response({ message: "401 Unauthorized" }, 401); };
     const loader = context.createRemoteLoader();
-    assert.equal(loader.setCredential("  legacy-pat  "), "all repository URLs");
+    assert.equal(loader.setCredential(project, "  legacy-pat  "), "code.ornl.gov");
     await assert.rejects(loader.load(project, ""), /configured token \(401\) while reading project details/);
     assert.equal(seen[0].url, "https://code.ornl.gov/api/v4/projects/research-enablement%2Fbuckets%2Fnssd");
     assert.equal(seen[0].options.headers.Authorization, "Bearer legacy-pat");
     seen.length = 0;
-    await assert.rejects(loader.load("https://other.example.org/research-enablement/buckets/other", ""), /rejected the configured token \(401\)/);
-    assert.equal(seen[0].options.headers.Authorization, "Bearer legacy-pat");
-    loader.clearCredential();
+    await assert.rejects(loader.load("https://other.example.org/research-enablement/buckets/other", ""), /requires authentication \(401\)/);
+    assert.equal(Object.hasOwn(seen[0].options.headers, "Authorization"), false);
+    loader.clearCredential(project);
+});
+test("GitLab identifies visible 403 authorization failures", async () => {
+    const source = context.parseRemoteBucket("https://code.ornl.gov/research-enablement/buckets/nssd");
+    await assert.rejects(
+        context.loadRemoteBucket(source, new AbortController().signal, async () => response({ message: "403 Forbidden" }, 403), "private-demo-token"),
+        /denied access \(403\).*token scope and repository access/i,
+    );
+});
+test("GitHub identifies visible authenticated 401 and 403 failures", async () => {
+    const source = context.parseRemoteBucket("acorn-test/private");
+    await assert.rejects(
+        context.loadRemoteBucket(source, new AbortController().signal, async () => response({ message: "401 Unauthorized" }, 401), "private-demo-token"),
+        /GitHub rejected the configured token \(401\).*Contents read/i,
+    );
+    await assert.rejects(
+        context.loadRemoteBucket(source, new AbortController().signal, async () => response({ message: "403 Forbidden" }, 403), "private-demo-token"),
+        /GitHub denied access \(403\).*repository access/i,
+    );
 });
 test("pinned GitHub and GitLab imports retain image bytes for the catalog", async () => {
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/RZkAAAAASUVORK5CYII=", "base64");
@@ -340,15 +383,15 @@ test("private GitLab load keeps its token on the selected host and redacts failu
         return response("{}");
     };
     const loader = context.createRemoteLoader();
-    loader.setCredential("private-demo-token");
+    loader.setCredential("https://gitlab.com/a/b", "private-demo-token");
     const loaded = await loader.load("https://gitlab.com/a/b", "");
     assert.equal(loaded.source.revision, sha);
     assert.equal(loaded.files[0].path, "rad.json");
     assert.ok(calls.every(({ url, options }) => url.startsWith("https://gitlab.com/api/v4/projects/a%2Fb") && options.headers.Authorization === "Bearer private-demo-token" && options.redirect === "follow"));
     context.fetch = async () => { throw new Error("private-demo-token rejected"); };
     await assert.rejects(loader.load("https://gitlab.com/a/b", ""), (error) => !error.message.includes("private-demo-token") && error.message.includes("[redacted]"));
-    loader.clearCredential();
-    assert.equal(sessionValues.has("acorn.repository-credential.v1"), false);
+    loader.clearCredential("https://gitlab.com/a/b");
+    assert.equal(sessionValues.has("acorn.repository-credentials.v2"), false);
 });
 test("remote failures, truncated trees, oversized streams and cancellation reject atomically", async () => {
     await assert.rejects(context.readRemoteBytes(response("denied", 403), 10), /rate limit/);
@@ -358,7 +401,7 @@ test("remote failures, truncated trees, oversized streams and cancellation rejec
     const controller = new AbortController(); controller.abort();
     await assert.rejects(context.loadRemoteBucket(context.parseRemoteBucket("a/b"), controller.signal, () => { throw Error("should not fetch"); }), /abort/i);
 });
-test("repository credential can be saved before a URL and used across repository hosts", async () => {
+test("repository credentials persist per provider host without crossing host boundaries", async () => {
     const seen = [];
     context.window.acornWorkspace.cancel = () => {};
     context.fetch = async (url, options) => {
@@ -370,26 +413,28 @@ test("repository credential can be saved before a URL and used across repository
         return url.includes("api.github.com") ? response({ encoding: "base64", content: "e30=" }) : response("{}");
     };
     const loader = context.createRemoteLoader();
-    assert.equal(loader.setCredential("secret-value"), "all repository URLs");
-    assert.equal(context.createRemoteLoader().credentialStatus(), "all repository URLs", "same-tab reload reads session storage");
+    assert.equal(loader.setCredential("a/b", "github-secret"), "github.com");
+    assert.equal(loader.setCredential("https://gitlab.com/a/b", "gitlab-secret"), "gitlab.com");
+    assert.equal(loader.setCredential("https://code.ornl.gov/a/b", "ornl-secret"), "code.ornl.gov");
+    assert.equal(context.createRemoteLoader().credentialStatus(), "3 repository hosts", "same-tab reload reads session storage");
     await loader.load("a/b", "");
-    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer secret-value"));
+    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer github-secret"));
     seen.length = 0;
     await loader.load("a/c", "");
-    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer secret-value"), "a second GitHub repository shares its provider host token");
+    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer github-secret"), "a second GitHub repository shares its provider host token");
     seen.length = 0;
     await loader.load("https://gitlab.com/a/b", "");
-    assert.ok(seen.every(({ url, options }) => !url.includes("secret-value") && options.headers.Authorization === "Bearer secret-value" && options.redirect === "follow"));
+    assert.ok(seen.every(({ url, options }) => !url.includes("gitlab-secret") && options.headers.Authorization === "Bearer gitlab-secret" && options.redirect === "follow"));
     seen.length = 0;
     await loader.load("https://gitlab.com/a/c", "");
-    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer secret-value"));
+    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer gitlab-secret"));
     seen.length = 0;
     await loader.load("https://code.ornl.gov/a/b", "");
-    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer secret-value"), "the app token follows the selected repository URL");
+    assert.ok(seen.every(({ options }) => options.headers.Authorization === "Bearer ornl-secret"), "the host-scoped token follows only its selected repository host");
     loader.clearCredential();
     assert.equal(loader.credentialStatus(), "");
-    assert.equal(sessionValues.has("acorn.repository-credential.v1"), false);
-    assert.equal(loader.history.read().repositories.includes("secret-value"), false);
+    assert.equal(sessionValues.has("acorn.repository-credentials.v2"), false);
+    assert.equal(loader.history.read().repositories.includes("github-secret"), false);
 });
 test("repository parser handles GitHub shortcuts, GitLab groups and slash refs", () => {
     const parse = context.parseRemoteBucket;
@@ -436,14 +481,14 @@ test("repository token is header-only and redirects can be followed", async () =
 });
 test("repository tokens require secure session storage", () => {
     const credentials = context.createRepositoryCredentials(() => sessionStorage, () => false);
-    assert.throws(() => credentials.set("secret"), /secure browser context/);
-    assert.equal(credentials.read(), null);
+    assert.throws(() => credentials.set("gitlab", "code.ornl.gov", "secret"), /secure browser context/);
+    assert.equal(credentials.read("gitlab", "code.ornl.gov"), null);
     const unavailable = context.createRepositoryCredentials(() => { throw new Error("denied"); }, () => true);
-    assert.equal(unavailable.read(), null);
-    assert.throws(() => unavailable.set("secret"), /Session storage is unavailable/);
-    sessionStorage.setItem("acorn.repository-credential.v1", "{bad json");
-    assert.equal(context.createRepositoryCredentials(() => sessionStorage, () => true).read(), null);
-    sessionStorage.removeItem("acorn.repository-credential.v1");
+    assert.equal(unavailable.read("gitlab", "code.ornl.gov"), null);
+    assert.throws(() => unavailable.set("gitlab", "code.ornl.gov", "secret"), /Session storage is unavailable/);
+    sessionStorage.setItem("acorn.repository-credentials.v2", "{bad json");
+    assert.equal(context.createRepositoryCredentials(() => sessionStorage, () => true).read("gitlab", "code.ornl.gov"), null);
+    sessionStorage.removeItem("acorn.repository-credentials.v2");
 });
 test("workspace image URLs retain bytes while text-tool URLs reject binary input", async () => {
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/RZkAAAAASUVORK5CYII=", "base64");

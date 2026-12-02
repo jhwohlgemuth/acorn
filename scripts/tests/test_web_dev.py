@@ -217,6 +217,22 @@ class WebDevTests(unittest.TestCase):
                 runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
             launch.assert_not_called()
             restore.assert_called_once()
+    def test_windows_command_shim_is_resolved_before_launch(self):
+        vite = MagicMock(returncode=None, pid=12345)
+        vite.poll.return_value = None
+        dioxus = MagicMock(returncode=7, pid=23456)
+        dioxus.poll.return_value = 7
+        resolve = lambda command, path: "C:\\tools\\npm.CMD" if command == "npm" else None
+        with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "process_control": CONTROL}), \
+                patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
+                patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
+                patch.object(RUST, "environment", return_value={"PATH": "C:\\selected\\bin"}), patch("urllib.request.urlopen"), \
+                patch("shutil.which", side_effect=resolve) as which, patch("subprocess.Popen", side_effect=[vite, dioxus]) as launch:
+            with self.assertRaises(SystemExit) as exited:
+                runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
+        self.assertEqual(exited.exception.code, 7)
+        self.assertEqual(launch.call_args_list[0].args[0], ["C:\\tools\\npm.CMD", "run", "dev"])
+        which.assert_any_call("npm", path="C:\\selected\\bin")
 
 
 if __name__ == "__main__":

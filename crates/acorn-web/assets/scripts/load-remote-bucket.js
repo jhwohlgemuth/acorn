@@ -7,6 +7,6 @@ let result;
 try {
     result = { ok: await window.acornRemote.load(url, reference, progress => dioxus.send({ progress })) };
 } catch (error) {
-    result = { error: error.message };
+    result = { diagnostic: error.diagnostic ?? null, error: error.message };
 }
 dioxus.send({ ...result, history: window.acornRemote.history.read() });

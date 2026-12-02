@@ -74,6 +74,8 @@ For persistent completion, place the matching file in your shell's completion di
 
 The local [browser](crates/acorn-web/README.md) provides ten research tools without a backend. Its RADS template picker offers three validated starters in JSON or YAML with highlighted previews, and Review accepts bounded `code`, `template`, and HTTPS file `url` links. Run `make web-setup` once, then `make web-dev`; use `make web-check`, `make web-test`, `make web-build` and `make web-preview` for validation and release-preview review.
 
+Private browser repository access stores session tokens separately by provider and HTTPS host. Authenticated transport failures distinguish a blocked authorization preflight from an unreachable host and offer retry, local-file fallback, and token-free diagnostics.
+
 The [component Storybook](crates/acorn-web/design-system/storybook/README.md) includes the complete Oakley playground. Run `make storybook` locally; the GitHub mirror's Pages build publishes it only at `/acorn/design/`.
 
 ## Architecture

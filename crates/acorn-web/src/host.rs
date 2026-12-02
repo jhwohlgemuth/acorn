@@ -3,6 +3,7 @@ use crate::{
     desktop_chat, script,
     snapshot::SnapshotSave,
     syntax::CodeBlock,
+    tabs::{TabItem, TabPanels, Tabs},
     ui::{prepare_template, Icon, Route, TemplatePrompt},
     workspace::LoadedFiles,
 };
@@ -27,24 +28,34 @@ mod report;
 mod server;
 mod transfer;
 
+const BOT_TABS: [(&str, &str, &str); 3] = [
+    ("status", "Status", "bot"),
+    ("setup", "Setup", "settings"),
+    ("services", "Services", "database"),
+];
+const DESKTOP_TABS: [(&str, &str, &str); 4] = [
+    ("files", "Files", "folder-open"),
+    ("models", "Models", "download"),
+    ("integrations", "Integrations", "link"),
+    ("automation", "Automation", "code"),
+];
+
 #[component]
 pub(crate) fn Bots() -> Element {
     let mut tab = use_signal(|| "status");
     rsx! {
         if desktop_chat::available() {
-            div { class: "review-modes", role: "group", "aria-label": "Bot section",
-                for (name, label, icon) in [("status", "Status", "bot"), ("setup", "Setup", "settings"), ("services", "Services", "database")] {
-                    button { id: "bot-tab-{name}", r#type: "button", "aria-pressed": tab() == name, "aria-controls": "bot-panel-{name}", onclick: move |_| tab.set(name), Icon { name: icon } "{label}" }
-                }
-            }
+            Tabs { label: "Bot section", prefix: "bot", class: "review-modes", panels: TabPanels::PerTab("bot-panel".into()), selected: tab().to_owned(),
+                items: BOT_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
+                onselect: move |name: String| { if let Some((next, _, _)) = BOT_TABS.iter().find(|(value, _, _)| *value == name) { tab.set(*next); } } }
             div { class: "card desktop-settings",
-                div { id: "bot-panel-status", role: "region", "aria-labelledby": "bot-tab-status", hidden: tab() != "status",
+                div { id: "bot-panel-status", role: "tabpanel", "aria-labelledby": "bot-tab-status", hidden: tab() != "status",
                     crate::bot::Bot {}
                 }
-                div { id: "bot-panel-setup", role: "region", "aria-labelledby": "bot-tab-setup", hidden: tab() != "setup",
+                div { id: "bot-panel-setup", role: "tabpanel", "aria-labelledby": "bot-tab-setup", hidden: tab() != "setup",
                     provision::bot::Bot {}
                 }
-                div { id: "bot-panel-services", role: "region", "aria-labelledby": "bot-tab-services", hidden: tab() != "services",
+                div { id: "bot-panel-services", role: "tabpanel", "aria-labelledby": "bot-tab-services", hidden: tab() != "services",
                     daemon::Daemon {}
                     server::Servers {}
                 }
@@ -117,28 +128,26 @@ pub(crate) fn Host() -> Element {
     rsx! {
         div {
             if desktop_chat::available() {
-                div { class: "review-modes", role: "group", "aria-label": "Desktop section",
-                    for (name, label, icon) in [("files", "Files", "folder-open"), ("models", "Models", "download"), ("integrations", "Integrations", "link"), ("automation", "Automation", "code")] {
-                        button { id: "desktop-tab-{name}", r#type: "button", "aria-pressed": tab() == name, "aria-controls": "desktop-panel-{name}", onclick: move |_| tab.set(name), Icon { name: icon } "{label}" }
-                    }
-                }
+                Tabs { label: "Desktop section", prefix: "desktop", class: "review-modes", panels: TabPanels::PerTab("desktop-panel".into()), selected: tab().to_owned(),
+                    items: DESKTOP_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
+                    onselect: move |name: String| { if let Some((next, _, _)) = DESKTOP_TABS.iter().find(|(value, _, _)| *value == name) { tab.set(*next); } } }
             }
         div { class: "card desktop-settings",
             if desktop_chat::available() {
-                div { id: "desktop-panel-files", role: "region", "aria-labelledby": "desktop-tab-files", hidden: tab() != "files",
+                div { id: "desktop-panel-files", role: "tabpanel", "aria-labelledby": "desktop-tab-files", hidden: tab() != "files",
                     local::LocalArtifacts {}
                     local::LocalChecks {}
                     intake::FolderIntake {}
                 }
-                div { id: "desktop-panel-models", role: "region", "aria-labelledby": "desktop-tab-models", hidden: tab() != "models",
+                div { id: "desktop-panel-models", role: "tabpanel", "aria-labelledby": "desktop-tab-models", hidden: tab() != "models",
                     prerequisite::Prerequisites {}
                     model::Models {}
                     transfer::Transfers {}
                 }
-                div { id: "desktop-panel-automation", role: "region", "aria-labelledby": "desktop-tab-automation", hidden: tab() != "automation",
+                div { id: "desktop-panel-automation", role: "tabpanel", "aria-labelledby": "desktop-tab-automation", hidden: tab() != "automation",
                     extension::Extensions {}
                 }
-                div { id: "desktop-panel-integrations", role: "region", "aria-labelledby": "desktop-tab-integrations", hidden: tab() != "integrations",
+                div { id: "desktop-panel-integrations", role: "tabpanel", "aria-labelledby": "desktop-tab-integrations", hidden: tab() != "integrations",
                 details { class: "desktop-section settings-section",
                 summary { class: "settings-section-summary", h2 { Icon { name: "code" } "CLI Companion" } }
                 p { "ACORN uses its bundled command-line companion for native operations. Verify it before troubleshooting an agent connection." }

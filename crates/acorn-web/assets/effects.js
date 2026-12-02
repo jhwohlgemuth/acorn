@@ -161,6 +161,8 @@ function createGridTitleGlitch(environment, schedule = setTimeout, cancel = clea
     };
     return { stop, sync };
 }
+const notificationDuration = 6000;
+const notificationOffscreen = "translateX(calc(100% + 24px))";
 function createNotifier(show, schedule = setTimeout, cancel = clearTimeout) {
     const timers = new Map();
     let nextId = 0;
@@ -169,15 +171,15 @@ function createNotifier(show, schedule = setTimeout, cancel = clearTimeout) {
             if (id !== undefined && key !== id) continue;
             cancel(timer);
             timers.delete(key);
-            show("", "info", key);
+            show("", "info", key, 0);
         }
     };
     return {
         dismiss,
         notify(message, kind = "info") {
             const id = ++nextId;
-            show(message, kind, id);
-            timers.set(id, schedule(() => dismiss(id), 6000));
+            show(message, kind, id, notificationDuration);
+            timers.set(id, schedule(() => dismiss(id), notificationDuration));
             return id;
         },
     };
@@ -374,19 +376,38 @@ function installChrome() {
         }
         titleGlitch.sync();
     }, () => window.localStorage, window.acornThemeOverride, (kind) => themeChannel?.postMessage(kind));
-    const notifications = createNotifier((message, kind, id) => {
+    const notifications = createNotifier((message, kind, id, duration) => {
         const stack = document.getElementById("notifications");
         const template = document.getElementById("notification-template");
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (!stack || !template) return;
-        if (!message) { stack.querySelector(`[data-notification-id="${id}"]`)?.remove(); return; }
+        if (!message) {
+            const leaving = stack.querySelector(`[data-notification-id="${id}"]`);
+            if (!leaving || still) { leaving?.remove(); return; }
+            leaving.removeAttribute("data-notification-id");
+            leaving.getAnimations().forEach((animation) => animation.cancel());
+            leaving.animate([{ transform: "translateX(0)", maxHeight: `${leaving.offsetHeight}px`, offset: 0, easing: "cubic-bezier(.4,0,1,1)" }, { transform: notificationOffscreen, maxHeight: `${leaving.offsetHeight}px`, paddingBlock: "16px", marginTop: "0px", offset: 0.45, easing: "ease-out" }, { transform: notificationOffscreen, maxHeight: "0px", paddingBlock: "0px", marginTop: "-8px", offset: 1 }], { duration: 200, fill: "forwards" })
+                .finished.finally(() => leaving.remove());
+            setTimeout(() => leaving.remove(), 350);
+            return;
+        }
         const region = template.cloneNode(true);
         region.removeAttribute("id");
         region.hidden = false;
         region.dataset.notificationId = String(id);
-        region.dataset.kind = ["success", "warning"].includes(kind) ? kind : "info";
+        region.dataset.kind = ["error", "success", "warning"].includes(kind) ? kind : "info";
+        if (kind === "error") region.setAttribute("role", "alert");
         region.querySelector(".notification-text").textContent = message;
         region.querySelector("button").addEventListener("click", () => notifications.dismiss(id));
+        const progress = document.createElement("span");
+        progress.className = "notification-progress";
+        progress.setAttribute("aria-hidden", "true");
+        region.append(progress);
         stack.append(region);
+        if (!still) {
+            region.animate([{ transform: notificationOffscreen }, { transform: "translateX(0)" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+            progress.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration, fill: "forwards" });
+        }
     });
     const tourKey = "acorn.tour.completed.v1";
     const setTourCompleted = (completed) => {
@@ -625,8 +646,24 @@ if (document.addEventListener) {
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") document.querySelectorAll(dismissibleDetails).forEach((popup) => { popup.removeAttribute("open"); popup.querySelector("summary").focus(); });
     });
-    document.addEventListener("dragover", (event) => { if (event.target.closest?.("[data-workspace-drop]")) event.preventDefault(); });
+    const clearDropTargets = (except) => document.querySelectorAll("[data-workspace-drop][data-drag-over]").forEach((zone) => { if (zone !== except) zone.removeAttribute("data-drag-over"); });
+    document.addEventListener("dragover", (event) => {
+        const zone = event.target.closest?.("[data-workspace-drop]");
+        clearDropTargets(zone);
+        if (zone) {
+            event.preventDefault();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+            zone.setAttribute("data-drag-over", "true");
+        }
+    });
+    document.addEventListener("dragleave", (event) => {
+        const zone = event.target.closest?.("[data-workspace-drop]");
+        if (!event.relatedTarget) clearDropTargets();
+        else if (zone && !zone.contains(event.relatedTarget)) zone.removeAttribute("data-drag-over");
+    });
+    document.addEventListener("dragend", () => clearDropTargets());
     document.addEventListener("drop", (event) => {
+        clearDropTargets();
         if (event.target.closest?.("[data-workspace-drop]")) { event.preventDefault(); window.acornWorkspace.drop(event); }
     });
 }

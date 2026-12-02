@@ -25,36 +25,27 @@ fn main() -> io::Result<()> {
     }
     let assets = [
         ("../../docs/src/_assets/acorn.svg", "assets/generated/acorn.svg"),
-        ("../../docs/src/_assets/dark/app-icon.png", "assets/generated/dark/app-icon.png"),
         ("../../docs/src/_assets/dark/app-icon.svg", "assets/generated/dark/app-icon.svg"),
-        ("../../docs/src/_assets/dark/banner.png", "assets/generated/dark/banner.png"),
+        ("../../docs/src/_assets/grid/app-icon-clu.svg", "assets/generated/grid/app-icon-clu.svg"),
+        ("../../docs/src/_assets/grid/app-icon-neon.svg", "assets/generated/grid/app-icon-neon.svg"),
         (
-            "../../docs/src/_assets/grid/app-icon-clu-v2.svg",
-            "assets/generated/grid/app-icon-clu.svg",
-        ),
-        (
-            "../../docs/src/_assets/grid/app-icon-neon-v2.svg",
-            "assets/generated/grid/app-icon-neon.svg",
-        ),
-        (
-            "../../docs/src/_assets/grid/app-icon-quorra-v2.svg",
+            "../../docs/src/_assets/grid/app-icon-quorra.svg",
             "assets/generated/grid/app-icon-quorra.svg",
         ),
         (
-            "../../docs/src/_assets/grid/app-icon-rinzler-v2.svg",
+            "../../docs/src/_assets/grid/app-icon-rinzler.svg",
             "assets/generated/grid/app-icon-rinzler.svg",
         ),
-        ("../../docs/src/_assets/grid/app-icon-v2.png", "assets/generated/grid/app-icon.png"),
-        ("../../docs/src/_assets/grid/app-icon-v2.svg", "assets/generated/grid/app-icon.svg"),
-        ("../../docs/src/_assets/grid/banner-v13.png", "assets/generated/grid/banner.png"),
-        ("../../docs/src/_assets/light/app-icon.png", "assets/generated/light/app-icon.png"),
+        ("../../docs/src/_assets/grid/app-icon.png", "assets/generated/grid/app-icon.png"),
+        ("../../docs/src/_assets/grid/app-icon.svg", "assets/generated/grid/app-icon.svg"),
+        ("../../docs/src/_assets/grid/banner-still.svg", "assets/generated/grid/banner-still.svg"),
+        ("../../docs/src/_assets/grid/banner.svg", "assets/generated/grid/banner.svg"),
         ("../../docs/src/_assets/light/app-icon.svg", "assets/generated/light/app-icon.svg"),
-        ("../../docs/src/_assets/light/banner.png", "assets/generated/light/banner.png"),
+        ("../../docs/src/_assets/light/banner.svg", "assets/generated/light/banner.svg"),
         ("../../docs/src/_assets/schema-logos/github.svg", "assets/generated/github.svg"),
         ("../../docs/src/_assets/schema-logos/gitlab.svg", "assets/generated/gitlab.svg"),
-        ("../../docs/src/_assets/uswds/app-icon.png", "assets/generated/uswds/app-icon.png"),
         ("../../docs/src/_assets/uswds/app-icon.svg", "assets/generated/uswds/app-icon.svg"),
-        ("../../docs/src/_assets/uswds/banner.png", "assets/generated/uswds/banner.png"),
+        ("../../docs/src/_assets/uswds/banner.svg", "assets/generated/uswds/banner.svg"),
         ("../acorn-wasm/web/webmcp.js", "assets/generated/webmcp.js"),
     ];
     fs::create_dir_all("assets/generated/dark")

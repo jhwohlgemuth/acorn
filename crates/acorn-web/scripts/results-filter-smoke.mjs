@@ -31,7 +31,7 @@ try {
         ["FAIR assessment", "Assess FAIR", "Show FAIR findings by severity"],
     ]) {
         await page.locator('nav a[title="Review"]').click();
-        await page.getByRole("group", { name: "Review type" }).getByRole("button", { name: tool, exact: true }).click();
+        await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: tool, exact: true }).click();
         await page.getByRole("button", { name: "Use example", exact: true }).click();
         await page.getByRole("button", { name: action, exact: true }).click();
         const settings = page.locator(".results .result-settings").first();
@@ -82,7 +82,7 @@ try {
         assert.equal(await sort.evaluate((button) => getComputedStyle(button).borderWidth), "1px", `${tool}: selected Sort has a single border`);
         assert.equal(await sort.evaluate((button) => getComputedStyle(button).outlineStyle), "none", `${tool}: selected Sort has no persistent outline`);
         assert.match((await sort.evaluate(selectedStyle)).shadow, /inset/);
-        const review = page.getByRole("group", { name: "Review type" }).getByRole("button", { pressed: true });
+        const review = page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { selected: true });
         assert.match((await review.evaluate(selectedStyle)).shadow, /inset/);
         const regex = page.getByRole("button", { name: "Regular expression" });
         const caseSensitive = page.getByRole("button", { name: "Case sensitive" });

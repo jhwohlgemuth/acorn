@@ -1,9 +1,0 @@
-{
-  "generator": "built-in image_gen",
-  "banner": "Use case: precise-object-edit. Image 1 is the edit target, the current ACORN banner. Image 2 is the EXACT ORIGINAL LOGO LEAF silhouette to insert. Replace ONLY the rounded cartoon oak leaf in image 1 with the actual sharp-lobed, serrated oak leaf silhouette from image 2. Faithfully COPY image 2's contour including its pointed small serrations, deeply cut asymmetrical lobes and curved narrow petiole; do not invent, round, simplify or reinterpret the leaf. Remove image 2's dark background; use only its solid cyan silhouette. Fit this actual leaf into the same leaf footprint and LEFT-OF-STEM position in image 1, with the petiole attached at the same point on the cap. Leaf should remain smooth vector-like, NOT pixelated. Color leaf solid cyan matching the acorn accent. Everything else in image 1 must stay unchanged: all solid angular ice-white a c R n letters, their exact shapes, sizes and spacing; cyan medium-pixel acorn body, its four grooves, navy interior and lower inset; pixelated rightward-bending acorn STEM with square tip. Preserve canvas size, layout, all body pixel steps, colors and transparency. No new details, no typography changes, no shading, gradient, glow, haze, texture or shadows. Output transparent background. Only substitute the precise actual leaf from image 2.",
-  "references": [
-    "banner-v12.png",
-    "../../../../crates/acorn-cli/assets/images/logo_leaf.svg"
-  ],
-  "reference_render": "target/grid-artwork/actual-leaf-reference.png"
-}

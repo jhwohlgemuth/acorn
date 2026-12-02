@@ -67,16 +67,6 @@ pub enum ReadabilityType {
     #[display("smog")]
     SMOG,
 }
-impl From<&str> for ReadabilityType {
-    fn from(value: &str) -> Self {
-        ReadabilityType::from_string(value)
-    }
-}
-impl From<String> for ReadabilityType {
-    fn from(value: String) -> Self {
-        ReadabilityType::from_string(&value)
-    }
-}
 impl ReadabilityType {
     /// Calculate Readability for a given text and readability type
     pub fn calculate(self, text: &str) -> f64 {
@@ -107,8 +97,8 @@ impl ReadabilityType {
     pub fn full_name(self) -> &'static str {
         match self {
             | Self::ARI => "Automated Readability Index",
-            | Self::CLI => "Coleman–Liau Index",
-            | Self::FKGL => "Flesch–Kincaid Grade Level",
+            | Self::CLI => "Coleman-Liau Index",
+            | Self::FKGL => "Flesch-Kincaid Grade Level",
             | Self::FRES => "Flesch Reading Ease",
             | Self::GFI => "Gunning Fog Index",
             | Self::Lix => "Läsbarhetsindex (Readability Index)",
@@ -126,6 +116,27 @@ impl ReadabilityType {
             | ReadabilityType::Lix => MAX_ALLOWED_LIX,
             | ReadabilityType::SMOG => MAX_ALLOWED_SMOG,
         }
+    }
+    pub(crate) fn round(self, score: f64) -> f64 {
+        let bounded = match self {
+            | ReadabilityType::FRES => score.clamp(0.0, 100.0),
+            | _ => score,
+        };
+        let scaled = bounded * 100.0;
+        match scaled.is_finite() {
+            | true => scaled.round() / 100.0,
+            | false => bounded,
+        }
+    }
+}
+impl From<&str> for ReadabilityType {
+    fn from(value: &str) -> Self {
+        ReadabilityType::from_string(value)
+    }
+}
+impl From<String> for ReadabilityType {
+    fn from(value: String) -> Self {
+        ReadabilityType::from_string(&value)
     }
 }
 impl From<ReadabilityType> for String {
@@ -146,7 +157,7 @@ pub fn automated_readability_index(text: &str) -> f64 {
     let words = word_count(text);
     let sentences = sentence_count(text);
     let score = 4.71 * (letters as f64 / words as f64) + 0.5 * (words as f64 / sentences as f64) - 21.43;
-    (score * 100.0).round() / 100.0
+    ReadabilityType::ARI.round(score)
 }
 /// Coleman-Liau Index (CLI)
 ///
@@ -156,7 +167,7 @@ pub fn coleman_liau_index(text: &str) -> f64 {
     let words = word_count(text);
     let sentences = sentence_count(text);
     let score = (0.0588 * 100.0 * (letters as f64 / words as f64)) - (0.296 * 100.0 * (sentences as f64 / words as f64)) - 15.8;
-    (score * 100.0).round() / 100.0
+    ReadabilityType::CLI.round(score)
 }
 /// Count the number of "complex words"[^complex] in a given text
 ///
@@ -254,7 +265,7 @@ pub fn flesch_kincaid_grade_level(text: &str) -> f64 {
     let sentences = sentence_count(text);
     let syllables = syllable_count(text);
     let score = 0.39 * (words as f64 / sentences as f64) + 11.8 * (syllables as f64 / words as f64) - 15.59;
-    (score * 100.0).round() / 100.0
+    ReadabilityType::FKGL.round(score)
 }
 /// Flesch Reading Ease Score (FRES)
 ///
@@ -268,7 +279,7 @@ pub fn flesch_reading_ease_score(text: &str) -> f64 {
     let sentences = sentence_count(text);
     let syllables = syllable_count(text);
     let score = 206.835 - (1.015 * words as f64 / sentences as f64) - (84.6 * syllables as f64 / words as f64);
-    (score * 100.0).round() / 100.0
+    ReadabilityType::FRES.round(score)
 }
 /// Gunning Fog Index (GFI)
 ///
@@ -282,7 +293,7 @@ pub fn gunning_fog_index(text: &str) -> f64 {
     let complex_words = complex_word_count(text);
     let sentences = sentence_count(text);
     let score = 0.4 * ((words as f64 / sentences as f64) + (100.0 * (complex_words as f64 / words as f64)));
-    (score * 100.0).round() / 100.0
+    ReadabilityType::GFI.round(score)
 }
 /// Count the number of letters in a given text
 ///
@@ -306,7 +317,7 @@ pub fn lix(text: &str) -> f64 {
     let sentences = sentence_count(text);
     let long_words = long_word_count(text);
     let score = (words as f64 / sentences as f64) + 100.0 * (long_words as f64 / words as f64);
-    (score * 100.0).round() / 100.0
+    ReadabilityType::Lix.round(score)
 }
 /// Count the number of "long words"[^long] in a given text
 ///
@@ -409,7 +420,7 @@ pub fn smog(text: &str) -> f64 {
     let sentences = sentence_count(text);
     let complex_words = complex_word_count(text);
     let score = 1.0430 * (30.0 * (complex_words as f64 / sentences as f64)).sqrt() + 3.1291;
-    (score * 100.0).round() / 100.0
+    ReadabilityType::SMOG.round(score)
 }
 /// Count the number of syllables in a given text
 /// ### Example

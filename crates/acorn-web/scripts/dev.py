@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -24,7 +25,9 @@ terminal = termios.tcgetattr(sys.stdin) if termios is not None and sys.stdin.isa
 
 def launch(command, cwd, environment):
     options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
-    return subprocess.Popen(command, cwd=cwd, env=environment, **options)
+    executable = shutil.which(command[0], path=environment.get("PATH"))
+    resolved = [executable or command[0], *command[1:]]
+    return subprocess.Popen(resolved, cwd=cwd, env=environment, **options)
 
 
 def stop(_signum=None, _frame=None):

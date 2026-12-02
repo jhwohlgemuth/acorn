@@ -81,7 +81,7 @@ try {
         const reviewTab = { "Research Activity": "Metadata", "Metadata standard": "Metadata", "FAIR assessment": "FAIR assessment", "Readability": "Readability" }[name];
         const title = reviewTab ? "Review" : name;
         await page.locator(`nav a[title="${title}"]`).click();
-        if (reviewTab) await page.getByRole("group", { name: "Review type" }).getByRole("button", { name: reviewTab, exact: true }).click();
+        if (reviewTab) await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: reviewTab, exact: true }).click();
         if (name === "Settings" && await page.locator("#appearance-settings").getAttribute("open") === null) {
             await page.locator("#appearance-settings > summary").click();
         }
@@ -989,7 +989,7 @@ try {
     await page.locator(".notifications button").evaluateAll((buttons) => buttons.forEach((button) => button.click()));
     await nav("Home");
     await page.locator(".banner-uswds").waitFor({ state: "visible" });
-    assert.equal(await page.locator(".banner-light").isVisible(), false);
+    assert.equal(await page.locator(".banner-mark").isVisible(), false);
     assert.ok(await page.locator(".banner-uswds").evaluate((image) => image.complete && image.naturalWidth > 0));
     const bannerSpacing = () => page.evaluate(() => document.querySelector(".home-subtitle").getBoundingClientRect().top - document.querySelector(".banner-uswds").getBoundingClientRect().bottom);
     assert.ok(await bannerSpacing() >= 4, "USWDS Home banner does not overlap its subtitle at desktop width");
@@ -1079,7 +1079,7 @@ try {
     await menu.click();
     await workflow.getByRole("link", { name: "Open related tool" }).click();
     await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
-    await page.getByRole("group", { name: "Review type" }).getByRole("button", { name: "Readability", exact: true, pressed: true }).waitFor();
+    await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     await nav("ACORN Skill");
     await page.locator(".workflow-example").last().waitFor();
     assert.equal(await page.locator(".workflow-example").count(), 4);
@@ -1349,8 +1349,8 @@ try {
     await page.locator(".sidebar-session").getByText("0 activities · 0 files", { exact: true }).waitFor();
     checks.push("Deleting app data removes loaded files and validated records");
     await nav("Home");
-    await page.locator(".banner-light").waitFor({ state: "visible" });
-    assert.equal(await page.locator(".banner-dark").isVisible(), false);
+    await page.locator(".banner-mark").waitFor({ state: "visible" });
+    assert.equal(await page.locator(".banner-mark .banner-text").evaluate((path) => getComputedStyle(path).fill), "rgb(38, 38, 38)", "Light Home banner letters use the light ink");
     assert.equal(await page.locator(".banner-uswds").isVisible(), false);
     await shot("home-light");
     const sha = "a".repeat(40);
@@ -1373,12 +1373,13 @@ try {
         await route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: typeof body === "string" ? body : JSON.stringify(body) });
     });
     await page.locator(".remote-entry > summary").click();
-    await page.locator("#repository-token").fill("browser-test-secret");
-    await page.getByRole("button", { name: "Save token", exact: true }).click();
-    await page.getByText("Token •••••••• configured for all repository URLs.").waitFor();
-    for (const [index, source] of ["acorn-test/bucket", "https://gitlab.com/acorn-test/bucket"].entries()) {
+    await page.locator(".repository-options > summary").click();
+    for (const [index, source, host] of [[0, "acorn-test/bucket", "github.com"], [1, "https://gitlab.com/acorn-test/bucket", "gitlab.com"]]) {
         await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill(source);
-        await page.getByRole("combobox", { name: "Branch / tag / commit (optional)", exact: true }).fill(source.startsWith("https") ? "release/v1" : "main");
+        await page.locator("#repository-token").fill("browser-test-secret");
+        await page.getByRole("button", { name: `Save token for ${host}`, exact: true }).click();
+        await page.getByText(`Token •••••••• stored for ${host}.`).waitFor();
+        await page.getByRole("combobox", { name: "Reference (optional)", exact: true }).fill(source.startsWith("https") ? "release/v1" : "main");
         await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click();
         await page.locator('.bucket-success[role="status"]').getByText(`${index + 1} buckets · ${index + 1} files · 0 entries skipped · 0 downloads unavailable.`, { exact: true }).waitFor();
         await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).waitFor();
@@ -1398,9 +1399,11 @@ try {
     assert.ok(observedHeaders.filter(({ url, method }) => url.includes("gitlab.com") && method === "GET").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
     assert.ok(observedRemote.every((url) => !url.includes("browser-test-secret")));
     await page.getByRole("button", { name: "Remove token" }).click();
-    assert.equal(await page.evaluate(() => window.acornRemote.credentialStatus()), "");
+    assert.equal(await page.evaluate(() => window.acornRemote.credentialStatus()), "github.com");
     await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill("acorn-test/bucket");
-    await page.getByRole("combobox", { name: "Branch / tag / commit (optional)", exact: true }).fill("pending");
+    await page.getByRole("button", { name: "Remove token" }).click();
+    assert.equal(await page.evaluate(() => window.acornRemote.credentialStatus()), "");
+    await page.getByRole("combobox", { name: "Reference (optional)", exact: true }).fill("pending");
     await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: /cancelled/ }).waitFor();
@@ -1633,7 +1636,7 @@ try {
     checks.push("Big-O manual and discovered pairs preserve symbolic verdicts, ordered results, input bounds, and unmatched-pair errors");
     const fairMatrix = await context.newPage();
     await fairMatrix.goto(origin + prefix + "/review");
-    await fairMatrix.getByRole("group", { name: "Review type" }).getByRole("button", { name: "FAIR assessment", exact: true }).click();
+    await fairMatrix.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     await fairMatrix.locator(".tool-settings > summary").click();
     for (const [standard, content] of [
         ["RADS", validActivity],
@@ -1725,8 +1728,8 @@ try {
         await celebration.screenshot({ path: resolve(output, `celebration-${reducedMotion}.png`) });
         await burst.waitFor({ state: "detached" });
         await celebration.getByRole("button", { name: "Validate", exact: true }).click();
-        await celebration.getByRole("group", { name: "Review type" }).getByRole("button", { name: "FAIR assessment", exact: true }).click();
-        await celebration.getByRole("group", { name: "Review type" }).getByRole("button", { name: "Metadata", exact: true }).click();
+        await celebration.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "FAIR assessment", exact: true }).click();
+        await celebration.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "Metadata", exact: true }).click();
         await celebration.locator("#content-editor").fill(validActivity);
         await celebration.getByRole("button", { name: "Validate", exact: true }).click();
         await celebration.locator(".results .status:not(.invalid)").waitFor();

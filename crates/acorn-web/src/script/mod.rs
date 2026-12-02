@@ -104,8 +104,8 @@ pub(crate) async fn clear_remote_history_counts() -> Result<(usize, usize), Stri
 pub(crate) fn clear_template_link() {
     EventName::from(["clear", "template", "link"]).fire(js!("window.acornUrl.setParameters('template', null)"));
 }
-pub(crate) async fn clear_workspace_credential() -> Result<bool, String> {
-    query("clear_workspace_credential", js!("const removed = window.acornRemote?.clearCredential() ?? false; const field = document.getElementById('repository-token'); if (field) field.value = ''; return removed;")).await
+pub(crate) async fn clear_workspace_credential(url: &str) -> Result<bool, String> {
+    query("clear_workspace_credential", js!("const removed = window.acornRemote?.clearCredential({url}) ?? false; const field = document.getElementById('repository-token'); if (field) field.value = ''; return removed;")).await
 }
 pub(crate) fn close_details(restore_focus: bool) {
     EventName::from(["close", "details"]).fire(js!("window.acornDetails?.close({restore_focus})"));
@@ -358,6 +358,9 @@ pub(crate) fn focus_desktop_chat(open: bool) {
         "requestAnimationFrame(() => document.getElementById({open} ? 'oakley-message' : 'oakley-launcher')?.focus())"
     ));
 }
+pub(crate) fn focus_element(id: &str) {
+    EventName::from(["focus", "element"]).fire(js!("document.getElementById({id})?.focus()"));
+}
 pub(crate) fn focus_home_source_trigger() {
     EventName::from(["focus", "home", "source", "trigger"]).fire(js!("document.getElementById('home-source-trigger')?.focus()"));
 }
@@ -540,6 +543,9 @@ pub(crate) fn query<T: DeserializeOwned>(name: &'static str, source: Result<Stri
 pub(crate) async fn read_remote_history() -> Result<BucketHistory, String> {
     query("read_remote_history", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.history.read();")).await
 }
+pub(crate) async fn repository_credential_context(url: &str) -> Result<serde_json::Value, String> {
+    query("repository_credential_context", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.credentialContext({url});")).await
+}
 pub(crate) async fn read_remote_history_counts() -> Result<(usize, usize), String> {
     query("read_remote_history_counts", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); const history = window.acornRemote.history.read(); return [history.repositories.length, history.refs.length];")).await
 }
@@ -681,8 +687,8 @@ pub(crate) fn set_sidebar_collapsed(collapsed: bool) {
         "try { sessionStorage.setItem('acorn-sidebar-collapsed', String({collapsed})); } catch {}"
     ));
 }
-pub(crate) async fn set_workspace_credential() -> Result<serde_json::Value, String> {
-    query("set_workspace_credential", js!("try { const field = document.getElementById('repository-token'); const status = window.acornRemote.setCredential(field.value); field.value = ''; return {status: status}; } catch(error) { return {error: error.message}; }")).await
+pub(crate) async fn set_workspace_credential(url: &str) -> Result<serde_json::Value, String> {
+    query("set_workspace_credential", js!("try { const field = document.getElementById('repository-token'); const status = window.acornRemote.setCredential({url}, field.value); field.value = ''; return {status: status}; } catch(error) { return {error: error.message}; }")).await
 }
 pub(crate) fn share_template_link(id: &str) {
     EventName::from(["share", "template", "link"]).fire(js!(

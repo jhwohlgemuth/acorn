@@ -1315,7 +1315,7 @@ pub fn check_readability_for_text_with_threshold(text: &str, metric: Readability
     let assessment = ReadabilityScore::new(metric, calculated, threshold);
     let message = assessment.to_string();
     CheckBatch::from(if assessment.is_excessive() {
-        let severity = match assessment.severity() {
+        let severity = match assessment.into() {
             | ReadabilitySeverity::Fail => CheckSeverity::Warning,
             | ReadabilitySeverity::Pass => CheckSeverity::Info,
         };

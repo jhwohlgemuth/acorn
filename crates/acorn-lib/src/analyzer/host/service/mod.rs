@@ -510,7 +510,7 @@ where
                 let uri = path.file_name_with_parent();
                 if assessment.is_excessive() {
                     let errors = crate::analyzer::error::ErrorKind::Readability(assessment);
-                    let severity = match assessment.severity() {
+                    let severity = match assessment.into() {
                         | ReadabilitySeverity::Fail => CheckSeverity::Warning,
                         | ReadabilitySeverity::Pass => CheckSeverity::Info,
                     };

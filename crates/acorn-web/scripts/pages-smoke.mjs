@@ -349,7 +349,9 @@ try {
     await page.evaluate(() => window.acornChrome.notifications.notify("Second timed notification"));
     const stacked = await page.locator(".notifications .notification").evaluateAll((notices) => notices.slice(-2).map((notice) => notice.getBoundingClientRect().toJSON()));
     assert.ok(stacked.length === 2 && stacked[0].bottom + 7 <= stacked[1].top, "Timed notifications stack vertically without overlapping");
-    await page.locator(".notifications .notification").last().getByRole("button", { name: "Dismiss notification" }).click();
+    const timedNotice = page.locator(".notifications .notification", { hasText: "Second timed notification" });
+    await timedNotice.getByRole("button", { name: "Dismiss notification" }).click();
+    await timedNotice.waitFor({ state: "detached" });
     assert.match(await page.locator(".notifications .notification").last().locator(".notification-text").textContent(), /Moved Statuses up/, "Dismissing one notification keeps the older one");
     await page.locator(".notifications .notification").first().waitFor({ state: "hidden", timeout: 8000 });
     await page.getByRole("button", { name: "Move Statuses down" }).focus();
@@ -462,9 +464,9 @@ try {
     assert.equal(await selectedResultSort.evaluate((button) => getComputedStyle(button).outlineStyle), "none", "Selected Results sort buttons have no persistent outline");
     const reviewInput = await page.locator("#content").inputValue();
     const metadataResult = await page.locator(".results").textContent();
-    assert.equal(await page.getByRole("group", { name: "Review type" }).getByRole("button").count(), 3);
+    assert.equal(await page.getByRole("tablist", { name: "Review type" }).getByRole("tab").count(), 3);
     for (const mode of ["FAIR assessment", "Readability", "Metadata"]) {
-        await page.getByRole("button", { name: mode, exact: true }).click();
+        await page.getByRole("tab", { name: mode, exact: true }).click();
         if (mode === "Metadata") assert.equal(await page.locator(".results").textContent(), metadataResult, "Returning to Metadata keeps its generated result");
         else await page.getByText("Ready when you are").waitFor();
         assert.equal(await page.locator("#content").inputValue(), reviewInput, `${mode} preserves the review input`);
@@ -473,13 +475,13 @@ try {
         else if (mode === "Readability") fragment = "#readability";
         await page.waitForFunction((expected) => location.hash === expected, fragment);
     }
-    await page.getByRole("button", { name: "FAIR assessment", exact: true }).click();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     await page.getByRole("button", { name: "Assess FAIR", exact: true }).click();
     await page.getByRole("button", { name: "Copy result", exact: true }).waitFor();
     const fairResult = await page.locator(".results").textContent();
-    await page.getByRole("button", { name: "Metadata", exact: true }).click();
+    await page.getByRole("tab", { name: "Metadata", exact: true }).click();
     assert.equal(await page.locator(".results").textContent(), metadataResult, "Review tabs retain separate generated results");
-    await page.getByRole("button", { name: "FAIR assessment", exact: true }).click();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     assert.equal(await page.locator(".results").textContent(), fairResult, "Returning to FAIR keeps its generated result");
     await page.locator('nav a[title="Discover identifiers"]').click();
     await page.getByRole("heading", { name: "Discover identifiers", exact: true }).waitFor();
@@ -499,26 +501,26 @@ try {
     const retainedDiscoverInput = await page.locator("#content").inputValue();
     const retainedDiscoverResult = await page.locator(".results").textContent();
     await page.locator('nav a[title="Review"]').click();
-    await page.getByRole("button", { name: "FAIR assessment", exact: true }).click();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     assert.equal(await page.locator("#content").inputValue(), reviewInput, "Review input survives tool navigation");
     assert.equal(await page.locator(".results").textContent(), fairResult, "Review results survive tool navigation");
     await page.locator('nav a[title="Discover identifiers"]').click();
     assert.equal(await page.locator("#content").inputValue(), retainedDiscoverInput, "Discover input survives tool navigation");
     assert.equal(await page.locator(".results").textContent(), retainedDiscoverResult, "Discover results survive tool navigation");
     await page.locator('nav a[title="Review"]').click();
-    await page.getByRole("button", { name: "FAIR assessment", exact: true }).click();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     await page.waitForFunction(() => location.hash === "#fair");
     await page.reload();
     await waitForServices(page);
-    await page.getByRole("button", { name: "FAIR assessment", exact: true, pressed: true }).waitFor();
-    await page.getByRole("button", { name: "Readability", exact: true }).click();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true, selected: true }).waitFor();
+    await page.getByRole("tab", { name: "Readability", exact: true }).click();
     await page.waitForFunction(() => location.hash === "#readability");
     await page.reload();
     await waitForServices(page);
-    await page.getByRole("button", { name: "Readability", exact: true, pressed: true }).waitFor();
+    await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     await page.goBack();
-    await page.getByRole("button", { name: "FAIR assessment", exact: true, pressed: true }).waitFor();
-    await page.getByRole("button", { name: "Metadata", exact: true }).click();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true, selected: true }).waitFor();
+    await page.getByRole("tab", { name: "Metadata", exact: true }).click();
     await page.waitForFunction(() => location.hash === "");
     await page.getByRole("button", { name: /Use example/ }).click();
     const toolSettings = page.locator(".tool-settings");
@@ -532,7 +534,7 @@ try {
     assert.deepEqual(await settingLabels(), ["Standard", "Format"]);
     await standardChoices.getByRole("button", { name: "RADS", exact: true }).click();
     assert.deepEqual(await settingLabels(), ["Standard", "Format", "Skip checks", "Readability metric", "Vocabulary matching"]);
-    assert.match(await page.locator('.review-modes button[aria-pressed="true"]').first().evaluate((button) => getComputedStyle(button).boxShadow), /inset/, "Selected Review modes have an inner shadow");
+    assert.match(await page.locator('.review-modes [role=tab][aria-selected="true"]').first().evaluate((button) => getComputedStyle(button).boxShadow), /inset/, "Selected Review modes have an inner shadow");
     assert.equal(await page.locator('.vocabulary-choices button[aria-pressed="true"]').first().evaluate((button) => getComputedStyle(button).boxShadow), "none", "Selected Vocabulary matching has no inner shadow");
     const vocabularyChoices = page.locator(".vocabulary-choices");
     const vocabularyPositions = await vocabularyChoices.locator("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().left));
@@ -595,7 +597,7 @@ try {
     await validationTypes.getByRole("button", { name: /^All/ }).click();
     assert.equal(await validationTypes.getByRole("button", { name: /^All/ }).getAttribute("aria-pressed"), "false");
     assert.deepEqual(await skipGeometry(), beforeSkipAll, "Clearing every skip check keeps the controls in place");
-    await page.getByRole("button", { name: "FAIR assessment", exact: true }).click();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     const fairExample = page.getByRole("button", { name: /Use example/ });
     if (await fairExample.count()) await fairExample.click();
     if (await page.locator(".tool-settings").getAttribute("open") === null) await page.locator(".tool-settings > summary").click();
@@ -607,7 +609,7 @@ try {
     await page.getByText("No FAIR checks were run.").waitFor();
     assert.equal(await page.locator('.diagnostic-group[data-category="fair"] .diagnostic').count(), 0);
     await fairTypes.getByRole("button", { name: /^All/ }).click();
-    await page.getByRole("button", { name: "Metadata", exact: true }).click();
+    await page.getByRole("tab", { name: "Metadata", exact: true }).click();
     const discovery = (await readFile(new URL("../assets/examples/discovery.txt", import.meta.url), "utf8")).replace(/\r\n?/g, "\n");
     await page.locator('nav a[title="Discover identifiers"]').click();
     await page.getByRole("heading", { name: "Discover identifiers", exact: true }).waitFor();
@@ -643,19 +645,19 @@ try {
     const direct = await page.goto(`${origin}${prefix}/readability`);
     assert.equal(direct.status(), 404, "Exercise GitHub Pages' custom 404 response");
     await waitForServices(page);
-    await page.getByRole("button", { name: "Readability", exact: true, pressed: true }).waitFor();
+    await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     await page.reload();
     await waitForServices(page);
-    await page.getByRole("button", { name: "Readability", exact: true, pressed: true }).waitFor();
+    await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     for (const legacy of ["metadata", "research-activity", "metadata-standard"]) {
         await page.goto(`${origin}${prefix}/${legacy}`);
         await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
         await waitForServices(page);
-        assert.equal(await page.getByRole("group", { name: "Review type" }).getByRole("button").count(), 3);
+        assert.equal(await page.getByRole("tablist", { name: "Review type" }).getByRole("tab").count(), 3);
     }
     await page.goto(`${origin}${prefix}/review#readability`);
     await waitForServices(page);
-    await page.getByRole("button", { name: "Readability", exact: true, pressed: true }).waitFor();
+    await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     assert.equal(new URL(page.url()).hash, "#readability", "Direct Review links retain their tab fragment");
     for (const [name, slug] of [["ASPECT", "aspect"], ["S3A", "s3a"]]) {
         await page.locator(`nav a[title="${name}"]`).click();
@@ -678,7 +680,7 @@ try {
     assert.equal(await missingGif.getAttribute("alt"), "My acorn is missing");
     await missingGif.evaluate(image => image.decode());
     assert.equal(await missingGif.evaluate(image => image.naturalWidth), 400);
-    assert.equal(await missingGif.evaluate(image => getComputedStyle(image).objectFit), "cover");
+    assert.equal(await missingGif.evaluate(image => getComputedStyle(image).objectFit), "contain");
     assert.equal(Math.round((await missingGif.boundingBox()).width), await page.locator(".missing-page-card").evaluate(card => card.clientWidth));
     await page.getByRole("link", { name: "Return Home", exact: true }).waitFor();
     await page.locator('nav a[title="Geospatial"]').click();

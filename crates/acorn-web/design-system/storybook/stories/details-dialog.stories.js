@@ -44,7 +44,7 @@ function render(args, context) {
             ),
           ),
         ),
-    close,
+    el("div", { class: "scenario-dialog-actions" }, close),
   );
   opener.addEventListener("click", () => {
     if (!dialog.open) dialog.showModal();

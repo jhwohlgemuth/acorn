@@ -1,6 +1,12 @@
 const remoteLimits = { entries: 10000, file: 2 * 1024 * 1024, files: 500, listing: 10 * 1024 * 1024, total: 32 * 1024 * 1024 };
 class RemoteSizeError extends Error {}
-class RemoteTransportError extends Error {}
+class RemoteTransportError extends Error {
+    constructor(message, diagnostic) {
+        super(message);
+        this.diagnostic = diagnostic;
+        this.name = "RemoteTransportError";
+    }
+}
 function createBucketHistory(storage = () => window.localStorage) {
     const key = "acorn.bucket-history.v1";
     const read = () => {
@@ -48,23 +54,39 @@ function createRemoteLoader() {
     const credentials = createRepositoryCredentials();
     const file = createRemoteFileLoader();
     const history = createBucketHistory();
+    const credentialContext = (input) => {
+        try {
+            const source = parseRemoteBucket(input);
+            const host = source.credentialHost;
+            return { host, kind: source.kind, saved: Boolean(credentials.read(source.kind, host)) };
+        } catch { return { host: "", kind: "", saved: false }; }
+    };
     return {
         cancel() { active?.abort(); active = undefined; file.cancel(); },
         clearData() { const historyCleared = history.clear(); const credentialCleared = credentials.clear(); return historyCleared && credentialCleared; },
+        credentialContext,
         file,
         history,
-        credentialStatus() {
-            const saved = credentials.read();
-            if (!saved) return "";
-            if (saved.scope === "app") return "all repository URLs";
-            return saved.scope === "host" ? `${saved.host} (save again for all URLs)` : `${saved.host}/${saved.project} (repository only; save again for all URLs)`;
+        credentialStatus(input = "") {
+            if (input.trim()) {
+                const context = credentialContext(input);
+                return context.saved ? context.host : "";
+            }
+            const hosts = credentials.hosts();
+            return hosts.length > 1 ? `${hosts.length} repository hosts` : hosts[0] || "";
         },
-        clearCredential() { return credentials.clear(); },
-        setCredential(token) {
+        clearCredential(input = "") {
+            if (!input.trim()) return credentials.clear();
+            const context = credentialContext(input);
+            return context.host ? credentials.clear(context.kind, context.host) : false;
+        },
+        setCredential(input, token) {
             const cleaned = token.trim();
             if (!cleaned || cleaned.length > 4096 || /[\r\n]/.test(cleaned)) throw new Error("Enter a valid token.");
-            credentials.set(cleaned);
-            return "all repository URLs";
+            const context = credentialContext(input);
+            if (!context.host) throw new Error("Enter a valid repository URL before saving a token.");
+            credentials.set(context.kind, context.host, cleaned);
+            return context.host;
         },
         async load(input, branch, onProgress = () => {}) {
             window.acornWorkspace.cancel();
@@ -75,39 +97,71 @@ function createRemoteLoader() {
             try {
                 const source = parseRemoteBucket(input, branch);
                 history.remember(input, branch);
-                const credential = credentials.read();
-                token = credential && (credential.scope === "app" || credential.host === new URL(source.origin).host && credential.kind === source.kind && (credential.scope === "host" || credential.project === source.project)) ? credential.token : "";
+                const host = source.credentialHost;
+                token = credentials.read(source.kind, host)?.token || "";
                 return await loadRemoteBucket(source, controller.signal, fetch, token, progress => {
                     if (active === controller && !controller.signal.aborted) onProgress(progress);
                 });
             }
             catch (error) {
                 const message = controller.signal.aborted ? "Remote load cancelled or timed out. Your previous session is unchanged." : error instanceof TypeError ? "Could not load this repository. Check the URL, network connection and the server’s CORS settings." : error instanceof SyntaxError ? "The repository returned invalid data." : error.message;
-                throw new Error(token ? message.replaceAll(token, "[redacted]") : message);
+                const redacted = token ? message.replaceAll(token, "[redacted]") : message;
+                if (error instanceof RemoteTransportError && !controller.signal.aborted) throw new RemoteTransportError(redacted, error.diagnostic);
+                throw new Error(redacted);
             }
             finally { clearTimeout(timeout); if (active === controller) active = undefined; }
         },
     };
 }
 function createRepositoryCredentials(storage = () => window.sessionStorage, secure = () => window.isSecureContext) {
-    const key = "acorn.repository-credential.v1";
+    const key = "acorn.repository-credentials.v2";
+    const legacyKey = "acorn.repository-credential.v1";
     const read = () => {
-        if (!secure()) return null;
+        if (!secure()) return [];
         try {
             const value = JSON.parse(storage().getItem(key));
-            const token = typeof value?.token === "string" && value.token.length > 0 && value.token.length <= 4096 && !/[\r\n]/.test(value.token);
-            const legacy = ["github", "gitlab"].includes(value?.kind) && typeof value?.host === "string";
-            const scope = value?.scope === "app" ? "app" : legacy && value?.scope === "host" ? "host" : legacy && value?.scope === undefined && typeof value?.project === "string" ? "project" : null;
-            return token && scope ? { ...value, scope } : null;
-        } catch { return null; }
+            const saved = value?.schema === 2 && Array.isArray(value.credentials) ? value.credentials : [];
+            return saved
+                .filter((credential) => ["github", "gitlab"].includes(credential?.kind)
+                    && typeof credential?.host === "string" && credential.host.length > 0 && credential.host.length <= 255
+                    && typeof credential?.token === "string" && credential.token.length > 0 && credential.token.length <= 4096 && !/[\r\n]/.test(credential.token))
+                .map((credential) => ({ kind: credential.kind, host: credential.host.toLowerCase(), token: credential.token }));
+        } catch { return []; }
+    };
+    const write = (credentials) => {
+        if (!secure()) throw new Error("Repository tokens require a secure browser context.");
+        try {
+            const target = storage();
+            if (credentials.length) target.setItem(key, JSON.stringify({ schema: 2, credentials }));
+            else target.removeItem(key);
+            target.removeItem(legacyKey);
+        } catch { throw new Error("Session storage is unavailable. Repository token was not saved."); }
     };
     return {
-        read,
-        clear() { try { storage().removeItem(key); return true; } catch { return false; } },
-        set(token) {
-            if (!secure()) throw new Error("Repository tokens require a secure browser context.");
-            const credential = { scope: "app", token };
-            try { storage().setItem(key, JSON.stringify(credential)); } catch { throw new Error("Session storage is unavailable. Repository token was not saved."); }
+        clear(kind = "", host = "") {
+            try {
+                const target = storage();
+                if (!kind || !host) {
+                    target.removeItem(key);
+                    target.removeItem(legacyKey);
+                    return true;
+                }
+                if (!secure()) return false;
+                const current = read();
+                const remaining = current.filter((credential) => credential.kind !== kind || credential.host !== host.toLowerCase());
+                if (remaining.length === current.length) return false;
+                write(remaining);
+                return true;
+            } catch { return false; }
+        },
+        hosts() { return [...new Set(read().map((credential) => credential.host))].sort(); },
+        read(kind, host) { return read().find((credential) => credential.kind === kind && credential.host === host.toLowerCase()) || null; },
+        set(kind, host, token) {
+            const normalized = host.toLowerCase();
+            const credential = { kind, host: normalized, token };
+            const next = [...read().filter((saved) => saved.kind !== kind || saved.host !== normalized), credential]
+                .sort((left, right) => left.kind.localeCompare(right.kind) || left.host.localeCompare(right.host));
+            write(next);
             return credential;
         },
     };
@@ -121,17 +175,48 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
         const headers = { Accept: "application/json" };
         if (token) headers.Authorization = `Bearer ${token}`;
         const step = !path ? "project details" : path.includes("/commits/") ? "the commit" : path.includes("/trees/") || path.startsWith("/repository/tree?") ? "the file listing" : "a repository file";
+        const provider = source.kind === "gitlab" ? "GitLab" : "GitHub";
         try {
             const response = await fetcher(base + path, { signal, credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer", headers });
             if (response.url && new URL(response.url).origin !== source.origin) throw new Error(`Repository request for ${step} redirected to another host. Use a repository URL on its final HTTPS host.`);
-            if (source.kind === "gitlab" && response.status === 401) {
+            if (response.status === 401) {
+                const scope = source.kind === "gitlab" ? "read_api" : "Contents read";
                 throw new Error(token
-                    ? `GitLab rejected the configured token (401) while reading ${step}. Check that the token is active, has read_api, and its owner can access this project.`
-                    : `GitLab requires authentication (401) while reading ${step}. Save a repository token in this tab.`);
+                    ? `${provider} rejected the configured token (401) while reading ${step}. Check that the token is active, has ${scope}, and its owner can access this project.`
+                    : `${provider} requires authentication (401) while reading ${step}. Save a repository token in this tab.`);
+            }
+            if (response.status === 403) {
+                throw new Error(`${provider} denied access (403) while reading ${step}. Check the token scope and repository access, or ask the provider administrator about access policy.`);
             }
             return { bytes: await readRemoteBytes(response, maximum), link: response.headers.get("link") };
         } catch (error) {
-            if (error?.name === "TypeError") throw new RemoteTransportError(`Could not load ${step}: the browser blocked or lost the request (network or CORS). ${token ? "A saved token was sent." : "No repository token was sent."}`);
+            if (error?.name === "TypeError") {
+                let classification = "host-unreachable";
+                if (token) {
+                    try {
+                        await fetcher(base + path, { signal, credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer", headers: { Accept: "application/json" } });
+                        classification = "authenticated-request-blocked";
+                    } catch (probeError) {
+                        if (probeError?.name !== "TypeError") classification = "unknown";
+                    }
+                }
+                const host = new URL(source.origin).host;
+                const diagnostic = {
+                    classification,
+                    host,
+                    origin: window.location?.origin || "unknown",
+                    provider,
+                    stage: step.charAt(0).toUpperCase() + step.slice(1),
+                    tokenConfigured: Boolean(token),
+                };
+                const reason = classification === "authenticated-request-blocked"
+                    ? `${provider} is reachable, but the browser blocked the authenticated request.`
+                    : `the browser could not reach ${host}. A VPN requirement, network security gateway, or CORS policy may be responsible.`;
+                const credential = token
+                    ? "A saved token was configured for this request. The browser may have blocked the request before transmitting it."
+                    : "No repository token was configured for this request.";
+                throw new RemoteTransportError(`Could not load ${step}: ${reason} ${credential}`, diagnostic);
+            }
             throw error;
         }
     };
@@ -160,7 +245,7 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
             let listing;
             try { listing = await request(`/repository/tree?recursive=true&pagination=keyset&per_page=100&ref=${revision}&path=${encodeURIComponent(source.path)}${cursor}`); }
             catch (error) {
-                if (error instanceof RemoteTransportError) throw new RemoteTransportError(`${error.message} Listing page ${page}.`);
+                if (error instanceof RemoteTransportError) throw new RemoteTransportError(`${error.message} Listing page ${page}.`, error.diagnostic);
                 throw error;
             }
             const batch = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(listing.bytes));
@@ -301,7 +386,7 @@ function parseRemoteBucket(input, branch = "") {
     const ref = requested || tail[0] || "";
     const path = tail.slice(consumed).join("/");
     if (route.length && !tail.length) throw new Error("The URL is missing its branch or revision.");
-    return { kind: github ? "github" : "gitlab", origin: github ? "https://api.github.com" : url.origin, project, ref, path, file: ["blob", "raw"].includes(route[0]) };
+    return { kind: github ? "github" : "gitlab", credentialHost: github ? "github.com" : url.host.toLowerCase(), origin: github ? "https://api.github.com" : url.origin, project, ref, path, file: ["blob", "raw"].includes(route[0]) };
 }
 async function readRemoteBytes(response, maximum) {
     if (!response.ok) throw new Error(response.status === 429 || response.status === 403 ? "Access denied or API rate limit reached. Try later or choose a smaller public folder." : response.status === 404 ? "Repository, branch or path not found. If it is private, save a repository token." : `Repository request failed (${response.status}).`);

@@ -8,7 +8,7 @@ export default {
     globalTypes: {
         appearance: {
             description: "Production component theme",
-            toolbar: { title: "Appearance", icon: "paintbrush", dynamicTitle: true, items: ["dark", "light", "uswds", "grid"] },
+            toolbar: { title: "Appearance", icon: "paintbrush", dynamicTitle: true, items: ["dark", "light", "uswds", "grid", "retro"] },
         },
         motion: {
             description: "Pause specimen animations for inspection",

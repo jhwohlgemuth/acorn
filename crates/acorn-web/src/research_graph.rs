@@ -2,6 +2,7 @@
 use crate::icon::IconName;
 use crate::script;
 use crate::search_ui::SearchField;
+use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{Icon, Route};
 use acorn_schema::{
     pid::{Arxiv, Handle, Identifier, PersistentIdentifier, PersistentIdentifierParse, DOI, ISNI, PID, RRID, SWHID},
@@ -704,11 +705,9 @@ pub(crate) fn ResearchGraphPage() -> Element {
             }
             section { class: "card graph-side-panel", "aria-label": "Graph details",
                 div { class: "graph-panel-header",
-                    div { class: "graph-tabs", role: "tablist", "aria-label": "Graph details",
-                        for (name, label) in [("selected", "Selected"), ("entities", "Entities"), ("relationships", "Relationships")] {
-                            button { id: "graph-tab-{name}", r#type: "button", role: "tab", "aria-selected": tab() == name, "aria-controls": "graph-tab-panel", onclick: move |_| tab.set(name.to_owned()), "{label}" }
-                        }
-                    }
+                    Tabs { label: "Graph details", prefix: "graph", class: "graph-tabs", panels: TabPanels::Shared("graph-tab-panel".into()), selected: tab(),
+                        items: [("selected", "Selected"), ("entities", "Entities"), ("relationships", "Relationships")].into_iter().map(|(name, label)| TabItem::new(name, label, None)).collect::<Vec<_>>(),
+                        onselect: move |name: String| tab.set(name) }
                     button { class: "collapse graph-panel-toggle", r#type: "button", "aria-label": "Toggle graph details", "aria-controls": "graph-tab-panel", "aria-expanded": panel_expanded(), onclick: move |_| panel_expanded.toggle(), Icon { name: match panel_expanded() { true => "panel-open", false => "panel" } } }
                 }
                 div { id: "graph-tab-panel", class: "graph-panel-body", role: "tabpanel", "aria-labelledby": match tab().as_str() { "entities" => "graph-tab-entities", "relationships" => "graph-tab-relationships", _ => "graph-tab-selected" },

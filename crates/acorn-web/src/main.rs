@@ -20,6 +20,7 @@ mod search_ui;
 mod skill;
 mod snapshot;
 mod syntax;
+mod tabs;
 mod ui;
 mod window_sync;
 mod workspace;

@@ -228,13 +228,23 @@ fn test_sample_text() {
 fn test_score_above_threshold_is_excessive() {
     let score = ReadabilityScore::new(ReadabilityType::FKGL, 12.01, 12.0);
     assert!(score.is_excessive());
-    assert_eq!(score.severity(), ReadabilitySeverity::Fail);
+    assert_eq!(ReadabilitySeverity::from(score), ReadabilitySeverity::Fail);
+}
+#[test]
+fn test_score_clamps_only_fres_to_supported_range() {
+    assert_eq!(ReadabilityScore::new(ReadabilityType::FRES, -1.0, 50.0).value(), 0.0);
+    assert_eq!(ReadabilityScore::new(ReadabilityType::FRES, 101.0, 50.0).value(), 100.0);
+    assert_eq!(ReadabilityScore::new(ReadabilityType::FKGL, -1.0, 12.0).value(), -1.0);
+    assert_eq!(ReadabilityScore::new(ReadabilityType::FKGL, 101.0, 12.0).value(), 101.0);
+    assert_eq!(ReadabilityScore::new(ReadabilityType::FKGL, 101.25, 12.0).value(), 101.25);
+    assert_eq!(ReadabilityScore::new(ReadabilityType::FRES, f64::INFINITY, 50.0).value(), 100.0);
+    assert_eq!(ReadabilityScore::new(ReadabilityType::FKGL, f64::INFINITY, 12.0).value(), f64::INFINITY);
 }
 #[test]
 fn test_score_at_threshold_is_not_excessive() {
     let score = ReadabilityScore::new(ReadabilityType::FKGL, 12.0, 12.0);
     assert!(!score.is_excessive());
-    assert_eq!(score.severity(), ReadabilitySeverity::Pass);
+    assert_eq!(ReadabilitySeverity::from(score), ReadabilitySeverity::Pass);
 }
 #[test]
 fn test_score_below_threshold_is_not_excessive() {
@@ -252,19 +262,19 @@ fn test_score_display_matches_existing_message() {
 fn test_score_fres_above_floor_is_not_excessive() {
     let score = ReadabilityScore::new(ReadabilityType::FRES, 60.0, 50.0);
     assert!(!score.is_excessive());
-    assert_eq!(score.severity(), ReadabilitySeverity::Pass);
+    assert_eq!(ReadabilitySeverity::from(score), ReadabilitySeverity::Pass);
 }
 #[test]
 fn test_score_fres_at_floor_is_not_excessive() {
     let score = ReadabilityScore::new(ReadabilityType::FRES, 50.0, 50.0);
     assert!(!score.is_excessive());
-    assert_eq!(score.severity(), ReadabilitySeverity::Pass);
+    assert_eq!(ReadabilitySeverity::from(score), ReadabilitySeverity::Pass);
 }
 #[test]
 fn test_score_fres_below_floor_is_excessive() {
     let score = ReadabilityScore::new(ReadabilityType::FRES, 40.0, 50.0);
     assert!(score.is_excessive());
-    assert_eq!(score.severity(), ReadabilitySeverity::Fail);
+    assert_eq!(ReadabilitySeverity::from(score), ReadabilitySeverity::Fail);
 }
 #[test]
 fn test_score_just_above_and_below_epsilon() {
@@ -296,7 +306,7 @@ fn test_score_normalization_rounds_to_two_decimals() {
 fn test_score_severity_combination() {
     let ok = ReadabilityScore::new(ReadabilityType::FKGL, 10.0, 12.0);
     let warn = ReadabilityScore::new(ReadabilityType::FKGL, 13.0, 12.0);
-    let severity = [ok, warn].into_iter().map(ReadabilityScore::severity).max();
+    let severity = [ok, warn].into_iter().map(ReadabilitySeverity::from).max();
     assert_eq!(severity, Some(ReadabilitySeverity::Fail));
     assert_eq!(ok, ReadabilityScore::new(ReadabilityType::FKGL, 10.0, 12.0));
     assert_ne!(ok, warn);

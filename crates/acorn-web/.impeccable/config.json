@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "geospatial/public/cesium/Widgets/widgets.css"
+        ],
+        "createdAt": "2026-12-02T18:11:15.265Z",
+        "reason": "Claude: vendored CesiumJS widget stylesheet, third-party library CSS not authored by this project"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "geospatial/public/cesium/Widgets/NavigationHelpButton/NavigationHelpButton.css"
+        ],
+        "createdAt": "2026-12-02T18:11:15.413Z",
+        "reason": "Claude: vendored CesiumJS widget stylesheet, third-party library CSS not authored by this project"
+      }
+    ]
+  }
+}

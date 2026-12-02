@@ -43,10 +43,12 @@ try {
     });
     await page.goto(origin);
     await page.locator(".remote-entry > summary").click();
+    await page.locator(".repository-options > summary").click();
     const repository = page.getByRole("combobox", { name: "Repository or URL", exact: true });
-    const reference = page.getByRole("combobox", { name: "Branch / tag / commit (optional)", exact: true });
+    const reference = page.getByRole("combobox", { name: "Reference (optional)", exact: true });
     const load = page.getByRole("button", { name: "Add / refresh bucket", exact: true });
     const rows = page.locator(".bucket-source");
+    const sources = page.locator(".bucket-sources");
     const persisted = async (count, revision = null) => page.waitForFunction(async ({ count, revision }) => {
         const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open("acorn.workspace", 2);
@@ -72,6 +74,28 @@ try {
     const github = rows.filter({ hasText: "api.github.com/acorn-test/bucket" });
     const gitlab = rows.filter({ hasText: "gitlab.com/acorn-test/bucket" });
     assert.equal(await rows.count(), 2);
+    const mainSectionOrder = await page.locator(".remote-entry, .bucket-sources, .loaded-tree").evaluateAll(elements => elements.map(element => ["remote-entry", "bucket-sources", "loaded-tree"].find(className => element.classList.contains(className))));
+    assert.deepEqual(mainSectionOrder, ["remote-entry", "bucket-sources", "loaded-tree"], "Repository sources sits between repository loading and loaded files");
+    const mainSectionGaps = await page.locator(".remote-entry, .bucket-sources, .loaded-tree").evaluateAll(elements => elements.slice(1).map((element, index) => Math.round(element.getBoundingClientRect().top - elements[index].getBoundingClientRect().bottom)));
+    assert.deepEqual(mainSectionGaps, [16, 16], "Main-page sections share a 16px gap");
+    assert.notEqual(await sources.getAttribute("open"), null, "Repository sources starts open");
+    assert.equal(await sources.locator(":scope > summary .nav-icon").count(), 1, "Repository sources has a title icon");
+    const capacity = sources.locator(".bucket-sources-overview progress");
+    const capacityValues = sources.locator(".bucket-capacity-value");
+    assert.equal(await capacity.count(), 2, "Repository capacity uses file and storage meters");
+    assert.equal(await capacityValues.count(), 2, "Repository capacity shows meter values beside their labels");
+    assert.equal(await capacityValues.nth(0).textContent(), "2 / 500");
+    assert.match(await capacityValues.nth(1).textContent(), /^\d+ \/ 32768 KiB$/);
+    assert.equal(await capacity.nth(0).getAttribute("value"), "2");
+    assert.equal(await capacity.nth(0).getAttribute("max"), "500");
+    assert.equal(await capacity.nth(0).getAttribute("title"), "2 / 500");
+    assert.ok(Number(await capacity.nth(1).getAttribute("value")) > 0);
+    assert.equal(await capacity.nth(1).getAttribute("max"), "33554432");
+    assert.match(await capacity.nth(1).getAttribute("title"), /^\d+ \/ 32768 KiB$/);
+    assert.match(await github.locator(".bucket-source-actions").evaluate(element => getComputedStyle(element).justifyContent), /^(?:flex|flow)-end$/);
+    await sources.locator(":scope > summary").click();
+    assert.equal(await sources.getAttribute("open"), null, "Repository sources can be collapsed");
+    await sources.locator(":scope > summary").click();
     await page.locator(".sidebar-session").getByText("2 activities · 2 files", { exact: true }).waitFor();
     const selection = async () => (await page.locator(".sidebar-session").getAttribute("title")).split("Selected: ")[1];
     const selected = await selection();
@@ -80,13 +104,13 @@ try {
     assert.equal(await reference.inputValue(), "main");
     revision = "b".repeat(40);
     await load.click();
-    await gitlab.locator(":scope > p").filter({ hasText: /bbbbbbbbbbbb/ }).waitFor();
+    await gitlab.locator(".bucket-source-provenance").filter({ hasText: /bbbbbbbbbbbb/ }).waitFor();
     assert.equal(await rows.count(), 2);
     assert.match(await github.textContent(), /aaaaaaaaaaaa/);
     assert.equal(await selection(), selected);
     await persisted(2, revision);
     await page.reload();
-    await gitlab.locator(":scope > p").filter({ hasText: /bbbbbbbbbbbb/ }).waitFor();
+    await gitlab.locator(".bucket-source-provenance").filter({ hasText: /bbbbbbbbbbbb/ }).waitFor();
     assert.equal(await rows.count(), 2, "Both bucket identities restore from IndexedDB");
     assert.equal(await selection(), selected);
     await gitlab.getByRole("button", { name: "Remove bucket", exact: true }).click();
