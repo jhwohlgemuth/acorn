@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { makeDocsBanner } from "../../../scripts/generate-docs-banner.mjs";
 
 const assets = new URL("../assets/", import.meta.url);
 const css = await readFile(new URL("app.css", assets), "utf8");
@@ -9,6 +10,13 @@ const css = await readFile(new URL("app.css", assets), "utf8");
 const tokens = (selector) => Object.fromEntries([...css.match(selector)[1].matchAll(/--([a-z]+):(#[a-f0-9]{3,6})/g)].map(([, key, value]) => [key, value.length === 4 ? "#" + [...value.slice(1)].map((digit) => digit + digit).join("") : value]));
 const luminance = (color) => color.slice(1).match(/../g).map((hex) => parseInt(hex, 16) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+
+test("documentation banner is self-contained and up to date", async () => {
+    const banner = await readFile(new URL("../../../docs/src/_assets/banner-docs.svg", assets), "utf8");
+    assert.equal(banner, await makeDocsBanner());
+    assert.match(banner, /@media \(prefers-color-scheme: dark\)/);
+    assert.doesNotMatch(banner, /href="(?!data:)/);
+});
 
 test("both themes retain readable normal, hover, selected and disabled text and visible focus", () => {
     for (const theme of [tokens(/\.workspace\{([^}]+)/), tokens(/\.workspace:is\(\[data-theme=light\],\[data-theme=uswds\]\)\{([^}]+)/), tokens(/\.workspace\[data-theme=uswds\]\{([^}]+)/)]) {
@@ -34,13 +42,58 @@ test("technology views embed unchanged attributed bytes with no external image r
         const digest = createHash("sha256").update(bytes).digest("hex");
         assert.ok(notice.includes(`| ${name} |`) && notice.includes(digest), name);
         assert.doesNotMatch(bytes.toString(), /<script|(?:href|src)=["']https?:/);
-        if (["rust", "webassembly"].includes(name)) assert.deepEqual(bytes, await readFile(new URL(`../../../docs/src/_assets/schema-logos/${name}.svg`, assets)));
+        if (["rust", "webassembly"].includes(name)) assert.deepEqual(bytes, await readFile(new URL(`../../../docs/src/_assets/logos/${name}.svg`, assets)));
     }
 });
 
-test("staged theme banners match the canonical repository artwork", async () => {
-    for (const theme of ["grid", "light", "uswds"]) {
-        assert.deepEqual(await readFile(new URL(`generated/${theme}/banner.svg`, assets)), await readFile(new URL(`../../../docs/src/_assets/${theme}/banner.svg`, assets)));
+test("staged theme artwork matches the canonical repository assets", async () => {
+    for (const file of ["acorn-pixel.svg", "acorn.svg", "banner.svg", "leaf.svg"]) {
+        assert.deepEqual(await readFile(new URL(`generated/${file}`, assets)), await readFile(new URL(`../../../docs/src/_assets/${file}`, assets)));
+    }
+    const themeFiles = {
+        grid: ["banner-still.svg", "banner.svg"],
+        retro: ["app-icon.svg"],
+        uswds: ["flag.svg"],
+    };
+    for (const [theme, files] of Object.entries(themeFiles)) {
+        for (const file of files) {
+            assert.deepEqual(await readFile(new URL(`generated/themes/${theme}/${file}`, assets)), await readFile(new URL(`../../../docs/src/_assets/themes/${theme}/${file}`, assets)));
+        }
+    }
+});
+
+test("banners isolate letters and compose the appropriate artwork", async () => {
+    const banners = ["banner.svg", "themes/grid/banner-still.svg", "themes/grid/banner.svg"];
+    for (const file of banners) {
+        const banner = await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8");
+        for (const letter of ["a", "c", "r", "n"]) assert.match(banner, new RegExp(`id="${letter}"`));
+        assert.match(banner, /<rect id="r-stem"/);
+        assert.match(banner, /<path id="r-shape"/);
+    }
+    const banner = await readFile(new URL("../../../docs/src/_assets/banner.svg", assets), "utf8");
+    assert.match(banner, /<image id="acorn" href="acorn\.svg"/);
+    assert.match(banner, /<image id="leaf" href="leaf\.svg"/);
+    for (const file of banners.slice(1)) {
+        const themeBanner = await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8");
+        assert.match(themeBanner, /href="\.\.\/\.\.\/acorn-pixel\.svg"/);
+        assert.match(themeBanner, /href="\.\.\/\.\.\/leaf\.svg"/);
+    }
+    assert.match(banner, /<image id="acorn" href="acorn\.svg" x="832\.706" y="116\.867" width="380\.281" height="520\.283" transform="rotate\(29\.95 1025\.5 290\)"/);
+    assert.ok(banner.indexOf('id="r"') < banner.indexOf('id="acorn"'));
+    assert.ok(banner.indexOf('id="acorn"') < banner.indexOf('id="c"'));
+    assert.match(banner, /<image id="flag" href="themes\/uswds\/flag\.svg" x="1636\.75" y="200\.939" width="420\.909" height="309\.959" display="none"/);
+    assert.ok(banner.indexOf('id="c"') < banner.indexOf('id="flag"'));
+    assert.ok(banner.indexOf('id="flag"') < banner.indexOf("</svg>"));
+    const canvases = { "banner.svg": "257 13 1403 577", "themes/grid/banner-still.svg": "125 -10 1898 769", "themes/grid/banner.svg": "125 -10 1898 769" };
+    for (const [file, viewBox] of Object.entries(canvases)) {
+        const [, , width, height] = viewBox.split(" ");
+        assert.match(await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8"), new RegExp(`viewBox="${viewBox}" width="${width}" height="${height}"`), file);
+    }
+    assert.match(await readFile(new URL("../../../docs/src/_assets/acorn.svg", assets), "utf8"), /width="430" height="589" viewBox="302 224 430 589"/);
+    assert.match(await readFile(new URL("../../../docs/src/_assets/themes/uswds/flag.svg", assets), "utf8"), /viewBox="801 124 258 190" width="258" height="190"/);
+    for (const file of ["themes/grid/banner-still.svg", "themes/grid/banner.svg"]) {
+        assert.match(await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8"), /<image id="acorn-art" href="\.\.\/\.\.\/acorn-pixel\.svg" x="834\.595" y="89\.419" width="536\.218" height="714\.957" transform="rotate\(30 1105\.69 336\.531\)"/, file);
+        assert.match(await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8"), /<g id="leaf-holo" filter="url\(#holo\)"><rect class="leaf-fill" x="1027\.21" y="18\.034" width="149\.24" height="202\.8"/, file);
     }
 });
 

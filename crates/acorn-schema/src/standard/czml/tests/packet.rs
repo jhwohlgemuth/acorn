@@ -55,6 +55,12 @@ fn test_packet_rejects_misplaced_document_fields_and_missing_delete_id() {
     assert!(report.into_issues().iter().any(|issue| issue.error.code == "czml_delete_id"));
 }
 #[test]
+fn test_packet_keeps_graphics_off_the_stack() {
+    // Inline graphics made Packet ~64 KiB, overflowing the 1 MiB Windows main-thread stack during decode.
+    let size = core::mem::size_of::<Packet>();
+    assert!(size <= 4096, "Packet is {size} bytes");
+}
+#[test]
 fn test_sample_times_must_increase_within_a_property() {
     let source =
         r#"[{"id":"document","version":"1.0"},{"id":"track","position":{"cartesian":["2016-01-02T00:00:00Z",1,2,3,"2016-01-01T00:00:00Z",4,5,6]}}]"#;

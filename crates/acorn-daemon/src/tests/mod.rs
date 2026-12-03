@@ -3,7 +3,7 @@
 use super::*;
 use acorn_service::{InvocationContext, JobId, JobTrigger, MethodName, POLICY_DENIED};
 use core::net::SocketAddr;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::net::TcpListener;
 use tempfile::TempDir;
 
@@ -54,7 +54,8 @@ async fn ready(client: &reqwest::Client, address: SocketAddr) {
     .await
     .expect("daemon readiness");
 }
-async fn rpc(client: &reqwest::Client, address: SocketAddr, method: &str, params: Value) -> Value {
+#[cfg(unix)]
+async fn rpc(client: &reqwest::Client, address: SocketAddr, method: &str, params: serde_json::Value) -> serde_json::Value {
     let response = client
         .post(format!("http://{address}/rpc"))
         .bearer_auth("test-secret")

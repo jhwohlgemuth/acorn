@@ -28,7 +28,7 @@ arrow from Export.e right 0.36in then down until even with PDF then to PDF.w thi
 arrow from PDF.e right 0.225in then up until even with End then to End.w thick color 0x00662C
 ```
 
-<div id="quick-quest-workflow" data-logo-base="../_assets/artifact-logos" data-pikchr-fit hidden></div>
+<div id="quick-quest-workflow" data-logo-base="../_assets/logos" data-pikchr-fit hidden></div>
 
 <div style="height: 3rem" aria-hidden="true"></div>
 

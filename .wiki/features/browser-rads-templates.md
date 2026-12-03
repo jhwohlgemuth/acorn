@@ -36,7 +36,7 @@ The packaged Tauri app must display the same three template cards and the Review
 # Dependencies and integration
 
 - TPL-06 waits for accepted ABW-11 desktop integration. Native save rows additionally wait for ABW-12/17. No TPL source edit should duplicate the Tauri frontend or introduce a native URL bridge.
-- Serialize future edits to shared `acorn-web` UI, toolbar, script, and CSS files with ABW, SCU, USW, FMT, ACK, and FBQ owners. The ACD agent owns separate daemon/store work.
+- Serialize future edits to shared `acorn-web` UI, toolbar, script, and CSS files with ABW, USW, FMT, ACK, and FBQ owners. The ACD agent owns separate daemon/store work.
 
 # Execution phases
 

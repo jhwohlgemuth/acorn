@@ -27,10 +27,10 @@ use serde_json::Value;
 use strum::{EnumIs, IntoEnumIterator};
 
 const APP_NAME: &str = "ACORN Research Intelligence";
-/// Grid banner without its animated scan sweep, used when reduced motion is requested.
-const BANNER_GRID_STILL: Asset = asset!("/assets/generated/grid/banner-still.svg");
-/// Light banner artwork, inlined so each theme can recolor its letters through CSS.
-const BANNER_MARK: &str = include_str!("../assets/generated/light/banner.svg");
+/// Grid banner artwork, inlined so it can load its composed pixel acorn and leaf; its own styles stop the scan sweep under reduced motion.
+const BANNER_GRID: &str = include_str!("../assets/generated/themes/grid/banner.svg");
+/// Shared banner artwork, inlined so each theme can recolor its letters and USWDS can reveal its flag through CSS.
+const BANNER_MARK: &str = include_str!("../assets/generated/banner.svg");
 const FORMAT_CHOICES: [(MimeType, &str, &str); 10] = [
     (MimeType::Json, "JSON", "JavaScript Object Notation"),
     (MimeType::Jsonc, "JSONC", "JavaScript Object Notation with Comments"),
@@ -61,6 +61,14 @@ const STANDARD_CHOICES: [(Standard, &str, &str); 12] = [
     (Standard::Text, "TXT", "Plain text"),
 ];
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+#[used]
+static BANNER_ACORN: Asset = asset!("/assets/generated/acorn.svg", AssetOptions::builder().with_hash_suffix(false));
+#[used]
+static BANNER_ACORN_PIXEL: Asset = asset!("/assets/generated/acorn-pixel.svg", AssetOptions::builder().with_hash_suffix(false));
+#[used]
+static BANNER_LEAF: Asset = asset!("/assets/generated/leaf.svg", AssetOptions::builder().with_hash_suffix(false));
+#[used]
+static BANNER_USWDS_FLAG: Asset = asset!("/assets/generated/themes/uswds/flag.svg", AssetOptions::builder().with_hash_suffix(false));
 #[derive(Clone, Debug, PartialEq, Routable)]
 pub(crate) enum Route {
     #[layout(Shell)]
@@ -512,6 +520,16 @@ fn Graph(gkind: String, gedge: String, gsel: String, gsig: String) -> Element {
 }
 #[component]
 fn Home() -> Element {
+    let banner_mark = BANNER_MARK
+        .replace("themes/uswds/flag.svg", &BANNER_USWDS_FLAG.to_string())
+        .replace("acorn.svg", &BANNER_ACORN.to_string())
+        .replace("leaf.svg", &BANNER_LEAF.to_string());
+    let banner_grid = BANNER_GRID
+        .replace(" id=\"", " id=\"grid-")
+        .replace("url(#", "url(#grid-")
+        .replace("href=\"#", "href=\"#grid-")
+        .replace("../../acorn-pixel.svg", &BANNER_ACORN_PIXEL.to_string())
+        .replace("../../leaf.svg", &BANNER_LEAF.to_string());
     let mut session = use_context::<Signal<String>>();
     let nav = use_navigator();
     let mut workspace = use_context::<Signal<Workspace>>();
@@ -539,12 +557,8 @@ fn Home() -> Element {
         document::Title { "{APP_NAME}" }
         section { class: "home",
             div { class: "home-banner",
-                picture { class: "banner-grid-picture",
-                    source { "media": "(prefers-reduced-motion: reduce)", "srcset": "{BANNER_GRID_STILL}" }
-                    img { class: "banner-grid", src: asset!("/assets/generated/grid/banner.svg"), alt: "ACORN", width: "320" }
-                }
-                div { class: "banner-mark", dangerous_inner_html: BANNER_MARK }
-                img { class: "banner-uswds", src: asset!("/assets/generated/uswds/banner.svg"), alt: "ACORN", width: "320" }
+                div { class: "banner-grid", dangerous_inner_html: banner_grid }
+                div { class: "banner-mark", dangerous_inner_html: banner_mark }
             }
             div { class: "home-brand",
                 h1 { class: "home-subtitle", "Research Intelligence" }
@@ -866,7 +880,7 @@ fn InfoPage(page: String) -> Element {
                         div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }
                     }
                 },
-                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/research-enablement/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: asset!("/assets/generated/acorn.svg"), alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "ACORN Skill" } p { "ACORN Research Intelligence provides local research tools. The matching skill explains their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "Explore the ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop development builds add native file dialogs and opt-in agent assistance." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
+                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/research-enablement/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "ACORN Skill" } p { "ACORN Research Intelligence provides local research tools. The matching skill explains their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "Explore the ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop development builds add native file dialogs and opt-in agent assistance." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
                     for (id, name, url) in [("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
                         a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20" } "{name}" }
                     }
@@ -1140,10 +1154,11 @@ fn Shell() -> Element {
                 aside { id: "workspace-navigation", class: "sidebar", "aria-label": "Workspace navigation",
                     div { class: "nav-controls",
                         Link { to: Route::Home {}, class: "sidebar-brand", title: "ACORN home", "aria-label": "ACORN home", onclick: move |_| { if drawer() { drawer.set(false); } },
-                            img { class: "brand-icon-dark", src: asset!("/assets/generated/dark/app-icon.svg"), alt: "", width: "28", height: "28" }
-                            img { class: "brand-icon-grid", src: asset!("/assets/generated/grid/app-icon.png"), alt: "", width: "28", height: "28" }
-                            img { class: "brand-icon-light", src: asset!("/assets/generated/light/app-icon.svg"), alt: "", width: "28", height: "28" }
-                            img { class: "brand-icon-uswds", src: asset!("/assets/generated/uswds/app-icon.svg"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-dark", src: asset!("/assets/generated/themes/dark/app-icon.svg"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-grid", src: asset!("/assets/generated/themes/grid/app-icon.png"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-light", src: asset!("/assets/generated/themes/light/app-icon.svg"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-retro", src: asset!("/assets/generated/themes/retro/app-icon.svg"), alt: "", width: "28", height: "28" }
+                            img { class: "brand-icon-uswds", src: asset!("/assets/generated/themes/uswds/app-icon.svg"), alt: "", width: "28", height: "28" }
                             span { class: "sidebar-brand-name", "aria-hidden": "true", "ACORN" }
                         }
                         button { class: "collapse", onclick: move |_| {

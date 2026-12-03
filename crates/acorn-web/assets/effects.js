@@ -353,7 +353,7 @@ function installChrome() {
         document.documentElement.dataset.gridAccent = accent;
         document.documentElement.dataset.syntaxTheme = syntax;
         const favicon = document.getElementById("app-favicon");
-        if (favicon) favicon.href = rendered === "grid" ? favicon.getAttribute(`data-grid-${accent}-icon`) : rendered === "dark" ? favicon.dataset.darkIcon : rendered === "uswds" ? favicon.dataset.uswdsIcon : favicon.dataset.lightIcon;
+        if (favicon) favicon.href = rendered === "grid" ? favicon.getAttribute(`data-grid-${accent}-icon`) : rendered === "dark" ? favicon.dataset.darkIcon : rendered === "uswds" ? favicon.dataset.uswdsIcon : rendered === "retro" ? favicon.dataset.retroIcon : favicon.dataset.lightIcon;
         const button = document.getElementById("theme-toggle");
         button?.setAttribute("aria-label", `Switch to ${rendered === "dark" ? "light" : "dark"} theme (current: ${mode === "system" ? `System ${rendered}` : mode === "uswds" ? "USWDS" : mode === "grid" ? "Grid" : mode === "retro" ? "Retro" : rendered})`);
         if (["grid", "retro", "uswds"].includes(rendered)) button?.removeAttribute("aria-pressed");

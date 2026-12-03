@@ -19,6 +19,13 @@ The two Rust skills are copied from [BeautifulRust](https://github.com/morganlin
 - Read the specific plan, module, or reference a task needs. Avoid repository-wide scans and full-file dumps when a focused read suffices.
 - Start a fresh session for unrelated work; carry state through `progress.md` checkpoints rather than conversation history.
 
+## Banner assets
+
+- Before creating or editing an ACORN banner, read the [banner asset guide](./docs/src/_assets/README.md).
+- Treat `docs/src/_assets/` as the source of truth; do not hand-edit staged files under `crates/acorn-web/assets/generated/`.
+- Keep one shared `acorn.svg` and one shared `leaf.svg`. Compose them into every banner with relative references, keep `a`, `c`, the complete `r`, and `n` independently addressable, and keep the USWDS flag isolated in its theme folder.
+- Preserve each banner's canvas, relative references, source-order layering, and pixel alignment unless the requested design change requires otherwise. Update the focused acceptance assertions whenever an intentional placement or composition change alters their contract.
+
 ## Rules
 
 - No `unsafe` (`unsafe_code = "forbid"`).

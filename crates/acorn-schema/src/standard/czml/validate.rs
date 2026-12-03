@@ -127,17 +127,17 @@ impl Validate for Packet {
         );
         let report = report.merge(
             "billboard",
-            report_of(self.billboard.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.billboard.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
-        let report = report.merge("box", report_of(self.r#box.as_ref().map(Validate::validate).transpose().map(|_| ())));
+        let report = report.merge("box", report_of(self.r#box.as_deref().map(Validate::validate).transpose().map(|_| ())));
         let report = report.merge("clock", report_of(self.clock.as_ref().map(Validate::validate).transpose().map(|_| ())));
         let report = report.merge(
             "corridor",
-            report_of(self.corridor.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.corridor.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "cylinder",
-            report_of(self.cylinder.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.cylinder.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "description",
@@ -145,31 +145,31 @@ impl Validate for Packet {
         );
         let report = report.merge(
             "ellipse",
-            report_of(self.ellipse.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.ellipse.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "ellipsoid",
-            report_of(self.ellipsoid.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.ellipsoid.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
-        let report = report.merge("label", report_of(self.label.as_ref().map(Validate::validate).transpose().map(|_| ())));
-        let report = report.merge("model", report_of(self.model.as_ref().map(Validate::validate).transpose().map(|_| ())));
+        let report = report.merge("label", report_of(self.label.as_deref().map(Validate::validate).transpose().map(|_| ())));
+        let report = report.merge("model", report_of(self.model.as_deref().map(Validate::validate).transpose().map(|_| ())));
         let report = report.merge(
             "orientation",
             report_of(self.orientation.as_ref().map(Validate::validate).transpose().map(|_| ())),
         );
-        let report = report.merge("path", report_of(self.path.as_ref().map(Validate::validate).transpose().map(|_| ())));
-        let report = report.merge("point", report_of(self.point.as_ref().map(Validate::validate).transpose().map(|_| ())));
+        let report = report.merge("path", report_of(self.path.as_deref().map(Validate::validate).transpose().map(|_| ())));
+        let report = report.merge("point", report_of(self.point.as_deref().map(Validate::validate).transpose().map(|_| ())));
         let report = report.merge(
             "polygon",
-            report_of(self.polygon.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.polygon.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "polyline",
-            report_of(self.polyline.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.polyline.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "polyline_volume",
-            report_of(self.polyline_volume.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.polyline_volume.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "position",
@@ -181,17 +181,17 @@ impl Validate for Packet {
         );
         let report = report.merge(
             "rectangle",
-            report_of(self.rectangle.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.rectangle.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "tileset",
-            report_of(self.tileset.as_ref().map(Validate::validate).transpose().map(|_| ())),
+            report_of(self.tileset.as_deref().map(Validate::validate).transpose().map(|_| ())),
         );
         let report = report.merge(
             "view_from",
             report_of(self.view_from.as_ref().map(Validate::validate).transpose().map(|_| ())),
         );
-        let report = report.merge("wall", report_of(self.wall.as_ref().map(Validate::validate).transpose().map(|_| ())));
+        let report = report.merge("wall", report_of(self.wall.as_deref().map(Validate::validate).transpose().map(|_| ())));
         let document = self.id.as_deref() == Some("document");
         let report = match self.delete == Some(true) && self.id.is_none() {
             | true => report.merge(

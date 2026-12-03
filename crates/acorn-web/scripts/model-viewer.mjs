@@ -13,7 +13,7 @@ export async function startModelViewer(port = 8085, modelRoot = resolve(root, "a
     const server = createServer(async (request, response) => {
         try {
             const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-            const shared = { "/acorn.css": ["assets", "app.css"], "/acorn-icon.svg": ["assets/generated/dark", "app-icon.svg"], "/acorn-icon-light.svg": ["assets/generated/light", "app-icon.svg"], "/acorn-icon-uswds.svg": ["assets/generated/uswds", "app-icon.svg"], "/uswds-sprite.svg": ["assets/vendor", "uswds-sprite.svg"] };
+            const shared = { "/acorn.css": ["assets", "app.css"], "/acorn-icon.svg": ["assets/generated/themes/dark", "app-icon.svg"], "/acorn-icon-light.svg": ["assets/generated/themes/light", "app-icon.svg"], "/acorn-icon-uswds.svg": ["assets/generated/themes/uswds", "app-icon.svg"], "/uswds-sprite.svg": ["assets/vendor", "uswds-sprite.svg"] };
             const [directory, path] = Object.hasOwn(shared, pathname) ? shared[pathname] : pathname.startsWith("/cesium/")
                 ? ["geospatial/node_modules/cesium/Build/Cesium", pathname.slice(8)]
                 : pathname.startsWith("/models/")

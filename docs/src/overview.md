@@ -1,18 +1,17 @@
 <style>
-    .ayu img.banner.light,
-    .coal img.banner.light,
-    .navy img.banner.light {
-        display: none;
+    .ayu img.banner,
+    .coal img.banner,
+    .navy img.banner {
+        color-scheme: dark;
     }
-    .light img.banner.dark,
-    .rust img.banner.dark {
-        display: none;
+    .light img.banner,
+    .rust img.banner {
+        color-scheme: light;
     }
 </style>
 <div align="center">
     <p>
-        <img class="banner light" src="_assets/light/banner.png" alt="ACORN Banner" height="150" />
-        <img class="banner dark" src="_assets/dark/banner.png" alt="ACORN Banner" height="150" />
+        <img class="banner" src="_assets/banner-docs.svg" alt="ACORN Banner" height="150" />
     </p>
 </div>
 
@@ -48,7 +47,7 @@ ACORN's validation, formatting, linking, and export workflows are deterministic.
 
 <br/>
 
-![ACORN turns structured research data into reusable outputs](_assets/acorn_io.png)
+![ACORN turns structured research data into reusable outputs](_assets/figures/acorn_io.png)
 
 ## Choose your trail
 

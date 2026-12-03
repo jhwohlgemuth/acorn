@@ -27,9 +27,10 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 
 # Current evidence
 
-- `crates/acorn-schema/src/pid/mod.rs` exposes `PersistentIdentifier`, `PersistentIdentifierParse`, `Identifier`, and a public `PID` enum with twelve discoverable persistent-identifier kinds plus URL discovery. It has no generic URN module, type, enum variant, conversion, discovery branch, or identity rule.
+- `crates/acorn-schema/src/pid/urn/` now exposes a portable public `URN` with RFC 8141 generic syntax, assigned-name/component access, complete display, case and percent-triplet normalization, syntax-only serde/schema support, and assigned-name equivalence that ignores r/q/f components. `PID::URN` participates in conversion, normalization, discovery, serialization, inspection support, and identity without becoming a project identifier or locator.
+- Schema discovery now covers fourteen supported kinds in the shared four-paragraph fixture. Specific-parser precedence keeps `urn:isbn:0451450523` as ISBN and suppresses the duplicate generic URN; `urn:acorn:graph:*` values round-trip unchanged. Seven focused URN tests, twenty-four PID integration tests, the alloc-only schema check, and focused all-target schema Clippy passed on 2026-12-02; Clippy emitted only Windows incremental-cache hard-link fallback warnings.
 - ISBN parsing already accepts `urn:isbn:...`, and DataCite already contains `RelatedIdentifierType::Urn`. The RAD-to-DataCite crosswalk also labels patent identifiers as DataCite `URN` values because DataCite has no patent identifier type. These established specialized/vocabulary behaviors must not be silently reclassified or broken by generic URN validation.
-- `TypedIdentifier` dispatches declared schemes through `PID`, but `scheme: "URN"` currently becomes `PID::Unknown` and receives only nonempty validation. The HTTP(S)-only `rules::uri` validator intentionally rejects URNs, so generic URN support needs a separate `rules::urn` contract rather than widening URL-bearing fields.
+- `TypedIdentifier` now recognizes declared `URN` schemes through `PID::URN`, but a bounded compatibility arm retains the existing nonempty-only fallback until URN-02 adds `rules::urn`. The HTTP(S)-only `rules::uri` validator intentionally rejects URNs, so URN-02 must add a separate validation contract rather than widening URL-bearing fields.
 - The portable research graph emits node IRIs as `urn:acorn:graph:node:<kind>:<hex>` and predicate/class IRIs under `urn:acorn:graph:*`. `acorn-web/assets/syntax.js` and `acorn-web/editor/editor.js` already highlight `urn:`. These are syntax-level uses of an unregistered `acorn` namespace, not evidence of an IANA namespace registration or a resolver.
 - `acorn-wasm` discovery and inspection consume the core `Identifier` API, but their TypeScript `IdentifierKind` union and WebMCP `IDENTIFIER_KINDS` allowlist omit `urn`. `acorn-web` builds its Inspect kind selector from a manual PID match that also omits URN.
 - Browser and WebMCP inspection explicitly avoid resolution. The desktop reviewed resolver supports provider-backed DOI, arXiv, Handle, ISNI, ORCID, RAiD, ROR, and SWHID values and excludes generic URNs; that exclusion is the correct initial trust boundary.
@@ -58,8 +59,8 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 
 # Dependencies and coordination
 
-- URN-01 and URN-02 own the **Schema roots** lock and must not overlap PID-01/02/03/08, dPID schema integration, or another PID/standards root change. The checksum/proof work does not block URN semantics, but shared `pid/mod.rs`, validation, and fixtures serialize.
-- URN-03 follows URN-01/02 because its public TypeScript and WebMCP allowlists must describe the landed Rust wire contract. Coordinate its adapter files with WME evaluation work and any `acorn-wasm` binding owner.
+- URN-02 owns the **Schema roots** lock and must not overlap PID-01/02/03/08, dPID schema integration, or another PID/standards root change. The checksum/proof work does not block URN semantics, but shared validation and RAD files serialize.
+- URN-03 follows URN-02 because its public TypeScript and WebMCP allowlists must describe the landed Rust wire contract. Coordinate its adapter files with WME evaluation work and any `acorn-wasm` binding owner.
 - URN-04 follows URN-03 and coordinates `acorn-web` UI/smoke files with ABW, GPH, BWP, and FMT. `ui.rs`, `parity-smoke.mjs`, and related browser files are already dirty in the planning baseline; execution must rebaseline and preserve those changes rather than assuming an exclusive clean tree.
 - GPH-07 remains a combined-source/browser acceptance phase. URN-04 adds focused regression coverage for existing graph URNs but does not reopen the graph implementation or satisfy GPH-07's external acceptance matrix.
 - URN-05 runs after every implementation slice and owns the final documentation and broad validation handoff. No phase requires network access or external namespace registration.
@@ -85,22 +86,11 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 
 # Execution phases
 
-## URN-01 — Add the portable URN type and PID classification
+## URN-02 — Integrate URN validation and typed RAD identifiers
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none; claim the Schema roots lock and rebaseline shared PID files against any active PID work
-- Exact write set: `crates/acorn-schema/src/pid/urn/mod.rs` (new), `crates/acorn-schema/src/pid/urn/tests.rs` (new), `crates/acorn-schema/src/pid/mod.rs`, `crates/acorn-schema/src/pid/tests.rs`, `tests/fixtures/gather/all-supported-pids.txt`
-- Primary integration lock: Schema roots
-- Outcome: Implement the portable public `URN` type and register `PID::URN` across conversion, normalization, discovery, serialization, inspection support, and identity. Freeze RFC 8141 syntax/equivalence behavior, concrete-parser precedence, duplicate suppression, local-only/project-identity policy, and current graph-URN round trips with tests and the shared discovery fixture.
-- Focused validation: `cargo nextest run -p acorn-schema pid::urn`; `cargo nextest run -p acorn-schema pid::tests`; `cargo check -p acorn-schema --no-default-features --features alloc`.
-- Handoff: Remove URN-01 after recording the public component/normalization/equivalence contract and exact fixture count. Mark URN-02 ready; do not infer registry validity or resolution from the passing parser tests.
-
-## URN-02 — Integrate URN validation and typed RAD identifiers
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: URN-01
+- Prerequisites: portable `URN` and `PID::URN` support is present and its focused schema gates pass
 - Exact write set: `crates/acorn-macros/src/lib.rs`, `crates/acorn-schema/src/validation/mod.rs`, `crates/acorn-schema/src/validation/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/common.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `crates/acorn-schema/src/standard/rads/tests/graph.rs`, `crates/acorn-schema/src/standard/crosswalk/rads/tests/mod.rs`
 - Primary integration lock: Schema roots
 - Outcome: Add `rules::urn` and `#[validate(urn)]`, dispatch declared RAD `URN` schemes to that rule, and carry typed URN identities through the deterministic graph projection. Preserve HTTP(S)-only URI fields, custom schemes, DataCite patent approximation, and existing graph bytes. Add regressions proving `urn:acorn:graph:*` syntax round-trips without claiming NID registration.
@@ -133,7 +123,7 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: URN-01, URN-02, URN-03, and URN-04 removed after passing focused validation
+- Prerequisites: URN-02, URN-03, and URN-04 removed after passing focused validation
 - Exact write set: `docs/src/concepts/persistent-identifiers.md`, `docs/src/concepts/standards.md`, `docs/src/packages/acorn-schema.md`, `docs/src/packages/acorn-web.md`, `docs/src/cli-reference/commands/gather.md`, `crates/acorn-web/README.md`, `.wiki/features/urn-persistent-identifiers.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: PID documentation and final validation
 - Outcome: Document the first-class URN API and lifecycle, the syntax/registration/assignment/resolution distinctions, specific-parser precedence, local-only gather and browser behavior, and the status of `urn:acorn:graph:*`. Run the broad repository gates and retire this plan only when every acceptance criterion has durable code, test, and documentation evidence.

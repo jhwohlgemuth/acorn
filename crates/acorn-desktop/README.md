@@ -136,7 +136,7 @@ servers. Dioxus's audited `document::eval` bridge requires `unsafe-eval`; WASM
 requires `wasm-unsafe-eval`. Inline styles support the existing shared components. Tauri automatic CSP modification is disabled only for `style-src`, so nonce/hash insertion cannot override the intended inline-style allowance. The shared HTML uses stylesheet event listeners rather than inline event handlers.
 No filesystem, shell, opener, updater or generic process plugin is enabled.
 
-Icons derive from `docs/src/_assets/dark/app-icon.svg`. Generate the 512px PNG with
+Icons derive from `docs/src/_assets/themes/dark/app-icon.svg`. Generate the 512px PNG with
 `rsvg-convert -w 512 -h 512`, then use Pillow RGBA Lanczos resizing for 32px, 128px
 and 256px PNGs and Pillow ICO/ICNS export. The canonical SVG is unchanged.
 

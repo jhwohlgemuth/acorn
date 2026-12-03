@@ -32,7 +32,7 @@ The [RAD graph profile](browser-research-graph-profile.md), [workspace guide](..
 # Dependencies and boundaries
 
 - The initial local/single-bucket graph can follow the accepted `ResearchIndex` projection; final multi-bucket identity and source behavior consume [verified ABW-63/64 and remaining ABW-65](acorn-browser-workspace/index.md#abw-65--accept-multiple-bucket-index-behavior). Do not make the first local graph wait for hosted private-provider acceptance [ABW-19](acorn-browser-workspace/index.md#abw-19--accept-the-initial-research-activity-index-capability). The final acceptance phase waits for the combined-source contract so duplicate paths across buckets cannot collide.
-- Coordinate shared `acorn-web` UI/styles/assets with ABW, SCU, USW, FMT, BWP, and ACK owners; schema roots with schema/standards owners. Use a bounded, dependency-free SVG diagram driven by the same accessible list model; inspect the reference GraphPage's interaction details without importing its D3/React bundle.
+- Coordinate shared `acorn-web` UI/styles/assets with ABW, USW, FMT, BWP, and ACK owners; schema roots with schema/standards owners. Use a bounded, dependency-free SVG diagram driven by the same accessible list model; inspect the reference GraphPage's interaction details without importing its D3/React bundle.
 - The Graph page is read-only. Turtle is an export of **supported graph relations**, not a lossless serialization of every RAD field or a claim that arbitrary Turtle can be imported as RAD. Import, round-trip fidelity, named graphs, and external RDF federation require separate evidence and plans.
 
 # Acceptance criteria

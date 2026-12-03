@@ -12,6 +12,7 @@ fn request() -> Request {
     }
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn test_preview_and_mutation_authority_are_separate() {
     let request = request();

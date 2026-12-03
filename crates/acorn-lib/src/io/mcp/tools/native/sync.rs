@@ -6,6 +6,7 @@ use super::NativeEffect;
 use crate::error::ApiResult;
 use crate::io::config::ModelEntry;
 use crate::io::sync::{self, Config, ConfigExt, ConfigPrivate};
+use crate::io::PathConversion;
 use acorn_core::util::constants::app::APPLICATION;
 use acorn_core::util::SemanticVersion;
 use acorn_schema::agent::tools::ToolEffects;
@@ -174,8 +175,9 @@ impl SyncInput {
                         .prune(self.prune)
                         .models_dir(models_dir)
                         .build();
+                    let destination_display = destination.cross_platform_display();
                     config.plan(options).and_then(|outputs| match outputs.as_slice() {
-                        | [output] if output.path() == destination => Ok((destination, outputs)),
+                        | [output] if output.path().cross_platform_display() == destination_display => Ok((destination, outputs)),
                         | _ => Err(eyre!("Sync request must render exactly one authorized target")),
                     })
                 }

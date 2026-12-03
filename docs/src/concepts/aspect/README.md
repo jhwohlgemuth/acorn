@@ -1,7 +1,7 @@
 # ASPECT
 > **A** **S**cientific **P**aradigm for the **E**fficient **C**lassification of **T**echnology
 
-<img src="../../_assets/aspect_attributes.png" alt="ASPECT Attributes" width="200" />
+<img src="../../_assets/figures/aspect/aspect_attributes.png" alt="ASPECT Attributes" width="200" />
 
 *portability* | *autonomy* | *maturity* | *motivity*
 
@@ -89,13 +89,13 @@ The following fictional project shows how four levels form one ASPECT classifica
 An ASPECT badge gives project portfolios a compact view of the four attribute levels.
 
 <p align="center">
-  <img src="../../_assets/aspect_example.png" alt="ASPECT Example" width="165" />
+  <img src="../../_assets/figures/aspect/aspect_example.png" alt="ASPECT Example" width="165" />
 </p>
 <p align="center"><em>ASPECT badge for a project</em></p>
 
 The annotated version identifies the position of each attribute. The same badge can be used in dashboards, reports, and presentations.
 
 <p align="center">
-  <img src="../../_assets/aspect_example_annotated.png" alt="Annotated ASPECT Example" width="500" style="background: white; padding: 8px; border-radius: 8px;" />
+  <img src="../../_assets/figures/aspect/aspect_example_annotated.png" alt="Annotated ASPECT Example" width="500" style="background: white; padding: 8px; border-radius: 8px;" />
 </p>
 <p align="center"><em>Annotated ASPECT badge</em></p>

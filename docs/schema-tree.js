@@ -92,8 +92,8 @@
     { file: "gitlab.svg", name: "GitLab", width: 19, height: 19 },
   ], -11, 16);
   addRow("ASPECT", [
-    { file: "../aspect_attributes.png", name: "Portability, Maturity, Autonomy, and Motivity", width: 80, height: 19 },
+    { file: "../figures/aspect/aspect_attributes.png", name: "Portability, Maturity, Autonomy, and Motivity", width: 80, height: 19 },
   ], -11, 14);
-  addInline("Narrative", { file: "../artifact-logos/markdown.svg", name: "Markdown", width: 24, height: 15 });
+  addInline("Narrative", { file: "markdown.svg", name: "Markdown", width: 24, height: 15 });
   addInline("Identity", { file: "orcid.svg", name: "ORCID", width: 20, height: 20 });
 })();

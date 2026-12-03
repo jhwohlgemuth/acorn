@@ -105,7 +105,7 @@ try {
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "none", "Oakley respects reduced motion");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.waitForFunction(() => { const image = document.querySelector(".home-banner img"); return image?.complete && image.naturalWidth > 0; });
+    await page.waitForFunction(() => [...document.querySelectorAll(".home-banner svg")].some((banner) => banner.getBoundingClientRect().width > 0 && banner.querySelector("image")));
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).position !== "static");
     await page.getByRole("button", { name: "Collapse sidebar" }).click();
     for (const [title, heading] of [["Review", "Review"], ["Install", "Install ACORN Research Intelligence"], ["Home", "Research Intelligence"]]) {

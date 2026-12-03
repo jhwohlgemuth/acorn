@@ -20,4 +20,4 @@ ASPECT leverages a simplified mapping from augmented technology readiness levels
 
 [^lavin]: A. Lavin et al., "Technology readiness levels for machine learning systems," Nat Commun, vol. 13, no. 1, p. 6039, Oct. 2022, doi: 10.1038/s41467-022-33128-9.
 [^wikipedia]: Technology Readiness Level: [https://en.wikipedia.org/wiki/Technology_readiness_level](https://en.wikipedia.org/wiki/Technology_readiness_level)
-![TRLs for ML systems](../../_assets/ml_trl.png)
+![TRLs for ML systems](../../_assets/figures/ml_trl.png)

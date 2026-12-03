@@ -172,7 +172,7 @@ impl Bag {
             .into_iter()
             .filter(|x| x.is_file())
             .flat_map(|x| x.strip_prefix(base_directory.to_absolute_path()).ok().map(|p| p.to_path_buf()))
-            .map(|x| x.display().to_string())
+            .map(|x| x.to_portable_path())
             .collect::<Vec<_>>();
         let Bag {
             checksum_algorithm,

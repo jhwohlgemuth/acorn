@@ -45,13 +45,13 @@ ACORN is file-first. Source records are portable, version-controlled files valid
 
 - **Name:** ACORN, with its expansion "Accessible Content Optimization for Research Needs." The product name for the workspace is "ACORN Research Intelligence."
 - **Mascot/agent:** Oakley (`crates/acorn-web/design-system/oakley/`), including the Pixel Oakley variant.
-- **Artwork:** the acorn and oak-leaf marks, banners, and app icons under `docs/src/_assets/{dark,grid,light,uswds}/`, plus the ORNL oak-leaf globe pin.
+- **Artwork:** the acorn and oak-leaf marks, banners, and app icons under `docs/src/_assets/themes/{dark,grid,light,uswds}/`, plus the ORNL oak-leaf globe pin.
 - **Appearances users can select today:** System, Dark, Light, USWDS, Grid (with accents), and Retro. The USWDS appearance is "USWDS-informed" and must not claim official USWDS implementation or federal conformance.
 - **Voice:** plain, precise, and evidence-bound. Docs state what has been verified and what is still pending, and avoid overclaiming.
 
 ## Evidence on Hand
 
-- Motivation and research model: `docs/src/motivation.md` (with `docs/src/_assets/acorn-research-ecosystem.svg` and `project_focus.png`).
+- Motivation and research model: `docs/src/motivation.md` (with `docs/src/_assets/figures/acorn-research-ecosystem.svg` and `docs/src/_assets/figures/project_focus.png`).
 - Built-in synthetic sample data ("Try Sample Data") and three validated RADS templates.
 - 40 managed 3D models (`crates/acorn-web/assets/models/`).
 - Component catalog (`design-system/components.json`) and component-parity screenshot tooling.

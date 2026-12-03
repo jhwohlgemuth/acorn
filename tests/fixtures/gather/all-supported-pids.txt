@@ -4,4 +4,4 @@ The identity paragraph contains valid ISBN 978-0-306-40627-0, valid ISNI https:/
 
 The project paragraph records valid Patent US20250123456A2, valid RAiD RAID:10.83962/fb5be317, and valid ROR https://ror.org/01qz5mb56. It also records invalid Patent US ABC123 B2, invalid RAiD 11.83962/fb5be317, and invalid ROR 01qz5mb55.
 
-The artifact paragraph lists valid RRID RRID:SCR_003512, valid SWHID swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b, and valid URL https://example.org/research/artifact. The intentionally invalid forms are RRID https://example.org/RRID:BAD, SWHID swh:2:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b, and URL ftp://example.org/research/artifact.
+The artifact paragraph lists valid RRID RRID:SCR_003512, valid SWHID swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b, valid URN urn:uuid:6ba7b810-9dad-11d1-80b4-00c04fd430c8, and valid URL https://example.org/research/artifact. The intentionally invalid forms are RRID https://example.org/RRID:BAD, SWHID swh:2:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b, URN urn:-bad:artifact, and URL ftp://example.org/research/artifact.

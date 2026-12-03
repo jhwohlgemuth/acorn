@@ -90,6 +90,7 @@ fi"#,
     assert!(!arguments.contains("fixture-observation"));
     assert!(!arguments.contains("--register-webhook"));
 }
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn test_preview_is_effect_free_and_apply_refuses_changed_source_or_authority() {
     let directory = tempfile::tempdir().unwrap();
@@ -208,6 +209,7 @@ printf '%s\n' "$@" > "$(dirname "$0")/arguments""#,
     assert!(!arguments.contains("fixture-hook"));
     assert!(!arguments.contains(&signing));
 }
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn test_webhook_settings_require_exact_receiver_authority() {
     assert!(Settings {

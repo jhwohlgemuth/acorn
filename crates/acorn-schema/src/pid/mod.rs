@@ -33,6 +33,7 @@ pub mod raid;
 pub mod ror;
 pub mod rrid;
 pub mod swhid;
+pub mod urn;
 
 pub use ark::ARK;
 pub use arxiv::Arxiv;
@@ -46,6 +47,7 @@ pub use raid::RAID;
 pub use ror::ROR;
 pub use rrid::RRID;
 pub use swhid::SWHID;
+pub use urn::URN;
 
 const BETANUMERIC_DIGITS: &str = "0123456789bcdfghjkmnpqrstvwxz";
 
@@ -170,6 +172,8 @@ pub trait PersistentIdentifierConvert<T: AsRef<str>> {
     fn is_rrid(&self) -> bool;
     /// Determines if `self` is a Software Hash Identifier.
     fn is_swhid(&self) -> bool;
+    /// Determines if `self` is a Uniform Resource Name.
+    fn is_urn(&self) -> bool;
 }
 /// Trait for working with persistent identifiers (PID) as and within string values
 pub trait PersistentIdentifierParse {
@@ -254,6 +258,8 @@ pub enum PID {
     ///
     /// Intrinsic identifier for software content, directories, revisions, releases, and snapshots.
     SWHID,
+    /// Generic RFC 8141 Uniform Resource Name (URN)
+    URN,
     /// Public HTTP or HTTPS artifact URL
     URL,
 }
@@ -398,6 +404,14 @@ impl From<SWHID> for Identifier {
         }
     }
 }
+impl From<URN> for Identifier {
+    fn from(value: URN) -> Self {
+        Self {
+            kind: PID::URN,
+            value: value.to_string(),
+        }
+    }
+}
 impl Identifier {
     /// Discover every supported persistent identifier in text, including JSON-escaped forward slashes.
     pub fn find_all(content: &str) -> Vec<Self> {
@@ -439,12 +453,16 @@ impl Identifier {
     }
     /// Normalize this identifier as one supported persistent or URL artifact identifier.
     pub fn normalized(&self) -> Option<Self> {
-        let trimmed = self
-            .value
-            .trim()
-            .trim_matches(|character: char| matches!(character, '<' | '>' | '(' | ')' | '[' | ']' | ',' | ';'))
-            .trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
-        let trimmed = trim_unmatched_trailing_parentheses(trimmed);
+        let value = self.value.trim();
+        let trimmed = match self.kind {
+            | PID::URN => value,
+            | _ => {
+                let value = value
+                    .trim_matches(|character: char| matches!(character, '<' | '>' | '(' | ')' | '[' | ']' | ',' | ';'))
+                    .trim_end_matches(['.', ',', ';', ':', '!', '?', ')']);
+                trim_unmatched_trailing_parentheses(value)
+            }
+        };
         match self.kind {
             | PID::ARK => Self::parsed::<ARK>(PID::ARK, trimmed),
             | PID::Arxiv => Self::parsed::<Arxiv>(PID::Arxiv, trimmed),
@@ -458,6 +476,7 @@ impl Identifier {
             | PID::ROR => Self::parsed::<ROR>(PID::ROR, trimmed),
             | PID::RRID => Self::parsed::<RRID>(PID::RRID, trimmed),
             | PID::SWHID => Self::parsed::<SWHID>(PID::SWHID, trimmed),
+            | PID::URN => Self::parsed::<URN>(PID::URN, trimmed),
             | PID::URL if HTTP_URL.is_match(trimmed).unwrap_or(false) => Some(Self {
                 kind: PID::URL,
                 value: trimmed.trim_end_matches('/').to_string(),
@@ -483,6 +502,7 @@ impl Identifier {
                         PID::ROR,
                         PID::RRID,
                         PID::SWHID,
+                        PID::URN,
                         PID::URL,
                     ]
                     .into_iter()
@@ -523,6 +543,7 @@ impl Identifier {
                 Self::normalize(&format!("arxiv:{}", identifier.trim_start_matches("arXiv:")))
             }
             | PID::SWHID => Self::normalize(&format!("swhid:{}", SWHID::from_string(&self.value).core_identifier())),
+            | PID::URN => URN::from_string(&self.value).equivalence_key(),
             | _ => Self::normalize(&format!("{}:{}", self.kind.as_ref(), self.value)),
         }
     }
@@ -640,6 +661,14 @@ impl PersistentIdentifierInternal {
             | _ => SWHID::default(),
         }
     }
+    /// Convert a `PersistentIdentifierInternal` to a [`URN`].
+    pub fn to_urn(&self) -> URN {
+        let PersistentIdentifierInternal { value, pid_type } = self;
+        match pid_type {
+            | PID::URN => URN::from_string(value),
+            | _ => URN::default(),
+        }
+    }
 }
 impl AsRef<str> for PID {
     fn as_ref(&self) -> &str {
@@ -657,6 +686,7 @@ impl AsRef<str> for PID {
             | Self::ROR => "ror",
             | Self::RRID => "rrid",
             | Self::SWHID => "swhid",
+            | Self::URN => "urn",
             | Self::URL => "url",
             | _ => "unknown",
         }
@@ -690,6 +720,11 @@ impl PID {
             | Self::ROR => ROR::find_all(content).into_iter().map(Identifier::from).collect(),
             | Self::RRID => RRID::find_all(content).into_iter().map(Identifier::from).collect(),
             | Self::SWHID => SWHID::find_all(content).into_iter().map(Identifier::from).collect(),
+            | Self::URN => URN::find_all(content)
+                .into_iter()
+                .filter(|urn| !ISBN::is_valid(urn.to_string()))
+                .map(Identifier::from)
+                .collect(),
             | Self::URL => RE_URL
                 .find_iter(content)
                 .filter_map(Result::ok)
@@ -718,6 +753,7 @@ impl PID {
             || self.is_ror()
             || self.is_rrid()
             || self.is_swhid()
+            || self.is_urn()
             || self.is_url()
     }
     /// Whether text discovery reports this PID type as a persistent identifier (artifact URLs excluded)
@@ -826,6 +862,7 @@ where
             | PID::ROR => <ROR as PersistentIdentifierParse>::format(self.as_ref()),
             | PID::RRID => RRID::format(self.as_ref()),
             | PID::SWHID => SWHID::format(self.as_ref()),
+            | PID::URN => URN::format(self.as_ref()),
             | _ => self.as_ref().to_string(),
         }
     }
@@ -850,6 +887,7 @@ where
             | PID::ROR => PersistentIdentifierInternal { value, pid_type: PID::ROR },
             | PID::RRID => PersistentIdentifierInternal { value, pid_type: PID::RRID },
             | PID::SWHID => PersistentIdentifierInternal { value, pid_type: PID::SWHID },
+            | PID::URN => PersistentIdentifierInternal { value, pid_type: PID::URN },
             | _ => PersistentIdentifierInternal::default(),
         }
     }
@@ -867,6 +905,7 @@ where
             | PID::ROR => self.is_ror(),
             | PID::RRID => self.is_rrid(),
             | PID::SWHID => self.is_swhid(),
+            | PID::URN => self.is_urn(),
             | _ => false,
         }
     }
@@ -902,6 +941,9 @@ where
     }
     fn is_swhid(&self) -> bool {
         SWHID::is_valid(self.as_ref())
+    }
+    fn is_urn(&self) -> bool {
+        URN::is_valid(self.as_ref())
     }
 }
 /// Calculates the check character for an ISBN-10 or ISBN-13 value.

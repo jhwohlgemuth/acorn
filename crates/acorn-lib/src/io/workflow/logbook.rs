@@ -1,6 +1,6 @@
 //! Pure repository proposals for normalized logbook form entries.
 use super::{FileChange, FileChangeKind, ProcessRepositoryResponse, WorkflowFileReport};
-use crate::io::{ApiResult, FromPath};
+use crate::io::{ApiResult, FromPath, StringConversion};
 use acorn_core::{
     prelude::{String, Vec},
     util::MimeType,
@@ -127,7 +127,7 @@ impl TryFrom<LogbookProposal> for ProcessRepositoryResponse {
                     }
                 })
                 .and_then(|(activity, changed)| {
-                    let path = safe_path.as_path().to_string_lossy().to_string();
+                    let path = safe_path.as_path().to_portable_path();
                     let format = MimeType::from_path(safe_path.as_path());
                     match changed {
                         | false => Ok(ProcessRepositoryResponse {

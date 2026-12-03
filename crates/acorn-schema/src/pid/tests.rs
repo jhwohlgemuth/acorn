@@ -8,7 +8,7 @@
 use super::*;
 use std::collections::BTreeSet;
 
-const ALL_SUPPORTED_PID_CASES: [(PID, &str, &str); 13] = [
+const ALL_SUPPORTED_PID_CASES: [(PID, &str, &str); 14] = [
     (PID::ARK, "https://n2t.net/ark:/13030/xf93gt2q", "invalid ARK value"),
     (PID::Arxiv, "https://arxiv.org/abs/2106.09685", "arXiv:2100.00000"),
     (PID::DOI, "https://doi.org/10.1000/182", "invalid DOI value"),
@@ -25,6 +25,7 @@ const ALL_SUPPORTED_PID_CASES: [(PID, &str, &str); 13] = [
         "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b",
         "swh:2:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b",
     ),
+    (PID::URN, "urn:uuid:6ba7b810-9dad-11d1-80b4-00c04fd430c8", "urn:-bad:artifact"),
     (PID::URL, "https://example.org/research/artifact", "ftp://example.org/research/artifact"),
 ];
 const ALL_SUPPORTED_PID_FIXTURE: &str = include_str!("../../../../tests/fixtures/gather/all-supported-pids.txt");
@@ -149,6 +150,19 @@ fn test_identifier_unknown_name_identifier_is_ambiguous() {
     assert_eq!(Identifier::new("ISNI: 0000 0004 9229 9539").normalized().unwrap().kind, PID::ISNI);
 }
 #[test]
+fn test_identifier_urn_precedence_and_identity() {
+    let isbn = Identifier::new("urn:isbn:0451450523").normalized().expect("expected valid ISBN URN");
+    assert_eq!(isbn.kind, PID::ISBN);
+    assert_eq!(Identifier::find_all("urn:isbn:0451450523"), [isbn]);
+    let plain = Identifier::new("urn:example:A%2fb").normalized().expect("expected valid generic URN");
+    let qualified = Identifier::new("URN:EXAMPLE:A%2Fb?+resolution?=query#fragment")
+        .normalized()
+        .expect("expected valid qualified URN");
+    assert_eq!(plain.kind, PID::URN);
+    assert_eq!(plain.identity_key(), qualified.identity_key());
+    assert_ne!(plain.value, qualified.value);
+}
+#[test]
 fn test_idutils_url_cases() {
     [
         (
@@ -260,17 +274,21 @@ fn test_orcid_isni_is_valid_length_gates() {
 fn test_pid_display_and_serialization_use_lowercase_wire_names() {
     assert_eq!(PID::Arxiv.to_string(), "arxiv");
     assert_eq!(PID::RRID.to_string(), "rrid");
+    assert_eq!(PID::URN.to_string(), "urn");
     assert_eq!(serde_json::to_string(&PID::DOI).unwrap(), r#""doi""#);
+    assert_eq!(serde_json::to_string(&PID::URN).unwrap(), r#""urn""#);
     assert_eq!(serde_json::from_str::<PID>(r#""doi""#).unwrap(), PID::DOI);
     assert_eq!(serde_json::from_str::<PID>(r#""DOI""#).unwrap(), PID::DOI);
+    assert_eq!(serde_json::from_str::<PID>(r#""URN""#).unwrap(), PID::URN);
 }
 #[test]
 fn test_pid_from_str() {
     assert_eq!(PID::from("doi"), PID::DOI);
     assert_eq!(PID::from("ORCID"), PID::ORCID);
     assert_eq!(PID::from(" pidinst "), PID::PIDINST);
-    assert_eq!(PID::from("SWHID"), PID::SWHID);
     assert_eq!(PID::from("RRID"), PID::RRID);
+    assert_eq!(PID::from("SWHID"), PID::SWHID);
+    assert_eq!(PID::from("URN"), PID::URN);
     assert_eq!(PID::from("unsupported"), PID::Unknown);
 }
 #[test]
@@ -304,7 +322,8 @@ fn test_supports_discovery_excludes_urls_and_unknown_kinds() {
             PID::RAID,
             PID::ROR,
             PID::RRID,
-            PID::SWHID
+            PID::SWHID,
+            PID::URN
         ]
     );
 }
@@ -317,4 +336,10 @@ fn test_swhid_identity_ignores_qualifiers() {
         .normalized()
         .unwrap();
     assert_eq!(core.identity_key(), qualified.identity_key());
+}
+#[test]
+fn test_urn_is_discoverable_but_not_project_identifying() {
+    assert!(PID::URN.is_discoverable());
+    assert!(PID::URN.supports_discovery());
+    assert!(!PID::URN.is_project_identifier());
 }

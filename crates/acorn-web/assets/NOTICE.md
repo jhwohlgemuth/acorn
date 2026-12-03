@@ -1,10 +1,10 @@
 # Browser artwork notices
 
-Retrieved November 11, 2026. `technology.svg` embeds the following source bytes unchanged as separate SVG images; SVG view fragments select each mark. No brand endorsement is implied. ACORN banners and navigation geometry come from the repository's documentation assets and design specification under its MIT license. The dark, light, and USWDS app icons are staged unchanged from each theme's `docs/src/_assets/<theme>/app-icon.svg` source. Each theme also has an `app-icon.png` and `banner.png` source.
+Retrieved November 11, 2026. `technology.svg` embeds the following source bytes unchanged as separate SVG images; SVG view fragments select each mark. No brand endorsement is implied. ACORN banners and navigation geometry come from the repository's documentation assets and design specification under its MIT license. The dark, light, retro, and USWDS app icons are staged unchanged from each theme's `docs/src/_assets/themes/<theme>/app-icon.svg` source.
 
 `javascript-logo.svg` is a locally drawn JavaScript mark used for the Driver.js entry on the About page.
 
-Home banners are vector redraws traced from the repository artwork: `docs/src/_assets/{light,grid,uswds}/banner.svg` are staged unchanged. Dark Home reuses the light banner with its letters recolored by CSS. The unused dark flag variant is retained as `docs/src/_assets/uswds/banner-dark.png`. It is ACORN artwork and does not identify the site as an official government website.
+Home banners are vector redraws traced from the repository artwork: `docs/src/_assets/banner.svg` and `docs/src/_assets/themes/grid/banner.svg` are staged unchanged. Light, dark, retro, and USWDS Home share `banner.svg`, recolouring its letters through CSS; USWDS also reveals its isolated `themes/uswds/flag.svg`. It is ACORN artwork and does not identify the site as an official government website.
 
 The USWDS theme uses the `dist/img/sprite.svg` symbols from [`@uswds/uswds` 3.14.0](https://www.npmjs.com/package/@uswds/uswds/v/3.14.0), plus unchanged icon paths from that package's `dist/img/material-icons` for `difference`, `fullscreen`, `fullscreen_exit`, `menu_book`, `pause`, `play_arrow`, `shuffle`, `storage`, and `wrap_text`. They are bundled in [`vendor/uswds-sprite.svg`](vendor/uswds-sprite.svg) (SHA-256 `409581dfe45d02abd999772e7fd4231f7e2006ecf834b0e0d165b18b058b64f6`). The package's combined Apache-2.0 and CC0 terms are preserved in [`vendor/uswds.LICENSE`](vendor/uswds.LICENSE). The sprite is served locally; other themes retain ACORN's existing icon artwork.
 
@@ -15,9 +15,9 @@ The USWDS theme uses the `dist/img/sprite.svg` symbols from [`@uswds/uswds` 3.14
 | dioxus | [abw-dioxus.svg](https://github.com/DioxusLabs/brand/blob/main/logos/dioxus_color.svg) | `99af01c35b1b72e59fb02c8dd1d3367249f324e532c0f5d7e3a67dce480f1958` |
 | tauri | [abw-tauri.svg](https://github.com/tauri-apps/create-tauri-app/blob/dev/templates/_assets_/tauri.svg) | `e5d2738bbaa5543c4684001a558dc53165da9b636144827b28db1dcfacf81aa8` |
 
-Rust and WebAssembly: repository-held SVG Logos artwork, CC0-1.0, as recorded in `docs/src/_assets/schema-logos/README.md`. Marks remain the property of their respective owners.
+Rust and WebAssembly: repository-held SVG Logos artwork, CC0-1.0, as recorded in `docs/src/_assets/logos/README.md`. Marks remain the property of their respective owners.
 
-The remote loader uses unchanged GitHub and GitLab SVG Logos artwork from `docs/src/_assets/schema-logos/`, also CC0-1.0. GitHub SHA-256: `e17ceb5b00e9224388100dc9a6771ee639d45ece7e7953e891a971c3f3c549eb`; GitLab SHA-256: `4955556a4d42c2da82c51ebbdd5b11e8155ebfe635fb5bb9bcc4722020d2f239`.
+The remote loader uses unchanged GitHub and GitLab SVG Logos artwork from `docs/src/_assets/logos/`, also CC0-1.0. GitHub SHA-256: `e17ceb5b00e9224388100dc9a6771ee639d45ece7e7953e891a971c3f3c549eb`; GitLab SHA-256: `4955556a4d42c2da82c51ebbdd5b11e8155ebfe635fb5bb9bcc4722020d2f239`.
 
 The Install page bundles these unchanged platform and package-manager marks. WinGet and Scoop share the Windows mark. The [Devicon MIT notice](https://github.com/devicons/devicon/blob/master/LICENSE) and [Simple Icons CC0 notice](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) are bundled locally; individual logos remain subject to their owners' trademark rights and are used only to identify channels.
 
@@ -92,13 +92,13 @@ Retrieved November 11, 2026. Driver.js 1.10.2 from the npm registry package; ven
 | `driver.LICENSE` | `ec3ce3a08736fefd6a03a6d5b52b0705e6919fe06de9d7bd3fb63dcfb492d76d` |
 | `ai-assisted.svg` | `e5342204b418c42ae9f5e981e558ccee71754252e52fcef9a9b7ed8b4a52d5a6` |
 
-The agent sprite embeds unchanged source SVG bytes; the Codex SVG element is extracted verbatim from the upstream login HTML. Microsoft uses the repository-held vendor mark; provenance remains in `docs/src/_assets/artifact-logos/README.md`. Marks identify the named products and do not imply endorsement.
+The agent sprite embeds unchanged source SVG bytes; the Codex SVG element is extracted verbatim from the upstream login HTML. Microsoft uses the repository-held vendor mark; provenance remains in `docs/src/_assets/logos/README.md`. Marks identify the named products and do not imply endorsement.
 
 | Mark | Source | SHA-256 |
 |---|---|---|
 | codex | [codex](https://github.com/openai/codex/blob/main/codex-rs/login/src/assets/error.html) | `22d8bc9abb60a4851b3363547c2cb9f7e8c547f01526c7e34eb6c9aad203bdb2` |
 | copilot | [copilot](https://github.com/primer/octicons/blob/main/icons/copilot-24.svg) | `eeafb3c2f333e04ccf7d031ae215f7adafaed4c6352556b0bf79496e048bcdd7` |
-| microsoft | [microsoft](https://code.ornl.gov/research-enablement/acorn/-/blob/main/docs/src/_assets/artifact-logos/README.md) | `0a70bb4ba26d5cf9bbd377a82c7a14c845cda823032547505f7f8baa9921740a` |
+| microsoft | [microsoft](https://code.ornl.gov/research-enablement/acorn/-/blob/main/docs/src/_assets/logos/README.md) | `0a70bb4ba26d5cf9bbd377a82c7a14c845cda823032547505f7f8baa9921740a` |
 
 ### GitHub Copilot Octicon MIT notice
 

@@ -1,7 +1,7 @@
 //! CZML packets, simulation clocks, and ordered documents.
 use super::graphics::OrderedMap;
 use super::{ClockRange, ClockStep, CustomProperties, Property, Time, TimeInterval, TimeIntervalCollection};
-use acorn_core::prelude::alloc::{String as RustString, Vec};
+use acorn_core::prelude::alloc::{Box, String, Vec};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -35,19 +35,19 @@ pub struct Packet {
     pub availability: Option<TimeIntervalCollection>,
     /// billboard field of this packet.
     #[eserde(compat)]
-    pub billboard: Option<super::Billboard>,
+    pub billboard: Option<Box<super::Billboard>>,
     /// box field of this packet.
     #[eserde(compat)]
-    pub r#box: Option<super::Box>,
+    pub r#box: Option<Box<super::Box>>,
     /// clock field of this packet.
     #[eserde(compat)]
     pub clock: Option<Clock>,
     /// corridor field of this packet.
     #[eserde(compat)]
-    pub corridor: Option<super::Corridor>,
+    pub corridor: Option<Box<super::Corridor>>,
     /// cylinder field of this packet.
     #[eserde(compat)]
-    pub cylinder: Option<super::Cylinder>,
+    pub cylinder: Option<Box<super::Cylinder>>,
     /// delete field of this packet.
     #[eserde(compat)]
     pub delete: Option<bool>,
@@ -56,43 +56,43 @@ pub struct Packet {
     pub description: Option<Property<super::String>>,
     /// ellipse field of this packet.
     #[eserde(compat)]
-    pub ellipse: Option<super::Ellipse>,
+    pub ellipse: Option<Box<super::Ellipse>>,
     /// ellipsoid field of this packet.
     #[eserde(compat)]
-    pub ellipsoid: Option<super::Ellipsoid>,
+    pub ellipsoid: Option<Box<super::Ellipsoid>>,
     /// id field of this packet.
     #[eserde(compat)]
-    pub id: Option<RustString>,
+    pub id: Option<String>,
     /// label field of this packet.
     #[eserde(compat)]
-    pub label: Option<super::Label>,
+    pub label: Option<Box<super::Label>>,
     /// model field of this packet.
     #[eserde(compat)]
-    pub model: Option<super::Model>,
+    pub model: Option<Box<super::Model>>,
     /// name field of this packet.
     #[eserde(compat)]
-    pub name: Option<RustString>,
+    pub name: Option<String>,
     /// orientation field of this packet.
     #[eserde(compat)]
     pub orientation: Option<Property<super::Orientation>>,
     /// parent field of this packet.
     #[eserde(compat)]
-    pub parent: Option<RustString>,
+    pub parent: Option<String>,
     /// path field of this packet.
     #[eserde(compat)]
-    pub path: Option<super::Path>,
+    pub path: Option<Box<super::Path>>,
     /// point field of this packet.
     #[eserde(compat)]
-    pub point: Option<super::Point>,
+    pub point: Option<Box<super::Point>>,
     /// polygon field of this packet.
     #[eserde(compat)]
-    pub polygon: Option<super::Polygon>,
+    pub polygon: Option<Box<super::Polygon>>,
     /// polyline field of this packet.
     #[eserde(compat)]
-    pub polyline: Option<super::Polyline>,
+    pub polyline: Option<Box<super::Polyline>>,
     /// polylineVolume field of this packet.
     #[eserde(compat)]
-    pub polyline_volume: Option<super::PolylineVolume>,
+    pub polyline_volume: Option<Box<super::PolylineVolume>>,
     /// position field of this packet.
     #[eserde(compat)]
     pub position: Option<Property<super::Position>>,
@@ -101,19 +101,19 @@ pub struct Packet {
     pub properties: Option<CustomProperties>,
     /// rectangle field of this packet.
     #[eserde(compat)]
-    pub rectangle: Option<super::Rectangle>,
+    pub rectangle: Option<Box<super::Rectangle>>,
     /// tileset field of this packet.
     #[eserde(compat)]
-    pub tileset: Option<super::Tileset>,
+    pub tileset: Option<Box<super::Tileset>>,
     /// version field of this packet.
     #[eserde(compat)]
-    pub version: Option<RustString>,
+    pub version: Option<String>,
     /// viewFrom field of this packet.
     #[eserde(compat)]
     pub view_from: Option<Property<super::ViewFrom>>,
     /// wall field of this packet.
     #[eserde(compat)]
-    pub wall: Option<super::Wall>,
+    pub wall: Option<Box<super::Wall>>,
     /// Unknown top-level properties retained in source order.
     #[serde(default, flatten)]
     #[eserde(compat)]

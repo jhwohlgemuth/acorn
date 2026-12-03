@@ -13,7 +13,7 @@ use acorn_host::terminal::Label;
 use acorn_server::client::JsonRpcClient;
 #[cfg(unix)]
 use acorn_service::Memory;
-use color_eyre::{eyre, eyre::eyre, Result};
+use color_eyre::{eyre::eyre, Result};
 #[cfg(unix)]
 use core::net::SocketAddr;
 #[cfg(unix)]

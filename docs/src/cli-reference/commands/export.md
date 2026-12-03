@@ -43,7 +43,7 @@ arrow from Export.e right 0.3265in then down until even with Bag then to Bag.w t
 arrow from Bag.e right 0.3265in then up until even with End then to End.w thick color 0x00662C
 ```
 
-<div id="export-workflow-logos" data-logo-base="../../_assets/artifact-logos" data-pikchr-fit hidden></div>
+<div id="export-workflow-logos" data-logo-base="../../_assets/logos" data-pikchr-fit hidden></div>
 
 > [!TIP]
 > You can see some export command results by visiting the [ORNL Research Activity Index](https://research.ornl.gov), which features a variety of research activity data presented in different formats.

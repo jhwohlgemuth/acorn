@@ -1,11 +1,10 @@
 <?xml version="1.0" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 20010904//EN"
- "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">
-<svg version="1.0" xmlns="http://www.w3.org/2000/svg"
- width="1024.000000pt" height="1024.000000pt" viewBox="280 200 480 640"
- preserveAspectRatio="xMidYMid meet">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg"
+ width="430" height="589" viewBox="302 224 430 589"
+ preserveAspectRatio="xMidYMid meet" role="img" aria-label="ACORN acorn">
 
-<g transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)"
+<title>ACORN acorn</title>
+<g id="acorn" transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)"
 fill="#80350E" stroke="none">
 <path d="M5347 7985 c-142 -54 -311 -263 -383 -472 -33 -98 -64 -246 -64 -309
 0 -30 -3 -34 -32 -38 -282 -43 -411 -71 -607 -132 -401 -125 -752 -352 -974

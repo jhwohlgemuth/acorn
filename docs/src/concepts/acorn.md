@@ -62,6 +62,6 @@ line from Root.s down until even with Notes then to Notes.w thick color 0x00662C
 line from Notes.e to NotesFields.w thick color 0x00662C
 ```
 
-<div id="schema-tree" data-pikchr-fit data-logo-base="../_assets/schema-logos" hidden></div>
+<div id="schema-tree" data-pikchr-fit data-logo-base="../_assets/logos" hidden></div>
 
 <div style="height: 2rem" aria-hidden="true"></div>

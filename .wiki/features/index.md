@@ -8,7 +8,6 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 - [Browser and WebMCP metadata formatting parity](browser-format-parity.md) — FMT-09 shared Format/native-review integration is ready; FMT-10 retains cross-surface acceptance.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
-- [Grid component catalog and Oakley design previews](grid-design-previews.md) — SCU-02A/02B separate Grid catalog and Oakley previews remain; full frontend migration cancelled.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — ACK-01 fit assessment can use the implemented shell; CopilotKit/A2UI and its reviewed workflow remain distinct from native Oakley.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — DBA-02 SQLite current/revision resolution is ready; renderers and provenance follow.
 - [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — SPD-04 browser OAuth and SPD-24 cache coordination ready; capture, native cache and tenant acceptance remain.
@@ -17,7 +16,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [CZML standard data model](czml-standard-model/index.md) — CZM-14 public usage/classification documentation; optional AGI types require a confirmed consumer.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
-- [Make URNs first-class persistent identifiers](urn-persistent-identifiers.md) — URN-01 portable RFC 8141 syntax, normalization, equivalence, and PID classification is ready; typed RAD, WASM/WebMCP, browser/gather, and documentation slices follow.
+- [Make URNs first-class persistent identifiers](urn-persistent-identifiers.md) — Portable RFC 8141 syntax, normalization, equivalence, and PID classification are implemented; URN-02 typed RAD validation and graph identity is ready.
 - [Add read-only dPID research-object support](dpid-research-object-support.md) — Resolver/trust fixtures, PID/RO-Crate model and read-only adapters remain.
 - [Pilot optional CEL metadata validation profiles](cel-validation-profile-pilot.md) — Rule owner, representative corpus and enforceable runtime budgets before optional CEL integration.
 - [Azure Cosmos DB bucket downloads](azure-cosmos-buckets.md) — Named consumer/container and SDK qualification before Cosmos integration.

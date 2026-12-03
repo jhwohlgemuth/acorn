@@ -68,13 +68,12 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | FBQ-01 | [Frontend static analysis and release minification](testing/frontend-build-quality.md) | frontend asset inventory |
 | PID-14 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | CI build entry points |
 | PID-01 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | portable PID helpers |
-| URN-01 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | Schema roots |
+| URN-02 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | Schema roots |
 | PVR-01 | [Automate visual regression tests for report PowerPoint decks](testing/powerpoint-report-visual-regression.md) | report command tests |
 | WME-01 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | WebMCP evaluation data |
 | WME-08 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | CI/build |
 | WME-10 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | compiled MCP contract tests |
 | WME-06 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | outbound MCP client integration tests |
-| SCU-02A | [Grid component catalog and Oakley design previews](features/grid-design-previews.md) | browser design-system catalog preview |
 | CMD-01 | [Centralize Rust subprocess construction through cmd! and args!](refactors/command-macro-convergence.md) | Command runtime API. |
 | UNT-04 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | Analyzer/check contract |
 

@@ -319,7 +319,8 @@ mod cmd_macro {
             cmd!(exec "cmd /c echo managed-output"; opt: &options).expect("managed literal")
         };
         assert_eq!(result.termination(), ProcessTermination::Exited);
-        assert_eq!(result.stdout().bytes(), b"output\n");
+        let expected_stdout = if cfg!(windows) { b"utput\r\n" } else { b"output\n" };
+        assert_eq!(result.stdout().bytes(), expected_stdout);
         assert!(result.stdout().truncated_bytes() > 0);
         const KEY: &str = "ACORN_CMD_MANAGED_ENV_TEST";
         let current_dir = std::env::current_dir().expect("current directory");
