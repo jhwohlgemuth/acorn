@@ -85,7 +85,7 @@ impl Workspace {
             .filter_map(|file| {
                 self.validations
                     .get(&file.path)
-                    .filter(|result| result["valid"] == true)
+                    .filter(|result| result["valid"] == true && result["stale"] != true)
                     .and_then(|result| result.get("value").filter(|value| value.is_object()))
                     .map(|value| (file, value))
             })
@@ -241,6 +241,23 @@ impl Workspace {
     pub fn source_link(&self, path: &str) -> Option<String> {
         self.source_for(path).and_then(|(source, relative)| source.link(relative))
     }
+    /// Previously valid activities edited since validation, with their current content when it still parses.
+    pub fn unvalidated_activities(&self) -> Vec<(&SuppliedFile, Value)> {
+        self.files
+            .iter()
+            .filter_map(|file| {
+                self.validations
+                    .get(&file.path)
+                    .filter(|result| result["valid"] == true && result["stale"] == true)
+                    .and_then(|result| {
+                        document(&file.path, &file.content)
+                            .filter(Value::is_object)
+                            .or_else(|| result.get("value").filter(|value| value.is_object()).cloned())
+                    })
+                    .map(|value| (file, value))
+            })
+            .collect()
+    }
     /// Append or refresh a bucket atomically within the combined workspace limits.
     pub fn with_bucket(&self, selection: Selection, bucket: WorkspaceBucket) -> Result<Self, String> {
         let WorkspaceBucket { source, reference, file } = bucket;
@@ -297,6 +314,34 @@ impl Workspace {
             }
         }
     }
+    /// Add or replace one file at its path, keeping selection, sources and other validations.
+    pub fn with_file(&self, file: SuppliedFile) -> Result<Self, String> {
+        let files = self
+            .files
+            .iter()
+            .filter(|existing| existing.path != file.path)
+            .cloned()
+            .chain(core::iter::once(file.clone()))
+            .collect::<Vec<_>>();
+        let checked = Self::default().replace(Selection {
+            files: files.clone(),
+            skipped: 0,
+        });
+        if checked.files.len() == files.len() {
+            Ok(Self {
+                files: checked.files,
+                validations: self
+                    .validations
+                    .iter()
+                    .filter(|(path, _)| **path != file.path)
+                    .map(|(path, value)| (path.clone(), value.clone()))
+                    .collect(),
+                ..self.clone()
+            })
+        } else {
+            Err("The file exceeds workspace path, 500-file, 2 MiB per-file or 32 MiB total limit. Existing files are unchanged.".into())
+        }
+    }
     /// Add a local source under a fresh namespace without replacing loaded repository files.
     pub fn with_local_file(&self, file: SuppliedFile) -> Result<Self, String> {
         let base = self.namespaced();
@@ -331,6 +376,42 @@ impl Workspace {
                     })
                 }
             })
+    }
+    /// Keep a changed file's last validation only as a stale marker, so Portfolio lists it as not validated.
+    pub fn with_stale_validation(self, path: &str) -> Self {
+        let validations = self
+            .validations
+            .into_iter()
+            .map(|(key, result)| match result {
+                | Value::Object(mut map) if key == path => {
+                    map.insert("stale".into(), Value::Bool(true));
+                    (key, Value::Object(map))
+                }
+                | other => (key, other),
+            })
+            .collect();
+        Self { validations, ..self }
+    }
+    /// Record a validation for a file whose content still matches, adding the parsed record that Portfolio lists when a valid result has none.
+    pub fn with_validation(&self, path: &str, content: &str, result: Value) -> Self {
+        let current = self.files.iter().any(|file| file.path == path && file.content == content);
+        let parsed = document(path, content).filter(Value::is_object);
+        let missing_value = result.get("valid") == Some(&Value::Bool(true)) && !result.get("value").is_some_and(Value::is_object);
+        let record = match (result, parsed) {
+            | (Value::Object(mut map), Some(value)) if missing_value => {
+                map.insert("value".into(), value);
+                Value::Object(map)
+            }
+            | (result, _) => result,
+        };
+        let validations = self
+            .validations
+            .clone()
+            .into_iter()
+            .filter(|(key, _)| !current || key != path)
+            .chain(current.then(|| (path.to_owned(), record)))
+            .collect();
+        Self { validations, ..self.clone() }
     }
     /// Remove one bucket while retaining other files, selection and validation results.
     pub fn without_bucket(&self, prefix: &str) -> Self {
@@ -410,6 +491,13 @@ pub fn distribution<T: Into<String>>(values: impl IntoIterator<Item = T>) -> BTr
         *count = count.saturating_add(1);
         counts
     })
+}
+/// Parse a document as YAML when its path names YAML and as JSON otherwise; parse failures have no value.
+pub fn document(path: &str, content: &str) -> Option<Value> {
+    match MimeType::from(path) {
+        | MimeType::Yaml => serde_norway::from_str::<Value>(content).ok(),
+        | _ => serde_json::from_str::<Value>(content).ok(),
+    }
 }
 fn encoded_path(path: &str) -> Option<String> {
     path.split('/')

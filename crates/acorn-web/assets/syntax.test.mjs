@@ -42,12 +42,22 @@ test("oversized documents and long lines bypass Prism without losing or interpre
     ];
     // No Prism object: any attempt to tokenize the fallback inputs fails this test.
     for (const text of inputs) {
-        for (const language of ["auto", "json", "markdown", "text"]) {
+        for (const language of ["auto", "markdown", "text"]) {
             const html = context.highlightCode(null, text, language);
             assert.doesNotMatch(html, /<[^>]*>/);
             assert.equal(html.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"), text);
         }
     }
+});
+test("structured grammars highlight long prose lines and bypass Prism only for oversized documents", () => {
+    const prose = "Reflected light reveals patterns in an imagined garden. ".repeat(20);
+    for (const [language, text] of [["json", `{\n  "mission": "${prose}"\n}`], ["json-ld", `{"mission": "${prose}"}`], ["yaml", `mission: ${prose}\n`], ["diff", `-before\n+${prose}\n`]]) {
+        const html = highlight(text, language);
+        assert.match(html, /class="token/, language);
+        assert.equal(html.replace(/<[^>]*>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"), text, language);
+    }
+    const oversized = `{"notes": "${"x".repeat(131_072)}"}`;
+    assert.equal(context.highlightCode(null, oversized, "json"), oversized);
 });
 test("supported metadata and documentation grammars produce tokens", () => {
     for (const [language, text] of [["yaml", "title: Example\nvalid: true"], ["markdown", "# Title\n`code`"], ["rdf-xml", '<root id="1"/>'], ["diff", "-before\n+after\n"], ["jsonc", '{ /* note */ "x": 1 }'], ["turtle", '@prefix x: <https://example.org/> .'], ["zon", '.{ .name = "value" }']]) {

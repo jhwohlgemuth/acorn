@@ -7,6 +7,9 @@ use acorn_web::session::Workspace;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
+/// Whether the user chose to hide the Oakley launcher and chat.
+#[derive(Clone, Copy)]
+pub(crate) struct OakleyHidden(pub(crate) Signal<bool>);
 pub(crate) fn available() -> bool {
     js_sys::Reflect::has(&js_sys::global(), &"__TAURI_INTERNALS__".into()).unwrap_or(false)
 }

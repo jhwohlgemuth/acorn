@@ -586,6 +586,43 @@ mod session_tests {
     }
 
     #[test]
+    fn test_document_parses_yaml_by_path_and_json_otherwise() {
+        assert_eq!(
+            document(
+                "a/index.yaml",
+                "title: Project
+"
+            ),
+            Some(json!({"title": "Project"}))
+        );
+        assert_eq!(
+            document(
+                "a/index.yml",
+                "title: Project
+"
+            ),
+            Some(json!({"title": "Project"}))
+        );
+        assert_eq!(document("a/index.json", "{\"title\":\"Project\"}"), Some(json!({"title": "Project"})));
+        assert_eq!(document("a/index.jsonld", "{\"title\":\"Project\"}"), Some(json!({"title": "Project"})));
+        assert_eq!(
+            document(
+                "a/index.json",
+                "title: Project
+"
+            ),
+            None
+        );
+        assert_eq!(
+            document(
+                "a/index.yaml",
+                "title: [unclosed
+"
+            ),
+            None
+        );
+    }
+    #[test]
     fn test_failed_selection_preserves_content_and_validation() {
         let original = Workspace::default().replace(Selection {
             files: vec![file("ok.json", "{}")],
@@ -746,6 +783,97 @@ mod session_tests {
         assert!(replaced.activities().is_empty());
         assert_eq!(replaced.selected.as_deref(), Some("new.json"));
     }
+    #[test]
+    fn test_stale_validation_lists_edited_activity_until_revalidated() {
+        let original = r#"{"title":"Before"}"#;
+        let workspace = Workspace {
+            validations: [
+                ("a.json".to_owned(), json!({"valid": true, "value": {"title": "Before"}})),
+                ("b.json".to_owned(), json!({"valid": false})),
+            ]
+            .into(),
+            ..Workspace::default().replace(Selection {
+                files: vec![file("a.json", original), file("b.json", "{}"), file("c.json", "{}")],
+                skipped: 0,
+            })
+        };
+        assert_eq!(workspace.activities().len(), 1);
+        assert!(workspace.unvalidated_activities().is_empty());
+        let edited = Workspace {
+            files: vec![file("a.json", r#"{"title":"After"}"#), file("b.json", "{}"), file("c.json", "{}")],
+            ..workspace.clone()
+        }
+        .with_stale_validation("a.json")
+        .with_stale_validation("b.json");
+        assert!(edited.activities().is_empty());
+        let unvalidated = edited.unvalidated_activities();
+        assert_eq!(unvalidated.len(), 1);
+        assert_eq!(
+            unvalidated.first().map(|(file, value)| (file.path.as_str(), value["title"].clone())),
+            Some(("a.json", json!("After")))
+        );
+        let broken = Workspace {
+            files: vec![file("a.json", "{"), file("b.json", "{}"), file("c.json", "{}")],
+            ..edited.clone()
+        };
+        assert_eq!(
+            broken.unvalidated_activities().first().map(|(_, value)| value["title"].clone()),
+            Some(json!("Before"))
+        );
+        let revalidated = edited.with_validation("a.json", r#"{"title":"After"}"#, json!({"valid": true}));
+        assert_eq!(revalidated.activities().len(), 1);
+        assert!(revalidated.unvalidated_activities().is_empty());
+    }
+    #[test]
+    fn test_with_file_adds_or_replaces_in_path_order_within_limits() {
+        let workspace = Workspace {
+            validations: [
+                ("a.json".to_owned(), json!({"valid": true})),
+                ("c.json".to_owned(), json!({"valid": true})),
+            ]
+            .into(),
+            ..Workspace::default().replace(Selection {
+                files: vec![file("a.json", "{}"), file("c.json", "{}")],
+                skipped: 1,
+            })
+        };
+        let added = workspace.with_file(file("b.datacite.json", "{\"b\":1}")).expect("added file");
+        assert_eq!(
+            added.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(),
+            ["a.json", "b.datacite.json", "c.json"]
+        );
+        assert_eq!(added.selected.as_deref(), Some("a.json"));
+        assert_eq!(added.skipped, 1);
+        assert_eq!(added.validations.len(), 2);
+        let replaced = added.with_file(file("c.json", "{\"c\":2}")).expect("replaced file");
+        assert_eq!(replaced.files.len(), 3);
+        assert_eq!(replaced.files.last(), Some(&file("c.json", "{\"c\":2}")));
+        assert!(replaced.validations.contains_key("a.json"));
+        assert!(!replaced.validations.contains_key("c.json"));
+        assert!(workspace.with_file(file("../escape.json", "{}")).is_err());
+        assert!(workspace.with_file(file("large.json", &"x".repeat(FILE_LIMIT + 1))).is_err());
+    }
+    #[test]
+    fn test_with_validation_adds_parsed_value_only_for_matching_content() {
+        let workspace = Workspace::default().replace(Selection {
+            files: vec![file("a.json", r#"{"title":"Review"}"#)],
+            skipped: 0,
+        });
+        let validated = workspace.with_validation("a.json", r#"{"title":"Review"}"#, json!({"valid": true, "value": null}));
+        assert_eq!(
+            validated.validations.get("a.json"),
+            Some(&json!({"valid": true, "value": {"title": "Review"}}))
+        );
+        assert_eq!(validated.activities().len(), 1);
+        let failed = workspace.with_validation("a.json", r#"{"title":"Review"}"#, json!({"valid": false}));
+        assert_eq!(failed.validations.get("a.json"), Some(&json!({"valid": false})));
+        assert!(failed.activities().is_empty());
+        assert_eq!(workspace.with_validation("a.json", "draft", json!({"valid": true})), workspace);
+        assert_eq!(
+            workspace.with_validation("missing.json", r#"{"title":"Review"}"#, json!({"valid": true})),
+            workspace
+        );
+    }
 }
 mod template_tests {
     use acorn_core::util::MimeType;
@@ -867,7 +995,7 @@ mod ui_tests {
         assert_eq!(saved.files.first().map(|file| file.content.as_str()), Some("edited A"));
         assert_eq!(saved.files.get(1), Some(&other));
         assert_eq!(saved.selected.as_deref(), Some("b.json"));
-        assert!(!saved.validations.contains_key("a.json"));
+        assert_eq!(saved.validations.get("a.json"), Some(&serde_json::json!({"valid": true, "stale": true})));
         assert_eq!(workspace.files.first(), Some(&source));
         assert!(saved_editor_workspace(&saved, Some(&source), "another edit", 100).is_none());
     }

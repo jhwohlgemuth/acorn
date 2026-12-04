@@ -679,6 +679,9 @@ pub(crate) fn set_graph_url(kind: &str, edge: &str, selection: &str, signature: 
     let args = (kind, edge, selection, signature);
     EventName::from(["set", "graph", "url"]).fire(js!("const [kind,edge,selection,signature]={args}; for (const [key,value] of [['gkind',kind],['gedge',edge],['gsel',selection],['gsig',signature]]) window.acornUrl.setParameters(key,value || null,true)"));
 }
+pub(crate) fn set_oakley_hidden(hidden: bool) {
+    EventName::from(["set", "oakley", "hidden"]).fire(js!("try { localStorage.setItem('acorn-oakley-hidden', String({hidden})); } catch {}"));
+}
 pub(crate) fn set_review_fragment(fragment: &'static str) {
     EventName::from(["set", "review", "fragment"]).fire( js!("if (!window.acornUrl) await new Promise(resolve => window.addEventListener('acorn-url-ready', resolve, {once:true})); window.acornInitialReviewFragment = ''; window.acornUrl.setFragment({fragment})"));
 }

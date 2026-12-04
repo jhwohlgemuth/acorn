@@ -59,6 +59,8 @@ window.acornInitialReviewFragment = '';
 if (/\/(review|metadata|research-activity|metadata-standard)$/.test(location.pathname)) window.acornInitialReviewFragment = location.hash.slice(1);
 try { window.acornInitialSidebarCollapsed = sessionStorage.getItem('acorn-sidebar-collapsed') === 'true'; }
 catch { window.acornInitialSidebarCollapsed = false; }
+try { window.acornInitialOakleyHidden = localStorage.getItem('acorn-oakley-hidden') === 'true'; }
+catch { window.acornInitialOakleyHidden = false; }
 const markStylesReady = () => {
     const main = document.getElementById('main');
     if (main) main.setAttribute('data-styles-ready', '');

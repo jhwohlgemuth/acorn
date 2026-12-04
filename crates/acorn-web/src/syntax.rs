@@ -107,9 +107,14 @@ pub(crate) fn CodeEditor(
     }
 }
 #[component]
-pub(crate) fn CopyButton(text: String, #[props(default = "Copy code")] label: &'static str, #[props(default)] icon_only: bool) -> Element {
+pub(crate) fn CopyButton(
+    text: String,
+    #[props(default = "Copy code")] label: &'static str,
+    #[props(default)] icon_only: bool,
+    #[props(default)] disabled: bool,
+) -> Element {
     rsx! {
-        button { class: if icon_only { "copy-code editor-icon-action" } else { "copy-code" }, r#type: "button", "aria-label": label, title: "Copy to clipboard", onclick: move |_| {
+        button { class: if icon_only { "copy-code editor-icon-action" } else { "copy-code" }, r#type: "button", disabled, "aria-label": label, title: "Copy to clipboard", onclick: move |_| {
             script::copy_text(&text);
         }, Icon { name: "copy" } if !icon_only { "{label}" } }
     }

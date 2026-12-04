@@ -38,7 +38,7 @@ pub(crate) struct Detail {
 impl Detail {
     pub(crate) fn file(file: &SuppliedFile, workspace: &Workspace) -> Self {
         let image = workspace.image_file(&file.path).is_some();
-        let value = (!image).then(|| serde_json::from_str::<Value>(&file.content).ok()).flatten();
+        let value = (!image).then(|| session::document(&file.path, &file.content)).flatten();
         let title = value
             .as_ref()
             .and_then(|value| value.get("title").and_then(Value::as_str))
@@ -69,10 +69,15 @@ impl Detail {
             .into(),
             path: Some(file.path.clone()),
             value,
-            checks: workspace.validations.get(&file.path).cloned().map(|mut checks| {
-                crate::location::annotate(&mut checks, &file.content, "json");
-                checks
-            }),
+            checks: workspace
+                .validations
+                .get(&file.path)
+                .filter(|checks| checks["stale"] != true)
+                .cloned()
+                .map(|mut checks| {
+                    crate::location::annotate(&mut checks, &file.content, "json");
+                    checks
+                }),
             tool: Tool::Activity,
             finding: None,
             marker: None,
@@ -271,7 +276,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                                 p { class: "small muted", "Existing checks for activities referencing this organization. No new validation is run." }
                                 for path in &marker.activities {
                                     details { summary { "{path}" }
-                                        if let Some(checks) = snapshot.validations.get(path) { ResultView { tool: Tool::Activity, value: checks.clone() } }
+                                        if let Some(checks) = snapshot.validations.get(path).filter(|checks| checks["stale"] != true) { ResultView { tool: Tool::Activity, value: checks.clone() } }
                                         else { p { class: "muted", "No checks available for this activity." } }
                                     }
                                 }

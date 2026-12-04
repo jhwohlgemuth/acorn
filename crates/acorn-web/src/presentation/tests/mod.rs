@@ -2,6 +2,27 @@ use super::*;
 use serde_json::json;
 
 #[test]
+fn test_converted_path_reuses_source_name_and_marks_conflicts() {
+    let free = |_: &str| false;
+    assert_eq!(
+        converted_path(Some("bucket-1/project/index.json"), "yaml", free),
+        "bucket-1/project/index.yaml"
+    );
+    assert_eq!(converted_path(Some("CITATION.cff"), "turtle", free), "CITATION.ttl");
+    assert_eq!(converted_path(Some("notes/README"), "markdown", free), "notes/README.md");
+    assert_eq!(converted_path(None, "zon", free), "converted.zonf");
+    assert_eq!(converted_path(Some("a/index.json"), "json-ld", free), "a/index.jsonld");
+    assert_eq!(converted_path(Some("a/index.json"), "rdf-xml", free), "a/index.rdf");
+    assert_eq!(
+        converted_path(Some("a/index.yaml"), "yaml", |path| path == "a/index.yaml"),
+        "a/index-result.yaml"
+    );
+    assert_eq!(
+        converted_path(Some("index.json"), "json", |path| path == "index.json"),
+        "index-result.json"
+    );
+}
+#[test]
 fn test_diagnostic_groups_follow_enum_order_and_preserve_details() {
     let value = json!({"diagnostics": [
         {"category": "prose", "severity": "info", "path": "meta.keywords[0]"},

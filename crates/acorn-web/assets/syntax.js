@@ -2,10 +2,13 @@ function escapeCode(text) {
     return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 function highlightCode(Prism, text, language) {
-    // Bound synchronous grammar work, including Markdown's costly long-line matching.
-    if (text.length > 16_384 || text.split(/[\r\n]/).some((line) => line.length > 512)) return escapeCode(text);
     const aliases = { "json-ld": "json", jsonc: "javascript", cff: "yaml", "rdf-xml": "markup", xml: "markup", zon: "zig", text: "markdown" };
     const selected = aliases[language] || language;
+    // Structured grammars tokenize long string lines linearly, so formatted metadata with long prose fields stays highlighted.
+    const structured = ["diff", "javascript", "json", "turtle", "yaml", "zig"].includes(selected);
+    // Bound synchronous grammar work, including Markdown's costly long-line matching.
+    const bounded = structured ? text.length > 131_072 : text.length > 16_384 || text.split(/[\r\n]/).some((line) => line.length > 512);
+    if (bounded) return escapeCode(text);
     const detected = selected === "auto" ? (/^\s*[[{]/.test(text) ? "json" : /^\s*</.test(text) ? "markup" : "markdown") : selected;
     const grammar = Prism.languages[detected] || Prism.languages.markdown;
     return Prism.highlight(text, grammar, detected);

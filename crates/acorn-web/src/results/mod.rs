@@ -623,6 +623,7 @@ pub(crate) fn ResultView(
     let conversion_icon = if warnings.is_empty() { "check" } else { "alert" };
     let (crosswalk_label, crosswalk_icon) = presentation::category_style(&CheckCategory::Crosswalk);
     let (warning_label, warning_tone) = presentation::severity_style(&CheckSeverity::Warning);
+    let unchanged = tool == Tool::Format && value.get("changed").and_then(Value::as_bool) != Some(true);
     rsx! {
         match tool {
             Tool::Activity | Tool::Standard => rsx! { Validation { value: checks.clone(), source: source.clone(), tool } },
@@ -661,11 +662,11 @@ pub(crate) fn ResultView(
             Tool::BigO => rsx! { ComplexityResults { value: value.clone() } },
         }
         div { class: "actions result-actions",
-            button { onclick: move |_| {
+            button { disabled: unchanged, title: if unchanged { "No changes from the input" } else { "Download result" }, onclick: move |_| {
                 let artifact = artifact.read();
                 script::download_result(&artifact.content, &artifact.filename, artifact.mime);
             }, Icon { name: "download" } "Download result" }
-            CopyButton { text: artifact.read().content.clone(), label: "Copy result" }
+            CopyButton { text: artifact.read().content.clone(), label: "Copy result", disabled: unchanged }
         }
         p { id: "output-status", role: "status", class: "muted small" }
         details { summary { onclick: move |_| raw.toggle(), "Raw result JSON" }

@@ -360,6 +360,7 @@ body:has(.info-page[data-page=settings]) .startup-recovery-warning{display:none}
 .format-result-title{display:flex;align-items:center;gap:8px}
 .format-result-title .nav-icon{width:16px;height:16px;color:var(--link)}
 .format-changes{padding-top:20px}
+.format-changes>.actions{justify-content:flex-end}
 details{--details-motion-duration:.18s;--details-motion-easing:cubic-bezier(.16,1,.3,1);margin:16px 0}
 summary{cursor:pointer;color:var(--muted);font-size:12px}
 details:not(.workflow-menu)>summary{padding:12px 14px;border-radius:6px;line-height:1.5;overflow-wrap:anywhere}
@@ -1011,6 +1012,15 @@ details.loaded-tree>summary:focus-visible{outline:2px solid var(--focus);outline
 .catalog-activity-card-title{color:var(--heading);font-size:17px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
 .catalog-activity-card-body .small{font-size:11px}
 .catalog-activity-status{display:inline-flex;align-items:center;gap:5px;width:fit-content;color:var(--muted);font-size:11px;font-weight:600;line-height:1.3}
+.activity-dirty-badge{--dirty-tone:#e5c07b;display:inline-flex;align-items:center;gap:5px;width:fit-content;margin-inline-end:8px;padding:1px 7px;border:1px solid var(--dirty-tone);border-radius:999px;color:var(--dirty-tone);font-size:11px;font-weight:600;line-height:1.3}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .activity-dirty-badge{--dirty-tone:#77510a}
+.activity-table .activity-dirty-badge{margin-inline:6px 0;vertical-align:middle}
+.activity-dirty-marker{--dirty-tone:#e5c07b;position:absolute;z-index:1;display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--dirty-tone);border-radius:50%;background:var(--card);color:var(--dirty-tone);box-shadow:0 1px 3px rgb(0 0 0/.35)}
+.activity-dirty-marker svg{width:13px;height:13px}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .activity-dirty-marker{--dirty-tone:#77510a}
+.catalog-activity-row[data-dirty=true],.catalog-activity-card[data-dirty=true]{position:relative;overflow:visible}
+.catalog-activity-row .activity-dirty-marker{top:50%;left:0;transform:translate(-50%,-50%)}
+.catalog-activity-card .activity-dirty-marker{top:8px;left:8px}
 .catalog-activity-status .nav-icon{width:13px;height:13px}
 .catalog-activity-status[data-status=active]{color:var(--status-active)}
 .catalog-activity-status[data-status=paused]{color:var(--status-paused)}

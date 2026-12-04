@@ -637,10 +637,16 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     });
     let snapshot = workspace();
     let activities = snapshot.activities();
+    let unvalidated = snapshot.unvalidated_activities();
+    let listed = activities
+        .iter()
+        .map(|(file, value)| (*file, *value, false))
+        .chain(unvalidated.iter().map(|(file, value)| (*file, value, true)))
+        .collect::<Vec<_>>();
     let index = ResearchIndex::from(&snapshot);
     let tag_colors = tag_colors(&index.projects);
-    let types = session::distribution(activities.iter().map(|(_, value)| session::activity_type(value)));
-    let statuses = session::distribution(activities.iter().map(|(_, value)| session::activity_status(value)));
+    let types = session::distribution(listed.iter().map(|(_, value, _)| session::activity_type(value)));
+    let statuses = session::distribution(listed.iter().map(|(_, value, _)| session::activity_status(value)));
     let pattern = SearchPattern::new(&search(), regex(), case_sensitive());
     let matches = pattern
         .as_ref()
@@ -660,23 +666,30 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .enumerate()
         .map(|(rank, activity)| (activity.path.as_str(), rank))
         .collect::<alloc::collections::BTreeMap<_, _>>();
-    let mut filtered = activities
+    let searched = |file: &SuppliedFile, value: &Value, dirty: bool| match dirty {
+        | true => pattern
+            .as_ref()
+            .is_ok_and(|pattern| pattern.matches_terms(&format!("{} {}", text(value, "title"), file.path))),
+        | false => ranks.contains_key(file.path.as_str()),
+    };
+    let mut filtered = listed
         .iter()
         .copied()
-        .filter(|(file, value)| {
-            ranks.contains_key(file.path.as_str())
+        .filter(|(file, value, dirty)| {
+            searched(file, value, *dirty)
                 && (kind().is_empty() || session::activity_type(value) == kind())
                 && (status().is_empty() || session::activity_status(value) == status())
         })
         .collect::<Vec<_>>();
-    filtered.sort_by(|(left_file, left), (right_file, right)| {
+    filtered.sort_by(|(left_file, left, _), (right_file, right, _)| {
         let key = |value: &Value| match sort() {
             | "type" => session::activity_type(value).to_owned(),
             | "status" => session::activity_status(value).to_owned(),
             | _ => text(value, "title").to_lowercase(),
         };
         let order = if sort() == "relevance" {
-            ranks.get(left_file.path.as_str()).cmp(&ranks.get(right_file.path.as_str()))
+            let rank = |path: &str| ranks.get(path).copied().unwrap_or(usize::MAX);
+            rank(&left_file.path).cmp(&rank(&right_file.path))
         } else {
             key(left).cmp(&key(right)).then(left_file.path.cmp(&right_file.path))
         };
@@ -689,14 +702,21 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let project_count = index
         .projects
         .iter()
-        .filter(|project| project.paths.iter().any(|path| filtered.iter().any(|(file, _)| &file.path == path)))
+        .filter(|project| project.paths.iter().any(|path| filtered.iter().any(|(file, _, _)| &file.path == path)))
         .count();
+    let validated = filtered
+        .iter()
+        .filter(|(_, _, dirty)| !dirty)
+        .map(|(file, value, _)| (*file, *value))
+        .collect::<Vec<_>>();
+    let dirty_count = unvalidated.len();
+    let dirty_noun = if dirty_count == 1 { "activity" } else { "activities" };
     let activity_noun = if filtered.len() == 1 { "activity" } else { "activities" };
     let project_noun = if project_count == 1 { "project" } else { "projects" };
     let record_noun = if activities.len() == 1 { "record" } else { "records" };
     let selection = filtered
         .iter()
-        .find(|(file, _)| Some(&file.path) == snapshot.selected.as_ref())
+        .find(|(file, _, _)| Some(&file.path) == snapshot.selected.as_ref())
         .or_else(|| filtered.first())
         .copied();
     let invalid = snapshot.validations.values().filter(|value| value["valid"] != true).count();
@@ -728,7 +748,8 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 }
             }, if validating() { "Validating…" } else { "Validate loaded activities" } } }
             p { class: "small muted", "Validation reads JSON files only and runs when requested. Other files remain available in the loaded tree. {invalid} invalid or unreadable activities." }
-            if activities.is_empty() { p { class: "status invalid", "No validated activities yet. Validate the loaded JSON files, or inspect a file in Review." } }
+            if dirty_count > 0 { p { class: "status activity-dirty-status", role: "status", "{dirty_count} edited {dirty_noun} not validated. Validate in Review or here to refresh Portfolio results." } }
+            if listed.is_empty() { p { class: "status invalid", "No validated activities yet. Validate the loaded JSON files, or inspect a file in Review." } }
             SearchField { label: "Search activities", placeholder: "Search titles, people, organizations, identifiers or files…", query: search, regex, case_sensitive, error: pattern.as_ref().err().cloned() }
             div { class: "options",
                 label { class: "field", "Activity type" select { value: kind(), onchange: move |event| kind.set(event.value()), option { value: "", "All activity types" } for name in types.keys() { option { value: "{name}", "{name}" } } } }
@@ -754,9 +775,10 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             if !filtered.is_empty() { section { class: "catalog-activity-section", "aria-label": "Activities", h2 { "Activities" }
                 div { class: "catalog-activity-grid", "data-layout": layout(),
                     if layout() == "list" {
-                        for (file, value) in &filtered {
+                        for (file, value, dirty) in &filtered {
                             {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); let slide = snapshot.slides(&file.path, value).into_iter().next(); let project = index.projects.iter().find(|project| project.paths.contains(&file.path)); rsx! {
-                                button { r#type: "button", class: "card catalog-activity-row", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                                button { r#type: "button", class: "card catalog-activity-row", "data-dirty": *dirty, onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                                    if *dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
                                     if let Some(slide) = slide { img { class: "catalog-activity-thumb", src: slide.src().to_owned(), alt: "" } }
                                     span { class: "catalog-activity-body",
                                         strong { class: "catalog-activity-title", "{text(value, \"title\")}" }
@@ -770,9 +792,10 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                             }}
                         }
                     } else {
-                        for (file, value) in &filtered {
+                        for (file, value, dirty) in &filtered {
                             {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); let slide = snapshot.slides(&file.path, value).into_iter().next(); let project = index.projects.iter().find(|project| project.paths.contains(&file.path)); rsx! {
-                                button { r#type: "button", class: "card catalog-activity-card", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                                button { r#type: "button", class: "card catalog-activity-card", "data-dirty": *dirty, onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                                    if *dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
                                     if let Some(slide) = slide { img { class: "catalog-activity-cover", src: slide.src().to_owned(), alt: "" } }
                                     span { class: "catalog-activity-card-body",
                                         strong { class: "catalog-activity-card-title", "{text(value, \"title\")}" }
@@ -823,12 +846,12 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                             button { r#type: "button", disabled: !tile_ready(), "aria-label": "Hide {label}", title: "Hide {label}", onclick: move |_| { let next = tile_layout().set_visible(&hide_id, false); tile_layout.set(next.clone()); notify_dashboard_kind(&format!("{label} hidden."), "success"); script::focus_dashboard_settings(); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile visibility changed, but could not be saved on this device.", "warning"); } }); }, "×" }
                         }
                         match tile_id.as_str() {
-                            "activities" => rsx! { MetricTile { tile_id: "activities", label: "Activities", count: filtered.len() } },
-                            "organizations" => rsx! { MetricTile { tile_id: "organizations", label: "Organizations", count: session::entities(&filtered, "organizations").len() } },
-                            "contributors" => rsx! { MetricTile { tile_id: "contributors", label: "Contributors", count: session::entities(&filtered, "contributors").len() } },
-                            "top-topics" => rsx! { TopicBars { counts: top_topics(&filtered), total: filtered.len() } },
-                            "statuses" => rsx! { StatusDonut { counts: session::distribution(filtered.iter().map(|(_, value)| session::activity_status(value))) } },
-                            "identifiers" => rsx! { IdentifierDonut { counts: session::distribution(session::identifier_labels(&filtered)) } },
+                            "activities" => rsx! { MetricTile { tile_id: "activities", label: "Activities", count: validated.len() } },
+                            "organizations" => rsx! { MetricTile { tile_id: "organizations", label: "Organizations", count: session::entities(&validated, "organizations").len() } },
+                            "contributors" => rsx! { MetricTile { tile_id: "contributors", label: "Contributors", count: session::entities(&validated, "contributors").len() } },
+                            "top-topics" => rsx! { TopicBars { counts: top_topics(&validated), total: validated.len() } },
+                            "statuses" => rsx! { StatusDonut { counts: session::distribution(validated.iter().map(|(_, value)| session::activity_status(value))) } },
+                            "identifiers" => rsx! { IdentifierDonut { counts: session::distribution(session::identifier_labels(&validated)) } },
                             _ => rsx! {},
                         }
                     } } }
@@ -848,11 +871,11 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 thead { tr { for (field, label) in [("title", "Activity"), ("type", "Type"), ("status", "Status")] {
                     th { scope: "col", "aria-sort": if sort() == field { if descending() { "descending" } else { "ascending" } } else { "none" }, button { onclick: move |_| { if sort() == field { descending.toggle(); } else { sort.set(field); descending.set(false); } }, "{label}" } }
                 } } }
-                tbody { for (file, value) in &filtered { {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); rsx! {
-                    tr { td { button { class: "activity-select", "aria-pressed": selection.is_some_and(|(chosen, _)| chosen.path == path), onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); }, "{text(value, \"title\")}" } small { "{file.path}" } } td { "{session::activity_type(value)}" } td { "{session::activity_status(value)}" } }
+                tbody { for (file, value, dirty) in &filtered { {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); rsx! {
+                    tr { td { button { class: "activity-select", "aria-pressed": selection.is_some_and(|(chosen, _, _)| chosen.path == path), onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); }, "{text(value, \"title\")}" } if *dirty { span { class: "activity-dirty-badge", title: "Edited since validation. Validate in Review or Portfolio to refresh it.", Icon { name: "alert" } "Not validated" } } small { "{file.path}" } } td { "{session::activity_type(value)}" } td { "{session::activity_status(value)}" } }
                 }} } }
             }
-            if filtered.is_empty() && !activities.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); kind.set(String::new()); status.set(String::new()); }, "Reset filters" } } }
+            if filtered.is_empty() && !listed.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); kind.set(String::new()); status.set(String::new()); }, "Reset filters" } } }
             }
 
         }

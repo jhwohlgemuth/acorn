@@ -1,3 +1,4 @@
+use crate::desktop_chat::{self, OakleyHidden};
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::icon::IconName;
 use crate::research_graph::ResearchGraphPage;
@@ -602,7 +603,7 @@ fn Home() -> Element {
                     }
                 }
             }
-            if !crate::desktop_chat::available() { Link { to: Route::Page { page: "install".into() }, "Prefer a desktop app? View install options →" } }
+            if !desktop_chat::available() { Link { to: Route::Page { page: "install".into() }, "Prefer a desktop app? View install options →" } }
             Footer {}
         }
     }
@@ -648,6 +649,7 @@ fn identifier_choices() -> Vec<(String, &'static str, &'static str)> {
 #[component]
 fn InfoPage(page: String) -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
+    let mut oakley_hidden = use_context::<OakleyHidden>().0;
     let mut map_pins = use_context::<Signal<MapPins>>();
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
@@ -715,7 +717,7 @@ fn InfoPage(page: String) -> Element {
     };
     rsx! {
         document::Title { "{document_title}" }
-        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "aspect" => "chart", "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "s3a" => "database", "install" | "export" => "download", "skill" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
+        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "aspect" => "chart", "s3a" => "code", "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
             "{title}"
         }
             match page.as_str() {
@@ -788,6 +790,7 @@ fn InfoPage(page: String) -> Element {
                         div { class: "actions",
                             button { onclick: move |_| async move {
                                 collapsed.set(false);
+                                oakley_hidden.set(false);
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
                                 let cleared = script::clear_appearance().await.unwrap_or(false);
                                 settings_message.set(if cleared {
@@ -798,6 +801,16 @@ fn InfoPage(page: String) -> Element {
                             }, "Clear saved settings" }
                         }
                         if !settings_message().is_empty() { p { role: "status", class: "status", "{settings_message}" } }
+                    }
+                    details { class: "card settings-section", id: "assistant-settings", summary { class: "settings-section-summary", h2 { Icon { name: "bot" } "Oakley assistant" } }
+                        p { class: "small muted", "Oakley is the AI chat assistant in the corner of each page. Hiding it removes the launcher and chat in this browser until you show it again or clear saved settings." }
+                        div { class: "syntax-theme-field",
+                            div { class: "syntax-theme-choices", role: "group", "aria-label": "Oakley visibility",
+                                for (hidden, label) in [(false, "Show Oakley"), (true, "Hide Oakley")] {
+                                    button { r#type: "button", "aria-pressed": oakley_hidden() == hidden, onclick: move |_| { oakley_hidden.set(hidden); script::set_oakley_hidden(hidden); }, "{label}" }
+                                }
+                            }
+                        }
                     }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }
                         dl { class: "result-fields", dt { "Loaded now" } dd { "{workspace.read().files.len()} files · {workspace.read().activities().len()} validated activities" } if let Some(source_summary) = source_summary { dt { "Bucket source" } dd { "{source_summary}" } } }
@@ -1090,9 +1103,8 @@ pub(crate) fn saved_editor_workspace(
                 .find(|stored| stored.path == file.path)
                 .map(|stored| stored.content = content.to_owned())
                 .map(|()| {
-                    next.validations.remove(&file.path);
                     (
-                        next,
+                        next.with_stale_validation(&file.path),
                         SuppliedFile {
                             path: file.path,
                             content: content.to_owned(),
@@ -1104,6 +1116,7 @@ pub(crate) fn saved_editor_workspace(
 #[component]
 fn Shell() -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
+    let oakley_hidden = use_context::<OakleyHidden>().0;
     let mut drawer = use_signal(|| false);
     let initial_theme = js_sys::Reflect::get(&js_sys::global(), &"acornInitialTheme".into())
         .ok()
@@ -1178,12 +1191,12 @@ fn Shell() -> Element {
                         for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Crosswalk, "Convert")] {
                             Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{label}" } }
                         }
-                        if crate::desktop_chat::available() {
+                        if desktop_chat::available() {
                             Link { to: Route::Page { page: "export".into() }, class: if current == "export" { "nav-item active" } else { "nav-item" }, title: "Export", "aria-label": "Export", "aria-current": if current == "export" { "page" } else { "false" }, Icon { name: "download" } span { class: "nav-label", "Export" } }
                         }
                         span { class: "nav-slide-highlight", "data-nav-section": "1", "aria-hidden": "true" }
                         p { class: "nav-heading", "ANALYZE" }
-                        for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph"), ("aspect", "ASPECT", "chart"), ("s3a", "S3A", "database")] {
+                        for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph"), ("aspect", "ASPECT", "chart"), ("s3a", "S3A", "code")] {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                         }
                         for tool in [Tool::Diff, Tool::BigO] {
@@ -1191,7 +1204,7 @@ fn Shell() -> Element {
                         }
                         span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
                         p { class: "nav-heading", "APPLICATION" }
-                        for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => crate::desktop_chat::available(), "install" => !crate::desktop_chat::available(), _ => true }) {
+                        for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => desktop_chat::available(), "install" => !desktop_chat::available(), _ => true }) {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                         }
                     }
@@ -1213,7 +1226,7 @@ fn Shell() -> Element {
                         button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
                     }
                 } } } Outlet::<Route> {} }
-                crate::desktop_chat::OakleyChat {}
+                if !oakley_hidden() { desktop_chat::OakleyChat {} }
                 crate::details::DetailsDrawer {}
             }
         }
@@ -1471,6 +1484,16 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
     let mut toolbar_template = use_signal(|| None::<(String, MimeType)>);
     let mut toolbar_template_error = use_signal(String::new);
     let mut template_loading = use_signal(|| false);
+    let mut commit = move |next: Workspace, file: SuppliedFile| {
+        let selected = next.selected.as_deref() == Some(file.path.as_str());
+        let content = file.content.clone();
+        workspace.set(next);
+        if selected {
+            session.set(content);
+        }
+        drafts.write().remove(&file.path);
+        editor_source.set(Some(file));
+    };
     use_effect(move || {
         if review && !is_editor_popout {
             if let Some(entry) = url_entry() {
@@ -1643,21 +1666,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
             }
         })
         .unwrap_or_default();
-    let format_save = (tool == Tool::Format)
-        .then(|| result().and_then(Result::ok))
-        .flatten()
-        .filter(|value| value.get("format").and_then(Value::as_str) == Some(current.format.as_str()))
-        .and_then(|value| value.get("content").and_then(Value::as_str).map(str::to_owned))
-        .and_then(|formatted| {
-            selected_file
-                .as_ref()
-                .filter(|file| {
-                    file_format(&file.path) == Some(current.format.as_str())
-                        && file.content != formatted
-                        && editor_save_allowed(&snapshot, file, &formatted, limit)
-                })
-                .map(|file| (file.clone(), formatted, input.clone()))
-        });
+    let save_visible = review || editor_source().is_some();
     let undo_available = tool == Tool::Format && selected_file.is_some() && format_source().is_some();
     let overview = (tool == Tool::Crosswalk)
         .then(|| {
@@ -1675,11 +1684,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
             button { id: "tool-save", r#type: "button", disabled: !save_allowed, "aria-keyshortcuts": "Control+S Meta+S", onclick: move |_| {
                 let content = request().input;
                 if let Some((next, file)) = saved_editor_workspace(&workspace(), editor_source().as_ref(), &content, limit) {
-                    let selected = next.selected.as_deref() == Some(file.path.as_str());
-                    workspace.set(next);
-                    if selected { session.set(content); }
-                    editor_source.set(Some(file.clone()));
-                    drafts.write().remove(&file.path);
+                    commit(next, file);
                     script::notify_dashboard("Saved changes to workspace.", "success");
                 }
             }, "Save to workspace" }
@@ -1927,7 +1932,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                             if !is_editor_popout || matches!(tool, Tool::Diff | Tool::BigO) {
                                 span { "{field_label}" }
                             }
-                            CodeEditor { id: "content", label: editor_label, language: if tool == Tool::Format { current.format.clone() } else { language.clone() }, rows: if tool == Tool::BigO && !discovered { 3 } else { 7 }, value: input.clone(), diagnostics, fullscreen: true, run_action: true, run_disabled: running(), run_error: if running() { None } else { result().and_then(Result::err) }, save_action: review, save_disabled: !save_allowed, popout_state: window_sync::handoff(tool, signals), title_icon: if is_editor_popout { Some(tool.icon()) } else { None }, oninput: move |value: String| {
+                            CodeEditor { id: "content", label: editor_label, language: if tool == Tool::Format { current.format.clone() } else { language.clone() }, rows: if tool == Tool::BigO && !discovered { 3 } else { 7 }, value: input.clone(), diagnostics, fullscreen: true, run_action: true, run_disabled: running(), run_error: if running() { None } else { result().and_then(Result::err) }, save_action: save_visible, save_disabled: !save_allowed, popout_state: window_sync::handoff(tool, signals), title_icon: if is_editor_popout { Some(tool.icon()) } else { None }, oninput: move |value: String| {
                                 if value.trim().is_empty() { example_loaded.set(false); }
                                 if let Some(file) = &selected_file {
                                     if value == file.content { drafts.write().remove(&file.path); }
@@ -1954,11 +1959,12 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                         });
                         running.set(false);
                         if tool == Tool::Activity || (tool == Tool::Standard && submitted.standard == "research-activity-data" && submitted.format == "json") {
-                            let mut next = workspace();
-                            if let Some(file) = next.files.iter().find(|file| Some(&file.path) == next.selected.as_ref() && file.content == submitted.input) {
-                                if let Ok(value) = &output { next.validations.insert(file.path.clone(), value.clone()); }
+                            let current = workspace();
+                            let path = editor_source.peek().as_ref().map(|file| file.path.clone()).or_else(|| current.selected.clone());
+                            if let (Some(path), Ok(value)) = (path, &output) {
+                                let next = current.with_validation(&path, &submitted.input, value.clone());
+                                if next != current { workspace.set(next); }
                             }
-                            workspace.set(next);
                         }
                         let celebrate = matches!(tool, Tool::Activity | Tool::Standard) && output.as_ref().is_ok_and(|value| value["valid"] == true);
                         // Edits made while the operation ran supersede its result.
@@ -1967,8 +1973,18 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                                 let formatted = output.as_ref().ok().and_then(|value| value.get("content")).and_then(Value::as_str);
                                 if let Some(formatted) = formatted.filter(|formatted| *formatted != submitted.input) {
                                     format_source.set(Some(submitted.input.clone()));
-                                    if let Some(file) = editor_source_file(&workspace(), editor_source().as_ref()) {
-                                        drafts.write().insert(file.path, (file.content, formatted.to_owned()));
+                                    let source = editor_source_file(&workspace(), editor_source().as_ref());
+                                    let saved = source
+                                        .as_ref()
+                                        .filter(|file| file_format(&file.path) == Some(submitted.format.as_str()))
+                                        .and_then(|file| saved_editor_workspace(&workspace(), Some(file), formatted, limit));
+                                    match (saved, source) {
+                                        | (Some((next, file)), _) => {
+                                            commit(next, file);
+                                            script::notify_dashboard("Saved formatted content to workspace.", "success");
+                                        }
+                                        | (None, Some(file)) => { drafts.write().insert(file.path, (file.content, formatted.to_owned())); }
+                                        | (None, None) => {}
                                     }
                                     let applied = Request { input: formatted.to_owned(), ..submitted.clone() };
                                     last_request.set(applied.clone());
@@ -1977,10 +1993,38 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                                     format_source.set(None);
                                 }
                             }
+                            let converted = output
+                                .as_ref()
+                                .ok()
+                                .filter(|value| tool == Tool::Crosswalk && value["content"].is_string())
+                                .map(|value| {
+                                    let content = presentation::text(value, "content").to_owned();
+                                    let source = editor_source.peek().as_ref().map(|file| file.path.clone());
+                                    let current = workspace.peek();
+                                    let path = presentation::converted_path(source.as_deref(), presentation::text(value, "format"), |path| current.files.iter().any(|file| file.path == path && file.content != content));
+                                    SuppliedFile { path, content }
+                                });
                             result.set(Some(output)); window_sync::publish_snapshot(tool, signals); script::show_tool_result(tool.slug(), celebrate);
+                            if let Some(file) = converted.filter(|file| !workspace.peek().files.contains(file)) {
+                                let existed = workspace.peek().files.iter().any(|stored| stored.path == file.path);
+                                let added = workspace.peek().with_file(file.clone());
+                                match added {
+                                    | Ok(next) => {
+                                        workspace.set(next);
+                                        script::notify_dashboard(&format!("{} {} in workspace.", if existed { "Updated" } else { "Added" }, file.path), "success");
+                                        if MimeType::from(file.path.as_str()) == MimeType::Json {
+                                            let validated = validate_files(vec![file.clone()]).await;
+                                            if workspace.peek().files.contains(&file) {
+                                                workspace.write().validations.extend(validated.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| serde_json::json!({"valid": false, "error": message})))));
+                                            }
+                                        }
+                                    }
+                                    | Err(message) => script::notify_dashboard(&message, "warning"),
+                                }
+                            }
                         }
                     }, Icon { name: tool.icon() } if running() { "Running…" } else if discovered { "Compare pairs" } else { "{tool.action_label()}" } }
-                    if review { button { r#type: "button", class: "save-action", disabled: !save_allowed, "aria-keyshortcuts": "Control+S Meta+S", title: "Save to workspace (Ctrl+S)", onclick: move |_| script::save_editor_tool(), Icon { name: "save" } "Save" } }
+                    if save_visible { button { r#type: "button", class: "save-action", disabled: !save_allowed, "aria-keyshortcuts": "Control+S Meta+S", title: "Save to workspace (Ctrl+S)", onclick: move |_| script::save_editor_tool(), Icon { name: "save" } "Save" } }
                     button { onclick: move |_| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); if tool == Tool::Discover { script::sync_popout_input("content", ""); } let cleared = default_request_for(tool); request.set(if discovered { Request { mode: Mode::Discover, ..cleared } } else { cleared }); result.set(None); }, "Clear" }
                     }
                     p { class: "muted small", "Runs locally. No identifiers are resolved and no content is uploaded." }
@@ -2025,35 +2069,22 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                             nav.push(Route::Page { page: Tool::Diff.slug().into() });
                         }, onundo: move |_| {
                             if let (Some(original), Some(file)) = (format_source(), editor_source_file(&workspace(), editor_source().as_ref())) {
-                                if file.content == original { drafts.write().remove(&file.path); }
-                                else { drafts.write().insert(file.path, (file.content, original.clone())); }
+                                let written = file.content == request.peek().input;
+                                let restored = written.then(|| saved_editor_workspace(&workspace(), Some(&file), &original, limit)).flatten();
+                                match restored {
+                                    | Some((next, saved)) => {
+                                        commit(next, saved);
+                                        script::notify_dashboard("Restored the unformatted content in workspace.", "info");
+                                    }
+                                    | None if file.content == original => { drafts.write().remove(&file.path); }
+                                    | None => { drafts.write().insert(file.path, (file.content, original.clone())); }
+                                }
                                 request.set(Request { input: original, ..request() });
                                 result.set(None);
                                 format_source.set(None);
                             }
                         } } },
                     }
-                    if let Some((file, formatted, submitted)) = format_save { button { r#type: "button", onclick: move |_| {
-                        let mut next = workspace();
-                        let current_file = editor_source_file(&next, editor_source().as_ref())
-                            .filter(|source| source.path == file.path && source.content == file.content && request.peek().input == submitted)
-                            .filter(|source| editor_save_allowed(&next, source, &formatted, limit));
-                        if let Some(current_file) = current_file {
-                            if let Some(source) = next.files.iter_mut().find(|source| source.path == current_file.path) {
-                                source.content = formatted.clone();
-                                next.validations.remove(&file.path);
-                                let selected = next.selected.as_deref() == Some(file.path.as_str());
-                                workspace.set(next);
-                                editor_source.set(Some(SuppliedFile { path: file.path.clone(), content: formatted.clone() }));
-                                drafts.write().remove(&file.path);
-                                if selected { session.set(formatted.clone()); }
-                                request.set(Request { input: formatted.clone(), ..request() });
-                                result.set(None);
-                                format_source.set(None);
-                                script::notify_dashboard("Saved formatted content to workspace.", "success");
-                            }
-                        }
-                    }, {format!("Save formatted {} to workspace", current.format.to_uppercase())} } }
                     }
                 }
             }
