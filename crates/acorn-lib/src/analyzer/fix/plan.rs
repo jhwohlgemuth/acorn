@@ -64,22 +64,14 @@ pub struct Policy {
 }
 impl Approval {
     fn matches(&self, fix: &Fix) -> bool {
-        let source_fingerprint = match &fix.finding {
-            | FindingReference::Check(reference) => &reference.fingerprint,
-            | FindingReference::Discovery(reference) => &reference.fingerprint,
-        };
-        self.fix_id == fix.id.as_str() && self.source_fingerprint == source_fingerprint.as_str()
+        self.fix_id == fix.id.as_str() && self.source_fingerprint == fix.finding.fingerprint()
     }
 }
 impl From<&Fix> for Approval {
     fn from(fix: &Fix) -> Self {
-        let source_fingerprint = match &fix.finding {
-            | FindingReference::Check(reference) => reference.fingerprint.clone(),
-            | FindingReference::Discovery(reference) => reference.fingerprint.clone(),
-        };
         Self {
             fix_id: fix.id.clone(),
-            source_fingerprint,
+            source_fingerprint: fix.finding.fingerprint().to_string(),
         }
     }
 }

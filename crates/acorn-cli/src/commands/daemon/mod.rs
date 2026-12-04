@@ -125,7 +125,7 @@ fn local_client(address: SocketAddr, directory: &Path) -> Result<JsonRpcClient> 
         .and_then(|()| read_token(&directory.join("token")))
         .and_then(|token| {
             let socket = acorn_server::local::socket_path(directory, address.port());
-            JsonRpcClient::new_unix_socket(&socket, token, Duration::from_secs(5), Memory::mb(1)).map_err(eyre::Report::from)
+            JsonRpcClient::new_unix_socket(&socket, token, Duration::from_secs(5), Memory::mb(1)).map_err(color_eyre::Report::from)
         })
 }
 fn project_directories() -> Result<ProjectDirs> {

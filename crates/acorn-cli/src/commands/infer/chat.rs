@@ -507,23 +507,24 @@ impl<'a> ChatDriver<'a, Backend> {
         } else {
             match execution_root(path, &target.target) {
                 | Err(why) => self.record_outcome(viewport, history, &format!("Fix {} invalid target: {why}", fix.id)),
-                | Ok(root) => match fix::Plan::from_fixes(
-                    core::slice::from_ref(fix),
-                    fix::Policy::confirmed(vec![fix::Approval::from(fix)], self.offline),
-                ) {
-                    | Ok(plan) if plan.preview().len() == 1 => {
-                        let result = plan.execute(&root, &NoRecipeRunner, || {
-                            fs::read_to_string(path).is_ok_and(|content| content == target.proposed)
-                        });
-                        let message = match result {
-                            | Ok(outcomes) => format!("Fix {}: {outcomes:?}", fix.id),
-                            | Err(why) => format!("Fix {} failed: {why}", fix.id),
-                        };
-                        self.record_outcome(viewport, history, &message)
+                | Ok(root) => {
+                    let policy = fix::Policy::confirmed(vec![fix::Approval::from(fix)], self.offline);
+                    let planned = fix::Plan::from_fixes(core::slice::from_ref(fix), policy);
+                    match planned {
+                        | Ok(plan) if plan.preview().len() == 1 => {
+                            let result = plan.execute(&root, &NoRecipeRunner, || {
+                                fs::read_to_string(path).is_ok_and(|content| content == target.proposed)
+                            });
+                            let message = match result {
+                                | Ok(outcomes) => format!("Fix {}: {outcomes:?}", fix.id),
+                                | Err(why) => format!("Fix {} failed: {why}", fix.id),
+                            };
+                            self.record_outcome(viewport, history, &message)
+                        }
+                        | Ok(_) => self.record_outcome(viewport, history, &format!("Fix {} has an unsupported plan", fix.id)),
+                        | Err(why) => self.record_outcome(viewport, history, &format!("Fix {} invalid: {why}", fix.id)),
                     }
-                    | Ok(_) => self.record_outcome(viewport, history, &format!("Fix {} has an unsupported plan", fix.id)),
-                    | Err(why) => self.record_outcome(viewport, history, &format!("Fix {} invalid: {why}", fix.id)),
-                },
+                }
             }
         }
     }

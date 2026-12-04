@@ -361,6 +361,15 @@ impl From<&str> for DiscoveryCategory {
         }
     }
 }
+impl FindingReference {
+    /// Source fingerprint of the referenced finding.
+    pub fn fingerprint(&self) -> &str {
+        match self {
+            | Self::Check(reference) => reference.fingerprint.as_str(),
+            | Self::Discovery(reference) => reference.fingerprint.as_str(),
+        }
+    }
+}
 impl Fix {
     /// Identify a proposed single document change that can be reviewed before a reversible write.
     pub fn is_reviewable_document_change(&self) -> bool {
