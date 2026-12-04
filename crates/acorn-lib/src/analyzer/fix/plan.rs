@@ -3,6 +3,8 @@ use super::{
     String, Vec,
 };
 use acorn_core::util::constants::app::APPLICATION;
+/// Per-fix approvals collected after review of the exact current proposals.
+pub type Approvals = Vec<Approval>;
 #[derive(Clone, Debug)]
 pub(super) enum ExecutableFix {
     Document {
@@ -41,6 +43,12 @@ pub(super) enum Recipe {
     Vale,
     WinGetNode,
 }
+/// Approval bound to one reviewed fix identifier and source fingerprint.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Approval {
+    fix_id: String,
+    source_fingerprint: String,
+}
 /// Immutable trusted actions resolved from deterministic proposals.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Plan {
@@ -48,11 +56,32 @@ pub struct Plan {
     preview: Vec<String>,
 }
 /// Policy used to resolve reviewable proposals into trusted plans.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Policy {
-    approved: bool,
+    approvals: Approvals,
     interactive: bool,
     offline: bool,
+}
+impl Approval {
+    fn matches(&self, fix: &Fix) -> bool {
+        let source_fingerprint = match &fix.finding {
+            | FindingReference::Check(reference) => &reference.fingerprint,
+            | FindingReference::Discovery(reference) => &reference.fingerprint,
+        };
+        self.fix_id == fix.id.as_str() && self.source_fingerprint == source_fingerprint.as_str()
+    }
+}
+impl From<&Fix> for Approval {
+    fn from(fix: &Fix) -> Self {
+        let source_fingerprint = match &fix.finding {
+            | FindingReference::Check(reference) => reference.fingerprint.clone(),
+            | FindingReference::Discovery(reference) => reference.fingerprint.clone(),
+        };
+        Self {
+            fix_id: fix.id.clone(),
+            source_fingerprint,
+        }
+    }
 }
 impl Eq for ExecutableFix {}
 impl ExecutableFix {
@@ -131,7 +160,7 @@ impl PartialEq for ExecutableFix {
     }
 }
 impl Fix {
-    fn resolve(&self, policy: Policy) -> ApiResult<Vec<ExecutableFix>> {
+    fn resolve(&self, policy: &Policy) -> ApiResult<Vec<ExecutableFix>> {
         let references = match &self.finding {
             | super::FindingReference::Discovery(reference) => vec![reference.clone()],
             | super::FindingReference::Check(_) => Vec::new(),
@@ -210,7 +239,7 @@ impl Plan {
             .iter()
             .filter(|fix| fix.status == FixStatus::Proposed)
             .try_fold(Vec::new(), |actions, fix| {
-                fix.resolve(policy).map(|action| actions.into_iter().chain(action).collect())
+                fix.resolve(&policy).map(|action| actions.into_iter().chain(action).collect())
             })
             .and_then(coalesce)
             .map(|actions| Self {
@@ -232,18 +261,19 @@ impl Policy {
     pub fn safe(offline: bool) -> Self {
         Self { offline, ..Self::default() }
     }
-    /// Permit an interactively confirmed remediation.
-    pub fn confirmed(offline: bool) -> Self {
+    /// Permit remediations whose current identifiers and source fingerprints match `approvals`.
+    pub fn confirmed(approvals: Approvals, offline: bool) -> Self {
         Self {
-            approved: true,
+            approvals,
             interactive: true,
             offline,
         }
     }
 }
 impl Policy {
-    fn allows(self, fix: &Fix) -> ApiResult<()> {
-        let interactive = self.interactive && self.approved;
+    fn allows(&self, fix: &Fix) -> ApiResult<()> {
+        let approved = self.approvals.iter().any(|approval| approval.matches(fix));
+        let interactive = self.interactive && approved;
         let safe_effects = FixEffects {
             filesystem_write: true,
             reversible: true,

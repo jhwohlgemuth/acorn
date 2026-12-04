@@ -250,6 +250,13 @@ struct UriRules {
     #[validate(each(uri))]
     uris: Vec<String>,
 }
+#[derive(Serialize, Validate)]
+struct UrnRules {
+    #[validate(urn)]
+    urn: String,
+    #[validate(each(urn))]
+    urns: Vec<String>,
+}
 impl Validate for ManualAsyncValidation {
     fn validate(&self) -> Result<(), ValidationReport> {
         Ok(())
@@ -989,6 +996,25 @@ fn test_uri_rule_requires_http_or_https_authority() {
         ["uri", "uris[0]", "uris[1]"]
     );
     assert!(report.iter().all(|issue| issue.error.code == "uri"));
+}
+#[test]
+fn test_urn_rule_requires_generic_rfc_8141_syntax() {
+    let valid = UrnRules {
+        urn: "urn:nbn:de:bvb:19-146642".to_string(),
+        urns: vec!["URN:ACORN:graph:node:activity:6162?+resolver?=query#fragment".to_string()],
+    };
+    assert!(valid.validate().is_ok());
+    let report = UrnRules {
+        urn: "https://example.org/research".to_string(),
+        urns: vec!["urn:-invalid:value".to_string(), "urn:example:%ZZ".to_string()],
+    }
+    .validate()
+    .expect_err("URN validation should require generic RFC 8141 syntax");
+    assert_eq!(
+        report.iter().map(|issue| issue.path.as_str()).collect::<Vec<_>>(),
+        ["urn", "urns[0]", "urns[1]"]
+    );
+    assert!(report.iter().all(|issue| issue.error.code == "URN"));
 }
 #[tokio::test]
 async fn test_validation_paths_use_serialized_names_in_sync_and_async_reports() {

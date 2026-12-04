@@ -27,7 +27,7 @@
 //! | `contains(pattern = ...)` | Require a string or collection pattern. |
 //! | `date`, `date_only`, `timestamp`, `year` | Validate supported calendar representations. |
 //! | `bigo`, `email`, `json`, `numeric`, `url`, `nonempty`, `version`, `zon` | Validate common scalar text. |
-//! | `ark`, `arxiv`, `doi`, `handle`, `isbn`, `isni`, `orcid`, `patent`, `raid`, `ror`, `swhid` | Delegate persistent identifiers to canonical schema validators. |
+//! | `ark`, `arxiv`, `doi`, `handle`, `isbn`, `isni`, `orcid`, `patent`, `raid`, `ror`, `swhid`, `urn` | Delegate persistent identifiers to canonical schema validators. |
 //! | `phone`, `commit`, `latitude`, `longitude`, `state`, `kebabcase`, `camelCase`, `snake_case` | Validate ACORN scalar shapes. |
 //! | `custom(function = "path")` | Call a synchronous scalar validator. |
 //!
@@ -540,6 +540,19 @@ pub mod rules {
             })
             .map(|_| ())
             .ok_or_else(|| ValidationError::new("uri").with_message("Provide an absolute HTTP or HTTPS URI"))
+    }
+    /// Validate a generic RFC 8141 URN with ACORN's canonical parser.
+    ///
+    /// This checks syntax only, not namespace registration, assignment, existence, or resolution.
+    /// ### Examples
+    /// ```
+    /// use acorn_schema::validation::rules;
+    ///
+    /// assert!(rules::urn("urn:example:research").is_ok());
+    /// assert!(rules::urn("https://example.org/research").is_err());
+    /// ```
+    pub fn urn(value: &str) -> Result<(), ValidationError> {
+        identifier(value.is_urn(), "URN")
     }
     /// Validate an absolute URL
     /// ### Examples

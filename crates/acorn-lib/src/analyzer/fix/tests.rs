@@ -43,6 +43,15 @@ fn action() -> FixAction {
         replacement: "New title".to_string(),
     }
 }
+fn confirmation_required_fix() -> Fix {
+    let mut fix = planned_document_fix();
+    fix.automation = FixAutomation::ConfirmationRequired;
+    fix
+}
+fn confirmed_policy(fixes: &[Fix], offline: bool) -> Policy {
+    let approvals = fixes.iter().map(Approval::from).collect::<Approvals>();
+    Policy::confirmed(approvals, offline)
+}
 fn planned_document_fix() -> Fix {
     let reference = reference("check-0001");
     validate_suggested_fix(suggested(&reference), &reference, &FixOptions::default(), result(&reference).provenance).unwrap()
@@ -278,6 +287,12 @@ fn test_options_reject_requests_above_fixed_ceiling() {
     assert!(options.validate().is_err());
 }
 #[test]
+fn test_planner_accepts_matching_approval() {
+    let fix = confirmation_required_fix();
+    let policy = confirmed_policy(core::slice::from_ref(&fix), false);
+    assert!(Plan::from_fixes(&[fix], policy).is_ok());
+}
+#[test]
 fn test_planner_coalesces_repeated_node_recipe() {
     let mut node = planned_document_fix();
     node.actions = vec![FixAction::RegisteredRecipe {
@@ -298,11 +313,38 @@ fn test_planner_coalesces_repeated_node_recipe() {
         ..FixEffects::default()
     };
     if cfg!(any(target_os = "macos", windows)) {
-        let plan = Plan::from_fixes(&[node.clone(), node.clone(), node], Policy::confirmed(false)).unwrap();
+        let fixes = [node.clone(), node.clone(), node];
+        let policy = confirmed_policy(&fixes, false);
+        let plan = Plan::from_fixes(&fixes, policy).unwrap();
         assert_eq!(plan.preview().len(), 1);
     } else {
-        assert!(Plan::from_fixes(&[node], Policy::confirmed(false)).is_err());
+        let policy = confirmed_policy(core::slice::from_ref(&node), false);
+        assert!(Plan::from_fixes(&[node], policy).is_err());
     }
+}
+#[test]
+fn test_planner_rejects_approval_for_different_fix() {
+    let fix = confirmation_required_fix();
+    let mut reviewed = fix.clone();
+    reviewed.id = "fix-0002".to_string();
+    let policy = Policy::confirmed(vec![Approval::from(&reviewed)], false);
+    assert!(Plan::from_fixes(&[fix], policy).is_err());
+}
+#[test]
+fn test_planner_rejects_approval_with_stale_fingerprint() {
+    let fix = confirmation_required_fix();
+    let mut reviewed = fix.clone();
+    match &mut reviewed.finding {
+        | FindingReference::Check(reference) => reference.fingerprint = "b".repeat(64),
+        | FindingReference::Discovery(reference) => reference.fingerprint = "b".repeat(64),
+    }
+    let policy = Policy::confirmed(vec![Approval::from(&reviewed)], false);
+    assert!(Plan::from_fixes(&[fix], policy).is_err());
+}
+#[test]
+fn test_planner_rejects_missing_approval() {
+    let fix = confirmation_required_fix();
+    assert!(Plan::from_fixes(&[fix], Policy::confirmed(Vec::new(), false)).is_err());
 }
 #[test]
 fn test_planner_rejects_registered_recipe_effects_that_model_output_understates() {
@@ -316,7 +358,8 @@ fn test_planner_rejects_registered_recipe_effects_that_model_output_understates(
         process: true,
         ..FixEffects::default()
     };
-    assert!(Plan::from_fixes(&[recipe], Policy::confirmed(false)).is_err());
+    let policy = confirmed_policy(core::slice::from_ref(&recipe), false);
+    assert!(Plan::from_fixes(&[recipe], policy).is_err());
 }
 #[test]
 fn test_planner_rejects_stale_document_preconditions_and_unapproved_recipes() {
@@ -347,7 +390,8 @@ fn test_planner_rejects_stale_document_preconditions_and_unapproved_recipes() {
         process: true,
         ..FixEffects::default()
     };
-    assert!(Plan::from_fixes(&[offline_recipe], Policy::confirmed(true)).is_err());
+    let policy = confirmed_policy(core::slice::from_ref(&offline_recipe), true);
+    assert!(Plan::from_fixes(&[offline_recipe], policy).is_err());
 }
 #[test]
 fn test_preview_applies_document_changes_atomically_and_preserves_other_fixes() {
@@ -462,7 +506,8 @@ fn test_registered_recipes_run_only_fixed_argument_vectors() {
         ..FixEffects::default()
     };
     let runner = RecordingRunner::default();
-    let plan = Plan::from_fixes(&[recipe], Policy::confirmed(false)).unwrap();
+    let policy = confirmed_policy(core::slice::from_ref(&recipe), false);
+    let plan = Plan::from_fixes(&[recipe], policy).unwrap();
     assert_eq!(
         plan.execute(tempdir().unwrap().path(), &runner, || true).unwrap(),
         [Outcome::Applied("run vale.install".to_string())]

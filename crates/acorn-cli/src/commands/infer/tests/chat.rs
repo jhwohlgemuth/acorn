@@ -6,8 +6,8 @@ use acorn::agent::{
 };
 use acorn::analyzer::{
     fix::{
-        CheckReference, FindingReference, Fix, FixAction, FixAutomation, FixEffects, FixPreviewTarget, FixProvenance, FixReport, FixRisk, FixStatus,
-        Outcome, Plan, Policy,
+        Approval, CheckReference, FindingReference, Fix, FixAction, FixAutomation, FixEffects, FixPreviewTarget, FixProvenance, FixReport, FixRisk,
+        FixStatus, Outcome, Plan, Policy,
     },
     host::{context::AnalysisContext, service::analyze_paths},
 };
@@ -312,7 +312,7 @@ async fn test_reviewed_document_plan_applies_and_rolls_back() {
     let target = preview.targets.first().expect("one preview target");
     assert!(target.reviewed_diff().expect("valid diff").contains("ACORN TEST"));
     assert!(source_matches(&path, &root, original));
-    let plan = Plan::from_fixes(core::slice::from_ref(&fix), Policy::confirmed(true)).expect("confirmed plan");
+    let plan = Plan::from_fixes(core::slice::from_ref(&fix), Policy::confirmed(vec![Approval::from(&fix)], true)).expect("confirmed plan");
     let execution_root = execution_root(&path, &target.target).expect("execution root");
     let applied = plan
         .execute(&execution_root, &NoRecipeRunner, || {

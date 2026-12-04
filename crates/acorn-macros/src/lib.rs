@@ -1313,7 +1313,9 @@ fn parse_rule(meta: &Meta, inside_each: bool) -> syn::Result<ValidationRule> {
     } else if path.is_ident("or") {
         parse_or_rule(meta)
     } else {
-        let supported_pid = ["ark", "arxiv", "doi", "handle", "isbn", "isni", "orcid", "patent", "raid", "ror", "swhid"];
+        let supported_pid = [
+            "ark", "arxiv", "doi", "handle", "isbn", "isni", "orcid", "patent", "raid", "ror", "swhid", "urn",
+        ];
         let supported_scalar = [
             "bigo",
             "camelCase",

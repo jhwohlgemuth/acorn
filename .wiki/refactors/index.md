@@ -15,7 +15,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [Modular web and desktop themes with complete Retro settings coverage](modular-app-themes/index.md) — MTH design/census and immutable before images precede separately authorized Dioxus theme discovery/Retro implementation.
 - [Review and harden the ZON codec](zon-codec-hardening.md) — Grammar/escaping consolidation, conformance/property tests and measured parser decisions remain.
 - [Coordinate incremental builds and reload development](blaze-development-pilot/index.md) — Isolated Blaze qualification/measurements and daemon/function reload pilots remain; Cargo stays authoritative.
-- [Type agent-generated content as untrusted](agent-generated-content.md) — The `Untrusted` type, lint gate and typed inference boundary are implemented. CLI inference output and chat answers render through the terminal view. UNT-04 per-fix approval is ready, then fix text and payload phases follow. RAD will not record generation source.
+- [Type agent-generated content as untrusted](agent-generated-content.md) — The `Untrusted` type, lint gate, typed inference boundary, terminal rendering and per-fix approval are implemented. UNT-05 fix proposal prose is ready, then action payloads and final documentation follow. RAD will not record generation source.
 - [Isolate GitLab CI test and reporting runners](ci-runner-pools.md) — RUN-01 needs runner administration and capacity; config/token/build-volume isolation unverified.
 
 ## Coordination

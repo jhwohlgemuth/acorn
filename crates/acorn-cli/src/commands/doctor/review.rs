@@ -15,7 +15,8 @@ fn plans() -> Result<Vec<(String, String, fix::Plan, Value)>> {
         .into_iter()
         .filter(|fix| fix.status == fix::FixStatus::Proposed)
         .map(|fix| {
-            fix::Plan::from_fixes(core::slice::from_ref(fix), fix::Policy::confirmed(false)).and_then(|plan| {
+            let approvals = vec![fix::Approval::from(fix)];
+            fix::Plan::from_fixes(core::slice::from_ref(fix), fix::Policy::confirmed(approvals, false)).and_then(|plan| {
                 let review = json!({"fix":fix,"commands":plan.preview()});
                 serde_json::to_vec(&review).map_err(Report::new).map(|bytes| {
                     let checksum = HEXLOWER.encode(digest(&SHA256, &bytes).as_ref());

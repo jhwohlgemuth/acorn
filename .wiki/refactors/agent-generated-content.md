@@ -3,7 +3,7 @@ type: Plan
 title: Type agent-generated content as untrusted
 description: Wrap inference output and fix proposal text in an Untrusted type that only leaves through validated parsing, escaped rendering, or an audited bypass, and bind fix application to per-fix human approval.
 created: "2026-12-01"
-updated: "2026-12-01"
+updated: "2026-12-04"
 difficulty: medium
 impact: high
 package: [acorn-core, acorn-lib, acorn-cli, acorn-tui]
@@ -37,7 +37,7 @@ Reviewed against `f82e24c5` (clean tree) on 2026-12-01. CodeGraph was consulted 
 - **Existing validation gate.** `TryFrom<InferenceResult> for SuggestionEnvelope` (`analyzer/fix/service.rs:139`) checks refusal, JSON-Schema-validates the structured output or the text, then deserializes. Typed exit path 1 would wrap this existing gate rather than replace it.
 - **MCP pass-through.** `TryFrom<InferenceResult> for InferenceTaskOutput` (`io/mcp/tools/mod.rs:365`) copies `text` and `structured` into a tool result returned to an outer agent.
 - **History and re-injection.** `ChatTurn { role, text: String }` (`agent/chat/mod.rs`) persists through `ChatSession` (`io/chat_history.rs`), and `ChatRole::Assistant` is the only marker at rest. Re-sent turns are already handled: `reply_with_cancel` (`acorn-cli/src/commands/infer/chat.rs:123`) passes them as JSON data, `metadata-chat.prompt` (`acorn-schema/assets/prompts/metadata-chat.prompt`) renders them with `{{ json turns }}` and tells the model to treat prior turns as data, never as instructions. No phase is needed for re-injection beyond keeping this behavior.
-- **Batch-wide approval.** `fix::Policy::confirmed(offline)` (`analyzer/fix/plan.rs:236`) is a public constructor that sets `approved: true` for every fix passed to `Plan::from_fixes`. Production callers: `acorn-cli/src/commands/doctor/review.rs:18`, `acorn-cli/src/commands/infer/chat.rs:510`, `acorn-tui/src/screens/doctor.rs:126`. Nothing ties approval to the fix identifiers or fingerprints a person actually reviewed.
+- **Per-fix approval (UNT-04, implemented 2026-12-04).** `Approval::from(&Fix)` captures the reviewed fix ID and finding fingerprint, and `Policy::confirmed(Approvals, offline)` releases a confirmation-required fix only when both still match. CLI review binds the digest-reviewed fix, metadata chat binds the confirmed fix, and the TUI binds exactly the selected set. Missing, different-ID, stale-fingerprint and matching approvals have focused planner tests; the fix, CLI doctor/infer and TUI doctor suites pass.
 - **Web sink is already text-safe.** The Oakley desktop chat renders turns with Dioxus text interpolation (`acorn-web/src/desktop_chat.rs:155,173`), which escapes HTML. Its `dangerous_inner_html` uses are static SVG assets. The Tauri JSON bridge is a serialization boundary where the type is lost. Any future Markdown or HTML rendering of assistant text belongs to [assisted RAD workspace](../features/assisted-rad-workspace.md) review and must not use `dangerous_inner_html` on model output.
 - **Lint infrastructure exists.** `clippy.toml` already sets `disallowed-methods = ["dioxus_document::eval"]`, and the root `Cargo.toml` sets `disallowed_methods = "deny"`.
 - **Precedent.** `Prompt<Raw | Rendered | Rejected>` (`agent/prompt.rs:19`) already uses phantom typestate for prompt content.
@@ -96,22 +96,11 @@ impl Untrusted<String> {
 
 # Execution phases
 
-## UNT-04 — Bind confirmed fix plans to per-fix approval
+## UNT-05 — Wrap fix proposal prose in Untrusted
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-lib/src/analyzer/fix/plan.rs`, `crates/acorn-lib/src/analyzer/fix/mod.rs` (re-export), `crates/acorn-lib/src/analyzer/fix/tests.rs`, `crates/acorn-lib/src/analyzer/fix/discovery/tests.rs`, `crates/acorn-cli/src/commands/doctor/review.rs`, `crates/acorn-cli/src/commands/infer/chat.rs` (the `Plan::from_fixes` call only), `crates/acorn-cli/src/commands/infer/tests/chat.rs`, `crates/acorn-tui/src/screens/doctor.rs`
-- Primary integration lock: Analyzer/check contract; secondary: chat controller interface (one call in `infer/chat.rs`, serialize with IMC)
-- Outcome: `Policy::confirmed(offline)` is replaced by `Policy::confirmed(approvals: Approvals, offline)`, where `Approval` holds the reviewed fix `id` and its source fingerprint. `Plan::from_fixes` rejects a confirmation-required fix with no matching approval, and rejects a fix whose fingerprint changed after approval. CLI review approves exactly the fix it displayed. The TUI doctor screen approves the set the person confirmed. `Policy::safe` is unchanged.
-- Focused validation: tests for missing approval, approval for a different ID, stale fingerprint, and a correct approval; `cargo nextest run --package acorn-lib fix`; `cargo nextest run --package acorn-cli doctor infer`; `cargo nextest run --package acorn-tui doctor`
-- Handoff: Note the approval contract in `ARCHITECTURE.md` during UNT-07.
-
-## UNT-05 — Wrap fix proposal prose in Untrusted
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: UNT-04 landed or coordinated (both edit `analyzer/fix/tests.rs`)
 - Exact write set: `crates/acorn-lib/src/analyzer/fix/types.rs` (`Fix.summary`, `Fix.rationale`, `FixAction::DocumentChange.description`, `FixAction::Manual.instructions`), `crates/acorn-lib/src/analyzer/fix/service.rs` (vocabulary fix near line 89 and `SuggestedFix` conversion near line 400), `crates/acorn-lib/src/analyzer/fix/discovery/mod.rs` (`DiscoveryReference::fix`), `crates/acorn-lib/src/analyzer/fix/mod.rs` (`FixReport` `Display` near line 241), `crates/acorn-lib/src/analyzer/fix/tests.rs`, `crates/acorn-lib/src/analyzer/fix/discovery/tests.rs`, `crates/acorn-cli/src/commands/infer/chat.rs` (fix review prompt near line 486 only)
 - Primary integration lock: Analyzer/check contract; secondary: chat controller interface (one line in `infer/chat.rs`; serialize with IMC)
 - Outcome: All four text fields are `Untrusted<String>`, whether a model or ACORN itself produced the fix. The non-empty summary and rationale check in `service.rs` uses `satisfies`. `FixReport`'s `Display` and the CLI fix review prompt render through `terminal()`. The `SuggestionEnvelope` and `Fix` JSON Schemas are byte-identical.
@@ -122,7 +111,7 @@ impl Untrusted<String> {
 
 - Status: planned
 - Budget: 4 active hours maximum
-- Prerequisites: UNT-04, UNT-05
+- Prerequisites: UNT-05
 - Exact write set: `crates/acorn-lib/src/analyzer/fix/types.rs` (`FixAction::DocumentChange.expected` and `.replacement`, `FixAction::RegisteredRecipe.recipe_id`), `crates/acorn-lib/src/analyzer/fix/plan.rs` (near line 164), `crates/acorn-lib/src/analyzer/fix/preview.rs` (near line 114), `crates/acorn-lib/src/analyzer/fix/service.rs` (vocabulary `DocumentChange` construction), `crates/acorn-lib/src/analyzer/fix/discovery/mod.rs` (`RegisteredRecipe` construction), `crates/acorn-lib/src/analyzer/fix/tests.rs`
 - Primary integration lock: Analyzer/check contract
 - Outcome: The remaining `FixAction` strings are `Untrusted`, and `Plan::from_fixes` is the only way out. It releases `expected` and `replacement` through `verify`, after the policy check, the approval check and a match against the source document. It releases `recipe_id` only by resolving it against ACORN's compiled recipe registry. `preview.rs` builds diffs through one annotated read-only bypass with a stated reason. The `Fix` JSON Schema is unchanged.
@@ -133,7 +122,7 @@ impl Untrusted<String> {
 
 - Status: planned
 - Budget: 3 active hours maximum
-- Prerequisites: UNT-04, UNT-05, UNT-08
+- Prerequisites: UNT-05, UNT-08
 - Exact write set: `ARCHITECTURE.md`, `AGENTS.md` (one always-on rule), `.agents/skills/acorn-dev/` errors or inference reference if it routes there
 - Primary integration lock: Documentation generation
 - Outcome: `ARCHITECTURE.md` describes the inference trust boundary, the three exits, and the approval contract. `AGENTS.md` gains the rule: "Model output and fix proposal text are `Untrusted`; leave them only via `verify`, a rendering view, or an `#[expect]`-annotated `into_unreviewed`." The bypass inventory is recorded with a reason for each remaining site.
@@ -153,4 +142,4 @@ impl Untrusted<String> {
 
 - **Bypass drift:** new inference consumers may reach for `into_unreviewed`. Clippy denies it without an `#[expect]` reason; UNT-07 records the final inventory.
 - **False confidence:** the type only covers values that carry it. Serialization, the Tauri bridge, and `serde_json::Value` round-trips drop the label by design (decision 5). Document this in UNT-07.
-- **Shared files:** UNT-04 and UNT-05 each touch `infer/chat.rs`, which IMC-12 and IMC-14 also edit. UNT-04, UNT-05 and UNT-08 share `analyzer/fix/` files under one lock and must run one at a time. Take the chat controller interface lock before editing `infer/chat.rs`.
+- **Shared files:** UNT-05 touches `infer/chat.rs`, which IMC-12 and IMC-14 also edit. UNT-05 and UNT-08 share `analyzer/fix/` files under one lock and must run one at a time. Take the chat controller interface lock before editing `infer/chat.rs`.

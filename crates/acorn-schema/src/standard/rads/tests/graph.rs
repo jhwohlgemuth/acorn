@@ -103,6 +103,31 @@ fn test_graph_shares_organizations_only_with_valid_explicit_identity() {
     assert_eq!(graph.edges.iter().filter(|edge| edge.kind == GraphEdgeKind::Involves).count(), 2);
 }
 #[test]
+fn test_graph_shares_organizations_with_equivalent_urn_identity() {
+    let first_organization = ActivityOrganization::init()
+        .name("Example Lab")
+        .identifiers(vec![TypedIdentifier::init()
+            .value("URN:ACORN:graph:node:activity:6162?+resolver#fragment")
+            .scheme("URN")
+            .build()])
+        .build();
+    let second_organization = ActivityOrganization::init()
+        .name("Example Lab")
+        .identifiers(vec![TypedIdentifier::init()
+            .value("urn:acorn:graph:node:activity:6162?=query")
+            .scheme("urn")
+            .build()])
+        .build();
+    let mut first = activity("First activity", "project-one");
+    let mut second = activity("Second activity", "project-two");
+    first.meta.organizations = Some(OneOrMany::One(first_organization));
+    second.meta.organizations = Some(OneOrMany::One(second_organization));
+    let graph = ResearchGraph::from_records(&[record("a.json", &first), record("b.json", &second)]).expect("graph");
+    assert_eq!(graph.nodes.iter().filter(|node| node.kind == GraphNodeKind::Organization).count(), 1);
+    assert_eq!(graph.nodes.iter().filter(|node| node.kind == GraphNodeKind::Identifier).count(), 1);
+    assert_eq!(graph.edges.iter().filter(|edge| edge.kind == GraphEdgeKind::Involves).count(), 2);
+}
+#[test]
 fn test_graph_source_qualifies_equal_paths() {
     let first = activity("First activity", "project-one");
     let second = activity("Second activity", "project-one");

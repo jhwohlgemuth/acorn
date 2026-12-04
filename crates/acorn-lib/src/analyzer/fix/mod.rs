@@ -38,7 +38,7 @@ pub use discovery::{HostProvider, Provider};
 #[cfg(feature = "analysis")]
 pub use execution::CommandRunner;
 pub use execution::{Outcome, Runner, Verifier};
-pub use plan::{Plan, Policy};
+pub use plan::{Approval, Approvals, Plan, Policy};
 pub use preview::{FixPreview, FixPreviewDiagnostic, FixPreviewTarget, PreviewSource};
 use types::FixError;
 pub use types::{

@@ -507,7 +507,10 @@ impl<'a> ChatDriver<'a, Backend> {
         } else {
             match execution_root(path, &target.target) {
                 | Err(why) => self.record_outcome(viewport, history, &format!("Fix {} invalid target: {why}", fix.id)),
-                | Ok(root) => match fix::Plan::from_fixes(core::slice::from_ref(fix), fix::Policy::confirmed(self.offline)) {
+                | Ok(root) => match fix::Plan::from_fixes(
+                    core::slice::from_ref(fix),
+                    fix::Policy::confirmed(vec![fix::Approval::from(fix)], self.offline),
+                ) {
                     | Ok(plan) if plan.preview().len() == 1 => {
                         let result = plan.execute(&root, &NoRecipeRunner, || {
                             fs::read_to_string(path).is_ok_and(|content| content == target.proposed)

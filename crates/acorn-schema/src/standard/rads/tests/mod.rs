@@ -1993,6 +1993,7 @@ fn test_typed_identifier_validates_all_supported_schemes() {
             "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b",
             "swh:2:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b",
         ),
+        ("URN", "urn:nbn:de:bvb:19-146642", "urn:-invalid:value"),
         ("URL", "https://example.org/record", "not-a-url"),
     ] {
         for name in [scheme.to_string(), scheme.to_lowercase(), scheme.to_uppercase()] {

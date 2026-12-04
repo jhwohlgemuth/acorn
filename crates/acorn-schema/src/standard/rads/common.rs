@@ -357,8 +357,9 @@ impl TypedIdentifier {
             | Some(PID::ROR) => rules::ror(&self.value),
             | Some(PID::RRID) => rules::rrid(&self.value),
             | Some(PID::SWHID) => rules::swhid(&self.value),
+            | Some(PID::URN) => rules::urn(&self.value),
             | Some(PID::URL) => rules::uri(&self.value),
-            | Some(PID::PIDINST | PID::URN | PID::Unknown) | None => Ok(()),
+            | Some(PID::PIDINST | PID::Unknown) | None => Ok(()),
         };
         coherence
             .merge("", report_of(validation.map_err(|error| error.into_report("value"))))

@@ -5,7 +5,7 @@ use crate::event::{to_internal_event, Event};
 use crate::export;
 use crate::Screen;
 use acorn::analyzer::{
-    fix::{CommandRunner, DiscoveryReference, HostProvider, IntoFixes, Plan, Policy, Provider, Verifier},
+    fix::{Approval, Approvals, CommandRunner, DiscoveryReference, HostProvider, IntoFixes, Plan, Policy, Provider, Verifier},
     host::discovery::{FindingStatus, Record, Records},
 };
 use core::time::Duration;
@@ -123,7 +123,8 @@ fn preview(app: &mut App) {
     });
     let report = HostProvider.provide(&references);
     let fixes = report.fixes().into_iter().cloned().collect::<Vec<_>>();
-    match Plan::from_fixes(&fixes, Policy::confirmed(app.options.offline)) {
+    let approvals = fixes.iter().map(Approval::from).collect::<Approvals>();
+    match Plan::from_fixes(&fixes, Policy::confirmed(approvals, app.options.offline)) {
         | Ok(plan) if !plan.preview().is_empty() => {
             app.doctor.plan = Some(plan);
             app.doctor.confirming = true;
