@@ -2,17 +2,20 @@
 use acorn_core::util::{MimeType, StringConversion};
 use acorn_schema::pid::{Identifier, PID};
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::sync::Arc;
 use data_encoding::BASE64;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use strum::IntoEnumIterator;
 
 /// Maximum accepted files in a session.
-pub const FILE_COUNT: usize = 500;
+pub const FILE_COUNT: usize = 10_000;
 /// Largest accepted individual file, in source bytes.
-pub const FILE_LIMIT: usize = 2 * 1024 * 1024;
+pub const FILE_LIMIT: usize = 16 * 1024 * 1024;
 /// Total encoded content bytes accepted per session.
-pub const TOTAL_LIMIT: usize = 32 * 1024 * 1024;
+pub const TOTAL_LIMIT: usize = 256 * 1024 * 1024;
+/// Human-readable workspace limits shared by loaders and error messages.
+pub const LIMITS_LABEL: &str = "16 MiB per file · 10,000 files · 256 MiB stored total";
 /// Result of a user-mediated browser selection.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -29,7 +32,9 @@ pub struct SuppliedFile {
     /// Normalized relative path.
     pub path: String,
     /// UTF-8 source text, or a canonical data URL for a supported raster image.
-    pub content: String,
+    ///
+    /// Shared so that cloning a workspace (as signal reads do) does not copy file bytes.
+    pub content: Arc<str>,
 }
 /// One immutable loaded session; replacement clears stale validation and selection.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -125,8 +130,12 @@ impl Workspace {
             .iter()
             .find(|file| Some(&file.path) == self.selected.as_ref())
             .filter(|file| !MimeType::from(file.path.as_str()).is_image())
-            .map(|file| file.content.clone())
+            .map(|file| file.content.to_string())
             .unwrap_or_default()
+    }
+    /// Shared contents keyed by path, used as the baseline for the next storage update.
+    pub fn file_contents(&self) -> BTreeMap<String, Arc<str>> {
+        self.files.iter().map(|file| (file.path.clone(), Arc::clone(&file.content))).collect()
     }
     fn namespaced(&self) -> Self {
         match &self.source {
@@ -241,6 +250,20 @@ impl Workspace {
     pub fn source_link(&self, path: &str) -> Option<String> {
         self.source_for(path).and_then(|(source, relative)| source.link(relative))
     }
+    /// Storage update with metadata, every path in order, and only files whose shared content differs from `saved`.
+    pub fn storage_update(&self, saved: &BTreeMap<String, Arc<str>>) -> Value {
+        let metadata = Self {
+            files: Vec::new(),
+            ..self.clone()
+        };
+        let paths = self.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>();
+        let changed = self
+            .files
+            .iter()
+            .filter(|file| saved.get(&file.path).is_none_or(|content| !Arc::ptr_eq(content, &file.content)))
+            .collect::<Vec<_>>();
+        serde_json::json!({"workspace": metadata, "paths": paths, "changed": changed})
+    }
     /// Previously valid activities edited since validation, with their current content when it still parses.
     pub fn unvalidated_activities(&self) -> Vec<(&SuppliedFile, Value)> {
         self.files
@@ -295,7 +318,9 @@ impl Workspace {
                 skipped: 0,
             });
             if checked.files.len() != files.len() {
-                Err("Combined workspace exceeds its path, 500-file, 2 MiB per-file or 32 MiB total limit. Existing sources are unchanged.".into())
+                Err(format!(
+                    "Combined workspace exceeds its path limit or {LIMITS_LABEL}. Existing sources are unchanged."
+                ))
             } else {
                 let selected = base
                     .selected
@@ -339,7 +364,9 @@ impl Workspace {
                 ..self.clone()
             })
         } else {
-            Err("The file exceeds workspace path, 500-file, 2 MiB per-file or 32 MiB total limit. Existing files are unchanged.".into())
+            Err(format!(
+                "The file exceeds the workspace path limit or {LIMITS_LABEL}. Existing files are unchanged."
+            ))
         }
     }
     /// Add a local source under a fresh namespace without replacing loaded repository files.
@@ -394,7 +421,7 @@ impl Workspace {
     }
     /// Record a validation for a file whose content still matches, adding the parsed record that Portfolio lists when a valid result has none.
     pub fn with_validation(&self, path: &str, content: &str, result: Value) -> Self {
-        let current = self.files.iter().any(|file| file.path == path && file.content == content);
+        let current = self.files.iter().any(|file| file.path == path && &*file.content == content);
         let parsed = document(path, content).filter(Value::is_object);
         let missing_value = result.get("valid") == Some(&Value::Bool(true)) && !result.get("value").is_some_and(Value::is_object);
         let record = match (result, parsed) {
@@ -597,12 +624,16 @@ fn metadata<'a>(value: &'a Value, field: &str) -> &'a Value {
 fn stored_size(file: &SuppliedFile) -> Option<usize> {
     let mime = MimeType::from(file.path.as_str());
     if mime.is_raster_image() {
-        let prefix = format!("data:{mime};base64,");
-        file.content
-            .strip_prefix(&prefix)
-            .and_then(|payload| BASE64.decode(payload.as_bytes()).ok().map(|decoded| (payload, decoded)))
-            .and_then(|(payload, decoded)| {
-                (mime.signature(&decoded) && decoded.len() <= FILE_LIMIT && BASE64.encode(&decoded) == payload).then_some(file.content.len())
+        // The data URL declares the sniffed format, which may differ from a mislabeled extension.
+        [MimeType::Jpeg, MimeType::Png, MimeType::Webp]
+            .into_iter()
+            .find_map(|kind| {
+                let prefix = format!("data:{kind};base64,");
+                file.content.strip_prefix(&prefix).map(|payload| (kind, payload))
+            })
+            .and_then(|(kind, payload)| BASE64.decode(payload.as_bytes()).ok().map(|decoded| (kind, payload, decoded)))
+            .and_then(|(kind, payload, decoded)| {
+                (kind.signature(&decoded) && decoded.len() <= FILE_LIMIT && BASE64.encode(&decoded) == payload).then_some(file.content.len())
             })
     } else {
         (file.content.len() <= FILE_LIMIT).then_some(file.content.len())

@@ -85,7 +85,7 @@ pub(super) fn Enrichment() -> Element {
                             else{
                                 let format=MimeType::from(source.path.as_str());let name=format!("enriched-copy.{}",format.file_type());
                                 if action=="save" {script::download_result(&content,&name,&format.to_string());}
-                                else{match workspace().with_local_file(SuppliedFile {path:name.clone(),content:content.clone()}){
+                                else{match workspace().with_local_file(SuppliedFile {path:name.clone(),content:content.as_str().into()}){
                                     Ok(next)=>{session.set(next.content());workspace.set(next);result.set(None);accepted.set(String::new());message.set(format!("Added {name}. The original source remains in the workspace."));},Err(why)=>error.set(why)
                                 }}
                             }

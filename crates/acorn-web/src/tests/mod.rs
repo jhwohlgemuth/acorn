@@ -575,8 +575,9 @@ mod search_tests {
 }
 mod session_tests {
     use acorn_web::session::*;
+    use alloc::collections::BTreeMap;
     use data_encoding::BASE64;
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     fn file(path: &str, content: &str) -> SuppliedFile {
         SuppliedFile {
@@ -680,12 +681,14 @@ mod session_tests {
                 file("a/diagram.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>"),
                 file("a/chart.webp", &webp),
                 file("a/index.json", "{}"),
-                file("a/wrong.jpg", &image),
+                file("a/misnamed.jpg", &image),
+                file("a/mislabeled.png", &format!("data:image/jpeg;base64,{}", BASE64.encode(bytes))),
                 file("a/invalid.webp", "data:image/webp;base64,not-base64"),
             ],
             skipped: 0,
         });
-        assert_eq!(workspace.files.len(), 5);
+        assert_eq!(workspace.files.len(), 6);
+        assert!(workspace.files.iter().any(|file| file.path == "a/misnamed.jpg"));
         assert_eq!(workspace.skipped, 2);
         assert_eq!(workspace.selected.as_deref(), Some("a/index.json"));
         assert_eq!(workspace.content(), "{}");
@@ -722,13 +725,15 @@ mod session_tests {
         assert!(!valid_path(&format!("{}x.json", "a/".repeat(20))));
         assert!(valid_path("a/é.JSON"));
         let many = Workspace::default().replace(Selection {
-            files: (0..510).map(|i| file(&format!("{i:03}.txt"), "x")).collect(),
+            files: (0..FILE_COUNT + 10).map(|i| file(&format!("{i:05}.txt"), "x")).collect(),
             skipped: 0,
         });
-        assert_eq!(many.files.len(), 500);
+        assert_eq!(many.files.len(), FILE_COUNT);
         assert_eq!(many.skipped, 10);
         let large = Workspace::default().replace(Selection {
-            files: (0..17).map(|i| file(&format!("{i:03}.txt"), &"x".repeat(FILE_LIMIT))).collect(),
+            files: (0..=TOTAL_LIMIT / FILE_LIMIT)
+                .map(|i| file(&format!("{i:03}.txt"), &"x".repeat(FILE_LIMIT)))
+                .collect(),
             skipped: 0,
         });
         assert_eq!(large.bytes(), TOTAL_LIMIT);
@@ -823,6 +828,37 @@ mod session_tests {
         let revalidated = edited.with_validation("a.json", r#"{"title":"After"}"#, json!({"valid": true}));
         assert_eq!(revalidated.activities().len(), 1);
         assert!(revalidated.unvalidated_activities().is_empty());
+    }
+    #[test]
+    fn test_storage_update_sends_only_files_with_new_content() {
+        let workspace = Workspace::default().replace(Selection {
+            files: vec![file("a.json", "{}"), file("b.json", "[]")],
+            skipped: 0,
+        });
+        let full = workspace.storage_update(&BTreeMap::new());
+        assert_eq!(full.pointer("/paths"), Some(&json!(["a.json", "b.json"])));
+        assert_eq!(full.pointer("/changed").and_then(Value::as_array).map(Vec::len), Some(2));
+        assert_eq!(full.pointer("/workspace/files"), Some(&json!([])));
+        assert_eq!(full.pointer("/workspace/selected"), Some(&json!("a.json")));
+        let saved = workspace.file_contents();
+        let selected = Workspace {
+            selected: Some("b.json".into()),
+            ..workspace.clone()
+        };
+        assert_eq!(selected.storage_update(&saved).pointer("/changed"), Some(&json!([])));
+        let edited = selected.with_file(file("b.json", "[]")).unwrap();
+        assert_eq!(
+            edited.storage_update(&saved).pointer("/changed"),
+            Some(&json!([{"path": "b.json", "content": "[]"}])),
+            "new content is sent even when its text is equal"
+        );
+        let removed = Workspace {
+            files: workspace.files.iter().take(1).cloned().collect(),
+            ..workspace.clone()
+        }
+        .storage_update(&saved);
+        assert_eq!(removed.pointer("/paths"), Some(&json!(["a.json"])));
+        assert_eq!(removed.pointer("/changed"), Some(&json!([])));
     }
     #[test]
     fn test_with_file_adds_or_replaces_in_path_order_within_limits() {
@@ -991,8 +1027,8 @@ mod ui_tests {
         assert!(saved_editor_workspace(&workspace, Some(&source), "edited A", 3).is_none());
         let (saved, active) = saved_editor_workspace(&workspace, Some(&source), "edited A", 100).expect("edited loaded source can be saved");
         assert_eq!(active.path, source.path);
-        assert_eq!(active.content, "edited A");
-        assert_eq!(saved.files.first().map(|file| file.content.as_str()), Some("edited A"));
+        assert_eq!(&*active.content, "edited A");
+        assert_eq!(saved.files.first().map(|file| &*file.content), Some("edited A"));
         assert_eq!(saved.files.get(1), Some(&other));
         assert_eq!(saved.selected.as_deref(), Some("b.json"));
         assert_eq!(saved.validations.get("a.json"), Some(&serde_json::json!({"valid": true, "stale": true})));

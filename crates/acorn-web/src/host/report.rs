@@ -56,7 +56,7 @@ pub(super) fn Reports() -> Element {
         }
         loaded.set(true);
     });
-    let request = json!({"content":selected.as_ref().map(|file|file.content.as_str()).unwrap_or_default(),"commit":commit(),"origin":origin(),"project":project().parse::<u64>().unwrap_or_default(),"profile":profile(),"package":package(),"project_id":project_id(),"pipeline_id":pipeline().parse::<u64>().unwrap_or_default(),"job_id":job().parse::<u64>().unwrap_or_default(),"from":if from().is_empty(){None}else{Some(from())},"through":through()});
+    let request = json!({"content":selected.as_ref().map(|file|&*file.content).unwrap_or_default(),"commit":commit(),"origin":origin(),"project":project().parse::<u64>().unwrap_or_default(),"profile":profile(),"package":package(),"project_id":project_id(),"pipeline_id":pipeline().parse::<u64>().unwrap_or_default(),"job_id":job().parse::<u64>().unwrap_or_default(),"from":if from().is_empty(){None}else{Some(from())},"through":through()});
     let pending = prepared()
         .iter()
         .filter_map(|value| {

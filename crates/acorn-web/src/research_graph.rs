@@ -737,7 +737,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                             let path = node.path.clone();
                             move |_| {
                                 let content = workspace.peek().files.iter().find(|file| file.path == path).map(|file| file.content.clone());
-                                if let Some(content) = content { workspace.write().selected = Some(path.clone()); session.set(content); }
+                                if let Some(content) = content { workspace.write().selected = Some(path.clone()); session.set(content.to_string()); }
                             }
                         }, "Open source file in Review" }
                         details { class: "graph-detail-section graph-algorithms", "aria-label": "Graph algorithm results", open: true,

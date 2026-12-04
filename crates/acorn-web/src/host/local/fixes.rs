@@ -121,7 +121,7 @@ pub(super) fn Fixes() -> Element {
                     button {disabled:busy()||accept()!=acceptance,onclick:{let source=source.clone();let proposed=proposed.to_string();let acceptance=acceptance.clone();let copy_name=copy_name.clone();move |_|{
                         let unchanged=workspace.read().files.iter().any(|file|file==&source)&&workspace.read().selected.as_ref()==Some(&source.path);
                         if accept()!=acceptance {error.set("Accept the current reviewed change first.".into());}
-                        else if unchanged {match workspace().with_local_file(SuppliedFile{path:copy_name.clone(),content:proposed.clone()}){
+                        else if unchanged {match workspace().with_local_file(SuppliedFile{path:copy_name.clone(),content:proposed.as_str().into()}){
                             Ok(next)=>{session.set(next.content());workspace.set(next);review.set(None);accept.set(String::new());message.set(format!("Added and selected {copy_name}. The original source remains in the workspace."));},Err(why)=>error.set(why)
                         }}else{error.set("Source changed; request and review suggestions again.".into());}
                     }},"Add reviewed copy"}

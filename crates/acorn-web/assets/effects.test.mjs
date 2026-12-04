@@ -589,20 +589,21 @@ test("workspace input enforces UTF-8, size, path, duplicate and partial-success 
     const file = (path, content) => ({ path, file: new Blob([content]) });
     const result = await context.readWorkspaceFiles([
         file("b/valid.json", "{}"), file("a.txt", "hello"), file("a.txt", "duplicate"), file("../escape.json", "{}"),
-        file("binary.json", new Uint8Array([0xff])), file("large.txt", "x".repeat(2 * 1024 * 1024 + 1)), file("wrong.exe", "x"),
+        file("binary.json", new Uint8Array([0xff])), file("large.txt", "x".repeat(16 * 1024 * 1024 + 1)), file("wrong.exe", "x"),
         { path: "unreadable.txt", file: { size: 1, arrayBuffer: async () => { throw new Error("denied"); } } },
     ]);
     assert.deepEqual(JSON.parse(JSON.stringify(result)), { files: [{ path: "a.txt", content: "hello" }, { path: "b/valid.json", content: "{}" }], skipped: 6 });
     assert.equal(context.validWorkspacePath("a/".repeat(20) + "x.json"), false);
     assert.equal(context.validWorkspacePath("a\\x.json"), false);
-    const many = await context.readWorkspaceFiles(Array.from({ length: 501 }, (_, i) => file(`${i}.json`, "{}")));
-    assert.equal(many.files.length, 500);
+    const many = await context.readWorkspaceFiles(Array.from({ length: 10001 }, (_, i) => file(`${i}.json`, "{}")));
+    assert.equal(many.files.length, 10000);
     assert.equal(many.skipped, 1);
-    const total = await context.readWorkspaceFiles(Array.from({ length: 17 }, (_, i) => file(`${i}.txt`, "x".repeat(2 * 1024 * 1024))));
+    const chunk = "x".repeat(16 * 1024 * 1024);
+    const total = await context.readWorkspaceFiles(Array.from({ length: 17 }, (_, i) => file(`${i}.txt`, chunk)));
     assert.equal(total.files.length, 16);
     assert.equal(total.skipped, 1);
 });
-test("workspace input retains only signature-matched raster images", async () => {
+test("workspace input retains raster images by their byte signature, even when misnamed", async () => {
     const context = await effectContext();
     const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]);
     const jpeg = new Uint8Array([255, 216, 255, 224, 0]);
@@ -612,11 +613,12 @@ test("workspace input retains only signature-matched raster images", async () =>
         { path: "project/cover.png", file: new Blob([png]) },
         { path: "project/detail.jpeg", file: new Blob([jpeg]) },
         { path: "project/chart.webp", file: new Blob([webp]) },
-        { path: "project/bad.jpg", file: new Blob([png]) },
+        { path: "project/misnamed.jpg", file: new Blob([png]) },
         { path: "project/bad.webp", file: new Blob(["not webp"]) },
     ]);
-    assert.equal(result.files.length, 4);
-    assert.equal(result.skipped, 2);
+    assert.equal(result.files.length, 5);
+    assert.equal(result.skipped, 1);
+    assert.equal(result.files.find(file => file.path.endsWith("misnamed.jpg")).content, `data:image/png;base64,${Buffer.from(png).toString("base64")}`);
     assert.equal(result.files.find(file => file.path.endsWith("cover.png")).content, `data:image/png;base64,${Buffer.from(png).toString("base64")}`);
     assert.equal(result.files.find(file => file.path.endsWith("detail.jpeg")).content, `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}`);
     assert.equal(result.files.find(file => file.path.endsWith("chart.webp")).content, `data:image/webp;base64,${Buffer.from(webp).toString("base64")}`);

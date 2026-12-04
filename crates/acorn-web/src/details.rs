@@ -58,7 +58,7 @@ impl Detail {
                     )
                 },
             ),
-            source: if image { String::new() } else { file.content.clone() },
+            source: if image { String::new() } else { file.content.to_string() },
             filename: file.path.rsplit('/').next().unwrap_or("source.txt").into(),
             language: match file.path.rsplit('.').next() {
                 | Some("json") => "json",

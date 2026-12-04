@@ -29,7 +29,7 @@ pub(super) fn Configuration() -> Element {
                 if let Some(file)=selected {
                     let syntax=MimeType::from(file.path.as_str());
                     if matches!(syntax,MimeType::Json|MimeType::Jsonc|MimeType::Yaml|MimeType::Ron){format.set(syntax.file_type().to_string());}
-                    source.set(file.content);accepted.set(String::new());result.set(None);error.set(String::new());
+                    source.set(file.content.to_string());accepted.set(String::new());result.set(None);error.set(String::new());
                 }
             },"Use selected content"}
             ChoiceField {label:"Source format",value:format(),disabled:busy(),choices:[("json","JSON"),("jsonc","JSONC"),("yaml","YAML"),("ron","RON")].into_iter().map(|(value,label)|(value.into(),label.into(),"")).collect(),width:50,widths:Vec::new(),onchange:move |value:String|{format.set(value);accepted.set(String::new());}}

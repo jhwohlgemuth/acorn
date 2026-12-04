@@ -99,7 +99,7 @@ impl Workspace {
         self.files.iter().find(|file| file.path == path).and_then(|file| {
             let mime = MimeType::from(path);
             if mime.is_raster_image() {
-                Some(file.content.clone())
+                Some(file.content.to_string())
             } else if mime.is_svg() {
                 Some(format!("data:{mime};base64,{}", BASE64.encode(file.content.as_bytes())))
             } else {

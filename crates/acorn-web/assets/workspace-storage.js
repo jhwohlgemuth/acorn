@@ -6,6 +6,8 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     let pending = Promise.resolve();
     let knownFiles = new Map();
     let knownRevision = null;
+    // Contents of the last workspace saved or restored; changed-file updates are applied on top of it.
+    let baseline = new Map();
     let fallbackActive = false;
     let bytes = 0;
     let failed = false;
@@ -58,11 +60,23 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         try { bytes = workspace ? storage().getItem(key).length : 0; } catch {}
         return workspace;
     };
-    const save = (workspace) => {
+    const remember = (workspace) => {
+        baseline = new Map((Array.isArray(workspace?.files) ? workspace.files : []).map((file) => [file.path, file.content]));
+        return workspace;
+    };
+    const resolveChanges = (update) => {
+        const changed = new Map((Array.isArray(update?.changed) ? update.changed : []).map((file) => [file.path, file.content]));
+        const paths = Array.isArray(update?.paths) ? update.paths : [];
+        const files = paths.map((path) => ({ path, content: changed.has(path) ? changed.get(path) : baseline.get(path) }));
+        return files.every((file) => typeof file.content === "string") ? { ...update.workspace, files } : null;
+    };
+    const enqueue = (resolve) => {
         const work = pending.then(async () => {
             let saved = false;
+            const workspace = recoveryTimedOut ? undefined : resolve();
             if (recoveryTimedOut) failed = true;
-            else if (Array.isArray(workspace.files)) {
+            else if (workspace === null) saved = null;
+            else if (Array.isArray(workspace?.files)) {
                 try {
                     if (fallbackActive) saveFallback(workspace);
                     else {
@@ -73,12 +87,18 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
                     }
                     failed = false;
                     saved = true;
+                    remember(workspace);
                 } catch { failed = true; }
             }
             return saved;
         });
         pending = work.then(() => {});
         return work;
+    };
+    const save = (workspace) => enqueue(() => workspace).then((saved) => saved === true);
+    const saveChanges = async (update) => {
+        const saved = await enqueue(() => resolveChanges(update));
+        return saved === null ? "incomplete" : saved ? "saved" : "failed";
     };
     const saveFallback = (workspace) => {
         const raw = JSON.stringify({ schema: 1, workspace });
@@ -139,7 +159,8 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             quota = Number.isSafeInteger(quota) && quota > 0 ? quota : null;
             return { bytes, failed, usage, quota };
         },
-        async restore() {
+        async restore() { return remember(await this.restoreSnapshot()); },
+        async restoreSnapshot() {
             const fallback = restoreLocal(fallbackKey);
             if (fallback) {
                 fallbackActive = true;
@@ -186,6 +207,7 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             }
         },
         save,
+        saveChanges,
         delete() {
             const work = pending.then(async () => {
                 let indexedCleared = true;
@@ -211,6 +233,7 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
                     storage().removeItem("acorn.workspace-consent.v1");
                     knownFiles = new Map();
                     knownRevision = null;
+                    baseline = new Map();
                     fallbackActive = false;
                     bytes = 0;
                     failed = false;

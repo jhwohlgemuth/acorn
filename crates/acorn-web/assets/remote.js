@@ -1,4 +1,5 @@
-const remoteLimits = { entries: 10000, file: 2 * 1024 * 1024, files: 500, listing: 10 * 1024 * 1024, total: 32 * 1024 * 1024 };
+// Keep file, files and total in step with FILE_LIMIT, FILE_COUNT and TOTAL_LIMIT in src/session.rs.
+const remoteLimits = { concurrency: 6, entries: 100000, file: 16 * 1024 * 1024, files: 10000, idle: 90000, listing: 64 * 1024 * 1024, total: 256 * 1024 * 1024 };
 class RemoteSizeError extends Error {}
 class RemoteTransportError extends Error {
     constructor(message, diagnostic) {
@@ -92,7 +93,10 @@ function createRemoteLoader() {
             window.acornWorkspace.cancel();
             const controller = new AbortController();
             active = controller;
-            const timeout = setTimeout(() => controller.abort(), 120000);
+            // Abort only when the load stalls, so large buckets are not cut off by a fixed deadline.
+            let timeout;
+            const arm = () => { clearTimeout(timeout); timeout = setTimeout(() => controller.abort(), remoteLimits.idle); };
+            arm();
             let token = "";
             try {
                 const source = parseRemoteBucket(input, branch);
@@ -100,11 +104,11 @@ function createRemoteLoader() {
                 const host = source.credentialHost;
                 token = credentials.read(source.kind, host)?.token || "";
                 return await loadRemoteBucket(source, controller.signal, fetch, token, progress => {
-                    if (active === controller && !controller.signal.aborted) onProgress(progress);
+                    if (active === controller && !controller.signal.aborted) { arm(); onProgress(progress); }
                 });
             }
             catch (error) {
-                const message = controller.signal.aborted ? "Remote load cancelled or timed out. Your previous session is unchanged." : error instanceof TypeError ? "Could not load this repository. Check the URL, network connection and the server’s CORS settings." : error instanceof SyntaxError ? "The repository returned invalid data." : error.message;
+                const message = controller.signal.aborted ? "Remote load cancelled or stalled without progress. Your previous session is unchanged." : error instanceof TypeError ? "Could not load this repository. Check the URL, network connection and the server’s CORS settings." : error instanceof SyntaxError ? "The repository returned invalid data." : error.message;
                 const redacted = token ? message.replaceAll(token, "[redacted]") : message;
                 if (error instanceof RemoteTransportError && !controller.signal.aborted) throw new RemoteTransportError(redacted, error.diagnostic);
                 throw new Error(redacted);
@@ -239,7 +243,8 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
         entries = [{ path: source.path, type: "blob" }];
     } else {
         let pageToken = "";
-        for (let page = 1; page <= 100; page += 1) {
+        const pages = Math.ceil(remoteLimits.entries / 100) + 1;
+        for (let page = 1; page <= pages; page += 1) {
             onProgress({ stage: `Listing repository files · page ${page}…` });
             const cursor = pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : "";
             let listing;
@@ -254,20 +259,21 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
             if (entries.length > remoteLimits.entries) throw new Error("Folder contains too many entries. Choose a smaller folder.");
             const next = nextGitLabPageToken(listing.link, source.origin);
             if (!next) break;
-            if (page === 100 || next === pageToken) throw new Error("Repository listing exceeds the page limit or returned a repeated cursor.");
+            if (page === pages || next === pageToken) throw new Error("Repository listing exceeds the page limit or returned a repeated cursor.");
             pageToken = next;
         }
     }
     const inside = (path) => !source.path || path === source.path || (!source.file && path.startsWith(source.path + "/"));
     const candidates = entries.filter((entry) => entry.type === "blob" && entry.mode !== "120000" && typeof entry.path === "string" && inside(entry.path));
     const reasons = { unsupported: 0, fileLimit: 0, invalidContent: 0, unavailable: 0, totalLimit: 0 };
+    const rejected = [];
     const accepted = candidates.filter((entry) => {
         if (!window.acornWorkspace.validPath(entry.path)) { reasons.unsupported += 1; return false; }
-        if (entry.size !== undefined && entry.size > remoteLimits.file) { reasons.fileLimit += 1; return false; }
+        if (entry.size !== undefined && entry.size > remoteLimits.file) { reasons.fileLimit += 1; rejected.push({ path: entry.path, reason: "larger than 16 MiB" }); return false; }
         return true;
     }).sort((a, b) => a.path.localeCompare(b.path));
-    if (accepted.length > remoteLimits.files) throw new Error("More than 500 supported files. Choose a smaller folder.");
-    const files = [];
+    if (accepted.length > remoteLimits.files) throw new Error(`More than ${remoteLimits.files.toLocaleString("en-US")} supported files. Choose a smaller folder.`);
+    const slots = Array.from({ length: accepted.length });
     let skipped = candidates.length - accepted.length;
     let unavailable = 0;
     let failedRequest;
@@ -275,8 +281,7 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     let completed = 0;
     const report = () => onProgress({ stage: "Downloading research files", completed, total: accepted.length, bytes: total });
     report();
-    for (const entry of accepted) {
-        signal.throwIfAborted();
+    const download = async (entry, index) => {
         try {
             let bytes;
             if (source.kind === "github") {
@@ -296,27 +301,46 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
             const image = window.acornWorkspace.imageMime(entry.path);
             let content;
             try { content = image ? window.acornWorkspace.imageContent(entry.path, bytes) : new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-            catch { skipped += 1; reasons.invalidContent += 1; continue; }
-            const storedBytes = image ? content.length : bytes.byteLength;
-            if (total + storedBytes > remoteLimits.total) throw new RemoteSizeError("Repository exceeds the stored total size limit.");
-            total += storedBytes;
-            files.push({ path: entry.path, content });
+            catch {
+                skipped += 1;
+                reasons.invalidContent += 1;
+                rejected.push({ path: entry.path, reason: image ? "not a PNG, JPEG or WebP image" : "not UTF-8 text" });
+            }
+            if (content !== undefined) {
+                const storedBytes = image ? content.length : bytes.byteLength;
+                if (total + storedBytes > remoteLimits.total) throw new RemoteSizeError("Repository exceeds the stored total size limit.");
+                total += storedBytes;
+                slots[index] = { path: entry.path, content };
+            }
         } catch (error) {
             if (error instanceof RemoteSizeError || error instanceof RemoteTransportError) {
                 skipped += 1;
-                if (error instanceof RemoteTransportError) { unavailable += 1; reasons.unavailable += 1; failedRequest ??= error; }
-                else if (error.message.includes("stored total")) reasons.totalLimit += 1;
-                else reasons.fileLimit += 1;
+                if (error instanceof RemoteTransportError) { unavailable += 1; reasons.unavailable += 1; failedRequest ??= error; rejected.push({ path: entry.path, reason: "download unavailable" }); }
+                else if (error.message.includes("stored total")) { reasons.totalLimit += 1; rejected.push({ path: entry.path, reason: "exceeds the 256 MiB stored total" }); }
+                else { reasons.fileLimit += 1; rejected.push({ path: entry.path, reason: "larger than 16 MiB" }); }
             }
             else throw error;
         } finally {
             completed += 1;
             if (!signal.aborted) report();
         }
-    }
+    };
+    // A small worker pool keeps large buckets fast without flooding the repository API.
+    let cursor = 0;
+    const worker = async () => {
+        while (cursor < accepted.length) {
+            signal.throwIfAborted();
+            const index = cursor;
+            cursor += 1;
+            await download(accepted[index], index);
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(remoteLimits.concurrency, accepted.length) }, worker));
+    const files = slots.filter(Boolean);
+    rejected.sort((a, b) => a.path.localeCompare(b.path));
     signal.throwIfAborted();
     if (!files.length) throw failedRequest || new Error("No supported research files found at this location.");
-    return { files, skipped, unavailable, reasons, reference: source.ref, file: source.file, source: { kind: source.kind, host: new URL(source.origin).host, project: source.project, path: source.path, revision } };
+    return { files, skipped, unavailable, reasons, rejected, reference: source.ref, file: source.file, source: { kind: source.kind, host: new URL(source.origin).host, project: source.project, path: source.path, revision } };
 }
 async function loadRemoteFile(input, maximum, signal, fetcher = fetch, workspaceFile = false) {
     const url = parseFileUrl(input);

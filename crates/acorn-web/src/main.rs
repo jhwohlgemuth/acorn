@@ -2,6 +2,8 @@
 extern crate alloc;
 pub(crate) use acorn_web::media;
 pub(crate) use acorn_web::url_intent;
+use alloc::collections::BTreeMap;
+use alloc::sync::Arc;
 use dioxus::prelude::*;
 
 mod bot;
@@ -45,6 +47,8 @@ fn app() -> Element {
     let mut storage_status = use_context_provider(|| Signal::new((0_usize, false, None::<u64>, None::<u64>)));
     let mut restored = use_signal(|| false);
     let mut skip_save = use_signal(|| false);
+    // File contents last persisted, so each save sends only files whose shared content changed.
+    let mut saved_files = use_signal(BTreeMap::<String, Arc<str>>::new);
     let mut recovery_timed_out = use_context_provider(|| RecoveryTimedOut(Signal::new(false))).0;
     use_future(move || async move {
         let mut channel = script::url_entry_channel();
@@ -86,6 +90,7 @@ fn app() -> Element {
             })
             .collect();
             session.set(checked.content());
+            saved_files.set(checked.file_contents());
             workspace.set(checked);
         }
         restored.set(true);
@@ -95,16 +100,25 @@ fn app() -> Element {
             let current = workspace();
             if *skip_save.peek() {
                 skip_save.set(false);
-            } else if let Ok(value) = serde_json::to_string(&current) {
-                window_sync::publish_json("acorn.workspace.live.v1", &value);
-                let evaluator = script::save_workspace(&value);
+            } else {
+                // Other windows reload from storage after the change notice, so no full snapshot is broadcast.
+                let evaluator = script::save_workspace(&current.storage_update(&saved_files.peek()));
                 spawn(async move {
-                    let result = evaluator.await;
+                    let first = evaluator.await;
+                    let incomplete = first
+                        .as_ref()
+                        .is_ok_and(|status| status.get("incomplete") == Some(&serde_json::Value::Bool(true)));
+                    let result = if incomplete {
+                        script::save_workspace(&current.storage_update(&BTreeMap::new())).await
+                    } else {
+                        first
+                    };
                     if let Ok(status) = result {
                         storage_status.set(ui::parse_storage_status(&status));
                         if status.get("newFailure") == Some(&serde_json::Value::Bool(true)) {
                             script::notify_workspace_save_failure("Workspace saving stopped. Browser storage may be full, unavailable, or changed in another tab. Your current session remains open.");
                         } else {
+                            saved_files.set(current.file_contents());
                             window_sync::notify_storage("acorn.workspace.changed.v1");
                         }
                     }
@@ -152,11 +166,13 @@ fn app() -> Element {
                         session.set(content);
                     }
                 }
+                saved_files.set(next.file_contents());
                 if *workspace.peek() != next {
                     skip_save.set(true);
                     workspace.set(next);
                 }
             } else if matches!(saved, Ok(serde_json::Value::Null)) {
+                saved_files.set(BTreeMap::new());
                 session.set(String::new());
                 let empty = acorn_web::session::Workspace::default();
                 if *workspace.peek() != empty {

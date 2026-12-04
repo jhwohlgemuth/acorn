@@ -30,7 +30,7 @@ jsonc-parser.workspace = true
 regex.workspace = true
 rust-embed = { workspace = true, features = ["debug-embed"] }
 rustworkx-core.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["rc"] }
 serde-wasm-bindgen = "0.6.5"
 serde_json.workspace = true
 serde_norway.workspace = true

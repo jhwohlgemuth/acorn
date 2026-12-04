@@ -492,7 +492,7 @@ pub(crate) fn FileInput(
                     let result = read_local_file(file, limit).await;
                     if started == generation() {
                         match result {
-                            Ok(content) => finish(SuppliedFile { path, content }),
+                            Ok(content) => finish(SuppliedFile { path, content: content.into() }),
                             Err(message) => error.set(message),
                         }
                     }
@@ -954,7 +954,8 @@ pub(crate) async fn prepare_template(id: &str, format: &MimeType) -> Result<Work
                         let content = match MimeType::from(file.path.as_str()) {
                             | MimeType::Yaml => serde_norway::from_str::<Value>(&file.content)
                                 .ok()
-                                .and_then(|value| serde_json::to_string(&value).ok()),
+                                .and_then(|value| serde_json::to_string(&value).ok())
+                                .map(Into::into),
                             | MimeType::Json => Some(file.content.clone()),
                             | _ => None,
                         };
@@ -991,7 +992,10 @@ pub(crate) async fn prepare_template(id: &str, format: &MimeType) -> Result<Work
 }
 async fn prepare_url_draft(content: String) -> Result<Workspace, String> {
     let path = "draft/index.json".to_owned();
-    let file = SuppliedFile { path: path.clone(), content };
+    let file = SuppliedFile {
+        path: path.clone(),
+        content: content.into(),
+    };
     let mut loaded = Workspace::default().replace(Selection {
         files: vec![file],
         skipped: 0,
@@ -1095,19 +1099,19 @@ pub(crate) fn saved_editor_workspace(
     limit: usize,
 ) -> Option<(Workspace, SuppliedFile)> {
     editor_source_file(workspace, source)
-        .filter(|file| !content.trim().is_empty() && file.content != content && editor_save_allowed(workspace, file, content, limit))
+        .filter(|file| !content.trim().is_empty() && &*file.content != content && editor_save_allowed(workspace, file, content, limit))
         .and_then(|file| {
             let mut next = workspace.clone();
             next.files
                 .iter_mut()
                 .find(|stored| stored.path == file.path)
-                .map(|stored| stored.content = content.to_owned())
+                .map(|stored| stored.content = content.into())
                 .map(|()| {
                     (
                         next.with_stale_validation(&file.path),
                         SuppliedFile {
                             path: file.path,
-                            content: content.to_owned(),
+                            content: content.into(),
                         },
                     )
                 })
@@ -1486,7 +1490,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
     let mut template_loading = use_signal(|| false);
     let mut commit = move |next: Workspace, file: SuppliedFile| {
         let selected = next.selected.as_deref() == Some(file.path.as_str());
-        let content = file.content.clone();
+        let content = file.content.to_string();
         workspace.set(next);
         if selected {
             session.set(content);
@@ -1551,13 +1555,13 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
             let source_is_current = editor_source
                 .peek()
                 .as_ref()
-                .is_some_and(|source| Some(&source.path) == snapshot.selected.as_ref() && source.content == content);
+                .is_some_and(|source| Some(&source.path) == snapshot.selected.as_ref() && *source.content == *content);
             if !source_is_current {
                 drafts.set(BTreeMap::new());
                 let source = snapshot
                     .files
                     .iter()
-                    .find(|file| Some(&file.path) == snapshot.selected.as_ref() && file.content == content)
+                    .find(|file| Some(&file.path) == snapshot.selected.as_ref() && *file.content == *content)
                     .cloned();
                 let previous = request.peek().clone();
                 let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
@@ -1583,7 +1587,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
     });
     use_effect(move || {
         let content = request().input;
-        if editor_source().as_ref().is_some_and(|source| source.content != content) {
+        if editor_source().as_ref().is_some_and(|source| *source.content != *content) {
             script::schedule_draft_banner();
         }
     });
@@ -1627,7 +1631,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
     let input = current.input.clone();
     let snapshot = workspace();
     let selected_file = editor_source_file(&snapshot, editor_source().as_ref());
-    let edited_file = selected_file.as_ref().filter(|file| file.content != input).cloned();
+    let edited_file = selected_file.as_ref().filter(|file| *file.content != *input).cloned();
     let save_allowed = edited_file
         .as_ref()
         .is_some_and(|file| !input.trim().is_empty() && editor_save_allowed(&snapshot, file, &input, limit));
@@ -1693,7 +1697,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
             button { r#type: "button", onclick: move |_| {
                 if let Some(file) = &discard_file {
                     drafts.write().remove(&file.path);
-                    request.set(Request { input: file.content.clone(), ..request() });
+                    request.set(Request { input: file.content.to_string(), ..request() });
                     result.set(None);
                     script::notify_dashboard("Discarded editor changes.", "info");
                 }
@@ -1777,10 +1781,10 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                     initial_url: url_prefill(),
                     selected_tool: Some(tool),
                     ontemplate: move |template: (String, MimeType)| toolbar_template.set(Some(template)),
-                    onload: move |file: SuppliedFile| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); request.set(Request { input: file.content, ..request() }); result.set(None); },
+                    onload: move |file: SuppliedFile| { workspace.write().selected = None; editor_source.set(None); example_loaded.set(false); request.set(Request { input: file.content.to_string(), ..request() }); result.set(None); },
                     onselect: move |file: SuppliedFile| {
                         let previous = request();
-                        let content = drafts.read().get(&file.path).filter(|(source, _)| source == &file.content).map(|(_, draft)| draft.clone()).unwrap_or_else(|| file.content.clone());
+                        let content = drafts.read().get(&file.path).filter(|(source, _)| **source == *file.content).map(|(_, draft)| draft.clone()).unwrap_or_else(|| file.content.to_string());
                         let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
                             file_format(&file.path).unwrap_or(&previous.format).to_owned()
                         } else {
@@ -1935,8 +1939,8 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                             CodeEditor { id: "content", label: editor_label, language: if tool == Tool::Format { current.format.clone() } else { language.clone() }, rows: if tool == Tool::BigO && !discovered { 3 } else { 7 }, value: input.clone(), diagnostics, fullscreen: true, run_action: true, run_disabled: running(), run_error: if running() { None } else { result().and_then(Result::err) }, save_action: save_visible, save_disabled: !save_allowed, popout_state: window_sync::handoff(tool, signals), title_icon: if is_editor_popout { Some(tool.icon()) } else { None }, oninput: move |value: String| {
                                 if value.trim().is_empty() { example_loaded.set(false); }
                                 if let Some(file) = &selected_file {
-                                    if value == file.content { drafts.write().remove(&file.path); }
-                                    else { drafts.write().insert(file.path.clone(), (file.content.clone(), value.clone())); }
+                                    if *value == *file.content { drafts.write().remove(&file.path); }
+                                    else { drafts.write().insert(file.path.clone(), (file.content.to_string(), value.clone())); }
                                 }
                                 request.set(Request { input: value, ..request() }); result.set(None);
                             } }
@@ -1983,7 +1987,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                                             commit(next, file);
                                             script::notify_dashboard("Saved formatted content to workspace.", "success");
                                         }
-                                        | (None, Some(file)) => { drafts.write().insert(file.path, (file.content, formatted.to_owned())); }
+                                        | (None, Some(file)) => { drafts.write().insert(file.path, (file.content.to_string(), formatted.to_owned())); }
                                         | (None, None) => {}
                                     }
                                     let applied = Request { input: formatted.to_owned(), ..submitted.clone() };
@@ -2001,8 +2005,8 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                                     let content = presentation::text(value, "content").to_owned();
                                     let source = editor_source.peek().as_ref().map(|file| file.path.clone());
                                     let current = workspace.peek();
-                                    let path = presentation::converted_path(source.as_deref(), presentation::text(value, "format"), |path| current.files.iter().any(|file| file.path == path && file.content != content));
-                                    SuppliedFile { path, content }
+                                    let path = presentation::converted_path(source.as_deref(), presentation::text(value, "format"), |path| current.files.iter().any(|file| file.path == path && *file.content != *content));
+                                    SuppliedFile { path, content: content.into() }
                                 });
                             result.set(Some(output)); window_sync::publish_snapshot(tool, signals); script::show_tool_result(tool.slug(), celebrate);
                             if let Some(file) = converted.filter(|file| !workspace.peek().files.contains(file)) {
@@ -2069,15 +2073,15 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                             nav.push(Route::Page { page: Tool::Diff.slug().into() });
                         }, onundo: move |_| {
                             if let (Some(original), Some(file)) = (format_source(), editor_source_file(&workspace(), editor_source().as_ref())) {
-                                let written = file.content == request.peek().input;
+                                let written = *file.content == *request.peek().input;
                                 let restored = written.then(|| saved_editor_workspace(&workspace(), Some(&file), &original, limit)).flatten();
                                 match restored {
                                     | Some((next, saved)) => {
                                         commit(next, saved);
                                         script::notify_dashboard("Restored the unformatted content in workspace.", "info");
                                     }
-                                    | None if file.content == original => { drafts.write().remove(&file.path); }
-                                    | None => { drafts.write().insert(file.path, (file.content, original.clone())); }
+                                    | None if *file.content == *original => { drafts.write().remove(&file.path); }
+                                    | None => { drafts.write().insert(file.path, (file.content.to_string(), original.clone())); }
                                 }
                                 request.set(Request { input: original, ..request() });
                                 result.set(None);
@@ -2159,7 +2163,7 @@ pub(crate) async fn validate_files(files: Vec<SuppliedFile>) -> Vec<(String, Res
         let result = execute(
             Tool::Activity,
             Request {
-                input: file.content,
+                input: file.content.to_string(),
                 ..Request::default()
             },
         )

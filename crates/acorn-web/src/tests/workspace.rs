@@ -30,7 +30,7 @@ fn test_loaded_file_matches_page_input() {
     };
     let long_text = SuppliedFile {
         path: "project/notes.txt".into(),
-        content: "x".repeat(Tool::Inspect.limit() + 1),
+        content: "x".repeat(Tool::Inspect.limit() + 1).into(),
     };
     assert!(file_loadable(&json, Tool::Activity));
     assert!(file_loadable(&json, Tool::Format));
@@ -93,7 +93,7 @@ fn test_top_topics_counts_activities_once_and_sorts_by_frequency() {
     let files = (0..4)
         .map(|index| SuppliedFile {
             path: format!("{index}.json"),
-            content: String::new(),
+            content: "".into(),
         })
         .collect::<Vec<_>>();
     let values = [

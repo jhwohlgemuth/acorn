@@ -651,8 +651,9 @@ pub(crate) async fn save_desktop_snapshot(files: &serde_json::Value) -> Result<O
 pub(crate) fn save_editor_tool() {
     EventName::from(["save", "editor", "tool"]).fire(js!("document.getElementById('tool-save')?.click()"));
 }
-pub(crate) fn save_workspace(value: &str) -> impl Future<Output = Result<serde_json::Value, String>> {
-    let source = serde_json::from_str::<serde_json::Value>(value).and_then(|value| js!("const storage = window.acornWorkspaceStorage; const saved = await storage.save({value}); return {...await storage.status(), newFailure: !saved}"));
+/// Persist a [`Workspace::storage_update`](acorn_web::session::Workspace::storage_update); `incomplete` asks for a full resend.
+pub(crate) fn save_workspace(update: &serde_json::Value) -> impl Future<Output = Result<serde_json::Value, String>> {
+    let source = js!("const storage = window.acornWorkspaceStorage; const result = await storage.saveChanges({update}); return {...await storage.status(), newFailure: result === 'failed', incomplete: result === 'incomplete'}");
     query("save_workspace", source)
 }
 pub(crate) fn schedule_draft_banner() {

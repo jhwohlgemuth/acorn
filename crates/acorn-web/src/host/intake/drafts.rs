@@ -58,7 +58,7 @@ pub(super) fn Drafts(report: Value) -> Element {
                                     button {disabled:accepted()!=identity,onclick:{let identity=identity.clone();let content=content.clone();move |_|{
                                         if accepted()==identity {
                                             if action=="save" {script::download_result(&content,"discovered-project.json","application/json");}
-                                            else {match workspace().with_local_file(SuppliedFile {path:"discovered-project.json".into(),content:content.clone()}) {
+                                            else {match workspace().with_local_file(SuppliedFile {path:"discovered-project.json".into(),content:content.as_str().into()}) {
                                                 Ok(next)=>{session.set(next.content());workspace.set(next);message.set("Added and selected the partial draft. Complete required fields before validation or enrichment.".into());},
                                                 Err(why)=>error.set(why),
                                             }}

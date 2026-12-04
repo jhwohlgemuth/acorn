@@ -785,9 +785,9 @@ try {
     const themePage = await browser.newPage({ colorScheme: "light" });
     await themePage.goto(`${origin}${prefix}/settings`);
     await themePage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
-    assert.equal(await themePage.locator("details.settings-section").count(), 6, "All Settings cards are disclosures");
+    assert.equal(await themePage.locator("details.settings-section").count(), 7, "All Settings cards are disclosures");
     assert.equal(await themePage.locator("details.settings-section[open]").count(), 0, "Settings cards start closed");
-    assert.equal(await themePage.locator("details.settings-section > summary h2 .nav-icon").count(), 6, "Every Settings title has an icon");
+    assert.equal(await themePage.locator("details.settings-section > summary h2 .nav-icon").count(), 7, "Every Settings title has an icon");
     await themePage.locator("#appearance-settings > summary").click();
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true", "System is the initial theme choice");
     assert.equal(await themePage.locator("[data-syntax-theme-choice]").count(), 9, "Settings offers both new syntax themes");

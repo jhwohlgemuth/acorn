@@ -514,7 +514,7 @@ else if (typeof MutationObserver === "function" && document.documentElement) {
     observer.observe(document.documentElement, { childList: true, subtree: true });
 }
 
-const workspaceLimits = { count: 500, depth: 20, entries: 10000, file: 2 * 1024 * 1024, total: 32 * 1024 * 1024 };
+const workspaceLimits = { count: 10000, depth: 20, entries: 100000, file: 16 * 1024 * 1024, total: 256 * 1024 * 1024 };
 function createWorkspaceInput() {
     let subscriber;
     let generation = 0;
@@ -614,16 +614,19 @@ function validWorkspacePath(path) {
         && parts.every((part) => part && part !== "." && part !== "..") && /\.(cff|json|jsonld|rdf|ttl|ya?ml|md|txt|svg|png|jpe?g|webp)$/i.test(path);
 }
 function workspaceImageContent(path, buffer) {
-    const mime = workspaceImageMime(path);
     const bytes = new Uint8Array(buffer);
-    const valid = mime === "image/png" ? [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)
-        : mime === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-            : mime === "image/webp" && [82, 73, 70, 70].every((byte, index) => bytes[index] === byte)
-                && [87, 69, 66, 80].every((byte, index) => bytes[index + 8] === byte);
-    if (!valid) throw new Error("Image bytes do not match the file extension.");
+    // Trust the bytes, not the extension: repositories often hold JPEGs named .png and vice versa.
+    const mime = workspaceImageMime(path) ? workspaceImageSniff(bytes) : "";
+    if (!mime) throw new Error("Image bytes are not a PNG, JPEG or WebP image.");
     const parts = [];
     for (let start = 0; start < bytes.length; start += 32768) parts.push(String.fromCharCode(...bytes.subarray(start, start + 32768)));
     return `data:${mime};base64,${btoa(parts.join(""))}`;
+}
+function workspaceImageSniff(bytes) {
+    const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
+    const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+    const webp = [82, 73, 70, 70].every((byte, index) => bytes[index] === byte) && [87, 69, 66, 80].every((byte, index) => bytes[index + 8] === byte);
+    return png ? "image/png" : jpeg ? "image/jpeg" : webp ? "image/webp" : "";
 }
 function workspaceImageMime(path) {
     if (/\.png$/i.test(path)) return "image/png";

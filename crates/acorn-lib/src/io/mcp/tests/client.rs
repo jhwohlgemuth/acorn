@@ -60,6 +60,19 @@ fn configuration(transport: McpTransportConfiguration) -> ApplicationConfigurati
         ..ApplicationConfiguration::default()
     }
 }
+/// Child transport whose command is on every platform's default PATH and exits without reading input.
+fn exiting_transport() -> McpTransportConfiguration {
+    let (command, args) = if cfg!(windows) {
+        ("cmd", vec!["/c".to_string(), "exit".to_string(), "0".to_string()])
+    } else {
+        ("true", Vec::new())
+    };
+    McpTransportConfiguration::ChildProcess {
+        args,
+        command: command.to_string(),
+        environment: BTreeMap::new(),
+    }
+}
 async fn http_server(State(state): State<HttpState>, headers: HeaderMap, Json(request): Json<Value>) -> Response {
     if headers.get(AUTHORIZATION).and_then(|value| value.to_str().ok()) != Some("Bearer secret") {
         return StatusCode::UNAUTHORIZED.into_response();
@@ -249,14 +262,9 @@ async fn test_child_process_is_reaped_when_initialization_is_cancelled() {
         .expect("inspect child process");
     assert!(!status.success(), "cancelled MCP child remained alive");
 }
-#[cfg(unix)]
 #[tokio::test]
 async fn test_child_process_reports_early_exit() {
-    let config = configuration(McpTransportConfiguration::ChildProcess {
-        args: Vec::new(),
-        command: "true".to_string(),
-        environment: BTreeMap::new(),
-    });
+    let config = configuration(exiting_transport());
     let client = McpClient::try_from(&config).expect("client");
     let why = client
         .list_tools("research", &InvocationContext::default())
@@ -273,11 +281,7 @@ fn test_client_contract_uses_associated_types_optional_cancellation_and_is_threa
     }
 
     assert_contract::<McpClient>();
-    let configuration = configuration(McpTransportConfiguration::ChildProcess {
-        args: Vec::new(),
-        command: "true".to_string(),
-        environment: BTreeMap::new(),
-    });
+    let configuration = configuration(exiting_transport());
     let client = McpClient::try_from(&configuration).expect("client");
     let context = InvocationContext::default();
     drop(McpClientBackend::list_tools(&client, "research", &context, None));
@@ -290,15 +294,12 @@ fn test_client_contract_uses_associated_types_optional_cancellation_and_is_threa
 }
 #[test]
 fn test_client_debug_contains_only_server_aliases() {
-    let config = configuration(McpTransportConfiguration::ChildProcess {
-        args: Vec::new(),
-        command: "true".to_string(),
-        environment: BTreeMap::new(),
-    });
+    let config = configuration(exiting_transport());
     let client = McpClient::try_from(&config).expect("client");
     let debug = format!("{client:?}");
     assert!(debug.contains("research"));
-    assert!(!debug.contains("true"));
+    assert!(!debug.contains("ChildProcess"));
+    assert!(!debug.contains("exit"));
 }
 #[test]
 fn test_client_rejects_missing_environment_values_without_leaking_names() {
@@ -313,11 +314,7 @@ fn test_client_rejects_missing_environment_values_without_leaking_names() {
 }
 #[tokio::test]
 async fn test_direct_map_constructor_matches_application_constructor_without_mutation() {
-    let config = configuration(McpTransportConfiguration::ChildProcess {
-        args: Vec::new(),
-        command: "true".to_string(),
-        environment: BTreeMap::new(),
-    });
+    let config = configuration(exiting_transport());
     let original = config.mcp.clone();
     let application_client = McpClient::try_from(&config).expect("application client");
     let map_client = McpClient::try_from(&config.mcp).expect("map client");

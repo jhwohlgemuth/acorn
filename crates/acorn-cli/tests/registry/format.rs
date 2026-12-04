@@ -11,16 +11,25 @@ use std::thread;
 use tempfile::tempdir;
 
 fn orcid_response(request: &str) -> String {
-    let (identifier, given_names, family_names) = match (request.contains("Jason"), request.contains("Audrey")) {
-        | (true, false) => ("0000-0002-2057-9115", "Jason", "Wohlgemuth"),
-        | (false, true) => ("0009-0005-5568-6526", "Audrey", "Carson"),
-        | _ => panic!("unexpected ORCID request: {request}"),
+    let person = match (request.contains("Jason"), request.contains("Audrey")) {
+        | (true, false) => Some(("0000-0002-2057-9115", "Jason", "Wohlgemuth")),
+        | (false, true) => Some(("0009-0005-5568-6526", "Audrey", "Carson")),
+        | _ => None,
     };
-    let body = format!(
-        r#"<expanded-search:expanded-search xmlns:expanded-search="http://www.orcid.org/ns/expanded-search" num-found="1"><expanded-search:expanded-result><expanded-search:orcid-id>{identifier}</expanded-search:orcid-id><expanded-search:given-names>{given_names}</expanded-search:given-names><expanded-search:family-names>{family_names}</expanded-search:family-names></expanded-search:expanded-result></expanded-search:expanded-search>"#
+    // An unexpected request gets a 404, so the enrichment assertions fail instead of the server thread panicking.
+    let (status, body) = person.map_or_else(
+        || ("404 Not Found", format!("unexpected ORCID request: {request}")),
+        |(identifier, given_names, family_names)| {
+            (
+                "200 OK",
+                format!(
+                    r#"<expanded-search:expanded-search xmlns:expanded-search="http://www.orcid.org/ns/expanded-search" num-found="1"><expanded-search:expanded-result><expanded-search:orcid-id>{identifier}</expanded-search:orcid-id><expanded-search:given-names>{given_names}</expanded-search:given-names><expanded-search:family-names>{family_names}</expanded-search:family-names></expanded-search:expanded-result></expanded-search:expanded-search>"#
+                ),
+            )
+        },
     );
     format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status}\r\nContent-Type: application/xml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     )
 }
@@ -79,7 +88,7 @@ fn test_direct_enriched_format_matches_native_preview() {
             let (mut stream, _) = listener.accept().expect("ORCID request");
             let mut request = [0_u8; 2048];
             let count = stream.read(&mut request).expect("read ORCID request");
-            let response = orcid_response(&String::from_utf8_lossy(&request[..count]));
+            let response = orcid_response(&String::from_utf8_lossy(request.get(..count).unwrap_or_default()));
             stream.write_all(response.as_bytes()).expect("write ORCID response");
         }
     });

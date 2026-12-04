@@ -257,13 +257,14 @@ test("GitLab loads files above the old limit and skips oversized files", async (
             { type: "blob", path: "data/small.json" },
             { type: "blob", path: "data/too-large.txt" },
         ]);
-        if (url.includes("too-large.txt")) return new Response("too large", { headers: { "content-length": String(2 * 1024 * 1024 + 1) } });
+        if (url.includes("too-large.txt")) return new Response("too large", { headers: { "content-length": String(16 * 1024 * 1024 + 1) } });
         return response(url.includes("large.txt") ? "x".repeat(300 * 1024) : "{}");
     });
     assert.deepEqual(Array.from(result.files, (file) => file.path), ["data/large.txt", "data/small.json"]);
     assert.equal(result.files[0].content.length, 300 * 1024);
     assert.equal(result.skipped, 1);
     assert.equal(result.reasons.fileLimit, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.rejected)), [{ path: "data/too-large.txt", reason: "larger than 16 MiB" }]);
 });
 test("GitLab paginates and loads raw files at a pinned commit", async () => {
     const seen = [];

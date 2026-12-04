@@ -91,7 +91,7 @@ pub(super) fn NativeExport(source_picker: Element) -> Element {
         .map(|(reference, data_url)| json!({"reference":reference,"data_url":data_url}));
     let sources = document_sources.unwrap_or_default();
     let image_count = usize::from(image.is_some()).saturating_add(sources.iter().filter(|source| !source["image"].is_null()).count());
-    let document_request = json!({"folder":folder,"content":if combined {""} else {selected.as_ref().map(|file| file.content.as_str()).unwrap_or("")},"image":image,"source_format":if combined {"json".to_owned()} else {source_format()},"sources":sources,"format":format(),"target":target(),"since":if target() == "updates" {Some(since())} else {None},"through":if combined_pdf {Some(through())} else {None},"full_timestamp":format() == "pdf" && target() == "updates" && full_timestamp(),"show_aspect_labels":aspect && labels(),"show_aspect_scores":aspect && scores()});
+    let document_request = json!({"folder":folder,"content":if combined {""} else {selected.as_ref().map(|file| &*file.content).unwrap_or("")},"image":image,"source_format":if combined {"json".to_owned()} else {source_format()},"sources":sources,"format":format(),"target":target(),"since":if target() == "updates" {Some(since())} else {None},"through":if combined_pdf {Some(through())} else {None},"full_timestamp":format() == "pdf" && target() == "updates" && full_timestamp(),"show_aspect_labels":aspect && labels(),"show_aspect_scores":aspect && scores()});
     let request = if schema_mode() {
         json!({"schema":standard(),"content":"","source_format":"json","format":format(),"target":"fact-sheet","since":null,"full_timestamp":false,"show_aspect_labels":false,"show_aspect_scores":false})
     } else {

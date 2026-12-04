@@ -105,7 +105,7 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
     let file_usage = format!("{file_count} / {file_limit}");
     let storage_bytes = snapshot.bytes();
     let storage_limit = session::TOTAL_LIMIT;
-    let storage_usage = format!("{} / {} KiB", storage_bytes / 1024, storage_limit / 1024);
+    let storage_usage = format!("{:.1} / {} MiB", storage_bytes as f64 / 1_048_576.0, storage_limit / 1_048_576);
     rsx! {
         if !buckets.is_empty() {
             details { class: "card bucket-sources", open: true, "aria-label": "Loaded repository sources",
@@ -208,7 +208,7 @@ fn FileTree(paths: Vec<String>, prefix: String, descending: bool, tool: Option<T
                     let snapshot = workspace();
                     if let Some(file) = snapshot.files.iter().find(|file| file.path == path) {
                         if tool.is_some() {
-                            if let Some(onselect) = onselect { onselect.call(file.clone()); } else { input.set(file.content.clone()); }
+                            if let Some(onselect) = onselect { onselect.call(file.clone()); } else { input.set(file.content.to_string()); }
                         } else { details::open(drawer, Detail::file(file, &snapshot)); }
                         if !MimeType::from(file.path.as_str()).is_image() { workspace.write().selected = Some(path.clone()); }
                     }
@@ -448,7 +448,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                     input.set(next.content()); workspace.set(next); report_load(message, message_tone, "File loaded. Choose Portfolio to validate and explore activities.".into(), LoadTone::Success); close_url();
                 } }
             } }
-            p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "2 MiB per file · 500 files · 32 MiB stored total" }
+            p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "{session::LIMITS_LABEL}" }
             details { class: "remote-entry", open: remote_open(), summary {
                 "Open a " span { class: "repository-name repository-github", img { src: asset!("/assets/generated/github.svg"), alt: "", width: "16", height: "16" } "GitHub" }
                 " or " span { class: "repository-name", img { src: asset!("/assets/generated/gitlab.svg"), alt: "", width: "16", height: "16" } "GitLab" } " bucket"
@@ -473,12 +473,13 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                             let bucket = serde_json::from_value::<WorkspaceBucket>(json!({"source":loaded.get("source"),"reference":loaded.get("reference"),"file":loaded.get("file")}));
                             let unavailable = loaded.get("unavailable").and_then(Value::as_u64).unwrap_or(0);
                             let incomplete = unavailable > 0 || ["fileLimit", "invalidContent", "totalLimit"].iter().any(|key| loaded.get("reasons").and_then(|reasons| reasons.get(key)).and_then(Value::as_u64).unwrap_or(0) > 0);
-                            if let Some(object) = loaded.as_object_mut() { object.remove("source"); object.remove("reference"); object.remove("file"); object.remove("unavailable"); object.remove("reasons"); }
+                            let rejected = rejected_summary(loaded.get("rejected"));
+                            if let Some(object) = loaded.as_object_mut() { object.remove("source"); object.remove("reference"); object.remove("file"); object.remove("unavailable"); object.remove("reasons"); object.remove("rejected"); }
                             match serde_json::from_value::<Selection>(loaded) {
                                 Ok(selection) if selection.files.is_empty() => remote_error.set("No supported files were found in this bucket. Your previous session is unchanged.".into()),
                                 Ok(selection) => {
                                     remote_progress.set(json!({"stage":format!("Validating {} downloaded files…", selection.files.len())}));
-                                    let prepared = if incomplete { Err("The download was incomplete or exceeded limits. Existing buckets are unchanged; resolve the reported files before retrying.".into()) }
+                                    let prepared = if incomplete { Err(format!("The download was incomplete or exceeded limits ({}). Existing buckets are unchanged; resolve these files before retrying: {rejected}", session::LIMITS_LABEL)) }
                                         else { bucket.map_err(|_| "Repository provenance or refresh selection is missing".to_string()).and_then(|bucket| before.with_bucket(selection, bucket)) };
                                     match prepared {
                                         Ok(mut next) => {
@@ -879,6 +880,26 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             }
 
         }
+    }
+}
+/// Readable list of repository files the remote loader rejected, capped for display.
+fn rejected_summary(rejected: Option<&Value>) -> String {
+    let entries = rejected.and_then(Value::as_array).cloned().unwrap_or_default();
+    let shown = entries
+        .iter()
+        .take(8)
+        .map(|entry| {
+            let path = entry.get("path").and_then(Value::as_str).unwrap_or("unknown file");
+            let reason = entry.get("reason").and_then(Value::as_str).unwrap_or("rejected");
+            format!("{path} ({reason})")
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    let hidden = entries.len().saturating_sub(8);
+    match (entries.is_empty(), hidden) {
+        | (true, _) => "no file details were reported.".into(),
+        | (false, 0) => format!("{shown}."),
+        | (false, count) => format!("{shown}; and {count} more."),
     }
 }
 fn report_load(mut message: Signal<String>, mut tone: Signal<LoadTone>, text: String, outcome: LoadTone) {

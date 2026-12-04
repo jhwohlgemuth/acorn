@@ -87,7 +87,7 @@ impl ToolSnapshot {
     fn is_pristine(&self, session: &str) -> bool {
         self.drafts.is_empty()
             && self.result.is_none()
-            && self.editor_source.as_ref().is_none_or(|source| source.content == session)
+            && self.editor_source.as_ref().is_none_or(|source| *source.content == *session)
             && !self.example_loaded
             && self.format_source.is_none()
             && self.request

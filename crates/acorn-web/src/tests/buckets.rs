@@ -1,5 +1,5 @@
 use acorn_web::research_index::ResearchIndex;
-use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
+use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource, FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
 use serde_json::json;
 
 fn bucket(kind: &str, reference: &str) -> WorkspaceBucket {
@@ -47,14 +47,14 @@ fn test_bucket_limits_refuse_whole_replacement() {
             }],
             skipped: 0,
         },
-        selection(&"x".repeat(2 * 1024 * 1024 + 1)),
+        selection(&"x".repeat(FILE_LIMIT + 1)),
     ];
     for candidate in invalid {
         assert!(base.with_bucket(candidate, bucket("github", "main")).is_err());
         assert_eq!(base.content(), "original");
     }
     let file_limit = Selection {
-        files: (0..500)
+        files: (0..FILE_COUNT)
             .map(|i| SuppliedFile {
                 path: format!("{i}.json"),
                 content: "{}".into(),
@@ -64,10 +64,10 @@ fn test_bucket_limits_refuse_whole_replacement() {
     };
     assert!(base.with_bucket(file_limit, bucket("gitlab", "main")).is_err());
     let byte_limit = Selection {
-        files: (0..16)
+        files: (0..TOTAL_LIMIT / FILE_LIMIT)
             .map(|i| SuppliedFile {
                 path: format!("{i}.txt"),
-                content: "x".repeat(2 * 1024 * 1024),
+                content: "x".repeat(FILE_LIMIT).into(),
             })
             .collect(),
         skipped: 0,
@@ -188,7 +188,7 @@ fn test_project_identity_and_media_stay_with_their_bucket() {
         let prefix = path.split('/').next().unwrap();
         both.files.push(SuppliedFile {
             path: format!("{prefix}/banner.png"),
-            content: format!("data:image/png;base64,{prefix}"),
+            content: format!("data:image/png;base64,{prefix}").into(),
         });
         both.validations.insert(path.clone(), json!({"valid":true,"value":value}));
         assert_eq!(
@@ -213,7 +213,7 @@ fn test_refresh_and_removal_keep_sibling_validation_and_selection() {
     let first = Workspace::default().with_bucket(selection("first"), bucket("github", "main")).unwrap();
     let mut both = first.with_bucket(selection("second"), bucket("gitlab", "main")).unwrap();
     let first_path = both.selected.clone().unwrap();
-    let second_path = both.files.iter().find(|file| file.content == "second").unwrap().path.clone();
+    let second_path = both.files.iter().find(|file| &*file.content == "second").unwrap().path.clone();
     both.validations
         .insert(first_path.clone(), json!({"valid":true,"value":{"title":"first"}}));
     both.validations

@@ -85,7 +85,10 @@ fn load_files(files: Vec<CatalogFile>) -> Option<Vec<SuppliedFile>> {
         .map(|file| {
             TemplateAssets::get(&file.asset)
                 .and_then(|asset| String::from_utf8(asset.data.into_owned()).ok())
-                .map(|content| SuppliedFile { path: file.path, content })
+                .map(|content| SuppliedFile {
+                    path: file.path,
+                    content: content.into(),
+                })
         })
         .collect()
 }

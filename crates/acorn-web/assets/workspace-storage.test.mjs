@@ -41,6 +41,23 @@ test("fallback ignores corrupt snapshots and unavailable storage", async () => {
     assert.equal(await unavailable.save({ files: [{ path: "a.json", content: "{}" }] }), false);
     assert.equal(await unavailable.delete(), false);
 });
+test("changed-file saves merge onto the last saved or restored files and ask for a full resend when content is missing", async () => {
+    const { storage } = memory();
+    const saved = create(storage);
+    const restored = (files) => JSON.parse(JSON.stringify(files));
+    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json" }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }] }), "incomplete");
+    assert.equal((await saved.status()).failed, false, "an incomplete update is not a storage failure");
+    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json" }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }] }), "saved");
+    assert.equal(await saved.saveChanges({ workspace: { selected: "b.json" }, paths: ["a.json", "b.json"], changed: [{ path: "b.json", content: "[1]" }] }), "saved");
+    const reloaded = create(storage);
+    const snapshot = await reloaded.restore();
+    assert.deepEqual(restored(snapshot.files), [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[1]" }]);
+    assert.equal(snapshot.selected, "b.json");
+    assert.equal(await reloaded.saveChanges({ workspace: {}, paths: ["b.json"], changed: [] }), "saved", "a restore becomes the baseline");
+    assert.deepEqual(restored((await create(storage).restore()).files), [{ path: "b.json", content: "[1]" }]);
+    assert.equal(await reloaded.delete(), true);
+    assert.equal(await reloaded.saveChanges({ workspace: {}, paths: ["b.json"], changed: [] }), "incomplete", "deletion clears the baseline");
+});
 test("localStorage fallback retains the previous copy on quota failure", async () => {
     const { values, storage } = memory();
     let quota = false;
