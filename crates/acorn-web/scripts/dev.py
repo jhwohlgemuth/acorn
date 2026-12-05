@@ -62,7 +62,9 @@ with registration("web-dev") as stop_request:
         desktop = sys.argv[1] == "--native-shell"
         command = sys.argv[2:] if desktop else sys.argv[1:]
         frontend_port = int(command[command.index("--port") + 1])
-        environment = {**rust_environment(), "ACORN_WEB_DEV_ORIGIN": f"http://127.0.0.1:{frontend_port}", "ACORN_MAP_DEV_URL": "http://127.0.0.1:8083"}
+        frontend_host = command[command.index("--addr") + 1]
+        map_host = "0.0.0.0" if frontend_host == "0.0.0.0" else "127.0.0.1"
+        environment = {**rust_environment(), "ACORN_WEB_DEV_ORIGIN": f"http://127.0.0.1:{frontend_port}", "ACORN_MAP_DEV_HOST": map_host, "ACORN_MAP_DEV_URL": "http://127.0.0.1:8083"}
         processes.append(launch(["npm", "run", "dev"], root / "crates/acorn-web/geospatial", environment))
         for attempt in range(100):
             if stop_request.exists():

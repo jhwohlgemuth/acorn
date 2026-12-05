@@ -281,16 +281,19 @@ test("leaving the drawer layout closes an open drawer through its state-owning c
     window.dispatchEvent(new Event("resize"));
     assert.equal(expanded, false, "later mobile-to-desktop transitions also clear the state");
 });
-test("map origins allow both loopback names and reject remote development imports", async () => {
+test("map origins allow matching LAN and loopback hosts but reject remote development imports", async () => {
     const context = await effectContext();
     for (const page of ["http://127.0.0.1:9000", "http://localhost:9000"]) {
         for (const module of ["http://127.0.0.1:8083/src/main.tsx", "http://localhost:8083/src/main.tsx"]) {
             assert.equal(context.isLocalMapUrl(new URL(module), new URL(page)), true);
         }
     }
+    assert.equal(context.isLocalMapUrl(new URL("http://192.168.1.20:8083/src/main.tsx"), new URL("http://192.168.1.20:8080")), true);
     assert.equal(context.isLocalMapUrl(new URL("https://example.org/map.js"), new URL("https://example.org/app")), true);
     for (const [module, page] of [
         ["http://127.0.0.1:8083/map.js", "https://example.org"],
+        ["http://192.168.1.21:8083/map.js", "http://192.168.1.20:8080"],
+        ["http://192.168.1.20:8084/map.js", "http://192.168.1.20:8080"],
         ["https://example.org/map.js", "http://localhost:9000"],
         ["http://localhost.evil:8083/map.js", "http://localhost:9000"],
         ["ftp://localhost:8083/map.js", "http://localhost:9000"],
@@ -396,10 +399,13 @@ test("syntax themes persist independently of appearance and reset to automatic",
     theme.chooseSyntax("github");
     theme.chooseSyntax("gruvbox");
     theme.chooseSyntax("solarized");
+    theme.chooseSyntax("dracula");
+    theme.chooseSyntax("material-dark");
+    theme.chooseSyntax("night-owl");
     theme.chooseSyntax("vscode");
     theme.chooseSyntax("unknown");
     assert.equal(values.get("acorn.syntax.theme.v1"), "vscode");
-    assert.deepEqual(states, [["light", "nord"], ["light", "nord"], ["light", "github"], ["light", "gruvbox"], ["light", "solarized"], ["light", "vscode"]]);
+    assert.deepEqual(states, [["light", "nord"], ["light", "nord"], ["light", "github"], ["light", "gruvbox"], ["light", "solarized"], ["light", "dracula"], ["light", "material-dark"], ["light", "night-owl"], ["light", "vscode"]]);
     const restored = context.createTheme(false, (rendered, mode, fromUrl, accent, syntax) => states.push([rendered, syntax]), storage);
     restored.sync();
     assert.deepEqual(states.at(-1), ["light", "vscode"]);

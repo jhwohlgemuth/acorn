@@ -657,8 +657,8 @@ web-deps: ## Install pinned browser frontend tooling.
 		sleep 2; \
 	done
 
-web-dev: web-stop web-cli web-map web-prepare ## Run coordinated Dioxus and map Fast Refresh servers on loopback.
-	@python3 crates/acorn-web/scripts/dev.py $(if $(filter 1,$(WEB_DESKTOP)),--native-shell) "$(DIOXUS)" serve --package acorn-web --platform web --addr 127.0.0.1 --port $(WEB_PORT) --open false --interactive false
+web-dev: web-stop web-cli web-map web-prepare ## Run coordinated Dioxus and map Fast Refresh servers (LAN for browser, loopback for desktop).
+	@python3 crates/acorn-web/scripts/dev.py $(if $(filter 1,$(WEB_DESKTOP)),--native-shell) "$(DIOXUS)" serve --package acorn-web --platform web --addr $(WEB_DEV_HOST) --port $(WEB_PORT) --open false --interactive false
 
 web-doctor: ## Diagnose browser development prerequisites without changing the machine.
 	@python3 crates/acorn-web/scripts/doctor.py "$(DIOXUS)" --frontend-port $(WEB_PORT)
@@ -946,6 +946,7 @@ WASM_PACK_BUILD_ARGS =
 DESIGN_SYSTEM_PORT ?= 8000
 WEB_BASE_PATH ?= /
 WEB_PORT ?= 8080
+WEB_DEV_HOST ?= $(if $(filter 1,$(WEB_DESKTOP)),127.0.0.1,0.0.0.0)
 WEB_PUBLIC = target/dx/acorn-web/release/web/public
 
 ifeq ($(OS),Windows_NT)

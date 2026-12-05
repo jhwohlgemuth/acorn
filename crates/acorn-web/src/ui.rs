@@ -232,18 +232,63 @@ pub(crate) fn ChoiceField(
     let offset = widths.iter().take(selected).sum::<usize>().saturating_add(selected);
     let selected_width = widths.get(selected).copied().unwrap_or(width);
     let columns = widths.iter().map(|width| format!("{width}px")).collect::<Vec<_>>().join(" ");
+    let count = choices.len();
     use_effect(move || {
         script::scroll_choice_into_view(label);
     });
     rsx! {
         fieldset { class: "field vocabulary-field choice-field", legend { "{label}" }
-            div { class: "choice-scroll", "data-choice-group": label,
-                div { class: if label == "Format" { "choice-bar format-choice-bar" } else { "choice-bar" }, style: "grid-template-columns:{columns};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
-                    for (option, abbreviation, title) in choices {
-                        button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(),
-                            onclick: move |_| onchange.call(option.clone()), "{abbreviation}" }
+            div { class: "choice-control",
+                button { class: "choice-arrow", r#type: "button", "aria-label": "Previous {label} options", title: "Previous {label} options",
+                    onclick: move |_| script::scroll_choice(label, -1),
+                    svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true",
+                        path { d: "m15 6-6 6 6 6" }
                     }
                 }
+                div { class: "choice-scroll", "data-choice-group": label,
+                    div { class: if label == "Format" { "choice-bar format-choice-bar" } else { "choice-bar" }, style: "--choice-columns:{columns};--choice-count:{count};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
+                        for (option, abbreviation, title) in choices {
+                            button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(),
+                                onclick: move |_| { onchange.call(option.clone()); script::scroll_choice_into_view(label); }, "{abbreviation}" }
+                        }
+                    }
+                }
+                button { class: "choice-arrow", r#type: "button", "aria-label": "Next {label} options", title: "Next {label} options",
+                    onclick: move |_| script::scroll_choice(label, 1),
+                    svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true",
+                        path { d: "m9 6 6 6-6 6" }
+                    }
+                }
+            }
+        }
+    }
+}
+/// Render an editable number with touch-sized increment and decrement controls.
+#[component]
+pub(crate) fn NumberStepper(
+    label: &'static str,
+    value: String,
+    fallback: f64,
+    #[props(default)] min: Option<f64>,
+    #[props(default)] max: Option<f64>,
+    #[props(default)] disabled: bool,
+    #[props(default)] step: Option<&'static str>,
+    onchange: EventHandler<String>,
+) -> Element {
+    let current = value.parse::<f64>().unwrap_or(fallback);
+    let lower = min.unwrap_or(f64::NEG_INFINITY);
+    let upper = max.unwrap_or(f64::INFINITY);
+    let min_value = min.map(|n| n.to_string());
+    let max_value = max.map(|n| n.to_string());
+    rsx! {
+        input { class: "number-plain", r#type: "number", step: step.unwrap_or("1"), min: min_value.clone(), max: max_value.clone(), disabled, value: value.clone(), placeholder: "{fallback}", "aria-label": "{label}", oninput: move |event| onchange.call(event.value()) }
+        div { class: "integer-stepper",
+            button { r#type: "button", "aria-label": "Decrease {label}", disabled: disabled || current <= lower, onclick: move |_| onchange.call((current - 1.0).max(lower).to_string()),
+                svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", path { d: "m15 6-6 6 6 6" } }
+            }
+            input { r#type: "number", step: step.unwrap_or("1"), min: min_value, max: max_value, disabled, value, placeholder: "{fallback}", "aria-label": "{label}", oninput: move |event| onchange.call(event.value()) }
+            button { r#type: "button", "aria-label": "Increase {label}", disabled: disabled || current >= upper, onclick: move |_| onchange.call((current + 1.0).min(upper).to_string()),
+                svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", path { d: "m9 6 6 6-6 6" } }
             }
         }
     }
@@ -737,7 +782,10 @@ fn InfoPage(page: String) -> Element {
                     details { class: "card settings-section", id: "appearance-settings", summary { class: "settings-section-summary", h2 { Icon { name: "eye" } "Appearance" } }
                         div { class: "theme-selector-grid", role: "group", "aria-label": "Themes",
                             div { class: "theme-selector theme-selector-acorn", role: "group", "aria-label": "ACORN theme",
-                                span { class: "theme-thumbnail", "aria-hidden": "true", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                span { class: "theme-thumbnail", "aria-hidden": "true",
+                                    span { class: "theme-thumbnail-half theme-thumbnail-half-light", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                    span { class: "theme-thumbnail-half theme-thumbnail-half-dark", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                }
                                 span { class: "theme-selector-name", "ACORN" }
                                 div { class: "theme-choices", role: "group", "aria-label": "ACORN color mode",
                                     for mode in ["Light", "Dark", "System"] {
@@ -772,7 +820,7 @@ fn InfoPage(page: String) -> Element {
                         div { class: "syntax-theme-field",
                             span { id: "syntax-theme-label", "Code syntax highlighting" }
                             div { class: "syntax-theme-choices", role: "group", "aria-labelledby": "syntax-theme-label",
-                                for (choice, label) in [("auto", "Match theme"), ("acorn-light", "ACORN Light"), ("github", "GitHub"), ("gruvbox", "Gruvbox"), ("nord", "Nord"), ("one-dark", "One Dark Pro"), ("solarized", "Solarized"), ("uswds", "USWDS"), ("vscode", "VS Code")] {
+                                for (choice, label) in [("auto", "Match theme"), ("acorn-light", "ACORN Light"), ("dracula", "Dracula"), ("github", "GitHub"), ("gruvbox", "Gruvbox"), ("material-dark", "Material Dark"), ("night-owl", "Night Owl"), ("nord", "Nord"), ("one-dark", "One Dark Pro"), ("solarized", "Solarized"), ("uswds", "USWDS"), ("vscode", "VS Code")] {
                                     button { r#type: "button", "data-syntax-theme-choice": choice, "aria-pressed": "false", onclick: move |_| { script::choose_syntax_theme(choice); }, "{label}" }
                                 }
                             }
@@ -916,7 +964,7 @@ fn initial_review_tab() -> Tool {
         .ok()
         .and_then(|hash| hash.as_string())
         .unwrap_or_default();
-    review_tab(if current.is_empty() { &initial } else { current.trim_start_matches('#') })
+    Tool::from(if current.is_empty() { &initial } else { current.trim_start_matches('#') })
 }
 #[component]
 fn Page(page: String) -> Element {
@@ -1042,22 +1090,18 @@ fn ReadabilityControls(
     onthreshold: EventHandler<String>,
 ) -> Element {
     let selected_metric = ReadabilityType::from(metric.as_str());
+    let fallback = selected_metric.maximum_allowed();
+    let score_label = if selected_metric == ReadabilityType::FRES {
+        "Minimum readability score"
+    } else {
+        "Maximum readability score"
+    };
     rsx! {
         div { class: "readability-controls",
-            fieldset { class: "field vocabulary-field readability-metric-field", legend { "{label}" }
-                div { class: "metric-choices", "data-selected": metric.as_str(), role: "group", "aria-label": "Readability metric",
-                    for choice in ReadabilityType::iter() {
-                        {let value = choice.to_string(); rsx! {
-                            button { r#type: "button", title: choice.full_name(), "aria-pressed": metric == value,
-                                onclick: move |_| onmetric.call(choice.to_string()), "{value.to_uppercase()}" }
-                        }}
-                    }
-                }
-            }
-            label { if selected_metric == ReadabilityType::FRES { "Min" } else { "Max" }
-                input { r#type: "number", step: "any", value: threshold, placeholder: "{selected_metric.maximum_allowed()}",
-                    "aria-label": if selected_metric == ReadabilityType::FRES { "Minimum readability score" } else { "Maximum readability score" },
-                    oninput: move |event| onthreshold.call(event.value()) }
+            ChoiceField { label, value: metric, choices: ReadabilityType::iter().map(|choice| { let value = choice.to_string(); (value.clone(), value.to_uppercase(), choice.full_name()) }).collect(), width: 52, widths: Vec::new(), onchange: onmetric }
+            div { class: "readability-threshold-field",
+                span { if selected_metric == ReadabilityType::FRES { "Min" } else { "Max" } }
+                NumberStepper { label: score_label, value: threshold, fallback, step: Some("any"), onchange: onthreshold }
             }
         }
     }
@@ -1075,13 +1119,6 @@ pub(crate) fn ResultTree(value: Value, depth: usize) -> Element {
         | Value::String(text) => rsx! { span { class: "result-text", "{text}" } },
         | Value::Null => rsx! { span { class: "muted", "Not provided" } },
         | other => rsx! { span { "{other}" } },
-    }
-}
-fn review_tab(fragment: &str) -> Tool {
-    match fragment {
-        | "fair" => Tool::Fair,
-        | "readability" => Tool::Readability,
-        | _ => Tool::Standard,
     }
 }
 fn sample_activity_path(workspace: &Workspace) -> Option<String> {
@@ -1456,7 +1493,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
         if sync_review_url {
             let mut channel = window_sync::fragments();
             while let Ok(fragment) = channel.recv::<String>().await {
-                selected_tool.set(review_tab(&fragment));
+                selected_tool.set(Tool::from(fragment.as_str()));
             }
         }
     });

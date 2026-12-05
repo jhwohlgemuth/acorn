@@ -659,6 +659,9 @@ pub(crate) fn save_workspace(update: &serde_json::Value) -> impl Future<Output =
 pub(crate) fn schedule_draft_banner() {
     EventName::from(["schedule", "draft", "banner"]).fire(js_file!("schedule-draft-banner.js", ()));
 }
+pub(crate) fn scroll_choice(label: &'static str, direction: i32) {
+    EventName::from(["scroll", "choice"]).fire(js_file!("scroll-choice.js", (label, direction)));
+}
 pub(crate) fn scroll_choice_into_view(label: &'static str) {
     EventName::from(["scroll", "choice", "into", "view"]).fire(js_file!("scroll-choice-into-view.js", label));
 }

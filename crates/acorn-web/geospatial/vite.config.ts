@@ -4,11 +4,7 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
 const frontend = new URL(process.env.ACORN_WEB_DEV_ORIGIN || "http://127.0.0.1:8080");
-const frontendOrigins = ["127.0.0.1", "localhost"].map((hostname) => {
-    const origin = new URL(frontend.origin);
-    origin.hostname = hostname;
-    return origin.origin;
-});
+const frontendOrigins = new RegExp(`^http://(?:localhost|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}|\\[[0-9a-fA-F:.]+\\]):${frontend.port}$`);
 for (const folder of ["Assets", "ThirdParty", "Widgets", "Workers"]) {
     const target = resolve("public/cesium", folder);
     mkdirSync(target, { recursive: true });
@@ -34,5 +30,5 @@ export default defineConfig(({ command }) => ({
     // Library mode has no index.html for Vite's dependency scanner. Without an explicit entry, a cold cache
     // discovers Cesium/React on the first cross-origin import and reloads mid-load, failing that import.
     optimizeDeps: { entries: ["src/main.tsx"] },
-    server: { cors: { origin: frontendOrigins }, warmup: { clientFiles: ["./src/main.tsx"] } },
+    server: { host: process.env.ACORN_MAP_DEV_HOST || "127.0.0.1", cors: { origin: frontendOrigins }, warmup: { clientFiles: ["./src/main.tsx"] } },
 }));

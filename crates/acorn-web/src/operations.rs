@@ -258,6 +258,15 @@ impl fmt::Display for Tool {
         })
     }
 }
+impl From<&str> for Tool {
+    fn from(fragment: &str) -> Self {
+        match fragment {
+            | "fair" => Self::Fair,
+            | "readability" => Self::Readability,
+            | _ => Self::Standard,
+        }
+    }
+}
 impl Tool {
     /// Purpose-specific label for the tool's primary action.
     pub fn action_label(self) -> &'static str {

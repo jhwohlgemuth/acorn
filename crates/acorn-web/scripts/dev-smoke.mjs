@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 
 const origin = process.argv[2] || "http://127.0.0.1:8084";
 const configured = new URL(origin);
-for (const hostname of ["127.0.0.1", "localhost"]) {
+for (const hostname of ["127.0.0.1", "localhost", "192.168.1.20"]) {
     const allowed = new URL(configured);
     allowed.hostname = hostname;
     const response = await fetch("http://127.0.0.1:8083/src/main.tsx", { headers: { Origin: allowed.origin } });

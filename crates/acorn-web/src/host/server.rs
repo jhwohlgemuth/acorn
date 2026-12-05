@@ -2,7 +2,7 @@
 use crate::{
     script,
     syntax::CodeBlock,
-    ui::{ChoiceField, Icon, ToggleField},
+    ui::{ChoiceField, Icon, NumberStepper, ToggleField},
 };
 use dioxus::prelude::*;
 use serde_json::{json, Value};
@@ -25,7 +25,7 @@ pub(super) fn Servers() -> Element {
             summary { class: "settings-section-summary", h2 { Icon { name: "database" } "Local protocol server" } }
             p { "Start an authenticated, read-only server on this computer. It stops when this desktop window closes. Other ACORN tools work independently." }
             ChoiceField { label: "Protocol", value: protocol(), disabled: busy() || active, choices: vec![("rpc".into(), "JSON-RPC".into(), ""), ("grpc".into(), "gRPC".into(), "")], width: 100, widths: Vec::new(), onchange: move |value: String| { port.set(if value == "grpc" {"50051"} else {"8001"}.into()); protocol.set(value); consent.set(String::new()); } }
-            label { "Port" input { "aria-label": "Local server port", r#type: "number", min: "1024", max: "65535", value: port(), disabled: busy() || active, oninput: move |event| {port.set(event.value()); consent.set(String::new());} } }
+            label { "Port" NumberStepper { label: "Local server port", value: port(), fallback: 8001.0, min: Some(1024.0), max: Some(65535.0), disabled: busy() || active, onchange: move |value| {port.set(value); consent.set(String::new());} } }
             label { "Credential profile" input { "aria-label": "Local server credential profile", maxlength: "64", value: profile(), disabled: busy() || active, oninput: move |event| {profile.set(event.value()); consent.set(String::new());} } }
             p { "Save an Endpoint bearer credential in Protected credentials for origin http://127.0.0.1:{port} and this profile. Clients must use the same token. It is never shown in status or logs." }
             p { class: "muted small", "Only loopback binding is available. Mutation, inference and external-system operations are disabled. MCP uses stdio through a client configuration; bot hosting needs its separate deployment configuration." }

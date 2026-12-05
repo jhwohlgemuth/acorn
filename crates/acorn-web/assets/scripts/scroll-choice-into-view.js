@@ -2,8 +2,56 @@
 requestAnimationFrame(() => {
     const bar = [...document.querySelectorAll('.choice-scroll')]
         .find(element => element.dataset.choiceGroup === __acornArgs);
-    const selected = bar?.querySelector('[aria-pressed="true"]');
-    if (selected) {
-        bar.scrollLeft = selected.offsetLeft - (bar.clientWidth - selected.clientWidth) / 2;
+    if (bar) {
+        const control = bar.parentElement;
+        const choices = bar.firstElementChild;
+        const updateArrows = () => {
+            const maxScroll = bar.scrollWidth - bar.clientWidth;
+            const [previous, next] = control.querySelectorAll('.choice-arrow');
+            previous.disabled = bar.scrollLeft <= 4;
+            next.disabled = bar.scrollLeft >= maxScroll - 4;
+        };
+        const showSelected = () => {
+            const selected = choices.querySelector('[aria-pressed="true"]');
+            if (selected) {
+                const buttons = [...choices.querySelectorAll('button')];
+                const index = buttons.indexOf(selected);
+                choices.style.setProperty('--choice-offset', `${selected.offsetLeft - buttons[0].offsetLeft}px`);
+                choices.style.setProperty('--choice-width', `${selected.clientWidth}px`);
+                const firstVisible = control.dataset.overflow === 'true'
+                    ? buttons[Math.min(Math.floor(index / 3) * 3, Math.max(0, buttons.length - 3))]
+                    : selected;
+                bar.scrollLeft = control.dataset.overflow === 'true'
+                    ? firstVisible.offsetLeft - buttons[0].offsetLeft
+                    : selected.offsetLeft - (bar.clientWidth - selected.clientWidth) / 2;
+            }
+        };
+        const layout = () => {
+            const buttons = choices.querySelectorAll('button');
+            const mobile = matchMedia('(max-width: 700px)').matches;
+            const wide = matchMedia('(min-width: 1200px)').matches;
+            const widths = choices.style.getPropertyValue('--choice-columns').match(/[\d.]+px/g) || [];
+            const naturalWidth = widths.reduce((total, width) => {
+                const size = parseFloat(width);
+                return total + (mobile ? Math.max(80, size) : wide ? Math.max(52, size) : size);
+            }, 0) + Math.max(0, buttons.length - 1) + 6;
+            const overflow = naturalWidth > control.parentElement.clientWidth + 1;
+            control.dataset.overflow = String(overflow);
+            if (overflow) {
+                choices.style.setProperty('--choice-page-width', `${(bar.clientWidth - 6) / 3}px`);
+            } else {
+                choices.style.removeProperty('--choice-page-width');
+            }
+            showSelected();
+            updateArrows();
+        };
+        if (!bar.dataset.choiceObserved) {
+            bar.addEventListener('scroll', updateArrows, { passive: true });
+            const observer = new ResizeObserver(layout);
+            observer.observe(bar);
+            observer.observe(choices);
+            bar.dataset.choiceObserved = 'true';
+        }
+        layout();
     }
 });

@@ -2,7 +2,7 @@
 use crate::{
     script,
     syntax::CodeBlock,
-    ui::{ChoiceField, Icon, ToggleField},
+    ui::{ChoiceField, Icon, NumberStepper, ToggleField},
 };
 use dioxus::prelude::*;
 use serde_json::{json, Value};
@@ -30,10 +30,10 @@ pub(super) fn Daemon() -> Element {
             ServiceControls {}
             h3 { class: "section-heading", Icon { name: "list" } "Jobs" }
             p { "Nothing connects automatically. Read job state or explicitly authorize an action below." }
-            label { class: "field", "Configured RPC port" input { r#type: "number", min: "1", max: "65535", disabled: busy(), value: port(), oninput: move |event| port.set(event.value()) } }
+            label { class: "field", "Configured RPC port" NumberStepper { label: "Configured RPC port", value: port(), fallback: 8001.0, min: Some(1.0), max: Some(65535.0), disabled: busy(), onchange: move |value| port.set(value) } }
             ChoiceField { label: "Daemon action", value: action(), choices: [("list", "List jobs"), ("status", "Job status"), ("history", "Run history"), ("run", "Run job"), ("pause", "Pause job"), ("resume", "Resume job"), ("reload", "Reload jobs")].into_iter().map(|(value, label)| (value.into(), label.into(), "")).collect(), width: 90, widths: Vec::new(), disabled: busy(), onchange: move |value: String| action.set(value) }
             if needs_job { label { class: "field", "Job identifier" input { value: job(), maxlength: "128", disabled: busy(), oninput: move |event| job.set(event.value()) } } }
-            if action() == "history" { label { class: "field", "History entries" input { r#type: "number", min: "1", max: "100", value: limit(), disabled: busy(), oninput: move |event| limit.set(event.value()) } } }
+            if action() == "history" { label { class: "field", "History entries" NumberStepper { label: "History entries", value: limit(), fallback: 20.0, min: Some(1.0), max: Some(100.0), disabled: busy(), onchange: move |value| limit.set(value) } } }
             if mutation {
                 p { "Review: {action} on local port {port}." if needs_job { " Job: {job}." } }
                 p { "Run and resume may execute configured jobs that access files or external services. Reload uses the running daemon's existing configuration. Cancelling the request does not undo an accepted action; inspect status before retrying." }

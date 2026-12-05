@@ -106,6 +106,76 @@ try {
     assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "none", "Oakley respects reduced motion");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.waitForFunction(() => [...document.querySelectorAll(".home-banner svg")].some((banner) => banner.getBoundingClientRect().width > 0 && banner.querySelector("image")));
+    const homeAtDefaultSize = await page.locator(".home-banner").evaluate((banner) => banner.getBoundingClientRect().width);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const homeAtHdSize = await page.locator(".home").evaluate((home) => ({ width: home.getBoundingClientRect().width, banner: home.querySelector(".home-banner").getBoundingClientRect().width, subtitle: parseFloat(getComputedStyle(home.querySelector(".home-subtitle")).fontSize) }));
+    assert.ok(homeAtHdSize.width >= 600 && homeAtHdSize.banner > homeAtDefaultSize, "Home and its banner grow on an HD display");
+    await page.setViewportSize({ width: 3840, height: 2160 });
+    const homeAt4kSize = await page.locator(".home").evaluate((home) => ({ width: home.getBoundingClientRect().width, banner: home.querySelector(".home-banner").getBoundingClientRect().width, subtitle: parseFloat(getComputedStyle(home.querySelector(".home-subtitle")).fontSize) }));
+    assert.ok(homeAt4kSize.width > homeAtHdSize.width && homeAt4kSize.banner > homeAtHdSize.banner, "Home and its banner grow again on a 4K display");
+    assert.ok(homeAt4kSize.banner < homeAt4kSize.width / 2 && homeAt4kSize.subtitle > homeAtHdSize.subtitle, "The 4K banner stays balanced while the subtitle grows");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Home fits the 4K viewport");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const touchContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "light" });
+    const touchPage = await touchContext.newPage();
+    await touchPage.goto(`${origin}${prefix}/`);
+    await touchPage.getByRole("heading", { name: "Research Intelligence" }).waitFor();
+    assert.ok(await touchPage.evaluate(() => matchMedia("(pointer: coarse)").matches), "The touch viewport uses coarse-pointer styles");
+    for (const selector of ["#nav-toggle", "#theme-toggle", ".home .tile-action"]) {
+        assert.ok(await touchPage.locator(selector).first().evaluate((control) => control.getBoundingClientRect().height >= 44), `${selector} is touch sized`);
+    }
+    await touchPage.locator("#nav-toggle").tap();
+    assert.equal(await touchPage.locator("#nav-toggle").getAttribute("aria-expanded"), "true", "A tap opens navigation");
+    assert.ok(await touchPage.locator(".drawer-open .nav-item").first().evaluate((control) => control.getBoundingClientRect().height >= 44), "Touch navigation has larger targets");
+    assert.ok(await touchPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Touch navigation fits the phone viewport");
+    await touchPage.locator('#workspace-navigation nav a[title="Home"]').tap();
+    assert.equal(await touchPage.locator("#nav-toggle").getAttribute("aria-expanded"), "false", "A navigation tap closes the drawer");
+    await touchPage.locator("#theme-toggle").tap();
+    assert.equal(await touchPage.locator(".workspace").getAttribute("data-theme"), "dark", "A tap changes the theme");
+    await touchPage.locator("#home-source-trigger").tap();
+    assert.equal(await touchPage.locator("#home-source-trigger").getAttribute("aria-expanded"), "true", "A tap opens the source choices");
+    await touchPage.locator("#loader-choices").getByRole("button", { name: "URL" }).tap();
+    await touchPage.getByRole("region", { name: "Load content options" }).waitFor();
+    await touchPage.getByRole("button", { name: "Close content loader" }).tap();
+    assert.equal(await touchPage.getByRole("region", { name: "Load content options" }).count(), 0, "A tap closes the content loader");
+    await touchPage.locator("#nav-toggle").tap();
+    await touchPage.locator('#workspace-navigation nav a[title="Settings"]').tap();
+    await touchPage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    await touchPage.locator("#assistant-settings > summary").tap();
+    await touchPage.locator("#assistant-settings[open]").waitFor();
+    assert.ok(await touchPage.locator("#assistant-settings .syntax-theme-choices button").evaluateAll((buttons) => buttons.length === 2 && buttons.every((button) => button.getBoundingClientRect().bottom + 2 < document.querySelector("#assistant-settings").getBoundingClientRect().bottom)), "Oakley visibility buttons fit inside the open section on touch screens");
+    await touchPage.locator("#nav-toggle").tap();
+    await touchPage.locator('#workspace-navigation nav a[title="Review"]').tap();
+    await touchPage.getByRole("heading", { name: "Review", exact: true }).waitFor();
+    for (const width of [390, 320]) {
+        await touchPage.setViewportSize({ width, height: 844 });
+        assert.ok(await touchPage.locator(".tool-page .run-actions").evaluate((row) => {
+            const bounds = row.getBoundingClientRect();
+            const buttons = [...row.querySelectorAll("button")];
+            const middle = (rect) => rect.top + rect.height / 2;
+            return buttons.length === 3 && buttons.every((button) => {
+                const rect = button.getBoundingClientRect();
+                return rect.height >= 44 && rect.left >= bounds.left && rect.right <= bounds.right && Math.abs(middle(rect) - middle(buttons[0].getBoundingClientRect())) < 1;
+            });
+        }), `Run, Save, and Clear fit on one touch row at ${width}px`);
+    }
+    await touchPage.setViewportSize({ width: 390, height: 844 });
+    await touchPage.locator(".tool-settings summary").tap();
+    assert.ok(await touchPage.locator(".vocabulary-choices").evaluate((choices) => Math.abs(choices.getBoundingClientRect().width - choices.closest(".options").getBoundingClientRect().width + 24) < 2), "Vocabulary options fill narrow Settings padding");
+    await touchPage.goto(`${origin}${prefix}/big-o`);
+    await touchPage.locator(".tool-settings summary").tap();
+    assert.ok(await touchPage.locator(".big-o-input-mode .choice-bar").evaluate((bar) => Math.abs(bar.getBoundingClientRect().width - bar.closest(".choice-control").getBoundingClientRect().width) < 2), "Two Input mode options fill the narrow control");
+    await touchPage.setViewportSize({ width: 820, height: 900 });
+    await touchPage.goto(`${origin}${prefix}/review#readability`);
+    await touchPage.locator(".tool-settings summary").tap();
+    const tabletReadability = await touchPage.locator(".readability-controls").evaluate((controls) => {
+        const metric = controls.querySelector(".choice-control").getBoundingClientRect();
+        const score = controls.querySelector(".integer-stepper").getBoundingClientRect();
+        return { metricRight: metric.right, metricBottom: metric.bottom, scoreLeft: score.left, scoreTop: score.top, stepper: getComputedStyle(controls.querySelector(".integer-stepper")).display };
+    });
+    assert.equal(tabletReadability.stepper, "grid", "Touch tablets use score chevrons");
+    assert.ok(tabletReadability.scoreLeft >= tabletReadability.metricRight && tabletReadability.scoreTop < tabletReadability.metricBottom, "Tablet Metric and Min share a row");
+    await touchContext.close();
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".sidebar")).position !== "static");
     await page.getByRole("button", { name: "Collapse sidebar" }).click();
     for (const [title, heading] of [["Review", "Review"], ["Install", "Install ACORN Research Intelligence"], ["Home", "Research Intelligence"]]) {
@@ -553,18 +623,87 @@ try {
         assert.ok(buttons.every((button) => button.top === buttons[0].top), `Vocabulary options stay on one line at ${width}px`);
         assert.ok(buttons.every((button) => button.right <= width), `Vocabulary options fit the viewport at ${width}px`);
     }
+    await page.setViewportSize({ width: 390, height: 720 });
+    const standardControl = toolSettings.locator(".choice-control").first();
+    await page.waitForFunction(() => document.querySelector('.choice-bar[aria-label="Standard"]')?.parentElement?.parentElement?.dataset.overflow === "true");
+    const standardBounds = await standardControl.boundingBox();
+    assert.ok(standardBounds.x + standardBounds.width <= 390, "Standard choices stay within the phone viewport");
+    const mobileChoiceWidths = await standardChoices.locator("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+    assert.ok(mobileChoiceWidths.every((width) => width >= 44), "Mobile Standard options retain usable tap widths");
+    assert.equal(await standardChoices.evaluate((bar) => Math.round(parseFloat(getComputedStyle(bar).getPropertyValue('--choice-width')))), Math.round(mobileChoiceWidths.at(-1)), "The sliding selection matches the resized option");
+    const visibleStandards = () => standardChoices.evaluate((bar) => {
+        const viewport = bar.parentElement.getBoundingClientRect();
+        return [...bar.querySelectorAll("button")].filter((button) => {
+            const bounds = button.getBoundingClientRect();
+            return bounds.left >= viewport.left - 1 && bounds.right <= viewport.right + 1;
+        }).map((button) => button.textContent);
+    });
+    assert.deepEqual(await visibleStandards(), ["RAiD", "RADS", "TXT"], "Three complete Standard options are visible");
+    const highlightFollowsSelection = (expected) => page.waitForFunction((expected) => {
+        const bar = document.querySelector('.choice-bar[aria-label="Standard"]');
+        const selected = bar.querySelector('[aria-pressed="true"]');
+        return selected.textContent === expected && Math.abs(parseFloat(bar.style.getPropertyValue('--choice-offset')) - (selected.offsetLeft - bar.querySelector('button').offsetLeft)) < 2;
+    }, expected);
+    await standardChoices.getByRole("button", { name: "RAiD", exact: true }).click();
+    await highlightFollowsSelection("RAiD");
+    await standardChoices.getByRole("button", { name: "RADS", exact: true }).click();
+    await highlightFollowsSelection("RADS");
+    const previousOptions = standardControl.getByRole("button", { name: "Previous Standard options" });
+    const nextOptions = standardControl.getByRole("button", { name: "Next Standard options" });
+    assert.equal(await nextOptions.isDisabled(), true, "The right arrow is disabled at the last group");
+    await previousOptions.click();
+    await page.waitForFunction(() => {
+        const bar = document.querySelector('.choice-bar[aria-label="Standard"]');
+        const stride = bar.children[1].offsetLeft - bar.children[0].offsetLeft;
+        return Math.abs(bar.parentElement.scrollLeft - 6 * stride) < 2;
+    });
+    assert.deepEqual(await visibleStandards(), ["INV", "KIT", "MK"], "The left arrow moves three options");
+    await nextOptions.click();
+    await page.waitForFunction(() => document.querySelector('.choice-control .choice-arrow:last-child')?.disabled);
+    assert.deepEqual(await visibleStandards(), ["RAiD", "RADS", "TXT"], "The right arrow restores the last three options");
+    await standardControl.locator(".choice-scroll").evaluate((bar) => { bar.scrollLeft = 0; });
+    await page.waitForFunction(() => document.querySelector('.choice-control .choice-arrow:first-child')?.disabled);
+    assert.equal(await nextOptions.isDisabled(), false, "Next options remain available at the left edge");
+    const readabilityControls = page.locator(".readability-controls");
+    const settingsChoiceWidths = await toolSettings.locator(".choice-control").evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().width)));
+    assert.ok(settingsChoiceWidths.every((width) => width === settingsChoiceWidths[0]), "Settings choice controls use the same phone width");
+    const mobileMetricBox = await readabilityControls.locator(".choice-control").boundingBox();
+    const mobileThresholdBox = await readabilityControls.locator(".integer-stepper").boundingBox();
+    assert.ok(mobileThresholdBox.y >= mobileMetricBox.y + mobileMetricBox.height, "Maximum score sits below the metric choices on phones");
+    assert.equal(mobileMetricBox.height, mobileThresholdBox.height, "Metric and score controls have matching phone heights");
+    const skipRowWidth = await toolSettings.locator(".check-settings-row").evaluate((row) => row.getBoundingClientRect().width);
+    const skipChoicesWidth = await toolSettings.locator(".skip-check-choices").evaluate((choices) => choices.getBoundingClientRect().width);
+    assert.equal(Math.round(skipChoicesWidth), Math.round(skipRowWidth), "Skip checks fill the narrow Settings row");
+    const scoreInput = readabilityControls.locator(".integer-stepper input");
+    const initialScore = Number(await scoreInput.inputValue() || await scoreInput.getAttribute("placeholder"));
+    await readabilityControls.getByRole("button", { name: "Increase Maximum readability score" }).click();
+    assert.equal(Number(await scoreInput.inputValue()), initialScore + 1, "The score's right arrow increments by one");
+    await readabilityControls.getByRole("button", { name: "Decrease Maximum readability score" }).click();
+    assert.equal(Number(await scoreInput.inputValue()), initialScore, "The score's left arrow decrements by one");
+    await page.setViewportSize({ width: 820, height: 720 });
+    await standardChoices.getByRole("button", { name: "RAiD", exact: true }).click();
+    await highlightFollowsSelection("RAiD");
+    await standardChoices.getByRole("button", { name: "RADS", exact: true }).click();
+    await highlightFollowsSelection("RADS");
+    assert.equal(await readabilityControls.locator(".integer-stepper").evaluate((stepper) => getComputedStyle(stepper).display), "none", "Tablet width keeps the plain number input");
+    assert.ok((await readabilityControls.locator(".number-plain").boundingBox()).width <= 80, "The plain number field fits its short value");
     await page.setViewportSize({ width: 1280, height: 720 });
     const metadataStandardWidth = await standardChoices.evaluate((choices) => choices.getBoundingClientRect().width);
-    const readabilityControls = page.locator(".readability-controls");
+    assert.ok(await toolSettings.locator('.choice-control').evaluateAll((controls) => controls.every((control) => {
+        const scroll = control.querySelector('.choice-scroll');
+        return control.dataset.overflow === 'true' || scroll.scrollWidth <= scroll.clientWidth + 1;
+    })), "Wide Settings controls expose arrows whenever options are clipped");
+    assert.ok(await standardChoices.locator('button').first().evaluate((button) => parseFloat(getComputedStyle(button).fontSize) >= 14), "Wide Settings options use readable text");
     const readabilitySkip = page.getByRole("group", { name: "Skip check types" }).getByRole("button", { name: "Readability", exact: true });
     const skipBox = await readabilitySkip.boundingBox();
-    const metricBox = await readabilityControls.locator(".metric-choices").boundingBox();
-    const thresholdBox = await readabilityControls.getByLabel("Maximum readability score").boundingBox();
+    const metricBox = await readabilityControls.locator(".choice-control").boundingBox();
+    const thresholdBox = await readabilityControls.locator(".number-plain").boundingBox();
     const checkRowBox = await page.locator(".check-settings-row").boundingBox();
     assert.ok(metricBox.y >= skipBox.y + skipBox.height && metricBox.y < checkRowBox.y + checkRowBox.height, `Readability settings follow the skip controls (${JSON.stringify({ skipBox, metricBox, checkRowBox })})`);
     assert.equal(metricBox.y, thresholdBox.y, "Readability metric and threshold share a row");
+    assert.equal(metricBox.height, thresholdBox.height, "Metric and score controls match the other desktop Settings controls");
     await readabilityControls.getByRole("button", { name: "FRES", exact: true }).click();
-    await readabilityControls.getByLabel("Minimum readability score").fill("70");
+    await readabilityControls.locator(".number-plain").fill("70");
     const validationTypes = page.getByRole("group", { name: "Skip check types" });
     assert.equal(await validationTypes.locator("button .nav-icon").count(), 5);
     assert.ok((await validationTypes.getByRole("button", { name: "FAIR", exact: true }).boundingBox()).height <= 32);
@@ -790,9 +929,16 @@ try {
     assert.equal(await themePage.locator("details.settings-section > summary h2 .nav-icon").count(), 7, "Every Settings title has an icon");
     await themePage.locator("#appearance-settings > summary").click();
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true", "System is the initial theme choice");
-    assert.equal(await themePage.locator("[data-syntax-theme-choice]").count(), 9, "Settings offers both new syntax themes");
+    assert.equal(await themePage.locator("[data-syntax-theme-choice]").count(), 12, "Settings offers all syntax themes");
+    assert.equal(await themePage.locator(".theme-selector-acorn .theme-thumbnail-half").count(), 2, "ACORN previews both appearances");
+    assert.match(await themePage.locator(".theme-thumbnail-half-dark").evaluate((node) => getComputedStyle(node).clipPath), /^polygon\(/);
     await themePage.locator("[data-syntax-theme-choice=github]").click();
     assert.equal(await themePage.locator(".syntax-theme-preview").evaluate((node) => getComputedStyle(node).backgroundColor), "rgb(255, 255, 255)");
+    for (const [choice, background, keyword] of [["dracula", "rgb(40, 42, 54)", "rgb(139, 233, 253)"], ["material-dark", "rgb(47, 47, 47)", "rgb(199, 146, 234)"], ["night-owl", "rgb(1, 22, 39)", "rgb(127, 219, 202)"]]) {
+        await themePage.locator(`[data-syntax-theme-choice=${choice}]`).click();
+        assert.equal(await themePage.locator(".syntax-theme-preview").evaluate((node) => getComputedStyle(node).backgroundColor), background);
+        assert.equal(await themePage.locator(".syntax-theme-preview .token.keyword").first().evaluate((node) => getComputedStyle(node).color), keyword);
+    }
     await themePage.locator("[data-syntax-theme-choice=vscode]").click();
     assert.equal(await themePage.locator(".syntax-theme-preview .token.keyword").first().evaluate((node) => getComputedStyle(node).color), "rgb(0, 0, 255)");
     await themePage.getByRole("button", { name: "Dark", exact: true }).click();

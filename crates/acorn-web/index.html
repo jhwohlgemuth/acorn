@@ -43,7 +43,7 @@ try {
 window.acornInitialSyntaxTheme = 'auto';
 try {
     const savedSyntax = localStorage.getItem('acorn.syntax.theme.v1');
-    if (['acorn-light', 'auto', 'github', 'gruvbox', 'nord', 'one-dark', 'solarized', 'uswds', 'vscode'].includes(savedSyntax)) window.acornInitialSyntaxTheme = savedSyntax;
+    if (['acorn-light', 'auto', 'dracula', 'github', 'gruvbox', 'material-dark', 'night-owl', 'nord', 'one-dark', 'solarized', 'uswds', 'vscode'].includes(savedSyntax)) window.acornInitialSyntaxTheme = savedSyntax;
 } catch {}
 const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 window.acornInitialTheme = 'light';

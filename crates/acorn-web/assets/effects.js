@@ -188,7 +188,7 @@ function createTheme(preference, apply, storage = () => window.localStorage, ove
     let systemDark = preference;
     const accents = ["clu", "neon", "quorra", "rinzler", "tron"];
     const modes = ["dark", "grid", "light", "retro", "system", "uswds"];
-    const syntaxChoices = ["acorn-light", "auto", "github", "gruvbox", "nord", "one-dark", "solarized", "uswds", "vscode"];
+    const syntaxChoices = ["acorn-light", "auto", "dracula", "github", "gruvbox", "material-dark", "night-owl", "nord", "one-dark", "solarized", "uswds", "vscode"];
     const readSaved = () => {
         let mode = "system";
         let accent = "tron";
@@ -724,7 +724,7 @@ window.acornSkill = {
 
 function isLocalMapUrl(url, page) {
     const loopback = (hostname) => ["127.0.0.1", "localhost"].includes(hostname);
-    return url.origin === page.origin || (url.protocol === "http:" && page.protocol === "http:" && loopback(url.hostname) && loopback(page.hostname));
+    return url.origin === page.origin || (url.protocol === "http:" && page.protocol === "http:" && ((loopback(url.hostname) && loopback(page.hostname)) || (url.hostname === page.hostname && url.port === "8083")));
 }
 window.acornMap = (() => {
     let bridge;

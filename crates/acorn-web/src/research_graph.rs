@@ -3,7 +3,7 @@ use crate::icon::IconName;
 use crate::script;
 use crate::search_ui::SearchField;
 use crate::tabs::{TabItem, TabPanels, Tabs};
-use crate::ui::{Icon, Route};
+use crate::ui::{Icon, NumberStepper, Route};
 use acorn_schema::{
     pid::{Arxiv, Handle, Identifier, PersistentIdentifier, PersistentIdentifierParse, DOI, ISNI, PID, RRID, SWHID},
     standard::rads::{
@@ -605,7 +605,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                                 button { r#type: "button", "aria-pressed": focused(), onclick: move |_| focused.set(true), "ON" }
                             }
                         }
-                        label { class: "field graph-radius-control", span { "Focus radius" } input { r#type: "number", min: "1", max: "{radius_limit}", step: "1", "aria-label": "Focus radius", value: "{focus_radius().min(radius_limit)}", onchange: move |event| focus_radius.set(event.value().parse::<usize>().unwrap_or(1).clamp(1, radius_limit)) } }
+                        label { class: "field graph-radius-control", span { "Focus radius" } NumberStepper { label: "Focus radius", value: focus_radius().min(radius_limit).to_string(), fallback: 1.0, min: Some(1.0), max: Some(radius_limit as f64), onchange: move |value: String| focus_radius.set(value.parse::<usize>().unwrap_or(1).clamp(1, radius_limit)) } }
                     }
                 }
             }
