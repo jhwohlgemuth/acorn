@@ -949,7 +949,7 @@ mod template_tests {
         for template in TEMPLATES.iter() {
             for file in template.files_for(&MimeType::Json) {
                 let request = Request {
-                    input: file.content.clone(),
+                    input: file.content.to_string(),
                     ..Request::default()
                 };
                 let result = operations::run(Tool::Activity, &request).expect("template operation");
@@ -957,7 +957,7 @@ mod template_tests {
             }
             for file in template.files_for(&MimeType::Yaml) {
                 let request = Request {
-                    input: file.content.clone(),
+                    input: file.content.to_string(),
                     format: MimeType::Yaml.file_type(),
                     ..Request::default()
                 };

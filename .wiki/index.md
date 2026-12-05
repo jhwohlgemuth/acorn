@@ -12,7 +12,7 @@ okf_version: "0.1"
 
 Evidence scope: source/feature/module and fixture inventories; current Rust, browser and desktop tests; README/book/architecture and release contracts; Make/CI configuration; overlapping Git history, including `bd7d229e` desktop delivery and subsequent Pages fixes; retained Power Platform and native acceptance receipts. CodeGraph was consulted before focused source inspection. Historical external receipts retain their original dates; sanitized evidence has the [documented reuse limits](privacy.md). No live tenant, runner, bot, registry, browser/assistive-technology session, package installation or release publication was performed in this review. Upstream package/service versions were not refreshed.
 
-Two executable plans were added after that review: agent-generated-content hardening on 2026-12-01 and first-class URN support on 2026-12-02. The current portfolio therefore contains **59 executable plans and 4 coordination records**; the dated 58-plan review count above remains the reviewed inventory rather than a retroactive claim about the new entries.
+Three executable plans were added after that review: agent-generated-content hardening on 2026-12-01, first-class URN support on 2026-12-02, and minted research-activity names on 2026-12-04. The current portfolio therefore contains **60 executable plans and 4 coordination records**; the dated 58-plan review count above remains the reviewed inventory rather than a retroactive claim about the new entries.
 
 Validation evidence: the same-tree Rust check logs reviewed from the preceding code cleanup report **3,634 tests passed, 48 skipped**, with the one leaky test passing an isolated rerun; 16 focused bot/auth/provision checks passed. Format, default-feature all-target workspace Clippy, portable `make check-wasm` and `acorn-web` WASM checks passed. These are earlier recorded runs, not reruns of all tests during this documentation review. This review ran non-mutating protobuf, shell and SQL lint successfully and a cached dependency scan. The all-feature Clippy attempt and one single-job retry stalled in the `aws-lc-sys` build script and were stopped (exit 143); neither is a pass or an application-source failure diagnosis. CSC-03 therefore remains open, including its final completion/help drift check. The planning validator, local Markdown heading-link check and `git diff --check -- .wiki` pass. Broad tests do not establish manual or external acceptance.
 
@@ -33,7 +33,7 @@ Capability/UX work precedes manual acceptance. These are eligible slices, not co
 
 | Phase | Remaining outcome | Primary lock |
 | --- | --- | --- |
-| URN-04 | Offer URNs in browser Inspect/examples and keep gathered URNs local-only. | browser identifier presentation |
+| URN-04AB | Repair stale graph smoke assertions so its graph-URN Turtle checks run again. | browser graph fixture |
 | FMT-09 | Integrate existing native review affordances into the shared Format page. | Shared browser/desktop format presentation |
 | GAT-00 | Qualify and wire the bounded optional HTML/CSS extraction dependency. | Workspace graph |
 | BWP-03 / BWP-06 | Remove the binding round trip and improve observer ownership, with measurements. | WASM bindings / syntax effects, respectively |
@@ -106,7 +106,8 @@ Order favors remaining capability work and readiness; acceptance-only and indefi
 | 56 | [Needle 2 to Needle 3 upgrade](migrations/needle-3-upgrade.md) | waiting-on-validation | high | medium | A | High | Needle and Windows work deferred; historical Linux passes do not close the native Windows release row. |
 | 57 | [Headless CI SharePoint JSONL download](features/sharepoint-headless-ci-download/index.md) | planned | high | high | A− | High | Shared auth exists; SPD-26 accepted capture/native handoff and tenant federation approval precede HCI. |
 | 58 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | planned | high | medium | not-assessed | High | Added 2026-12-01 after the portfolio review. `Untrusted`, typed inference, terminal rendering and per-fix approval are implemented; UNT-05 fix proposal prose is ready. |
-| 59 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | planned | high | medium | A− | High | Added 2026-12-02 after the portfolio review. Portable RFC 8141 syntax, typed RAD validation and deterministic graph identity and WASM/WebMCP exposure are implemented; URN-04 browser and gather behavior is ready. |
+| 59 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | planned | high | medium | A− | High | Added 2026-12-02 after the portfolio review. Portable RFC 8141 syntax, typed RAD validation and deterministic graph identity and WASM/WebMCP exposure and browser/gather behavior are implemented; URN-04AB graph smoke repair and URN-05 documentation and gates remain. |
+| 60 | [Mint persistent names for research activities](features/rad-activity-identifiers.md) | planned | high | medium | not-assessed | High | Added 2026-12-04 after the portfolio review. Mintability is characterized: empty and non-ASCII identifiers are accepted but unmintable, and ACORN's ARK parser rejects hyphens. Owner decisions on namespace authority, mintability compatibility and stability gate AID-02. |
 
 ## Coordination records
 

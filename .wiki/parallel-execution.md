@@ -68,7 +68,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | FBQ-01 | [Frontend static analysis and release minification](testing/frontend-build-quality.md) | frontend asset inventory |
 | PID-14 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | CI build entry points |
 | PID-01 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | portable PID helpers |
-| URN-04 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | browser identifier presentation |
+| URN-04AB | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | browser graph fixture |
 | PVR-01 | [Automate visual regression tests for report PowerPoint decks](testing/powerpoint-report-visual-regression.md) | report command tests |
 | WME-01 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | WebMCP evaluation data |
 | WME-08 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | CI/build |
@@ -115,6 +115,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Scheduled GitLab and SharePoint sync release](features/powerapps-jsonl-intake/scheduled-sync/index.md) | SGS-01 (blocked) | Power Platform deployment |
 | [Shared Power Platform intake deployment](features/powerapps-jsonl-intake/shared-deployment/index.md) | PA-12 (blocked) | Power Platform shared deployment |
 | [Power Automate Teams workflow bot](features/powerautomate-teams-bot/index.md) | PAB-02 (planned) | Teams conversation adapter |
+| [Mint persistent names for research activities](features/rad-activity-identifiers.md) | AID-02 (blocked) | acorn-schema RAD public API |
 | [Headless CI SharePoint JSONL download](features/sharepoint-headless-ci-download/index.md) | HCI-01 (blocked) | isolated CI federation provisioning. |
 | [Ask routing and sidecar coordination](features/slm-sidecars.md) | Coordination only | Child phases own locks |
 | [Live bot observability over SSE](features/sse-bot-observability.md) | Coordination only | Child phases own locks |

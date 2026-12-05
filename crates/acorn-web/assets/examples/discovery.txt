@@ -38,6 +38,13 @@ Revision: swh:1:rev:2db189928c94d62a3b4757b3eec68f0a4d4113f0
 Release: swh:1:rel:22ece559cc7cc2364edc5e5593d63ae8bd229f9f
 Snapshot: swh:1:snp:d7f1b9eb7ccb596c2622c4780febaa02549830f9
 
+Uniform Resource Names
+Generic examples: urn:nbn:de:bvb:19-146642 and
+urn:uuid:6ba7b810-9dad-11d1-80b4-00c04fd430c8.
+ACORN graph identifier: urn:acorn:graph:node:activity:616263.
+URN acceptance checks generic syntax locally; it does not verify namespace registration,
+assignment, existence or resolution.
+
 Deliberate lookalikes to reject
 ROR https://ror.org/01qz5mb56xxx; ORCID: 0000-0002-1825-0098;
 ISBN 978-0-306-40627-1; arXiv:2100.00000;

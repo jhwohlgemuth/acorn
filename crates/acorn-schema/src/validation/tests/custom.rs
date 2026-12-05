@@ -1,5 +1,6 @@
 #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 use super::super::*;
+use crate::pid::{PersistentIdentifierParse, ARK, URN};
 use crate::standard::rads::ResearchActivityMetadata;
 use crate::validation::{rules, Validate};
 
@@ -251,6 +252,36 @@ fn test_is_kebabcase() {
     ["this_is_not_valid", "ThisIsNotValid", "this is not valid", "This-Is-Not-Valid"]
         .into_iter()
         .for_each(|value| assert!(rules::kebabcase(value).is_err()));
+}
+#[test]
+fn test_is_kebabcase_mintability() {
+    // Columns: kebab rule accepts, RFC 8141 NSS accepts, ACORN ARK name accepts.
+    [
+        ("my-project", true, true, false),
+        ("project", true, true, true),
+        ("lproject", true, true, false),
+        ("2025-project", true, true, false),
+        ("ab.cd-ef", true, true, true),
+        ("a/b", true, true, true),
+        ("a--b", false, true, false),
+        ("-a", false, true, false),
+        ("a-", false, true, false),
+        ("", false, false, false),
+        ("café", false, false, false),
+        ("über-cool", false, false, false),
+        ("研究", false, false, false),
+        ("a1b2", false, true, true),
+        ("a1-2b", false, true, false),
+        ("ab_c", false, true, false),
+        (" ", false, false, false),
+    ]
+    .into_iter()
+    .for_each(|(value, kebab, urn, ark)| {
+        assert_eq!(rules::kebabcase(value).is_ok(), kebab, "kebab {value:?}");
+        assert_eq!(URN::is_valid(format!("urn:example:{value}")), urn, "urn {value:?}");
+        assert_eq!(ARK::is_valid(format!("ark:/12345/{value}")), ark, "ark {value:?}");
+    });
+    assert!(ResearchActivityMetadata::init().identifier(String::new()).build().validate().is_err());
 }
 #[test]
 fn test_is_latlon() {

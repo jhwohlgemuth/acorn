@@ -378,13 +378,22 @@ pub mod rules {
             .map(|_| ())
             .map_err(|_| ValidationError::new("json").with_message("Provide valid JSON"))
     }
-    /// Validate kebab-case text.
+    /// Validate non-empty ASCII kebab-case text without leading, trailing, or repeated hyphens.
+    ///
+    /// Accepted values can be minted into an RFC 8141 URN namespace-specific string.
     pub fn kebabcase(value: &str) -> Result<(), ValidationError> {
         let valid = value.to_case(Case::Kebab);
-        valid
-            .eq(value)
+        let malformed_hyphens = value.starts_with('-') || value.ends_with('-') || value.contains("--");
+        let mintable = !value.is_empty() && value.is_ascii() && !malformed_hyphens;
+        let suggestion_usable = !valid.is_empty() && valid.is_ascii();
+        let example = if suggestion_usable {
+            valid.clone()
+        } else {
+            "my-research-project".to_string()
+        };
+        (mintable && valid.eq(value))
             .then_some(())
-            .ok_or_else(|| ValidationError::new("kebabcase").with_message(format!("Provide ID in kebab-case format (e.g., {valid})")))
+            .ok_or_else(|| ValidationError::new("kebabcase").with_message(format!("Provide ID in kebab-case format (e.g., {example})")))
     }
     /// Validate a latitude from -90 through 90.
     pub fn latitude(value: impl ToString) -> Result<(), ValidationError> {

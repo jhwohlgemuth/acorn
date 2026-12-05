@@ -178,7 +178,8 @@ try {
     const graphParameters = page.getByLabel('Graph parameters');
     assert.match(await graphParameters.innerText(), /Longest path[\s\S]*Average shortest path[\s\S]*Graph clustering[\s\S]*Components[\s\S]*Density/);
     const longestPath = Number((await graphParameters.innerText()).match(/Longest path\s+(\d+) hops/)?.[1]);
-    const radiusInput = page.getByLabel('Focus radius');
+    // NumberStepper also renders a touch-stepper input that CSS hides at desktop widths.
+    const radiusInput = page.locator('input.number-plain[aria-label="Focus radius"]');
     assert.equal(await radiusInput.getAttribute('type'), 'number', 'focus radius uses a number picker');
     assert.equal(Number(await radiusInput.getAttribute('min')), 1);
     assert.equal(Number(await radiusInput.getAttribute('max')), Math.max(1, longestPath), 'focus radius is capped at graph diameter');
@@ -577,7 +578,7 @@ try {
     await radiusInput.press('Tab');
     const twoHopCount = Number((await page.locator('.graph-count').innerText()).match(/^Showing (\d+)/)?.[1]);
     assert.ok(twoHopCount > oneHopCount, `two connections show more entities than one (${oneHopCount} -> ${twoHopCount})`);
-    assert.equal(await page.getByLabel("Focus radius").inputValue(), '2');
+    assert.equal(await radiusInput.inputValue(), '2');
     assert.equal(await diagram.locator('.graph-node').count(), twoHopCount, 'radius expands the diagram along with the entity list');
     assert.equal(await diagram.getAttribute('viewBox'), focusView, 'changing Focus radius keeps the camera');
     await page.waitForFunction(() => [...document.querySelectorAll('.graph-svg .graph-node, .graph-svg .graph-edge')].every(element => element.style.opacity === ''));
@@ -608,6 +609,8 @@ try {
     const download = await downloadEvent;
     assert.equal(download.suggestedFilename(), "acorn-research-graph.ttl");
     const turtle = await readFile(await download.path(), "utf8");
+    assert.match(turtle, /<urn:acorn:graph:class:/);
+    assert.match(turtle, /<urn:acorn:graph:node:/);
     assert.match(turtle, /<urn:acorn:graph:predicate:/);
     assert.ok(turtle.length > 100);
     assert.equal(turtle, fullTurtle, "Filters do not change Turtle export scope");

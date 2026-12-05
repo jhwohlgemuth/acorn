@@ -3,7 +3,7 @@ type: Plan
 title: Make URNs first-class persistent identifiers
 description: Add portable RFC 8141 URN parsing, normalization, validation, discovery, and browser/WebMCP support while preserving ACORN's existing graph URNs and local-only trust boundary.
 created: "2026-12-02"
-updated: "2026-12-04"
+updated: "2026-12-05"
 difficulty: medium
 impact: high
 package: [acorn-schema, acorn-macros, acorn-wasm, acorn-web, acorn-lib]
@@ -32,7 +32,8 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 - ISBN parsing already accepts `urn:isbn:...`, and DataCite already contains `RelatedIdentifierType::Urn`. The RAD-to-DataCite crosswalk also labels patent identifiers as DataCite `URN` values because DataCite has no patent identifier type. These established specialized/vocabulary behaviors must not be silently reclassified or broken by generic URN validation.
 - `rules::urn` and `#[validate(urn)]` now delegate to the canonical generic parser, and declared `TypedIdentifier` URN schemes use that rule while custom schemes and HTTP(S)-only fields retain their prior contracts. Equivalent complete URNs share deterministic graph identity by assigned name, including existing `urn:acorn:graph:*` values. Macro, validation, RAD, graph, patent-crosswalk and alloc-only gates passed on 2026-12-04.
 - The portable research graph emits node IRIs as `urn:acorn:graph:node:<kind>:<hex>` and predicate/class IRIs under `urn:acorn:graph:*`. `acorn-web/assets/syntax.js` and `acorn-web/editor/editor.js` already highlight `urn:`. These are syntax-level uses of an unregistered `acorn` namespace, not evidence of an IANA namespace registration or a resolver.
-- `acorn-wasm` discovery and inspection expose `urn` in the generated `IdentifierKind` union, `webmcp.d.ts`, and the WebMCP `IDENTIFIER_KINDS` input/result allowlist, with unchanged limits, no-network annotations, and syntax-only `valid` semantics. Rust tests cover explicit and inferred generic URNs, invalid URNs, and ISBN-before-URN precedence in inspection and discovery; adapter tests cover URN schema, inspection, and discovery results. `cargo nextest run -p acorn-wasm` (46 passed), `node --test crates/acorn-wasm/web/webmcp.test.mjs` (28 passed), the wasm32 check, and focused all-target Clippy passed on 2026-12-04. `acorn-web` still builds its Inspect kind selector from a manual PID match that omits URN.
+- `acorn-wasm` discovery and inspection expose `urn` in the generated `IdentifierKind` union, `webmcp.d.ts`, and the WebMCP `IDENTIFIER_KINDS` input/result allowlist, with unchanged limits, no-network annotations, and syntax-only `valid` semantics. Rust tests cover explicit and inferred generic URNs, invalid URNs, and ISBN-before-URN precedence in inspection and discovery; adapter tests cover URN schema, inspection, and discovery results. `cargo nextest run -p acorn-wasm` (46 passed), `node --test crates/acorn-wasm/web/webmcp.test.mjs` (28 passed), the wasm32 check, and focused all-target Clippy passed on 2026-12-04.
+- The browser Inspect selector offers URN; the Discover example includes generic and graph URNs; Discover and reviewed resolution say URNs stay local and are never sent for resolution. Reviewed resolution drops DOI or Handle matches that sit inside a URN (`urn:doi:`, `urn:hdl:`). Gather keeps discovered URNs without creating project candidates or resolving them. On 2026-12-05, `make lint test`, the resolve tests (8/8), acorn-schema (636/636), `cargo nextest run -p acorn-lib --features analysis discovery` (59/59, including the URN gather test), `make web-test-wasm` (16 operation tests plus 1 template test) and the root-path parity smoke (60 checks) passed against a fresh release bundle. The parity smoke covers URN Inspect/Discover, filtering and graph-URN drill-in. A probe of the graph page's Turtle export found graph class, node and predicate URN IRIs. Smoke fixtures clear the CodeMirror editor before each `fill()` because one large replace-all edit stalls Chromium layout, and they normalize the sample's CRLF line endings when loading it.
 - Browser and WebMCP inspection explicitly avoid resolution. The desktop reviewed resolver supports provider-backed DOI, arXiv, Handle, ISNI, ORCID, RAiD, ROR, and SWHID values and excludes generic URNs; that exclusion is the correct initial trust boundary.
 - Gather persists discoveries and only lets selected project-like kinds create or merge candidates. A generic URN can name any resource, so discovery should retain it as evidence without automatically treating it as a project identity or attempting resolution.
 - [RFC 8141](https://www.rfc-editor.org/rfc/rfc8141.html) defines the generic URN grammar, optional r/q/f components, and equivalence rules. Scheme and namespace identifiers are case-insensitive; NSS case is preserved unless a namespace says otherwise; percent triplets are not decoded; and optional components are ignored for generic URN equivalence. The RFC also states that syntax alone does not establish namespace registration or valid assignment. The [IANA URN namespace registry](https://www.iana.org/assignments/urn-namespaces) is live external state and is not currently embedded in ACORN.
@@ -60,8 +61,8 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 # Dependencies and coordination
 
 - The Schema roots lock is released. Future PID/standards root work does not overlap the remaining URN phases.
-- URN-04 coordinates `acorn-web` UI/smoke files with ABW, GPH, BWP, and FMT. `ui.rs`, `parity-smoke.mjs`, and related browser files are already dirty in the planning baseline; execution must rebaseline and preserve those changes rather than assuming an exclusive clean tree.
-- GPH-07 remains a combined-source/browser acceptance phase. URN-04 adds focused regression coverage for existing graph URNs but does not reopen the graph implementation or satisfy GPH-07's external acceptance matrix.
+- URN-04AB coordinates `graph-smoke.mjs` with GPH and ABW, and must keep any concurrent browser changes intact.
+- GPH-07 remains a combined-source/browser acceptance phase. URN-04AB restores the graph smoke's regression coverage for existing graph URNs but does not reopen the graph implementation or satisfy GPH-07's external acceptance matrix.
 - URN-05 runs after every implementation slice and owns the final documentation and broad validation handoff. No phase requires network access or external namespace registration.
 
 # Validation
@@ -85,24 +86,24 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 
 # Execution phases
 
-## URN-04 — Complete browser and gather behavior
+## URN-04AB — Repair stale graph smoke assertions
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: rebaseline the dirty browser files and coordinate ABW/GPH ownership before editing
-- Exact write set: `crates/acorn-lib/src/analyzer/host/discovery/tests/mod.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/tests/operations_wasm.rs`, `crates/acorn-web/src/host/intake/resolve.rs`, `crates/acorn-web/src/host/intake/resolve/tests.rs`, `crates/acorn-web/assets/examples/discovery.txt`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/scripts/graph-smoke.mjs`
-- Primary integration lock: browser identifier presentation
-- Outcome: Offer URN in the Inspect selector, include generic and graph URNs in browser examples and focused smoke coverage, preserve filters/drill-in, and state that generic URNs are local-only and excluded from reviewed resolution. Extend gather characterization to retain URNs without project-candidate creation or network resolution. Verify the existing syntax grammars already cover `urn:` and leave them unchanged.
-- Focused validation: focused `acorn-lib` discovery tests; `cargo nextest run -p acorn-web operations`; `cargo nextest run -p acorn-web host::intake::resolve`; `make web-test-wasm`; focused parity and graph smoke at root and `/acorn/` base paths.
-- Handoff: Remove URN-04 after recording browser, graph, and gather behavior. Any unrelated dirty-tree or broader GPH/ABW acceptance defect becomes a bounded repair phase rather than expanding this slice.
+- Prerequisites: none
+- Exact write set: `crates/acorn-web/scripts/graph-smoke.mjs`, `.wiki/features/urn-persistent-identifiers.md`, `progress.md`
+- Primary integration lock: browser graph fixture
+- Outcome: Bring `graph-smoke.mjs` in line with the committed graph UI so it reaches its Turtle URN assertions. The Focus radius locator already targets `NumberStepper`'s desktop `number-plain` input. Next, decide whether the USWDS building-icon size assertion (4.3 px against a 5–25 px range) is stale because the larger bundled sample shrinks the fitted graph, or a real icon regression. Then fix any later stale assertions, each in its own bounded step.
+- Focused validation: `node crates/acorn-web/scripts/graph-smoke.mjs target/dx/acorn-web/release/web/public ""` against the release bundle, then again at the `/acorn` base path.
+- Handoff: Remove URN-04AB after the graph smoke passes, including its `urn:acorn:graph:class|node|predicate` Turtle assertions.
 
 ## URN-05 — Publish the contract and run integration gates
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: URN-04 removed after passing focused validation
+- Prerequisites: URN-04AB removed after the graph smoke passes
 - Exact write set: `docs/src/concepts/persistent-identifiers.md`, `docs/src/concepts/standards.md`, `docs/src/packages/acorn-schema.md`, `docs/src/packages/acorn-web.md`, `docs/src/cli-reference/commands/gather.md`, `crates/acorn-web/README.md`, `.wiki/features/urn-persistent-identifiers.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: PID documentation and final validation
 - Outcome: Document the first-class URN API and lifecycle, the syntax/registration/assignment/resolution distinctions, specific-parser precedence, local-only gather and browser behavior, and the status of `urn:acorn:graph:*`. Run the broad repository gates and retire this plan only when every acceptance criterion has durable code, test, and documentation evidence.
-- Focused validation: focused PID/validation/gather/WASM/WebMCP/browser suites; `cargo doc --workspace --no-deps`; `cargo check -p acorn-schema --no-default-features --features alloc`; `make check-wasm`; `make lint`; `make test`; `make web-test-wasm`; `python .agents/skills/planning/scripts/validate_wiki.py .`; `git diff --check -- .wiki`.
+- Focused validation: focused PID/validation/gather/WASM/WebMCP/browser suites; the parity smoke at the `/acorn` base path; `cargo doc --workspace --no-deps`; `cargo check -p acorn-schema --no-default-features --features alloc`; `make check-wasm`; `make lint`; `make test`; `make web-test-wasm`; `python .agents/skills/planning/scripts/validate_wiki.py .`; `git diff --check -- .wiki`.
 - Handoff: Delete this plan and remove every index, dependency-network, and execution-lane entry after all gates pass. Preserve only the durable URN contract in public docs, code, and tests.

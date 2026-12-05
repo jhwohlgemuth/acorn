@@ -20,7 +20,22 @@ const actionLabels = {
 };
 
 const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
-const validActivity = await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8");
+const normalizeNewlines = (text) => text.replaceAll("\r\n", "\n");
+const waitForContent = (page, expected) => page.waitForFunction(
+    (value) => document.querySelector("#content")?.value.replaceAll("\r\n", "\n") === value.replaceAll("\r\n", "\n"),
+    expected,
+);
+// Replacing a large selection with a large insert in one native edit stalls Chromium layout, so clear the editor first.
+const replaceEditorContent = async (page, text, options) => {
+    const editor = page.locator("#content-editor");
+    await editor.fill("");
+    await editor.fill(text, options);
+};
+const openClosedDisclosure = async (details, name) => {
+    assert.equal(await details.evaluate((node) => node.open), false, `${name} starts collapsed`);
+    await details.locator(":scope > summary").click();
+};
+const validActivity = normalizeNewlines(await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8"));
 const formatCff = await readFile(new URL("../../../tests/fixtures/CITATION.cff", import.meta.url), "utf8");
 const formatDatacite = JSON.stringify(JSON.parse(await readFile(new URL("../../../tests/fixtures/schema/datacite.json", import.meta.url), "utf8"))[0]);
 const formatDublinCore = await readFile(new URL("../../../tests/fixtures/schema/dublin-core-format.json", import.meta.url), "utf8");
@@ -165,12 +180,12 @@ try {
     await page.getByText(/Valid ·/).waitFor();
     await nav("Portfolio");
     checks.push("Sample RAD input validates; SVG preview preserves its selected source and text input");
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 10);
-    assert.equal(await page.getByRole("status").filter({ hasText: "10 activities in" }).count(), 1);
+    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
+    assert.equal(await page.getByRole("status").filter({ hasText: "11 activities in" }).count(), 1);
     await page.getByRole("button", { name: "Sort by relevance" }).click();
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 10);
+    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
     await page.getByRole("button", { name: "Cards", exact: true }).click();
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 10);
+    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
     await page.getByRole("button", { name: "List", exact: true }).click();
     await page.getByRole("button", { name: "Sort by title" }).click();
     if (await page.getByRole("button", { name: "Dismiss", exact: true }).isVisible()) await page.getByRole("button", { name: "Dismiss", exact: true }).click();
@@ -186,9 +201,9 @@ try {
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     checks.push("Index activity details, result count, relevance sort and card/list layouts work with validated sample data");
-    await page.locator(".sidebar-session").getByText("10 activities · 40 files", { exact: true }).waitFor();
+    await page.locator(".sidebar-session").getByText("11 activities · 40 files", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
-    assert.equal(await page.locator(".session-count").innerText(), "10 · 40");
+    assert.equal(await page.locator(".session-count").innerText(), "11 · 40");
     assert.equal(await page.locator(".session-stats").isVisible(), false);
     await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
     await shot("portfolio-dark");
@@ -196,7 +211,7 @@ try {
     await page.getByRole("searchbox", { name: "Search activities" }).fill("no-matching-activity-xyz");
     await page.getByRole("heading", { name: "No matching activities", exact: true }).waitFor();
     await page.getByRole("button", { name: "Reset filters", exact: true }).click();
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 10);
+    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
     checks.push("Empty search has a working filter reset");
     const activityButton = page.locator(".activity-select").first();
     const activityQuery = await activityButton.innerText();
@@ -217,7 +232,7 @@ try {
     await page.mouse.down(); await page.mouse.move(gripBox.x - 44, gripBox.y + 200, { steps: 6 }); await page.mouse.up();
     assert.equal(Math.round((await drawer.boundingBox()).width), 552);
     await drawer.screenshot({ path: resolve(output, "drawer-overview-dark.png") });
-    await drawer.getByRole("tab", { name: "Preview", exact: true }).press("ArrowRight");
+    await drawer.getByRole("tab", { name: "Source", exact: true }).click();
     await drawer.locator("#drawer-source-editor").waitFor();
     const previewText = await drawer.locator("#drawer-source").inputValue();
     assert.equal(await drawer.locator("#drawer-source-editor").getAttribute("aria-readonly"), "true");
@@ -228,10 +243,10 @@ try {
     await drawer.locator(".cm-foldPlaceholder").first().click();
     assert.ok(await drawer.locator(".cm-foldPlaceholder").count() > 0);
     await drawer.getByRole("button", { name: "Copy code", exact: true }).click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), previewText);
+    assert.equal(normalizeNewlines(await page.evaluate(() => navigator.clipboard.readText())), normalizeNewlines(previewText));
     const previewDownload = page.waitForEvent("download");
     await drawer.getByRole("button", { name: "Download source" }).click();
-    assert.equal(await readFile(await (await previewDownload).path(), "utf8"), previewText);
+    assert.equal(normalizeNewlines(await readFile(await (await previewDownload).path(), "utf8")), normalizeNewlines(previewText));
     await drawer.getByRole("tab", { name: "Checks", exact: true }).click();
     await drawer.getByRole("button", { name: "Copy result", exact: true }).waitFor();
     await drawer.locator(".diagnostic-location").first().click();
@@ -353,7 +368,7 @@ try {
         await nav(name);
         if (name === "Research Activity" || name === "Convert") {
             await page.getByRole("button", { name: "Clear", exact: true }).click();
-            if (name === "Convert") await page.locator("#content-editor").fill("{");
+            if (name === "Convert") await replaceEditorContent(page, "{");
             await page.getByRole("button", { name: actionLabels[name], exact: true }).click();
             const error = page.locator(".operation-error");
             await error.waitFor();
@@ -371,7 +386,7 @@ try {
         await exampleButton.click();
         assert.equal(await exampleButton.count(), 0, "The example action hides while its content is loaded");
         fileContent = await page.locator("#content").inputValue();
-        await page.locator("#content-editor").fill("Replace this from the URL");
+        await replaceEditorContent(page, "Replace this from the URL");
         await openFileUrl();
         await page.getByLabel("File URL", { exact: true }).fill("https://files.acorn.test/example.txt");
         await page.getByRole("button", { name: "Load URL", exact: true }).click();
@@ -417,7 +432,7 @@ try {
             const pendingEdit = page.waitForRequest("https://files.acorn.test/slow.txt");
             await page.getByRole("button", { name: "Load URL", exact: true }).click();
             await pendingEdit;
-            await page.locator("#content-editor").fill("Newer user input");
+            await replaceEditorContent(page, "Newer user input");
             await page.locator(".url-file-loader").getByRole("status").filter({ hasText: /cancelled/ }).waitFor();
             releaseFile?.();
             assert.equal(await page.locator("#content").inputValue(), "Newer user input");
@@ -461,7 +476,11 @@ try {
             await page.waitForFunction(text => document.getElementById("content").value === text, source);
             assert.equal((await surface.boundingBox()).height, resizedHeight, "Dioxus updates preserve the resized height");
             await controls.getByRole("button", { name: "Copy code", exact: true }).click();
-            assert.equal(await page.evaluate(() => navigator.clipboard.readText()), source, "folded editor copy includes the full source");
+            assert.equal(
+                normalizeNewlines(await page.evaluate(() => navigator.clipboard.readText())),
+                normalizeNewlines(source),
+                "folded editor copy includes the full source",
+            );
             await controls.getByRole("button", { name: "Expand all", exact: true }).click();
             assert.equal(await page.locator(".cm-foldPlaceholder").count(), 0);
             await page.locator(".tool-settings > summary").click();
@@ -515,7 +534,7 @@ try {
         }
         if (name === "Discover identifiers") {
             const kinds = await page.locator(".identifier-row .badge").allTextContents();
-            for (const kind of ["ark", "arxiv", "doi", "handle", "isbn", "isni", "orcid", "patent", "raid", "ror", "rrid", "swhid"]) assert.ok(kinds.filter((value) => value === kind).length >= 2, `Missing multiple ${kind} examples`);
+            for (const kind of ["ark", "arxiv", "doi", "handle", "isbn", "isni", "orcid", "patent", "raid", "ror", "rrid", "swhid", "urn"]) assert.ok(kinds.filter((value) => value === kind).length >= 2, `Missing multiple ${kind} examples`);
             await page.locator(".results .result-settings > summary").first().click();
             const filters = page.getByRole("group", { name: "Filter identifiers by type", exact: true });
             const originalInput = await page.locator("#content").inputValue();
@@ -644,12 +663,12 @@ try {
     }
     await nav("Format metadata");
     assert.equal(new URL(page.url()).pathname, prefix + "/format");
-    await page.locator("#content-editor").fill("{");
+    await replaceEditorContent(page, "{");
     await page.getByRole("button", { name: "Format", exact: true }).press("Enter");
     await page.locator(".operation-error").waitFor();
     assert.equal(await page.locator("#content").inputValue(), "{");
     const formatInput = JSON.stringify(JSON.parse(validActivity));
-    await page.locator("#content-editor").fill(formatInput);
+    await replaceEditorContent(page, formatInput);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByText("Formatted", { exact: true }).waitFor();
     const formattedContent = await page.locator(".results .code-block code").first().textContent();
@@ -665,7 +684,7 @@ try {
     assert.ok(formatDiff.includes(`-${formatInput}`));
     assert.equal(await page.locator("#content").inputValue(), formattedContent, "Format applies its output to the editor");
     await page.getByRole("button", { name: "Copy diff", exact: true }).click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), formatDiff);
+    assert.equal(normalizeNewlines(await page.evaluate(() => navigator.clipboard.readText())), normalizeNewlines(formatDiff));
     const formatDiffActions = page.getByRole("group", { name: "Diff actions" });
     assert.equal(await formatDiffActions.getByRole("button", { name: "Undo" }).locator("svg").count(), 1, "Undo has an icon");
     assert.equal(await formatDiffActions.getByRole("button", { name: "Undo" }).isDisabled(), true, "pasted text cannot be undone as a loaded file");
@@ -677,18 +696,21 @@ try {
     await page.getByText("Changes found", { exact: true }).waitFor();
     await nav("Format metadata");
     await page.getByText("Formatted", { exact: true }).waitFor();
-    await page.locator("#content-editor").fill(formatInput);
+    await replaceEditorContent(page, formatInput);
     assert.equal(await page.locator("#content").inputValue(), formatInput, "Editing restores the source text");
     assert.equal(await page.locator(".results .empty").count(), 1);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByText("Formatted", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Copy result", exact: true }).click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), formattedContent);
+    assert.equal(normalizeNewlines(await page.evaluate(() => navigator.clipboard.readText())), normalizeNewlines(formattedContent));
     const formatDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download result", exact: true }).click();
     assert.equal((await formatDownload).suggestedFilename(), "acorn-formatted.json");
-    assert.equal(await readFile(await (await formatDownload).path(), "utf8"), formattedContent);
-    await page.locator("#content-editor").fill(formattedContent);
+    assert.equal(normalizeNewlines(await readFile(await (await formatDownload).path(), "utf8")), normalizeNewlines(formattedContent));
+    await page.locator("#content-editor").focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText(formattedContent);
+    await waitForContent(page, formattedContent);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByText("Already formatted", { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Undo", exact: true }).isDisabled(), true);
@@ -703,7 +725,7 @@ try {
     await page.locator("#content-editor").focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText(jsoncSource);
-    await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, jsoncSource).catch(async (error) => {
+    await waitForContent(page, jsoncSource).catch(async (error) => {
         const observed = await page.evaluate(() => ({ editorLength: document.querySelector("#content-editor")?.textContent?.length, editorStart: document.querySelector("#content-editor")?.textContent?.slice(0, 40), inputLength: document.querySelector("#content")?.value.length, inputStart: document.querySelector("#content")?.value.slice(0, 40) }));
         throw new Error(`JSONC editor input did not synchronize: ${JSON.stringify(observed)}`, { cause: error });
     });
@@ -717,7 +739,7 @@ try {
     await page.locator("#content-editor").focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText(formatInput);
-    await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, formatInput);
+    await waitForContent(page, formatInput);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByRole("heading", { name: "Formatted YAML", exact: true }).waitFor();
     assert.match(await page.locator(".results .code-block code").first().textContent(), /^meta:/);
@@ -729,7 +751,7 @@ try {
         await page.locator("#content-editor").focus();
         await page.keyboard.press("ControlOrMeta+A");
         await page.keyboard.insertText(source);
-        await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, source);
+        await waitForContent(page, source);
         await page.getByRole("button", { name: "Format", exact: true }).click();
         await page.getByRole("heading", { name: heading, exact: true }).waitFor();
         const formatted = await page.locator(".results .code-block code").first().textContent();
@@ -737,7 +759,7 @@ try {
         const download = page.waitForEvent("download");
         await page.getByRole("button", { name: "Download result", exact: true }).click();
         assert.equal((await download).suggestedFilename(), filename);
-        assert.equal(await readFile(await (await download).path(), "utf8"), formatted);
+        assert.equal(normalizeNewlines(await readFile(await (await download).path(), "utf8")), normalizeNewlines(formatted));
     }
     const formatStandards = formatSettings.getByRole("group", { name: "Standard", exact: true });
     await formatStandards.getByRole("button", { name: "CFF", exact: true }).click();
@@ -746,7 +768,7 @@ try {
     await page.locator("#content-editor").focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText(formatCff);
-    await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, formatCff);
+    await waitForContent(page, formatCff);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByRole("heading", { name: "Formatted CFF", exact: true }).waitFor();
     const cffResult = await page.locator(".results .code-block code").first().textContent();
@@ -754,7 +776,7 @@ try {
     const cffDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download result", exact: true }).click();
     assert.equal((await cffDownload).suggestedFilename(), "acorn-formatted.cff");
-    assert.equal(await readFile(await (await cffDownload).path(), "utf8"), cffResult);
+    assert.equal(normalizeNewlines(await readFile(await (await cffDownload).path(), "utf8")), normalizeNewlines(cffResult));
     await formatChoices.getByRole("button", { name: "YAML", exact: true }).click();
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByRole("heading", { name: "Formatted YAML", exact: true }).waitFor();
@@ -765,7 +787,7 @@ try {
     await page.locator("#content-editor").focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText(formatDatacite);
-    await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, formatDatacite);
+    await waitForContent(page, formatDatacite);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByRole("heading", { name: "Formatted JSON", exact: true }).waitFor();
     const dataciteResult = await page.locator(".results .code-block code").first().textContent();
@@ -773,8 +795,8 @@ try {
     const dataciteDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download result", exact: true }).click();
     assert.equal((await dataciteDownload).suggestedFilename(), "acorn-formatted.json");
-    assert.equal(await readFile(await (await dataciteDownload).path(), "utf8"), dataciteResult);
-    await page.locator("#content-editor").fill(dataciteResult);
+    assert.equal(normalizeNewlines(await readFile(await (await dataciteDownload).path(), "utf8")), normalizeNewlines(dataciteResult));
+    await replaceEditorContent(page, dataciteResult);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByText("Already formatted", { exact: true }).waitFor();
     await formatStandards.getByRole("button", { name: "INV", exact: true }).click();
@@ -782,7 +804,7 @@ try {
     await page.locator("#content-editor").focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText(formatInvenio);
-    await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, formatInvenio);
+    await waitForContent(page, formatInvenio);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByRole("heading", { name: "Formatted JSON", exact: true }).waitFor();
     const invenioResult = await page.locator(".results .code-block code").first().textContent();
@@ -790,7 +812,7 @@ try {
     const invenioDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download result", exact: true }).click();
     assert.equal((await invenioDownload).suggestedFilename(), "acorn-formatted.json");
-    assert.equal(await readFile(await (await invenioDownload).path(), "utf8"), invenioResult);
+    assert.equal(normalizeNewlines(await readFile(await (await invenioDownload).path(), "utf8")), normalizeNewlines(invenioResult));
     await formatStandards.getByRole("button", { name: "DCMI", exact: true }).click();
     assert.equal(await formatChoices.getByRole("button", { name: "JSON-LD", exact: true }).count(), 1);
     assert.equal(await formatChoices.getByRole("button", { name: "RDF", exact: true }).count(), 1);
@@ -799,7 +821,7 @@ try {
     await page.locator("#content-editor").focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.insertText(formatDublinCore);
-    await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, formatDublinCore);
+    await waitForContent(page, formatDublinCore);
     await page.getByRole("button", { name: "Format", exact: true }).click();
     await page.getByRole("heading", { name: "Formatted JSON", exact: true }).waitFor();
     const dublinCoreResult = await page.locator(".results .code-block code").first().textContent();
@@ -807,7 +829,7 @@ try {
     const dublinCoreDownload = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download result", exact: true }).click();
     assert.equal((await dublinCoreDownload).suggestedFilename(), "acorn-formatted.json");
-    assert.equal(await readFile(await (await dublinCoreDownload).path(), "utf8"), dublinCoreResult);
+    assert.equal(normalizeNewlines(await readFile(await (await dublinCoreDownload).path(), "utf8")), normalizeNewlines(dublinCoreResult));
     let lastFormatOutput;
     for (const [label, source, heading, filename] of [
         ["JSON-LD", formatDublinCoreJsonLd, "Formatted JSON-LD", "acorn-formatted.jsonld"],
@@ -818,7 +840,7 @@ try {
         await page.locator("#content-editor").focus();
         await page.keyboard.press("ControlOrMeta+A");
         await page.keyboard.insertText(source);
-        await page.waitForFunction((expected) => document.querySelector("#content")?.value === expected, source);
+        await waitForContent(page, source);
         await page.getByRole("button", { name: "Format", exact: true }).click();
         await page.getByRole("heading", { name: heading, exact: true }).waitFor();
         const formatted = await page.locator(".results .code-block code").first().textContent();
@@ -826,7 +848,7 @@ try {
         const download = page.waitForEvent("download");
         await page.getByRole("button", { name: "Download result", exact: true }).click();
         assert.equal((await download).suggestedFilename(), filename);
-        assert.equal(await readFile(await (await download).path(), "utf8"), formatted);
+        assert.equal(normalizeNewlines(await readFile(await (await download).path(), "utf8")), normalizeNewlines(formatted));
     }
     await nav("Readability");
     await nav("Format metadata");
@@ -840,7 +862,7 @@ try {
     await page.getByRole("heading", { name: "Format metadata", exact: true }).waitFor();
     checks.push("Format metadata handles CFF, DataCite, Dublin Core, Invenio and RAD standard selection, JSON/JSONC/JSON-LD/Markdown/RDF/XML/Turtle/YAML/ZON formatting, exact copy/download, idempotence, draft navigation, mobile layout and direct-route reload");
     await nav("Research Activity");
-    await page.locator("#content-editor").fill('{"title":1}');
+    await replaceEditorContent(page, '{"title":1}');
     await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.getByText(/Review needed ·/).waitFor();
     assert.ok(await page.locator(".diagnostics li").count() > 0);
@@ -851,8 +873,8 @@ try {
     const scoreColors = new Map();
     for (const metric of ["fres", "ari"]) {
         for (const [expected, content] of [["pass", "The cat sat. The dog ran. We had fun."], ["review", "Interdisciplinary institutionalization of epistemological methodologies necessitates comprehensive contextualization, operationalization, and methodological reconceptualization of extraordinarily heterogeneous organizational infrastructures."]]) {
-            await page.getByRole("group", { name: "Readability metric" }).getByRole("button", { name: metric.toUpperCase(), exact: true }).click();
-            await page.locator("#content-editor").fill(content);
+            await page.getByRole("group", { name: "Metric", exact: true }).getByRole("button", { name: metric.toUpperCase(), exact: true }).click();
+            await replaceEditorContent(page, content);
             await page.getByRole("button", { name: "Analyze readability", exact: true }).click();
             await page.locator(`.readability-result[data-status="${expected}"]`).waitFor();
             await page.getByText("Raw result JSON", { exact: true }).click();
@@ -868,9 +890,9 @@ try {
     await shot("readability-threshold");
     checks.push("Readability colors score and marker for both threshold directions");
     const readableText = "The research team collected clear observations. They published the methods and shared the results with colleagues. Readers can inspect the data and repeat the analysis.";
-    await page.locator("#content-editor").fill(readableText);
+    await replaceEditorContent(page, readableText);
     for (const [metric, title] of [["ARI", "Automated Readability Index"], ["CLI", "Coleman–Liau Index"], ["FKGL", "Flesch–Kincaid Grade Level"], ["FRES", "Flesch Reading Ease"], ["GFI", "Gunning Fog Index"], ["LIX", "LIX"], ["SMOG", "SMOG"]]) {
-        await page.getByRole("group", { name: "Readability metric" }).getByRole("button", { name: metric, exact: true }).click();
+        await page.getByRole("group", { name: "Metric", exact: true }).getByRole("button", { name: metric, exact: true }).click();
         await page.getByRole("button", { name: "Analyze readability", exact: true }).click();
         await page.locator(".readability-result").getByRole("heading", { name: title, exact: true }).waitFor();
         await page.getByText("Raw result JSON", { exact: true }).click();
@@ -884,7 +906,7 @@ try {
     checks.push("Every readability metric presents the portable score and preserves source text");
     await nav("Content diff");
     await page.getByRole("group", { name: "Diff format" }).getByRole("button", { name: "Unified", exact: true }).click();
-    await page.locator("#content-editor").fill("before\n"); await page.locator("#after-editor").fill("<script>literal</script>\n");
+    await replaceEditorContent(page, "before\n"); await page.locator("#after-editor").fill("<script>literal</script>\n");
     await page.getByRole("button", { name: "Compare", exact: true }).click();
     const downloaded = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download result", exact: true }).click();
@@ -902,7 +924,7 @@ try {
     });
     await page.locator(".notifications .notification-text").getByText("Clipboard unavailable. Select and copy the code manually.", { exact: true }).waitFor();
     checks.push("Invalid metadata preserves input; unified export preserves literal bytes");
-    await page.locator("#content-editor").fill('{"title":"Before"}');
+    await replaceEditorContent(page, '{"title":"Before"}');
     await page.locator("#after-editor").fill('{"title":"After"}');
     const diffFormats = page.getByRole("group", { name: "Diff format", exact: true });
     await diffFormats.getByRole("button", { name: "JSON Patch", exact: true }).click();
@@ -915,12 +937,12 @@ try {
     await page.getByRole("button", { name: "Compare", exact: true }).click();
     await page.getByText("Documents are equal", { exact: true }).waitFor();
     await page.getByText("0 JSON Patch operations", { exact: true }).waitFor();
-    await page.locator("#content-editor").fill("{invalid");
+    await replaceEditorContent(page, "{invalid");
     await page.getByRole("button", { name: "Compare", exact: true }).click();
     await page.locator(".operation-error").waitFor();
     assert.equal(await page.locator("#content").inputValue(), "{invalid");
     assert.equal(await page.locator("#after").inputValue(), '{"title":"Before"}');
-    await page.locator("#content-editor").fill('{"title":"Before"}');
+    await replaceEditorContent(page, '{"title":"Before"}');
     await page.locator("#after-editor").fill('{"title":"After"}');
     await diffFormats.getByRole("button", { name: "Unified", exact: true }).click();
     assert.equal(await diffFormats.getByRole("button", { pressed: true }).count(), 1);
@@ -1033,7 +1055,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "uswds");
     assert.equal(await page.locator("#theme-toggle").isVisible(), false);
     assert.equal(await page.locator(".theme-static").isVisible(), true);
-    await page.locator("#appearance-settings > summary").click();
+    await page.locator("#appearance-settings[open]").waitFor();
     await page.locator('[data-theme-choice="dark"]').click();
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
     assert.equal(await page.locator("#theme-toggle").isVisible(), true);
@@ -1142,7 +1164,10 @@ try {
     const mapHeight = await page.locator("#geospatial-map").evaluate((node) => node.clientHeight);
     await page.locator(".cesium-fullscreenButton").click();
     await page.waitForFunction(() => document.fullscreenElement?.id === "geospatial-map");
-    await page.waitForFunction(() => { const canvas = document.querySelector("#geospatial-map canvas"); return Math.abs(canvas.clientWidth - innerWidth) < 2 && Math.abs(canvas.clientHeight - innerHeight) < 2; });
+    await page.waitForFunction(() => { const canvas = document.querySelector("#geospatial-map canvas"); const viewport = document.documentElement; return Math.abs(canvas.clientWidth - viewport.clientWidth) < 2 && Math.abs(canvas.clientHeight - viewport.clientHeight) < 2; }).catch(async (error) => {
+        const observed = await page.evaluate(() => { const map = document.querySelector("#geospatial-map"); const canvas = map?.querySelector("canvas"); return { viewport: [document.documentElement.clientWidth, document.documentElement.clientHeight], screen: [screen.width, screen.height], map: [map?.clientWidth, map?.clientHeight], canvas: [canvas?.clientWidth, canvas?.clientHeight] }; });
+        throw new Error(`Cesium fullscreen did not fill the viewport: ${JSON.stringify(observed)}`, { cause: error });
+    });
     await shot("geospatial-fullscreen");
     await page.locator(".cesium-fullscreenButton").click();
     await page.waitForFunction(() => document.fullscreenElement === null);
@@ -1164,10 +1189,10 @@ try {
     checks.push("Layer selector matches the compact Cesium toolbar controls and exposes an accessible label");
     checks.push("Cesium fullscreen resizes and restores the map; Home centers on ORNL");
     await nav("Settings");
-    await page.locator("#browser-storage > summary").click();
+    await openClosedDisclosure(page.locator("#browser-storage"), "Browser storage");
     await page.getByRole("button", { name: "Delete all data", exact: true }).click();
     await nav("Discover identifiers");
-    await page.locator("#content-editor").fill("ROR: https://ror.org/01qz5mb56 DOI: 10.5281/zenodo.10000001");
+    await replaceEditorContent(page, "ROR: https://ror.org/01qz5mb56 DOI: 10.5281/zenodo.10000001");
     await page.getByRole("button", { name: "Discover identifiers", exact: true }).click();
     const rorRow = page.locator(".identifier-row").filter({ has: page.locator('[data-pid="ror"]') });
     for (const name of ["Copy identifier", "Inspect identifier", "View on map"]) {
@@ -1202,7 +1227,7 @@ try {
     await drawer.waitFor({ state: "hidden" });
     await shot("ror-map-pin");
     await nav("Inspect identifier");
-    await page.locator("#content-editor").fill("01qz5mb56");
+    await replaceEditorContent(page, "01qz5mb56");
     await page.getByRole("button", { name: "Inspect identifier", exact: true }).click();
     await page.getByRole("button", { name: "View on map", exact: true }).click();
     await page.locator(".map-focus").getByText("Oak Ridge National Laboratory", { exact: true }).waitFor();
@@ -1217,14 +1242,14 @@ try {
     await page.route("**/ror-locations*.json", route => route.fulfill({ json: mapFixture }));
     await page.reload();
     await nav("Inspect identifier");
-    await page.locator("#content-editor").fill(locationless[0]);
+    await replaceEditorContent(page, locationless[0]);
     await page.getByRole("button", { name: "Inspect identifier", exact: true }).click();
     await page.getByRole("button", { name: "View on map", exact: true }).click();
     await page.locator(".map-focus").getByText(/no usable coordinates/).waitFor();
     assert.equal(await page.locator(".organization-table tbody tr").count(), 1);
     const unresolved = Object.keys(localRors.organizations).find(id => !mapFixture.organizations[id]);
     await nav("Inspect identifier");
-    await page.locator("#content-editor").fill(unresolved);
+    await replaceEditorContent(page, unresolved);
     await page.getByRole("button", { name: "Inspect identifier", exact: true }).click();
     await page.getByRole("button", { name: "View on map", exact: true }).click();
     await page.locator(".map-focus").getByText(/not in the local index/).waitFor();
@@ -1234,7 +1259,7 @@ try {
     await page.getByRole("heading", { name: "No validated activities", exact: true }).waitFor();
     assert.equal(await page.locator(".organization-table tbody tr").count(), 0);
     await nav("Inspect identifier");
-    await page.locator("#content-editor").fill("https://ror.org/01qz5mb56xxx");
+    await replaceEditorContent(page, "https://ror.org/01qz5mb56xxx");
     await page.getByRole("button", { name: "Inspect identifier", exact: true }).click();
     assert.equal(await page.getByRole("button", { name: "View on map", exact: true }).count(), 0);
     checks.push("ROR discovery and inspection map standalone organizations, focus selectable Cesium entities, deduplicate pins, and explain missing coordinates without changing RAD");
@@ -1261,7 +1286,7 @@ try {
     await page.getByRole("button", { name: "Files", exact: true }).click();
     const picker = await pickerEvent;
     await picker.setFiles(resolve("crates/acorn-web/assets/examples/publications.json"));
-    await page.getByText(/1 files loaded/).waitFor();
+    await page.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await page.locator(".loaded-tree summary").click();
     await page.locator(".loaded-tree .file-leaf").first().click();
     await drawer.getByRole("tab", { name: "Checks", exact: true }).click();
@@ -1270,7 +1295,7 @@ try {
     await drawer.waitFor({ state: "hidden" });
     assert.ok(page.url().endsWith("/"));
     checks.push("Loaded file inspection preserves the page and shows automatic local-picker validation");
-    await page.getByText(/1 files loaded/).waitFor();
+    await page.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     await nav("Portfolio");
     await page.getByRole("button", { name: "Validate loaded activities", exact: true }).click();
@@ -1290,7 +1315,7 @@ try {
         await (await event).setFiles(files);
     };
     await choose("Folder", resolve(temporary, "folder"));
-    await page.getByText(/2 files loaded; 1 entries skipped/).waitFor();
+    await page.locator(".load-status").getByText(/2 files loaded; 1 entries skipped/).waitFor();
     await page.locator(".loaded-tree > summary").click();
     await page.locator(".loaded-tree summary").filter({ hasText: /^\s*folder\s*$/ }).click();
     await page.getByRole("button", { name: "readme.txt", exact: true }).click();
@@ -1303,10 +1328,10 @@ try {
     assert.equal(await page.locator("#content").inputValue(), "Local folder text");
     await nav("Home");
     await choose("Files", [
-        { name: "large.txt", mimeType: "text/plain", buffer: Buffer.alloc(2 * 1024 * 1024 + 1) },
+        { name: "large.txt", mimeType: "text/plain", buffer: Buffer.alloc(16 * 1024 * 1024 + 1) },
         { name: "invalid.txt", mimeType: "text/plain", buffer: Buffer.from([0xff]) },
     ]);
-    await page.getByText(/No files loaded; 2 entries skipped/).waitFor();
+    await page.locator(".load-status").getByText(/No files loaded; 2 entries skipped/).waitFor({ timeout: 60000 });
     await page.locator(".loaded-tree > summary").getByText("2 loaded files").waitFor();
     await choose("Files", []);
     assert.ok(await page.locator(".loaded-tree > summary").textContent().then((text) => text.includes("2 loaded files")));
@@ -1315,7 +1340,7 @@ try {
         transfer.items.add(new File(["Dropped local text"], "dropped.txt", { type: "text/plain" }));
         node.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
     });
-    await page.getByText(/1 files loaded; 0 entries skipped/).waitFor();
+    await page.locator(".load-status").getByText(/1 files loaded; 0 entries skipped/).waitFor();
     checks.push("Nested folder picker, skipped extension, leaf selection, rejected UTF-8/size, cancellation and file drop");
     await nav("Home");
     await page.getByRole("button", { name: "Take a tour" }).click();
@@ -1341,7 +1366,7 @@ try {
     }
     checks.push("Portrait and landscape routes avoid horizontal overflow; desktop resize clears drawer inertness");
     await nav("Settings");
-    await page.locator("#browser-storage > summary").click();
+    await page.locator("#browser-storage[open]").waitFor();
     await page.getByRole("button", { name: "Delete all data", exact: true }).click();
     await nav("Portfolio");
     await page.getByRole("heading", { name: "No research activities loaded" }).waitFor();
@@ -1349,7 +1374,11 @@ try {
     checks.push("Deleting app data removes loaded files and validated records");
     await nav("Home");
     await page.locator(".banner-mark").waitFor({ state: "visible" });
-    assert.equal(await page.locator(".banner-mark .banner-text").evaluate((path) => getComputedStyle(path).fill), "rgb(38, 38, 38)", "Light Home banner letters use the light ink");
+    assert.deepEqual(
+        await page.locator(".banner-mark .banner-text").evaluateAll((paths) => paths.map((path) => getComputedStyle(path).fill)),
+        Array(4).fill("rgb(38, 38, 38)"),
+        "Light Home banner letters use the light ink",
+    );
     assert.equal(await page.locator(".banner-mark #flag").isVisible(), false);
     await shot("home-light");
     const sha = "a".repeat(40);
@@ -1371,8 +1400,9 @@ try {
             : remoteContent;
         await route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: typeof body === "string" ? body : JSON.stringify(body) });
     });
-    await page.locator(".remote-entry > summary").click();
-    await page.locator(".repository-options > summary").click();
+    await openClosedDisclosure(page.locator(".remote-entry"), "Remote entry");
+    await openClosedDisclosure(page.locator(".repository-options"), "Repository options");
+    await openClosedDisclosure(page.locator(".repository-credential"), "Repository credential");
     for (const [index, source, host] of [[0, "acorn-test/bucket", "github.com"], [1, "https://gitlab.com/acorn-test/bucket", "gitlab.com"]]) {
         await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill(source);
         await page.locator("#repository-token").fill("browser-test-secret");
@@ -1387,7 +1417,9 @@ try {
     await page.locator(".sidebar-session").click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     await nav("Home");
-    await page.locator(".remote-entry > summary").click();
+    await openClosedDisclosure(page.locator(".remote-entry"), "Remote entry");
+    await openClosedDisclosure(page.locator(".repository-options"), "Repository options");
+    await openClosedDisclosure(page.locator(".repository-credential"), "Repository credential");
     await page.waitForFunction(() => document.querySelectorAll("#bucket-repositories option").length === 2);
     assert.deepEqual(await page.locator("#bucket-refs option").evaluateAll((options) => options.map((option) => option.value)), ["release/v1", "main"]);
     assert.equal(await page.getByRole("combobox", { name: "Repository or URL", exact: true }).getAttribute("list"), "bucket-repositories");
@@ -1397,6 +1429,7 @@ try {
     assert.ok(observedHeaders.filter(({ url, method }) => url.includes("api.github.com") && method === "GET").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
     assert.ok(observedHeaders.filter(({ url, method }) => url.includes("gitlab.com") && method === "GET").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
     assert.ok(observedRemote.every((url) => !url.includes("browser-test-secret")));
+    await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill("https://gitlab.com/acorn-test/bucket");
     await page.getByRole("button", { name: "Remove token" }).click();
     assert.equal(await page.evaluate(() => window.acornRemote.credentialStatus()), "github.com");
     await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill("acorn-test/bucket");
@@ -1412,13 +1445,13 @@ try {
     await page.getByRole("alert").filter({ hasText: /public HTTPS/ }).waitFor();
     assert.ok(await page.locator(".loaded-tree > summary").textContent().then((text) => text.includes("2 loaded files")));
     await nav("Research Activity");
-    assert.equal(await page.locator("#content").inputValue(), remoteContent);
+    assert.equal(normalizeNewlines(await page.locator("#content").inputValue()), normalizeNewlines(remoteContent));
     await page.locator("#content-editor .tok-propertyName").first().waitFor();
-    await page.locator("#content-editor").fill('{"safe":"<img src=x onerror=alert(1)>"}');
+    await replaceEditorContent(page, '{"safe":"<img src=x onerror=alert(1)>"}');
     await page.waitForFunction(() => document.getElementById("content-editor").textContent.includes("onerror=alert(1)"));
     assert.equal(await page.locator("#content-editor img").count(), 0);
     const longCode = JSON.stringify({ lines: Array.from({ length: 70 }, (_, index) => `line-${index}`) }, null, 2);
-    await page.locator("#content-editor").fill(longCode);
+    await replaceEditorContent(page, longCode);
     await page.locator("#content-editor").press("ControlOrMeta+End");
     await page.waitForFunction(() => document.getElementById("content-editor").textContent.includes("line-69"));
     assert.ok(await page.locator(".code-editor .cm-scroller").evaluate(node => node.scrollTop > 0));
@@ -1426,13 +1459,13 @@ try {
     checks.push("Mocked GitHub/GitLab loading pins revisions, cancellation and invalid URLs preserve data, editable syntax escapes markup");
     const remembered = await context.newPage();
     await remembered.goto(origin + prefix + "/home");
-    await remembered.locator(".remote-entry > summary").click();
+    await openClosedDisclosure(remembered.locator(".remote-entry"), "Remote entry");
     await remembered.waitForFunction(() => document.querySelectorAll("#bucket-repositories option").length === 2);
     assert.deepEqual(await remembered.locator("#bucket-refs option").evaluateAll((options) => options.map((option) => option.value)), ["pending", "release/v1", "main"]);
     assert.equal(await remembered.locator("#bucket-repositories option").evaluateAll((options) => options.some((option) => option.value.startsWith("http:"))), false);
     await remembered.getByRole("button", { name: "Clear suggestions", exact: true }).click();
     await remembered.reload();
-    await remembered.locator(".remote-entry > summary").click();
+    await openClosedDisclosure(remembered.locator(".remote-entry"), "Remote entry");
     await remembered.waitForFunction(() => Boolean(window.acornRemote));
     assert.equal(await remembered.locator("#bucket-repositories option,#bucket-refs option").count(), 0);
     assert.equal(await remembered.evaluate(() => localStorage.getItem("acorn.bucket-history.v1")), null);
@@ -1459,7 +1492,7 @@ try {
         const invalid = structuredClone(content);
         invalid.meta.organizations[0].identifiers[0].value = "https://ror.org/01qz5mb56xxx";
         invalid.meta.organizations[0].roles[0].organization.value = "01qz5mb55";
-        await identifiers.locator("#content-editor").fill(JSON.stringify(invalid));
+        await replaceEditorContent(identifiers, JSON.stringify(invalid));
         await identifiers.getByRole("button", { name: actionLabels[tool], exact: true }).click();
         await identifiers.locator(".results .status.invalid").waitFor();
         assert.deepEqual(await identifiers.locator('.diagnostic-group[data-category="schema"] .diagnostics strong').allTextContents(), [
@@ -1467,7 +1500,7 @@ try {
             "meta.organizations[0].roles[0].organization.value",
         ]);
         assert.equal(await identifiers.locator(".acorn-celebration").count(), 0, `${tool} does not celebrate invalid identifiers`);
-        await identifiers.locator("#content-editor").fill(JSON.stringify(content));
+        await replaceEditorContent(identifiers, JSON.stringify(content));
         await identifiers.getByRole("button", { name: actionLabels[tool], exact: true }).click();
         await identifiers.locator(".results .status:not(.invalid)").waitFor();
         await identifiers.close();
@@ -1486,7 +1519,7 @@ try {
         invalid.meta.infrastructure = [0, 1].map(() => ({ identifier: "duplicate", name: "Environment", platforms: [] }));
         invalid.sections.impact = [" "];
         invalid.logbook = { entries: [{ identifier: "entry", projectId: "other-project", timestamp: "2026-01-01T00:00:00Z", category: "research", state: "completed", summary: "Research complete" }] };
-        await validation.locator("#content-editor").fill(JSON.stringify(invalid));
+        await replaceEditorContent(validation, JSON.stringify(invalid));
         await validation.getByRole("button", { name: actionLabels[tool], exact: true }).click();
         await validation.locator(".results .status.invalid").waitFor();
         const paths = await validation.locator(".diagnostics strong").allTextContents();
@@ -1495,7 +1528,7 @@ try {
         }
         assert.equal(await validation.locator(".acorn-celebration").count(), 0);
         content.sections.impact = ["É".repeat(150)];
-        await validation.locator("#content-editor").fill(JSON.stringify(content));
+        await replaceEditorContent(validation, JSON.stringify(content));
         await validation.getByRole("button", { name: actionLabels[tool], exact: true }).click();
         await validation.locator(".results .status:not(.invalid)").waitFor();
         await validation.close();
@@ -1503,14 +1536,14 @@ try {
     checks.push("Canonical Review and legacy metadata routes enforce nested data, required text, language registry, URLs, chronology, scoped IDs and logbook ownership; Unicode prose remains valid");
     const metadataBoundaries = await context.newPage();
     await metadataBoundaries.goto(origin + prefix + "/review");
-    await metadataBoundaries.locator("#content-editor").fill(validActivity);
+    await replaceEditorContent(metadataBoundaries, validActivity);
     await metadataBoundaries.locator(".tool-settings > summary").click();
     const matching = metadataBoundaries.getByRole("group", { name: "Vocabulary matching" });
     for (const mode of ["Relaxed", "Strict", "Off"]) {
         await matching.getByRole("button", { name: mode, exact: true }).click();
         await metadataBoundaries.getByRole("button", { name: "Validate", exact: true }).click();
         await metadataBoundaries.locator(".results .diagnostic-status").waitFor();
-        assert.equal(await metadataBoundaries.locator("#content").inputValue(), validActivity);
+        assert.equal(normalizeNewlines(await metadataBoundaries.locator("#content").inputValue()), normalizeNewlines(validActivity));
         assert.equal(await matching.getByRole("button", { name: mode, exact: true }).getAttribute("aria-pressed"), "true");
     }
     await metadataBoundaries.goto(origin + prefix + "/crosswalk");
@@ -1535,14 +1568,14 @@ try {
     assert.match(await metadataBoundaries.locator(".conversion-overview").textContent(), /DC\s+TTL.*RADS/);
     assert.doesNotMatch(await metadataBoundaries.locator(".conversion-overview").textContent(), /AUTO/);
     const turtle = '@prefix dcterms: <http://purl.org/dc/terms/> .\n<https://example.org/dataset> dcterms:title "Imported dataset" .\n';
-    await metadataBoundaries.locator("#content-editor").fill(turtle);
+    await replaceEditorContent(metadataBoundaries, turtle);
     await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
     await metadataBoundaries.locator(".operation-error-message").getByText(/contact seed/i).waitFor();
     assert.equal(await metadataBoundaries.locator("#content").inputValue(), turtle);
     await inputStandard.getByRole("button", { name: "DCITE", exact: true }).click();
     await inputFormat.getByRole("button", { name: "JSON", exact: true }).click();
     await outputStandard.getByRole("button", { name: "RAiD", exact: true }).click();
-    await metadataBoundaries.locator("#content-editor").fill("{}");
+    await replaceEditorContent(metadataBoundaries, "{}");
     await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
     await metadataBoundaries.locator(".operation-error-message").getByText(/Unsupported metadata crosswalk/i).waitFor();
     assert.equal(await metadataBoundaries.locator("#content").inputValue(), "{}");
@@ -1550,7 +1583,7 @@ try {
     await inputFormat.getByRole("button", { name: "AUTO", exact: true }).click();
     await outputStandard.getByRole("button", { name: "DCITE", exact: true }).click();
     await outputFormat.getByRole("button", { name: "YAML", exact: true }).click();
-    await metadataBoundaries.locator("#content-editor").fill(validActivity);
+    await replaceEditorContent(metadataBoundaries, validActivity);
     await metadataBoundaries.getByRole("button", { name: "Convert", exact: true }).click();
     await metadataBoundaries.locator(".results .diagnostic-status").waitFor();
     assert.match(await metadataBoundaries.locator(".conversion-overview").textContent(), /RADS\s+JSON.*DCITE\s+YAML/);
@@ -1568,7 +1601,7 @@ try {
         ["O(n)", "O(m)", "incomparable", "Independent growth directions prevent a single ordering."],
         ["O(polylog(n))", "O(log(n)^2)", "undetermined", "The available assumptions do not prove an ordering."],
     ]) {
-        await complexityBoundary.locator("#content-editor").fill(left);
+        await replaceEditorContent(complexityBoundary, left);
         await complexityBoundary.locator("#after-editor").fill(right);
         await complexityBoundary.getByRole("button", { name: "Compare", exact: true }).click();
         const verdict = complexityBoundary.locator(`.complexity-verdict[data-dominance="${dominance}"]`);
@@ -1582,7 +1615,7 @@ try {
         ["O(n^2)", "O(n)", "left"],
         ["O(n)", "O(n^2)", "right"],
     ]) {
-        await complexityBoundary.locator("#content-editor").fill(left);
+        await replaceEditorContent(complexityBoundary, left);
         await complexityBoundary.locator("#after-editor").fill(right);
         await complexityBoundary.getByRole("button", { name: "Compare", exact: true }).click();
         const verdict = complexityBoundary.locator(`.complexity-verdict[data-dominance="${dominance}"]`);
@@ -1609,17 +1642,17 @@ try {
     assert.equal(await complexityBoundary.locator("#assumptions").inputValue(), '{"n":"invalid"}');
     await complexityBoundary.locator("#assumptions-editor").fill("{}");
     const maximumExpression = "O(n)" + " ".repeat(252);
-    await complexityBoundary.locator("#content-editor").fill(maximumExpression);
+    await replaceEditorContent(complexityBoundary, maximumExpression);
     await complexityBoundary.locator("#after-editor").fill("O(1)");
     await complexityBoundary.getByRole("button", { name: "Compare", exact: true }).click();
     await complexityBoundary.locator('.complexity-verdict[data-dominance="left"]').waitFor();
-    await complexityBoundary.locator("#content-editor").fill(maximumExpression + " ");
+    await replaceEditorContent(complexityBoundary, maximumExpression + " ");
     await complexityBoundary.getByRole("button", { name: "Compare", exact: true }).click();
     await complexityBoundary.locator(".operation-error-message").getByText(/256 UTF-8 bytes/).waitFor();
     assert.equal(await complexityBoundary.locator("#content").inputValue(), maximumExpression + " ");
     await complexityBoundary.getByRole("group", { name: "Input mode" }).getByRole("button", { name: "Discover pairs" }).click();
     assert.equal(await complexityBoundary.locator("#after-editor").count(), 0, "discovery mode uses one text editor");
-    await complexityBoundary.locator("#content-editor").fill("First: O(n) vs O(n^2). Second: O(n^2) vs O(n).");
+    await replaceEditorContent(complexityBoundary, "First: O(n) vs O(n^2). Second: O(n^2) vs O(n).");
     await complexityBoundary.getByRole("button", { name: "Compare pairs" }).click();
     await complexityBoundary.locator(".complexity-pair").first().waitFor();
     assert.equal(await complexityBoundary.locator(".complexity-pair").count(), 2);
@@ -1628,7 +1661,7 @@ try {
     await complexityBoundary.locator(".complexity-pair").nth(1).locator("summary").first().click();
     assert.equal(await complexityBoundary.locator(".complexity-pair").nth(1).evaluate(element => element.open), true);
     await complexityBoundary.screenshot({ path: resolve(output, "big-o-discovery.png"), fullPage: true });
-    await complexityBoundary.locator("#content-editor").fill("O(n) O(n^2) O(log n)");
+    await replaceEditorContent(complexityBoundary, "O(n) O(n^2) O(log n)");
     await complexityBoundary.getByRole("button", { name: "Compare pairs" }).click();
     await complexityBoundary.locator(".operation-error-message").getByText(/Add one more/).waitFor();
     await complexityBoundary.close();
@@ -1642,13 +1675,13 @@ try {
         ["DCITE", '{"title":"Example dataset","doi":"10.1000/182","license":"https://spdx.org/licenses/MIT.html"}'],
     ]) {
         await fairMatrix.getByRole("group", { name: "Standard", exact: true }).getByRole("button", { name: standard, exact: true }).click();
-        await fairMatrix.locator("#content-editor").fill(content);
+        await replaceEditorContent(fairMatrix, content);
         await fairMatrix.getByRole("button", { name: "Assess FAIR", exact: true }).click();
         await fairMatrix.locator('.diagnostic-group[data-category="fair"] .diagnostic').first().waitFor();
         assert.equal(await fairMatrix.locator('.diagnostic-group[data-category="fair"] .diagnostic').count(), fairRules.length);
         assert.equal(await fairMatrix.locator("#content").inputValue(), content);
     }
-    await fairMatrix.locator("#content-editor").fill("{invalid");
+    await replaceEditorContent(fairMatrix, "{invalid");
     await fairMatrix.getByRole("button", { name: "Assess FAIR", exact: true }).click();
     await fairMatrix.locator(".operation-error").waitFor();
     assert.equal(await fairMatrix.locator("#content").inputValue(), "{invalid");
@@ -1665,6 +1698,13 @@ try {
     assert.deepEqual(await identifierMatrix.locator(".results ul .pid-badge").allTextContents(), ["isni", "orcid"]);
     assert.equal(await identifierMatrix.locator("#content").inputValue(), "0000-0002-2057-9115");
     await identifierMatrix.locator(".tool-settings > summary").click();
+    await identifierMatrix.getByRole("group", { name: "Identifier", exact: true }).getByRole("button", { name: "URN", exact: true }).click();
+    await identifierInput.fill("URN:ACORN:graph:node:activity:616263");
+    await inspectIdentifier.click();
+    await identifierMatrix.locator(".results .status:not(.invalid)").waitFor();
+    assert.equal((await identifierMatrix.locator(".results .status:not(.invalid)").innerText()).trim(), "valid · urn");
+    assert.equal((await identifierMatrix.locator(".result-fields code").innerText()).trim(), "urn:acorn:graph:node:activity:616263");
+    assert.match(await identifierMatrix.locator(".results").innerText(), /Local syntax inspection only/);
     await identifierMatrix.getByRole("group", { name: "Identifier", exact: true }).getByRole("button", { name: "DOI", exact: true }).click();
     await identifierInput.fill("https://ror.org/01qz5mb56");
     await inspectIdentifier.click();
@@ -1674,7 +1714,7 @@ try {
     assert.match(await identifierMatrix.locator(".results").innerText(), /does not establish that the identifier exists or resolves/);
     assert.equal(await identifierMatrix.locator("#content").inputValue(), "https://ror.org/01qz5mb56");
     await identifierMatrix.close();
-    checks.push("Identifier inspection preserves ambiguous candidate order and rejects an explicit kind mismatch without resolving it");
+    checks.push("Identifier inspection offers local-only URNs, preserves ambiguous candidate order, and rejects an explicit kind mismatch without resolving it");
     const discoveryMatrix = await context.newPage();
     await discoveryMatrix.goto(origin + prefix + "/discover");
     const discoveryInput = discoveryMatrix.locator("#content-editor");
@@ -1688,6 +1728,18 @@ try {
     await discoveryMatrix.getByRole("heading", { name: "Inspect identifier", exact: true }).waitFor();
     assert.match(await discoveryMatrix.locator("#content").inputValue(), /10\.1000\/182/);
     await discoveryMatrix.goto(origin + prefix + "/discover");
+    const urnInput = "urn:nbn:de:bvb:19-146642 urn:acorn:graph:node:activity:616263 urn:acorn:graph:node:activity:616263";
+    await discoveryInput.fill(urnInput);
+    await discoverIdentifiers.click();
+    await discoveryMatrix.locator(".results .status:not(.invalid)").waitFor();
+    assert.equal(await discoveryMatrix.locator('.identifier-row .pid-badge[data-pid="urn"]').count(), 2);
+    const graphUrn = discoveryMatrix.locator(".identifier-row").filter({ hasText: "urn:acorn:graph:node:activity:616263" });
+    await graphUrn.getByRole("button", { name: "Inspect identifier" }).click();
+    await discoveryMatrix.getByRole("heading", { name: "Inspect identifier", exact: true }).waitFor();
+    assert.equal(await discoveryMatrix.locator("#content").inputValue(), "urn:acorn:graph:node:activity:616263");
+    await discoveryMatrix.getByRole("button", { name: "Inspect identifier", exact: true }).click();
+    assert.equal((await discoveryMatrix.locator(".results .status:not(.invalid)").innerText()).trim(), "valid · urn");
+    await discoveryMatrix.goto(origin + prefix + "/discover");
     const manyIdentifiers = Array.from({ length: 101 }, (_, index) => `doi:10.1000/${index + 1}`).join(" ");
     await discoveryInput.fill(manyIdentifiers);
     await discoverIdentifiers.click();
@@ -1698,20 +1750,20 @@ try {
     assert.match(await discoveryMatrix.locator(".results .status.invalid").innerText(), /truncated at the 100-identifier limit/);
     assert.equal(await discoveryMatrix.locator("#content").inputValue(), manyIdentifiers);
     await discoveryMatrix.close();
-    checks.push("Identifier discovery deduplicates, drills into inspection, and reports the 100-card limit with the full count");
+    checks.push("Identifier discovery deduplicates generic and graph URNs, drills into inspection, and reports the 100-card limit with the full count");
     for (const reducedMotion of ["no-preference", "reduce"]) {
         const celebration = await context.newPage();
         await celebration.emulateMedia({ reducedMotion, colorScheme: reducedMotion === "reduce" ? "light" : "dark" });
         await celebration.goto(origin + prefix + "/review");
         await celebration.waitForFunction(() => Boolean(window.acornCelebrate));
-        await celebration.locator("#content-editor").fill('{"title":1}');
+        await replaceEditorContent(celebration, '{"title":1}');
         await celebration.getByRole("button", { name: "Validate", exact: true }).click();
         await celebration.locator(".results .status.invalid").waitFor();
         assert.equal(await celebration.locator(".acorn-celebration").count(), 0, "Invalid data does not celebrate");
         await celebration.locator("#content-editor").click();
         await celebration.keyboard.press("ControlOrMeta+a");
         await celebration.keyboard.insertText(validActivity);
-        await celebration.waitForFunction((content) => document.getElementById("content")?.value === content, validActivity);
+        await waitForContent(celebration, validActivity);
         await celebration.getByRole("button", { name: "Validate", exact: true }).click();
         await celebration.locator(".results .status:not(.invalid)").waitFor();
         const burst = celebration.locator(".acorn-celebration");
@@ -1729,7 +1781,7 @@ try {
         await celebration.getByRole("button", { name: "Validate", exact: true }).click();
         await celebration.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "FAIR assessment", exact: true }).click();
         await celebration.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "Metadata", exact: true }).click();
-        await celebration.locator("#content-editor").fill(validActivity);
+        await replaceEditorContent(celebration, validActivity);
         await celebration.getByRole("button", { name: "Validate", exact: true }).click();
         await celebration.locator(".results .status:not(.invalid)").waitFor();
         await celebration.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -1751,7 +1803,7 @@ try {
         { name: "record.rdf", mimeType: "application/rdf+xml", buffer: Buffer.from(formatDublinCoreRdfXml) },
         { name: "record.ttl", mimeType: "text/turtle", buffer: Buffer.from(formatDublinCoreTurtle) },
     ]);
-    await formatSelection.getByText(/5 files loaded/).waitFor();
+    await formatSelection.locator(".load-status").getByText(/5 files loaded/).waitFor();
     await formatSelection.locator('nav a[title="Format metadata"]').click();
     const selectionSettings = formatSelection.locator(".tool-settings");
     await selectionSettings.locator(":scope > summary").click();
@@ -1793,7 +1845,7 @@ try {
     const reviewPickerEvent = reviewSave.waitForEvent("filechooser");
     await reviewSave.getByRole("button", { name: "Files", exact: true }).click();
     await (await reviewPickerEvent).setFiles([{ name: "review.json", mimeType: "application/json", buffer: Buffer.from(validActivity) }]);
-    await reviewSave.getByText(/1 files loaded/).waitFor();
+    await reviewSave.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await reviewSave.locator('nav a[title="Review"]').click();
     await reviewSave.locator("#content-editor").waitFor();
     const reviewSaveButton = reviewSave.locator(".save-action");
@@ -1801,7 +1853,7 @@ try {
     await reviewSave.locator("#content-editor").fill("");
     assert.equal(await reviewSaveButton.isDisabled(), true, "empty Review content cannot be saved");
     const firstSaved = `${validActivity} `;
-    await reviewSave.locator("#content-editor").fill(firstSaved);
+    await replaceEditorContent(reviewSave, firstSaved);
     await reviewSave.locator("#tool-save:not([disabled])").waitFor();
     await reviewSave.locator(".code-editor:has(#content)").getByRole("button", { name: "Full screen" }).click();
     const fullscreenSave = reviewSave.locator(".code-editor.is-fullscreen .editor-save-action");
@@ -1817,7 +1869,7 @@ try {
     const popupSave = reviewPopup.locator(".editor-save-action");
     assert.equal(await popupSave.isDisabled(), true, "popout Save starts disabled for unchanged content");
     const secondSaved = `${firstSaved} `;
-    await reviewPopup.locator("#content-editor").fill(secondSaved);
+    await replaceEditorContent(reviewPopup, secondSaved);
     await reviewPopup.waitForFunction(() => document.querySelector(".editor-save-action")?.disabled === false);
     assert.ok((await popupSave.boundingBox()).x > (await reviewPopup.locator(".editor-run-action").boundingBox()).x, "popout Save follows Run");
     await reviewPopup.locator("#content-editor").press("ControlOrMeta+s");

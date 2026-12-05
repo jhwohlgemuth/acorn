@@ -1103,6 +1103,28 @@ fn test_synthetic_resume_pdf_exercises_pid_edge_cases() {
     assert_eq!(identifiers, expected);
 }
 #[test]
+fn test_urn_discovery_is_local_and_not_project_identifying() {
+    let directory = tempfile::tempdir().unwrap();
+    let database_path = Some(directory.path().join("urn-discoveries.db"));
+    let sources = vec![SourceDocument::init()
+        .content("Inspect URN:ACORN:graph:node:activity:616263 without resolving it.")
+        .format("text")
+        .source("example.md")
+        .build()];
+    let discoveries = Records::from(sources);
+    assert_eq!(discoveries.len(), 1);
+    assert!(discoveries.candidates().is_empty());
+    let json = serde_json::to_value(&discoveries).unwrap();
+    assert_eq!(json[0]["identifier"], "urn:acorn:graph:node:activity:616263");
+    assert_eq!(json[0]["identifier_type"], "urn");
+    assert_eq!(json[0]["resolution_status"], "not-requested");
+    assert!(json[0]["metadata"].is_null());
+    let database = Database::<Table>::from_path(database_path.clone());
+    database.migrate().unwrap();
+    assert!(discoveries.persist(&database_path).is_empty());
+    assert_eq!(database.row_count(Table::Discoveries).unwrap(), 1);
+}
+#[test]
 fn test_typed_gather_record_preserves_lowercase_wire_values() {
     let report = Report::new(
         &[LifecycleState::Found.check("10.1234/example".to_string(), None, Some("example.md".to_string()))],

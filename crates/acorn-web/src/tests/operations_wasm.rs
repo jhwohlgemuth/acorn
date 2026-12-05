@@ -181,7 +181,7 @@ fn test_discovery_example_covers_every_supported_pid_kind() {
     let result = run(Tool::Discover, &example_request(Tool::Discover)).unwrap();
     let identifiers = result["identifiers"].as_array().unwrap();
     for kind in [
-        "ark", "arxiv", "doi", "handle", "isbn", "isni", "orcid", "patent", "raid", "ror", "rrid", "swhid",
+        "ark", "arxiv", "doi", "handle", "isbn", "isni", "orcid", "patent", "raid", "ror", "rrid", "swhid", "urn",
     ] {
         assert!(
             identifiers.iter().filter(|identifier| identifier["kind"] == kind).count() >= 2,
@@ -213,6 +213,33 @@ fn test_each_readability_metric_keeps_its_portable_score() {
             "{metric}: {result}"
         );
     }
+}
+#[wasm_bindgen_test]
+fn test_graph_urn_discovery_round_trips_through_inspection() {
+    let value = "urn:acorn:graph:node:activity:616263";
+    let discovery = run(
+        Tool::Discover,
+        &Request {
+            input: value.into(),
+            ..Request::default()
+        },
+    )
+    .expect("graph URN discovery");
+    assert_eq!(discovery["count"], 1, "{discovery}");
+    assert_eq!(discovery["identifiers"][0]["kind"], "urn", "{discovery}");
+    assert_eq!(discovery["identifiers"][0]["normalized"], value, "{discovery}");
+    let inspection = run(
+        Tool::Inspect,
+        &Request {
+            input: value.into(),
+            kind: "urn".into(),
+            ..Request::default()
+        },
+    )
+    .expect("graph URN inspection");
+    assert_eq!(inspection["status"], "valid", "{inspection}");
+    assert_eq!(inspection["kind"], "urn", "{inspection}");
+    assert_eq!(inspection["normalized"], value, "{inspection}");
 }
 #[wasm_bindgen_test]
 fn test_identifier_boundaries_keep_ambiguity_and_full_discovery_count() {

@@ -9,6 +9,7 @@ use crate::agent::{CostDetails, LimitDetails, Model, ModelDetails, Weight, Weigh
 use crate::codec::DocumentCodec;
 use crate::enrichment::Provider;
 use crate::hardware::{CpuArchitecture, GpuArchitecture, Resource, Vendor};
+use crate::pid::{PersistentIdentifierParse, URN};
 use crate::standard::cff::{Agent, Cff, IdentifierType};
 use crate::standard::rads::aspect::{Autonomy, Availability, Data, DataDescription, Modality, Motivity, Quality, SoftwarePortability};
 use crate::standard::rads::output::{Access, Affiliation, Award, Contributor, Funding};
@@ -825,6 +826,20 @@ fn test_logbook_discovered_identifier_length_boundary() {
     assert_eq!(identifier, format!("openalex-{}-qxrbtusdyfdrtyqq", "a".repeat(74)));
     assert_eq!(identifier.len(), 100);
     assert!(crate::validation::rules::kebabcase(&identifier).is_ok(), "{identifier}");
+}
+#[test]
+fn test_logbook_discovered_identifier_is_urn_mintable() {
+    [
+        Provider::CiteAs.discovered_identifier(""),
+        Provider::CiteAs.discovered_identifier("研究 café"),
+        Provider::OpenAlex.discovered_identifier(&"source value/".repeat(20)),
+        Provider::Orcid.discovered_identifier("0000-0002-1825-0097"),
+    ]
+    .into_iter()
+    .for_each(|identifier| {
+        assert!(identifier.is_ascii() && !identifier.is_empty(), "{identifier}");
+        assert!(URN::is_valid(format!("urn:example:{identifier}")), "{identifier}");
+    });
 }
 #[test]
 fn test_logbook_discovered_identifier_normalization() {

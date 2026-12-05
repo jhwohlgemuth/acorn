@@ -10,13 +10,23 @@ use dioxus::prelude::*;
 use serde_json::{json, Value};
 
 fn identifiers(text: &str) -> Vec<Identifier> {
-    Identifier::find_all(text)
+    let found = Identifier::find_all(text);
+    let local = found
+        .iter()
+        .filter(|identifier| identifier.kind == PID::URN)
+        .map(|identifier| identifier.value.to_ascii_lowercase())
+        .collect::<Vec<_>>();
+    found
         .into_iter()
         .filter(|identifier| {
             matches!(
                 identifier.kind,
                 PID::DOI | PID::Arxiv | PID::Handle | PID::ISNI | PID::ORCID | PID::RAID | PID::ROR | PID::SWHID
             )
+        })
+        .filter(|identifier| {
+            let value = identifier.value.to_ascii_lowercase();
+            !local.iter().any(|urn| urn.contains(&value))
         })
         .filter_map(|identifier| identifier.normalized())
         .collect::<BTreeSet<_>>()
@@ -55,6 +65,15 @@ fn report_values(value: &Value) -> Vec<String> {
         | _ => Vec::new(),
     }
 }
+fn urns(text: &str) -> Vec<Identifier> {
+    Identifier::find_all(text)
+        .into_iter()
+        .filter(|identifier| identifier.kind == PID::URN)
+        .filter_map(|identifier| identifier.normalized())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
 #[component]
 pub(super) fn ResolveIdentifiers(report: Option<Value>) -> Element {
     let mut text = use_signal(String::new);
@@ -65,6 +84,7 @@ pub(super) fn ResolveIdentifiers(report: Option<Value>) -> Element {
     let mut error = use_signal(String::new);
     let mut result = use_signal(|| None::<(String, Value)>);
     let selected = identifiers(&text());
+    let local_urns = urns(&text());
     let needs_orcid = selected.iter().any(|identifier| identifier.kind == PID::ORCID);
     let orcid_profile = needs_orcid.then_some(profile());
     let needs_raid = selected.iter().any(|identifier| identifier.kind == PID::RAID);
@@ -85,6 +105,7 @@ pub(super) fn ResolveIdentifiers(report: Option<Value>) -> Element {
             label {"Identifiers" textarea {value:text(),maxlength:"32768",rows:"4",disabled:busy(),placeholder:"10.1234/example",oninput:move|event|{text.set(event.value());consent.set(String::new());}}}
             p {"{selected.len()} supported, distinct identifiers · maximum 20 per request"}
             ul {for identifier in &selected {li {"{identifier.kind}: {identifier.value}"}}}
+            if !local_urns.is_empty() {p {class:"small muted","{local_urns.len()} URN value(s) remain local discovery evidence and are excluded from reviewed network resolution."}}
             if needs_orcid {label {"ORCID profile" input {value:profile(),maxlength:"64",disabled:busy(),oninput:move|event|{profile.set(event.value());consent.set(String::new());}}}p {"Save the token as an Endpoint credential for https://pub.orcid.org. The token stays native."}}
             if needs_raid {label {"RAiD profile" input {value:raid_profile(),maxlength:"64",disabled:busy(),oninput:move|event|{raid_profile.set(event.value());consent.set(String::new());}}}p {"Save the token as an Endpoint credential for https://api.raid.org. Custom RAiD service points require the CLI."}}
             ToggleField {label:"Allow lookup of exactly these identifiers",checked:confirmed,disabled:busy()||selected.is_empty()||selected.len()>20,onchange:{let identity=identity.clone();move|allow:bool|consent.set(if allow{identity.clone()}else{String::new()})}}

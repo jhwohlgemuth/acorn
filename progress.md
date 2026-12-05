@@ -1,3 +1,11 @@
+## Implementation — Minted research-activity names (AID)
+- Plan: `.wiki/features/rad-activity-identifiers.md`; active phase: none; state: blocked on owner decisions.
+- Authorized scope and decisions: AID-01 only. Mintability compatibility was decided on 2026-12-05: `rules::kebabcase` now rejects empty, non-ASCII and malformed-hyphen values. Namespace authority and stability policy remain owner decisions.
+- Baseline and local work: `084ff00f` plus pre-existing uncommitted URN-04 work; AID-01 added tests in `crates/acorn-schema/src/validation/tests/custom.rs` and `crates/acorn-schema/src/standard/rads/tests/mod.rs`.
+- Verified state: `cargo nextest run -p acorn-schema kebab logbook` 27 passed; `cargo clippy -p acorn-schema --no-deps --all-targets` no warnings; wiki validator passed (uncommitted tree, 2026-12-04).
+- Remaining work: AID-02 onward, linked in the plan.
+- Next action: record the owner's namespace and stability choices in the plan's Open decisions, then unblock AID-02.
+
 ## Implementation — Untrusted agent-generated content (UNT)
 - Plan: [.wiki/refactors/agent-generated-content.md](.wiki/refactors/agent-generated-content.md); active phase: none; state: UNT-01 through UNT-04 are implemented and pruned. Next eligible: UNT-05 (ready).
 - Authorized scope and decisions: `Untrusted` remains transparent in serialization and JSON Schema; every fix text field will be wrapped regardless of producer; RAD records no generation source. Confirmation-required planning now requires a per-fix approval matching the current fix ID and finding fingerprint.
@@ -964,12 +972,12 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 
 ## Implementation — URN persistent identifiers (December 2)
 
-- Plan: `.wiki/features/urn-persistent-identifiers.md`; URN-01 and URN-02 are implemented, verified and pruned. Next eligible: URN-03 (ready).
+- Plan: `.wiki/features/urn-persistent-identifiers.md`. URN-01 through URN-04 are implemented, verified and pruned, along with the URN-04S–URN-04AA smoke repairs. Remaining: URN-04AB (ready) and URN-05 (planned).
 - Contract: public portable `URN`/`PID::URN`, `rules::urn`, `#[validate(urn)]` and declared typed URNs share RFC 8141 generic syntax and assigned-name identity. HTTP(S)-only fields, custom schemes, patent approximation, graph bytes and the local-only/non-resolving boundary remain unchanged.
-- Baseline and local work: `e4afe40c`; URN-02 modifies the validation derive allowlist, scalar rule, typed-identifier dispatch and focused validation/RAD/graph tests. The Schema roots lock is released.
-- Verified state: `cargo nextest run --package acorn-macros` 54/54; schema validation 58/58; RAD tests 106/106; graph tests 7/7; focused patent crosswalk 1/1; `cargo check --package acorn-schema --no-default-features --features alloc` passes. The graph regression proves equivalent complete `urn:acorn:graph:*` values share one typed identity while retaining syntax-only semantics.
-- Budget: URN-02 remained within its five-hour slice.
-- Blockers / failed approaches: none.
-- Next action: Execute URN-03 from its exact write set, adding `urn` to Rust/WASM declarations and WebMCP allowlists without adding network resolution.
+- Baseline and local work: `084ff00f` plus uncommitted URN-04, AID-01 and smoke-repair changes. No lock is held.
+- Verified state (2026-12-05, uncommitted tree): `make lint test` passed. acorn-schema passed 636/636 with the tightened kebabcase rule. The resolve tests passed 8/8, `cargo nextest run -p acorn-lib --features analysis discovery` passed 59/59, and `make web-test-wasm` passed 16 operation tests plus 1 template test. The root-path parity smoke passed 60 checks against a fresh release bundle, and acorn-desktop compiles.
+- Review fixes: reviewed resolution drops identifiers inside a URN. The fullscreen map check compares against the viewport again, and `html:has(:fullscreen){scrollbar-gutter:auto}` closes a 15 px fullscreen gap. Disclosure checks assert their default state, and load-status checks look only inside `.load-status`. The URN discovery test cleans up its temp database through `tempfile`. Smoke fixtures clear CodeMirror before `fill()`, because one large replace-all edit stalls Chromium layout, and they normalize the sample's CRLF line endings when loading it. The URN-04Z fake resize and the URN-04AA first-match approach were replaced.
+- Open: `graph-smoke.mjs` is stale against the committed graph UI. The Focus radius locator is fixed, and the USWDS icon-size assertion is next (URN-04AB). A Turtle export probe found graph class, node and predicate URNs. The `/acorn` base-path parity smoke has not run yet.
+- Next action: run URN-04AB, then URN-05 documentation and integration gates.
 
-Git commit message: Add URN validation and per-fix approvals
+Git commit message: Complete browser and gather URN support and require mintable RAD identifiers

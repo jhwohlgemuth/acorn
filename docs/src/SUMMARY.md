@@ -22,6 +22,7 @@
     - [Computation](./concepts/aspect/computation.md)
   - [Standards, formats, and interoperability](./concepts/standards.md)
     - [Dublin Core](./concepts/dublin-core.md)
+    - [Uniform Resource Names](./concepts/urn.md)
   - [Persistent identifier lifecycle](./concepts/persistent-identifiers.md)
   - [Metadata enrichment](./concepts/enrichment.md)
   - [Similarity and distance](./concepts/similarity.md)

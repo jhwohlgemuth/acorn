@@ -104,13 +104,14 @@ Metadata models share validators from `acorn-schema`. Each schema chooses which 
 | [ISO 23527:2022](https://www.iso.org/standard/75931.html) | RAiD metadata and identifiers use the modeled RAiD representation. Local validation checks the identifier form and metadata rules; it does not query the RAiD service. |
 | [ISO/IEC 18670:2025](https://www.iso.org/standard/89985.html) | SWHIDs use the canonical v1.2 identifier model supported by ACORN. Resolution is a separate network operation. |
 | [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902) | `acorn-diff` exposes all six JSON Patch operation shapes. Generated patches use deterministic key ordering and the add, remove, and replace subset. |
+| [RFC 8141](https://www.rfc-editor.org/rfc/rfc8141) | Generic [URNs](urn.md) use RFC 8141 syntax, normalization, and assigned-name equivalence. ACORN does not check IANA namespace registration, namespace-specific rules, assignment, or resolution. |
 | [RFC 8493](https://www.rfc-editor.org/rfc/rfc8493) | BagIt import, download, and export validate the declaration, safe payload paths, complete manifests, and SHA-256 or SHA-512 checksums before publishing payload data. |
 
 The year and date rules are intentionally different. A standalone year may represent older material, while the shared calendar-date rule is a narrower modern-date profile. Individual metadata models may add stricter range or chronology checks.
 
 ### Persistent identifiers
 
-ACORN has local parsers for ARK, arXiv, DOI, Handle, ISBN, ISNI, ORCID, RAiD, ROR, RRID, SWHID, United States patent identifiers, and HTTP(S) URLs. Structured person and organization identifiers also check that known scheme names, scheme URIs, and identifier values agree.
+ACORN has local parsers for ARK, arXiv, DOI, Handle, ISBN, ISNI, ORCID, RAiD, ROR, RRID, SWHID, United States patent identifiers, generic [URNs](urn.md), and HTTP(S) URLs. Structured person and organization identifiers also check that known scheme names, scheme URIs, and identifier values agree.
 
 These checks establish syntax, normalization, checksum, or scheme coherence. They do not establish ownership, registry status, publication status, or a relationship to the research activity. See [Persistent identifier lifecycle](persistent-identifiers.md) for each parser, canonical form, and resolver boundary.
 

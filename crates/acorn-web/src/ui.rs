@@ -685,6 +685,7 @@ fn identifier_choices() -> Vec<(String, &'static str, &'static str)> {
                 | PID::ROR => Some(("ROR", "Research Organization Registry")),
                 | PID::RRID => Some(("RRID", "Research Resource Identifier")),
                 | PID::SWHID => Some(("SWHID", "Software Heritage Identifier")),
+                | PID::URN => Some(("URN", "Uniform Resource Name")),
                 | _ => None,
             };
             label.map(|(abbreviation, title)| (kind.to_string(), abbreviation, title))

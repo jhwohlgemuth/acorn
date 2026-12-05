@@ -1,6 +1,7 @@
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark;background:#1f2229;color:#abb2bf;font-size:14px}
 *{box-sizing:border-box}
 html{overflow-y:auto;scrollbar-gutter:stable}
+html:has(:fullscreen){scrollbar-gutter:auto}
 body{margin:0}
 button,input,select,textarea{font:inherit}
 button,a,input,select,textarea{touch-action:manipulation}
@@ -1437,7 +1438,7 @@ main:has(.home){padding-top:20px;padding-bottom:54px}
 main:has(.home) .page-toolbar{margin:-8px 0 0}
 .workspace[data-theme=grid] main:has(.home) .page-toolbar{margin:-12px 0 0}
 .home{min-height:calc(100dvh - 98px);max-width:560px;gap:0}
-.home-banner{--banner-width:280px;--banner-top:-12px;--banner-bottom:-24px;flex-shrink:0}
+.home-banner{--banner-width:280px;--banner-top:-12px;--banner-bottom:-23px;flex-shrink:0}
 .home h1.home-subtitle{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:22px;font-weight:500;letter-spacing:1.2px;margin:0 0 26px;color:var(--text);transform:translateY(-10px)}
 .home-brand{margin-bottom:48px;transform:translateY(-10px)}
 .home .home-brand h1.home-subtitle{margin:0;transform:none}
@@ -1468,7 +1469,7 @@ main:has(.home),.compact main:has(.home){min-height:calc(100dvh - 56px);padding:
 }
 @media(max-height:760px){
 #home-actions{padding-block:8px}
-.home-banner{--banner-width:220px;--banner-bottom:-20px}
+.home-banner{--banner-width:220px;--banner-bottom:-15px}
 .home h1.home-subtitle{font-size:20px;margin-bottom:22px}
 .home-brand{margin-bottom:36px}
 .home .load-tile{min-height:74px;padding:8px 4px}
