@@ -33,7 +33,7 @@ Capability/UX work precedes manual acceptance. These are eligible slices, not co
 
 | Phase | Remaining outcome | Primary lock |
 | --- | --- | --- |
-| URN-03 | Expose URNs through WASM and WebMCP without adding resolution authority. | acorn-wasm public bindings |
+| URN-04 | Offer URNs in browser Inspect/examples and keep gathered URNs local-only. | browser identifier presentation |
 | FMT-09 | Integrate existing native review affordances into the shared Format page. | Shared browser/desktop format presentation |
 | GAT-00 | Qualify and wire the bounded optional HTML/CSS extraction dependency. | Workspace graph |
 | BWP-03 / BWP-06 | Remove the binding round trip and improve observer ownership, with measurements. | WASM bindings / syntax effects, respectively |
@@ -106,7 +106,7 @@ Order favors remaining capability work and readiness; acceptance-only and indefi
 | 56 | [Needle 2 to Needle 3 upgrade](migrations/needle-3-upgrade.md) | waiting-on-validation | high | medium | A | High | Needle and Windows work deferred; historical Linux passes do not close the native Windows release row. |
 | 57 | [Headless CI SharePoint JSONL download](features/sharepoint-headless-ci-download/index.md) | planned | high | high | A− | High | Shared auth exists; SPD-26 accepted capture/native handoff and tenant federation approval precede HCI. |
 | 58 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | planned | high | medium | not-assessed | High | Added 2026-12-01 after the portfolio review. `Untrusted`, typed inference, terminal rendering and per-fix approval are implemented; UNT-05 fix proposal prose is ready. |
-| 59 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | planned | high | medium | A− | High | Added 2026-12-02 after the portfolio review. Portable RFC 8141 syntax, typed RAD validation and deterministic graph identity are implemented; URN-03 WASM/WebMCP exposure is ready. |
+| 59 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | planned | high | medium | A− | High | Added 2026-12-02 after the portfolio review. Portable RFC 8141 syntax, typed RAD validation and deterministic graph identity and WASM/WebMCP exposure are implemented; URN-04 browser and gather behavior is ready. |
 
 ## Coordination records
 

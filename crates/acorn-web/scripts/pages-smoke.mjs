@@ -654,7 +654,7 @@ try {
     await previousOptions.click();
     await page.waitForFunction(() => {
         const bar = document.querySelector('.choice-bar[aria-label="Standard"]');
-        const stride = bar.children[1].offsetLeft - bar.children[0].offsetLeft;
+        const stride = bar.children[1].getBoundingClientRect().left - bar.children[0].getBoundingClientRect().left;
         return Math.abs(bar.parentElement.scrollLeft - 6 * stride) < 2;
     });
     assert.deepEqual(await visibleStandards(), ["INV", "KIT", "MK"], "The left arrow moves three options");
@@ -706,7 +706,7 @@ try {
     await readabilityControls.locator(".number-plain").fill("70");
     const validationTypes = page.getByRole("group", { name: "Skip check types" });
     assert.equal(await validationTypes.locator("button .nav-icon").count(), 5);
-    assert.ok((await validationTypes.getByRole("button", { name: "FAIR", exact: true }).boundingBox()).height <= 32);
+    assert.ok((await validationTypes.getByRole("button", { name: "FAIR", exact: true }).boundingBox()).height <= 38, "Wide Skip checks keep their compact 38px height");
     const settingsHeader = toolSettings.locator(":scope > summary");
     const headerHeight = (await settingsHeader.boundingBox()).height;
     await validationTypes.getByRole("button", { name: "FAIR", exact: true }).click();

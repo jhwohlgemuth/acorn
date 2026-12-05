@@ -141,7 +141,7 @@ const TYPESCRIPT_DEFINITIONS: &str = r#"
 export type DiagnosticKind = "parse" | "validation";
 export type DiffMode = "json-patch" | "unified";
 export type IdentifierInspectionStatus = "ambiguous" | "invalid" | "valid";
-export type IdentifierKind = "ark" | "arxiv" | "doi" | "handle" | "isbn" | "isni" | "orcid" | "patent" | "raid" | "ror" | "rrid" | "swhid";
+export type IdentifierKind = "ark" | "arxiv" | "doi" | "handle" | "isbn" | "isni" | "orcid" | "patent" | "raid" | "ror" | "rrid" | "swhid" | "urn";
 export type BigODominance = "left" | "right" | "equivalent" | "incomparable" | "undetermined";
 export type SymbolGrowth = "growing" | "fixed-positive" | "fixed-log-base" | "shrinking-positive";
 export interface BigOComparisonInput {

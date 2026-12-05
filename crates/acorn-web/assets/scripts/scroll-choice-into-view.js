@@ -29,11 +29,12 @@ requestAnimationFrame(() => {
         const layout = () => {
             const buttons = choices.querySelectorAll('button');
             const mobile = matchMedia('(max-width: 700px)').matches;
-            const wide = matchMedia('(min-width: 1200px)').matches;
+            // Mirror app.css: only wide Settings choices get a 52px minimum column.
+            const wideSettings = Boolean(control.closest('.tool-settings')) && matchMedia('(min-width: 1200px)').matches;
             const widths = choices.style.getPropertyValue('--choice-columns').match(/[\d.]+px/g) || [];
             const naturalWidth = widths.reduce((total, width) => {
                 const size = parseFloat(width);
-                return total + (mobile ? Math.max(80, size) : wide ? Math.max(52, size) : size);
+                return total + (mobile ? Math.max(80, size) : wideSettings ? Math.max(52, size) : size);
             }, 0) + Math.max(0, buttons.length - 1) + 6;
             const overflow = naturalWidth > control.parentElement.clientWidth + 1;
             control.dataset.overflow = String(overflow);

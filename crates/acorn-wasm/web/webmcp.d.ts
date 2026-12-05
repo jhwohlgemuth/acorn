@@ -10,7 +10,7 @@ export type ErrorCode =
     | "invalid_arguments"
     | "result_too_large";
 export type IdentifierInspectionStatus = "ambiguous" | "invalid" | "valid";
-export type IdentifierKind = "ark" | "arxiv" | "doi" | "handle" | "isbn" | "isni" | "orcid" | "patent" | "raid" | "ror" | "rrid" | "swhid";
+export type IdentifierKind = "ark" | "arxiv" | "doi" | "handle" | "isbn" | "isni" | "orcid" | "patent" | "raid" | "ror" | "rrid" | "swhid" | "urn";
 export type InstallationStatus = "disposed" | "installed" | "unsupported";
 export type MetadataFormat = "cff" | "json" | "jsonc" | "json-ld" | "markdown" | "rdf-xml" | "text" | "turtle" | "yaml" | "zon";
 export type MetadataStandard =

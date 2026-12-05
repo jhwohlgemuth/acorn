@@ -32,7 +32,7 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 - ISBN parsing already accepts `urn:isbn:...`, and DataCite already contains `RelatedIdentifierType::Urn`. The RAD-to-DataCite crosswalk also labels patent identifiers as DataCite `URN` values because DataCite has no patent identifier type. These established specialized/vocabulary behaviors must not be silently reclassified or broken by generic URN validation.
 - `rules::urn` and `#[validate(urn)]` now delegate to the canonical generic parser, and declared `TypedIdentifier` URN schemes use that rule while custom schemes and HTTP(S)-only fields retain their prior contracts. Equivalent complete URNs share deterministic graph identity by assigned name, including existing `urn:acorn:graph:*` values. Macro, validation, RAD, graph, patent-crosswalk and alloc-only gates passed on 2026-12-04.
 - The portable research graph emits node IRIs as `urn:acorn:graph:node:<kind>:<hex>` and predicate/class IRIs under `urn:acorn:graph:*`. `acorn-web/assets/syntax.js` and `acorn-web/editor/editor.js` already highlight `urn:`. These are syntax-level uses of an unregistered `acorn` namespace, not evidence of an IANA namespace registration or a resolver.
-- `acorn-wasm` discovery and inspection consume the core `Identifier` API, but their TypeScript `IdentifierKind` union and WebMCP `IDENTIFIER_KINDS` allowlist omit `urn`. `acorn-web` builds its Inspect kind selector from a manual PID match that also omits URN.
+- `acorn-wasm` discovery and inspection expose `urn` in the generated `IdentifierKind` union, `webmcp.d.ts`, and the WebMCP `IDENTIFIER_KINDS` input/result allowlist, with unchanged limits, no-network annotations, and syntax-only `valid` semantics. Rust tests cover explicit and inferred generic URNs, invalid URNs, and ISBN-before-URN precedence in inspection and discovery; adapter tests cover URN schema, inspection, and discovery results. `cargo nextest run -p acorn-wasm` (46 passed), `node --test crates/acorn-wasm/web/webmcp.test.mjs` (28 passed), the wasm32 check, and focused all-target Clippy passed on 2026-12-04. `acorn-web` still builds its Inspect kind selector from a manual PID match that omits URN.
 - Browser and WebMCP inspection explicitly avoid resolution. The desktop reviewed resolver supports provider-backed DOI, arXiv, Handle, ISNI, ORCID, RAiD, ROR, and SWHID values and excludes generic URNs; that exclusion is the correct initial trust boundary.
 - Gather persists discoveries and only lets selected project-like kinds create or merge candidates. A generic URN can name any resource, so discovery should retain it as evidence without automatically treating it as a project identity or attempting resolution.
 - [RFC 8141](https://www.rfc-editor.org/rfc/rfc8141.html) defines the generic URN grammar, optional r/q/f components, and equivalence rules. Scheme and namespace identifiers are case-insensitive; NSS case is preserved unless a namespace says otherwise; percent triplets are not decoded; and optional components are ignored for generic URN equivalence. The RFC also states that syntax alone does not establish namespace registration or valid assignment. The [IANA URN namespace registry](https://www.iana.org/assignments/urn-namespaces) is live external state and is not currently embedded in ACORN.
@@ -60,8 +60,7 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 # Dependencies and coordination
 
 - The Schema roots lock is released. Future PID/standards root work does not overlap the remaining URN phases.
-- URN-03 consumes the landed Rust wire contract. Coordinate its adapter files with WME evaluation work and any `acorn-wasm` binding owner.
-- URN-04 follows URN-03 and coordinates `acorn-web` UI/smoke files with ABW, GPH, BWP, and FMT. `ui.rs`, `parity-smoke.mjs`, and related browser files are already dirty in the planning baseline; execution must rebaseline and preserve those changes rather than assuming an exclusive clean tree.
+- URN-04 coordinates `acorn-web` UI/smoke files with ABW, GPH, BWP, and FMT. `ui.rs`, `parity-smoke.mjs`, and related browser files are already dirty in the planning baseline; execution must rebaseline and preserve those changes rather than assuming an exclusive clean tree.
 - GPH-07 remains a combined-source/browser acceptance phase. URN-04 adds focused regression coverage for existing graph URNs but does not reopen the graph implementation or satisfy GPH-07's external acceptance matrix.
 - URN-05 runs after every implementation slice and owns the final documentation and broad validation handoff. No phase requires network access or external namespace registration.
 
@@ -86,22 +85,11 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 
 # Execution phases
 
-## URN-03 — Expose URNs through WASM and WebMCP
+## URN-04 — Complete browser and gather behavior
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-wasm/src/lib.rs`, `crates/acorn-wasm/src/tests.rs`, `crates/acorn-wasm/web/webmcp.js`, `crates/acorn-wasm/web/webmcp.d.ts`, `crates/acorn-wasm/web/webmcp.test.mjs`
-- Primary integration lock: acorn-wasm public bindings
-- Outcome: Add `urn` to the generated/public identifier-kind union, Rust discovery and inspection fixtures, WebMCP input schema and result validation, and adapter tests. Preserve the existing input/result limits, deterministic candidate order, no-network annotations, and syntax-only semantics.
-- Focused validation: `cargo nextest run -p acorn-wasm`; `node --test crates/acorn-wasm/web/webmcp.test.mjs`; `cargo check -p acorn-wasm --target wasm32-unknown-unknown` when the target is installed.
-- Handoff: Remove URN-03 after Rust, declaration, adapter, and schema allowlists agree byte-for-byte on `urn`. Mark URN-04 ready.
-
-## URN-04 — Complete browser and gather behavior
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: URN-03; rebaseline the dirty browser files and coordinate ABW/GPH ownership before editing
+- Prerequisites: rebaseline the dirty browser files and coordinate ABW/GPH ownership before editing
 - Exact write set: `crates/acorn-lib/src/analyzer/host/discovery/tests/mod.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/tests/operations_wasm.rs`, `crates/acorn-web/src/host/intake/resolve.rs`, `crates/acorn-web/src/host/intake/resolve/tests.rs`, `crates/acorn-web/assets/examples/discovery.txt`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/scripts/graph-smoke.mjs`
 - Primary integration lock: browser identifier presentation
 - Outcome: Offer URN in the Inspect selector, include generic and graph URNs in browser examples and focused smoke coverage, preserve filters/drill-in, and state that generic URNs are local-only and excluded from reviewed resolution. Extend gather characterization to retain URNs without project-candidate creation or network resolution. Verify the existing syntax grammars already cover `urn:` and leave them unchanged.
@@ -112,7 +100,7 @@ The portfolio was reviewed on 2026-12-01, so a new portfolio-wide currency revie
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: URN-03 and URN-04 removed after passing focused validation
+- Prerequisites: URN-04 removed after passing focused validation
 - Exact write set: `docs/src/concepts/persistent-identifiers.md`, `docs/src/concepts/standards.md`, `docs/src/packages/acorn-schema.md`, `docs/src/packages/acorn-web.md`, `docs/src/cli-reference/commands/gather.md`, `crates/acorn-web/README.md`, `.wiki/features/urn-persistent-identifiers.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: PID documentation and final validation
 - Outcome: Document the first-class URN API and lifecycle, the syntax/registration/assignment/resolution distinctions, specific-parser precedence, local-only gather and browser behavior, and the status of `urn:acorn:graph:*`. Run the broad repository gates and retire this plan only when every acceptance criterion has durable code, test, and documentation evidence.

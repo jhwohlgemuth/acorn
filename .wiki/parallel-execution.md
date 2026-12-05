@@ -68,7 +68,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | FBQ-01 | [Frontend static analysis and release minification](testing/frontend-build-quality.md) | frontend asset inventory |
 | PID-14 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | CI build entry points |
 | PID-01 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | portable PID helpers |
-| URN-03 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | acorn-wasm public bindings |
+| URN-04 | [Make URNs first-class persistent identifiers](features/urn-persistent-identifiers.md) | browser identifier presentation |
 | PVR-01 | [Automate visual regression tests for report PowerPoint decks](testing/powerpoint-report-visual-regression.md) | report command tests |
 | WME-01 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | WebMCP evaluation data |
 | WME-08 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | CI/build |

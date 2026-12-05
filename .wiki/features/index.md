@@ -16,7 +16,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [CZML standard data model](czml-standard-model/index.md) — CZM-14 public usage/classification documentation; optional AGI types require a confirmed consumer.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
-- [Make URNs first-class persistent identifiers](urn-persistent-identifiers.md) — Portable RFC 8141 syntax, typed RAD validation, and deterministic graph identity are implemented; URN-03 WASM/WebMCP exposure is ready.
+- [Make URNs first-class persistent identifiers](urn-persistent-identifiers.md) — Portable RFC 8141 syntax, typed RAD validation, and deterministic graph identity are implemented; WASM/WebMCP exposure is implemented; URN-04 browser and gather behavior is ready.
 - [Add read-only dPID research-object support](dpid-research-object-support.md) — Resolver/trust fixtures, PID/RO-Crate model and read-only adapters remain.
 - [Pilot optional CEL metadata validation profiles](cel-validation-profile-pilot.md) — Rule owner, representative corpus and enforceable runtime budgets before optional CEL integration.
 - [Azure Cosmos DB bucket downloads](azure-cosmos-buckets.md) — Named consumer/container and SDK qualification before Cosmos integration.

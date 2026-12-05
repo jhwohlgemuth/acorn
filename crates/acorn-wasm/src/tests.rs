@@ -13,7 +13,7 @@ const CFF_FIXTURE: &str = include_str!("../../../tests/fixtures/CITATION.cff");
 const DATACITE_FIXTURE: &str = include_str!("../../../tests/fixtures/schema/datacite.json");
 const DUBLIN_CORE_FIXTURE: &str = include_str!("../../../tests/fixtures/schema/dublin-core-format.json");
 const INVENIO_FIXTURE: &str = include_str!("../../../tests/fixtures/schema/invenio-format.json");
-const VALID_IDENTIFIERS: [(&str, &str); 12] = [
+const VALID_IDENTIFIERS: [(&str, &str); 13] = [
     ("ark", "https://n2t.net/ark:/13030/xf93gt2q"),
     ("arxiv", "https://arxiv.org/abs/2106.09685"),
     ("doi", "https://doi.org/10.1000/182"),
@@ -26,6 +26,7 @@ const VALID_IDENTIFIERS: [(&str, &str); 12] = [
     ("ror", "https://ror.org/01qz5mb56"),
     ("rrid", "RRID:SCR_003512"),
     ("swhid", "swh:1:cnt:4d99d2d18326621ccdd70f5ea66c2e2ac236ad8b"),
+    ("urn", "urn:example:a%2fb"),
 ];
 const VALID_RESEARCH_ACTIVITY: &str = include_str!("../../../tests/fixtures/data/valid_project/index.json");
 fn datacite_project_json() -> String {
@@ -274,6 +275,16 @@ fn test_discover_identifiers_filters_urls_and_normalizes_supported_pids() {
         Some("10.1000/182")
     );
     assert_eq!(result.identifiers.get(1).map(|identifier| &identifier.kind), Some(&PID::RRID));
+}
+#[test]
+fn test_discover_identifiers_keeps_generic_urns_after_specific_parsers() {
+    let result = discover_identifiers("Book urn:isbn:0451450523 and artifact urn:example:A%2fb here");
+    let found = result
+        .identifiers
+        .iter()
+        .map(|identifier| (&identifier.kind, identifier.normalized.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(found, [(&PID::ISBN, "0-451-45052-3"), (&PID::URN, "urn:example:A%2Fb")]);
 }
 #[test]
 fn test_dublin_core_crosswalk_supports_turtle_and_requires_rad_context() {
@@ -531,6 +542,15 @@ fn test_inspect_identifier_infers_unambiguous_values() {
     assert_eq!(result.normalized.as_deref(), Some("10.1000/182"));
 }
 #[test]
+fn test_inspect_identifier_prefers_specific_parsers_for_urns() {
+    let generic = inspect_identifier("urn:example:A%2fb", None).unwrap();
+    let isbn = inspect_identifier("urn:isbn:0451450523", None).unwrap();
+    assert_eq!(generic.status, IdentifierInspectionStatus::Valid);
+    assert_eq!(generic.kind, Some(PID::URN));
+    assert_eq!(generic.normalized.as_deref(), Some("urn:example:A%2Fb"));
+    assert_eq!(isbn.kind, Some(PID::ISBN));
+}
+#[test]
 fn test_inspect_identifier_rejects_invalid_mismatched_and_unsupported_values() {
     assert_eq!(
         inspect_identifier("https://doi.org/10.1000/182", Some("isbn")).unwrap(),
@@ -538,6 +558,10 @@ fn test_inspect_identifier_rejects_invalid_mismatched_and_unsupported_values() {
     );
     assert_eq!(
         inspect_identifier("not an identifier", None).unwrap(),
+        IdentifierInspectionResult::invalid()
+    );
+    assert_eq!(
+        inspect_identifier("urn:-bad:artifact", Some("urn")).unwrap(),
         IdentifierInspectionResult::invalid()
     );
     assert!(inspect_identifier("https://example.org", Some("url")).is_err());

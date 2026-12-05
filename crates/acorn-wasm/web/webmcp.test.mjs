@@ -328,6 +328,20 @@ test("identifier inspection preserves valid invalid and ambiguous results", asyn
     assert.deepEqual((await adapter.inspectPersistentIdentifier({ value: "0000-0002-2057-9115" })).result.candidates, ["isni", "orcid"]);
 });
 
+test("identifier inspection and discovery accept generic URN results", async () => {
+    const calls = [];
+    const urn = { candidates: [], kind: "urn", normalized: "urn:example:A%2Fb", status: "valid" };
+    const adapter = createAcornWebMcpAdapter(bindings({
+        discoverPersistentIdentifiers: () => ({ count: 1, identifiers: [{ kind: "urn", normalized: "urn:example:A%2Fb" }], truncated: false }),
+        inspectPersistentIdentifier: (value, kind) => {
+            calls.push([value, kind]);
+            return identifierValue(urn);
+        },
+    }));
+    assert.deepEqual((await adapter.inspectPersistentIdentifier({ kind: "urn", value: "urn:example:A%2fb" })).result, urn);
+    assert.equal((await adapter.discoverPersistentIdentifiers({ text: "urn:example:A%2fb" })).result.identifiers[0].kind, "urn");
+    assert.deepEqual(calls, [["urn:example:A%2fb", "urn"]]);
+});
 test("identifier inspection rejects malformed binding results", async () => {
     const adapter = createAcornWebMcpAdapter(bindings({ inspectPersistentIdentifier: () => ({ status: "valid" }) }));
     assert.equal((await adapter.inspectPersistentIdentifier({ value: "10.1000/182" })).error.code, "execution_failed");
@@ -480,6 +494,7 @@ test("installation registers strict schemas and safety annotations", async () =>
         "ror",
         "rrid",
         "swhid",
+        "urn",
     ]);
     assert.equal(validation.inputSchema.additionalProperties, false);
     assert.deepEqual(validation.inputSchema.required, ["json"]);
