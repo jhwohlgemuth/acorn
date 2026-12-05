@@ -35,11 +35,12 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-01 and UNT-05 are the owner's next priorities, with disjoint initial write sets. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant renderer and package feasibility |
+| ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
+| UNT-05 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | Analyzer/check contract; secondary chat controller interface |
 | FMT-09 | [Browser and WebMCP metadata formatting parity](features/browser-format-parity.md) | shared browser/desktop format presentation |
 | CZM-14 | [CZML standard data model](features/czml-standard-model/index.md) | Documentation generation |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
@@ -75,7 +76,6 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | WME-10 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | compiled MCP contract tests |
 | WME-06 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | outbound MCP client integration tests |
 | CMD-01 | [Centralize Rust subprocess construction through cmd! and args!](refactors/command-macro-convergence.md) | Command runtime API. |
-| UNT-05 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | Analyzer/check contract |
 
 ## Acceptance and external systems
 

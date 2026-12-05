@@ -41,6 +41,8 @@ impl TabPanels {
     }
 }
 /// Tab list with roving focus: arrow keys, Home and End move focus and select the tab.
+///
+/// When `selected` names no tab, the first tab is shown as selected.
 #[component]
 pub(crate) fn Tabs(
     label: String,
@@ -51,6 +53,7 @@ pub(crate) fn Tabs(
     onselect: EventHandler<String>,
     #[props(default)] class: String,
 ) -> Element {
+    let selected = active_name(&items, &selected);
     let keys = items.clone();
     let current = selected.clone();
     let focus_prefix = prefix.clone();
@@ -78,6 +81,16 @@ pub(crate) fn Tabs(
                 }
             }
         }
+    }
+}
+/// Name of the selected tab, or of the first tab when `selected` names none.
+pub(crate) fn active_name(items: &[TabItem], selected: &str) -> String {
+    let known = items.iter().any(|item| item.name == selected);
+    let fallback = items.first().map(|item| item.name.clone()).unwrap_or_default();
+    if known {
+        selected.to_owned()
+    } else {
+        fallback
     }
 }
 /// Name of the tab a navigation key moves to, if the key navigates.

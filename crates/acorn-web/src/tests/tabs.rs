@@ -1,4 +1,4 @@
-use crate::tabs::{neighbor, tab_id, TabItem};
+use crate::tabs::{active_name, neighbor, tab_id, TabItem};
 use dioxus::prelude::Key;
 
 fn items() -> Vec<TabItem> {
@@ -6,6 +6,16 @@ fn items() -> Vec<TabItem> {
         .into_iter()
         .map(|name| TabItem::new(name, name, None))
         .collect()
+}
+#[test]
+fn test_active_name_defaults_to_first_tab() {
+    assert_eq!(active_name(&items(), ""), "preview");
+    assert_eq!(active_name(&items(), "missing"), "preview");
+    assert_eq!(active_name(&[], "missing"), "");
+}
+#[test]
+fn test_active_name_keeps_known_selection() {
+    assert_eq!(active_name(&items(), "checks"), "checks");
 }
 #[test]
 fn test_neighbor_ignores_other_keys_and_empty_lists() {

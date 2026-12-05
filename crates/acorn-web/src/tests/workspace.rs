@@ -139,23 +139,27 @@ fn test_visible_file_paths_preserve_matching_hierarchy() {
     ];
     let gold = SearchPattern::new("gold", false, false).expect("literal query");
     let all = SearchPattern::new("", false, false).expect("empty query");
+    let every = ["json", "yaml", "markdown", "text", "image", "other"]
+        .map(str::to_owned)
+        .into_iter()
+        .collect::<BTreeSet<_>>();
     assert_eq!(
-        visible_file_paths(&files, &gold, "all", None, None),
+        visible_file_paths(&files, &gold, &every, None),
         vec!["Gold/index.json", "Gold/banner.svg"]
     );
-    assert_eq!(visible_file_paths(&files, &all, "image", None, None), vec!["Gold/banner.svg"]);
     assert_eq!(
-        visible_file_paths(&files, &gold, "loadable", Some(Tool::Activity), None),
-        vec!["Gold/index.json"]
+        visible_file_paths(&files, &all, &BTreeSet::from(["image".to_owned()]), None),
+        vec!["Gold/banner.svg"]
     );
+    assert_eq!(visible_file_paths(&files, &gold, &every, Some(Tool::Activity)), vec!["Gold/index.json"]);
     let case_sensitive = SearchPattern::new("gold", false, true).expect("literal query");
-    assert!(visible_file_paths(&files, &case_sensitive, "all", None, None).is_empty());
+    assert!(visible_file_paths(&files, &case_sensitive, &every, None).is_empty());
     let regex = SearchPattern::new(r"Gold/.*\.svg$", true, true).expect("regex query");
-    assert_eq!(visible_file_paths(&files, &regex, "all", None, None), vec!["Gold/banner.svg"]);
+    assert_eq!(visible_file_paths(&files, &regex, &every, None), vec!["Gold/banner.svg"]);
     let selected = BTreeSet::from(["json".to_owned(), "text".to_owned()]);
     assert_eq!(
-        visible_file_paths(&files, &all, "all", None, Some(&selected)),
+        visible_file_paths(&files, &all, &selected, None),
         vec!["Gold/index.json", "Other/notes.txt"]
     );
-    assert!(visible_file_paths(&files, &all, "all", None, Some(&BTreeSet::new())).is_empty());
+    assert!(visible_file_paths(&files, &all, &BTreeSet::new(), None).is_empty());
 }

@@ -287,6 +287,30 @@ fn test_discover_identifiers_keeps_generic_urns_after_specific_parsers() {
     assert_eq!(found, [(&PID::ISBN, "0-451-45052-3"), (&PID::URN, "urn:example:A%2Fb")]);
 }
 #[test]
+fn test_discover_identifiers_reports_bare_orcid_shaped_values_as_ambiguous() {
+    let text = r#"[
+  { "value": "10.1000/182", "kind": "DOI", "expected": "valid normalized DOI" },
+  { "value": "0000-0002-1825-0097", "kind": "ORCID", "expected": "valid ORCID" },
+  { "value": "not-an-identifier", "expected": "invalid" }
+]"#;
+    let result = discover_identifiers(text);
+    let found = result
+        .identifiers
+        .iter()
+        .map(|identifier| (&identifier.kind, identifier.normalized.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(found, [(&PID::DOI, "10.1000/182")]);
+    let ambiguous = result
+        .ambiguous
+        .iter()
+        .map(|identifier| (identifier.candidates.as_slice(), identifier.value.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(ambiguous, [([PID::ISNI, PID::ORCID].as_slice(), "0000-0002-1825-0097")]);
+    let serialized = serde_json::to_string(&result).unwrap();
+    assert!(!serialized.contains("not-an-identifier"));
+    assert!(discover_identifiers("ORCID: 0000-0002-1825-0097").ambiguous.is_empty());
+}
+#[test]
 fn test_dublin_core_crosswalk_supports_turtle_and_requires_rad_context() {
     let turtle = r#"@prefix dcterms: <http://purl.org/dc/terms/> .
 <https://example.org/dataset> dcterms:title "Imported dataset" .

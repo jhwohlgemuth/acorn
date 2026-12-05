@@ -3,7 +3,7 @@ type: Plan
 title: Type agent-generated content as untrusted
 description: Wrap inference output and fix proposal text in an Untrusted type that only leaves through validated parsing, escaped rendering, or an audited bypass, and bind fix application to per-fix human approval.
 created: "2026-12-01"
-updated: "2026-12-04"
+updated: "2026-12-05"
 difficulty: medium
 impact: high
 package: [acorn-core, acorn-lib, acorn-cli, acorn-tui]
@@ -64,7 +64,7 @@ The owner confirmed decisions 1, 5 and 9 on 2026-12-01. The rest were made while
 - Recording the source of generated content, or any AI provenance, in RAD (owner decision, 2026-12-01).
 - Needle sidecar results (owner-deferred with Needle).
 - Changing CLI, MCP, chat history or JSON wire formats.
-- CopilotKit or A2UI rendering policy, which is owned by [ACK](../features/assisted-rad-workspace.md).
+- Future assistant rendering beyond the bounded Dioxus text and finding cards in [ACK](../features/assisted-rad-workspace.md).
 
 # Type sketch
 
@@ -95,6 +95,8 @@ impl Untrusted<String> {
 ```
 
 # Execution phases
+
+UNT-05 is prioritized alongside ACK-01. Its fix text and UNT-08's action-payload boundary must be in place before ACK-06 exposes proposals through Oakley. Earlier ACK browser chat and grounded-answer work can proceed independently; shared `infer/chat.rs` changes still serialize with IMC.
 
 ## UNT-05 — Wrap fix proposal prose in Untrusted
 

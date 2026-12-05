@@ -52,6 +52,8 @@ fn Complexity(value: Value) -> Element {
     };
     let left = text(&value, "left").to_owned();
     let right = text(&value, "right").to_owned();
+    let left_latex = latex_notation(&left).unwrap_or_else(|| left.clone());
+    let right_latex = latex_notation(&right).unwrap_or_else(|| right.clone());
     let assumptions = value.get("assumptions").unwrap_or(&Value::Null);
     let samples = complexity_samples(&left, &right, assumptions);
     rsx! {
@@ -61,9 +63,9 @@ fn Complexity(value: Value) -> Element {
             p { class: "small muted", "A symbolic comparison under the applied assumptions." }
         }
         div { class: "complexity-expressions",
-            article { class: "complexity-expression", "data-side": "left", span { class: "complexity-expression-label", "Left" } CopyButton { text: left.clone(), label: "Copy left expression", icon_only: true } MathExpression { notation: left.clone() } }
+            article { class: "complexity-expression", "data-side": "left", span { class: "complexity-expression-label", "Left" } CopyButton { text: left_latex, label: "Copy left expression as LaTeX", icon_only: true } MathExpression { notation: left.clone() } }
             span { class: "complexity-versus", "aria-hidden": "true", "vs" }
-            article { class: "complexity-expression", "data-side": "right", span { class: "complexity-expression-label", "Right" } CopyButton { text: right.clone(), label: "Copy right expression", icon_only: true } MathExpression { notation: right.clone() } }
+            article { class: "complexity-expression", "data-side": "right", span { class: "complexity-expression-label", "Right" } CopyButton { text: right_latex, label: "Copy right expression as LaTeX", icon_only: true } MathExpression { notation: right.clone() } }
         }
         if let Some(samples) = samples {
             {let maximum = samples.iter().flat_map(|sample| [sample.left, sample.right]).map(f64::ln_1p).fold(0.0_f64, f64::max);
@@ -125,7 +127,7 @@ fn ComplexityPair(index: usize, value: Value) -> Element {
     let right = text(&value, "right").to_owned();
     rsx! {
         details { class: "complexity-pair", open: index == 0,
-            summary { strong { "Pair {number}" } " · " MathExpression { notation: left } " vs " MathExpression { notation: right } }
+            summary { span { class: "complexity-pair-summary", strong { "Pair {number}" } span { "aria-hidden": "true", "·" } MathExpression { notation: left } span { class: "complexity-pair-versus", "vs" } MathExpression { notation: right } } }
             div { class: "complexity-pair-content", Complexity { value } }
         }
     }
@@ -266,6 +268,16 @@ fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
     let mut descending = use_signal(|| false);
     let nav = use_navigator();
     let identifiers = items(&value, "identifiers").iter().take(100).collect::<Vec<_>>();
+    let ambiguous = items(&value, "ambiguous")
+        .iter()
+        .take(100)
+        .map(|identifier| text(identifier, "value").to_owned())
+        .collect::<Vec<_>>();
+    let (ambiguous_heading, ambiguous_detail) = match ambiguous.len() {
+        | 1 => ("1 ambiguous ISNI or ORCiD value".to_owned(), " · it passes both checksums"),
+        | count => (format!("{count} ambiguous ISNI or ORCiD values"), " · these pass both checksums"),
+    };
+    let ambiguous_detail = format!("{ambiguous_detail}, so the type can't be determined. Add an ISNI or ORCID label, or inspect with a chosen type.");
     let kinds = identifiers
         .iter()
         .map(|identifier| text(identifier, "kind").to_owned())
@@ -298,7 +310,7 @@ fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
     let all_kinds = kinds.clone();
     rsx! {
         p { class: "status", "{value[\"count\"]} unique identifiers · normalized and deduplicated" }
-        if items(&value, "identifiers").is_empty() { p { "No supported persistent identifiers found." } }
+        if items(&value, "identifiers").is_empty() && ambiguous.is_empty() { p { "No supported persistent identifiers found." } }
         if !identifiers.is_empty() {
             details { class: "result-settings",
                 summary { Icon { name: "settings" } "Settings" }
@@ -348,6 +360,21 @@ fn Discovery(value: Value, source: Option<Rc<String>>) -> Element {
                     button { class: "identifier-inspect", r#type: "button", "aria-label": "Inspect identifier", title: "Inspect identifier", onclick: move |_| { session.set(normalized.clone()); nav.push(Route::Page { page: "inspect".into() }); }, Icon { name: "search" } }
                 }
             }}
+        }
+        if !ambiguous.is_empty() {
+            div { class: "identifier-ambiguous", role: "group", "aria-label": "Ambiguous ISNI or ORCID values",
+                p { class: "status ambiguous", role: "note", Icon { name: "help" } span { strong { "{ambiguous_heading}" } "{ambiguous_detail}" } }
+                for candidate in ambiguous {
+                    {let candidate = candidate.clone();
+                    let location = source.as_ref().and_then(|source| crate::location::ambiguous_identifier_location(source, &candidate));
+                    rsx! {
+                        div { class: "identifier-row", span { class: "badge pid-badge pid-badge-ambiguous", "data-pid": "ambiguous", title: "Valid as both an ISNI and an ORCiD. Add an ISNI or ORCID label, or inspect with a chosen type.", Icon { name: "help" } "ISNI or ORCiD" } span { class: "inline-code", code { class: "syntax language-identifier", "{candidate}" } CopyButton { text: candidate.clone(), label: "Copy identifier", icon_only: true } }
+                            if let Some((line, character, end_line, end_character)) = location { button { class: "identifier-source", r#type: "button", "aria-label": "Show identifier in input at line {line}, character {character}", title: "Show identifier in input at line {line}, character {character}", onclick: move |_| script::reveal_diagnostic(line, character, end_line, end_character), Icon { name: "code" } } }
+                            button { class: "identifier-inspect", r#type: "button", "aria-label": "Inspect identifier", title: "Inspect identifier", onclick: move |_| { session.set(candidate.clone()); nav.push(Route::Page { page: "inspect".into() }); }, Icon { name: "search" } }
+                        }
+                    }}
+                }
+            }
         }
         if value.get("truncated").unwrap_or(&Value::Null) == true { p { class: "status invalid", "Results were truncated at the 100-identifier limit. Narrow your input to discover additional identifiers." } }
     }
@@ -490,7 +517,7 @@ fn FormatResult(
                 }, Icon { name: "reset" } "Undo" }
                 button { r#type: "button", disabled: comparison.is_none() || ondiff.is_none(), onclick: move |_| {
                     if let (Some(comparison), Some(ondiff)) = (comparison.clone(), ondiff) { ondiff.call(comparison); }
-                }, Icon { name: "diff" } "Open in Content diff" }
+                }, Icon { name: "diff" } "Open in Compare" }
             }
             if let Some(diff) = diff {
                 if diff.is_empty() { p { class: "muted", "No changes from the input." } }
@@ -516,15 +543,16 @@ fn Inspection(value: Value) -> Element {
         p { class: "small muted", "Local syntax inspection only. This does not establish that the identifier exists or resolves." }
     }
 }
+/// Converts Big-O notation to LaTeX, or `None` when the notation does not parse.
+fn latex_notation(notation: &str) -> Option<String> {
+    Expression::parse(notation).ok().map(LatexExpression::from).map(|value| value.to_string())
+}
 fn matches_query(value: &Value, pattern: &SearchPattern) -> bool {
     pattern.matches(&value.to_string())
 }
 #[component]
 fn MathExpression(notation: String) -> Element {
-    let latex = Expression::parse(&notation)
-        .ok()
-        .map(LatexExpression::from)
-        .map(|value| value.to_string());
+    let latex = latex_notation(&notation);
     rsx! {
         if let Some(latex) = latex {
             span { class: "complexity-math", "data-latex": latex, "data-notation": notation.clone(), "{notation}" }

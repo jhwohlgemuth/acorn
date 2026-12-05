@@ -12,8 +12,8 @@ pub use crate::assets::patterns::{
     URL_PATTERN as RE_URL_TEXT,
 };
 use crate::assets::patterns::{
-    FAKE_PHONE_PATTERN, HTTP_URL_PREFIX_PATTERN, IMAGE_EXTENSION_PATTERN, ISO_8601_DATE_PATTERN, ISO_8601_YEAR_PATTERN, PARTIAL_DATE_PATTERN,
-    PHONE_PATTERN, UNIX_EPOCH_PATTERN,
+    FAKE_PHONE_PATTERN, HTTP_URL_PREFIX_PATTERN, IMAGE_EXTENSION_PATTERN, ISNI_ORCID_AMBIGUOUS_PATTERN, ISO_8601_DATE_PATTERN, ISO_8601_YEAR_PATTERN,
+    PARTIAL_DATE_PATTERN, PHONE_PATTERN, UNIX_EPOCH_PATTERN,
 };
 use alloc::format;
 use fancy_regex::Regex;
@@ -96,6 +96,8 @@ lazy_static! {
     pub static ref RE_ISBN: Regex = Regex::new(RE_ISBN_TEXT).expect("RE_ISBN_TEXT should compile as a valid regex");
     /// Regex that should match an International Standard Name Identifier (ISNI)
     pub static ref RE_ISNI: Regex = Regex::new(RE_ISNI_DISCOVERY_TEXT).expect("RE_ISNI_DISCOVERY_TEXT should compile as a valid regex");
+    /// Regex that should match an unlabeled, hyphenated value shaped like both an [ISNI](crate::pid::ISNI) and an [ORCID](crate::pid::ORCID)
+    pub static ref RE_ISNI_ORCID_AMBIGUOUS: Regex = Regex::new(ISNI_ORCID_AMBIGUOUS_PATTERN).expect("ISNI_ORCID_AMBIGUOUS_PATTERN should compile as a valid regex");
     /// Regex that should match a USPTO patent identifier (granted patent, application, or publication)
     pub static ref RE_PATENT: Regex = Regex::new(RE_PATENT_TEXT).expect("RE_PATENT_TEXT should compile as a valid regex");
     /// Regex that should match an Open Researcher and Contributor ID (ORCiD) value

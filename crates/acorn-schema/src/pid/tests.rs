@@ -128,6 +128,25 @@ fn test_identifier_find_all_normalizes_and_deduplicates_escaped_doi() {
     });
 }
 #[test]
+fn test_identifier_find_ambiguous_requires_valid_unlabeled_hyphenated_values() {
+    let text = r#"{ "value": "0000-0002-1825-0097", "again": "0000-0002-1825-0097", "isni": "0000-0004-9229-9539" }"#;
+    assert_eq!(Identifier::find_ambiguous(text), ["0000-0002-1825-0097", "0000-0004-9229-9539"]);
+    [
+        "0000-0002-1825-0098",
+        "1234567890123456",
+        "0000000218250097",
+        "ORCID: 0000-0002-1825-0097",
+        "https://orcid.org/0000-0002-1825-0097",
+        "ISNI 0000-0004-9229-9539",
+        "https://example.org/0000-0002-1825-0097",
+        "id-0000-0002-1825-0097",
+        "0000-0002-1825-0097-1",
+        "not-an-identifier",
+    ]
+    .into_iter()
+    .for_each(|value| assert!(Identifier::find_ambiguous(value).is_empty(), "unexpected ambiguous match: {value}"));
+}
+#[test]
 fn test_identifier_normalize_uses_declared_kind() {
     let doi = Identifier {
         kind: PID::DOI,

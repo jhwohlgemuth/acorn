@@ -702,6 +702,9 @@ pub(crate) fn share_template_link(id: &str) {
         "window.acornUrl.setParameters('template', {id}); window.acornCopy(window.acornUrl.getHref())"
     ));
 }
+pub(crate) fn show_software_url(fragment: &'static str) {
+    EventName::from(["show", "software", "url"]).fire(js!("const hash = {fragment}; const url = new URL(location.href); if (url.pathname.endsWith('/big-o')) url.pathname = url.pathname.slice(0, -6) + '/software'; url.hash = hash ? '#' + hash : ''; window.acornInitialSoftwareFragment = ''; history.replaceState(history.state, '', url.href)"));
+}
 pub(crate) fn show_tool_result(slug: &'static str, celebrate: bool) {
     EventName::from(["show", "tool", "result"]).fire(js_file!("show-tool-result.js", (slug, celebrate)));
 }

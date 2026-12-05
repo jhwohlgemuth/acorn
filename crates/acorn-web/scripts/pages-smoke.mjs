@@ -514,7 +514,7 @@ try {
     await waitForServices(page);
     assert.equal(new URL(page.url()).pathname, `${prefix}/review`);
     assert.deepEqual(await page.locator("#workspace-navigation nav > .nav-heading").allTextContents(), ["WORKSPACE", "ANALYZE", "APPLICATION"]);
-    assert.deepEqual(await page.locator("#workspace-navigation nav > a.nav-item .nav-label").evaluateAll((labels) => labels.slice(0, 7).map((label) => label.textContent)), ["Home", "Portfolio", "Review", "Format", "Discover", "Inspect", "Convert"]);
+    assert.deepEqual(await page.locator("#workspace-navigation nav > a.nav-item .nav-label").evaluateAll((labels) => labels.slice(0, 8).map((label) => label.textContent)), ["Home", "Portfolio", "Review", "Format", "Discover", "Inspect", "Compare", "Convert"]);
     const editorLicense = await page.locator('link[title="CodeMirror dependency licenses"]').first().getAttribute("href");
     assert.ok(editorLicense, "The bundled editor exposes its dependency licenses");
     const licenseResponse = await page.request.get(new URL(editorLicense, page.url()).href);
@@ -798,21 +798,18 @@ try {
     await waitForServices(page);
     await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     assert.equal(new URL(page.url()).hash, "#readability", "Direct Review links retain their tab fragment");
-    for (const [name, slug] of [["ASPECT", "aspect"], ["S3A", "s3a"]]) {
-        await page.locator(`nav a[title="${name}"]`).click();
-        await page.getByRole("heading", { name, exact: true }).waitFor();
-        await page.getByRole("heading", { name: "Under construction" }).waitFor();
-        assert.equal(await page.locator(`.page[data-page="${slug}"] img[alt="My acorn is missing"]`).count(), 0);
-        if (slug === "aspect") {
-            assert.equal(await page.getByRole("heading", { name: "ASPECT", exact: true }).getByRole("link").count(), 0);
-            assert.equal(await page.locator('.page[data-page="aspect"] .card').getByRole("link", { name: "ASPECT" }).getAttribute("href"), "https://acorn.ornl.gov/concepts/aspect/index.html");
-        }
-        assert.equal(new URL(page.url()).pathname, `${prefix}/${slug}`);
-        await page.reload();
-        await waitForServices(page);
-        await page.getByRole("heading", { name: "Under construction" }).waitFor();
-        assert.equal(await page.locator(".page[data-page] p").filter({ hasText: `This page will visualize ${name} data.` }).count(), 1);
-    }
+    assert.equal(await page.locator('nav a[title="ASPECT"]').count(), 0, "ASPECT page is removed");
+    await page.locator('nav a[title="Software"]').click();
+    await page.getByRole("heading", { name: "Software", exact: true }).waitFor();
+    assert.deepEqual(await page.getByRole("tablist", { name: "Software view" }).getByRole("tab").allTextContents().then((tabs) => tabs.map((tab) => tab.trim())), ["Overview", "Quality", "Big-O"]);
+    await page.getByRole("tab", { name: "Overview", exact: true, selected: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, `${prefix}/software`);
+    await page.getByRole("tab", { name: "Big-O", exact: true }).click();
+    await page.locator('#software-panel [data-tool="big-o"]').waitFor();
+    assert.equal(new URL(page.url()).hash, "#big-o", "Software tabs keep their fragment");
+    await page.reload();
+    await waitForServices(page);
+    await page.getByRole("tab", { name: "Big-O", exact: true, selected: true }).waitFor();
     await page.goto(`${origin}${prefix}/missing-page-fixture`);
     await page.getByRole("heading", { name: "Page not found", exact: true }).waitFor();
     const missingGif = page.locator(".missing-page-gif");

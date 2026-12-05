@@ -195,7 +195,12 @@ export interface FormatMetadataResult {
   standard: "citation-file-format" | "datacite" | "dublin-core" | "invenio" | "research-activity-data";
   vocabularyFuzzy: "off" | "relaxed" | "strict";
 }
+export interface AmbiguousIdentifier {
+  candidates: IdentifierKind[];
+  value: string;
+}
 export interface IdentifierDiscoveryResult {
+  ambiguous: AmbiguousIdentifier[];
   count: number;
   identifiers: DiscoveredIdentifier[];
   truncated: boolean;
@@ -306,6 +311,11 @@ enum IdentifierInspectionStatus {
     Invalid,
     Valid,
 }
+#[derive(Serialize)]
+struct AmbiguousIdentifier {
+    candidates: Vec<PID>,
+    value: String,
+}
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BigOValidationOutput {
@@ -365,6 +375,7 @@ struct FormatMetadataResult {
 }
 #[derive(Serialize)]
 struct IdentifierDiscoveryResult {
+    ambiguous: Vec<AmbiguousIdentifier>,
     count: usize,
     identifiers: Vec<DiscoveredIdentifier>,
     truncated: bool,
@@ -886,7 +897,16 @@ fn discover_identifiers(text: &str) -> IdentifierDiscoveryResult {
             (identifiers, seen)
         })
         .0;
+    let ambiguous = Identifier::find_ambiguous(text)
+        .into_iter()
+        .take(RESULT_LIMIT)
+        .map(|value| AmbiguousIdentifier {
+            candidates: vec![PID::ISNI, PID::ORCID],
+            value,
+        })
+        .collect();
     IdentifierDiscoveryResult {
+        ambiguous,
         count: identifiers.len(),
         truncated: identifiers.len() > RESULT_LIMIT,
         identifiers: identifiers.into_iter().take(RESULT_LIMIT).collect(),

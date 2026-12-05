@@ -250,7 +250,7 @@ impl fmt::Display for Tool {
             | Self::Crosswalk => "Convert",
             | Self::Fair => "FAIR assessment",
             | Self::Readability => "Readability",
-            | Self::Diff => "Content diff",
+            | Self::Diff => "Compare",
             | Self::Discover => "Discover identifiers",
             | Self::Format => "Format metadata",
             | Self::Inspect => "Inspect identifier",

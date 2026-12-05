@@ -516,7 +516,13 @@ function discoveryResult(value) {
         && normalized.truncated === (normalized.count > normalized.identifiers.length)
         && normalized.identifiers.every((identifier) => isRecord(identifier)
             && IDENTIFIER_KINDS.includes(identifier.kind)
-            && typeof identifier.normalized === "string");
+            && typeof identifier.normalized === "string")
+        && (normalized.ambiguous === undefined || (Array.isArray(normalized.ambiguous)
+            && normalized.ambiguous.length <= 100
+            && normalized.ambiguous.every((identifier) => isRecord(identifier)
+                && Array.isArray(identifier.candidates)
+                && identifier.candidates.every((kind) => IDENTIFIER_KINDS.includes(kind))
+                && typeof identifier.value === "string")));
     if (!valid) {
         throw new AdapterError("execution_failed", "ACORN returned an invalid identifier discovery result.");
     }

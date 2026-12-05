@@ -35,7 +35,7 @@ try {
     await page.locator(".workspace").waitFor();
     assert.equal(await page.locator("main").count(), 1, "Development startup mounts one app root");
     assert.equal(await page.locator('script[src*="effects-"]').count(), 1, "Development startup loads effects once");
-    await page.locator('nav a[title="Content diff"]').click();
+    await page.locator('nav a[title="Compare"]').click();
     await page.locator("#content-editor").fill("---\n");
     await page.locator("#after-editor").fill("+++\n");
     await page.getByRole("button", { name: "Compare", exact: true }).click();

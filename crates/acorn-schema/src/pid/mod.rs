@@ -8,7 +8,7 @@
 //! - Access the sub parts of a persistent identifier
 //!
 //! [RAiDs]: https://www.raid.org/
-use crate::util::constants::{HTTP_URL, RE_ARXIV, RE_URL};
+use crate::util::constants::{HTTP_URL, RE_ARXIV, RE_ISNI_ORCID_AMBIGUOUS, RE_URL};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::util::{base32_crockford_decode, trim_unmatched_trailing_parentheses};
 use alloc::collections::BTreeSet;
@@ -443,6 +443,34 @@ impl Identifier {
                 (identifiers, seen)
             })
             .0
+    }
+    /// Find unlabeled, hyphenated values that are valid as both an [`ISNI`] and an [`ORCID`].
+    ///
+    /// [`Identifier::find_all`] does not guess the type of these values, so they are reported separately. Values that already carry an `ISNI` or `ORCID` label or resolver URL are excluded, as are values that fail the shared ISO 7064 MOD 11-2 checksum.
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::pid::Identifier;
+    ///
+    /// let found = Identifier::find_ambiguous(r#"{ "value": "0000-0002-1825-0097", "other": "1234-5678-9012-3456" }"#);
+    /// assert_eq!(found, vec!["0000-0002-1825-0097".to_string()]);
+    /// assert!(Identifier::find_ambiguous("ORCID: 0000-0002-1825-0097").is_empty());
+    /// ```
+    pub fn find_ambiguous(content: &str) -> Vec<String> {
+        let labeled = ORCID::find_all(content)
+            .iter()
+            .map(ToString::to_string)
+            .chain(ISNI::find_all(content).iter().map(ToString::to_string))
+            .collect::<BTreeSet<_>>();
+        RE_ISNI_ORCID_AMBIGUOUS
+            .find_iter(content)
+            .filter_map(Result::ok)
+            .map(|matched| matched.as_str().to_string())
+            .filter(|value| ISNI::is_valid(value) && ORCID::is_valid(value))
+            .filter(|value| !labeled.contains(&ORCID::format(value)) && !labeled.contains(&ISNI::format(value)))
+            .fold(Vec::new(), |values, value| match values.contains(&value) {
+                | true => values,
+                | false => values.into_iter().chain([value]).collect(),
+            })
     }
     /// Create an identifier with an unknown type.
     pub fn new(value: impl Into<String>) -> Self {

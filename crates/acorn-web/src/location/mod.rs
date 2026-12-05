@@ -35,6 +35,15 @@ pub(crate) fn annotate(value: &mut Value, source: &str, format: &str) {
         }
     }
 }
+/// Locate an unlabeled ISNI/ORCID-shaped value by matching its ORCID form, which shares the same digits.
+pub(crate) fn ambiguous_identifier_location(source: &str, value: &str) -> Option<(u64, u64, u64, u64)> {
+    Identifier {
+        kind: PID::ORCID,
+        value: value.to_string(),
+    }
+    .normalized()
+    .and_then(|orcid| identifier_location(source, "orcid", &orcid.value))
+}
 fn compact_identifier(value: &str) -> String {
     value
         .chars()

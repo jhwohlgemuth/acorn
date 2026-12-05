@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 
 const actionLabels = {
     "Big-O comparison": "Compare",
-    "Content diff": "Compare",
+    "Compare": "Compare",
     "Convert": "Convert",
     "Discover identifiers": "Discover identifiers",
     "FAIR assessment": "Assess FAIR",
@@ -94,9 +94,11 @@ try {
     const nav = async (name) => {
         if (await page.locator("#nav-toggle").isVisible() && await page.locator("#nav-toggle").getAttribute("aria-expanded") !== "true") await page.locator("#nav-toggle").click();
         const reviewTab = { "Research Activity": "Metadata", "Metadata standard": "Metadata", "FAIR assessment": "FAIR assessment", "Readability": "Readability" }[name];
-        const title = reviewTab ? "Review" : name;
+        const softwareTab = { "Big-O comparison": "Big-O" }[name];
+        const title = reviewTab ? "Review" : softwareTab ? "Software" : name;
         await page.locator(`nav a[title="${title}"]`).click();
         if (reviewTab) await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: reviewTab, exact: true }).click();
+        if (softwareTab) await page.getByRole("tablist", { name: "Software view" }).getByRole("tab", { name: softwareTab, exact: true }).click();
         if (name === "Settings" && await page.locator("#appearance-settings").getAttribute("open") === null) {
             await page.locator("#appearance-settings > summary").click();
         }
@@ -285,7 +287,7 @@ try {
         await page.locator("#theme-toggle").click();
         await shot("home-light");
         checks.push("Component baseline covers loaded Portfolio, drawer, mobile and both ACORN color modes");
-        const pages = ["Home", "Portfolio", "Research Activity", "Metadata standard", "FAIR assessment", "Readability", "Format metadata", "Convert", "Content diff", "Big-O comparison", "Discover identifiers", "Inspect identifier", "Geospatial", "Graph", "Settings", "Install", "ACORN Skill", "About"];
+        const pages = ["Home", "Portfolio", "Research Activity", "Metadata standard", "FAIR assessment", "Readability", "Format metadata", "Convert", "Compare", "Big-O comparison", "Discover identifiers", "Inspect identifier", "Geospatial", "Graph", "Settings", "Install", "ACORN Skill", "About"];
         const gridTheme = await page.locator('[data-theme-choice="gridcn"]').count() ? "gridcn" : "grid";
         for (const theme of ["dark", "light", "uswds", gridTheme]) {
             await page.evaluate((choice) => window.acornChrome.theme.choose(choice), theme);
@@ -363,7 +365,7 @@ try {
         checks.push("Sidebar highlight slides within sections and jumps between them in all four themes, with reduced-motion support");
     } else {
     if (process.env.ACORN_PARITY_SCOPE !== "index") {
-    const tools = ["Research Activity", "Metadata standard", "Convert", "FAIR assessment", "Readability", "Content diff", "Big-O comparison", "Discover identifiers", "Inspect identifier"];
+    const tools = ["Research Activity", "Metadata standard", "Convert", "FAIR assessment", "Readability", "Compare", "Big-O comparison", "Discover identifiers", "Inspect identifier"];
     for (const name of tools) {
         await nav(name);
         if (name === "Research Activity" || name === "Convert") {
@@ -493,8 +495,8 @@ try {
                 assert.equal(await page.locator("#content").inputValue(), content);
             }
         }
-        if (!["Readability", "Content diff", "Discover identifiers"].includes(name)) await page.locator('#content-editor [class^="tok-"]').first().waitFor();
-        assert.equal(await page.locator("#content-editor").getAttribute("aria-label"), name === "Content diff" ? "Before" : name === "Big-O comparison" ? "Left expression" : "Content");
+        if (!["Readability", "Compare", "Discover identifiers"].includes(name)) await page.locator('#content-editor [class^="tok-"]').first().waitFor();
+        assert.equal(await page.locator("#content-editor").getAttribute("aria-label"), name === "Compare" ? "Before" : name === "Big-O comparison" ? "Left expression" : "Content");
         await page.getByRole("button", { name: actionLabels[name], exact: true }).click();
         await page.getByRole("button", { name: "Copy result", exact: true }).waitFor();
         await page.waitForFunction(() => document.getElementById("result-heading") === document.activeElement);
@@ -605,7 +607,7 @@ try {
             await page.locator("#theme-toggle").click();
             checks.push("All PID labels have distinct accents and readable text contrast in both themes");
         }
-        if (name === "Content diff") assert.equal(await page.getByRole("button", { name: "JSON Patch", exact: true }).getAttribute("aria-pressed"), "true");
+        if (name === "Compare") assert.equal(await page.getByRole("button", { name: "JSON Patch", exact: true }).getAttribute("aria-pressed"), "true");
         if (["Research Activity", "Metadata standard", "Convert", "FAIR assessment"].includes(name)) {
             await page.locator(".results .result-settings > summary").first().click();
             const controls = page.getByRole("group", { name: "Sort diagnostics", exact: true });
@@ -688,10 +690,10 @@ try {
     const formatDiffActions = page.getByRole("group", { name: "Diff actions" });
     assert.equal(await formatDiffActions.getByRole("button", { name: "Undo" }).locator("svg").count(), 1, "Undo has an icon");
     assert.equal(await formatDiffActions.getByRole("button", { name: "Undo" }).isDisabled(), true, "pasted text cannot be undone as a loaded file");
-    await formatDiffActions.getByRole("button", { name: "Open in Content diff" }).click();
+    await formatDiffActions.getByRole("button", { name: "Open in Compare" }).click();
     assert.equal(new URL(page.url()).pathname, prefix + "/diff");
-    assert.equal(await page.locator("#content").inputValue(), formatInput, "Content diff receives the original text");
-    assert.equal(await page.locator("#after").inputValue(), formattedContent, "Content diff receives the formatted text");
+    assert.equal(await page.locator("#content").inputValue(), formatInput, "Compare receives the original text");
+    assert.equal(await page.locator("#after").inputValue(), formattedContent, "Compare receives the formatted text");
     await page.getByRole("button", { name: "Compare", exact: true }).click();
     await page.getByText("Changes found", { exact: true }).waitFor();
     await nav("Format metadata");
@@ -904,7 +906,7 @@ try {
     }
     assert.equal(await page.locator("#content").inputValue(), readableText);
     checks.push("Every readability metric presents the portable score and preserves source text");
-    await nav("Content diff");
+    await nav("Compare");
     await page.getByRole("group", { name: "Diff format" }).getByRole("button", { name: "Unified", exact: true }).click();
     await replaceEditorContent(page, "before\n"); await page.locator("#after-editor").fill("<script>literal</script>\n");
     await page.getByRole("button", { name: "Compare", exact: true }).click();
@@ -1032,7 +1034,7 @@ try {
     await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
     await noOverflow("USWDS Settings 200%");
     await page.evaluate(() => { document.documentElement.style.zoom = ""; });
-    for (const [route, name] of [["Home", "home"], ["Portfolio", "portfolio"], ["Review", "review"], ["Content diff", "diff"], ["Geospatial", "geospatial"]]) {
+    for (const [route, name] of [["Home", "home"], ["Portfolio", "portfolio"], ["Review", "review"], ["Compare", "diff"], ["Geospatial", "geospatial"]]) {
         await nav(route);
         if (name === "diff") {
             const example = page.locator(".input-heading .sample-action").first();
@@ -1354,7 +1356,7 @@ try {
     checks.push("Light tour and 200% CSS zoom reflow");
     for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
         await page.setViewportSize(viewport);
-        for (const name of ["Home", "Portfolio", "Research Activity", "Content diff", "Readability", "Geospatial", "ACORN Skill", "Install", "Settings", "About"]) {
+        for (const name of ["Home", "Portfolio", "Research Activity", "Compare", "Readability", "Geospatial", "ACORN Skill", "Install", "Settings", "About"]) {
             await nav(name); await noOverflow(`${name} ${viewport.width}x${viewport.height}`);
         }
         await shot(`about-${viewport.width}`);

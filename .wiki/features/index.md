@@ -1,6 +1,6 @@
 # Feature plans
 
-Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio review](../index.md#portfolio-review). These entries describe remaining work.
+Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, checks and blockers are in the [portfolio review](../index.md#portfolio-review). These entries describe remaining work.
 
 > Retained external acceptance assets are sanitized; see [privacy and reuse limits](../privacy.md).
 
@@ -8,7 +8,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 - [Browser and WebMCP metadata formatting parity](browser-format-parity.md) — FMT-09 shared Format/native-review integration is ready; FMT-10 retains cross-surface acceptance.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
-- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — ACK-01 fit assessment can use the implemented shell; CopilotKit/A2UI and its reviewed workflow remain distinct from native Oakley.
+- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming UNT-08.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — DBA-02 SQLite current/revision resolution is ready; renderers and provenance follow.
 - [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — SPD-04 browser OAuth and SPD-24 cache coordination ready; capture, native cache and tenant acceptance remain.
 - [Interactive metadata chat and terminal prompts](interactive-metadata-chat.md) — IMC-12 TUI consumer seam and IMC-14 multi-select are ready; final release follows.

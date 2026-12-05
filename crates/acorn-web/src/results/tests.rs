@@ -52,6 +52,13 @@ fn test_json_patch_hierarchy_preserves_operation_details() {
     }
 }
 #[test]
+fn test_latex_notation_converts_parsed_expressions_only() {
+    let latex = latex_notation("O(n log n)").expect("valid notation should convert");
+    assert_ne!(latex, "O(n log n)");
+    assert!(latex.contains("log"), "LaTeX should keep the logarithm: {latex}");
+    assert_eq!(latex_notation("not big o"), None);
+}
+#[test]
 fn test_validation_places_unlocated_checks_before_source_groups() {
     let value = Rc::new(json!({"valid": false, "diagnostics": [
         {"category": "schema", "path": "$.title", "message": "Located title", "line": 1, "character": 2},

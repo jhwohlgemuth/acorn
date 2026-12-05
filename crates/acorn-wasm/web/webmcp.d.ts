@@ -102,6 +102,11 @@ export interface Diagnostic {
     severity: "error" | "info" | "suggestion" | "warning";
 }
 
+export interface AmbiguousIdentifier {
+    candidates: IdentifierKind[];
+    value: string;
+}
+
 export interface DiscoveredIdentifier {
     kind: IdentifierKind;
     normalized: string;
@@ -127,6 +132,8 @@ export interface FormatMetadataResult {
 }
 
 export interface IdentifierDiscoveryResult {
+    /** Unlabeled values valid as both ISNI and ORCID; omitted by older ACORN builds. */
+    ambiguous?: AmbiguousIdentifier[];
     count: number;
     identifiers: DiscoveredIdentifier[];
     truncated: boolean;

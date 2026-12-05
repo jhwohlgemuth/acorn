@@ -87,8 +87,8 @@ try {
     assert.ok(JSON.parse(await readFile(await download.path(), "utf8")).diagnostics);
     await page.waitForFunction(() => window.__download.revoked.length > 0);
     assert.ok((await page.evaluate(() => window.__download.created)).some((mime) => mime.startsWith("application/json")));
-    await page.locator('nav a[title="Content diff"]').click();
-    await page.getByRole("heading", { name: "Content diff", exact: true }).waitFor();
+    await page.locator('nav a[title="Compare"]').click();
+    await page.getByRole("heading", { name: "Compare", exact: true }).waitFor();
     await page.locator("#content-editor").fill("before\n");
     await page.locator("#after-editor").fill("after\n");
     await page.getByRole("button", { name: "Compare", exact: true }).click();

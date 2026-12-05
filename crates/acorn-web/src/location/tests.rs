@@ -2,6 +2,15 @@ use super::*;
 use serde_json::json;
 
 #[test]
+fn test_ambiguous_identifier_location_finds_bare_isni_orcid_value() {
+    let source = "[
+  { \"value\": \"10.1000/182\" },
+  { \"value\": \"0000-0002-1825-0097\", \"kind\": \"ORCID\" }
+]";
+    assert_eq!(ambiguous_identifier_location(source, "0000-0002-1825-0097"), Some((3, 15, 3, 34)));
+    assert_eq!(ambiguous_identifier_location(source, "not-an-identifier"), None);
+}
+#[test]
 fn test_annotate_nested_paths_without_guessing_missing_fields() {
     let source = "{\n  \"meta\": {\n    \"names\": [\"é\", \"Ada\"]\n  }\n}";
     let mut value = json!({"diagnostics": [

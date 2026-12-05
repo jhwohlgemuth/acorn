@@ -433,7 +433,7 @@ pub(crate) fn default_request_for(tool: Tool) -> Request {
         default
     }
 }
-fn editor_popout() -> bool {
+pub(crate) fn editor_popout() -> bool {
     let initial = js_sys::Reflect::get(&js_sys::global(), &"acornInitialEditorId".into())
         .ok()
         .and_then(|value| value.as_string())
@@ -724,12 +724,10 @@ fn InfoPage(page: String) -> Element {
         }
     });
     let title = match page.as_str() {
-        | "aspect" => "ASPECT",
         | "portfolio" => "Portfolio",
         | "graph" => "Graph",
         | "dashboard" => "Dashboard",
         | "geospatial" => "Geospatial",
-        | "s3a" => "S3A",
         | "install" => "Install ACORN Research Intelligence",
         | "host" => "Desktop",
         | "bot" => "Bot",
@@ -763,13 +761,10 @@ fn InfoPage(page: String) -> Element {
     };
     rsx! {
         document::Title { "{document_title}" }
-        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "aspect" => "chart", "s3a" => "code", "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
+        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
             "{title}"
         }
             match page.as_str() {
-                "aspect" | "s3a" => rsx! { div { class: "card", h2 { "Under construction" } p { "This page will visualize {title} data." }
-                    if page == "aspect" { p { "Learn more about " a { href: "https://acorn.ornl.gov/concepts/aspect/index.html", "ASPECT" } "." } }
-                } },
                 "portfolio" => rsx! { Portfolio { dashboard_only: false } },
                 "graph" => rsx! { ResearchGraphPage {} },
                 "dashboard" => rsx! { Portfolio { dashboard_only: true } },
@@ -973,6 +968,8 @@ fn Page(page: String) -> Element {
         rsx! { Home {} }
     } else if matches!(page.as_str(), "metadata" | "review" | "research-activity" | "metadata-standard") {
         rsx! { ToolWorkspace { key: "{page}", initial_tool: Tool::Standard, review: true } }
+    } else if matches!(page.as_str(), "software" | "big-o") {
+        rsx! { crate::software::Software { key: "{page}", page } }
     } else if let Some(tool) = Tool::iter().find(|tool| tool.slug() == page) {
         rsx! { ToolWorkspace { key: "{page}", initial_tool: tool, review: tool.is_review() } }
     } else {
@@ -1183,6 +1180,7 @@ fn Shell() -> Element {
     };
     let review_active = matches!(current.as_str(), "review" | "metadata" | "research-activity" | "metadata-standard")
         || Tool::iter().any(|tool| tool.is_review() && current == tool.slug());
+    let software_active = matches!(current.as_str(), "software" | "big-o");
     use_effect(use_reactive!(|current| {
         let _ = current;
         script::sync_page_navigation();
@@ -1230,7 +1228,7 @@ fn Shell() -> Element {
                         Link { to: Route::Home {}, class: if current == "home" { "nav-item active" } else { "nav-item" }, title: "Home", "aria-label": "Home", "aria-current": if current == "home" { "page" } else { "false" }, Icon { name: "home" } span { class: "nav-label", "Home" } }
                         Link { to: Route::Page { page: "portfolio".into() }, class: if current == "portfolio" { "nav-item active" } else { "nav-item" }, title: "Portfolio", "aria-label": "Portfolio", "aria-current": if current == "portfolio" { "page" } else { "false" }, Icon { name: "portfolio" } span { class: "nav-label", "Portfolio" } }
                         Link { to: Route::Page { page: "review".into() }, class: if review_active { "nav-item active" } else { "nav-item" }, title: "Review", "aria-label": "Review", "aria-current": if review_active { "page" } else { "false" }, Icon { name: "filecheck" } span { class: "nav-label", "Review" } }
-                        for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Crosswalk, "Convert")] {
+                        for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Diff, "Compare"), (Tool::Crosswalk, "Convert")] {
                             Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{label}" } }
                         }
                         if desktop_chat::available() {
@@ -1238,12 +1236,10 @@ fn Shell() -> Element {
                         }
                         span { class: "nav-slide-highlight", "data-nav-section": "1", "aria-hidden": "true" }
                         p { class: "nav-heading", "ANALYZE" }
-                        for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph"), ("aspect", "ASPECT", "chart"), ("s3a", "S3A", "code")] {
+                        for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph")] {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                         }
-                        for tool in [Tool::Diff, Tool::BigO] {
-                            Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{tool.to_string()}" } }
-                        }
+                        Link { to: Route::Page { page: "software".into() }, class: if software_active { "nav-item active" } else { "nav-item" }, title: "Software", "aria-label": "Software", "aria-current": if software_active { "page" } else { "false" }, Icon { name: "code" } span { class: "nav-label", "Software" } }
                         span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
                         p { class: "nav-heading", "APPLICATION" }
                         for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => desktop_chat::available(), "install" => !desktop_chat::available(), _ => true }) {
@@ -1468,8 +1464,9 @@ pub(crate) fn ToggleField(label: &'static str, checked: bool, disabled: bool, on
         }
     }
 }
+/// Shared tool form and results; `embedded` omits the heading when a parent page provides it.
 #[component]
-fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
+pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] embedded: bool) -> Element {
     const ACTIVITY_CHECKS: [(&str, &str, &str, &str); 4] = [
         ("schema", "Schema", "filecheck", "Schema"),
         ("prose", "Prose / vocabulary", "book", "Prose"),
@@ -1717,7 +1714,7 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
         })
         .flatten();
     rsx! {
-        document::Title { "{title} · {APP_NAME}" }
+        if !embedded { document::Title { "{title} · {APP_NAME}" } }
         if let Some(file) = edited_file.filter(|_| tool != Tool::Format || result().is_none()) { div { class: "editor-draft", role: "status",
             div { class: "editor-draft-message",
                 p { "Edited copy of {file.path}." }
@@ -1799,8 +1796,10 @@ fn ToolWorkspace(initial_tool: Tool, review: bool) -> Element {
                 }
             } } }
 
-            h1 { class: "page-title", Icon { name: if review { "filecheck" } else { tool.icon() } } "{title}" }
-            p { class: "lede", "{lede}" }
+            if !embedded {
+                h1 { class: "page-title", Icon { name: if review { "filecheck" } else { tool.icon() } } "{title}" }
+                p { class: "lede", "{lede}" }
+            }
             if review { Tabs { label: "Review type", prefix: "review", class: "review-modes", panels: TabPanels::Shared("review-panel".into()), selected: tool.slug(),
                 items: REVIEW_TOOLS.iter().map(|mode| TabItem::new(mode.slug(), mode.to_string(), Some(mode.icon()))).collect::<Vec<_>>(),
                 onselect: move |name: String| {

@@ -57,6 +57,7 @@ document.documentElement.dataset.gridAccent = window.acornInitialGridAccent;
 document.documentElement.dataset.syntaxTheme = window.acornInitialSyntaxTheme;
 window.acornInitialReviewFragment = '';
 if (/\/(review|metadata|research-activity|metadata-standard)$/.test(location.pathname)) window.acornInitialReviewFragment = location.hash.slice(1);
+window.acornInitialSoftwareFragment = /\/software$/.test(location.pathname) ? location.hash.slice(1) : '';
 try { window.acornInitialSidebarCollapsed = sessionStorage.getItem('acorn-sidebar-collapsed') === 'true'; }
 catch { window.acornInitialSidebarCollapsed = false; }
 try { window.acornInitialOakleyHidden = localStorage.getItem('acorn-oakley-hidden') === 'true'; }

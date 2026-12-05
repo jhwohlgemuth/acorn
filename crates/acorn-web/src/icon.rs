@@ -30,6 +30,7 @@ pub(crate) enum IconName {
     Graph,
     GraphContributor,
     GraphOrganization,
+    Help,
     Home,
     Info,
     Link,
@@ -114,6 +115,10 @@ impl IconName {
             }
             | Self::GraphContributor => r#"<circle cx="12" cy="8" r="3.5"/><path d="M4 21v-1.5a8 8 0 0 1 16 0V21"/>"#,
             | Self::GraphOrganization => r#"<path d="M2 9 12 3l10 6M3 9h18M4 21h16M6 11v8m4-8v8m4-8v8m4-8v8M2 21h20"/>"#,
+            | Self::Help => {
+                r#"<circle class="s" cx="12" cy="12" r="9" />
+      <path class="s" d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" />"#
+            }
             | Self::Home => r#"<path class="s" d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" />"#,
             | Self::Info => {
                 r#"<circle class="s" cx="12" cy="12" r="9" />
@@ -195,6 +200,7 @@ impl IconName {
             | Self::FontBig | Self::FontSmall => Some("format_size"),
             | Self::Globe => Some("public"),
             | Self::Graph => Some("share"),
+            | Self::Help => Some("help_outline"),
             | Self::Home => Some("home"),
             | Self::Info => Some("info"),
             | Self::Link => Some("link"),

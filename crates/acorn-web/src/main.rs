@@ -21,6 +21,7 @@ mod script;
 mod search_ui;
 mod skill;
 mod snapshot;
+mod software;
 mod syntax;
 mod tabs;
 mod ui;

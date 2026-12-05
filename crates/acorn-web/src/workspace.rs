@@ -246,7 +246,7 @@ pub(crate) fn LoadedFiles(
     let query = use_signal(String::new);
     let regex = use_signal(|| false);
     let case_sensitive = use_signal(|| false);
-    let mut kind = use_signal(|| "all".to_owned());
+    let mut available_only = use_signal(|| false);
     let mut selected_kinds = use_signal(|| {
         FILE_KIND_FILTERS
             .iter()
@@ -257,10 +257,24 @@ pub(crate) fn LoadedFiles(
     let snapshot = workspace();
     let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
     let selected = selected_kinds();
-    let all_selected = selected.len() == FILE_KIND_FILTERS.len();
+    let counts = FILE_KIND_FILTERS
+        .iter()
+        .map(|(_, value, label, title)| {
+            (
+                *value,
+                *label,
+                *title,
+                snapshot.files.iter().filter(|file| file_kind(file) == *value).count(),
+            )
+        })
+        .filter(|(_, _, _, count)| *count > 0)
+        .collect::<Vec<_>>();
+    let present = counts.iter().map(|(value, _, _, _)| (*value).to_owned()).collect::<BTreeSet<_>>();
+    let all_selected = present.is_subset(&selected);
+    let loadable = tool.filter(|_| available_only());
     let paths = pattern
         .as_ref()
-        .map(|pattern| visible_file_paths(&snapshot.files, pattern, &kind(), tool, (tool.is_none()).then_some(&selected)))
+        .map(|pattern| visible_file_paths(&snapshot.files, pattern, &selected, loadable))
         .unwrap_or_default();
     rsx! { details { class: "loaded-tree", open: !initial_url.is_empty(), summary {
         span { class: "loaded-tree-icon", Icon { name: "folder-open" } }
@@ -272,23 +286,22 @@ pub(crate) fn LoadedFiles(
                 SearchField { label: "Find a file", placeholder: "Search paths…", query, regex, case_sensitive, error: pattern.as_ref().err().cloned() }
                 div { class: "result-filters", role: "group", "aria-label": "Show files",
                     span { class: "muted", "Show" }
+                    button { r#type: "button", "aria-pressed": all_selected,
+                        title: if all_selected { "Hide all file types" } else { "Show all file types" },
+                        onclick: move |_| selected_kinds.set(if all_selected { BTreeSet::new() } else { FILE_KIND_FILTERS.iter().map(|(_, value, _, _)| (*value).to_owned()).collect() }),
+                        "All" span { class: "filter-count", "{snapshot.files.len()}" }
+                    }
+                    for (value, label, title, count) in counts {
+                        button { r#type: "button", title, "aria-pressed": selected.contains(value),
+                            onclick: move |_| {
+                                let next = selected_kinds().symmetric_difference(&BTreeSet::from([value.to_owned()])).cloned().collect();
+                                selected_kinds.set(next);
+                            },
+                            "{label}" span { class: "filter-count", "{count}" }
+                        }
+                    }
                     if tool.is_some() {
-                        for (value, label, title) in [("all", "All", "All files"), ("loadable", "Available", "Available here"), ("json", "JSON", "JSON files"), ("yaml", "YAML", "YAML files"), ("markdown", "Markdown", "Markdown files"), ("text", "Text", "Text files"), ("image", "Images", "Image files")] {
-                            button { r#type: "button", title, "aria-pressed": kind() == value, onclick: move |_| kind.set(value.to_owned()), "{label}" }
-                        }
-                    } else {
-                        button { r#type: "button", title: "Toggle all file types", "aria-pressed": all_selected,
-                            onclick: move |_| selected_kinds.set(if all_selected { BTreeSet::new() } else { FILE_KIND_FILTERS.iter().map(|(_, value, _, _)| (*value).to_owned()).collect() }), "All"
-                        }
-                        for (_, value, label, title) in FILE_KIND_FILTERS {
-                            button { r#type: "button", title, "aria-pressed": selected.contains(value),
-                                onclick: move |_| {
-                                    let mut next = selected_kinds();
-                                    if !next.insert(value.to_owned()) { next.remove(value); }
-                                    selected_kinds.set(next);
-                                }, "{label}"
-                            }
-                        }
+                        button { r#type: "button", title: "Only files this tool can load", "aria-pressed": available_only(), onclick: move |_| available_only.toggle(), "Available here" }
                     }
                 }
                 div { class: "result-filters loaded-files-sort", role: "group", "aria-label": "Sort files",
@@ -1005,21 +1018,14 @@ pub(crate) fn tree_children(paths: &[String], prefix: &str, descending: bool) ->
 pub(crate) fn visible_file_paths(
     files: &[SuppliedFile],
     pattern: &SearchPattern,
-    kind: &str,
-    tool: Option<Tool>,
-    selected_kinds: Option<&BTreeSet<String>>,
+    selected_kinds: &BTreeSet<String>,
+    loadable: Option<Tool>,
 ) -> Vec<String> {
     files
         .iter()
         .filter(|file| pattern.matches(&file.path))
-        .filter(|file| match selected_kinds {
-            | Some(selected) => selected.contains(file_kind(file)),
-            | None => match kind {
-                | "all" => true,
-                | "loadable" => tool.is_none_or(|tool| file_loadable(file, tool)),
-                | kind => file_kind(file) == kind,
-            },
-        })
+        .filter(|file| selected_kinds.contains(file_kind(file)))
+        .filter(|file| loadable.is_none_or(|tool| file_loadable(file, tool)))
         .map(|file| file.path.clone())
         .collect()
 }

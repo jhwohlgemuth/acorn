@@ -32,7 +32,7 @@ try {
     await page.locator('nav a[title="Review"]').click();
     const selectedSample = JSON.parse(await page.locator("#content").inputValue());
     assert.ok(selectedSample.meta.identifier, "the sample selects a validated RAD record");
-    await page.locator('nav a[title="Content diff"]').click();
+    await page.locator('nav a[title="Compare"]').click();
     await page.locator("#content-editor").fill('{"title":"Before"}');
     await page.locator("#after-editor").fill('{"title":"After","x":2}');
     await page.locator(".tool-settings > summary").click();

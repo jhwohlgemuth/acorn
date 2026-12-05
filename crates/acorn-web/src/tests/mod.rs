@@ -1058,6 +1058,7 @@ mod ui_tests {
         assert!(editor_source_file(&workspace, Some(&source)).is_none());
     }
 }
+mod software;
 mod tabs;
 mod url_intent_tests {
     use crate::url_intent::*;
