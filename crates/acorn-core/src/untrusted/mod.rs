@@ -57,7 +57,7 @@ pub struct TerminalText<'a>(&'a str);
 /// let answer: Untrusted = Untrusted::new("\u{1b}[31mred\u{1b}[0m");
 /// assert_eq!(answer.terminal().to_string(), "red");
 /// ```
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(transparent)]
 pub struct Untrusted<T = String>(T);
 impl fmt::Display for TerminalText<'_> {

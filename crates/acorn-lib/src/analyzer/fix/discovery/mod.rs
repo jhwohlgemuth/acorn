@@ -6,7 +6,7 @@ use super::{
 };
 use acorn_core::{
     prelude::{ToString, Vec},
-    Noul,
+    Noul, Untrusted,
 };
 use acorn_schema::software::Software;
 /// Converts normalized observations into reviewable, non-arbitrary fixes.
@@ -59,10 +59,10 @@ impl DiscoveryReference {
             .finding(FindingReference::Discovery(self.clone()))
             .id(format!("host-fix-{index:04}"))
             .provenance(provenance)
-            .rationale(format!("{} is required by an ACORN host workflow", self.subject))
+            .rationale(Untrusted::new(format!("{} is required by an ACORN host workflow", self.subject)))
             .risk(FixRisk::Medium)
             .status(status)
-            .summary(summary)
+            .summary(Untrusted::new(summary))
             .target(self.subject.clone())
             .build()
     }

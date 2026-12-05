@@ -46,6 +46,7 @@ try {
     });
     await loaderPage.goto(origin + prefix + '/?preview-loader=1&theme=light');
     assert.match(await loaderPage.locator('#boot img').getAttribute('src'), /#theme-light$/);
+    await loaderPage.waitForTimeout(150);
     assert.ok((await loaderPalette()).light > 0);
     await loaderPage.goto(origin + prefix + '/?preview-loader=1&theme=uswds');
     assert.match(await loaderPage.locator('#boot img').getAttribute('src'), /#theme-light$/, 'USWDS loader uses the light SVG palette');
@@ -263,12 +264,17 @@ try {
     assert.ok(await selectedCircle.evaluate(element => parseFloat(getComputedStyle(element).strokeWidth)) < 3, 'selected outline stays thin');
     await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'uswds'; });
     assert.equal(await selectedCircle.evaluate(element => getComputedStyle(element).stroke), 'rgb(171, 0, 93)', 'USWDS selected outline uses magenta');
-    const uswdsBuilding = page.locator('.graph-node[data-kind="organization"] .usa-icon use[href$="#account_balance"]').first();
+    const uswdsBuildingNode = page.locator('.graph-node[data-kind="organization"]').filter({ has: page.locator('.usa-icon use[href$="#account_balance"]') }).first();
+    const uswdsBuilding = uswdsBuildingNode.locator('.usa-icon use[href$="#account_balance"]');
     assert.ok(await uswdsBuilding.count() > 0, 'USWDS building icon comes from its sprite');
     assert.ok(await page.locator('.graph-node[data-kind="contributor"] .usa-icon use[href$="#groups"]').count() > 0, 'USWDS contributor icon retains its groups symbol');
     assert.equal(await page.locator('.graph-node[data-kind="organization"] .usa-icon').first().evaluate(element => getComputedStyle(element).display), 'inline', 'USWDS theme shows its icons');
+    // Fitting scales nodes with the sample's size, so compare the icon with its own circle rather than absolute pixels.
     const uswdsBuildingBox = await uswdsBuilding.boundingBox();
-    assert.ok(uswdsBuildingBox.width > 5 && uswdsBuildingBox.width < 25 && uswdsBuildingBox.height > 5 && uswdsBuildingBox.height < 25, `USWDS building icon renders within its node (${JSON.stringify(uswdsBuildingBox)})`);
+    const uswdsBuildingCircle = await uswdsBuildingNode.locator(':scope > circle').boundingBox();
+    const uswdsBuildingRatio = uswdsBuildingBox.width / uswdsBuildingCircle.width;
+    assert.ok(uswdsBuildingBox.width > 0 && uswdsBuildingRatio > 0.45 && uswdsBuildingRatio < 0.75 && Math.abs(uswdsBuildingBox.width - uswdsBuildingBox.height) < 1, `USWDS building icon is a square at ${uswdsBuildingRatio} of its node (${JSON.stringify({ icon: uswdsBuildingBox, circle: uswdsBuildingCircle })})`);
+    assert.ok(uswdsBuildingBox.x >= uswdsBuildingCircle.x && uswdsBuildingBox.y >= uswdsBuildingCircle.y && uswdsBuildingBox.x + uswdsBuildingBox.width <= uswdsBuildingCircle.x + uswdsBuildingCircle.width && uswdsBuildingBox.y + uswdsBuildingBox.height <= uswdsBuildingCircle.y + uswdsBuildingCircle.height, 'USWDS building icon renders within its node');
     if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/, '-uswds.png'), fullPage: true });
     await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'dark'; });
     assert.equal(await selectedCircle.evaluate(element => getComputedStyle(element).stroke), 'rgb(255, 121, 183)', 'dark theme selected outline uses light magenta');
@@ -667,7 +673,7 @@ try {
         return { name: `graph-scale-${index}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(activity)) };
     });
     await (await fileEvent).setFiles(files);
-    await page.getByText("32 files loaded", { exact: false }).waitFor({ timeout: 60000 }).catch(async error => {
+    await page.locator(".load-status").getByText("32 files loaded", { exact: false }).waitFor({ timeout: 60000 }).catch(async error => {
         console.error("Loader state:", await page.locator(".home").innerText());
         console.error("Session state:", await page.locator(".sidebar-session").innerText());
         throw error;

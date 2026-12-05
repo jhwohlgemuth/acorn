@@ -60,8 +60,8 @@ if (/\/(review|metadata|research-activity|metadata-standard)$/.test(location.pat
 window.acornInitialSoftwareFragment = /\/software$/.test(location.pathname) ? location.hash.slice(1) : '';
 try { window.acornInitialSidebarCollapsed = sessionStorage.getItem('acorn-sidebar-collapsed') === 'true'; }
 catch { window.acornInitialSidebarCollapsed = false; }
-try { window.acornInitialOakleyHidden = localStorage.getItem('acorn-oakley-hidden') === 'true'; }
-catch { window.acornInitialOakleyHidden = false; }
+try { const savedOakley = localStorage.getItem('acorn-oakley-hidden'); window.acornInitialOakleyHidden = savedOakley === null ? undefined : savedOakley === 'true'; }
+catch { window.acornInitialOakleyHidden = undefined; }
 const markStylesReady = () => {
     const main = document.getElementById('main');
     if (main) main.setAttribute('data-styles-ready', '');

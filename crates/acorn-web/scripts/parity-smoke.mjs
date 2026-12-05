@@ -855,6 +855,8 @@ try {
     await nav("Readability");
     await nav("Format metadata");
     assert.equal(await page.locator("#content").inputValue(), lastFormatOutput);
+    // Returning remounts the tool, so Settings starts collapsed again while its selections persist.
+    if (await formatSettings.getAttribute("open") === null) await formatSettings.locator(":scope > summary").click();
     assert.equal(await formatStandards.getByRole("button", { name: "DCMI", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await formatChoices.getByRole("button", { name: "TTL", exact: true }).getAttribute("aria-pressed"), "true");
     await page.setViewportSize({ width: 390, height: 844 });

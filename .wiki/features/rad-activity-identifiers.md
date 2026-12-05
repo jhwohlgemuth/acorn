@@ -35,7 +35,7 @@ Reviewed 2026-12-04 against the working tree at `084ff00f` plus uncommitted URN-
 - The identifier is already exported: as a DataCite alternate identifier of type `ACORN` (`crosswalk/rads/datacite.rs:19,106-110`), as a RAiD alternate identifier of type `ACORN` (`crosswalk/rads/mod.rs:270-273`), and as the OSTI provider key (`rads/mod.rs:957`).
 - Directorate is already derivable from affiliation through the embedded ORNL organization hierarchy (`OrganizationType::Directorate`, `crates/acorn-schema/src/types.rs:135,624`). It does not need to be part of identity to be recoverable.
 - ACORN parses ARK and generic URN (`acorn_schema::pid::{ARK, URN}`). It has no `tag:` URI ([RFC 4151](https://www.rfc-editor.org/rfc/rfc4151)) parser.
-- The existing `urn:acorn:graph:*` IRIs use an unregistered `acorn` NID. The URN plan keeps them byte-stable as ACORN-internal names, not globally assigned identifiers.
+- The existing `urn:acorn:graph:*` IRIs use an unregistered `acorn` NID. ACORN keeps them byte-stable as internal names, not globally assigned identifiers.
 - ACRE options live in `crates/acorn-lib/src/io/config/application.rs`; `options.crosswalk` (line 533) is the nearest precedent for institution-level defaults.
 
 # Open decisions (owner)
@@ -60,7 +60,7 @@ These are prerequisites, not phase work. AID-02 onward stays blocked until they 
 
 # Dependencies and coordination
 
-- Depends on the [URN plan](urn-persistent-identifiers.md) only if the `urn:ornl:` option is chosen; ARK and `tag:` do not need it. Do not edit URN plan files while URN-04AB/05 hold them.
+- Generic URN support is complete; see [Uniform Resource Names](../../docs/src/concepts/urn.md). The `urn:ornl:` option relies on that syntax-only contract; ARK and `tag:` do not need it.
 - Shares `crates/acorn-schema/src/standard/crosswalk/rads/` with any concurrent crosswalk work; claim the RAD crosswalk lock before AID-04.
 
 # Validation

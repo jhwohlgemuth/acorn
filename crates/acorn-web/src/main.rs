@@ -39,10 +39,10 @@ fn app() -> Element {
         .and_then(|value| value.as_bool())
         .unwrap_or(false);
     use_context_provider(|| Signal::new(initially_collapsed));
-    let initially_oakley_hidden = js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyHidden".into())
+    let saved_oakley_hidden = js_sys::Reflect::get(&js_sys::global(), &"acornInitialOakleyHidden".into())
         .ok()
-        .and_then(|value| value.as_bool())
-        .unwrap_or(false);
+        .and_then(|value| value.as_bool());
+    let initially_oakley_hidden = desktop_chat::initially_hidden(saved_oakley_hidden, desktop_chat::available());
     use_context_provider(|| desktop_chat::OakleyHidden(Signal::new(initially_oakley_hidden)));
     let mut workspace = use_context_provider(|| Signal::new(acorn_web::session::Workspace::default()));
     let mut storage_status = use_context_provider(|| Signal::new((0_usize, false, None::<u64>, None::<u64>)));

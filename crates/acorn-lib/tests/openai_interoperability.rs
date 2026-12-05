@@ -185,9 +185,9 @@ async fn smoke_mode(mode: EndpointMode, contents: &[u8]) {
             format!(
                 "{}. {}\n   Target: {}\n   Why: {}\n   Confidence: {:.0}% | Risk: {:?} | Automation: {:?}\n   Actions:\n{}",
                 index.saturating_add(1),
-                fix.summary,
+                fix.summary.terminal(),
                 fix.target,
-                fix.rationale,
+                fix.rationale.terminal(),
                 f64::from(fix.confidence) * 100.0,
                 fix.risk,
                 fix.automation,

@@ -3,7 +3,7 @@ use super::{
     DEFAULT_MAX_EXCERPT_BYTES, DEFAULT_MAX_FINDINGS_PER_BATCH, MAX_MESSAGE_BYTES,
 };
 use acorn_core::time::Milliseconds;
-use acorn_core::Noul;
+use acorn_core::{Noul, Untrusted};
 /// Stable category for a host discovery finding.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, strum::AsRefStr, strum::Display, strum::EnumIs)]
 #[serde(rename_all = "lowercase")]
@@ -50,7 +50,7 @@ pub enum FixAction {
     /// Describe a bounded replacement in one document.
     DocumentChange {
         /// Human-readable description of the change.
-        description: String,
+        description: Untrusted<String>,
         /// Exact source value expected before applying the change.
         expected: String,
         /// Proposed replacement value.
@@ -59,7 +59,7 @@ pub enum FixAction {
     /// Explain a remediation that must be completed by a person.
     Manual {
         /// Bounded manual instructions.
-        instructions: String,
+        instructions: Untrusted<String>,
     },
     /// Refer to a recipe compiled into ACORN without supplying its command.
     RegisteredRecipe {
@@ -234,13 +234,13 @@ pub struct Fix {
     /// Secret-free provenance.
     pub provenance: FixProvenance,
     /// Human-readable rationale.
-    pub rationale: String,
+    pub rationale: Untrusted<String>,
     /// Risk classification.
     pub risk: FixRisk,
     /// Proposal lifecycle state.
     pub status: FixStatus,
     /// Concise proposal summary.
-    pub summary: String,
+    pub summary: Untrusted<String>,
     /// Finding-owned target or request-local finding identifier.
     pub target: String,
 }

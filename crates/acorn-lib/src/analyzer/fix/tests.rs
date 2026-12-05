@@ -38,7 +38,7 @@ impl Runner for RecordingRunner {
 }
 fn action() -> FixAction {
     FixAction::DocumentChange {
-        description: "Replace an invalid title".to_string(),
+        description: Untrusted::new("Replace an invalid title"),
         expected: "Old title".to_string(),
         replacement: "New title".to_string(),
     }
@@ -129,11 +129,11 @@ fn suggested(reference: &CheckReference) -> SuggestedFix {
         },
         finding_id: reference.id.clone(),
         id: "fix-0001".to_string(),
-        rationale: "The replacement satisfies the title requirement.".to_string(),
+        rationale: Untrusted::new("The replacement satisfies the title requirement."),
         risk: FixRisk::Low,
         source_fingerprint: reference.fingerprint.clone(),
         status: FixStatus::Proposed,
-        summary: "Replace the invalid title".to_string(),
+        summary: Untrusted::new("Replace the invalid title"),
         target: "activity.json".to_string(),
     }
 }
@@ -228,6 +228,39 @@ fn test_fix_report_groups_and_summarizes_proposals() {
     assert_eq!(report.fixes().len(), 1);
     let summary: FixSummary = report.into();
     assert_eq!(summary.proposed, 1);
+}
+#[test]
+fn test_fix_report_strips_terminal_controls_from_summary() {
+    let mut fix = planned_document_fix();
+    fix.summary = Untrusted::new("Before \u{1b}[31mred\u{1b}[0m\u{1b}]0;spoofed\u{7} after");
+    let rendered = FixReport::from(vec![fix]).to_string();
+    assert!(rendered.contains("Before red after"));
+    assert!(!rendered.contains('\u{1b}'));
+    assert!(!rendered.contains("spoofed"));
+}
+#[test]
+fn test_fix_text_schema_preserves_string_fields() {
+    let envelope = serde_json::to_value(schema_for!(SuggestionEnvelope)).expect("suggestion schema");
+    let report = serde_json::to_value(schema_for!(FixReport)).expect("report schema");
+    let string_schema = json!({ "type": "string" });
+    assert_eq!(envelope.pointer("/$defs/SuggestedFix/properties/summary/type"), string_schema.get("type"));
+    assert_eq!(
+        envelope.pointer("/$defs/SuggestedFix/properties/rationale/type"),
+        string_schema.get("type")
+    );
+    assert_eq!(report.pointer("/$defs/Fix/properties/summary/type"), string_schema.get("type"));
+    assert_eq!(report.pointer("/$defs/Fix/properties/rationale/type"), string_schema.get("type"));
+    assert_eq!(
+        report.pointer("/$defs/FixAction/oneOf/0/properties/description/type"),
+        string_schema.get("type")
+    );
+    assert_eq!(
+        report.pointer("/$defs/FixAction/oneOf/1/properties/instructions/type"),
+        string_schema.get("type")
+    );
+    let encoded = serde_json::to_value(planned_document_fix()).expect("serialize fix");
+    assert_eq!(encoded.pointer("/summary"), Some(&json!("Replace the invalid title")));
+    assert_eq!(encoded.pointer("/actions/0/description"), Some(&json!("Replace an invalid title")));
 }
 #[test]
 fn test_normalization_sorts_and_bounds_check_fields() {
@@ -397,14 +430,14 @@ fn test_planner_rejects_stale_document_preconditions_and_unapproved_recipes() {
 fn test_preview_applies_document_changes_atomically_and_preserves_other_fixes() {
     let mut first = planned_document_fix();
     first.actions.push(FixAction::DocumentChange {
-        description: "Require missing text".to_string(),
+        description: Untrusted::new("Require missing text"),
         expected: "Absent text".to_string(),
         replacement: "Replacement".to_string(),
     });
     let mut second = planned_document_fix();
     second.id = "fix-0002".to_string();
     second.actions = vec![FixAction::DocumentChange {
-        description: "Replace title".to_string(),
+        description: Untrusted::new("Replace title"),
         expected: "Old title".to_string(),
         replacement: "Final title".to_string(),
     }];
@@ -445,7 +478,7 @@ fn test_preview_reports_ambiguous_sources_without_projecting() {
 fn test_preview_retains_document_changes_from_mixed_actions_and_omits_net_zero_targets() {
     let mut mixed = planned_document_fix();
     mixed.actions.push(FixAction::Manual {
-        instructions: "Review the title".to_string(),
+        instructions: Untrusted::new("Review the title"),
     });
     let mixed_report = FixReport::from(vec![mixed]);
     let source = PreviewSource::Available {
@@ -458,7 +491,7 @@ fn test_preview_retains_document_changes_from_mixed_actions_and_omits_net_zero_t
     let mut reverse = planned_document_fix();
     reverse.id = "fix-0002".to_string();
     reverse.actions = vec![FixAction::DocumentChange {
-        description: "Restore title".to_string(),
+        description: Untrusted::new("Restore title"),
         expected: "New title".to_string(),
         replacement: "Old title".to_string(),
     }];
@@ -548,7 +581,7 @@ async fn test_suggestion_service_builds_vocabulary_fix_without_inference() {
     assert_eq!(
         fix.actions,
         [FixAction::DocumentChange {
-            description: "Use canonical keywords vocabulary value".to_string(),
+            description: Untrusted::new("Use canonical keywords vocabulary value"),
             expected: "chemistrx".to_string(),
             replacement: "chemistry".to_string(),
         }]

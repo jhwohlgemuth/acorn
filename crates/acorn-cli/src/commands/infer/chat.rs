@@ -481,10 +481,7 @@ impl<'a> ChatDriver<'a, Backend> {
         diff: &str,
     ) -> Result<()> {
         let confirmation = viewport
-            .push(format!(
-                "{}\nTarget: {}\nFinding: {:?}\nEffects: {:?}\n{diff}",
-                fix.summary, target.target, fix.finding, fix.effects
-            ))
+            .push(fix_review_text(fix, target, diff))
             .and_then(|()| viewport.confirm(&format!("Apply fix {} to {}?", fix.id, target.target), false));
         match confirmation {
             | Err(why) => Err(why),
@@ -559,6 +556,15 @@ pub(super) fn execution_root(path: &Path, target: &str) -> Result<PathBuf> {
                 .then_some(root)
                 .ok_or_else(|| eyre!("Fix target does not match the checked path"))
         })
+}
+pub(super) fn fix_review_text(fix: &Fix, target: &FixPreviewTarget, diff: &str) -> String {
+    format!(
+        "{}\nTarget: {}\nFinding: {:?}\nEffects: {:?}\n{diff}",
+        fix.summary.terminal(),
+        target.target,
+        fix.finding,
+        fix.effects
+    )
 }
 pub(super) fn path_hint(root: &Path, line: &str) -> Option<String> {
     let quoted = line.split('"').skip(1).step_by(2);

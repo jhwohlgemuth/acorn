@@ -149,8 +149,8 @@ impl Validate for FixAction {
                 description,
                 expected,
                 replacement,
-            } => !description.trim().is_empty() && !expected.is_empty() && expected != replacement,
-            | Self::Manual { instructions } => !instructions.trim().is_empty(),
+            } => description.satisfies(|text| !text.trim().is_empty()) && !expected.is_empty() && expected != replacement,
+            | Self::Manual { instructions } => instructions.satisfies(|text| !text.trim().is_empty()),
             | Self::RegisteredRecipe { recipe_id } => is_identifier(recipe_id),
         };
         match valid {
@@ -238,7 +238,7 @@ impl fmt::Display for FixReport {
                         .fixes
                         .values
                         .iter()
-                        .try_for_each(|fix| writeln!(formatter, "- [{}] {}", category.category, fix.summary))
+                        .try_for_each(|fix| writeln!(formatter, "- [{}] {}", category.category, fix.summary.terminal()))
                 })
             })
             .and_then(|()| {

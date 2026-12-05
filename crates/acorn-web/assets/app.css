@@ -683,8 +683,8 @@ details.diagnostic-group[open]>summary{margin-bottom:0}
 .threshold-marker{border-left:2px dashed var(--text)}
 .comparison-flow{display:flex;justify-content:space-between;gap:12px;padding:16px;background:var(--canvas);border-radius:8px;overflow-wrap:anywhere}
 .complexity-verdict{position:relative;padding:16px 18px;margin-bottom:14px;border-left:4px solid var(--focus);border-radius:7px;background:var(--active)}
-.complexity-verdict[data-dominance=left]{--pointer-x:calc(25% - 8px);border-color:var(--left-series)}
-.complexity-verdict[data-dominance=right]{--pointer-x:calc(75% + 8px);border-color:var(--right-series)}
+.complexity-verdict[data-dominance=left]{--pointer-x:calc(25% - 21px);border-color:var(--left-series)}
+.complexity-verdict[data-dominance=right]{--pointer-x:calc(75% + 17px);border-color:var(--right-series)}
 .complexity-verdict:is([data-dominance=left],[data-dominance=right])::after{content:"";position:absolute;bottom:-12px;left:var(--pointer-x);width:0;height:0;border-style:solid;border-width:12px 8px 0;border-color:var(--active) transparent transparent;transform:translateX(-50%)}
 .complexity-verdict h3{margin:7px 0 4px;font-size:16px}
 .complexity-verdict p{margin:0}
@@ -1684,8 +1684,11 @@ html[data-theme=uswds] .skip{background:#005ea2}
 .graph-display-controls>.field{flex:none}
 .graph-sort-control .skip-check-choices{width:fit-content}
 .graph-sort-control .nav-icon{width:16px;height:16px}
-.graph-radius-control{width:160px}
-@container(max-width:760px){.graph-radius-control{grid-column:1/-1;width:100%}}
+.graph-radius-control{width:72px}
+.graph-settings .graph-radius-control .number-plain:not([type=file]){height:31px;min-height:31px;padding:4px 8px;font-size:11px}
+@media(min-width:1200px){.graph-radius-control{width:82px}.graph-settings .graph-radius-control .number-plain:not([type=file]){height:44px;min-height:44px;font-size:14px}}
+@media(pointer:coarse){.graph-radius-control{width:120px}}
+@container(max-width:480px){.graph-display-controls{flex-wrap:wrap}.graph-display-controls>.graph-radius-control{flex:1 1 120px;width:auto}}
 .graph-neighborhood-choices,.oakley-toggle{grid-template-columns:repeat(2,1fr);min-width:76px}
 .graph-neighborhood-choices::before,.oakley-toggle::before{width:calc((100% - 7px)/2)}
 .graph-neighborhood-choices[data-selected=on]::before,.oakley-toggle[data-selected=on]::before{transform:translateX(calc(100% + 1px))}

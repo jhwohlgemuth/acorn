@@ -22,7 +22,7 @@ flowchart LR
 
 ## Supported identifiers
 
-The typed Rust API supports ARK, arXiv, DOI, Handle, ISBN, ISNI, ORCID, RAiD, ROR, RRID, SWHID, and US patent parsing. The generic [`Identifier`](https://docs.rs/acorn-schema/latest/acorn_schema/pid/struct.Identifier.html) representation also recognizes HTTP(S) URLs. `PIDINST` and `Unknown` are classification values, but they do not currently have typed parsers.
+The typed Rust API supports ARK, arXiv, DOI, Handle, ISBN, ISNI, ORCID, RAiD, ROR, RRID, SWHID, US patent, and generic [URN](urn.md) parsing. The generic [`Identifier`](https://docs.rs/acorn-schema/latest/acorn_schema/pid/struct.Identifier.html) representation also recognizes HTTP(S) URLs. `PIDINST` and `Unknown` are classification values, but they do not currently have typed parsers.
 
 **About the table:** *Role* indicates what the identifier proves — `Project identity` can create or match a research activity, while `Supporting evidence`, `Person evidence`, and `Organization evidence` are retained in reports but do not form candidates on their own. *Validation* describes the local type-checking performed (syntax, components, and checksum where the spec defines one) — it does not contact a registry. *Normalized* is the display form stored in RAD fields and reports (contrasted with the namespaced `identity_key` used for exact matching, e.g., `doi:10...`). Display forms that are bare identifiers or URLs reflect the canonical output for that kind.
 
@@ -42,6 +42,7 @@ Validation is local. It checks syntax, components, and a checksum where the impl
 | RRID | Explicit `RRID:` label, bounded opaque payload, and approved resolver form | `RRID:<payload>` | Research-resource evidence |
 | SWHID | SWHID v1 core and qualifier rules | `swh:1:<type>:<object-id>` with canonical qualifiers | Software project identity |
 | Patent | Supported US number and kind-code structure | Spaced US patent number | Project identity |
+| URN | RFC 8141 generic syntax; a more specific parser such as ISBN wins | `urn:` with lowercase NID, uppercase percent hex, and preserved NSS and components | Supporting evidence |
 | URL | HTTP(S) syntax | URL without a trailing slash | Supporting evidence |
 
 ACORN's regression suite maintains shared test-vector parity with [Metadata Tools](https://github.com/caltechlibrary/metadatatools) for arXiv, DOI, ISBN, ISNI, ORCID, RAiD, and ROR, and with [idutils](https://github.com/inveniosoftware/idutils/blob/master/tests/test_idutils.py) for ARK, arXiv, DOI, Handle, ISBN, ISNI, ORCID, RAiD, ROR, RRID, and SWHID. Here, parity means ACORN runs corresponding upstream cases for these overlapping identifier types; it does not mean the libraries have identical APIs, normalization policies, or support for other identifier families.
@@ -159,7 +160,7 @@ Research activity metadata stores both DOI and arXiv publication identifiers in 
 `PID` records what an identifier identifies. ACORN currently divides discoveries into two groups:
 
 - arXiv, DOI, RAiD, ISBN, patent, ARK, and SWHID values are project-like identifiers. Each can independently create or match a research activity candidate. Versioned arXiv identifiers retain their revision in evidence but share the unversioned work identity.
-- Handle, ISNI, ORCID, ROR, RRID, PIDINST, unknown identifiers, and arbitrary URLs are entity or supporting evidence. They remain in reports and discovery history but cannot independently create or merge a candidate. RRIDs specifically identify research resources and never serve as project identities.
+- Handle, ISNI, ORCID, ROR, RRID, generic URNs, PIDINST, unknown identifiers, and arbitrary URLs are entity or supporting evidence. They remain in reports and discovery history but cannot independently create or merge a candidate. RRIDs specifically identify research resources and never serve as project identities.
 
 A provider can explicitly relate person or organization evidence to a project, but ACORN does not infer that relationship merely because the values occur in the same input.
 
@@ -174,6 +175,7 @@ A provider can explicitly relate person or organization evidence to a project, b
 - **RAiD** → RAiD resolver
 - **SWHID** → Software Heritage resolver
 - **RRID** → local-only (no remote resolver; normalized and retained as evidence)
+- **URN** → local-only (reported as unsupported; ACORN never guesses an HTTP resolver or sends the URN over the network)
 
 Use the [RRID portal](https://www.rrids.org/rrid-system) to confirm or search RRIDs. ACORN does not send SciCrunch API keys because the published machine-API material supports query-string credentials and does not document the operational, lifecycle, and retention guarantees required for a credential-safe provider.
 

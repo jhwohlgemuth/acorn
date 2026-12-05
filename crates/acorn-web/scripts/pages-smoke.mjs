@@ -86,6 +86,10 @@ try {
     await page.waitForFunction(() => { const image = document.querySelector("#boot img"); return image && image.complete && image.naturalWidth > 0; });
     await page.locator("#boot").waitFor({ state: "hidden" });
     const oakley = page.getByRole("button", { name: "Chat with Oakley" });
+    assert.equal(await oakley.count(), 0, "Oakley starts hidden in a fresh browser profile");
+    await page.evaluate(() => localStorage.setItem("acorn-oakley-hidden", "false"));
+    await page.reload();
+    await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     await oakley.waitFor({ state: "visible" });
     const eye = oakley.locator(".ok-blink").first();
     assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "ok-blink", "Oakley blinks in the live UI");

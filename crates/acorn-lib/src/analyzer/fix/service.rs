@@ -5,7 +5,7 @@ use super::{
     InferenceResult, JsonSchema, Parse, PromptContext, PromptFileAsset, PromptHydrator, PromptTemplateConfiguration, SafePath, Serialize, StreamExt,
     String, StringConversion, ToString, Validate, Value, Vec, FIX_ENVELOPE_VERSION, MAX_MESSAGE_BYTES,
 };
-use acorn_core::Noul;
+use acorn_core::{Noul, Untrusted};
 pub(super) trait PendingReferences {
     fn normalize(self, options: &FixOptions) -> ApiResult<Vec<CheckReference>>;
 }
@@ -22,11 +22,11 @@ pub(super) struct SuggestedFix {
     pub(super) effects: FixEffects,
     pub(super) finding_id: String,
     pub(super) id: String,
-    pub(super) rationale: String,
+    pub(super) rationale: Untrusted<String>,
     pub(super) risk: FixRisk,
     pub(super) source_fingerprint: String,
     pub(super) status: FixStatus,
-    pub(super) summary: String,
+    pub(super) summary: Untrusted<String>,
     pub(super) target: String,
 }
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
@@ -87,7 +87,7 @@ impl TryFrom<CheckReference> for Fix {
                 .filter(|replacement| advisory.complete && advisory.outcome.is_accepted() && replacement.as_str() != advisory.original)
                 .map(|replacement| {
                     let action = FixAction::DocumentChange {
-                        description: format!("Use canonical {} vocabulary value", advisory.vocabulary),
+                        description: Untrusted::new(format!("Use canonical {} vocabulary value", advisory.vocabulary)),
                         expected: advisory.original.clone(),
                         replacement: replacement.clone(),
                     };
@@ -111,10 +111,12 @@ impl TryFrom<CheckReference> for Fix {
                         .finding(FindingReference::Check(reference.clone()))
                         .id(format!("vocabulary-{}", reference.id))
                         .provenance(provenance)
-                        .rationale("The deterministic vocabulary resolver selected one complete, unambiguous canonical value")
+                        .rationale(Untrusted::new(
+                            "The deterministic vocabulary resolver selected one complete, unambiguous canonical value",
+                        ))
                         .risk(FixRisk::Low)
                         .status(FixStatus::Proposed)
-                        .summary(format!("Replace '{}' with '{}'", advisory.original, replacement))
+                        .summary(Untrusted::new(format!("Replace '{}' with '{}'", advisory.original, replacement)))
                         .target(target)
                         .build()
                 })
@@ -400,7 +402,8 @@ pub(super) fn validate_suggested_fix(
     let valid_fingerprint = suggested.source_fingerprint == reference.fingerprint;
     let valid_identifier = is_identifier(&suggested.id);
     let valid_target = allowed_target && SafePath::new(&suggested.target).is_ok();
-    let valid_description = !suggested.summary.trim().is_empty() && !suggested.rationale.trim().is_empty();
+    let valid_description =
+        suggested.summary.satisfies(|text| !text.trim().is_empty()) && suggested.rationale.satisfies(|text| !text.trim().is_empty());
     let validation = (
         valid_identifier,
         valid_fingerprint,

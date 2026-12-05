@@ -13,6 +13,10 @@ pub(crate) struct OakleyHidden(pub(crate) Signal<bool>);
 pub(crate) fn available() -> bool {
     js_sys::Reflect::has(&js_sys::global(), &"__TAURI_INTERNALS__".into()).unwrap_or(false)
 }
+/// Whether Oakley starts hidden: a saved choice wins; otherwise it is shown only in the native desktop shell.
+pub(crate) fn initially_hidden(saved: Option<bool>, native: bool) -> bool {
+    saved.unwrap_or(!native)
+}
 #[component]
 pub(crate) fn OakleyChat() -> Element {
     let native = available();
@@ -199,3 +203,6 @@ fn OakleyToggle(icon: &'static str, label: &'static str, checked: bool, disabled
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

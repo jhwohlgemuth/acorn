@@ -46,6 +46,13 @@ fn test_new_accepts_str_and_string() {
     assert_eq!(borrowed, owned);
 }
 #[test]
+fn test_ordering_retains_the_label_and_inner_order() {
+    let first: Untrusted = Untrusted::new("alpha");
+    let second: Untrusted = Untrusted::new("beta");
+    assert!(first < second);
+    assert_eq!(first.cmp(&Untrusted::new("alpha")), core::cmp::Ordering::Equal);
+}
+#[test]
 fn test_satisfies_inspects_without_release() {
     let value: Untrusted = Untrusted::new("  ");
     assert!(value.satisfies(|text| text.trim().is_empty()));

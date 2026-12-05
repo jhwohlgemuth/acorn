@@ -834,7 +834,7 @@ fn InfoPage(page: String) -> Element {
                         div { class: "actions",
                             button { onclick: move |_| async move {
                                 collapsed.set(false);
-                                oakley_hidden.set(false);
+                                oakley_hidden.set(desktop_chat::initially_hidden(None, desktop_chat::available()));
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
                                 let cleared = script::clear_appearance().await.unwrap_or(false);
                                 settings_message.set(if cleared {
@@ -847,7 +847,7 @@ fn InfoPage(page: String) -> Element {
                         if !settings_message().is_empty() { p { role: "status", class: "status", "{settings_message}" } }
                     }
                     details { class: "card settings-section", id: "assistant-settings", summary { class: "settings-section-summary", h2 { Icon { name: "bot" } "Oakley assistant" } }
-                        p { class: "small muted", "Oakley is the AI chat assistant in the corner of each page. Hiding it removes the launcher and chat in this browser until you show it again or clear saved settings." }
+                        p { class: "small muted", "Oakley is the AI chat assistant in the corner of each page. It starts hidden in the browser and shown in the desktop app. Your choice is saved until you change it or clear saved settings." }
                         div { class: "syntax-theme-field",
                             div { class: "syntax-theme-choices", role: "group", "aria-label": "Oakley visibility",
                                 for (hidden, label) in [(false, "Show Oakley"), (true, "Hide Oakley")] {

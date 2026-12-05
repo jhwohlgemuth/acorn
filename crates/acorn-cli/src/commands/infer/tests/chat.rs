@@ -1,4 +1,4 @@
-use super::super::chat::{execution_root, path_hint, source_matches, validate_interactive, ChatDriver, NoRecipeRunner};
+use super::super::chat::{execution_root, fix_review_text, path_hint, source_matches, validate_interactive, ChatDriver, NoRecipeRunner};
 use crate::cli::{Arguments, Commands};
 use acorn::agent::{
     ChatEvent, ChatRole, InMemoryBackend, InferenceBackend, InferenceCapabilities, InferenceFinishReason, InferenceFuture, InferencePermissionPolicy,
@@ -77,7 +77,7 @@ fn proposed_document_fix(target: &str) -> Fix {
     };
     Fix::init()
         .actions(vec![FixAction::DocumentChange {
-            description: "replace value".to_string(),
+            description: Untrusted::new("replace value"),
             expected: "old".to_string(),
             replacement: "new".to_string(),
         }])
@@ -97,10 +97,10 @@ fn proposed_document_fix(target: &str) -> Fix {
             prompt_version: "1".to_string(),
             request_id: None,
         })
-        .rationale("replace the invalid value")
+        .rationale(Untrusted::new("replace the invalid value"))
         .risk(FixRisk::Low)
         .status(FixStatus::Proposed)
-        .summary("Replace value")
+        .summary(Untrusted::new("Replace value"))
         .target(target)
         .build()
 }
@@ -264,9 +264,27 @@ fn test_review_gate_excludes_recipe_and_manual_actions() {
     }];
     assert!(!fix.is_reviewable_document_change());
     fix.actions = vec![FixAction::Manual {
-        instructions: "edit by hand".to_string(),
+        instructions: Untrusted::new("edit by hand"),
     }];
     assert!(!fix.is_reviewable_document_change());
+}
+#[test]
+fn test_review_prompt_strips_terminal_controls_from_fix_summary() {
+    let mut fix = proposed_document_fix("activity.json");
+    fix.summary = Untrusted::new("Before \u{1b}[31mred\u{1b}[0m\u{1b}]0;spoofed\u{7} after");
+    let target = FixPreviewTarget {
+        fix_ids: vec!["fix-1".to_string()],
+        original: String::new(),
+        proposed: String::new(),
+        source_format: MimeType::Json,
+        standard: acorn_schema::standard::Standard::ResearchActivityData,
+        target: "activity.json".to_string(),
+    };
+    let rendered = fix_review_text(&fix, &target, "reviewed diff");
+    assert!(rendered.contains("Before red after"));
+    assert!(rendered.contains("reviewed diff"));
+    assert!(!rendered.contains('\u{1b}'));
+    assert!(!rendered.contains("spoofed"));
 }
 #[test]
 fn test_review_rejects_invalid_replacement_and_stale_content() {
@@ -303,7 +321,7 @@ async fn test_reviewed_document_plan_applies_and_rolls_back() {
     let report = analyze_paths(core::slice::from_ref(&path), &options).await;
     let mut fix = proposed_document_fix(&path.file_name_with_parent());
     fix.actions = vec![FixAction::DocumentChange {
-        description: "update title".to_string(),
+        description: Untrusted::new("update title"),
         expected: "title: ACORN".to_string(),
         replacement: "title: ACORN TEST".to_string(),
     }];
