@@ -1,0 +1,9 @@
+# Trybuild compile-fail suites in one crate share a scratch project under
+# target/tests/trybuild/<crate>. Running them as parallel processes lets one
+# suite compile another's cases, so they run one at a time.
+[test-groups]
+trybuild = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "(package(acorn-macros) & (binary(big_o_compile) | binary(script) | binary(validate_compile_fail) | binary(with_compile_fail))) | (package(acorn-core) & binary(untrusted_ui))"
+test-group = "trybuild"

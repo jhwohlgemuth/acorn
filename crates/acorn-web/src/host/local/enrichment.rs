@@ -1,4 +1,5 @@
 //! Source-bound provider lookup preview with separately accepted copies.
+use super::selected_file;
 use crate::{
     script,
     syntax::CodeBlock,
@@ -13,28 +14,44 @@ use serde_json::{json, Value};
 pub(super) fn Enrichment() -> Element {
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
-    let selected = workspace
-        .read()
-        .files
-        .iter()
-        .find(|file| Some(&file.path) == workspace.read().selected.as_ref())
-        .cloned();
+    let selected = selected_file(&workspace.read());
     let mut providers = use_signal(|| vec!["ror".to_string()]);
     let mut openalex_profile = use_signal(|| "default".to_string());
     let mut orcid_profile = use_signal(|| "default".to_string());
     let mut consent = use_signal(String::new);
     let mut accepted = use_signal(String::new);
     let mut busy = use_signal(|| false);
+    let mut cancelled = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut message = use_signal(String::new);
     let mut result = use_signal(|| None::<(String, Value)>);
+    let mut stale = use_signal(|| false);
     let credentials_ready = (!providers().iter().any(|provider| provider == "openalex") || !openalex_profile().trim().is_empty())
         && (!providers().iter().any(|provider| provider == "orcid") || !orcid_profile().trim().is_empty());
-    let profiles = json!({
-        "openalex_profile":providers().iter().any(|provider|provider=="openalex").then_some(openalex_profile()),
-        "orcid_profile":providers().iter().any(|provider|provider=="orcid").then_some(orcid_profile()),
+    let profiles = move || {
+        json!({
+            "openalex_profile":providers().iter().any(|provider|provider=="openalex").then_some(openalex_profile()),
+            "orcid_profile":providers().iter().any(|provider|provider=="orcid").then_some(orcid_profile()),
+        })
+    };
+    let current_identity = move || json!({"source":selected_file(&workspace.read()),"providers":providers(),"profiles":profiles()}).to_string();
+    let identity = current_identity();
+    use_effect(move || {
+        let identity = current_identity();
+        let consent_changed = !consent.peek().is_empty() && *consent.peek() != identity;
+        let acceptance_changed = !accepted.peek().is_empty() && *accepted.peek() != identity;
+        let preview_changed = result.peek().as_ref().is_some_and(|(key, _)| key != &identity);
+        if consent_changed {
+            consent.set(String::new());
+        }
+        if acceptance_changed {
+            accepted.set(String::new());
+        }
+        if preview_changed {
+            result.set(None);
+            stale.set(true);
+        }
     });
-    let identity = json!({"source":selected,"providers":providers(),"profiles":profiles}).to_string();
     let current = result().filter(|(key, _)| key == &identity);
     rsx! {
         details {class:"desktop-section settings-section",
@@ -63,25 +80,41 @@ pub(super) fn Enrichment() -> Element {
             p {class:"small muted","Lookups share identifiers and queries with the selected services and may update CLI caches and audit records. Public lookups may follow linked resources. OpenAlex and ORCID use only their displayed origins with protected bearer credentials; their requests refuse redirects. Credentials stay native. Configured scripts are not run."}
             ToggleField {label:"Allow these provider lookups and CLI cache/audit updates",checked:consent()==identity,disabled:busy()||!credentials_ready,onchange:{let identity=identity.clone();move|value:bool|consent.set(if value{identity.clone()}else{String::new()})}}
             button {disabled:busy()||!credentials_ready||selected.is_none()||providers().is_empty()||consent()!=identity,onclick:{let source=selected.clone();let identity=identity.clone();move |_|{
-                if consent()!=identity {error.set("Confirm lookups for the current source and providers.".into());}
+                if busy() || consent()!=identity || current_identity()!=identity {error.set("Confirm lookups for the current source and providers.".into());}
                 else if let Some(source)=source.clone(){
                     let request=json!({"kind":"enrich","request":{"content":source.content,"format":MimeType::from(source.path.as_str()),"providers":providers(),"consent":true,"openalex_profile":providers().iter().any(|provider|provider=="openalex").then_some(openalex_profile()),"orcid_profile":providers().iter().any(|provider|provider=="orcid").then_some(orcid_profile())}});
-                    let identity=identity.clone();busy.set(true);error.set(String::new());message.set(String::new());result.set(None);accepted.set(String::new());consent.set(String::new());
-                    spawn(async move{match script::run_desktop_local(&request).await{Ok(value)=>result.set(Some((identity,value))),Err(why)=>error.set(why)}busy.set(false);});
+                    let identity=identity.clone();busy.set(true);cancelled.set(false);error.set(String::new());message.set(String::new());stale.set(false);result.set(None);accepted.set(String::new());consent.set(String::new());
+                    spawn(async move {
+                        let reply = script::run_desktop_local(&request).await;
+                        let unchanged = current_identity() == identity;
+                        match (cancelled(), unchanged, reply) {
+                            | (true, _, _) => message.set("Enrichment cancelled.".into()),
+                            | (false, true, Ok(value)) => result.set(Some((identity, value))),
+                            | (false, false, Ok(_)) => stale.set(true),
+                            | (false, _, Err(why)) => error.set(why),
+                        }
+                        busy.set(false);
+                    });
                 }
             }},"Preview enrichment"}
-            if busy(){p {role:"status","Looking up metadata…"}button {onclick:move |_|script::cancel_desktop_ask(),"Cancel enrichment"}}
-            if result().is_some()&&current.is_none(){p {role:"status","Source or provider selection changed. Prepare a new preview."}}
+            if busy() {
+                p { role: "status", "Looking up metadata…" }
+                button { r#type: "button", disabled: cancelled(), onclick: move |_| {
+                    cancelled.set(true);
+                    script::cancel_desktop_ask();
+                }, "Cancel enrichment" }
+            }
+            if stale() || (result().is_some() && current.is_none()) { p {role:"status","Source or provider selection changed. Prepare a new preview."} }
             if let (Some((_,preview)),Some(source))=(current,selected.clone()) {
                 if let Some(content)=preview.get("content").and_then(Value::as_str) {
                     if preview.get("changed").and_then(Value::as_bool)==Some(false){p {"No content changes were returned. Review diagnostics for lookup failures or missing identifiers."}}
                     CodeBlock {text:acorn_diff::unified_diff(&source.content,content,&source.path,"enriched-copy"),language:"diff",label:"Copy enrichment diff"}
                     details {summary {Icon { name: "search" } "Lookup diagnostics"}CodeBlock {text:preview.get("diagnostics").and_then(Value::as_str).unwrap_or("No diagnostics.").to_string(),language:"text",label:"Copy enrichment diagnostics"}}
+                    p { "Add the accepted copy to the workspace or choose a Save destination for enriched-copy.{MimeType::from(source.path.as_str()).file_type()}." }
                     ToggleField {label:"Accept this enriched copy",checked:accepted()==identity,disabled:busy(),onchange:{let identity=identity.clone();move|value:bool|accepted.set(if value{identity.clone()}else{String::new()})}}
                     for action in ["add","save"] {
                         button {disabled:busy()||accepted()!=identity,onclick:{let identity=identity.clone();let source=source.clone();let content=content.to_string();move |_|{
-                            let unchanged=workspace.read().selected.as_ref()==Some(&source.path)&&workspace.read().files.iter().any(|file|file==&source);
-                            if accepted()!=identity||!unchanged{error.set("Review and accept the current source before creating a copy.".into());}
+                            if busy() || accepted()!=identity || current_identity()!=identity {error.set("Review and accept the current source before creating a copy.".into());}
                             else{
                                 let format=MimeType::from(source.path.as_str());let name=format!("enriched-copy.{}",format.file_type());
                                 if action=="save" {script::download_result(&content,&name,&format.to_string());}

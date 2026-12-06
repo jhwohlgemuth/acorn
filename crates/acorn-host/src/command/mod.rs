@@ -113,35 +113,43 @@ fn environment(values: impl Iterator<Item = (OsString, OsString)>, agent: Option
     values
         .filter(|(key, _)| {
             let key = key.to_string_lossy();
-            let platform = matches!(
-                key.as_ref(),
-                "APPDATA"
-                    | "HOME"
-                    | "LANG"
-                    | "LC_ALL"
-                    | "LOCALAPPDATA"
-                    | "PATH"
-                    | "SSL_CERT_DIR"
-                    | "SSL_CERT_FILE"
-                    | "SystemRoot"
-                    | "TEMP"
-                    | "TMP"
-                    | "TMPDIR"
-                    | "USERPROFILE"
-                    | "XDG_CACHE_HOME"
-                    | "XDG_CONFIG_HOME"
-                    | "XDG_DATA_HOME"
-                    | "XDG_RUNTIME_DIR"
+            let platform = named(
+                &key,
+                &[
+                    "APPDATA",
+                    "HOME",
+                    "LANG",
+                    "LC_ALL",
+                    "LOCALAPPDATA",
+                    "PATH",
+                    "SSL_CERT_DIR",
+                    "SSL_CERT_FILE",
+                    "SystemRoot",
+                    "TEMP",
+                    "TMP",
+                    "TMPDIR",
+                    "USERPROFILE",
+                    "XDG_CACHE_HOME",
+                    "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME",
+                    "XDG_RUNTIME_DIR",
+                ],
             );
             let credential = match agent {
-                | Some(AskAgent::Claude) => matches!(key.as_ref(), "ANTHROPIC_API_KEY" | "CLAUDE_CODE_OAUTH_TOKEN"),
-                | Some(AskAgent::Codex) => matches!(key.as_ref(), "OPENAI_API_KEY" | "CODEX_HOME"),
-                | Some(AskAgent::Opencode) => matches!(key.as_ref(), "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "GOOGLE_GENERATIVE_AI_API_KEY"),
+                | Some(AskAgent::Claude) => named(&key, &["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"]),
+                | Some(AskAgent::Codex) => named(&key, &["OPENAI_API_KEY", "CODEX_HOME"]),
+                | Some(AskAgent::Opencode) => named(&key, &["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"]),
                 | None => false,
             };
             platform || credential
         })
         .collect()
+}
+/// Match an environment variable name the way the host does: Windows names ignore ASCII case, so a parent may pass `SYSTEMROOT` or `Path`.
+fn named(key: &str, names: &[&str]) -> bool {
+    names
+        .iter()
+        .any(|name| if cfg!(windows) { name.eq_ignore_ascii_case(key) } else { *name == key })
 }
 #[cfg(unix)]
 fn private_directory(path: &Path) -> Result<(), String> {
@@ -247,6 +255,22 @@ mod tests {
         assert_eq!(keys(None), ["PATH", "HOME"]);
         assert_eq!(keys(Some(AskAgent::Codex)), ["PATH", "HOME", "OPENAI_API_KEY"]);
         assert_eq!(keys(Some(AskAgent::Claude)), ["PATH", "HOME", "ANTHROPIC_API_KEY"]);
+    }
+    #[test]
+    fn test_environment_names_follow_platform_case() {
+        let vars = ["SYSTEMROOT", "Path", "systemroot", "openai_api_key", "Unrelated_Secret"]
+            .into_iter()
+            .map(|key| (OsString::from(key), OsString::from("fixture")));
+        let keys = environment(vars, Some(AskAgent::Codex))
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect::<Vec<_>>();
+        let expected: &[&str] = if cfg!(windows) {
+            &["SYSTEMROOT", "Path", "systemroot", "openai_api_key"]
+        } else {
+            &[]
+        };
+        assert_eq!(keys, expected);
     }
     #[test]
     fn test_integrity_failure_before_process_creation() {

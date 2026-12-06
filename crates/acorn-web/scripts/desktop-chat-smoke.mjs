@@ -7,6 +7,15 @@ import { chromium, webkit } from "playwright";
 
 const root = resolve(process.argv[2]);
 const engine = process.argv[3] ?? "chromium";
+const formatFixture = JSON.stringify(JSON.parse(await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8")));
+const runPortableFormat = async (page) => {
+  const editor = page.locator("#content-editor");
+  await editor.fill("");
+  await editor.fill(formatFixture);
+  await page.getByRole("button", { name: "Format", exact: true }).click();
+  await page.getByText("Formatted", { exact: true }).waitFor();
+  return page.locator("#content").inputValue();
+};
 const screenshots = process.env.ACORN_UI_SCREENSHOT_DIR;
 if (screenshots) await mkdir(screenshots, {recursive:true});
 assert.ok(["chromium", "webkit"].includes(engine), "Use chromium or webkit");
@@ -24,7 +33,7 @@ const configuration = JSON.parse(
 );
 const scriptHashes = [...initialHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
   .filter((match) => match[1].trim())
-  .map((match) => `'sha256-${createHash("sha256").update(match[1]).digest("base64")}'`)
+  .map((match) => `'sha256-${createHash("sha256").update(match[1].replace(/\r\n?/g, "\n")).digest("base64")}'`)
   .join(" ");
 const csp = configuration.app.security.csp.replace("script-src ", `script-src ${scriptHashes} `);
 const server = createServer(async (request, response) => {
@@ -48,6 +57,7 @@ try {
   await webPage.locator(".sidebar").getByRole("link", {name: "Install", exact: true}).waitFor();
   assert.equal(await webPage.locator(".sidebar").getByRole("link", {name: "Desktop", exact: true}).count(), 0);
   assert.equal(await webPage.locator(".sidebar").getByRole("link", {name:"Bot",exact:true}).count(), 0);
+  assert.equal(await webPage.locator("#app-version").count(), 0, "The browser hides the version badge");
   await webPage.close();
   const page = await browser.newPage();
   const choice = (label, value) => page.getByRole("group", {name: label, exact: true}).locator(`button[data-value="${value}"]`);
@@ -62,7 +72,9 @@ try {
     }, file);
   };
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  // WebKit reports this benign spec notice as a page error; observers still receive the deferred notifications next frame.
+  const benign = (message) => message === "ResizeObserver loop completed with undelivered notifications.";
+  page.on("pageerror", (error) => { if (!benign(error.message)) errors.push(error.message); });
   page.on("console", (message) => {
     if (message.type() === "error" && /Content Security Policy|Refused/.test(message.text()))
       errors.push(message.text());
@@ -74,6 +86,13 @@ try {
     window.exportId = 0;
     window.credentialStored = false;
     window.credentialUnavailable = false;
+    window.formatTools = new Map();
+    Object.defineProperty(document, "modelContext", { configurable: true, value: {
+      async registerTool(tool, { signal }) {
+        window.formatTools.set(tool.name, tool);
+        signal.addEventListener("abort", () => window.formatTools.delete(tool.name), { once: true });
+      },
+    } });
     window.__TAURI__ = {
       core: {
         invoke: (name, payload) => {
@@ -102,6 +121,15 @@ try {
           }
           else if (name === "save_export") result = Promise.resolve(false);
           else if (name === "discard_export") result = Promise.resolve();
+          else if (name === "run_local" && payload.request.kind === "configuration") {
+            if (window.formatPending) result = new Promise((_resolve, reject) => { window.cancelFormat = () => reject("Configuration formatting failed, timed out or was cancelled. Check the ACRE syntax and required fields."); });
+            else if (window.formatFailure) result = Promise.reject("The ACORN CLI companion is unavailable.");
+            else result = Promise.resolve({ content: '{\n  "offline": true\n}', changed: true });
+          }
+          else if (name === "run_local" && payload.request.kind === "enrich") {
+            if (window.enrichmentFailure) result = Promise.reject("Save an OpenAlex API key in the selected credential profile.");
+            else result = Promise.resolve({ content: payload.request.request.content.replace('"identifier":', '"identifier": '), changed: true, diagnostics: "Fixture lookup completed." });
+          }
           else if (name === "run_local" && window.localCancelled) result = Promise.resolve(null);
           else if (name === "run_local" && window.localFailure) result = Promise.reject("Selected Vale folder must contain an executable vale and a .vale.ini file.");
           else if (name === "run_local") result = Promise.resolve({checks: [{category: "schema", success: true}], execution: {version: 1, categories: [{category: "schema", state: "executed"}, {category: "link", state: "skipped", reason: "offline"}, {category: "crosswalk", state: "unsupported"}]}, fixes: {}});
@@ -120,7 +148,10 @@ try {
           else if (name === "open_folder") result = Promise.resolve(null);
           else if (name === "open_text") result = Promise.resolve(window.nextDesktopFile ?? { path: "example.json", content: "{}" });
           else if (name === "cancel_ask") {
-            window.rejectDesktop?.(new Error("Cancelled by user"));
+            if (window.cancelFormat) {
+              window.cancelFormat();
+              window.cancelFormat = null;
+            } else window.rejectDesktop?.(new Error("Cancelled by user"));
             result = Promise.resolve();
           }
           else result = new Promise((resolveReply, rejectReply) => {
@@ -259,7 +290,7 @@ try {
   const botTab = (name) => page.getByRole("tablist", { name: "Bot section", exact: true }).getByRole("tab", {name,exact:true});
   for (const [name, heading] of [["Status","Bot status"],["Setup","Persistent GitLab bot"],["Services","Local daemon"]]) {
     await botTab(name).click();
-    const panel = page.getByRole("region", {name,exact:true});
+    const panel = page.getByRole("tabpanel", {name,exact:true});
     await panel.waitFor();
     assert.equal(await panel.locator(":scope > details").first().evaluate(node => node.open), true);
     await panel.getByRole("heading", {name:heading,exact:true}).waitFor();
@@ -268,7 +299,7 @@ try {
   }
   assert.equal(await page.evaluate(() => window.desktopCalls.filter(call => call.name === "control_bot" && call.payload.request.kind === "connect").length), 0);
   await botTab("Status").click();
-  const observation = page.getByRole("region", {name:"Status",exact:true});
+  const observation = page.getByRole("tabpanel", {name:"Status",exact:true});
   await observation.getByLabel("Bot origin", {exact:true}).fill("https://private-bot.example");
   await observation.getByLabel("Credential profile", {exact:true}).fill("observation");
   await botTab("Setup").click();
@@ -283,16 +314,16 @@ try {
   await observation.getByRole("button", {name:"Disconnect",exact:true}).click();
   await page.getByRole("link", { name: "Desktop", exact: true }).click();
   assert.equal(await page.locator(".desktop-settings select, .desktop-settings input[type=checkbox]").count(), 0);
-  const sections = page.locator(".desktop-settings > [role=region] > details.desktop-section");
-  assert.equal(await sections.count(), 14);
+  const sections = page.locator(".desktop-settings > [role=tabpanel] > details.desktop-section");
+  assert.equal(await sections.count(), 12);
   assert.equal(await page.getByRole("heading", {name:"Bot status",exact:true,includeHidden:true}).count(), 0);
   assert.equal(await page.getByRole("heading", {name:"Roadmap", exact:true, includeHidden:true}).count(), 0);
   assert.equal(await desktopTab("Files").getAttribute("aria-selected"), "true");
   for (const name of ["Files", "Models", "Integrations", "Automation"]) {
     await desktopTab(name).click();
-    await page.getByRole("region", {name, exact:true}).waitFor();
+    await page.getByRole("tabpanel", {name, exact:true}).waitFor();
     assert.equal(await desktopTab(name).getAttribute("aria-selected"), "true");
-    assert.equal(await page.locator(".desktop-settings > [role=region]:visible").count(), 1);
+    assert.equal(await page.locator(".desktop-settings > [role=tabpanel]:visible").count(), 1);
     if (screenshots) await page.screenshot({path:resolve(screenshots, `${engine}-desktop-${name.toLowerCase()}.png`),fullPage:true,animations:"disabled"});
     const visibleSections = await sections.filter({visible:true}).all();
     for (const [index, section] of visibleSections.entries()) {
@@ -627,10 +658,129 @@ try {
   await web.getByText("Bot controls require the ACORN desktop application.", {exact:true}).waitFor();
   assert.equal(await web.getByRole("heading", {name:"Bot status",exact:true}).count(), 0);
   assert.equal(await web.locator(".sidebar").getByRole("link", {name:"Bot",exact:true}).count(), 0);
+  await web.goto(`http://127.0.0.1:${server.address().port}/format`);
+  const portable = await runPortableFormat(web);
+  assert.equal(await web.getByRole("region", { name: "Desktop formatting" }).count(), 0);
   await web.close();
+
+  await page.locator('.sidebar a[title="Desktop"]').click();
+  await desktopTab("Files").click();
+  assert.equal(await page.getByRole("heading", { name: "Format configuration", exact: true }).count(), 0);
+  await page.getByRole("link", { name: "Format configuration or enrich metadata" }).click();
+  assert.equal(new URL(page.url()).pathname, "/format");
+  const desktopFormat = page.getByRole("region", { name: "Desktop formatting" });
+  const configurationCard = desktopFormat.locator("details").filter({ has: page.getByRole("heading", { name: "Format configuration", exact: true }) });
+  const enrichmentCard = desktopFormat.locator("details").filter({ has: page.getByRole("heading", { name: "Enrich metadata", exact: true }) });
+  await configurationCard.locator(":scope > summary").press("Enter");
+  await enrichmentCard.locator(":scope > summary").click();
+  assert.equal(await runPortableFormat(page), portable);
+  await page.waitForFunction(() => window.formatTools.has("acorn_format_metadata"));
+  const webmcp = await page.evaluate(async (content) => {
+    const before = window.desktopCalls.length;
+    const tool = window.formatTools.get("acorn_format_metadata");
+    const request = { content, standard: "research-activity-data", format: "json" };
+    const denied = await tool.execute({ ...request, destination: "native.json" });
+    const formatted = await tool.execute(request);
+    return { denied, formatted, calls: window.desktopCalls.slice(before), readOnly: tool.annotations.readOnlyHint };
+  }, formatFixture);
+  assert.equal(webmcp.denied.error.code, "invalid_arguments");
+  assert.equal(webmcp.formatted.result.content.replaceAll("\r\n", "\n"), portable);
+  assert.deepEqual(webmcp.calls, []);
+  assert.equal(webmcp.readOnly, true);
+
+  const configurationSource = { path: "fixture.acorn.json", content: '{"offline":true}' };
+  const configurationInput = configurationCard.getByRole("textbox", { name: "Configuration", exact: true });
+  const useSelected = configurationCard.getByRole("button", { name: "Use selected content" });
+  const previewConfig = configurationCard.getByRole("button", { name: "Preview formatting" });
+  const saveConfig = configurationCard.getByRole("button", { name: "Save formatted copy…" });
+  await loadFile(configurationSource);
+  await enrichmentCard.getByText(`Source: ${configurationSource.path}`, { exact: true }).waitFor();
+  await useSelected.click();
+  await configurationCard.getByText(`Source: ${configurationSource.path}`, { exact: true }).waitFor();
+  assert.equal(await configurationInput.inputValue(), configurationSource.content);
+  await page.evaluate(() => { window.formatPending = true; });
+  await previewConfig.click();
+  await page.waitForFunction(() => typeof window.cancelFormat === "function");
+  await configurationCard.getByRole("button", { name: "Cancel formatting" }).click();
+  await configurationCard.getByRole("status").filter({ hasText: "Configuration formatting cancelled." }).waitFor();
+  assert.equal(await saveConfig.count(), 0);
+  await page.evaluate(() => { window.formatPending = false; window.formatFailure = true; });
+  await previewConfig.click();
+  await configurationCard.getByRole("alert").filter({ hasText: "companion is unavailable" }).waitFor();
+  await page.evaluate(() => { window.formatFailure = false; });
+  await previewConfig.click();
+  await saveConfig.waitFor();
+  assert.equal(await saveConfig.isDisabled(), true);
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.filter(({ name, payload }) => name === "run_local" && payload.request.kind === "configuration").at(-1).payload), {
+    request: { kind: "configuration", request: { content: configurationSource.content, format: "json" } },
+  });
+  await choice("Accept this formatted copy", "on").click();
+  await loadFile({ ...configurationSource, content: '{"offline":false}' });
+  await configurationCard.getByRole("status").filter({ hasText: "The selected source changed" }).waitFor();
+  assert.equal(await saveConfig.count(), 0);
+  assert.equal(await previewConfig.isDisabled(), true);
+  await loadFile({ ...configurationSource, path: "second.acorn.json" });
+  await enrichmentCard.getByText("Source: second.acorn.json", { exact: true }).waitFor();
+  await useSelected.click();
+  await previewConfig.click();
+  await choice("Accept this formatted copy", "on").click();
+  await page.evaluate(() => { window.skillNotices = []; window.saveTextFailure = false; window.saveTextCancelled = true; });
+  await saveConfig.click();
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.filter(({ name }) => name === "save_text").at(-1).payload), { content: '{\n  "offline": true\n}', filename: "acorn-formatted.json" });
+  assert.equal(await configurationInput.inputValue(), configurationSource.content);
+  assert.deepEqual(await page.evaluate(() => window.skillNotices), [], "Cancelling native Save produces no success notice");
+  await page.evaluate(() => { window.saveTextCancelled = false; });
+  await saveConfig.click();
+  await page.waitForFunction(() => window.skillNotices.some(({ message }) => message === "Saved selected file."));
+
+  const researchSource = { path: "fixture-rad.json", content: formatFixture };
+  await loadFile(researchSource);
+  await enrichmentCard.getByText(`Source: ${researchSource.path}`, { exact: true }).waitFor();
+  await enrichmentCard.getByRole("button", { name: "OpenAlex", exact: true }).click();
+  await enrichmentCard.getByText("Save the OpenAlex API key", { exact: false }).waitFor();
+  const profile = enrichmentCard.getByRole("textbox", { name: "OpenAlex profile" });
+  const allowLookups = choice("Allow these provider lookups and CLI cache/audit updates", "on");
+  const previewEnrichment = enrichmentCard.getByRole("button", { name: "Preview enrichment" });
+  const addEnriched = enrichmentCard.getByRole("button", { name: "Add enriched copy" });
+  const saveEnriched = enrichmentCard.getByRole("button", { name: "Save enriched copy…" });
+  assert.equal(await previewEnrichment.isDisabled(), true);
+  await allowLookups.click();
+  await profile.fill("fixture");
+  assert.equal(await previewEnrichment.isDisabled(), true);
+  await page.evaluate(() => { window.enrichmentFailure = true; });
+  await allowLookups.click();
+  await previewEnrichment.click();
+  await enrichmentCard.getByRole("alert").filter({ hasText: "Save an OpenAlex API key" }).waitFor();
+  await page.evaluate(() => { window.enrichmentFailure = false; });
+  await allowLookups.click();
+  await previewEnrichment.click();
+  await addEnriched.waitFor();
+  assert.equal(await addEnriched.isDisabled(), true);
+  assert.equal(await saveEnriched.isDisabled(), true);
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.filter(({ name, payload }) => name === "run_local" && payload.request.kind === "enrich").at(-1).payload), {
+    request: { kind: "enrich", request: { content: researchSource.content, format: "json", providers: ["ror", "openalex"], consent: true, openalex_profile: "fixture", orcid_profile: null } },
+  });
+  await choice("Accept this enriched copy", "on").click();
+  await profile.fill("changed");
+  await enrichmentCard.getByRole("status").filter({ hasText: "Source or provider selection changed" }).waitFor();
+  assert.equal(await addEnriched.count(), 0);
+  await allowLookups.click();
+  await previewEnrichment.click();
+  await choice("Accept this enriched copy", "on").click();
+  await saveEnriched.click();
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.filter(({ name }) => name === "save_text").at(-1).payload), {
+    content: researchSource.content.replace('"identifier":', '"identifier": '), filename: "enriched-copy.json",
+  });
+  await addEnriched.click();
+  await enrichmentCard.getByRole("status").filter({ hasText: "Added enriched-copy.json" }).waitFor();
+  await page.setViewportSize({ width: 390, height: 700 });
+  // The sidebar slides away across the narrow breakpoint; measure once its transitions finish.
+  await page.waitForFunction(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).every((animation) => animation.playState !== "running"));
+  const overflow = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth, region: Math.ceil(document.querySelector('[aria-label="Desktop formatting"]').getBoundingClientRect().right) }));
+  assert.ok(overflow.page <= overflow.viewport && overflow.region <= overflow.viewport, `Desktop Format fits a narrow viewport: ${JSON.stringify(overflow)}`);
   assert.deepEqual(errors, []);
   console.log(
-    "Desktop fixture smoke passed: Oakley consent/reply/cancel, companion status, file loading and workspace updates, sliding choices and keyboard selection, responsive Desktop tabs and section icons, preserved tab state, JSON/YAML document exports without opening Settings, responsive layout, sidebar visibility and release link, category controls, local report source/content/settings freshness, diagnostics independence, consent freshness, export readiness/staleness/cancel/discard, DOCX options, PowerPoint reference cancellation, protected credential consent/scope/delete/redaction, native Skill bytes/cancel/failure and browser isolation.",
+    "Desktop fixture smoke passed: Oakley consent/reply/cancel, companion status, file loading and workspace updates, sliding choices and keyboard selection, responsive Desktop tabs and section icons, preserved tab state, JSON/YAML document exports without opening Settings, responsive layout, sidebar visibility and release link, category controls, local report source/content/settings freshness, diagnostics independence, consent freshness, export readiness/staleness/cancel/discard, DOCX options, PowerPoint reference cancellation, protected credential consent/scope/delete/redaction, native Skill bytes/cancel/failure, desktop Format review and browser/WebMCP isolation.",
   );
 } finally {
   await browser.close();

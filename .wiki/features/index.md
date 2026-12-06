@@ -6,7 +6,6 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 ## Implementation and design
 
-- [Browser and WebMCP metadata formatting parity](browser-format-parity.md) — FMT-09 shared Format/native-review integration is ready; FMT-10 retains cross-surface acceptance.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming UNT-08.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — DBA-02 SQLite current/revision resolution is ready; renderers and provenance follow.

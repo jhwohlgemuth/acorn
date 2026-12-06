@@ -34,6 +34,15 @@ The nine-tool native smoke passed on 2026-11-09 in interactive Chrome 156.0.8078
 
 The ten-tool smoke passed on 2026-11-26 in headless Google Chrome 158.0.8127.88 on macOS with `--enable-features=WebMCP --enable-webmcp-testing`. The locally served staged package at `/webmcp/?smoke=1` reported `PASS: registration, discovery, schemas, annotations, execution, serialization, manual parity, permissions policy, bounds, timing, and cleanup.` It discovered and invoked `acorn_format_metadata` with RAD JSON. Maximum warm times across 20 calls each were 5.60 ms for identifier at 2 KiB, 1.70 ms for validation at 256 KiB, and 10.80 ms for readability at 16 KiB. The smoke disposed all ten registrations after passing.
 
+The ten-tool smoke passed again on 2026-12-06 in headless Google Chrome 158.0.8127.108 on Windows 11 with `--enable-features=WebMCP --enable-webmcp-testing`, after `make build-wasm` (12 WASM tests, two documentation tests and 58 adapter tests passed). The staged `/webmcp/?smoke=1` page reported the same PASS line. Maximum warm times across 20 calls each were 12.00 ms for identifier at 2 KiB, 5.80 ms for validation at 256 KiB, and 25.80 ms for readability at 16 KiB.
+
+The same flags also enable native WebMCP in the built browser workspace (root `make web-pages` output), which shows `WebMCP ✔ installed`. Native `getTools()` listed all ten ACORN tools. Native `executeTool()` calls of `acorn_format_metadata` on RAD JSON gave these results:
+- **Idempotent:** formatting the output again reported it unchanged with identical text.
+- **Latency:** maximum warm times across 20 calls were 15.9 ms at 9,838 bytes and 15.4 ms at 74,206 bytes.
+- **Bounds:** an extra `destination` field returned `invalid_arguments`, 256 KiB + 1 of input returned `input_too_large`, and a 178,406-byte compact document whose formatted output exceeds 256 KiB returned `result_too_large`.
+
+These are local measurements.
+
 The expanded smoke also passed RAD JSONC and YAML calls on 2026-11-26 in the same Chrome configuration, with JSONC comments removed and YAML returned in YAML syntax. The rebuilt package passed 49 adapter tests and 12 WASM package tests. The native CLI and generated WASM outputs were byte identical for both syntaxes on a fixture without neighboring media.
 
 The Markdown and ZON formatter pass on 2026-11-27 passed real-WASM WebMCP adapter calls for both syntaxes. ZON output matched the native CLI byte for byte; Markdown retained the same parsed RAD data but ordered front matter fields differently. The browser page smoke passed Format selection and exact downloads for both syntaxes.

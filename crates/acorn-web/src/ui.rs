@@ -1,5 +1,6 @@
 use crate::desktop_chat::{self, OakleyHidden};
 use crate::geospatial_page::{Geospatial, MapPins};
+use crate::host::LocalFormats;
 use crate::icon::IconName;
 use crate::research_graph::ResearchGraphPage;
 use crate::results::ResultView;
@@ -1250,7 +1251,9 @@ fn Shell() -> Element {
                     }
                     div { class: "sidebar-bottom",
 
-                        a { id: "app-version", class: "version-badge", href: "https://code.ornl.gov/research-enablement/acorn/-/releases/v{VERSION}", target: "_blank", rel: "noopener noreferrer", title: "{APP_NAME} {VERSION} release notes", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
+                        if desktop_chat::available() {
+                            a { id: "app-version", class: "version-badge", href: "https://code.ornl.gov/research-enablement/acorn/-/releases/v{VERSION}", target: "_blank", rel: "noopener noreferrer", title: "{APP_NAME} {VERSION} release notes", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
+                        }
                         a { id: "webmcp-status", href: "https://mcpservers.org/learn/what-is-webmcp", target: "_blank", rel: "noopener noreferrer", "data-adapter": asset!("/assets/generated/webmcp.js"), span { class: "webmcp-label", "WebMCP" } " " span { class: "webmcp-state", span { class: "webmcp-icon", "aria-hidden": "true" } span { class: "webmcp-reason", "initializing" } } }
                     }
                 }
@@ -2130,6 +2133,9 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     }
                     }
                 }
+            }
+            if tool == Tool::Format && !is_editor_popout && desktop_chat::available() {
+                LocalFormats {}
             }
         }
     }

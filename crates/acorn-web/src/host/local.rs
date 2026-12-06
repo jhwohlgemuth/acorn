@@ -1,4 +1,4 @@
-//! Explicit selected-content host checks and read-only diagnostic reports.
+//! Review native formatting, artifacts, checks and diagnostic reports.
 use crate::{
     script,
     ui::{ChoiceField, Icon, ToggleField},
@@ -147,8 +147,6 @@ pub(super) fn LocalChecks() -> Element {
     });
     rsx! {
         fixes::Fixes {}
-        enrichment::Enrichment {}
-        configuration::Configuration {}
         details { class: "desktop-section settings-section",
         summary { class: "settings-section-summary", h2 { Icon { name: "filecheck" } "Local checks" } }
         p { "Checks use a temporary copy of the selected content. Original files are unchanged. Reports show the CLI’s findings and executed, skipped or unsupported categories. An executed check can still report failures. Disabled categories are unsupported by the selected standard. Select the categories to run; unselected categories are skipped." }
@@ -241,4 +239,21 @@ pub(super) fn LocalChecks() -> Element {
         }
         }
     }
+}
+/// Desktop review of configuration and enrichment copies.
+#[component]
+pub(crate) fn LocalFormats() -> Element {
+    rsx! {
+        section { class: "card desktop-settings", "aria-label": "Desktop formatting",
+            configuration::Configuration {}
+            enrichment::Enrichment {}
+        }
+    }
+}
+fn selected_file(workspace: &Workspace) -> Option<SuppliedFile> {
+    workspace
+        .files
+        .iter()
+        .find(|file| Some(&file.path) == workspace.selected.as_ref())
+        .cloned()
 }

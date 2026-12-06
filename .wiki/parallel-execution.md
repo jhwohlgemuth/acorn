@@ -41,7 +41,6 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
 | UNT-05 | [Type agent-generated content as untrusted](refactors/agent-generated-content.md) | Analyzer/check contract; secondary chat controller interface |
-| FMT-09 | [Browser and WebMCP metadata formatting parity](features/browser-format-parity.md) | shared browser/desktop format presentation |
 | CZM-14 | [CZML standard data model](features/czml-standard-model/index.md) | Documentation generation |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
@@ -78,7 +77,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 
 ## Acceptance and external systems
 
-ABW's implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. FMT-09 and ACK-01 can consume the implemented host contracts before broad acceptance. GBO, TPL, GPH, USW and NTR retain their specific unobserved acceptance rows. ABW-97 is a host-session blocker, not an ongoing product-code lock.
+ABW's implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in ABW's matrix. ACK-01 can consume the implemented host contracts before broad acceptance. GBO, TPL, GPH, USW and NTR retain their specific unobserved acceptance rows. ABW-97 is a host-session blocker, not an ongoing product-code lock.
 
 Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACD macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 

@@ -41,11 +41,11 @@ try {
     page.on("pageerror", (error) => failures.push(error.message));
     page.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(`${origin}/`)) failures.push(`External request: ${request.url()}`); });
     await page.goto(`${origin}/settings`);
-    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 9);
+    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 10);
     const names = await page.evaluate(() => [...window.__acornTools.keys()]);
     assert.deepEqual(names, [
         "acorn_assess_fair_metadata", "acorn_check_readability", "acorn_compare_big_o", "acorn_crosswalk_metadata",
-        "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_inspect_persistent_identifier",
+        "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_format_metadata", "acorn_inspect_persistent_identifier",
         "acorn_validate_metadata_standard", "acorn_validate_research_activity",
     ]);
     assert.equal(await page.evaluate(() => [...window.__acornTools.values()].every((tool) => tool.inputSchema?.additionalProperties === false && tool.annotations?.readOnlyHint === true && tool.annotations?.consequentialHint === false)), true);
@@ -53,7 +53,7 @@ try {
     await page.getByRole("heading", { name: "Research Intelligence", exact: true }).waitFor();
     await page.locator('nav a[title="Settings"]').click();
     await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed");
-    assert.equal(await page.evaluate(() => window.__acornTools.size), 9);
+    assert.equal(await page.evaluate(() => window.__acornTools.size), 10);
     const specs = [
         [names[0], { json: activity, standard: "research-activity-data" }, "fair", { input: activity }, ["findings", "profile"]],
         [names[1], { metric: "fkgl", text: "The team published clear research results." }, "readability", { input: "The team published clear research results.", metric: "fkgl" }, ["checks", "summary"]],
@@ -61,9 +61,10 @@ try {
         [names[3], { content: activity, format: "json", source: "research-activity-data", target: "datacite" }, "crosswalk", { input: activity, target: "datacite" }, ["content", "warnings"]],
         [names[4], { before: "before\n", after: "after\n", mode: "unified" }, "diff", { input: "before\n", after: "after\n" }, ["changed", "diff"]],
         [names[5], { text: "doi:10.1000/182" }, "discover", { input: "doi:10.1000/182" }, ["count", "identifiers"]],
-        [names[6], { value: "https://doi.org/10.1000/182" }, "inspect", { input: "https://doi.org/10.1000/182" }, ["status", "kind", "normalized"]],
-        [names[7], { content: activity, format: "json", standard: "research-activity-data" }, "metadata-standard", { input: activity }, ["valid"]],
-        [names[8], { json: activity, fuzzy: "off" }, "research-activity", { input: activity }, ["valid"]],
+        [names[6], { content: activity, format: "json", standard: "research-activity-data" }, "format", { input: activity }, ["content", "changed"]],
+        [names[7], { value: "https://doi.org/10.1000/182" }, "inspect", { input: "https://doi.org/10.1000/182" }, ["status", "kind", "normalized"]],
+        [names[8], { content: activity, format: "json", standard: "research-activity-data" }, "metadata-standard", { input: activity }, ["valid"]],
+        [names[9], { json: activity, fuzzy: "off" }, "research-activity", { input: activity }, ["valid"]],
     ];
     const baseRequest = {
         input: "", after: "", standard: "research-activity-data", format: "json", target: "datacite", metric: "fres",
@@ -134,7 +135,7 @@ try {
     await rejectedPage.locator(".results .status").first().waitFor();
     await rejected.close();
     assert.deepEqual(failures, []);
-    console.log(`WebMCP workspace smoke passed in Chromium ${browser.version()}: nine registered schemas and worker parity, route remount without duplicate registration, busy/cancel/bounds, partial-failure cleanup, unsupported manual route, and final disposal.`);
+    console.log(`WebMCP workspace smoke passed in Chromium ${browser.version()}: ten registered schemas, including Format, and worker parity, route remount without duplicate registration, busy/cancel/bounds, partial-failure cleanup, unsupported manual route, and final disposal.`);
 } finally {
     await browser.close();
     await new Promise((closed) => server.close(closed));

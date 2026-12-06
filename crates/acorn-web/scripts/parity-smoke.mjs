@@ -75,7 +75,7 @@ try {
     page.setDefaultTimeout(20000);
     if (process.env.ACORN_REVIEW_CSS) await page.route(/\/app[^/]*\.css$/, async (route) => route.fulfill({ contentType: "text/css", body: await readFile(process.env.ACORN_REVIEW_CSS, "utf8") }));
     page.on("pageerror", (error) => failures.push(error.message));
-    const mockedRemote = (url) => url.startsWith("https://api.github.com/repos/acorn-test/bucket") || url.startsWith("https://gitlab.com/api/v4/projects/acorn-test%2Fbucket");
+    const mockedRemote = (url) => url.startsWith("https://api.github.com/repos/acorn-test/bucket") || url.startsWith("https://gitlab.com/api/v4/projects/acorn-test%2Fbucket") || url === "https://gitlab.com/api/graphql";
     const mockedFile = (url) => url.startsWith("https://files.acorn.test/") || url.startsWith("https://raw.githubusercontent.com/acorn-test/files/");
     let fileContent = "";
     let releaseFile;
@@ -104,7 +104,10 @@ try {
         }
     };
     const shot = async (name) => page.screenshot({ path: resolve(output, `${name}.png`), fullPage: true });
+    // Crossing the narrow breakpoint slides the sidebar away; measure after its transitions finish.
+    const settled = (target) => target.waitForFunction(() => document.getAnimations().filter((animation) => animation instanceof CSSTransition).every((animation) => animation.playState !== "running"));
     const noOverflow = async (name) => {
+        await settled(page);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Horizontal overflow: ${name}`);
         assert.deepEqual(await page.locator("main h1,main h2,main h3").allTextContents().then((headings) => headings.filter((heading) => /^\s*\d+[.)\s]|^\s*\d+(Input|Results)/.test(heading))), [], `Numbered section on ${name}`);
     };
@@ -665,6 +668,7 @@ try {
     }
     await nav("Format metadata");
     assert.equal(new URL(page.url()).pathname, prefix + "/format");
+    assert.equal(await page.getByRole("region", { name: "Desktop formatting" }).count(), 0, "The browser only renders portable Format controls");
     await replaceEditorContent(page, "{");
     await page.getByRole("button", { name: "Format", exact: true }).press("Enter");
     await page.locator(".operation-error").waitFor();
@@ -1390,11 +1394,22 @@ try {
     let pendingRemote;
     const observedRemote = [];
     const observedHeaders = [];
+    const observedGraphql = [];
+    // GitLab discovery and batched downloads both POST to /api/graphql; the query text selects the response shape.
+    const gitlabGraphql = ({ query, variables }) => query.includes("tree(")
+        ? { data: { project: { id: "gid://gitlab/Project/42", repository: { rootRef: "main", commit: { sha }, tree: { blobs: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ path: "activity.json", mode: "100644", type: "blob" }] } } } } } }
+        : { data: { project: { repository: { text: { nodes: variables.text.map((path) => ({ path, rawSize: String(Buffer.byteLength(remoteContent)), rawTextBlob: remoteContent })) }, images: { nodes: [] } } } } };
     await page.route((url) => mockedRemote(url.href), async (route) => {
         const url = route.request().url(); observedRemote.push(url);
         observedHeaders.push({ url, method: route.request().method(), headers: route.request().headers() });
-        const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization,accept", "Access-Control-Allow-Methods": "GET,OPTIONS" };
+        const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization,accept,content-type", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
         if (route.request().method() === "OPTIONS") { await route.fulfill({ status: 204, headers: cors }); return; }
+        if (url.endsWith("/api/graphql")) {
+            const request = { body: route.request().postData() || "", payload: route.request().postDataJSON() };
+            observedGraphql.push(request);
+            await route.fulfill({ status: 200, contentType: "application/json", headers: cors, body: JSON.stringify(gitlabGraphql(request.payload)) });
+            return;
+        }
         if (url.includes("/commits/pending")) { pendingRemote = route; return; }
         const body = url.endsWith("/bucket") || url.endsWith("%2Fbucket") ? { default_branch: "main" }
             : url.includes("/commits/") ? { sha, id: sha }
@@ -1429,9 +1444,11 @@ try {
     assert.equal(await page.getByRole("combobox", { name: "Repository or URL", exact: true }).getAttribute("list"), "bucket-repositories");
     await shot("remote-loader");
     assert.ok(observedRemote.some((url) => url.includes("/git/trees/" + sha)));
-    assert.ok(observedRemote.some((url) => url.endsWith("/raw?ref=" + sha + "&lfs=true")));
+    assert.ok(observedGraphql.some(({ payload }) => payload.query.includes("tree(") && payload.variables.project === "acorn-test/bucket" && payload.variables.ref === "release/v1"), "GitLab discovery resolves the requested reference");
+    assert.ok(observedGraphql.some(({ payload }) => payload.query.includes("blobs(ref:") && payload.variables.ref === sha && payload.variables.text.includes("activity.json")), "GitLab downloads are pinned to the discovered commit");
+    assert.ok(observedGraphql.every(({ body }) => !body.includes("browser-test-secret")), "GitLab request bodies never contain the token");
     assert.ok(observedHeaders.filter(({ url, method }) => url.includes("api.github.com") && method === "GET").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
-    assert.ok(observedHeaders.filter(({ url, method }) => url.includes("gitlab.com") && method === "GET").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
+    assert.ok(observedHeaders.filter(({ url, method }) => url.includes("gitlab.com") && method !== "OPTIONS").every(({ headers }) => headers.authorization === "Bearer browser-test-secret"));
     assert.ok(observedRemote.every((url) => !url.includes("browser-test-secret")));
     await page.getByRole("combobox", { name: "Repository or URL", exact: true }).fill("https://gitlab.com/acorn-test/bucket");
     await page.getByRole("button", { name: "Remove token" }).click();
@@ -1882,6 +1899,29 @@ try {
     await reviewPopup.close();
     await reviewSave.close();
     checks.push("Review Save overwrites loaded workspace content with Ctrl+S in fullscreen and a popped-out editor, and stays disabled for empty or unchanged content");
+    }
+    {
+    // A separate context keeps this workspace file out of the main page's session counts.
+    const narrowContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+    try {
+        const narrow = await narrowContext.newPage();
+        await narrow.goto(origin + prefix + "/format");
+        await narrow.getByRole("heading", { name: "Format metadata", exact: true }).waitFor();
+        // Save appears only for a selected workspace file; publish one through the live workspace channel.
+        await narrow.evaluate((content) => {
+            const channel = new BroadcastChannel("acorn.workspace.live.v1");
+            channel.postMessage({ sender: "parity-smoke", payload: { files: [{ path: "narrow.json", content }], selected: "narrow.json", validations: {}, skipped: 0 } });
+            channel.close();
+        }, validActivity);
+        const runActions = narrow.locator(".run-actions");
+        await runActions.locator(".save-action").waitFor();
+        await narrow.setViewportSize({ width: 390, height: 844 });
+        await settled(narrow);
+        const overflow = await narrow.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: innerWidth, actions: Math.ceil(document.querySelector(".run-actions").getBoundingClientRect().right) }));
+        assert.ok(overflow.page <= overflow.viewport + 1 && overflow.actions <= overflow.viewport, `Format run actions overflow at 390px: ${JSON.stringify(overflow)}`);
+        assert.deepEqual(await runActions.getByRole("button").allTextContents().then((labels) => labels.map((label) => label.trim())), ["Format", "Save", "Clear"]);
+    } finally { await narrowContext.close(); }
+    checks.push("Format Run, Save and Clear fit a 390px viewport with a workspace file selected");
     }
     assert.deepEqual(failures, []);
     await writeFile(resolve(output, "checks.json"), JSON.stringify({ browser: browser.version(), checks, failures }, null, 2) + "\n");

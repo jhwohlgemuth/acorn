@@ -41,7 +41,7 @@ Retain the [transfer](transfer-contract.md), [callback delivery](intake-delivery
 - No active implementation lock is held merely because acceptance is pending. Claim the exact test/evidence files before a session; shared manifests/UI/commands require coordination for a discovered repair.
 - Needle work is indefinitely deferred. Windows phases require explicit owner resumption; missing Windows evidence does not block shared/macOS/Linux capability work.
 - Developer ID signing/notarization are owner-deferred alongside acceptance. Manual preview artifacts remain a separate supported delivery path. Daemon Minisign releases have their own ACD plan and are not Apple signing.
-- Native shell/file/companion/credential APIs are implemented prerequisites for FMT, TPL and ACK. Each consumer retains its own integration and acceptance criteria; broad ABW acceptance is not an implementation gate.
+- Native shell/file/companion/credential APIs are implemented prerequisites for TPL and ACK. Each consumer retains its own integration and acceptance criteria; broad ABW acceptance is not an implementation gate.
 - Run focused checks after a repair, then the final matrix and serialized workspace gates. Do not infer native dialogs, live providers, assistive technology, signing or package installation from mocked browser tests.
 
 # Execution phases

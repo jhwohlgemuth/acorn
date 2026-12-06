@@ -28,6 +28,8 @@ mod report;
 mod server;
 mod transfer;
 
+pub(crate) use local::LocalFormats;
+
 const BOT_TABS: [(&str, &str, &str); 3] = [
     ("status", "Status", "bot"),
     ("setup", "Setup", "settings"),
@@ -135,6 +137,7 @@ pub(crate) fn Host() -> Element {
         div { class: "card desktop-settings",
             if desktop_chat::available() {
                 div { id: "desktop-panel-files", role: "tabpanel", "aria-labelledby": "desktop-tab-files", hidden: tab() != "files",
+                    p { Link { to: Route::Page { page: Tool::Format.slug().into() }, "Format configuration or enrich metadata" } }
                     local::LocalArtifacts {}
                     local::LocalChecks {}
                     intake::FolderIntake {}
