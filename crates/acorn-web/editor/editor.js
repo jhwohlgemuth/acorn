@@ -290,6 +290,21 @@ function installEditors() {
         });
     }
     function find(id) { return editors.get(document.getElementById(id)?.closest(".code-editor")); }
+    function revealHere(id, lineNumber, characterNumber, endLineNumber, endCharacterNumber, center) {
+        discover();
+        const editor = find(id);
+        if (!editor) return;
+        const view = editor.view;
+        const anchor = sourcePosition(view.state.doc, lineNumber, characterNumber);
+        if (anchor === null) return;
+        unfoldAll(view);
+        const line = view.state.doc.line(lineNumber);
+        const head = sourcePosition(view.state.doc, endLineNumber, endCharacterNumber) ?? Math.min(line.to, anchor + (Array.from(line.text)[characterNumber - 1]?.length || 0));
+        view.dispatch({ selection: { anchor, head }, ...(center ? { effects: EditorView.scrollIntoView(anchor, { y: "center" }) } : { scrollIntoView: true }) });
+        view.focus();
+        editor.issueIndex = editor.issueLocations.findIndex(location => location.from === anchor && (location.to === null || location.to === head));
+        updateIssueControls(view.dom.closest(".code-editor"), editor);
+    }
     window.acornEditors = {
         sync(id, value, language, label) {
             discover();
@@ -350,19 +365,7 @@ function installEditors() {
             updateIssueControls(view.dom.closest(".code-editor"), editor);
         },
         reveal(id, lineNumber, characterNumber, endLineNumber, endCharacterNumber, center = false) {
-            discover();
-            const editor = find(id);
-            if (!editor) return;
-            const view = editor.view;
-            const anchor = sourcePosition(view.state.doc, lineNumber, characterNumber);
-            if (anchor === null) return;
-            unfoldAll(view);
-            const line = view.state.doc.line(lineNumber);
-            const head = sourcePosition(view.state.doc, endLineNumber, endCharacterNumber) ?? Math.min(line.to, anchor + (Array.from(line.text)[characterNumber - 1]?.length || 0));
-            view.dispatch({ selection: { anchor, head }, ...(center ? { effects: EditorView.scrollIntoView(anchor, { y: "center" }) } : { scrollIntoView: true }) });
-            view.focus();
-            editor.issueIndex = editor.issueLocations.findIndex(location => location.from === anchor && (location.to === null || location.to === head));
-            updateIssueControls(view.dom.closest(".code-editor"), editor);
+            if (!popouts.reveal(id, lineNumber, characterNumber, endLineNumber, endCharacterNumber)) revealHere(id, lineNumber, characterNumber, endLineNumber, endCharacterNumber, center);
         },
         navigateIssue(id, direction) {
             discover();

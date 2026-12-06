@@ -55,6 +55,15 @@ export function createEditorPopouts(environment = window) {
         popouts.set(key(id), { popup, route: route(), url: url.href });
         refresh(host);
     }
+    function reveal(id, line, character, endLine, endCharacter) {
+        const record = popouts.get(key(id));
+        const active = Boolean(record && !record.popup.closed && record.route === route());
+        if (active) {
+            record.popup.postMessage({ type: "acorn-editor-reveal", id, route: route(), line, character, endLine, endCharacter }, location.origin);
+            record.popup.focus();
+        }
+        return active;
+    }
     function sendInput(id, value) {
         const record = popouts.get(key(id));
         if (record && !record.popup.closed) record.popup.postMessage({ type: "acorn-editor-input", id, route: route(), value }, location.origin);
@@ -87,6 +96,9 @@ export function createEditorPopouts(environment = window) {
             } else if (event.data?.type === "acorn-editor-input-request" && popoutId === event.data.id && event.data.route === route() && event.source === environment.opener) {
                 const input = document.getElementById(popoutId);
                 if (input?.tagName === "TEXTAREA") sync.postToOpener({ type: "acorn-editor-input", id: popoutId, route: route(), value: input.value });
+            } else if (event.data?.type === "acorn-editor-reveal" && popoutId === event.data.id && event.data.route === route() && event.source === environment.opener) {
+                const { id, line, character, endLine, endCharacter } = event.data;
+                environment.acornEditors?.reveal(id, line, character, endLine, endCharacter, true);
             } else if (event.data?.type === "acorn-editor-input") {
                 const { id, value } = event.data;
                 const record = popouts.get(key(id, event.data.route));
@@ -108,5 +120,5 @@ export function createEditorPopouts(environment = window) {
     environment.setInterval(() => {
         if (Array.from(popouts.values()).some(({ popup }) => popup.closed)) refreshAll();
     }, 500);
-    return { isPopout: id => popoutId === id, open, refresh, sendInput };
+    return { isPopout: id => popoutId === id, open, refresh, reveal, sendInput };
 }

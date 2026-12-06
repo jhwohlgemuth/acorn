@@ -70,6 +70,12 @@ try {
     await emptyPage.waitForFunction(() => document.getElementById("content")?.value.length > 0);
     const emptyExample = await emptyPage.locator("#content").inputValue();
     await emptyPopout.waitForFunction(text => document.getElementById("content")?.value === text, emptyExample);
+    const exampleLines = emptyExample.split("\n");
+    const revealedIndex = exampleLines.findIndex((line, index) => index > 0 && line.trim().length > 3);
+    const revealedLine = exampleLines[revealedIndex];
+    const revealedStart = revealedLine.length - revealedLine.trimStart().length + 1;
+    await emptyPage.evaluate(([line, start, end]) => window.acornEditors.reveal("content", line, start, line, end), [revealedIndex + 1, revealedStart, revealedLine.trimEnd().length + 1]);
+    await emptyPopout.waitForFunction(text => window.getSelection()?.toString() === text, revealedLine.trim());
     await emptyPage.evaluate(() => { window.acornWindowSync.publish = () => {}; });
     await emptyPage.getByRole("button", { name: "Clear", exact: true }).click();
     await emptyPage.waitForFunction(() => document.getElementById("content")?.value === "");
