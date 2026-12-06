@@ -11,7 +11,7 @@ const imageContent = (path, bytes) => {
 };
 
 const imageMime = (path) => /\.png$/i.test(path) ? "image/png" : /\.jpe?g$/i.test(path) ? "image/jpeg" : /\.webp$/i.test(path) ? "image/webp" : "";
-const context = { window: { isSecureContext: true, sessionStorage, acornWorkspace: { validPath: (path) => !path.split("/").some((part) => [".", "..", ""].includes(part)) && /\.(cff|json|jsonld|rdf|ttl|md|ya?ml|txt|svg|png|jpe?g|webp)$/i.test(path), imageMime, imageContent } }, URL, TextDecoder, Uint8Array, AbortController, setTimeout, clearTimeout, atob, Event, fetch };
+const context = { window: { isSecureContext: true, sessionStorage, acornWorkspace: { validPath: (path) => !path.split("/").some((part) => [".", "..", ""].includes(part)) && /\.(cff|json|jsonld|rdf|ttl|md|ya?ml|txt|svg|png|jpe?g|webp)$/i.test(path), imageMime, imageContent } }, URL, TextDecoder, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, atob, Event, fetch };
 runInNewContext(await readFile(new URL("remote.js", import.meta.url), "utf8"), context);
 const sha = "a".repeat(40);
 const response = (data, status = 200) => new Response(typeof data === "string" ? data : JSON.stringify(data), { status });
@@ -76,7 +76,8 @@ test("bucket progress reports listing stages and completed files including skipp
     assert.equal(result.files.length, 1);
     assert.equal(result.skipped, 1);
     assert.ok(updates.some(update => update.stage.includes("page 1")));
-    assert.deepEqual(updates.filter(update => update.total !== undefined).map(update => [update.completed, update.total]), [[0,2],[1,2],[2,2]]);
+    assert.ok(updates.some(update => update.stage === "Downloading research files · batch 1 of 1"));
+    assert.deepEqual(updates.filter(update => update.total !== undefined).map(update => [update.completed, update.total]), [[0,2],[0,2],[1,2],[2,2]]);
 });
 test("bucket refresh retains effective references and file routes while downloads stay commit-pinned", async () => {
     for (const provider of ["github", "gitlab"]) {
@@ -192,6 +193,59 @@ test("GitLab accepts only same-host tree cursors from the next link", () => {
     assert.equal(context.nextGitLabPageToken(null, origin), "");
     assert.throws(() => context.nextGitLabPageToken('<https://other.example.org/repository/tree?page_token=opaque>; rel="next"', origin), /invalid listing cursor/);
     assert.throws(() => context.nextGitLabPageToken(`<${origin}/api/v4/projects/23285/repository/tree>; rel="next"`, origin), /invalid listing cursor/);
+});
+test("GitLab discovers and batches file contents through GraphQL at a pinned commit", async () => {
+    const png = Buffer.from([137, 80, 78, 71]);
+    const posts = [];
+    const raws = [];
+    const listing = ["data/huge.txt", "data/lfs.png", "data/link.json", "data/logo.png", "data/rad.json"].map((path) => ({ path, type: "blob", mode: path.includes("link") ? "120000" : "100644" }));
+    const result = await context.loadRemoteBucket(context.parseRemoteBucket("https://code.ornl.gov/group/repo/-/tree/main/data"), new AbortController().signal, async (url, options) => {
+        if (!url.endsWith("/api/graphql")) { raws.push(url); return new Response(png); }
+        const body = JSON.parse(options.body);
+        posts.push({ url, options, body });
+        if (body.query.includes("commit(ref")) {
+            const after = body.variables.after;
+            return response({ data: { project: { id: "gid://gitlab/Project/42", repository: { rootRef: "main", commit: { sha }, tree: { blobs: { pageInfo: { hasNextPage: !after, endCursor: after ? "second" : "first" }, nodes: after ? listing.slice(3) : listing.slice(0, 3) } } } } } });
+        }
+        return response({ data: { project: { repository: {
+            text: { nodes: [{ path: "data/huge.txt", rawSize: String(16 * 1024 * 1024 + 1), rawTextBlob: "" }, { path: "data/rad.json", rawSize: "12", rawTextBlob: '{"id":"rad"}' }] },
+            images: { nodes: [{ path: "data/lfs.png", rawSize: "4096", base64EncodedBlob: Buffer.from("version https://git-lfs").toString("base64") }, { path: "data/logo.png", rawSize: String(png.length), base64EncodedBlob: png.toString("base64") }] },
+        } } } });
+    }, "private-demo-token");
+    assert.deepEqual(Array.from(result.files, (file) => file.path), ["data/lfs.png", "data/logo.png", "data/rad.json"]);
+    assert.equal(result.files[2].content, '{"id":"rad"}');
+    assert.equal(result.files[1].content, `data:image/png;base64,${png.toString("base64")}`);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.rejected)), [{ path: "data/huge.txt", reason: "larger than 16 MiB" }]);
+    assert.equal(result.source.revision, sha);
+    assert.equal(posts.length, 3);
+    assert.ok(posts.every(({ url, options }) => url === "https://code.ornl.gov/api/graphql" && options.method === "POST" && options.headers.Authorization === "Bearer private-demo-token"));
+    assert.deepEqual(JSON.parse(JSON.stringify(posts.slice(0, 2).map(({ body }) => body.variables))), [
+        { project: "group/repo", ref: "main", path: "data", after: null, listing: true },
+        { project: "group/repo", ref: sha, path: "data", after: "first", listing: true },
+    ]);
+    assert.deepEqual(JSON.parse(JSON.stringify(posts[2].body.variables)), { project: "group/repo", ref: sha, text: ["data/huge.txt", "data/rad.json"], images: ["data/lfs.png", "data/logo.png"] });
+    assert.deepEqual(raws, [`https://code.ornl.gov/api/v4/projects/42/repository/files/data%2Flfs.png/raw?ref=${sha}&lfs=true`]);
+});
+test("GitLab falls back to paced raw downloads when GraphQL batching fails", async () => {
+    const seen = [];
+    let active = 0;
+    let peak = 0;
+    const result = await context.loadRemoteBucket(context.parseRemoteBucket("https://code.ornl.gov/group/repo"), new AbortController().signal, async (url) => {
+        seen.push(url);
+        if (url.endsWith("/projects/group%2Frepo")) return response({ id: 42, default_branch: "main" });
+        if (url.includes("/commits/")) return response({ id: sha });
+        if (url.endsWith("/api/graphql")) return response({ errors: [{ message: "Query has complexity of 300, which exceeds max complexity of 250" }] });
+        if (url.includes("/tree?")) return response(Array.from({ length: 60 }, (_, index) => ({ type: "blob", path: `${String(index).padStart(2, "0")}.json` })));
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        active -= 1;
+        return response("{}");
+    });
+    assert.equal(result.files.length, 60);
+    assert.equal(peak, 2);
+    assert.equal(seen.filter((url) => url.endsWith("/api/graphql")).length, 3);
+    assert.equal(seen.filter((url) => url.includes("/repository/files/")).length, 60);
 });
 test("GitLab identifies the failing listing page", async () => {
     const source = context.parseRemoteBucket("https://code.ornl.gov/research-enablement/buckets/nssd");
@@ -311,6 +365,32 @@ test("GitLab retries a failed path download through its pinned blob", async () =
     assert.equal(result.unavailable, 0);
     assert.ok(seen.some((url) => url.endsWith(`/repository/blobs/${sha}/raw`)));
 });
+test("GitLab sends no further requests after a blocked GraphQL request", async () => {
+    const seen = [];
+    await assert.rejects(context.loadRemoteBucket(context.parseRemoteBucket("https://code.ornl.gov/group/repo"), new AbortController().signal, async (url) => {
+        seen.push(url);
+        if (url.endsWith("/projects/group%2Frepo")) return response({ id: 42, default_branch: "main" });
+        if (url.includes("/commits/")) return response({ id: sha });
+        if (url.includes("/tree?")) return response(Array.from({ length: 30 }, (_, index) => ({ type: "blob", path: `${index}.json` })));
+        throw new TypeError("Failed to fetch");
+    }), /project details/);
+    assert.deepEqual(seen, ["https://code.ornl.gov/api/graphql"]);
+});
+test("GitLab stops requesting files after a transport failure", async () => {
+    const seen = [];
+    const result = await context.loadRemoteBucket(context.parseRemoteBucket("https://code.ornl.gov/group/repo"), new AbortController().signal, async (url) => {
+        seen.push(url);
+        if (url.endsWith("/projects/group%2Frepo")) return response({ id: 42, default_branch: "main" });
+        if (url.includes("/commits/")) return response({ id: sha });
+        if (url.includes("/tree?")) return response(Array.from({ length: 20 }, (_, index) => ({ type: "blob", path: `${String(index).padStart(2, "0")}.json` })));
+        if (url.includes("01.json")) throw new TypeError("Failed to fetch");
+        return response("{}");
+    });
+    assert.ok(seen.filter((url) => url.includes("/repository/files/")).length <= 4);
+    assert.equal(result.unavailable, result.skipped);
+    assert.equal(result.files.length + result.unavailable, 20);
+    assert.ok(result.rejected.every((entry) => entry.reason === "download unavailable"));
+});
 test("GitLab uses the resolved numeric project ID for repository requests", async () => {
     const seen = [];
     const source = context.parseRemoteBucket("https://code.ornl.gov/research-enablement/buckets/nssd");
@@ -322,7 +402,7 @@ test("GitLab uses the resolved numeric project ID for repository requests", asyn
         return response("{}");
     });
     assert.equal(result.files[0].content, "{}");
-    assert.ok(seen.slice(1).every((url) => url.startsWith("https://code.ornl.gov/api/v4/projects/42/")));
+    assert.ok(seen.filter((url) => !url.endsWith("/api/graphql")).slice(1).every((url) => url.startsWith("https://code.ornl.gov/api/v4/projects/42/")));
 });
 test("nested GitLab project 401 distinguishes a rejected token from an unmatched host", async () => {
     const project = "https://code.ornl.gov/research-enablement/buckets/nssd";
@@ -332,7 +412,8 @@ test("nested GitLab project 401 distinguishes a rejected token from an unmatched
     const loader = context.createRemoteLoader();
     assert.equal(loader.setCredential(project, "  legacy-pat  "), "code.ornl.gov");
     await assert.rejects(loader.load(project, ""), /configured token \(401\) while reading project details/);
-    assert.equal(seen[0].url, "https://code.ornl.gov/api/v4/projects/research-enablement%2Fbuckets%2Fnssd");
+    assert.equal(seen[0].url, "https://code.ornl.gov/api/graphql");
+    assert.equal(JSON.parse(seen[0].options.body).variables.project, "research-enablement/buckets/nssd");
     assert.equal(seen[0].options.headers.Authorization, "Bearer legacy-pat");
     seen.length = 0;
     await assert.rejects(loader.load("https://other.example.org/research-enablement/buckets/other", ""), /requires authentication \(401\)/);
@@ -388,7 +469,7 @@ test("private GitLab load keeps its token on the selected host and redacts failu
     const loaded = await loader.load("https://gitlab.com/a/b", "");
     assert.equal(loaded.source.revision, sha);
     assert.equal(loaded.files[0].path, "rad.json");
-    assert.ok(calls.every(({ url, options }) => url.startsWith("https://gitlab.com/api/v4/projects/a%2Fb") && options.headers.Authorization === "Bearer private-demo-token" && options.redirect === "follow"));
+    assert.ok(calls.every(({ url, options }) => (url === "https://gitlab.com/api/graphql" || url.startsWith("https://gitlab.com/api/v4/projects/a%2Fb")) && options.headers.Authorization === "Bearer private-demo-token" && options.redirect === "follow"));
     context.fetch = async () => { throw new Error("private-demo-token rejected"); };
     await assert.rejects(loader.load("https://gitlab.com/a/b", ""), (error) => !error.message.includes("private-demo-token") && error.message.includes("[redacted]"));
     loader.clearCredential("https://gitlab.com/a/b");

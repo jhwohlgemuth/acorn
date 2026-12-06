@@ -1,5 +1,6 @@
 // Keep file, files and total in step with FILE_LIMIT, FILE_COUNT and TOTAL_LIMIT in src/session.rs.
-const remoteLimits = { concurrency: 6, entries: 100000, file: 16 * 1024 * 1024, files: 10000, idle: 90000, listing: 64 * 1024 * 1024, total: 256 * 1024 * 1024 };
+const remoteLimits = { batch: 50, concurrency: 6, entries: 100000, file: 16 * 1024 * 1024, files: 10000, gitlabConcurrency: 2, idle: 90000, listing: 64 * 1024 * 1024, total: 256 * 1024 * 1024 };
+class RemoteAccessError extends Error {}
 class RemoteSizeError extends Error {}
 class RemoteTransportError extends Error {
     constructor(message, diagnostic) {
@@ -174,23 +175,25 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     let base = source.kind === "github" ? `${source.origin}/repos/${source.project.split("/").map(encodeURIComponent).join("/")}` : `${source.origin}/api/v4/projects/${encodeURIComponent(source.project)}`;
     const json = async (path) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode((await request(path)).bytes));
 
-    const request = async (path, maximum = remoteLimits.listing) => {
+    const request = async (path, maximum = remoteLimits.listing, body = undefined, label = "") => {
         signal.throwIfAborted();
-        const headers = { Accept: "application/json" };
-        if (token) headers.Authorization = `Bearer ${token}`;
-        const step = !path ? "project details" : path.includes("/commits/") ? "the commit" : path.includes("/trees/") || path.startsWith("/repository/tree?") ? "the file listing" : "a repository file";
+        const anonymous = body ? { Accept: "application/json", "Content-Type": "application/json" } : { Accept: "application/json" };
+        const headers = token ? { ...anonymous, Authorization: `Bearer ${token}` } : anonymous;
+        const step = !path ? "project details" : path.includes("/commits/") ? "the commit" : path.includes("/trees/") || path.startsWith("/repository/tree?") ? "the file listing" : label || (body ? "batched repository files" : "a repository file");
+        const url = body ? `${source.origin}/api/graphql` : base + path;
+        const method = body ? "POST" : "GET";
         const provider = source.kind === "gitlab" ? "GitLab" : "GitHub";
         try {
-            const response = await fetcher(base + path, { signal, credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer", headers });
+            const response = await fetcher(url, { body, method, signal, credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer", headers });
             if (response.url && new URL(response.url).origin !== source.origin) throw new Error(`Repository request for ${step} redirected to another host. Use a repository URL on its final HTTPS host.`);
             if (response.status === 401) {
                 const scope = source.kind === "gitlab" ? "read_api" : "Contents read";
-                throw new Error(token
+                throw new RemoteAccessError(token
                     ? `${provider} rejected the configured token (401) while reading ${step}. Check that the token is active, has ${scope}, and its owner can access this project.`
                     : `${provider} requires authentication (401) while reading ${step}. Save a repository token in this tab.`);
             }
             if (response.status === 403) {
-                throw new Error(`${provider} denied access (403) while reading ${step}. Check the token scope and repository access, or ask the provider administrator about access policy.`);
+                throw new RemoteAccessError(`${provider} denied access (403) while reading ${step}. Check the token scope and repository access, or ask the provider administrator about access policy.`);
             }
             return { bytes: await readRemoteBytes(response, maximum), link: response.headers.get("link") };
         } catch (error) {
@@ -198,7 +201,7 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
                 let classification = "host-unreachable";
                 if (token) {
                     try {
-                        await fetcher(base + path, { signal, credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer", headers: { Accept: "application/json" } });
+                        await fetcher(url, { body, method, signal, credentials: "omit", redirect: "follow", referrerPolicy: "no-referrer", headers: anonymous });
                         classification = "authenticated-request-blocked";
                     } catch (probeError) {
                         if (probeError?.name !== "TypeError") classification = "unknown";
@@ -225,44 +228,51 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
         }
     };
     onProgress({ stage: "Reading repository details…" });
-    const repository = await json("");
-    if (source.kind === "gitlab" && Number.isSafeInteger(repository.id) && repository.id > 0) base = `${source.origin}/api/v4/projects/${repository.id}`;
-    const ref = source.ref || repository.default_branch;
-    if (!ref) throw new Error("This repository has no default branch.");
-    onProgress({ stage: "Resolving the loaded revision…" });
-    const commit = await json(`${source.kind === "github" ? "/commits/" : "/repository/commits/"}${encodeURIComponent(ref)}`);
-    const revision = source.kind === "github" ? commit.sha : commit.id;
-    if (!/^[a-f0-9]{40,64}$/i.test(revision || "")) throw new Error("Repository returned an invalid revision.");
-    let entries = [];
-    onProgress({ stage: "Listing repository files…" });
-    if (source.kind === "github") {
-        const tree = await json(`/git/trees/${revision}?recursive=1`);
-        if (tree.truncated || !Array.isArray(tree.tree) || tree.tree.length > remoteLimits.entries) throw new Error("Repository listing is too large. Load a smaller repository or a local folder.");
-        entries = tree.tree;
-    } else if (source.file) {
-        entries = [{ path: source.path, type: "blob" }];
-    } else {
-        let pageToken = "";
-        const pages = Math.ceil(remoteLimits.entries / 100) + 1;
-        for (let page = 1; page <= pages; page += 1) {
-            onProgress({ stage: `Listing repository files · page ${page}…` });
-            const cursor = pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : "";
-            let listing;
-            try { listing = await request(`/repository/tree?recursive=true&pagination=keyset&per_page=100&ref=${revision}&path=${encodeURIComponent(source.path)}${cursor}`); }
-            catch (error) {
-                if (error instanceof RemoteTransportError) throw new RemoteTransportError(`${error.message} Listing page ${page}.`, error.diagnostic);
-                throw error;
+    // GitLab discovery and contents share one GraphQL URL, so token loads need a single CORS preflight and few requests overall.
+    const discovered = source.kind === "gitlab" ? await discoverGitLab(source, (body, label) => request("/api/graphql", remoteLimits.listing, body, label), (page) => onProgress({ stage: `Listing repository files · page ${page}…` })) : undefined;
+    if (discovered) base = `${source.origin}/api/v4/projects/${discovered.id}`;
+    const discoverRest = async () => {
+        const repository = await json("");
+        if (source.kind === "gitlab" && Number.isSafeInteger(repository.id) && repository.id > 0) base = `${source.origin}/api/v4/projects/${repository.id}`;
+        const ref = source.ref || repository.default_branch;
+        if (!ref) throw new Error("This repository has no default branch.");
+        onProgress({ stage: "Resolving the loaded revision…" });
+        const commit = await json(`${source.kind === "github" ? "/commits/" : "/repository/commits/"}${encodeURIComponent(ref)}`);
+        const revision = source.kind === "github" ? commit.sha : commit.id;
+        if (!/^[a-f0-9]{40,64}$/i.test(revision || "")) throw new Error("Repository returned an invalid revision.");
+        let entries = [];
+        onProgress({ stage: "Listing repository files…" });
+        if (source.kind === "github") {
+            const tree = await json(`/git/trees/${revision}?recursive=1`);
+            if (tree.truncated || !Array.isArray(tree.tree) || tree.tree.length > remoteLimits.entries) throw new Error("Repository listing is too large. Load a smaller repository or a local folder.");
+            entries = tree.tree;
+        } else if (source.file) {
+            entries = [{ path: source.path, type: "blob" }];
+        } else {
+            let pageToken = "";
+            const pages = Math.ceil(remoteLimits.entries / 100) + 1;
+            for (let page = 1; page <= pages; page += 1) {
+                onProgress({ stage: `Listing repository files · page ${page}…` });
+                const cursor = pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : "";
+                let listing;
+                try { listing = await request(`/repository/tree?recursive=true&pagination=keyset&per_page=100&ref=${revision}&path=${encodeURIComponent(source.path)}${cursor}`); }
+                catch (error) {
+                    if (error instanceof RemoteTransportError) throw new RemoteTransportError(`${error.message} Listing page ${page}.`, error.diagnostic);
+                    throw error;
+                }
+                const batch = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(listing.bytes));
+                if (!Array.isArray(batch)) throw new Error("Invalid repository listing.");
+                entries.push(...batch);
+                if (entries.length > remoteLimits.entries) throw new Error("Folder contains too many entries. Choose a smaller folder.");
+                const next = nextGitLabPageToken(listing.link, source.origin);
+                if (!next) break;
+                if (page === pages || next === pageToken) throw new Error("Repository listing exceeds the page limit or returned a repeated cursor.");
+                pageToken = next;
             }
-            const batch = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(listing.bytes));
-            if (!Array.isArray(batch)) throw new Error("Invalid repository listing.");
-            entries.push(...batch);
-            if (entries.length > remoteLimits.entries) throw new Error("Folder contains too many entries. Choose a smaller folder.");
-            const next = nextGitLabPageToken(listing.link, source.origin);
-            if (!next) break;
-            if (page === pages || next === pageToken) throw new Error("Repository listing exceeds the page limit or returned a repeated cursor.");
-            pageToken = next;
         }
-    }
+        return { entries, revision };
+    };
+    const { entries, revision } = discovered || await discoverRest();
     const inside = (path) => !source.path || path === source.path || (!source.file && path.startsWith(source.path + "/"));
     const candidates = entries.filter((entry) => entry.type === "blob" && entry.mode !== "120000" && typeof entry.path === "string" && inside(entry.path));
     const reasons = { unsupported: 0, fileLimit: 0, invalidContent: 0, unavailable: 0, totalLimit: 0 };
@@ -280,45 +290,57 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     let total = 0;
     let completed = 0;
     const report = () => onProgress({ stage: "Downloading research files", completed, total: accepted.length, bytes: total });
+    const reject = (path, error) => {
+        skipped += 1;
+        if (error instanceof RemoteTransportError) { unavailable += 1; reasons.unavailable += 1; failedRequest ??= error; rejected.push({ path, reason: "download unavailable" }); }
+        else if (error.message.includes("stored total")) { reasons.totalLimit += 1; rejected.push({ path, reason: "exceeds the 256 MiB stored total" }); }
+        else { reasons.fileLimit += 1; rejected.push({ path, reason: "larger than 16 MiB" }); }
+    };
+    const store = (entry, index, bytes) => {
+        if (bytes.byteLength > remoteLimits.file) throw new RemoteSizeError("Repository file exceeds the size limit.");
+        const image = window.acornWorkspace.imageMime(entry.path);
+        let content;
+        try { content = image ? window.acornWorkspace.imageContent(entry.path, bytes) : new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+        catch {
+            skipped += 1;
+            reasons.invalidContent += 1;
+            rejected.push({ path: entry.path, reason: image ? "not a PNG, JPEG or WebP image" : "not UTF-8 text" });
+        }
+        if (content !== undefined) {
+            const storedBytes = image ? content.length : bytes.byteLength;
+            if (total + storedBytes > remoteLimits.total) throw new RemoteSizeError("Repository exceeds the stored total size limit.");
+            total += storedBytes;
+            slots[index] = { path: entry.path, content };
+        }
+    };
     report();
+    const batched = source.kind === "gitlab" ? await readGitLabBatches(accepted.map((entry) => entry.path), source.project, revision, (body, maximum) => request("/api/graphql", maximum, body), (batch, batches) => onProgress({ stage: `Downloading research files · batch ${batch} of ${batches}`, completed, total: accepted.length, bytes: total })) : { contents: new Map(), oversized: new Set() };
+    failedRequest = batched.failure;
     const download = async (entry, index) => {
+        let bytes = batched.contents.get(entry.path);
+        if (!bytes && source.kind === "github") {
+            if (!/^[a-f0-9]{40,64}$/i.test(entry.sha || "")) throw new Error("Invalid repository file identity.");
+            const blob = JSON.parse(new TextDecoder().decode((await request(`/git/blobs/${entry.sha}`, remoteLimits.file * 2)).bytes));
+            if (blob.encoding !== "base64" || typeof blob.content !== "string") throw new Error("Unsupported repository file encoding.");
+            bytes = Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (char) => char.charCodeAt(0));
+        } else if (!bytes) {
+            try {
+                bytes = (await request(`/repository/files/${encodeURIComponent(entry.path)}/raw?ref=${revision}&lfs=true`, remoteLimits.file)).bytes;
+            } catch (error) {
+                if (error instanceof RemoteTransportError && /^[a-f0-9]{40,64}$/i.test(entry.id || "")) bytes = (await request(`/repository/blobs/${entry.id}/raw`, remoteLimits.file)).bytes;
+                else throw error;
+            }
+        }
+        store(entry, index, bytes);
+    };
+    // Once a request fails before a response is visible, later files are reported unavailable instead of requested, so a blocking gateway is not hit again.
+    const settle = async (entry, index) => {
         try {
-            let bytes;
-            if (source.kind === "github") {
-                if (!/^[a-f0-9]{40,64}$/i.test(entry.sha || "")) throw new Error("Invalid repository file identity.");
-                const blob = JSON.parse(new TextDecoder().decode((await request(`/git/blobs/${entry.sha}`, remoteLimits.file * 2)).bytes));
-                if (blob.encoding !== "base64" || typeof blob.content !== "string") throw new Error("Unsupported repository file encoding.");
-                bytes = Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (char) => char.charCodeAt(0));
-            } else {
-                try {
-                    bytes = (await request(`/repository/files/${encodeURIComponent(entry.path)}/raw?ref=${revision}&lfs=true`, remoteLimits.file)).bytes;
-                } catch (error) {
-                    if (error instanceof RemoteTransportError && /^[a-f0-9]{40,64}$/i.test(entry.id || "")) bytes = (await request(`/repository/blobs/${entry.id}/raw`, remoteLimits.file)).bytes;
-                    else throw error;
-                }
-            }
-            if (bytes.byteLength > remoteLimits.file) throw new RemoteSizeError("Repository file exceeds the size limit.");
-            const image = window.acornWorkspace.imageMime(entry.path);
-            let content;
-            try { content = image ? window.acornWorkspace.imageContent(entry.path, bytes) : new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-            catch {
-                skipped += 1;
-                reasons.invalidContent += 1;
-                rejected.push({ path: entry.path, reason: image ? "not a PNG, JPEG or WebP image" : "not UTF-8 text" });
-            }
-            if (content !== undefined) {
-                const storedBytes = image ? content.length : bytes.byteLength;
-                if (total + storedBytes > remoteLimits.total) throw new RemoteSizeError("Repository exceeds the stored total size limit.");
-                total += storedBytes;
-                slots[index] = { path: entry.path, content };
-            }
+            if (batched.oversized.has(entry.path)) throw new RemoteSizeError("Repository file exceeds the size limit.");
+            if (failedRequest && !batched.contents.has(entry.path)) throw failedRequest;
+            await download(entry, index);
         } catch (error) {
-            if (error instanceof RemoteSizeError || error instanceof RemoteTransportError) {
-                skipped += 1;
-                if (error instanceof RemoteTransportError) { unavailable += 1; reasons.unavailable += 1; failedRequest ??= error; rejected.push({ path: entry.path, reason: "download unavailable" }); }
-                else if (error.message.includes("stored total")) { reasons.totalLimit += 1; rejected.push({ path: entry.path, reason: "exceeds the 256 MiB stored total" }); }
-                else { reasons.fileLimit += 1; rejected.push({ path: entry.path, reason: "larger than 16 MiB" }); }
-            }
+            if (error instanceof RemoteSizeError || error instanceof RemoteTransportError) reject(entry.path, error);
             else throw error;
         } finally {
             completed += 1;
@@ -332,10 +354,11 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
             signal.throwIfAborted();
             const index = cursor;
             cursor += 1;
-            await download(accepted[index], index);
+            await settle(accepted[index], index);
         }
     };
-    await Promise.all(Array.from({ length: Math.min(remoteLimits.concurrency, accepted.length) }, worker));
+    const concurrency = source.kind === "gitlab" ? remoteLimits.gitlabConcurrency : remoteLimits.concurrency;
+    await Promise.all(Array.from({ length: Math.min(concurrency, accepted.length) }, worker));
     const files = slots.filter(Boolean);
     rejected.sort((a, b) => a.path.localeCompare(b.path));
     signal.throwIfAborted();
@@ -431,6 +454,75 @@ async function readRemoteBytes(response, maximum) {
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
     return bytes;
+}
+// Reads the project, pinned commit and recursive listing through GraphQL, or returns undefined so REST discovery runs when GraphQL cannot answer.
+async function discoverGitLab(source, post, onPage = () => {}) {
+    const query = "query($project: ID!, $ref: String!, $path: String, $after: String, $listing: Boolean!) { project(fullPath: $project) { id repository { rootRef commit(ref: $ref) { sha } tree(ref: $ref, path: $path, recursive: true) @include(if: $listing) { blobs(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { path mode type } } } } } }";
+    const read = async (ref, after, label) => {
+        const body = JSON.stringify({ query, variables: { project: source.project, ref, path: source.path || null, after, listing: !source.file } });
+        return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode((await post(body, label)).bytes))?.data?.project;
+    };
+    let discovered;
+    try {
+        const head = await read(source.ref || "HEAD", null, "project details");
+        // Older GitLab versions may not resolve HEAD, so retry once with the reported default branch.
+        const retry = !source.ref && !head?.repository?.commit && head?.repository?.rootRef;
+        const first = retry ? await read(head.repository.rootRef, null, "project details") : head;
+        const id = Number(/\/(\d+)$/.exec(first?.id || "")?.[1]);
+        const revision = first?.repository?.commit?.sha;
+        if (Number.isSafeInteger(id) && id > 0 && /^[a-f0-9]{40,64}$/i.test(revision || "")) {
+            const entries = source.file ? [{ path: source.path, type: "blob" }] : [...(first.repository.tree?.blobs?.nodes || [])];
+            let pageInfo = first.repository.tree?.blobs?.pageInfo;
+            let page = 1;
+            let stalled = false;
+            while (pageInfo?.hasNextPage && !stalled && entries.length <= remoteLimits.entries) {
+                page += 1;
+                onPage(page);
+                const next = await read(revision, pageInfo.endCursor, "the file listing");
+                const following = next?.repository?.tree?.blobs?.pageInfo;
+                entries.push(...(next?.repository?.tree?.blobs?.nodes || []));
+                stalled = !following || following.endCursor === pageInfo.endCursor;
+                pageInfo = following;
+            }
+            discovered = stalled ? undefined : { entries, id, revision };
+        }
+    } catch (error) {
+        if (error instanceof RemoteTransportError || error instanceof RemoteAccessError || error?.name === "AbortError") throw error;
+    }
+    if (discovered && discovered.entries.length > remoteLimits.entries) throw new Error("Folder contains too many entries. Choose a smaller folder.");
+    return discovered;
+}
+// GitLab returns many blobs per GraphQL request, so a gateway that rate-limits bursts sees a few requests instead of one per file.
+async function readGitLabBatches(paths, project, revision, post, onProgress = () => {}) {
+    const query = "query($project: ID!, $ref: String!, $text: [String!]!, $images: [String!]!) { project(fullPath: $project) { repository { text: blobs(ref: $ref, paths: $text) { nodes { path rawSize rawTextBlob } } images: blobs(ref: $ref, paths: $images) { nodes { path rawSize base64EncodedBlob } } } } }";
+    const groups = Array.from({ length: Math.ceil(paths.length / remoteLimits.batch) }, (_, index) => paths.slice(index * remoteLimits.batch, (index + 1) * remoteLimits.batch));
+    const decode = (node) => typeof node.rawTextBlob === "string" ? new TextEncoder().encode(node.rawTextBlob) : typeof node.base64EncodedBlob === "string" ? Uint8Array.from(atob(node.base64EncodedBlob), (char) => char.charCodeAt(0)) : undefined;
+    const contents = new Map();
+    const oversized = new Set();
+    let failure;
+    for (const [index, group] of groups.entries()) {
+        if (!failure) {
+            onProgress(index + 1, groups.length);
+            const images = group.filter((path) => window.acornWorkspace.imageMime(path));
+            const text = group.filter((path) => !window.acornWorkspace.imageMime(path));
+            try {
+                const body = JSON.stringify({ query, variables: { project, ref: revision, text, images } });
+                const result = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode((await post(body, remoteLimits.listing)).bytes));
+                const repository = result?.data?.project?.repository;
+                // GitLab serializes sizes as BigInt strings.
+                const nodes = [...(repository?.text?.nodes || []), ...(repository?.images?.nodes || [])].filter((node) => group.includes(node?.path)).map((node) => ({ ...node, rawSize: Number(node.rawSize) }));
+                nodes.filter((node) => node.rawSize > remoteLimits.file).forEach((node) => oversized.add(node.path));
+                // A size mismatch means truncated content or an LFS pointer, so those files download individually.
+                nodes.map((node) => ({ path: node.path, size: node.rawSize, bytes: node.rawSize > remoteLimits.file ? undefined : decode(node) }))
+                    .filter((node) => node.bytes?.byteLength === node.size)
+                    .forEach((node) => contents.set(node.path, node.bytes));
+            } catch (error) {
+                if (error instanceof RemoteTransportError) failure = error;
+                else if (error?.name === "AbortError") throw error;
+            }
+        }
+    }
+    return { contents, failure, oversized };
 }
 window.acornRemote = createRemoteLoader();
 window.dispatchEvent?.(new Event("acorn-remote-ready"));
