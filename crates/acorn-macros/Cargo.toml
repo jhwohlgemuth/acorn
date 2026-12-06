@@ -33,3 +33,5 @@ js-lint = ["dep:oxc_allocator", "dep:oxc_diagnostics", "dep:oxc_parser", "dep:ox
 
 [package.metadata.cargo-shear]
 ignored-paths = ["tests/ui/*.rs"]
+
+[lints]
