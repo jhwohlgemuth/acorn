@@ -116,9 +116,11 @@ Portfolio dashboard tiles expose stable IDs under the `portfolio` page scope: ac
 
 In flow order, visible number tiles expand to use the row as other number tiles are hidden. Explicit free placement keeps each tile in its selected grid cell.
 
+Portfolio **Batch Actions** run **Validate**, **Format** and **Discover** across every loaded JSON file. Format saves changed files to the workspace and revalidates them; Discover lists the persistent identifiers found per file. Filter activities with the single-choice **Status** slide control and the collapsible **Tags** section, where each keyword is a toggle; an activity matches when it has any selected keyword.
+
 Portfolio list rows show project keyword tags between the activity title and status. The tags stay on one line and fade at the right edge when the list is longer than the available space.
 
-Saving an edit to a validated activity keeps it in the Portfolio **Activities** list and card view with a caution marker (labelled **Not validated**) on the row's left edge or the card's top-left corner, and in the table with a **Not validated** badge, using its current content (or its last validated content if the edit no longer parses). Dashboard tiles, counts, Graph and Geospatial use validated activities only. Validating the saved file in Review (RAD JSON), or **Validate loaded activities** in Portfolio, clears the badge; reloading the app revalidates it too.
+Saving an edit to a validated activity keeps it in the Portfolio **Activities** list and card view with a caution marker (labelled **Not validated**) on the row's left edge or the card's top-left corner, and in the table with a **Not validated** badge, using its current content (or its last validated content if the edit no longer parses). Dashboard tiles, counts, Graph and Geospatial use validated activities only. Validating the saved file in Review (RAD JSON), or **Validate** under Portfolio **Batch Actions**, clears the badge; reloading the app revalidates it too.
 
 Results with multiple findings or items group sort and filter controls in a collapsed **Settings** section. Selected Results sort buttons keep the inset state without a persistent outline; keyboard focus still receives its own outline. Tool inputs and generated results remain in memory while switching Review modes or navigating between tools. Review modes share their input and retain separate results; changing that input invalidates their previous results.
 

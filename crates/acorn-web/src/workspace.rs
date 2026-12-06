@@ -1,13 +1,14 @@
 use crate::dashboard::{ChartSegment, DashboardTile, DonutTile, GridCell, MetricTile, TileLayout, PORTFOLIO_TILES};
 use crate::details::{self, Detail};
+use crate::results::PidBadge;
 use crate::script;
 use crate::search_ui::SearchField;
-use crate::ui::{validate_files, FileInput, Icon, Route, TemplatePicker, UrlFileInput};
+use crate::ui::{execute, validate_files, ChoiceField, FileInput, Icon, Route, TemplatePicker, UrlFileInput};
 use crate::window_sync;
 use acorn_core::util::MimeType;
 use acorn_web::{
-    operations::Tool,
-    presentation::text,
+    operations::{Request, Tool},
+    presentation::{items, text},
     research_index::{CatalogSort, Project, ResearchIndex},
     search::SearchPattern,
     session::{self, Selection, SuppliedFile, Workspace, WorkspaceBucket},
@@ -65,6 +66,13 @@ impl LoadTone {
         }
     }
 }
+/// Keywords listed in an activity's own metadata.
+pub(crate) fn activity_keywords(value: &Value) -> BTreeSet<&str> {
+    session::many(value.pointer("/meta/keywords").unwrap_or(&Value::Null))
+        .into_iter()
+        .filter_map(Value::as_str)
+        .collect()
+}
 #[component]
 fn ActivityStatus(status: String) -> Element {
     let (icon, label) = match status.as_str() {
@@ -75,6 +83,30 @@ fn ActivityStatus(status: String) -> Element {
         | _ => ("info", status.as_str()),
     };
     rsx! { span { class: "catalog-activity-status", "data-status": status.as_str(), Icon { name: icon } "{label}" } }
+}
+/// JSON files, the files Portfolio batch actions read.
+pub(crate) fn batch_files(files: &[SuppliedFile]) -> Vec<SuppliedFile> {
+    files
+        .iter()
+        .filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json))
+        .cloned()
+        .collect()
+}
+/// Run one operation on each file in turn, using `template` for every setting except the input.
+async fn batch_results(tool: Tool, template: Request, files: &[SuppliedFile]) -> Vec<(String, Result<Value, String>)> {
+    let mut results = Vec::with_capacity(files.len());
+    for file in files {
+        let result = execute(
+            tool,
+            Request {
+                input: file.content.to_string(),
+                ..template.clone()
+            },
+        )
+        .await;
+        results.push((file.path.clone(), result));
+    }
+    results
 }
 #[component]
 fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> Element {
@@ -619,12 +651,14 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let mut search = use_signal(String::new);
     let regex = use_signal(|| false);
     let case_sensitive = use_signal(|| false);
-    let mut kind = use_signal(String::new);
     let mut status = use_signal(String::new);
+    let mut tags = use_signal(BTreeSet::<String>::new);
     let mut sort = use_signal(|| "title");
     let mut descending = use_signal(|| false);
     let mut layout = use_signal(|| "list");
-    let mut validating = use_signal(|| false);
+    let mut batch = use_signal(|| None::<&'static str>);
+    let mut batch_message = use_signal(String::new);
+    let mut discovered = use_signal(Vec::<(String, Value)>::new);
     let mut tile_layout = use_signal(TileLayout::default);
     let mut tile_ready = use_signal(|| false);
     let mut arrange_tiles = use_signal(|| false);
@@ -659,8 +693,9 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .collect::<Vec<_>>();
     let index = ResearchIndex::from(&snapshot);
     let tag_colors = tag_colors(&index.projects);
-    let types = session::distribution(listed.iter().map(|(_, value, _)| session::activity_type(value)));
     let statuses = session::distribution(listed.iter().map(|(_, value, _)| session::activity_status(value)));
+    let status_choices = core::iter::once(String::new()).chain(statuses.keys().cloned()).collect::<Vec<_>>();
+    let tag_counts = session::distribution(listed.iter().flat_map(|(_, value, _)| activity_keywords(value)));
     let pattern = SearchPattern::new(&search(), regex(), case_sensitive());
     let matches = pattern
         .as_ref()
@@ -691,8 +726,8 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .copied()
         .filter(|(file, value, dirty)| {
             searched(file, value, *dirty)
-                && (kind().is_empty() || session::activity_type(value) == kind())
                 && (status().is_empty() || session::activity_status(value) == status())
+                && (tags.read().is_empty() || activity_keywords(value).iter().any(|keyword| tags.read().contains(*keyword)))
         })
         .collect::<Vec<_>>();
     filtered.sort_by(|(left_file, left, _), (right_file, right, _)| {
@@ -751,23 +786,105 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         } else {
             if !dashboard_only {
             LoadedFiles { summary: format!("{} loaded files · {} stored bytes", snapshot.files.len(), snapshot.bytes()) }
-            div { class: "actions", button { class: "primary", disabled: validating(), "aria-busy": validating(), onclick: move |_| async move {
-                validating.set(true);
-                let files = workspace.peek().files.clone();
-                let validations = validate_files(files.iter().filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json)).cloned().collect()).await;
-                validating.set(false);
-                // A newer selection replaces the session while validation runs; its files are not these results' source.
-                if workspace.peek().files == files {
-                    workspace.write().validations = validations.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message})))).collect();
+            section { class: "card batch-actions", "aria-labelledby": "batch-actions-heading",
+                h2 { id: "batch-actions-heading", "Batch Actions" }
+                div { class: "actions",
+                    button { r#type: "button", class: "primary", disabled: batch().is_some(), "aria-busy": batch() == Some("validate"), onclick: move |_| async move {
+                        batch.set(Some("validate")); batch_message.set(String::new()); discovered.set(Vec::new());
+                        let files = workspace.peek().files.clone();
+                        let validations = validate_files(batch_files(&files)).await;
+                        batch.set(None);
+                        // A newer selection replaces the session while validation runs; its files are not these results' source.
+                        if workspace.peek().files == files {
+                            workspace.write().validations = validations.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message})))).collect();
+                        }
+                    }, Icon { name: "check" } if batch() == Some("validate") { "Validating…" } else { "Validate" } }
+                    button { r#type: "button", disabled: batch().is_some(), "aria-busy": batch() == Some("format"), onclick: move |_| async move {
+                        batch.set(Some("format")); batch_message.set(String::new()); discovered.set(Vec::new());
+                        let files = workspace.peek().files.clone();
+                        let sources = batch_files(&files);
+                        let outcomes = batch_results(Tool::Format, Request { fuzzy: "strict".into(), ..Request::default() }, &sources).await;
+                        let failed = outcomes.iter().filter(|(_, outcome)| outcome.is_err()).count();
+                        let formatted = sources
+                            .iter()
+                            .zip(&outcomes)
+                            .filter_map(|(file, (_, outcome))| {
+                                outcome
+                                    .as_ref()
+                                    .ok()
+                                    .and_then(|value| value.get("content"))
+                                    .and_then(Value::as_str)
+                                    .filter(|content| !content.trim().is_empty() && *content != &*file.content)
+                                    .map(|content| SuppliedFile { path: file.path.clone(), content: content.into() })
+                            })
+                            .collect::<Vec<_>>();
+                        let validations = validate_files(formatted.clone()).await;
+                        batch.set(None);
+                        let unchanged = workspace.peek().files == files;
+                        if unchanged {
+                            let next = formatted.iter().fold(workspace.peek().clone(), |next, file| next.with_file(file.clone()).unwrap_or(next));
+                            let saved = formatted.iter().filter(|file| next.files.contains(file)).map(|file| file.path.clone()).collect::<BTreeSet<_>>();
+                            let skipped = formatted.len().saturating_sub(saved.len());
+                            let validations = validations.into_iter().filter(|(path, _)| saved.contains(path)).map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message}))));
+                            workspace.set(Workspace { validations: next.validations.clone().into_iter().chain(validations).collect(), ..next });
+                            batch_message.set(format!("Formatted {} of {} JSON files · {} already formatted · {failed} could not be formatted · {skipped} exceeded workspace limits", saved.len(), sources.len(), sources.len().saturating_sub(formatted.len()).saturating_sub(failed)));
+                        } else {
+                            batch_message.set("Loaded content changed while formatting, so no files were updated.".into());
+                        }
+                    }, Icon { name: "code" } if batch() == Some("format") { "Formatting…" } else { "Format" } }
+                    button { r#type: "button", disabled: batch().is_some(), "aria-busy": batch() == Some("discover"), onclick: move |_| async move {
+                        batch.set(Some("discover")); batch_message.set(String::new()); discovered.set(Vec::new());
+                        let sources = batch_files(&workspace.peek().files);
+                        let outcomes = batch_results(Tool::Discover, Request::default(), &sources).await;
+                        let failed = outcomes.iter().filter(|(_, outcome)| outcome.is_err()).count();
+                        let found = outcomes.into_iter().filter_map(|(path, outcome)| outcome.ok().filter(|value| !items(value, "identifiers").is_empty()).map(|value| (path, value))).collect::<Vec<_>>();
+                        let count = found.iter().map(|(_, value)| items(value, "identifiers").len()).sum::<usize>();
+                        batch.set(None);
+                        batch_message.set(format!("Found {count} persistent identifiers in {} of {} JSON files · {failed} could not be read", found.len(), sources.len()));
+                        discovered.set(found);
+                    }, Icon { name: "search" } if batch() == Some("discover") { "Discovering…" } else { "Discover" } }
                 }
-            }, if validating() { "Validating…" } else { "Validate loaded activities" } } }
-            p { class: "small muted", "Validation reads JSON files only and runs when requested. Other files remain available in the loaded tree. {invalid} invalid or unreadable activities." }
+                p { class: "small muted", "Batch actions read every loaded JSON file and run when requested. Format saves changes to the workspace and validates the formatted files. Other files remain available in the loaded tree. {invalid} invalid or unreadable activities." }
+                if !batch_message().is_empty() { p { class: "status", role: "status", "{batch_message}" } }
+                if !discovered().is_empty() {
+                    details { class: "batch-discovered",
+                        summary { "Discovered identifiers" }
+                        ul { for (path, value) in discovered() {
+                            li { key: "{path}", strong { "{path}" }
+                                ul { class: "batch-identifiers", for identifier in items(&value, "identifiers") {
+                                    li { PidBadge { kind: text(identifier, "kind").to_owned() } code { "{text(identifier, \"normalized\")}" } }
+                                } }
+                            }
+                        } }
+                    }
+                }
+            }
             if dirty_count > 0 { p { class: "status activity-dirty-status", role: "status", "{dirty_count} edited {dirty_noun} not validated. Validate in Review or here to refresh Portfolio results." } }
             if listed.is_empty() { p { class: "status invalid", "No validated activities yet. Validate the loaded JSON files, or inspect a file in Review." } }
             SearchField { label: "Search activities", placeholder: "Search titles, people, organizations, identifiers or files…", query: search, regex, case_sensitive, error: pattern.as_ref().err().cloned() }
-            div { class: "options",
-                label { class: "field", "Activity type" select { value: kind(), onchange: move |event| kind.set(event.value()), option { value: "", "All activity types" } for name in types.keys() { option { value: "{name}", "{name}" } } } }
-                label { class: "field", "Status" select { value: status(), onchange: move |event| status.set(event.value()), option { value: "", "All statuses" } for name in statuses.keys() { option { value: "{name}", "{name}" } } } }
+            div { class: "options status-filter",
+                ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
+            }
+            details { class: "card tag-filter", "data-active": !tags.read().is_empty(),
+                summary { class: "tag-filter-summary",
+                    span { class: "tag-filter-mark", "aria-hidden": "true", "#" }
+                    span { class: "tag-filter-title", "Tags" }
+                    span { class: "tag-filter-meta", if tags.read().is_empty() { "{tag_counts.len()} keywords" } else { "{tags.read().len()} of {tag_counts.len()} selected" } }
+                }
+                if tag_counts.is_empty() { p { class: "small muted", "No keywords in loaded activities" } }
+                else {
+                    div { class: "tag-filter-toolbar",
+                        p { class: "small muted", "Show activities with any selected tag." }
+                        button { r#type: "button", class: "tag-filter-clear", disabled: tags.read().is_empty(), onclick: move |_| tags.set(BTreeSet::new()), Icon { name: "x" } "Clear" }
+                    }
+                    div { class: "tag-filter-list", role: "group", "aria-label": "Filter activities by tag",
+                        for (tag, count) in tag_counts.clone() {
+                            button { r#type: "button", key: "{tag}", class: "catalog-keyword tag-toggle", "data-tag-color": tag_colors.get(tag.as_str()).copied().unwrap_or_default().to_string(), "aria-pressed": tags.read().contains(&tag), onclick: { let tag = tag.clone(); move |_| tags.set(tags().symmetric_difference(&BTreeSet::from([tag.clone()])).cloned().collect()) },
+                                span { class: "tag-toggle-check", "aria-hidden": "true", "✓" } "{tag}" span { class: "tag-toggle-count", "{count}" }
+                            }
+                        }
+                    }
+                }
             }
             div { class: "catalog-toolbar", p { role: "status", "{filtered.len()} {activity_noun} in {project_count} {project_noun}" }
                 div { class: "actions catalog-view-controls",
@@ -889,7 +1006,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                     tr { td { button { class: "activity-select", "aria-pressed": selection.is_some_and(|(chosen, _, _)| chosen.path == path), onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); }, "{text(value, \"title\")}" } if *dirty { span { class: "activity-dirty-badge", title: "Edited since validation. Validate in Review or Portfolio to refresh it.", Icon { name: "alert" } "Not validated" } } small { "{file.path}" } } td { "{session::activity_type(value)}" } td { "{session::activity_status(value)}" } }
                 }} } }
             }
-            if filtered.is_empty() && !listed.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); kind.set(String::new()); status.set(String::new()); }, "Reset filters" } } }
+            if filtered.is_empty() && !listed.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); status.set(String::new()); tags.set(BTreeSet::new()); }, "Reset filters" } } }
             }
 
         }

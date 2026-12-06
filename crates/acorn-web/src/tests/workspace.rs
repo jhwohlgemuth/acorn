@@ -1,4 +1,6 @@
-use crate::workspace::{file_format, file_loadable, tag_colors, top_topics, tree_children, visible_file_paths, TAG_COLOR_COUNT};
+use crate::workspace::{
+    activity_keywords, batch_files, file_format, file_loadable, tag_colors, top_topics, tree_children, visible_file_paths, TAG_COLOR_COUNT,
+};
 use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
@@ -6,6 +8,22 @@ use acorn_web::session::SuppliedFile;
 use alloc::collections::BTreeSet;
 use serde_json::json;
 
+#[test]
+fn test_activity_keywords_read_unique_text_keywords() {
+    let value = json!({"meta": {"keywords": ["fusion", "materials", "fusion", 7]}});
+    assert_eq!(activity_keywords(&value), BTreeSet::from(["fusion", "materials"]));
+    assert!(activity_keywords(&json!({"meta": {}})).is_empty());
+}
+#[test]
+fn test_batch_files_keep_only_json_files() {
+    let file = |path: &str| SuppliedFile {
+        path: path.into(),
+        content: "{}".into(),
+    };
+    let files = [file("a/index.json"), file("a/index.yaml"), file("a/notes.md"), file("b/index.json")];
+    let paths = batch_files(&files).into_iter().map(|file| file.path).collect::<Vec<_>>();
+    assert_eq!(paths, ["a/index.json", "b/index.json"]);
+}
 #[test]
 fn test_file_format_for_loaded_content() {
     assert_eq!(file_format("record.json"), Some("json"));

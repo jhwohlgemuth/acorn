@@ -591,7 +591,7 @@ fn PatchOperation(index: usize, operation: Value) -> Element {
     }
 }
 #[component]
-fn PidBadge(kind: String) -> Element {
+pub(crate) fn PidBadge(kind: String) -> Element {
     rsx! { span { class: "badge pid-badge", "data-pid": kind.to_ascii_lowercase(), "{kind}" } }
 }
 #[component]

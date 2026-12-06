@@ -569,8 +569,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
         if let Err(error) = &graph_result {
             p { class: "graph-message error", role: "alert", "The graph could not be built: {error}" }
         } else if graph.is_some_and(|graph| graph.nodes.is_empty()) {
-            p { class: "graph-message card", "No validated research activities are loaded. Add RAD files from Portfolio to explore their connections." }
-            Link { to: Route::Page { page: "portfolio".into() }, "Open Portfolio" }
+            div { class: "card empty", Icon { name: "graph" } h2 { "No validated research activities loaded" } p { "Add RAD files from Portfolio to explore their connections." } Link { to: Route::Page { page: "portfolio".into() }, "Open Portfolio →" } }
         } else {
             div { class: if panel_expanded() { "graph-layout" } else { "graph-layout panel-collapsed" },
             div { class: "graph-canvas-column",

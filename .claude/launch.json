@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "acorn-web",
+      "runtimeExecutable": "make",
+      "runtimeArgs": ["web-dev"],
+      "port": 8080
+    }
+  ]
+}

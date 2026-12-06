@@ -66,7 +66,7 @@ try {
     assert.equal(navOrder.indexOf("Graph"), navOrder.indexOf("Geospatial") + 1);
     assert.equal(await page.locator('nav a[title="Graph"] .legacy-icon circle').count(), 3, 'Graph navigation uses connected node artwork');
     assert.equal(await page.locator('nav a[title="Graph"] .usa-icon use[href$="#share"]').count(), 1, 'USWDS Graph navigation uses its share network icon');
-    await page.getByText("No validated research activities are loaded.", { exact: false }).waitFor();
+    await page.getByRole("heading", { name: "No validated research activities loaded" }).waitFor();
     await page.locator('nav a[title="Home"]').click();
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
@@ -711,7 +711,7 @@ try {
     await page.getByRole("button", { name: "Clear saved settings" }).click();
     await page.waitForFunction(() => localStorage.getItem('acorn.graph.view.v1') === null);
     await page.locator('nav a[title="Graph"]').click();
-    await page.getByText("No validated research activities are loaded.", { exact: false }).waitFor();
+    await page.getByRole("heading", { name: "No validated research activities loaded" }).waitFor();
     assert.equal(new URL(page.url()).searchParams.has("gsel"), false);
     assert.deepEqual(errors, []);
     console.log(`Graph smoke passed at ${prefix || "/"}: empty, sample, oversized, and deleted workspaces; keyboard selection, URL restore, controls, Turtle export, narrow layout, local requests. Oversized graph response: ${largeGraphMs} ms.`);

@@ -1302,7 +1302,7 @@ try {
     await page.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     await nav("Portfolio");
-    await page.getByRole("button", { name: "Validate loaded activities", exact: true }).click();
+    await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.locator(".activity-table tbody tr").first().waitFor();
     assert.equal(await page.locator(".activity-table tbody tr").count(), 1);
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();

@@ -246,7 +246,7 @@ pub(crate) fn ChoiceField(
                     }
                 }
                 div { class: "choice-scroll", "data-choice-group": label,
-                    div { class: if label == "Format" { "choice-bar format-choice-bar" } else { "choice-bar" }, style: "--choice-columns:{columns};--choice-count:{count};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
+                    div { class: if label == "Format" { "choice-bar format-choice-bar" } else { "choice-bar" }, style: "--choice-columns:{columns};--choice-count:{count};--choice-index:{selected};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
                         for (option, abbreviation, title) in choices {
                             button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(),
                                 onclick: move |_| { onchange.call(option.clone()); script::scroll_choice_into_view(label); }, "{abbreviation}" }
@@ -778,11 +778,13 @@ fn InfoPage(page: String) -> Element {
                     details { class: "card settings-section", id: "appearance-settings", summary { class: "settings-section-summary", h2 { Icon { name: "eye" } "Appearance" } }
                         div { class: "theme-selector-grid", role: "group", "aria-label": "Themes",
                             div { class: "theme-selector theme-selector-acorn", role: "group", "aria-label": "ACORN theme",
-                                span { class: "theme-thumbnail", "aria-hidden": "true",
-                                    span { class: "theme-thumbnail-half theme-thumbnail-half-light", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
-                                    span { class: "theme-thumbnail-half theme-thumbnail-half-dark", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                button { class: "theme-selector-activate theme-selector-acorn-activate", r#type: "button", "aria-label": "Use ACORN theme (System)", title: "Use ACORN theme, following your system preference", onclick: move |_| { script::choose_theme("system"); },
+                                    span { class: "theme-thumbnail", "aria-hidden": "true",
+                                        span { class: "theme-thumbnail-half theme-thumbnail-half-light", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                        span { class: "theme-thumbnail-half theme-thumbnail-half-dark", span { class: "theme-thumbnail-sidebar" } span { class: "theme-thumbnail-content" } }
+                                    }
+                                    span { class: "theme-selector-name", "ACORN" }
                                 }
-                                span { class: "theme-selector-name", "ACORN" }
                                 div { class: "theme-choices", role: "group", "aria-label": "ACORN color mode",
                                     for mode in ["Light", "Dark", "System"] {
                                         button { "aria-label": mode, "data-theme-choice": mode.to_lowercase(), "aria-pressed": "false", onclick: move |_| { let mode = mode.to_lowercase(); script::choose_theme(&mode); }, "{mode}" }
