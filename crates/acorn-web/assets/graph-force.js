@@ -1,27 +1,44 @@
 // DOM-free, bounded force simulation. Alpha cooling, velocity damping, predicted
 // link positions and degree bias follow https://d3js.org/d3-force principles.
-// Pairwise forces are intentional: the caller caps the diagram at 80 nodes.
+// Small diagrams use exact pairwise forces; larger ones approximate repulsion with a
+// Barnes–Hut quadtree and find collisions through a uniform grid, so a tick stays near O(n log n).
 const ALPHA_DECAY = 0.025;
 const ALPHA_MIN = 0.005;
+const APPROXIMATE_ABOVE = 200;
 const CENTER = 400;
 const LINK_DISTANCE = 110;
 const MIN_SEPARATION = 54;
+const REPULSION = 260;
+const THETA_SQUARED = 0.81;
+const TREE_DEPTH = 24;
 const VELOCITY_RETAINED = 0.6;
 
 function collide(nodes, pinned) {
-    for (let i = 0; i < nodes.length; i += 1) {
-        for (let j = i + 1; j < nodes.length; j += 1) {
-            const a = nodes[i];
-            const b = nodes[j];
-            const { x, y, distance } = displacement(
-                { x: a.x + a.vx, y: a.y + a.vy },
-                { x: b.x + b.vx, y: b.y + b.vy }, i * nodes.length + j);
-            if (distance < MIN_SEPARATION) {
-                const force = (MIN_SEPARATION - distance) / distance * 0.8;
-                const shareA = b === pinned ? 1 : 0.5;
-                const shareB = a === pinned ? 1 : 0.5;
-                if (a !== pinned) { a.vx -= x * force * shareA; a.vy -= y * force * shareA; }
-                if (b !== pinned) { b.vx += x * force * shareB; b.vy += y * force * shareB; }
+    const count = nodes.length;
+    if (count <= APPROXIMATE_ABOVE) {
+        for (let i = 0; i < count; i += 1) {
+            for (let j = i + 1; j < count; j += 1) separate(nodes[i], nodes[j], i * count + j, pinned);
+        }
+    } else {
+        // Only pairs closer than MIN_SEPARATION interact, so each node checks its own and adjacent grid cells.
+        const cells = new Map();
+        const key = (column, row) => column + ',' + row;
+        const place = nodes.map((node, index) => {
+            const column = Math.floor((node.x + node.vx) / MIN_SEPARATION);
+            const row = Math.floor((node.y + node.vy) / MIN_SEPARATION);
+            const cell = key(column, row);
+            if (!cells.has(cell)) cells.set(cell, []);
+            cells.get(cell).push(index);
+            return { column, row };
+        });
+        for (let i = 0; i < count; i += 1) {
+            const { column, row } = place[i];
+            for (let dx = -1; dx <= 1; dx += 1) {
+                for (let dy = -1; dy <= 1; dy += 1) {
+                    for (const j of cells.get(key(column + dx, row + dy)) ?? []) {
+                        if (j > i) separate(nodes[i], nodes[j], i * count + j, pinned);
+                    }
+                }
             }
         }
     }
@@ -101,7 +118,7 @@ function displacement(a, b, index) {
 function geometry(members) {
     const x = members.reduce((sum, node) => sum + node.x, 0) / members.length;
     const y = members.reduce((sum, node) => sum + node.y, 0) / members.length;
-    const radius = Math.max(0, ...members.map(node => Math.hypot(node.x - x, node.y - y)));
+    const radius = members.reduce((largest, node) => Math.max(largest, Math.hypot(node.x - x, node.y - y)), 0);
     return { x, y, radius };
 }
 
@@ -118,18 +135,123 @@ function linkForce(links, alpha) {
     }
 }
 
-function repel(nodes, alpha) {
-    for (let i = 0; i < nodes.length; i += 1) {
-        for (let j = i + 1; j < nodes.length; j += 1) {
-            const a = nodes[i];
-            const b = nodes[j];
-            const { x, y, distance } = displacement(a, b, i * nodes.length + j);
-            const strength = alpha * 260 / (distance * Math.max(12, distance));
-            a.vx -= x * strength;
-            a.vy -= y * strength;
-            b.vx += x * strength;
-            b.vy += y * strength;
+function quadtree(nodes) {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const { x, y } of nodes) {
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+    }
+    const cell = (x, y, size) => ({ x, y, size, mass: 0, cx: 0, cy: 0, children: null, bodies: [] });
+    const insert = (target, body, depth) => {
+        let current = target;
+        let level = depth;
+        while (current.children) {
+            const half = current.size / 2;
+            const quadrant = (body.node.x >= current.x + half ? 1 : 0) + (body.node.y >= current.y + half ? 2 : 0);
+            current = current.children[quadrant];
+            level += 1;
         }
+        current.bodies.push(body);
+        if (current.bodies.length > 1 && level < TREE_DEPTH) {
+            const half = current.size / 2;
+            current.children = [cell(current.x, current.y, half), cell(current.x + half, current.y, half), cell(current.x, current.y + half, half), cell(current.x + half, current.y + half, half)];
+            const bodies = current.bodies;
+            current.bodies = [];
+            for (const moved of bodies) insert(current, moved, level);
+        }
+    };
+    const weigh = target => {
+        if (target.children) {
+            for (const child of target.children) {
+                weigh(child);
+                target.mass += child.mass;
+                target.cx += child.cx * child.mass;
+                target.cy += child.cy * child.mass;
+            }
+        } else {
+            for (const { node } of target.bodies) {
+                target.mass += 1;
+                target.cx += node.x;
+                target.cy += node.y;
+            }
+        }
+        if (target.mass > 0) {
+            target.cx /= target.mass;
+            target.cy /= target.mass;
+        }
+    };
+    const root = cell(left, top, Math.max(right - left, bottom - top, 1) * 1.0001);
+    nodes.forEach((node, index) => insert(root, { node, index }, 0));
+    weigh(root);
+    return root;
+}
+
+function repel(nodes, alpha) {
+    const count = nodes.length;
+    if (count <= APPROXIMATE_ABOVE) {
+        for (let i = 0; i < count; i += 1) {
+            for (let j = i + 1; j < count; j += 1) {
+                const a = nodes[i];
+                const b = nodes[j];
+                const { x, y, distance } = displacement(a, b, i * count + j);
+                const strength = alpha * REPULSION / (distance * Math.max(12, distance));
+                a.vx -= x * strength;
+                a.vy -= y * strength;
+                b.vx += x * strength;
+                b.vy += y * strength;
+            }
+        }
+    } else {
+        const tree = quadtree(nodes);
+        for (let i = 0; i < count; i += 1) repelFrom(tree, nodes[i], i, count, alpha);
+    }
+}
+
+// Accumulate repulsion on one node, treating a distant cell as one body at its center of mass.
+function repelFrom(cell, node, index, count, alpha) {
+    if (cell.mass === 0) return;
+    if (cell.children) {
+        const x = cell.cx - node.x;
+        const y = cell.cy - node.y;
+        const squared = x * x + y * y;
+        if (cell.size * cell.size < THETA_SQUARED * squared) {
+            const distance = Math.sqrt(squared);
+            const strength = alpha * REPULSION * cell.mass / (distance * Math.max(12, distance));
+            node.vx -= x * strength;
+            node.vy -= y * strength;
+        } else {
+            for (const child of cell.children) repelFrom(child, node, index, count, alpha);
+        }
+    } else {
+        for (const other of cell.bodies) {
+            if (other.index !== index) {
+                // Match the pairwise direction so coincident nodes still separate deterministically.
+                const forward = index < other.index;
+                const { x, y, distance } = forward
+                    ? displacement(node, other.node, index * count + other.index)
+                    : displacement(other.node, node, other.index * count + index);
+                const strength = alpha * REPULSION / (distance * Math.max(12, distance)) * (forward ? 1 : -1);
+                node.vx -= x * strength;
+                node.vy -= y * strength;
+            }
+        }
+    }
+}
+
+// Push one overlapping pair apart along their predicted positions; `index` orders coincident pairs.
+function separate(a, b, index, pinned) {
+    const { x, y, distance } = displacement({ x: a.x + a.vx, y: a.y + a.vy }, { x: b.x + b.vx, y: b.y + b.vy }, index);
+    if (distance < MIN_SEPARATION) {
+        const force = (MIN_SEPARATION - distance) / distance * 0.8;
+        const shareA = b === pinned ? 1 : 0.5;
+        const shareB = a === pinned ? 1 : 0.5;
+        if (a !== pinned) { a.vx -= x * force * shareA; a.vy -= y * force * shareA; }
+        if (b !== pinned) { b.vx += x * force * shareB; b.vy += y * force * shareB; }
     }
 }
 

@@ -14,20 +14,8 @@ note: function defined here
 3 | fn length(text: &str) -> usize {
   |    ^^^^^^ ----------
 
-error[E0599]: no method named `len` found for struct `Untrusted<T>` in the current scope
- --> tests/ui/untrusted_no_deref.rs:9:19
-  |
-9 |     let _ = value.len();
-  |                   ^^^
-  |
-help: there is a method `le` with a similar name, but with different arguments
- --> $RUST/core/src/cmp.rs
-  |
-  |     fn le(&self, other: &Rhs) -> bool {
-  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
 error[E0599]: no method named `as_ref` found for struct `Untrusted<T>` in the current scope
-  --> tests/ui/untrusted_no_deref.rs:10:25
-   |
-10 |     let _: &str = value.as_ref();
-   |                         ^^^^^^ method not found in `Untrusted`
+ --> tests/ui/untrusted_no_deref.rs:9:25
+  |
+9 |     let _: &str = value.as_ref();
+  |                         ^^^^^^ method not found in `Untrusted`

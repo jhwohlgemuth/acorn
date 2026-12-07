@@ -749,6 +749,14 @@ pub(crate) fn update_map(payload: &serde_json::Value) {
 pub(crate) fn url_entry_channel() -> document::Eval {
     bound_channel("url_entry_channel", js_file!("url-entry-channel.js", ()))
 }
+/// Resolve after `milliseconds`, so a restarted resource can drop its future before doing work.
+pub(crate) async fn wait(milliseconds: u32) -> Result<serde_json::Value, String> {
+    query(
+        "wait",
+        js!("await new Promise(resolve => setTimeout(resolve, {milliseconds})); return null"),
+    )
+    .await
+}
 pub(crate) fn warm_operations() {
     EventName::from(["warm", "operations"]).fire(js!("window.acornOperations?.warm()"));
 }

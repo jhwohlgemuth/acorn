@@ -73,6 +73,19 @@ test('empty, single-node and restored layouts remain usable', () => {
     settle(restored);
     assert.notDeepEqual(positions(nodes), initial);
 });
+test('large diagrams use approximate forces yet separate coincident and chained nodes', () => {
+    for (const pairs of [[], Array.from({ length: 599 }, (_, i) => [i, i + 1])]) {
+        const { nodes, layout } = fixture(600, pairs, true);
+        settle(layout);
+        let closest = Infinity;
+        for (let i = 0; i < nodes.length; i += 1) {
+            assert.ok(Number.isFinite(nodes[i].x) && Number.isFinite(nodes[i].y));
+            assert.ok(distance(nodes[i]) < 50000, 'The layout stays bounded');
+            for (let j = i + 1; j < nodes.length; j += 1) closest = Math.min(closest, distance(nodes[i], nodes[j]));
+        }
+        assert.ok(closest > 40, `Grid collision keeps node markers apart (closest ${closest.toFixed(1)})`);
+    }
+});
 test('parallel relationships and self loops do not distort physical links', () => {
     const simple = fixture(4, [[0, 1], [1, 2]]);
     const repeated = fixture(4, [[0, 1], [1, 0], [0, 1], [1, 2], [0, 0]]);

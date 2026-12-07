@@ -454,6 +454,19 @@ pub(crate) fn editor_popout() -> bool {
         .any(|parameter| parameter.strip_prefix("acorn-editor=").is_some_and(|id| !id.is_empty()));
     initial || name || has_search_param
 }
+/// Send one serialized message to the operation worker; `None` when no worker can run it, so the caller runs in-thread.
+pub(crate) async fn dispatch(message: String) -> Option<Result<Value, String>> {
+    let channel = script::operation_channel();
+    let reply = match channel.send(message) {
+        | Ok(()) => channel.join::<Value>().await.unwrap_or(Value::Null),
+        | Err(_) => Value::Null,
+    };
+    match (reply.get("reply").and_then(Value::as_str), reply.get("error").and_then(Value::as_str)) {
+        | (Some(text), _) => Some(operations::decode(text)),
+        | (None, Some(message)) => Some(Err(message.to_owned())),
+        | (None, None) => None,
+    }
+}
 fn editor_save_allowed(workspace: &Workspace, file: &SuppliedFile, input: &str, limit: usize) -> bool {
     input.len() <= limit.min(FILE_LIMIT) && workspace.bytes().saturating_sub(file.content.len()).saturating_add(input.len()) <= TOTAL_LIMIT
 }
@@ -470,15 +483,9 @@ pub(crate) fn editor_source_file(workspace: &Workspace, source: Option<&Supplied
 /// The single dispatch seam for browser operations: the operation worker when available, otherwise in-thread.
 pub(crate) async fn execute(tool: Tool, request: Request) -> Result<Value, String> {
     let message = serde_json::to_string(&(tool, &request)).unwrap_or_default();
-    let channel = script::operation_channel();
-    let reply = match channel.send(message) {
-        | Ok(()) => channel.join::<Value>().await.unwrap_or(Value::Null),
-        | Err(_) => Value::Null,
-    };
-    match (reply.get("reply").and_then(Value::as_str), reply.get("error").and_then(Value::as_str)) {
-        | (Some(text), _) => operations::decode(text),
-        | (None, Some(message)) => Err(message.to_owned()),
-        | (None, None) => {
+    match dispatch(message).await {
+        | Some(result) => result,
+        | None => {
             // Let the busy state paint before the synchronous computation holds the main thread.
             let _ = script::yield_main_thread().await;
             operations::run(tool, &request)

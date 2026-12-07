@@ -1826,11 +1826,6 @@ html[data-theme=uswds] .skip{background:#005ea2}
 .graph-node[data-hovered]>circle{stroke:var(--graph-hover-outline);stroke-width:2.5}
 .graph-node[data-relationship-hovered]>circle{stroke:var(--graph-hover-outline);stroke-width:2.5}
 .graph-node text{font-size:12px;text-anchor:middle;fill:var(--text);paint-order:stroke;stroke:var(--canvas);stroke-width:3;stroke-linejoin:round;pointer-events:none}
-.graph-node-mark{pointer-events:none;color:#fff;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.graph-node-mark>.usa-icon{display:none}
-.workspace[data-theme=uswds] .graph-node-mark>.legacy-icon{display:none}
-.workspace[data-theme=uswds] .graph-node-mark>.usa-icon{display:inline;fill:currentColor;stroke:none}
-.graph-node-mark text{font-size:14px;font-weight:800;fill:#fff;stroke:none;letter-spacing:-.03em;dominant-baseline:central}
 .graph-side-panel{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0;margin:0;overflow:hidden}
 .graph-layout.panel-collapsed :is(.graph-tabs,.graph-panel-body){display:none}
 .graph-panel-header{display:flex;align-items:center;gap:6px;min-height:48px;box-sizing:border-box;padding:6px;border-bottom:1px solid var(--border)}

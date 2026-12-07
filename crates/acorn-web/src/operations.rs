@@ -1,4 +1,5 @@
 //! Bounded presentation requests dispatched to the existing WASM bindings.
+use crate::graph_analysis::{self, GraphAnalysisRequest};
 #[cfg(target_arch = "wasm32")]
 use acorn_analysis::{CheckCategory, FairPrinciple};
 use acorn_core::big_o::MAX_INPUT_BYTES as BIG_O_EXPRESSION_LIMIT;
@@ -434,11 +435,16 @@ pub fn example_request(tool: Tool) -> Request {
 pub fn fits(value: &Value, limit: usize) -> bool {
     serde_json::to_writer(Budget(limit), value).is_ok()
 }
-/// Run one serialized `(Tool, Request)` message and serialize its [`Reply`].
+/// Run one serialized `(Tool, Request)` or [`GraphAnalysisRequest`] message and serialize its [`Reply`].
 pub fn handle(message: &str) -> String {
     let reply = match serde_json::from_str::<(Tool, Request)>(message) {
         | Ok((tool, request)) => run(tool, &request).map_or_else(Reply::Error, Reply::Ok),
-        | Err(_) => Reply::Error("The operation request was malformed.".into()),
+        | Err(_) => match serde_json::from_str::<GraphAnalysisRequest>(message) {
+            | Ok(request) => graph_analysis::analyze(&request)
+                .and_then(|analysis| serde_json::to_value(analysis).map_err(|_| "The graph analysis could not be serialized.".to_owned()))
+                .map_or_else(Reply::Error, Reply::Ok),
+            | Err(_) => Reply::Error("The operation request was malformed.".into()),
+        },
     };
     serde_json::to_string(&reply).unwrap_or_default()
 }

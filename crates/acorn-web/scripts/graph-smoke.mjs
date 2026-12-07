@@ -169,11 +169,9 @@ try {
     await page.keyboard.press('Meta+Shift+\\');
     assert.equal(await page.getByRole('button', { name: 'Toggle graph details' }).getAttribute('aria-expanded'), 'true', 'Command+Shift+backslash expands graph details');
     assert.equal(await page.locator('.graph-export-control .nav-icon').count(), 1, 'Turtle download uses an icon');
-    assert.equal(await page.locator('.graph-node-mark').count(), await page.locator('.graph-node').count(), 'each graph node shows a type mark');
-    assert.equal(await page.locator('.graph-node[data-kind="contributor"] .graph-node-mark .legacy-icon circle').first().count(), 1, 'ACORN contributor nodes use a single-person outline');
-    assert.match(await page.locator('.graph-node[data-kind="organization"] .graph-node-mark .legacy-icon path').first().getAttribute('d'), /^M2 9 12 3/, 'ACORN organization nodes use an institution outline');
-    const markBox = await page.locator('.graph-node[data-kind="organization"] .graph-node-mark').first().boundingBox();
-    assert.ok(markBox.width < 25 && markBox.height < 25, `node icon stays inside its circle (${markBox.width} × ${markBox.height})`);
+    assert.equal(await page.locator('.graph-node .legacy-icon, .graph-node .usa-icon, .graph-node-mark').count(), 0, 'graph nodes draw plain circles without icons');
+    const kindFills = await page.locator('.graph-node > circle').evaluateAll(circles => new Set(circles.map(circle => `${circle.closest('.graph-node').dataset.kind}:${getComputedStyle(circle).fill}`)).size);
+    assert.ok(kindFills >= 3, 'entity kinds keep distinct circle colors');
     assert.deepEqual(await page.locator('.graph-svg marker').evaluateAll(markers => markers.map(marker => marker.getAttribute('markerWidth'))), ['5', '5'], 'relationship arrowheads are smaller in normal and hover states');
     assert.equal(await page.locator('.graph-mini-node').count(), await page.locator('.graph-node').count(), 'minimap shows each graph node');
     const graphParameters = page.getByLabel('Graph parameters');
@@ -242,9 +240,7 @@ try {
     const defaultFirstY = Number(await defaultFirstCircle.getAttribute('cy'));
     const personNode = diagram.locator('.graph-node[data-kind="contributor"]').first();
     await personNode.locator(':scope > circle').click();
-    const personHead = personNode.locator('.graph-node-mark .legacy-icon circle');
-    assert.equal(await personHead.evaluate(element => getComputedStyle(element).fill), 'none', 'selected person head stays unfilled');
-    assert.equal(await personHead.evaluate(element => getComputedStyle(element).stroke), 'rgb(255, 255, 255)', 'selected person head keeps its white icon stroke');
+    assert.equal(await personNode.getAttribute('class'), 'graph-node selected', 'clicking a contributor circle selects it');
     const firstNode = diagram.locator('.graph-node').first();
     await firstNode.scrollIntoViewIfNeeded();
     await firstNode.locator('circle').click();
@@ -264,21 +260,9 @@ try {
     assert.ok(await selectedCircle.evaluate(element => parseFloat(getComputedStyle(element).strokeWidth)) < 3, 'selected outline stays thin');
     await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'uswds'; });
     assert.equal(await selectedCircle.evaluate(element => getComputedStyle(element).stroke), 'rgb(171, 0, 93)', 'USWDS selected outline uses magenta');
-    const uswdsBuildingNode = page.locator('.graph-node[data-kind="organization"]').filter({ has: page.locator('.usa-icon use[href$="#account_balance"]') }).first();
-    const uswdsBuilding = uswdsBuildingNode.locator('.usa-icon use[href$="#account_balance"]');
-    assert.ok(await uswdsBuilding.count() > 0, 'USWDS building icon comes from its sprite');
-    assert.ok(await page.locator('.graph-node[data-kind="contributor"] .usa-icon use[href$="#groups"]').count() > 0, 'USWDS contributor icon retains its groups symbol');
-    assert.equal(await page.locator('.graph-node[data-kind="organization"] .usa-icon').first().evaluate(element => getComputedStyle(element).display), 'inline', 'USWDS theme shows its icons');
-    // Fitting scales nodes with the sample's size, so compare the icon with its own circle rather than absolute pixels.
-    const uswdsBuildingBox = await uswdsBuilding.boundingBox();
-    const uswdsBuildingCircle = await uswdsBuildingNode.locator(':scope > circle').boundingBox();
-    const uswdsBuildingRatio = uswdsBuildingBox.width / uswdsBuildingCircle.width;
-    assert.ok(uswdsBuildingBox.width > 0 && uswdsBuildingRatio > 0.45 && uswdsBuildingRatio < 0.75 && Math.abs(uswdsBuildingBox.width - uswdsBuildingBox.height) < 1, `USWDS building icon is a square at ${uswdsBuildingRatio} of its node (${JSON.stringify({ icon: uswdsBuildingBox, circle: uswdsBuildingCircle })})`);
-    assert.ok(uswdsBuildingBox.x >= uswdsBuildingCircle.x && uswdsBuildingBox.y >= uswdsBuildingCircle.y && uswdsBuildingBox.x + uswdsBuildingBox.width <= uswdsBuildingCircle.x + uswdsBuildingCircle.width && uswdsBuildingBox.y + uswdsBuildingBox.height <= uswdsBuildingCircle.y + uswdsBuildingCircle.height, 'USWDS building icon renders within its node');
     if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/, '-uswds.png'), fullPage: true });
     await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'dark'; });
     assert.equal(await selectedCircle.evaluate(element => getComputedStyle(element).stroke), 'rgb(255, 121, 183)', 'dark theme selected outline uses light magenta');
-    assert.equal(await page.locator('.graph-node[data-kind="contributor"] .legacy-icon').first().evaluate(element => getComputedStyle(element).display), 'inline', 'ACORN dark theme uses the new contributor outline');
     await page.locator('.workspace').evaluate(element => { element.dataset.theme = 'light'; });
     assert.ok(await diagram.locator('.graph-edge').evaluateAll(edges => edges.some(edge => edge.style.opacity === '1')), 'selection emphasizes incident edges');
     const stableEdge = diagram.locator('.graph-edge').first();

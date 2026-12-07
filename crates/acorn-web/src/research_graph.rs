@@ -1,9 +1,8 @@
 //! Accessible browser view over the portable RAD graph projection.
-use crate::icon::IconName;
 use crate::script;
 use crate::search_ui::SearchField;
 use crate::tabs::{TabItem, TabPanels, Tabs};
-use crate::ui::{Icon, NumberStepper, Route};
+use crate::ui::{self, Icon, NumberStepper, Route};
 use acorn_schema::{
     pid::{Arxiv, Handle, Identifier, PersistentIdentifier, PersistentIdentifierParse, DOI, ISNI, PID, RRID, SWHID},
     standard::rads::{
@@ -11,17 +10,20 @@ use acorn_schema::{
         ResearchActivity,
     },
 };
-use acorn_web::{search::SearchPattern, session::Workspace};
-use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
-use dioxus::prelude::*;
-use rustworkx_core::{
-    centrality::{betweenness_centrality, closeness_centrality, degree_centrality},
-    petgraph::algo::{connected_components, dijkstra},
-    petgraph::graph::{NodeIndex, UnGraph},
+use acorn_web::{
+    graph_analysis::{self, GraphAnalysis, GraphAnalysisRequest, GraphMetrics, GraphParameters},
+    search::SearchPattern,
+    session::Workspace,
 };
+use alloc::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    rc::Rc,
+};
+use dioxus::prelude::*;
 
-pub(crate) const DIAGRAM_EDGE_LIMIT: usize = 160;
-pub(crate) const DIAGRAM_NODE_LIMIT: usize = 80;
+const ANALYSIS_SETTLE_MS: u32 = 250;
+pub(crate) const DIAGRAM_EDGE_LIMIT: usize = 3_000;
+pub(crate) const DIAGRAM_NODE_LIMIT: usize = 1_500;
 const EDGE_KINDS: [(&str, &str); 6] = [
     ("", "All relationships"),
     ("contains", "Contains"),
@@ -39,20 +41,11 @@ const NODE_KINDS: [(&str, &str); 7] = [
     ("project", "Projects"),
     ("reference", "Unresolved references"),
 ];
-#[derive(Clone, Copy, Default, PartialEq)]
-pub(crate) struct GraphMetrics {
-    pub(crate) clustering: f64,
-    pub(crate) degree: f64,
-    pub(crate) closeness: f64,
-    pub(crate) betweenness: f64,
-}
-#[derive(Clone, Copy, Default, PartialEq)]
-pub(crate) struct GraphParameters {
-    pub(crate) average_clustering: f64,
-    pub(crate) average_shortest_path: f64,
-    pub(crate) components: usize,
-    pub(crate) density: f64,
-    pub(crate) diameter: usize,
+/// Per-entity scores keyed by node id, with the whole-graph parameters they came from.
+#[derive(Clone, Default, PartialEq)]
+pub(crate) struct AnalysisView {
+    pub(crate) metrics: BTreeMap<String, GraphMetrics>,
+    pub(crate) parameters: GraphParameters,
 }
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct MetricSpectrum {
@@ -60,48 +53,43 @@ pub(crate) struct MetricSpectrum {
     pub(crate) max: f64,
     pub(crate) position: f64,
 }
-pub(crate) fn analyze_graph(graph: &ResearchGraph) -> BTreeMap<String, GraphMetrics> {
-    let (network, indices) = graph_network(graph);
-    let degree = degree_centrality(&network, None);
-    let closeness = closeness_centrality(&network, true, usize::MAX);
-    let betweenness = betweenness_centrality(&network, false, true, usize::MAX);
-    graph
-        .nodes
-        .iter()
-        .filter_map(|node| {
-            indices.get(node.id.as_str()).map(|index| {
-                let ordinal = index.index();
-                (
-                    node.id.clone(),
-                    GraphMetrics {
-                        clustering: clustering_coefficient(&network, *index),
-                        degree: degree.get(ordinal).copied().unwrap_or_default(),
-                        closeness: closeness.get(ordinal).copied().flatten().unwrap_or_default(),
-                        betweenness: betweenness.get(ordinal).copied().flatten().unwrap_or_default(),
-                    },
-                )
-            })
-        })
-        .collect()
+/// Measure the graph on the operation worker, falling back to this thread when no worker is available.
+pub(crate) async fn analyze_off_thread(request: GraphAnalysisRequest) -> Result<GraphAnalysis, String> {
+    let message = serde_json::to_string(&request).unwrap_or_default();
+    let reply = if request.within_budget() { ui::dispatch(message).await } else { None };
+    match reply {
+        | Some(result) => {
+            result.and_then(|value| serde_json::from_value(value).map_err(|_| "The graph analysis returned an unreadable result.".to_owned()))
+        }
+        | None => {
+            // Let the pending state paint before a synchronous analysis holds the main thread.
+            let _ = script::yield_main_thread().await;
+            graph_analysis::analyze(&request)
+        }
+    }
 }
-fn clustering_coefficient(network: &UnGraph<(), ()>, node: NodeIndex) -> f64 {
-    let neighbors: Vec<_> = network.neighbors(node).collect();
-    let possible = neighbors.len().saturating_mul(neighbors.len().saturating_sub(1)) / 2;
-    let connected = neighbors
+/// Undirected analysis input: relationship endpoints as indices into the graph's node order.
+pub(crate) fn analysis_request(graph: &ResearchGraph) -> GraphAnalysisRequest {
+    let indices: BTreeMap<&str, usize> = graph.nodes.iter().enumerate().map(|(index, node)| (node.id.as_str(), index)).collect();
+    let edges = graph
+        .edges
         .iter()
-        .enumerate()
-        .map(|(index, neighbor)| {
-            neighbors
-                .iter()
-                .skip(index.saturating_add(1))
-                .filter(|other| network.contains_edge(*neighbor, **other))
-                .count()
+        .filter_map(|edge| indices.get(edge.source.as_str()).copied().zip(indices.get(edge.target.as_str()).copied()))
+        .collect();
+    GraphAnalysisRequest {
+        edges,
+        nodes: graph.nodes.len(),
+    }
+}
+/// Key analysis scores by node id, provided they were measured for this graph's node order.
+pub(crate) fn analysis_view(graph: &ResearchGraph, analysis: GraphAnalysis) -> Result<AnalysisView, String> {
+    if analysis.metrics.len() == graph.nodes.len() {
+        Ok(AnalysisView {
+            metrics: graph.nodes.iter().map(|node| node.id.clone()).zip(analysis.metrics).collect(),
+            parameters: analysis.parameters,
         })
-        .sum::<usize>();
-    if possible == 0 {
-        0.0
     } else {
-        connected as f64 / possible as f64
+        Err("The graph analysis does not match the loaded graph.".into())
     }
 }
 /// Select a bounded connected overview while keeping the full filtered lists intact.
@@ -190,58 +178,6 @@ fn focus_radius_limit(graph: Option<&ResearchGraph>, parameters: Option<GraphPar
         |parameters| parameters.diameter.max(1),
     )
 }
-pub(crate) fn graph_analysis_within_budget(graph: &ResearchGraph) -> bool {
-    graph.nodes.len() <= DIAGRAM_NODE_LIMIT && graph.edges.len() <= DIAGRAM_EDGE_LIMIT
-}
-fn graph_network(graph: &ResearchGraph) -> (UnGraph<(), ()>, BTreeMap<&str, NodeIndex>) {
-    let mut network = UnGraph::<(), ()>::new_undirected();
-    let indices: BTreeMap<_, _> = graph.nodes.iter().map(|node| (node.id.as_str(), network.add_node(()))).collect();
-    let connections: BTreeSet<_> = graph
-        .edges
-        .iter()
-        .filter_map(|edge| {
-            indices
-                .get(edge.source.as_str())
-                .zip(indices.get(edge.target.as_str()))
-                .and_then(|(&source, &target)| (source != target).then_some(if source < target { (source, target) } else { (target, source) }))
-        })
-        .collect();
-    for (source, target) in connections {
-        network.add_edge(source, target, ());
-    }
-    (network, indices)
-}
-pub(crate) fn graph_parameters(graph: &ResearchGraph) -> GraphParameters {
-    let (network, _) = graph_network(graph);
-    let node_count = network.node_count();
-    let (path_count, distance_sum, diameter) = network.node_indices().fold((0_usize, 0.0_f64, 0_usize), |totals, source| {
-        dijkstra(&network, source, None, |_| 1_usize)
-            .into_iter()
-            .filter_map(|(target, distance)| (target > source).then_some(distance))
-            .fold(totals, |(count, sum, maximum), distance| {
-                (count.saturating_add(1), sum + distance as f64, maximum.max(distance))
-            })
-    });
-    let average_clustering = if node_count > 0 {
-        network.node_indices().map(|node| clustering_coefficient(&network, node)).sum::<f64>() / node_count as f64
-    } else {
-        0.0
-    };
-    let average_shortest_path = if path_count == 0 { 0.0 } else { distance_sum / path_count as f64 };
-    let density = if node_count > 1 {
-        let count = node_count as f64;
-        2.0 * network.edge_count() as f64 / (count * (count - 1.0))
-    } else {
-        0.0
-    };
-    GraphParameters {
-        average_clustering,
-        average_shortest_path,
-        components: connected_components(&network),
-        density,
-        diameter,
-    }
-}
 #[component]
 fn GraphMetricCard(label: &'static str, metric: &'static str, score: f64, spectrum: MetricSpectrum) -> Element {
     let value = format!("{score:.2}");
@@ -318,20 +254,35 @@ pub(crate) fn pid_href(value: &str) -> Option<String> {
         (href.starts_with("https://") || href.starts_with("http://")).then_some(href)
     })
 }
-fn point(node: &GraphNode, nodes: &[&GraphNode]) -> (f64, f64) {
-    let peers: Vec<_> = nodes.iter().filter(|peer| peer.kind == node.kind).collect();
-    let index = peers.iter().position(|peer| peer.id == node.id).unwrap_or(0);
-    let angle = (index as f64 / peers.len().max(1) as f64) * core::f64::consts::TAU;
-    let radius = match node.kind {
-        | GraphNodeKind::Activity => 145.0,
-        | GraphNodeKind::Contributor if peers.len() == 1 => 0.0,
-        | GraphNodeKind::Contributor => 210.0,
-        | GraphNodeKind::Identifier => 345.0,
-        | GraphNodeKind::Organization => 285.0,
-        | GraphNodeKind::Project => 225.0,
-        | GraphNodeKind::Reference => 310.0,
-    };
-    (400.0 + radius * angle.cos(), 400.0 + radius * angle.sin())
+/// Seed positions on concentric rings by entity kind, widened as the diagram grows so seeds start apart.
+pub(crate) fn points<'a>(nodes: &[&'a GraphNode]) -> BTreeMap<&'a str, (f64, f64)> {
+    let mut totals: BTreeMap<GraphNodeKind, usize> = BTreeMap::new();
+    for node in nodes {
+        let total = totals.entry(node.kind).or_default();
+        *total = total.saturating_add(1);
+    }
+    let spread = (nodes.len() as f64 / 80.0).sqrt().max(1.0);
+    let mut placed: BTreeMap<GraphNodeKind, usize> = BTreeMap::new();
+    nodes
+        .iter()
+        .map(|node| {
+            let peers = totals.get(&node.kind).copied().unwrap_or(1);
+            let counter = placed.entry(node.kind).or_default();
+            let index = *counter;
+            *counter = counter.saturating_add(1);
+            let angle = (index as f64 / peers.max(1) as f64) * core::f64::consts::TAU;
+            let radius = match node.kind {
+                | GraphNodeKind::Activity => 145.0,
+                | GraphNodeKind::Contributor if peers == 1 => 0.0,
+                | GraphNodeKind::Contributor => 210.0,
+                | GraphNodeKind::Identifier => 345.0,
+                | GraphNodeKind::Organization => 285.0,
+                | GraphNodeKind::Project => 225.0,
+                | GraphNodeKind::Reference => 310.0,
+            } * spread;
+            (node.id.as_str(), (400.0 + radius * angle.cos(), 400.0 + radius * angle.sin()))
+        })
+        .collect()
 }
 pub(crate) fn project(workspace: &Workspace) -> Result<ResearchGraph, String> {
     let activities: Result<Vec<_>, _> = workspace
@@ -389,30 +340,61 @@ pub(crate) fn ResearchGraphPage() -> Element {
         restored_url.set(script::graph_url_state().await.ok());
     });
     let graph_memo = use_memo(move || project(&workspace()));
-    let analysis_memo = use_memo(move || {
-        graph_memo()
-            .as_ref()
-            .ok()
-            .filter(|graph| graph_analysis_within_budget(graph))
-            .map(analyze_graph)
+    let analysis_resource = use_resource(move || async move {
+        let prepared = graph_memo.read().as_ref().ok().map(|graph| (signature(graph), analysis_request(graph)));
+        match prepared {
+            | Some((key, request)) => {
+                // A graph that keeps changing (for example while files validate) restarts this resource
+                // during the pause, so only its settled version reaches the worker queue.
+                let _ = script::wait(ANALYSIS_SETTLE_MS).await;
+                Some((key, analyze_off_thread(request).await))
+            }
+            | None => None,
+        }
     });
-    let parameters_memo = use_memo(move || {
-        graph_memo()
+    // `None` while the current graph is still being measured.
+    let analysis_memo = use_memo(move || {
+        let current = graph_memo.read();
+        let graph = current.as_ref().ok();
+        let key = graph.map(signature);
+        let finished = analysis_resource.read();
+        let measured = finished
             .as_ref()
-            .ok()
-            .filter(|graph| graph_analysis_within_budget(graph))
-            .map(graph_parameters)
+            .and_then(Option::as_ref)
+            .filter(|(measured_key, _)| Some(measured_key) == key.as_ref());
+        measured
+            .zip(graph)
+            .map(|((_, result), graph)| result.clone().and_then(|analysis| analysis_view(graph, analysis)).map(Rc::new))
     });
     let keyword_memo = use_memo(move || keywords(&workspace()));
     let graph_result = graph_memo();
     let graph = graph_result.as_ref().ok();
-    let analyses = analysis_memo().unwrap_or_default();
-    let parameters = parameters_memo();
-    let analysis_available = graph.is_some_and(graph_analysis_within_budget);
+    let analysis = analysis_memo();
+    let measured = analysis.as_ref().and_then(|result| result.as_ref().ok());
+    let unmeasured = BTreeMap::new();
+    let analyses = measured.map_or(&unmeasured, |view| &view.metrics);
+    let parameters = measured.map(|view| view.parameters);
+    let sampled = measured.filter(|view| view.parameters.sources < view.metrics.len());
+    let analysis_note = match &analysis {
+        | Some(Ok(_)) => sampled.map_or_else(String::new, |view| {
+            format!(
+                "Closeness, betweenness, average path and longest path are estimated from {} of {} entities sampled as search sources; the other scores are exact.",
+                view.parameters.sources,
+                view.metrics.len()
+            )
+        }),
+        | None => format!(
+            "Analyzing {} entities and {} relationships in the background…",
+            graph.map_or(0, |graph| graph.nodes.len()),
+            graph.map_or(0, |graph| graph.edges.len())
+        ),
+        | Some(Err(message)) => message.clone(),
+    };
     let radius_limit = focus_radius_limit(graph, parameters);
     use_effect(move || {
         let current = graph_memo();
-        let maximum = focus_radius_limit(current.as_ref().ok(), parameters_memo());
+        let measured = analysis_memo().and_then(Result::ok).map(|view| view.parameters);
+        let maximum = focus_radius_limit(current.as_ref().ok(), measured);
         if focus_radius() > maximum {
             focus_radius.set(maximum);
         }
@@ -422,10 +404,10 @@ pub(crate) fn ResearchGraphPage() -> Element {
     let selected_node = graph.and_then(|graph| graph.nodes.iter().find(|node| node.id == selected()));
     let selected_id = selected_node.map(|node| node.id.as_str());
     let selected_metrics = selected_id.and_then(|id| analyses.get(id)).copied().unwrap_or_default();
-    let clustering_spectrum = metric_spectrum(&analyses, selected_metrics.clustering, |metrics| metrics.clustering);
-    let degree_spectrum = metric_spectrum(&analyses, selected_metrics.degree, |metrics| metrics.degree);
-    let closeness_spectrum = metric_spectrum(&analyses, selected_metrics.closeness, |metrics| metrics.closeness);
-    let betweenness_spectrum = metric_spectrum(&analyses, selected_metrics.betweenness, |metrics| metrics.betweenness);
+    let clustering_spectrum = metric_spectrum(analyses, selected_metrics.clustering, |metrics| metrics.clustering);
+    let degree_spectrum = metric_spectrum(analyses, selected_metrics.degree, |metrics| metrics.degree);
+    let closeness_spectrum = metric_spectrum(analyses, selected_metrics.closeness, |metrics| metrics.closeness);
+    let betweenness_spectrum = metric_spectrum(analyses, selected_metrics.betweenness, |metrics| metrics.betweenness);
     let graph_signature = graph.map(signature).unwrap_or_default();
     use_effect(move || {
         let current = graph_memo();
@@ -555,6 +537,10 @@ pub(crate) fn ResearchGraphPage() -> Element {
     }
     let over_budget = nodes.len() > DIAGRAM_NODE_LIMIT || edges.len() > DIAGRAM_EDGE_LIMIT;
     let (diagram_nodes, diagram_edges) = diagram(&nodes, &edges, selected_id);
+    let diagram_points = points(&diagram_nodes);
+    let ordinals: BTreeMap<&str, usize> = graph.map_or_else(BTreeMap::new, |graph| {
+        graph.nodes.iter().enumerate().map(|(index, node)| (node.id.as_str(), index)).collect()
+    });
     let show_diagram_labels = diagram_nodes.len() <= 16;
     let selected_edges: Vec<_> = graph.map_or_else(Vec::new, |graph| {
         graph
@@ -626,35 +612,22 @@ pub(crate) fn ResearchGraphPage() -> Element {
                             marker { id: "graph-arrow-hover", view_box: "0 0 10 10", ref_x: "9", ref_y: "5", marker_width: "5", marker_height: "5", orient: "auto", path { d: "M 0 0 L 10 5 L 0 10 z" } }
                         }
                         for edge in diagram_edges {
-                            if let (Some(source), Some(target)) = (
-                                diagram_nodes.iter().find(|node| node.id == edge.source),
-                                diagram_nodes.iter().find(|node| node.id == edge.target),
-                            ) {
+                            if let (Some(source), Some(target)) = (diagram_points.get(edge.source.as_str()), diagram_points.get(edge.target.as_str())) {
                                 {
-                                    let (x1, y1, x2, y2) = edge_ends(point(source, &diagram_nodes), point(target, &diagram_nodes));
+                                    let (x1, y1, x2, y2) = edge_ends(*source, *target);
                                     rsx! { line { class: "graph-edge", "data-edge-id": edge.id.as_str(), "data-kind": edge.kind.as_ref(), "data-source": edge.source.as_str(), "data-target": edge.target.as_str(), x1: "{x1}", y1: "{y1}", x2: "{x2}", y2: "{y2}", title { "{edge.kind.as_ref()}" } } }
                                 }
                             }
                         }
                         for node in &diagram_nodes {
                             {
-                                let (x, y) = point(node, &diagram_nodes);
+                                let (x, y) = diagram_points.get(node.id.as_str()).copied().unwrap_or((400.0, 400.0));
                                 let id = node.id.clone();
-                                let ordinal = graph.and_then(|graph| graph.nodes.iter().position(|item| item.id == id)).map(|index| index.to_string()).unwrap_or_default();
+                                let ordinal = ordinals.get(id.as_str()).map(|index| index.to_string()).unwrap_or_default();
                                 let graph_signature = graph_signature.clone();
-                                let icon = node_icon_name(node.kind).parse::<IconName>().unwrap_or(IconName::Unknown);
-                                let artwork = icon.legacy_artwork();
-                                let uswds_artwork = icon.uswds_symbol().map(|id| format!(r#"<use href="{}#{id}" width="24" height="24"></use>"#, asset!("/assets/vendor/uswds-sprite.svg")));
                                 rsx! { g { class: if selected_id == Some(node.id.as_str()) { "graph-node selected" } else { "graph-node" }, "data-kind": node.kind.as_ref(), "data-node-id": node.id.as_str(), "data-origin-x": "{x}", "data-origin-y": "{y}", onclick: move |event| { event.stop_propagation(); selected.set(id.clone()); tab.set("selected".to_owned()); panel_expanded.set(true); script::set_graph_url(&node_kind(), &edge_kind(), &ordinal, &graph_signature); },
                                     title { "{node.kind.as_ref()}: {node.label}" }
                                     circle { cx: "{x}", cy: "{y}", r: "14" }
-                                    g { class: "graph-node-mark", transform: "translate({x - 8.5} {y - 8.5}) scale(0.7)", "aria-hidden": "true",
-                                        if node.kind == GraphNodeKind::Identifier { text { x: "12", y: "12", "ID" } }
-                                        else {
-                                            g { class: "legacy-icon", dangerous_inner_html: artwork }
-                                            if let Some(uswds_artwork) = uswds_artwork { g { class: "usa-icon", dangerous_inner_html: uswds_artwork } }
-                                        }
-                                    }
                                     if show_diagram_labels || selected_id == Some(node.id.as_str()) { text { class: "graph-node-label", x: "{x}", y: "{y + 30.0}", "{node.label}" } }
                                 } }
                             }
@@ -677,15 +650,16 @@ pub(crate) fn ResearchGraphPage() -> Element {
                         div { class: "graph-parameters", "aria-label": "Graph parameters",
                             strong { "Graph parameters" }
                             dl {
-                                div { dt { "Longest path" } dd { "{parameters.diameter} hops" } }
+                                div { dt { "Longest path" } dd { if sampled.is_some() { "at least {parameters.diameter} hops" } else { "{parameters.diameter} hops" } } }
                                 div { dt { "Average shortest path" } dd { "{parameters.average_shortest_path:.2}" } }
                                 div { dt { "Graph clustering" } dd { "{parameters.average_clustering:.2}" } }
                                 div { dt { "Components" } dd { "{parameters.components}" } }
                                 div { dt { "Density" } dd { "{parameters.density:.2}" } }
                             }
+                            if sampled.is_some() { p { class: "graph-analysis-note", "Sampled estimates" } }
                         }
                     } else {
-                        p { class: "graph-parameters graph-analysis-note", "Graph parameters are unavailable because the loaded graph exceeds {DIAGRAM_NODE_LIMIT} entities or {DIAGRAM_EDGE_LIMIT} relationships." }
+                        p { class: "graph-parameters graph-analysis-note", role: "status", "{analysis_note}" }
                     }
                     button { class: "graph-minimap", "aria-label": "Fit graph from minimap", "data-graph-action": "fit", title: "Graph overview. Select to fit the graph.",
                         svg { class: "graph-minimap-svg", view_box: "0 0 144 96", "aria-hidden": "true" }
@@ -741,8 +715,9 @@ pub(crate) fn ResearchGraphPage() -> Element {
                         }, "Open source file in Review" }
                         details { class: "graph-detail-section graph-algorithms", "aria-label": "Graph algorithm results", open: true,
                             summary { "Graph analysis" }
-                            if analysis_available {
+                            if parameters.is_some() {
                                 p { class: "graph-analysis-note", "Each bar places this entity between the smallest and largest score across all loaded entities. Scores use undirected connections; repeated links count once and self-links are ignored." }
+                                if sampled.is_some() { p { class: "graph-analysis-note", "{analysis_note}" } }
                                 dl { class: "graph-algorithm-grid",
                                     GraphMetricCard { label: "Local clustering", metric: "clustering", score: selected_metrics.clustering, spectrum: clustering_spectrum }
                                     GraphMetricCard { label: "Degree centrality", metric: "degree", score: selected_metrics.degree, spectrum: degree_spectrum }
@@ -750,7 +725,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                                     GraphMetricCard { label: "Betweenness centrality", metric: "betweenness", score: selected_metrics.betweenness, spectrum: betweenness_spectrum }
                                 }
                             } else {
-                                p { class: "graph-analysis-note", "Graph analysis is unavailable because the loaded graph exceeds {DIAGRAM_NODE_LIMIT} entities or {DIAGRAM_EDGE_LIMIT} relationships." }
+                                p { class: "graph-analysis-note", role: "status", "{analysis_note}" }
                             }
                         }
                         details { class: "graph-detail-section graph-direct-relationships",
@@ -802,7 +777,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     if listed_nodes.is_empty() { p { class: "graph-empty", "No entities match these settings." } }
                     ul { for node in &listed_nodes { li { class: if selected_id == Some(node.id.as_str()) { "graph-item selected" } else { "graph-item" }, "data-graph-node-id": node.id.as_str(), onclick: {
                         let id = node.id.clone();
-                        let ordinal = graph.and_then(|graph| graph.nodes.iter().position(|item| item.id == id)).map(|index| index.to_string()).unwrap_or_default();
+                        let ordinal = ordinals.get(id.as_str()).map(|index| index.to_string()).unwrap_or_default();
                         let graph_signature = graph_signature.clone();
                         move |_| { selected.set(id.clone()); tab.set("selected".to_owned()); panel_expanded.set(true); script::set_graph_url(&node_kind(), &edge_kind(), &ordinal, &graph_signature); }
                     }, span { class: "graph-type-icon", "data-kind": node.kind.as_ref(), "aria-hidden": "true",

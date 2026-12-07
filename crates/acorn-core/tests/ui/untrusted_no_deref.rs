@@ -6,6 +6,5 @@ fn length(text: &str) -> usize {
 fn main() {
     let value: Untrusted = Untrusted::new("text");
     let _ = length(&value);
-    let _ = value.len();
     let _: &str = value.as_ref();
 }

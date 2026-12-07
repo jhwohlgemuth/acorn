@@ -524,7 +524,6 @@ dependencies = [
  "case",
  "data-encoding",
  "dioxus",
- "getrandom 0.4.2",
  "js-sys",
  "jsonc-parser 0.33.0",
  "proptest",

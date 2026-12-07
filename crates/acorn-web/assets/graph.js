@@ -1,7 +1,7 @@
 // SVG geometry, persistence and pointer controls; physics lives in graph-force.js.
 // Dioxus continues to own the accessible graph and entity list.
 import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
-    const maxCameraSize = 10000;
+    const maxCameraSize = 100000;
     let active = null;
     let scanQueued = false;
     let remembered = null;
@@ -28,13 +28,18 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
         remembered = { signature: view.signature, key: view.key, camera: { ...view.camera }, positions };
         return remembered;
     };
+    // Loop rather than spreading into Math.min/max, which overflows the call stack for large diagrams.
+    const extent = nodes => nodes.reduce((box, { x, y }) => ({ left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
     window.acornGraphView = { clear() { active?.stopSaving(); remembered = null; try { localStorage.removeItem(storageKey); return true; } catch { return false; } } };
 
     function createGraph(svg, key, signature) {
         const nodes = [...svg.querySelectorAll('.graph-node')].map((element, index) => {
-            const x = Number(element.querySelector('circle')?.getAttribute('cx')) || 400 + index;
-            const y = Number(element.querySelector('circle')?.getAttribute('cy')) || 400 + index;
-            return { element, id: element.dataset.nodeId, x, y, initialX: Number(element.dataset.originX), initialY: Number(element.dataset.originY), vx: 0, vy: 0 };
+            const circle = element.querySelector('circle');
+            const x = Number(circle?.getAttribute('cx')) || 400 + index;
+            const y = Number(circle?.getAttribute('cy')) || 400 + index;
+            // Cache the parts each frame moves so drawing never queries the DOM per node.
+            const parts = { circle, label: element.querySelector('.graph-node-label') };
+            return { element, parts, id: element.dataset.nodeId, x, y, initialX: Number(element.dataset.originX), initialY: Number(element.dataset.originY), vx: 0, vy: 0 };
         });
         const restored = remembered?.signature === signature ? remembered : readView(signature, key, nodes);
         if (restored) nodes.forEach(node => {
@@ -133,7 +138,7 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             circle.setAttribute('class', 'graph-mini-node');
             circle.setAttribute('r', '3');
-            circle.style.fill = getComputedStyle(node.element.querySelector('circle')).fill;
+            if (node.parts.circle) circle.style.fill = getComputedStyle(node.parts.circle).fill;
             mini.append(circle);
             return circle;
         });
@@ -151,24 +156,32 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
                 element.setAttribute('y2', target.y - dy * 21 / length);
             }
             for (const node of nodes) {
-                node.element.querySelector('circle')?.setAttribute('cx', node.x);
-                node.element.querySelector('circle')?.setAttribute('cy', node.y);
-                const mark = node.element.querySelector('.graph-node-mark');
-                mark?.setAttribute('transform', `translate(${node.x - 8.5} ${node.y - 8.5}) scale(0.7)`);
-                const label = node.element.querySelector('.graph-node-label');
-                label?.setAttribute('x', node.x);
-                label?.setAttribute('y', node.y + 30);
+                const { circle } = node.parts;
+                circle?.setAttribute('cx', node.x);
+                circle?.setAttribute('cy', node.y);
+                placeLabel(node);
             }
             renderMinimap();
         };
+        const placeLabel = node => {
+            node.parts.label?.setAttribute('x', node.x);
+            node.parts.label?.setAttribute('y', node.y + 30);
+        };
+        // Dioxus adds a selected node's label at its server-rendered seed position, so re-find and place labels
+        // whenever selection changes, including after the layout has settled and stopped drawing.
+        const placeLabels = () => {
+            for (const node of nodes) {
+                node.parts.label = node.element.querySelector('.graph-node-label');
+                placeLabel(node);
+            }
+        };
         const fit = () => {
-            const xs = nodes.map(node => node.x);
-            const ys = nodes.map(node => node.y);
-            const x0 = Math.min(...xs) - 70;
-            const x1 = Math.max(...xs) + 70;
-            const y0 = Math.min(...ys) - 70;
-            const y1 = Math.max(...ys) + 70;
-            const size = Math.max(180, x1 - x0, y1 - y0);
+            const box = extent(nodes);
+            const x0 = box.left - 70;
+            const x1 = box.right + 70;
+            const y0 = box.top - 70;
+            const y1 = box.bottom + 70;
+            const size = Math.min(maxCameraSize, Math.max(180, x1 - x0, y1 - y0));
             camera = { x: (x0 + x1 - size) / 2, y: (y0 + y1 - size) / 2, size };
             renderCamera();
         };
@@ -274,12 +287,11 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
         };
 
         const renderMinimap = () => {
-            const xs = nodes.map(node => node.x);
-            const ys = nodes.map(node => node.y);
-            const left = Math.min(...xs) - 45;
-            const top = Math.min(...ys) - 45;
-            const width = Math.max(180, Math.max(...xs) - Math.min(...xs) + 90);
-            const height = Math.max(120, Math.max(...ys) - Math.min(...ys) + 90);
+            const box = extent(nodes);
+            const left = box.left - 45;
+            const top = box.top - 45;
+            const width = Math.max(180, box.right - box.left + 90);
+            const height = Math.max(120, box.bottom - box.top + 90);
             const scale = Math.min(128 / width, 80 / height);
             const offsetX = 8 + (128 - width * scale) / 2;
             const offsetY = 8 + (80 - height * scale) / 2;
@@ -320,7 +332,11 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
                 save();
                 return;
             }
-            layout.tick(pointer?.node);
+            // Large diagrams spend most of a frame redrawing, so advance several physics steps per drawn
+            // frame (within a small budget) to settle in fewer redraws; dragging stays one step per frame.
+            const started = performance.now();
+            do layout.tick(pointer?.node);
+            while (nodes.length > 200 && !pointer?.node && !layout.settled && performance.now() - started < 8);
             draw();
             frame = requestAnimationFrame(tick);
         };
@@ -385,7 +401,10 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             key,
             signature,
             snapshot,
-            updateSelection,
+            updateSelection() {
+                placeLabels();
+                updateSelection();
+            },
             stopSaving() { saving = false; clearTimeout(saveTimer); saveTimer = 0; },
             dispose() {
                 if (saveTimer) save();

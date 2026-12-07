@@ -300,11 +300,12 @@ mod media_tests {
 }
 mod research_graph_tests {
     use crate::research_graph::{
-        analyze_graph, diagram, entity_href, graph_analysis_within_budget, graph_parameters, keywords, metric_spectrum, pid_href, project, visible,
-        GraphMetrics, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT,
+        analysis_request, analysis_view, diagram, entity_href, keywords, metric_spectrum, pid_href, points, project, visible, DIAGRAM_EDGE_LIMIT,
+        DIAGRAM_NODE_LIMIT,
     };
     use acorn_schema::standard::rads::graph::{GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, ResearchGraph};
     use acorn_web::{
+        graph_analysis::{analyze, GraphMetrics},
         search::SearchPattern,
         session::{SuppliedFile, Workspace},
     };
@@ -371,7 +372,13 @@ mod research_graph_tests {
                 relation_type: None,
             })
             .collect();
-        let analysis = analyze_graph(&ResearchGraph { nodes, edges });
+        let graph = ResearchGraph { nodes, edges };
+        let request = analysis_request(&graph);
+        assert_eq!(request.nodes, 4);
+        assert_eq!(request.edges.first(), Some(&(0, 1)));
+        let analysis = analysis_view(&graph, analyze(&request).expect("graph analysis"))
+            .expect("analysis for this graph")
+            .metrics;
         let a = analysis.get("a").expect("metrics for node a");
         let c = analysis.get("c").expect("metrics for node c");
         let d = analysis.get("d").expect("metrics for node d");
@@ -412,7 +419,7 @@ mod research_graph_tests {
         assert_eq!((equal_spectrum.min, equal_spectrum.max, equal_spectrum.position), (0.5, 0.5, 50.0));
     }
     #[test]
-    fn test_graph_analysis_respects_diagram_budget() {
+    fn test_graph_diagram_respects_budget() {
         let nodes = (0..DIAGRAM_NODE_LIMIT)
             .map(|index| GraphNode {
                 id: index.to_string(),
@@ -423,7 +430,7 @@ mod research_graph_tests {
             })
             .collect();
         let mut graph = ResearchGraph { nodes, edges: Vec::new() };
-        assert!(graph_analysis_within_budget(&graph));
+        assert!(analysis_view(&graph, analyze(&analysis_request(&graph)).expect("graph analysis")).is_ok());
         graph.nodes.push(GraphNode {
             id: "extra".into(),
             kind: GraphNodeKind::Activity,
@@ -431,7 +438,6 @@ mod research_graph_tests {
             source: "sample".into(),
             path: "sample.json".into(),
         });
-        assert!(!graph_analysis_within_budget(&graph));
         let (shown, links) = diagram(&graph.nodes.iter().collect::<Vec<_>>(), &[], Some("extra"));
         assert_eq!(shown.len(), DIAGRAM_NODE_LIMIT);
         assert!(shown.iter().any(|node| node.id == "extra"));
@@ -449,12 +455,32 @@ mod research_graph_tests {
             };
             DIAGRAM_EDGE_LIMIT + 1
         ];
-        assert!(!graph_analysis_within_budget(&graph));
         let (shown, links) = diagram(&graph.nodes.iter().collect::<Vec<_>>(), &graph.edges.iter().collect::<Vec<_>>(), None);
         assert_eq!(links.len(), DIAGRAM_EDGE_LIMIT);
         assert!(links
             .iter()
             .all(|edge| shown.iter().any(|node| node.id == edge.source) && shown.iter().any(|node| node.id == edge.target)));
+    }
+    #[test]
+    fn test_graph_diagram_seeds_widen_with_size() {
+        let node = |index: usize| GraphNode {
+            id: format!("n{index:04}"),
+            kind: GraphNodeKind::Activity,
+            label: index.to_string(),
+            source: "sample".into(),
+            path: "sample.json".into(),
+        };
+        let small: Vec<_> = (0..80).map(node).collect();
+        let large: Vec<_> = (0..DIAGRAM_NODE_LIMIT).map(node).collect();
+        let radius = |nodes: &[GraphNode]| {
+            let seeds = points(&nodes.iter().collect::<Vec<_>>());
+            assert_eq!(seeds.len(), nodes.len());
+            seeds.values().map(|(x, y)| (x - 400.0).hypot(y - 400.0)).fold(0.0_f64, f64::max)
+        };
+        assert!((radius(&small) - 145.0).abs() < 1e-9, "small diagrams keep their original rings");
+        let large_radius = radius(&large);
+        let spacing = core::f64::consts::TAU * large_radius / DIAGRAM_NODE_LIMIT as f64;
+        assert!(large_radius > 145.0 && spacing > 2.0, "large diagrams spread seeds over a wider ring");
     }
     #[test]
     fn test_graph_parameters_measure_reachable_paths() {
@@ -482,7 +508,7 @@ mod research_graph_tests {
             })
             .collect();
         let graph = ResearchGraph { nodes, edges };
-        let parameters = graph_parameters(&graph);
+        let parameters = analyze(&analysis_request(&graph)).expect("graph analysis").parameters;
         assert_eq!(parameters.diameter, 3);
         assert_eq!(parameters.components, 2);
         assert!((parameters.average_shortest_path - 5.0 / 3.0).abs() < 1e-12);
