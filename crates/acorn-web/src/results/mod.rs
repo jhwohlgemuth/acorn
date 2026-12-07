@@ -146,6 +146,10 @@ fn ComplexityResults(value: Value) -> Element {
         } else { Complexity { value: value.clone() } }
     }
 }
+/// Severities hidden until the user opts in: only errors and warnings show by default.
+fn default_hidden_severities() -> BTreeSet<String> {
+    [CheckSeverity::Info, CheckSeverity::Suggestion].iter().map(ToString::to_string).collect()
+}
 #[component]
 fn DiagnosticSortControls(mut sort: Signal<DiagnosticSort>, mut descending: Signal<bool>, list: DiagnosticList) -> Element {
     let field_label = if list == DiagnosticList::Fair { "Indicator" } else { "Field" };
@@ -416,7 +420,7 @@ fn Fair(value: Rc<Value>, source: Option<Rc<String>>) -> Element {
     let query = use_signal(String::new);
     let regex = use_signal(|| false);
     let case_sensitive = use_signal(|| false);
-    let hidden = use_signal(BTreeSet::<String>::new);
+    let hidden = use_signal(default_hidden_severities);
     let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
     let findings = items(&value, "findings");
     let mut counts = CheckSeverity::iter()
@@ -748,7 +752,7 @@ fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Eleme
     let query = use_signal(String::new);
     let regex = use_signal(|| false);
     let case_sensitive = use_signal(|| false);
-    let hidden = use_signal(BTreeSet::<String>::new);
+    let hidden = use_signal(default_hidden_severities);
     let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
     let diagnostics = items(&value, "diagnostics");
     let mut counts = CheckSeverity::iter()

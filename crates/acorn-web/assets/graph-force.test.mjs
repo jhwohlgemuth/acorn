@@ -43,6 +43,22 @@ test('disconnected clusters and isolated nodes settle outside the main component
     for (const edge of edges) assert.ok(distance(edge.source, edge.target) < 200, 'Peripheral placement preserves internal links');
     assert.ok(distance(nodes[0]) < 60, 'Main hub remains central');
 });
+test('many small components settle in a compact ring', () => {
+    const { nodes, edges, layout } = fixture(60, Array.from({ length: 30 }, (_, i) => [2 * i, 2 * i + 1]));
+    settle(layout);
+    const ring = Math.max(...nodes.map(node => distance(node)));
+    assert.ok(ring < 600, `Satellite ring stays compact (radius ${ring.toFixed(0)})`);
+    for (const edge of edges) assert.ok(distance(edge.source, edge.target) < 120, 'Pairs keep their links short');
+});
+test('satellite rings start about 140 units outside the main component', () => {
+    const spokes = Array.from({ length: 9 }, (_, i) => [0, i + 1]);
+    const pairs = Array.from({ length: 25 }, (_, i) => [10 + 2 * i, 11 + 2 * i]);
+    const { nodes, layout } = fixture(60, [...spokes, ...pairs]);
+    settle(layout);
+    const core = Math.max(...nodes.slice(0, 10).map(node => distance(node)));
+    const ring = Math.min(...nodes.slice(10).map(node => distance(node)));
+    assert.ok(ring - core > 110 && ring - core < 180, `Ring gap is near 140 (gap ${(ring - core).toFixed(0)})`);
+});
 test('drag pins remain fixed, release cools, and reset repeats the original layout', () => {
     const { nodes, layout } = fixture(8, [[0, 1], [0, 2], [0, 3], [4, 5]]);
     settle(layout);

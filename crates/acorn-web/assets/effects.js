@@ -284,17 +284,23 @@ function createTour(loadDriver, environment) {
                 const steps = [
                     ["#sample-data", "Start with an example", "Load a fictional research bucket to try Portfolio and the review tools."],
                     ["#local-entry", "Open your data", "Choose files or a folder, or drop them here. Supported files stay in this browser workspace."],
+                    ["[data-template-trigger]", "Start a new record", "No files yet? Start from a Research Activity Data template, fill it in, then check it in Review."],
                     [".remote-entry > summary", "Load a repository bucket", "Open a GitHub or GitLab bucket by URL. Private repositories can use a token saved for this tab."],
                     ...(environment.mobile() ? [
-                        ["#nav-toggle", "Explore the workspace", "Open this menu to reach Portfolio, Review, discovery, conversion, analysis, and app settings."],
+                        ["#nav-toggle", "Explore the workspace", "Open this menu to reach Portfolio, Review, discovery, conversion, the map and graph, and app settings."],
                     ] : [
+                        [".sidebar-session", "Your workspace at a glance", "See how many activities and files are loaded. Select this summary to open Portfolio."],
                         ['#workspace-navigation a[aria-label="Portfolio"]', "Explore your portfolio", "Browse loaded files and validated research activities, then select an item to inspect."],
                         ['#workspace-navigation a[aria-label="Review"]', "Review metadata", "Validate Research Activity Data, check other standards, assess FAIR principles, or measure readability."],
+                        ['#workspace-navigation a[aria-label="Format metadata"]', "Tidy up metadata", "Clean up citation and repository metadata, such as CFF or DataCite, and preview the formatted result."],
                         ['#workspace-navigation a[aria-label="Discover identifiers"]', "Find and inspect identifiers", "Discover persistent identifiers for research outputs, then inspect a known identifier."],
                         ['#workspace-navigation a[aria-label="Compare"]', "Compare content", "Compare two documents as a unified diff or JSON Patch."],
                         ['#workspace-navigation a[aria-label="Convert"]', "Convert metadata", "Map metadata between supported standards and review conversion warnings."],
-                        ['#workspace-navigation a[aria-label="Software"]', "Analyze software", "Review software, compare algorithmic complexity, or explore geospatial and research data tools."],
+                        ['#workspace-navigation a[aria-label="Geospatial"]', "Map research organizations", "See where the organizations in your validated activities are located on an interactive globe. Locations come from a built-in index."],
+                        ['#workspace-navigation a[aria-label="Graph"]', "See how research connects", "Explore how activities, people, organizations, and projects link together. Select any point to see its details."],
+                        ['#workspace-navigation a[aria-label="Software"]', "Analyze software", "Review research software and compare the algorithmic complexity of code."],
                         ['#workspace-navigation a[aria-label="Settings"]', "Manage your workspace", "Choose a theme, check saved workspace status, or clear data when you are finished."],
+                        ['#workspace-navigation a[aria-label="About"]', "Your data stays private", "Learn how ACORN works. Tools run on this device, remote sources load only when you ask, and nothing is tracked."],
                     ]),
                     ...(["grid", "retro", "uswds"].includes(environment.theme()) ? [] : [["#theme-toggle", "Switch appearance", "Switch between light and dark themes. Choose other themes in Settings."]]),
                 ].filter(([element]) => environment.find(element)).map(([element, title, description]) => ({ element, popover: { title, description } }));

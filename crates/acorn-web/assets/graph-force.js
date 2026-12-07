@@ -6,18 +6,21 @@ const ALPHA_DECAY = 0.025;
 const ALPHA_MIN = 0.005;
 const APPROXIMATE_ABOVE = 200;
 const CENTER = 400;
-const LINK_DISTANCE = 110;
+const LINK_DISTANCE = 95;
 const MIN_SEPARATION = 54;
-const REPULSION = 260;
+const REPULSION = 210;
+const RING_GAP = 150;
+const RING_MIN = 190;
+const RING_PULL = 0.5;
 const THETA_SQUARED = 0.81;
 const TREE_DEPTH = 24;
 const VELOCITY_RETAINED = 0.6;
 
-function collide(nodes, pinned) {
+function collide(nodes, pinned, crossing) {
     const count = nodes.length;
     if (count <= APPROXIMATE_ABOVE) {
         for (let i = 0; i < count; i += 1) {
-            for (let j = i + 1; j < count; j += 1) separate(nodes[i], nodes[j], i * count + j, pinned);
+            for (let j = i + 1; j < count; j += 1) separate(nodes[i], nodes[j], i * count + j, pinned, crossing);
         }
     } else {
         // Only pairs closer than MIN_SEPARATION interact, so each node checks its own and adjacent grid cells.
@@ -36,7 +39,7 @@ function collide(nodes, pinned) {
             for (let dx = -1; dx <= 1; dx += 1) {
                 for (let dy = -1; dy <= 1; dy += 1) {
                     for (const j of cells.get(key(column + dx, row + dy)) ?? []) {
-                        if (j > i) separate(nodes[i], nodes[j], i * count + j, pinned);
+                        if (j > i) separate(nodes[i], nodes[j], i * count + j, pinned, crossing);
                     }
                 }
             }
@@ -85,6 +88,8 @@ export function createForceLayout(nodes, edges, { settled = false } = {}) {
         strength: 0.7 / Math.min(degree.get(link.source), degree.get(link.target)),
     }));
     const groups = components(nodes, links);
+    const plan = ringPlan(groups);
+    const componentOf = new Map(groups.flatMap((members, index) => members.map(node => [node, index])));
     let alpha = settled ? 0 : 1;
     return {
         get settled() { return alpha < ALPHA_MIN; },
@@ -94,8 +99,9 @@ export function createForceLayout(nodes, edges, { settled = false } = {}) {
             alpha += ((pinned ? 0.08 : 0) - alpha) * ALPHA_DECAY;
             repel(nodes, alpha);
             linkForce(springs, alpha);
-            separateComponents(groups, alpha);
-            collide(nodes, pinned);
+            separateComponents(plan, alpha);
+            // Separate components pass through each other while hot so none is trapped inside another.
+            collide(nodes, pinned, (a, b) => componentOf.get(a) === componentOf.get(b) ? 1 : 1 - alpha);
             for (const node of nodes) {
                 node.vx = node === pinned ? 0 : node.vx * VELOCITY_RETAINED;
                 node.vy = node === pinned ? 0 : node.vy * VELOCITY_RETAINED;
@@ -244,10 +250,10 @@ function repelFrom(cell, node, index, count, alpha) {
 }
 
 // Push one overlapping pair apart along their predicted positions; `index` orders coincident pairs.
-function separate(a, b, index, pinned) {
+function separate(a, b, index, pinned, crossing) {
     const { x, y, distance } = displacement({ x: a.x + a.vx, y: a.y + a.vy }, { x: b.x + b.vx, y: b.y + b.vy }, index);
     if (distance < MIN_SEPARATION) {
-        const force = (MIN_SEPARATION - distance) / distance * 0.8;
+        const force = (MIN_SEPARATION - distance) / distance * 0.8 * crossing(a, b);
         const shareA = b === pinned ? 1 : 0.5;
         const shareB = a === pinned ? 1 : 0.5;
         if (a !== pinned) { a.vx -= x * force * shareA; a.vy -= y * force * shareA; }
@@ -255,28 +261,55 @@ function separate(a, b, index, pinned) {
     }
 }
 
-function separateComponents(groups, alpha) {
+// Plans satellite slots once from component sizes, so ring membership cannot jump while the layout settles.
+// Satellites (largest first) fill concentric rings, each starting RING_GAP beyond the last, so a crowded
+// periphery grows outward instead of widening the gap around the main component.
+function ringPlan(groups) {
     const central = groups[0] && (groups[0].length > 1 || groups.length === 1) ? groups[0] : [];
     const satellites = central.length ? groups.slice(1) : groups;
+    const extent = members => members.length > 1 ? LINK_DISTANCE / 2 * Math.sqrt(members.length - 1) : 0;
+    const span = members => Math.max(MIN_SEPARATION + 6, extent(members) * 2 + 24);
+    const slots = [];
+    let inner = RING_GAP;
+    let first = 0;
+    let ring = 0;
+    while (first < satellites.length) {
+        const depth = extent(satellites[first]);
+        const offset = inner + depth / 4;
+        const capacity = 2 * Math.PI * Math.max(RING_MIN, extent(central) + offset);
+        let last = first;
+        let used = 0;
+        while (last < satellites.length && (last === first || used + span(satellites[last]) <= capacity)) {
+            used += span(satellites[last]);
+            last += 1;
+        }
+        // Spread a partly filled ring evenly and stagger rings so neighbors do not line up radially.
+        const stagger = ring * Math.PI * (3 - Math.sqrt(5));
+        let arc = 0;
+        for (let index = first; index < last; index += 1) {
+            const share = span(satellites[index]) / used * 2 * Math.PI;
+            slots.push({ group: satellites[index], angle: stagger + arc + share / 2, offset });
+            arc += share;
+        }
+        inner = offset + depth + RING_GAP;
+        first = last;
+        ring += 1;
+    }
+    return { central, slots };
+}
+
+function separateComponents({ central, slots }, alpha) {
     const core = central.length ? geometry(central) : { radius: 0 };
-    const shapes = satellites.map(geometry);
-    const spans = shapes.map(shape => Math.max(70, shape.radius * 2 + 80));
-    const perimeter = spans.reduce((sum, span) => sum + span, 0);
-    let arc = 0;
-    for (let index = 0; index < groups.length; index += 1) {
-        const group = groups[index];
-        const shape = geometry(group);
-        const satellite = group !== central;
-        const slot = central.length ? index - 1 : index;
-        const radius = satellite ? Math.max(230, core.radius + shape.radius + 110, perimeter / (2 * Math.PI)) : 0;
-        const angle = satellite ? (arc + spans[slot] / 2) / perimeter * 2 * Math.PI : 0;
-        const x = CENTER + Math.cos(angle) * radius;
-        const y = CENTER + Math.sin(angle) * radius;
+    const targets = [...(central.length ? [{ group: central, shape: core, x: CENTER, y: CENTER }] : []),
+        ...slots.map(({ group, angle, offset }) => {
+            const radius = Math.max(RING_MIN, core.radius + offset);
+            return { group, shape: geometry(group), x: CENTER + Math.cos(angle) * radius, y: CENTER + Math.sin(angle) * radius };
+        })];
+    for (const { group, shape, x, y } of targets) {
         for (const node of group) {
             // Translate a component together so its internal springs retain their shape.
-            node.vx += ((x - shape.x) * 0.09 + (shape.x - node.x) * 0.006) * alpha;
-            node.vy += ((y - shape.y) * 0.09 + (shape.y - node.y) * 0.006) * alpha;
+            node.vx += ((x - shape.x) * RING_PULL + (shape.x - node.x) * 0.006) * alpha;
+            node.vy += ((y - shape.y) * RING_PULL + (shape.y - node.y) * 0.006) * alpha;
         }
-        if (satellite) arc += spans[slot];
     }
 }

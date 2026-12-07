@@ -671,6 +671,15 @@ fn LoadStatus(text: String, tone: LoadTone, ondismiss: EventHandler<()>) -> Elem
         }
     }
 }
+/// Whether an activity's keywords satisfy the Portfolio tag selection.
+///
+/// No selection matches every activity. With `match_all` an activity needs every selected tag (AND);
+/// otherwise any one selected tag is enough (OR).
+pub(crate) fn matches_tags(keywords: &BTreeSet<&str>, selected: &BTreeSet<String>, match_all: bool) -> bool {
+    let has = |tag: &String| keywords.contains(tag.as_str());
+    let matched = if match_all { selected.iter().all(has) } else { selected.iter().any(has) };
+    selected.is_empty() || matched
+}
 fn notify_dashboard_kind(message: &str, kind: &'static str) {
     script::notify_dashboard(message, kind);
 }
@@ -689,6 +698,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let mut tag_show = use_signal(|| "all");
     let mut tag_sort = use_signal(|| "name");
     let mut tag_descending = use_signal(|| false);
+    let mut tag_match_all = use_signal(|| false);
     let mut sort = use_signal(|| "title");
     let mut descending = use_signal(|| false);
     let mut layout = use_signal(|| "list");
@@ -778,7 +788,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .filter(|(file, value, dirty)| {
             searched(file, value, *dirty)
                 && (status().is_empty() || session::activity_status(value) == status())
-                && (tags.read().is_empty() || activity_keywords(value).iter().any(|keyword| tags.read().contains(*keyword)))
+                && matches_tags(&activity_keywords(value), &tags.read(), tag_match_all())
         })
         .collect::<Vec<_>>();
     filtered.sort_by(|(left_file, left, _), (right_file, right, _)| {
@@ -945,12 +955,16 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                                         button { r#type: "button", title: "Ascending", "aria-pressed": !tag_descending(), onclick: move |_| tag_descending.set(false), "A–Z" }
                                         button { r#type: "button", title: "Descending", "aria-pressed": tag_descending(), onclick: move |_| tag_descending.set(true), "Z–A" }
                                     }
+                                    div { class: "vocabulary-choices tag-match-mode", role: "group", "aria-label": "Match selected tags", "data-selected": if tag_match_all() { "on" } else { "off" },
+                                        button { r#type: "button", title: "Show activities with any selected tag", "aria-pressed": !tag_match_all(), onclick: move |_| tag_match_all.set(false), "OR" }
+                                        button { r#type: "button", title: "Show activities with every selected tag", "aria-pressed": tag_match_all(), onclick: move |_| tag_match_all.set(true), "AND" }
+                                    }
                                 }
                             }
                         }
                     }
                     div { class: "tag-filter-toolbar",
-                        p { class: "small muted", "Show activities with any selected tag." }
+                        p { class: "small muted", if tag_match_all() { "Show activities with every selected tag." } else { "Show activities with any selected tag." } }
                         button { r#type: "button", class: "tag-filter-clear", disabled: tags.read().is_empty(), onclick: move |_| tags.set(BTreeSet::new()), Icon { name: "x" } "Clear" }
                     }
                     if shown_tags.is_empty() { p { class: "small muted tag-filter-empty", "No tags match these settings." } }

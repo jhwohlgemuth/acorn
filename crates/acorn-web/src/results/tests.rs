@@ -96,6 +96,36 @@ fn test_validation_places_unlocated_checks_before_source_groups() {
     }
 }
 #[test]
+fn test_validation_shows_only_errors_and_warnings_by_default() {
+    let value = Rc::new(json!({"valid": false, "diagnostics": [
+        {"category": "schema", "severity": "error", "path": "a", "message": "Error issue"},
+        {"category": "schema", "severity": "warning", "path": "b", "message": "Warning issue"},
+        {"category": "schema", "severity": "suggestion", "path": "c", "message": "Suggestion issue"},
+        {"category": "schema", "severity": "info", "path": "d", "message": "Info issue"},
+    ]}));
+    let mut dom = VirtualDom::new_with_props(
+        Validation,
+        ValidationProps {
+            value,
+            source: None,
+            tool: Tool::Activity,
+        },
+    );
+    let mutations = dom.rebuild_to_vec();
+    let text = mutations
+        .edits
+        .iter()
+        .filter_map(|edit| match edit {
+            | Mutation::CreateTextNode { value, .. } | Mutation::SetText { value, .. } => Some(value.as_str()),
+            | _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert!(text.contains(&"Error issue"), "errors visible: {text:?}");
+    assert!(text.contains(&"Warning issue"), "warnings visible: {text:?}");
+    assert!(!text.contains(&"Suggestion issue"), "suggestions hidden: {text:?}");
+    assert!(!text.contains(&"Info issue"), "info hidden: {text:?}");
+}
+#[test]
 fn test_validation_truncates_visible_diagnostics_and_reports_full_count() {
     let diagnostics = (0..101)
         .map(|index| json!({"category": "schema", "severity": "error", "path": format!("field.{index}"), "message": format!("Issue {index}")}))

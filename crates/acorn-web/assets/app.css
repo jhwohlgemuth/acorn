@@ -250,7 +250,7 @@ input[type=file]::file-selector-button{background:var(--hover);color:var(--text)
 .vocabulary-choices::before{width:calc((100% - 8px)/3)}
 .vocabulary-choices[data-selected=relaxed]::before{transform:translateX(calc(100% + 1px))}
 .vocabulary-choices[data-selected=strict]::before{transform:translateX(calc(200% + 2px))}
-.workspace .vocabulary-choices button{--button-depth:0px;position:relative;z-index:1;min-height:25px;padding:3px 5px;border:0;border-radius:5px;background:transparent;box-shadow:none;transform:none;color:var(--muted);font-size:11px;white-space:nowrap}
+.workspace .vocabulary-choices button{--button-depth:0px;position:relative;z-index:1;justify-content:center;min-height:25px;padding:3px 5px;border:0;border-radius:5px;background:transparent;box-shadow:none;transform:none;color:var(--muted);font-size:11px;white-space:nowrap}
 .workspace .vocabulary-choices button[aria-pressed=true]:not(:disabled){border:0;background:transparent;color:var(--link);box-shadow:none;transform:none}
 .choice-bar{position:relative;display:grid;grid-auto-flow:column;grid-template-columns:var(--choice-columns);grid-auto-columns:var(--choice-width);gap:1px;width:max-content;padding:2px;border:1px solid var(--border);border-radius:7px;background:var(--canvas)}
 .choice-bar::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:var(--choice-width);border-radius:5px;background:var(--active);pointer-events:none;transform:translateX(var(--choice-offset));transition:transform .2s ease,width .2s ease}
@@ -395,6 +395,8 @@ details:not(.workflow-menu)>summary{padding:12px 14px;border-radius:6px;line-hei
 @media(prefers-reduced-motion:no-preference){
     details:not(.workflow-menu,.import-seeds-help,.file-tree details)::details-content{block-size:0;overflow:clip;overflow-clip-margin:6px;interpolate-size:allow-keywords;transition:block-size var(--details-motion-duration) var(--details-motion-easing),content-visibility var(--details-motion-duration) allow-discrete}
     details:not(.workflow-menu,.import-seeds-help,.file-tree details)[open]::details-content{block-size:auto}
+    /* WebKit ignores overflow-clip-margin, so reserve the same 6px of padding for shadows and focus outlines without moving content. */
+    @supports not (overflow-clip-margin:6px){details:not(.workflow-menu,.import-seeds-help,.file-tree details)::details-content{margin:0 -6px -6px;padding:0 6px 6px}}
     details:not(.workflow-menu,.import-seeds-help,.file-tree details)>summary{transition:margin-bottom var(--details-motion-duration) var(--details-motion-easing)}
     .info-page[data-page=settings]>.settings-section{transition:padding-bottom var(--details-motion-duration) var(--details-motion-easing)}
     .info-page[data-page=settings]>.settings-section[data-restoring],.info-page[data-page=settings]>.settings-section[data-restoring]>summary,.info-page[data-page=settings]>.settings-section[data-restoring]::details-content{transition:none}
@@ -823,7 +825,8 @@ details.loaded-tree>summary:focus-visible{outline:2px solid var(--focus);outline
 .dashboard-empty-cell{display:none}
 .dashboard-empty-cell.is-drop-target{border-color:var(--focus);background:var(--active)}
 .dashboard-slot>.dashboard-tile{height:100%;padding-top:46px}
-.dashboard-tile-controls{position:absolute;top:9px;right:9px;z-index:1;display:flex;gap:3px}
+.dashboard-tile-controls{position:absolute;top:9px;right:9px;left:9px;z-index:1;display:flex;justify-content:flex-end;gap:3px;pointer-events:none}
+.dashboard-tile-controls button{pointer-events:auto}
 .workspace .dashboard-tile-controls button{--button-depth:0px;min-width:27px;min-height:27px;padding:2px 5px;background:var(--card);box-shadow:none;transform:none;font-size:15px;line-height:1}
 .workspace .dashboard-tile-controls .dashboard-drag-handle{cursor:grab;color:var(--muted)}
 .workspace .dashboard-tile-controls .dashboard-drag-handle:active{cursor:grabbing}
@@ -896,6 +899,7 @@ details.loaded-tree>summary:focus-visible{outline:2px solid var(--focus);outline
 .activity-select{border:0;text-align:left;background:none;padding:2px 0;color:inherit;min-height:0}
 .activity-select[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
 .info-page:is([data-page=portfolio],[data-page=dashboard]){max-width:1100px;--link:#86b997;--portfolio-gap:16px}
+.info-page[data-page=portfolio]:has(>.card.empty){max-width:1600px}
 .workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .info-page:is([data-page=portfolio],[data-page=dashboard]){--link:#00662c}
 @media(min-width:701px) and (max-width:950px){.portfolio-dashboard[data-layout=custom]{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-dashboard[data-layout=custom][data-metric-count="3"]>.dashboard-slot[data-first-metric=true],.portfolio-dashboard[data-layout=custom][data-metric-count="1"]>.dashboard-slot:has(.metric){grid-column:span 2}}
 @media(max-width:700px){
@@ -1763,9 +1767,9 @@ html[data-theme=uswds] .skip{background:#005ea2}
 @media(min-width:1200px){.graph-radius-control{width:82px}.graph-settings .graph-radius-control .number-plain:not([type=file]){height:44px;min-height:44px;font-size:14px}}
 @media(pointer:coarse){.graph-radius-control{width:120px}}
 @container(max-width:480px){.graph-display-controls{flex-wrap:wrap}.graph-display-controls>.graph-radius-control{flex:1 1 120px;width:auto}}
-.graph-neighborhood-choices,.oakley-toggle,.tag-sort-direction,.tag-sort-key{grid-template-columns:repeat(2,1fr);min-width:76px}
-.graph-neighborhood-choices::before,.oakley-toggle::before,.tag-sort-direction::before,.tag-sort-key::before{width:calc((100% - 7px)/2)}
-.graph-neighborhood-choices[data-selected=on]::before,.oakley-toggle[data-selected=on]::before,.tag-sort-direction[data-selected=on]::before,.tag-sort-key[data-selected=on]::before{transform:translateX(calc(100% + 1px))}
+.graph-neighborhood-choices,.oakley-toggle,.tag-match-mode,.tag-sort-direction,.tag-sort-key{grid-template-columns:repeat(2,1fr);min-width:76px}
+.graph-neighborhood-choices::before,.oakley-toggle::before,.tag-match-mode::before,.tag-sort-direction::before,.tag-sort-key::before{width:calc((100% - 7px)/2)}
+.graph-neighborhood-choices[data-selected=on]::before,.oakley-toggle[data-selected=on]::before,.tag-match-mode[data-selected=on]::before,.tag-sort-direction[data-selected=on]::before,.tag-sort-key[data-selected=on]::before{transform:translateX(calc(100% + 1px))}
 .graph-count{margin:0;color:var(--muted);font-size:11px}
 .graph-message{padding:14px;line-height:1.5}
 .graph-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:16px}
@@ -1910,6 +1914,7 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .page{max-width:2200px}
 .tool-page{max-width:2400px}
 .info-page:is([data-page=portfolio],[data-page=dashboard]){max-width:2000px}
+.info-page[data-page=portfolio]:has(>.card.empty){max-width:2600px}
 .info-page[data-page=geospatial]{max-width:2000px}
 .info-page[data-page=graph]{max-width:2600px}
 .geospatial-map{height:clamp(390px,55dvh,900px)}
@@ -2129,10 +2134,11 @@ html[data-theme=retro] :is(.cm-tooltip,.cm-diagnostic-tooltip){font-family:ui-mo
 .workspace :is(.tabs [role=tab],.theme-choices button,.syntax-theme-choices button,.result-controls button,.workflow-filters button){min-height:44px}
 .workspace :is(.vocabulary-choices,.choice-bar,.skip-check-choices) button{min-height:44px}
 .workspace .skip-check-choices:not(.check-settings-row .skip-check-choices) button{min-width:44px}
-.workspace :is(.graph-neighborhood-choices,.oakley-toggle,.tag-sort-direction,.tag-sort-key) button{min-width:44px}
+.workspace :is(.graph-neighborhood-choices,.oakley-toggle,.tag-match-mode,.tag-sort-direction,.tag-sort-key) button{min-width:44px}
 .workspace .choice-arrow{min-height:44px}
 .readability-threshold-field .number-plain:not([type=file]){height:44px;min-height:44px;font-size:16px}
-.workspace .dashboard-tile-controls button{min-width:44px;min-height:44px}
+/* Prefer 44px touch targets but shrink to fit a narrow tile, never below the 24px WCAG minimum. */
+.workspace .dashboard-tile-controls button{flex:0 1 44px;min-width:24px;min-height:44px}
 .dashboard-slot>.dashboard-tile{padding-top:64px}
 .workflow-menu summary,.import-seeds-help summary{width:44px;height:44px}
 .carousel-controls button{width:44px;height:44px;min-height:44px}

@@ -1085,7 +1085,7 @@ mod ui_tests {
     }
 }
 mod workspace_tests {
-    use crate::workspace::listed_tags;
+    use crate::workspace::{listed_tags, matches_tags};
     use acorn_web::search::SearchPattern;
     use alloc::collections::{BTreeMap, BTreeSet};
 
@@ -1143,6 +1143,35 @@ mod workspace_tests {
             names(&listed_tags(&counts(), &selected, "unselected", "name", false, None)),
             ["energy", "fusion"]
         );
+    }
+    #[test]
+    fn test_matches_tags_and_requires_every_selected_tag() {
+        let keywords = BTreeSet::from(["climate", "grid"]);
+        assert!(matches_tags(&keywords, &BTreeSet::from(["climate".to_owned(), "grid".to_owned()]), true));
+        assert!(!matches_tags(
+            &keywords,
+            &BTreeSet::from(["climate".to_owned(), "fusion".to_owned()]),
+            true
+        ));
+    }
+    #[test]
+    fn test_matches_tags_empty_selection_matches_everything() {
+        assert!(matches_tags(&BTreeSet::new(), &BTreeSet::new(), false));
+        assert!(matches_tags(&BTreeSet::from(["grid"]), &BTreeSet::new(), true));
+    }
+    #[test]
+    fn test_matches_tags_or_accepts_any_selected_tag() {
+        let keywords = BTreeSet::from(["climate", "grid"]);
+        assert!(matches_tags(
+            &keywords,
+            &BTreeSet::from(["climate".to_owned(), "fusion".to_owned()]),
+            false
+        ));
+        assert!(!matches_tags(
+            &keywords,
+            &BTreeSet::from(["energy".to_owned(), "fusion".to_owned()]),
+            false
+        ));
     }
 }
 mod software;

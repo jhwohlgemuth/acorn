@@ -459,7 +459,7 @@ test("tour handles reduced motion, completion, route teardown and missing target
     assert.equal(config.allowKeyboardControl, true);
     assert.equal(config.closeBtnLabel, "Close tour");
     assert.equal(config.showProgress, true);
-    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Start with an example", "Open your data", "Load a repository bucket", "Explore your portfolio", "Review metadata", "Find and inspect identifiers", "Compare content", "Convert metadata", "Analyze software", "Manage your workspace", "Switch appearance"]);
+    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Start with an example", "Open your data", "Start a new record", "Load a repository bucket", "Your workspace at a glance", "Explore your portfolio", "Review metadata", "Tidy up metadata", "Find and inspect identifiers", "Compare content", "Convert metadata", "Map research organizations", "See how research connects", "Analyze software", "Manage your workspace", "Your data stays private", "Switch appearance"]);
     config.onDestroyStarted(null, null, { reason: "done" });
     assert.equal(completed, 1);
     assert.equal(focused, 1);
@@ -474,15 +474,15 @@ test("tour handles reduced motion, completion, route teardown and missing target
     sampleLoaded = true;
     mobile = true;
     await tour.start();
-    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Load a repository bucket", "Explore the workspace", "Switch appearance"]);
+    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Start a new record", "Load a repository bucket", "Explore the workspace", "Switch appearance"]);
     tour.cancel();
     tourTheme = "uswds";
     await tour.start();
-    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Load a repository bucket", "Explore the workspace"]);
+    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Start a new record", "Load a repository bucket", "Explore the workspace"]);
     tour.cancel();
     tourTheme = "grid";
     await tour.start();
-    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Load a repository bucket", "Explore the workspace"]);
+    assert.deepEqual(Array.from(config.steps, (step) => step.popover.title), ["Open your data", "Start a new record", "Load a repository bucket", "Explore the workspace"]);
     tour.cancel();
     missing = true;
     await tour.start();
