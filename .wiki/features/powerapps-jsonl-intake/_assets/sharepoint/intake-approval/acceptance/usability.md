@@ -227,3 +227,17 @@ The participant guide is refreshed with current labeled reference redrawings, [B
 The [current beta evidence](../beta-repair/verification.md#november-12-toggle-positioning-and-reviewer-app-access) records published state–switch–state controls, selected-side ORNL green/checkmark emphasis, desktop interaction and narrow-layout checks, and the refreshed guide. Both apps report no formula errors in fresh Studio sessions.
 
 The owner's later clarification changed the new tester report from a presumed premium error to a possible permission-required launch error. The reviewer app was shared only with the owner. Niki was added as an app User with no invitation email or Co-owner access; Power Apps confirmed the permission change. Her existing reviewer-group membership and four-item Ready batch were preserved. The owner subsequently confirmed “Yes, the form opens” on November 12. Participant launch is therefore owner-confirmed after the sharing repair. Batch loading, decision saves, automatic/contextual summaries, and contributor correction remain unverified; launch alone does not complete PA-40C or the independent walkthrough.
+
+
+## December 7 participant batch
+
+A read-only check found that the coverage dashboard counts only the operational intake list, while every receipt since November 5 went to PA31 through the beta contributor app. Fourteen PA31 receipts (items 25–38, `[2026-11-12T18:37Z, 2026-12-07T21:38Z]`) were outside every batch. Items 25–30 were owner tests and were deliberately left unbatched. The owner selected a window covering only the participant submissions.
+
+`[BETA] Create Approval Batch` (`fc1259dd-b065-4abf-af0d-e70f06d0e760`) created Draft batch 17, `779dd8ed-9ef2-42bf-b0cd-c917c5ebfb34`, for `[2026-11-13T16:00:00Z, 2026-12-07T23:00:00Z)`. `[BETA] Materialize Approval Batch PA40 Intake` (`38042431-96a2-41e6-aab8-06ed9b2a412e`) was turned On for one run at 6:28 PM Eastern, succeeded in 10 seconds, and was returned Off; its only flow-checker warning beforehand was “This flow is off.” The batch is Ready, bound to PA31 source `31a7f178-6729-4252-a2bc-e06a07838f5c`, with SourceHighWaterId 38, SourceCount = ItemCount = UnresolvedCount = 8, and MaterializedAtUtc `2026-12-07T23:28:29Z`.
+
+| Source items | Projects | Submitter |
+|---|---|---|
+| 31–36 | acorn (2), general (2), building-damage-indicators, precision-imagery | Niki (31 is a correction) |
+| 37–38 | global-terrain original and correction | second participant |
+
+No review decision, preparation, finalization, or export was performed. Reviewer read/save of batch 17 remains part of PA-40C.

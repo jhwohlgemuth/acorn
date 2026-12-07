@@ -663,7 +663,10 @@ try {
     });
     assert.deepEqual(await visibleStandards(), ["INV", "KIT", "MK"], "The left arrow moves three options");
     await nextOptions.click();
-    await page.waitForFunction(() => document.querySelector('.choice-control .choice-arrow:last-child')?.disabled);
+    await page.waitForFunction(() => {
+        const scroll = document.querySelector('.choice-scroll[data-choice-group="Standard"]') ?? document.querySelector('.choice-bar[aria-label="Standard"]')?.parentElement;
+        return document.querySelector('.choice-control .choice-arrow:last-child')?.disabled && scroll.scrollWidth - scroll.clientWidth - scroll.scrollLeft < 1;
+    });
     assert.deepEqual(await visibleStandards(), ["RAiD", "RADS", "TXT"], "The right arrow restores the last three options");
     await standardControl.locator(".choice-scroll").evaluate((bar) => { bar.scrollLeft = 0; });
     await page.waitForFunction(() => document.querySelector('.choice-control .choice-arrow:first-child')?.disabled);
