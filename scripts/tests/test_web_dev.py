@@ -170,6 +170,22 @@ class WebDevTests(unittest.TestCase):
             vite.wait.assert_called_once_with(timeout=10)
             restore.assert_called_once()
 
+    def test_map_host_follows_frontend_address(self):
+        cases = [([], "127.0.0.1"), (["--addr", "127.0.0.1"], "127.0.0.1"), (["--addr", "0.0.0.0"], "0.0.0.0")]
+        for address, expected in cases:
+            with self.subTest(address=address):
+                vite = MagicMock(returncode=None, pid=12345)
+                vite.poll.return_value = None
+                dioxus = MagicMock(returncode=0, pid=23456)
+                dioxus.poll.return_value = 0
+                with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "process_control": CONTROL}), \
+                        patch.object(sys, "argv", ["dev.py", "dx", "serve", *address, "--port", "8084"]), \
+                        patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
+                        patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), patch("urllib.request.urlopen"), \
+                        patch("subprocess.Popen", side_effect=[vite, dioxus]) as launch:
+                    with self.assertRaises(SystemExit):
+                        runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
+                self.assertEqual(launch.call_args_list[0].kwargs["env"]["ACORN_MAP_DEV_HOST"], expected)
     def test_rustup_selection_precedes_system_rust_and_preserves_overrides(self):
         original = {"PATH": "/opt/homebrew/bin:/custom/cargo/bin", "RUSTUP_TOOLCHAIN": "custom", "CARGO_HOME": "/custom/cargo"}
         with patch.dict(os.environ, original, clear=True), patch("subprocess.check_output", return_value="/selected/toolchain/bin/rustc\n") as which:

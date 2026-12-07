@@ -1,4 +1,5 @@
 use super::{analyze, analyze_within, GraphAnalysisRequest, ANALYSIS_ELEMENT_LIMIT};
+#[cfg(not(target_arch = "wasm32"))]
 use rustworkx_core::{
     centrality::{betweenness_centrality, closeness_centrality, degree_centrality},
     petgraph::graph::UnGraph,
@@ -41,6 +42,7 @@ fn test_analysis_deduplicates_links_and_measures_bridge_nodes() {
     assert_eq!(a.betweenness, 0.0);
     assert!(close(c.betweenness, 2.0 / 3.0));
 }
+#[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn test_analysis_matches_rustworkx_scores() {
     for (seed, nodes, edges) in [(1, 2, 1), (2, 12, 10), (3, 40, 55), (4, 90, 70), (5, 150, 400)] {
