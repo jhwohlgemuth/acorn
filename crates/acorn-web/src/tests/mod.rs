@@ -1058,6 +1058,67 @@ mod ui_tests {
         assert!(editor_source_file(&workspace, Some(&source)).is_none());
     }
 }
+mod workspace_tests {
+    use crate::workspace::listed_tags;
+    use acorn_web::search::SearchPattern;
+    use alloc::collections::{BTreeMap, BTreeSet};
+
+    fn counts() -> BTreeMap<String, usize> {
+        [("climate", 3), ("energy", 1), ("fusion", 3), ("grid", 2)]
+            .into_iter()
+            .map(|(tag, count)| (tag.to_owned(), count))
+            .collect()
+    }
+    fn names(tags: &[(String, usize)]) -> Vec<&str> {
+        tags.iter().map(|(tag, _)| tag.as_str()).collect()
+    }
+
+    #[test]
+    fn test_listed_tags_count_order_breaks_ties_by_name_and_reverses() {
+        let selected = BTreeSet::new();
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "all", "count", true, None)),
+            ["climate", "fusion", "grid", "energy"]
+        );
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "all", "count", false, None)),
+            ["energy", "grid", "fusion", "climate"]
+        );
+    }
+    #[test]
+    fn test_listed_tags_filters_by_pattern_after_selection_state() {
+        let selected = BTreeSet::from(["energy".to_owned(), "grid".to_owned()]);
+        let pattern = SearchPattern::new("r", false, false).expect("plain pattern");
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "all", "name", false, Some(&pattern))),
+            ["energy", "grid"]
+        );
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "unselected", "name", false, Some(&pattern))),
+            Vec::<&str>::new()
+        );
+    }
+    #[test]
+    fn test_listed_tags_name_order_and_selection_filters() {
+        let selected = BTreeSet::from(["grid".to_owned(), "climate".to_owned()]);
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "all", "name", false, None)),
+            ["climate", "energy", "fusion", "grid"]
+        );
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "all", "name", true, None)),
+            ["grid", "fusion", "energy", "climate"]
+        );
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "selected", "name", false, None)),
+            ["climate", "grid"]
+        );
+        assert_eq!(
+            names(&listed_tags(&counts(), &selected, "unselected", "name", false, None)),
+            ["energy", "fusion"]
+        );
+    }
+}
 mod software;
 mod tabs;
 mod url_intent_tests {

@@ -593,7 +593,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     } }
                     div { class: "graph-display-controls",
                         div { class: "field graph-sort-control", span { "Sort entities" }
-                            div { class: "skip-check-choices", role: "group", "aria-label": "Sort entities",
+                            div { class: "skip-check-choices graph-sort-choices", role: "group", "aria-label": "Sort entities", "data-selected": if sort() == "kind" { "kind" } else { "label" },
                                 button { r#type: "button", "aria-label": "Sort by name", title: "Name A–Z", "aria-pressed": sort() == "label", onclick: move |_| sort.set("label".to_owned()), Icon { name: "sort-title" } }
                                 button { r#type: "button", "aria-label": "Sort by entity type", title: "Entity type", "aria-pressed": sort() == "kind", onclick: move |_| sort.set("kind".to_owned()), Icon { name: "portfolio" } }
                             }

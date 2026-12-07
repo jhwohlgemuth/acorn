@@ -1,6 +1,6 @@
 # ACORN component Storybook
 
-This is an actual Storybook HTML/Vite installation with 133 stories across 23 documented groups: the 17 existing component families, five composed workflow examples, and the complete interactive Oakley playground. It reads specimens from `../index.html`, metadata from `../components.json`, and the production app/map styles. The original offline catalog remains available.
+This is an actual Storybook HTML/Vite installation with 151 stories across 25 documented groups: the 19 component families, five composed workflow examples, and the complete interactive Oakley playground. It reads specimens from `../index.html`, metadata from `../components.json`, and the production app/map styles. The original offline catalog remains available.
 
 From the repository root:
 
@@ -15,6 +15,7 @@ Open http://localhost:6006. This package has its own npm manifest and lockfile; 
 
 - Browse foundations, controls, feedback, containers, navigation, overlays, data, workspace patterns, and Oakley. Each family has an **All States** story plus individual examples.
 - Use **Appearance** for Dark, Light, USWDS, and Grid, and the viewport toolbar for 390px, 768px, and 1280px layouts. **Motion** pauses animations by default for inspection; choose Animated to inspect motion.
+- **Controls → Choice bars** and **Controls → Slide controls** cover every selection control: choice bars (including OFF/ON toggles and the number stepper), three-option and two-state slides, icon slides, sort key and direction, Show filters, multi-select icon groups and Grid accent swatches. Choice bars run the production `assets/scripts/scroll-choice*.js` layout, so they switch to mobile chevron mode (three options per page with previous and next arrows) below 700px or whenever the options are wider than their container. The **Chevron Overflow** story shows that mode at any width; **Mobile Chevron** and the 390px viewport show the touch layout.
 - Use **Controls** to select an example, disable its native controls, or replace the first editable text field/plain button label. Buttons and fields include dedicated disabled and long-content stories.
 - Inspect each story's source locator, CSS selectors, semantic role, keyboard contract, inventory states, and bounded event log. Link clicks are recorded locally instead of navigating away.
 - Open **Interactions** to inspect/replay render, disabled-state, button activation, field editing, and disclosure checks where applicable. **Accessibility** displays axe findings, passes, and checks needing manual review. The **Docs** pages describe each family and expose its controls.
@@ -33,7 +34,7 @@ The **Patterns** group adds 34 examples with controls, documentation and replaya
 | Validation report | Mixed/filtered findings, all passed, not run, 30 findings, collapsed diagnostics, long messages and no findings at a severity. Filterable results, expandable correction advice and bars with a text equivalent. |
 | Details dialog | Closed/open, long title/content and unavailable details. Native modal behavior, accessible naming, scrollable content, Escape dismissal and focus restoration; Docs uses nonmodal previews. |
 
-These examples use synthetic data and local transitions; they do not invoke ACORN validation, load files or call a backend. Storybook tests check the demonstrations, while application smoke tests cover the real workspace and domain operations. Use the Appearance toolbar and viewport presets to compare themes and responsive layouts. The browser suite checks all 34 patterns and the 17 catalog overviews at 390px.
+These examples use synthetic data and local transitions; they do not invoke ACORN validation, load files or call a backend. Storybook tests check the demonstrations, while application smoke tests cover the real workspace and domain operations. Use the Appearance toolbar and viewport presets to compare themes and responsive layouts. The browser suite checks all 34 patterns and the 19 catalog overviews at 390px.
 
 ## Oakley playground
 

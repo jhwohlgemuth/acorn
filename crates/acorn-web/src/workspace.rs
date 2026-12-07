@@ -263,6 +263,36 @@ fn IdentifierDonut(counts: BTreeMap<String, usize>) -> Element {
         .collect();
     rsx! { DonutTile { tile_id: "identifiers", class: "identifier-donut", title: "Identifiers", center_label: "unique IDs", empty_message: "No identifiers in matching activities", description: Some("Unique values across matching activities."), segments } }
 }
+/// Tags to list in the Portfolio tag filter, narrowed by selection state and an optional pattern, then sorted.
+///
+/// `show` is `"selected"`, `"unselected"`, or anything else for all tags. `sort` is `"count"` or anything else
+/// for name order; ties in count order fall back to name order. `descending` reverses the chosen order.
+pub(crate) fn listed_tags(
+    counts: &BTreeMap<String, usize>,
+    selected: &BTreeSet<String>,
+    show: &str,
+    sort: &str,
+    descending: bool,
+    pattern: Option<&SearchPattern>,
+) -> Vec<(String, usize)> {
+    let mut listed = counts
+        .iter()
+        .filter(|(tag, _)| match show {
+            | "selected" => selected.contains(*tag),
+            | "unselected" => !selected.contains(*tag),
+            | _ => true,
+        })
+        .filter(|(tag, _)| pattern.is_none_or(|pattern| pattern.matches(tag)))
+        .map(|(tag, count)| (tag.clone(), *count))
+        .collect::<Vec<_>>();
+    if sort == "count" {
+        listed.sort_by(|left, right| left.1.cmp(&right.1).then_with(|| right.0.cmp(&left.0)));
+    }
+    if descending {
+        listed.reverse();
+    }
+    listed
+}
 #[component]
 pub(crate) fn LoadedFiles(
     summary: String,
@@ -653,6 +683,12 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let case_sensitive = use_signal(|| false);
     let mut status = use_signal(String::new);
     let mut tags = use_signal(BTreeSet::<String>::new);
+    let tag_query = use_signal(String::new);
+    let tag_regex = use_signal(|| false);
+    let tag_case_sensitive = use_signal(|| false);
+    let mut tag_show = use_signal(|| "all");
+    let mut tag_sort = use_signal(|| "name");
+    let mut tag_descending = use_signal(|| false);
     let mut sort = use_signal(|| "title");
     let mut descending = use_signal(|| false);
     let mut layout = use_signal(|| "list");
@@ -696,6 +732,21 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let statuses = session::distribution(listed.iter().map(|(_, value, _)| session::activity_status(value)));
     let status_choices = core::iter::once(String::new()).chain(statuses.keys().cloned()).collect::<Vec<_>>();
     let tag_counts = session::distribution(listed.iter().flat_map(|(_, value, _)| activity_keywords(value)));
+    let tag_pattern = SearchPattern::new(&tag_query(), tag_regex(), tag_case_sensitive());
+    let selected_tag_count = tag_counts.keys().filter(|tag| tags.read().contains(*tag)).count();
+    let tag_show_counts = [
+        ("all", "All", tag_counts.len()),
+        ("selected", "Selected", selected_tag_count),
+        ("unselected", "Unselected", tag_counts.len().saturating_sub(selected_tag_count)),
+    ];
+    let shown_tags = listed_tags(
+        &tag_counts,
+        &tags.read(),
+        tag_show(),
+        tag_sort(),
+        tag_descending(),
+        tag_pattern.as_ref().ok(),
+    );
     let pattern = SearchPattern::new(&search(), regex(), case_sensitive());
     let matches = pattern
         .as_ref()
@@ -873,12 +924,38 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 }
                 if tag_counts.is_empty() { p { class: "small muted", "No keywords in loaded activities" } }
                 else {
+                    details { class: "result-settings tag-filter-settings",
+                        summary { Icon { name: "settings" } "Settings" }
+                        div { class: "result-controls",
+                            SearchField { label: "Filter tags", visible_label: Some("Filter"), placeholder: "Filter keywords", query: tag_query, regex: tag_regex, case_sensitive: tag_case_sensitive, error: tag_pattern.as_ref().err().cloned(), compact: true }
+                            div { class: "tag-filter-settings-row",
+                                div { class: "result-filters", role: "group", "aria-label": "Show tags",
+                                    span { class: "muted", "Show" }
+                                    for (value, label, count) in tag_show_counts {
+                                        button { r#type: "button", "aria-pressed": tag_show() == value, onclick: move |_| tag_show.set(value), "{label}" span { class: "filter-count", "{count}" } }
+                                    }
+                                }
+                                div { class: "result-sort", role: "group", "aria-label": "Sort tags",
+                                    span { class: "muted", "Sort" }
+                                    div { class: "vocabulary-choices tag-sort-key", role: "group", "aria-label": "Sort by", "data-selected": if tag_sort() == "count" { "on" } else { "off" },
+                                        button { r#type: "button", title: "Sort by name", "aria-pressed": tag_sort() == "name", onclick: move |_| tag_sort.set("name"), "Name" }
+                                        button { r#type: "button", title: "Sort by count", "aria-pressed": tag_sort() == "count", onclick: move |_| tag_sort.set("count"), "Count" }
+                                    }
+                                    div { class: "vocabulary-choices tag-sort-direction", role: "group", "aria-label": "Sort direction", "data-selected": if tag_descending() { "on" } else { "off" },
+                                        button { r#type: "button", title: "Ascending", "aria-pressed": !tag_descending(), onclick: move |_| tag_descending.set(false), "A–Z" }
+                                        button { r#type: "button", title: "Descending", "aria-pressed": tag_descending(), onclick: move |_| tag_descending.set(true), "Z–A" }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     div { class: "tag-filter-toolbar",
                         p { class: "small muted", "Show activities with any selected tag." }
                         button { r#type: "button", class: "tag-filter-clear", disabled: tags.read().is_empty(), onclick: move |_| tags.set(BTreeSet::new()), Icon { name: "x" } "Clear" }
                     }
+                    if shown_tags.is_empty() { p { class: "small muted tag-filter-empty", "No tags match these settings." } }
                     div { class: "tag-filter-list", role: "group", "aria-label": "Filter activities by tag",
-                        for (tag, count) in tag_counts.clone() {
+                        for (tag, count) in shown_tags {
                             button { r#type: "button", key: "{tag}", class: "catalog-keyword tag-toggle", "data-tag-color": tag_colors.get(tag.as_str()).copied().unwrap_or_default().to_string(), "aria-pressed": tags.read().contains(&tag), onclick: { let tag = tag.clone(); move |_| tags.set(tags().symmetric_difference(&BTreeSet::from([tag.clone()])).cloned().collect()) },
                                 span { class: "tag-toggle-check", "aria-hidden": "true", "✓" } "{tag}" span { class: "tag-toggle-count", "{count}" }
                             }

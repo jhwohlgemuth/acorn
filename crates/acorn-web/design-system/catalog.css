@@ -19,6 +19,7 @@ body{background:#fff;color:#1b1b1b}
 :root:is([data-theme=retro],[data-theme=uswds]) .catalog-ref,.specimen .workspace:is([data-theme=retro],[data-theme=uswds]) .catalog-item-label{border-radius:0}
 .specimen .catalog-item>:is(button,.status,.badge,.source-feedback,.sample-panel){align-self:flex-start}
 .specimen .catalog-item>p{padding:0;margin:0}
+.specimen .catalog-item:has(.vocabulary-choices,.skip-check-choices,.result-filters,.grid-accent-choices){align-items:flex-start}
 .specimen p{margin:0;padding:0 16px 12px}
 .specimen .workspace{min-height:0;padding:18px}
 .specimen .card{margin:0}

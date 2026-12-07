@@ -1093,8 +1093,14 @@ try {
     await copyCodes();
     await page.getByText("Read bundled SKILL.md", { exact: true }).click();
     const filters = page.getByRole("group", { name: "Filter workflow examples" });
-    await filters.getByRole("button", { name: "Review 1" }).click();
-    assert.equal(await page.locator(".workflow-example").count(), 1);
+    await filters.getByRole("button", { name: "Review 3" }).click();
+    assert.equal(await page.locator(".workflow-example").count(), 6, "toggling a category hides only its workflows");
+    await filters.getByRole("button", { name: "All 9" }).click();
+    assert.equal(await page.locator(".workflow-example").count(), 9, "All shows every workflow when some are hidden");
+    await filters.getByRole("button", { name: "All 9" }).click();
+    assert.equal(await page.locator(".workflow-example").count(), 0, "All hides every workflow when all are shown");
+    await filters.getByRole("button", { name: "Review 3" }).click();
+    assert.equal(await page.locator(".workflow-example").count(), 3);
     const workflow = page.getByRole("article", { name: "Review research text", exact: true });
     const menu = workflow.getByLabel("Actions for Review research text");
     await menu.click();
@@ -1111,8 +1117,8 @@ try {
     await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     await nav("ACORN Skill");
     await page.locator(".workflow-example").last().waitFor();
-    assert.equal(await page.locator(".workflow-example").count(), 4);
-    checks.push("Workflow categories filter cards; menus support Escape, prompt download and related tools");
+    assert.equal(await page.locator(".workflow-example").count(), 9);
+    checks.push("Workflow categories toggle cards on and off; menus support Escape, prompt download and related tools");
     await shot("skill-light");
     await page.locator("#theme-toggle").click();
     await shot("skill-dark");

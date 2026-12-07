@@ -163,7 +163,7 @@ fn ActivityOverview(value: Value) -> Element {
         if let Some(sections) = value.get("sections").filter(|sections| sections.is_object()) {
             if let Some(focus) = sections.get("research").and_then(|research| research.get("focus")).and_then(Value::as_str) {
                 h3 { class: "details-section-title", "Research focus" }
-                p { class: "details-description", "{focus}" }
+                p { class: "details-description details-lead", "{focus}" }
             }
         }
         if has_more { details { class: "activity-more", summary { "More activity details" }
@@ -172,10 +172,17 @@ fn ActivityOverview(value: Value) -> Element {
                     h3 { class: "details-section-title", "Research areas" }
                     ul { class: "details-entities", for area in areas { if let Some(area) = area.as_str() { li { "{area}" } } } }
                 } }
-                for (name, content) in sections.as_object().into_iter().flatten() {
-                    if name != "research" { section { h3 { class: "details-section-title", "{acorn_web::presentation::label(name)}" }
-                        for paragraph in session::many(content) { if let Some(paragraph) = paragraph.as_str() { p { class: "details-description", "{paragraph}" } } }
-                    } }
+                div { class: "details-narrative",
+                    for (name, paragraphs, list) in narrative_sections(sections) {
+                        section { class: "details-narrative-section", "data-section": name,
+                            h3 { class: "details-section-title details-narrative-title",
+                                Icon { name: match name { "mission" => "compass", "challenge" => "alert", "approach" => "list", "impact" => "chart", _ => "book" } }
+                                "{acorn_web::presentation::label(name)}"
+                            }
+                            if list { ul { class: "details-narrative-list", for paragraph in paragraphs { li { "{paragraph}" } } } }
+                            else { for paragraph in paragraphs { p { class: if name == "mission" { "details-description details-lead" } else { "details-description" }, "{paragraph}" } } }
+                        }
+                    }
                 }
             }
             if !session::many(metadata(&value, "websites")).is_empty() {
@@ -430,6 +437,31 @@ fn identifier_href(identifier: &str) -> Option<String> {
 fn metadata<'a>(value: &'a Value, field: &str) -> &'a Value {
     value.get("meta").and_then(|meta| meta.get(field)).unwrap_or(&Value::Null)
 }
+/// Narrative RAD sections in reading order (mission, challenge, approach, impact, then others by name).
+///
+/// Each entry holds the section name, its non-blank paragraphs, and whether it reads as a list (an array with
+/// more than one paragraph). `research` and sections without text are omitted.
+fn narrative_sections(sections: &Value) -> Vec<(&str, Vec<&str>, bool)> {
+    let order = ["mission", "challenge", "approach", "impact"];
+    let mut narrative = sections
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(name, _)| name.as_str() != "research")
+        .map(|(name, content)| {
+            let paragraphs = session::many(content)
+                .into_iter()
+                .filter_map(Value::as_str)
+                .filter(|paragraph| !paragraph.trim().is_empty())
+                .collect::<Vec<_>>();
+            let list = content.is_array() && paragraphs.len() > 1;
+            (name.as_str(), paragraphs, list)
+        })
+        .filter(|(_, paragraphs, _)| !paragraphs.is_empty())
+        .collect::<Vec<_>>();
+    narrative.sort_by_key(|(name, _, _)| (order.iter().position(|known| known == name).unwrap_or(order.len()), *name));
+    narrative
+}
 pub(crate) fn open(mut drawer: Signal<Option<Detail>>, detail: Detail) {
     script::remember_details_focus();
     drawer.set(Some(detail));
@@ -452,5 +484,25 @@ mod tests {
     fn test_identifier_links_reject_active_content() {
         assert_eq!(identifier_href("javascript:alert(1)"), None);
         assert_eq!(identifier_href("10.1234/example"), Some("https://doi.org/10.1234/example".into()));
+    }
+    #[test]
+    fn test_narrative_sections_follow_reading_order_and_skip_blank_text() {
+        let sections = json!({
+            "approach": ["Map glints.", "Track changes."],
+            "challenge": "Why does light shift?",
+            "impact": ["", "  "],
+            "mission": "Build an atlas.",
+            "notes": ["Single note."],
+            "research": {"focus": "Light"}
+        });
+        assert_eq!(
+            narrative_sections(&sections),
+            vec![
+                ("mission", vec!["Build an atlas."], false),
+                ("challenge", vec!["Why does light shift?"], false),
+                ("approach", vec!["Map glints.", "Track changes."], true),
+                ("notes", vec!["Single note."], false),
+            ]
+        );
     }
 }

@@ -1,6 +1,7 @@
 use crate::script;
 use crate::syntax::{CodeBlock, CopyButton};
 use crate::ui::{Icon, Route};
+use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 use serde_json::Value;
 
@@ -128,7 +129,7 @@ pub(crate) fn Skill(compact: bool) -> Element {
 }
 #[component]
 fn WorkflowExamples() -> Element {
-    let mut category = use_signal(|| "All");
+    let mut hidden = use_signal(BTreeSet::<&'static str>::new);
     let examples = [
         (
             "Validate",
@@ -139,20 +140,44 @@ fn WorkflowExamples() -> Element {
             "research-activity",
         ),
         (
+            "Validate",
+            "filecheck",
+            "Validate a metadata standard",
+            "Check a CITATION.cff, DataCite, or other standard file against its own rules.",
+            "Use $acorn to validate this CITATION.cff against its metadata standard and explain each finding before suggesting changes.",
+            "metadata-standard",
+        ),
+        (
             "Convert",
-            "diff",
+            "shuffle",
             "Convert metadata",
             "Map metadata to DataCite and review any information lost in conversion.",
             "Use $acorn to convert this metadata to DataCite and explain any conversion losses.",
             "crosswalk",
         ),
         (
+            "Convert",
+            "code",
+            "Format metadata",
+            "Normalize metadata syntax and vocabulary, then review what changed.",
+            "Use $acorn to format this metadata with strict RAD vocabulary matching and summarize every change it makes.",
+            "format",
+        ),
+        (
             "Inspect",
-            "search",
+            "eye",
             "Inspect identifiers",
             "Check identifier syntax locally, without resolving identifiers online.",
             "Use $acorn to inspect the identifiers in this document without resolving them on the network.",
             "inspect",
+        ),
+        (
+            "Inspect",
+            "search",
+            "Discover identifiers",
+            "Find and normalize DOIs, ORCID iDs, and other identifiers in text.",
+            "Use $acorn to find and normalize the persistent identifiers in this text without resolving them on the network.",
+            "discover",
         ),
         (
             "Review",
@@ -162,20 +187,54 @@ fn WorkflowExamples() -> Element {
             "Use $acorn to assess this research summary’s readability and suggest clearer wording.",
             "readability",
         ),
+        (
+            "Review",
+            "shield",
+            "Assess FAIR alignment",
+            "Check how findable, accessible, interoperable, and reusable metadata is.",
+            "Use $acorn to assess how well this research activity follows the FAIR principles and suggest the improvements with the most impact.",
+            "fair",
+        ),
+        (
+            "Review",
+            "diff",
+            "Review changes",
+            "Compare two versions of a document and summarize what meaningfully changed.",
+            "Use $acorn to compare these two versions of this research activity and summarize the meaningful content changes.",
+            "diff",
+        ),
     ];
+    let categories = ["Validate", "Convert", "Inspect", "Review"];
+    let all_selected = hidden.read().is_empty();
+    let visible = examples
+        .into_iter()
+        .filter(|example| !hidden.read().contains(example.0))
+        .collect::<Vec<_>>();
     rsx! {
         section { class: "workflow-examples", "aria-labelledby": "workflow-heading",
             h2 { id: "workflow-heading", "Workflow examples" }
             p { class: "small muted", "Choose a workflow and copy its prompt into your agent session." }
-            div { class: "workflow-filters", role: "group", "aria-label": "Filter workflow examples",
-                for filter in ["All", "Validate", "Convert", "Inspect", "Review"] {
-                    button { r#type: "button", "aria-pressed": category() == filter, onclick: move |_| category.set(filter),
-                        "{filter} " span { class: "filter-count", {examples.iter().filter(|example| filter == "All" || example.0 == filter).count().to_string()} }
+            div { class: "result-filters workflow-filters", role: "group", "aria-label": "Filter workflow examples",
+                span { class: "muted", "Show" }
+                button { r#type: "button", "aria-pressed": all_selected,
+                    title: if all_selected { "Hide all workflows" } else { "Show all workflows" },
+                    onclick: move |_| hidden.set(if all_selected { categories.into_iter().collect() } else { BTreeSet::new() }),
+                    "All" span { class: "filter-count", "{examples.len()}" }
+                }
+                for category in categories {
+                    button { r#type: "button", "aria-pressed": !hidden.read().contains(category),
+                        onclick: move |_| {
+                            let mut next = hidden();
+                            if !next.insert(category) { next.remove(category); }
+                            hidden.set(next);
+                        },
+                        "{category}" span { class: "filter-count", {examples.iter().filter(|example| example.0 == category).count().to_string()} }
                     }
                 }
             }
+            if visible.is_empty() { p { class: "small muted workflow-empty", "No workflows shown. Choose a category to show its workflows." } }
             div { class: "workflow-grid",
-                for (kind, icon, title, description, prompt, tool) in examples.into_iter().filter(|example| category() == "All" || example.0 == category()) {
+                for (kind, icon, title, description, prompt, tool) in visible {
                     article { key: "{title}", class: "card workflow-example", "data-category": kind, "aria-label": title,
                         div { class: "workflow-header",
                             span { class: "workflow-icon", Icon { name: icon } }

@@ -1,6 +1,7 @@
 import catalog from "../components.json";
 import markup from "../index.html?raw";
 import { expect, fn, userEvent } from "storybook/test";
+import { wireControls } from "./controls.js";
 
 const documentTemplate = new DOMParser().parseFromString(markup, "text/html");
 const componentFor = (id) => catalog.components.find((component) => component.id === id);
@@ -28,7 +29,7 @@ async function exercise({ canvasElement, step }) {
             await expect(canvasElement.querySelector("output")).toHaveTextContent(log);
         });
     }
-    const button = preview.querySelector("button:enabled");
+    const button = [...preview.querySelectorAll("button:enabled")].find((candidate) => candidate.checkVisibility());
     if (button) {
         await step("Activate the native button with the keyboard", async () => {
             button.focus();
@@ -118,6 +119,7 @@ function render(id, args, context) {
             else if (attribute.value.includes("url(#")) node.setAttribute(attribute.name, attribute.value.replace(/url\(#([^)]*)\)/g, (original, value) => identifiers.has(value) ? `url(#${identifiers.get(value)})` : original));
         }
     }
+    wireControls(specimen, prefix);
     preview.append(specimen);
     const facts = element("dl", "", "story-facts");
     for (const [name, value] of [["Source", component.source], ["CSS selectors", component.selector], ["Semantic role", component.role], ["Keyboard contract", component.keyboard], ["Inventory states", component.states.join(", ")], ["Selected example", args.specimen], ["Test scope", "Render, native focus/edit/activation/disclosure checks. Accessibility findings appear in the Accessibility panel; manual assistive-technology and Dioxus acceptance remain separate."]]) {
