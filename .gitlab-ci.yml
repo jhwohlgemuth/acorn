@@ -1,8 +1,8 @@
 include:
-  - project: research-enablement/templates
+  - project: metascience/templates
     file: /gitlab/powerautomate-report.gitlab-ci.yml
     ref: main
-  - project: research-enablement/templates
+  - project: metascience/templates
     file: /gitlab/rust-release.gitlab-ci.yml
     ref: main
   - local: .gitlab/ci/acornd.yml
@@ -21,8 +21,8 @@ variables:
   CARGO_NET_RETRY: "3"
   CARGO_HTTP_TIMEOUT: "120"
   NIGHTLY_TOOLCHAIN: nightly-2026-08-01
-  CHANGELOG: https://code.ornl.gov/research-enablement/acorn/-/blob/main/CHANGELOG.md
-  HOMEBREW_TAP_REPO_URL: https://code.ornl.gov/research-enablement/homebrew-acorn.git
+  CHANGELOG: https://code.ornl.gov/metascience/acorn/-/blob/main/CHANGELOG.md
+  HOMEBREW_TAP_REPO_URL: https://code.ornl.gov/metascience/homebrew-acorn.git
   HOMEBREW_TAP_FORMULA_PATH: Formula/acorn-cli.rb
   IS_VERSION_TAGGED: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
 
