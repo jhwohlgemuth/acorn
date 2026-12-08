@@ -69,7 +69,7 @@ test("catalog renders offline at desktop and mobile widths", async () => {
             await page.locator("#catalog-theme").selectOption(theme);
             assert.equal(await page.locator("#buttons .workspace").getAttribute("data-theme"), theme);
             assert.notEqual(await page.locator("#buttons .workspace").evaluate((element) => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");
-            const primary = await page.locator("#buttons button.primary").evaluate((element) => getComputedStyle(element).backgroundColor);
+            const primary = await page.locator("#buttons button.primary:not(:disabled)").evaluate((element) => getComputedStyle(element).backgroundColor);
             assert.notEqual(primary, "rgba(0, 0, 0, 0)");
             if (["dark", "light", "uswds"].includes(theme)) {
                 const expected = theme === "uswds" ? "rgb(0, 94, 162)" : "rgb(0, 102, 44)";
