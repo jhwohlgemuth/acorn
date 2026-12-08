@@ -8,6 +8,72 @@ use derive_more::Display;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// Logical operation executed on error-corrected qubits.
+#[derive(Clone, Debug, Display, Deserialize, PartialEq, Serialize, JsonSchema)]
+pub enum LogicalOperation {
+    /// Logical state preparation or initialization.
+    Initialization,
+    /// Logical measurement.
+    Measurement,
+    /// Logical identity/no-op.
+    #[serde(alias = "identity", alias = "noop", alias = "no-op")]
+    Identity,
+    /// Reset qubits to a defined state.
+    #[serde(alias = "reset")]
+    Reset,
+    /// Pauli operation (X, Y, or Z) when the specific axis is unspecified.
+    #[serde(alias = "pauli")]
+    Pauli,
+    /// Logical Pauli-X operation.
+    X,
+    /// Logical Pauli-Y operation.
+    Y,
+    /// Logical Pauli-Z operation.
+    Z,
+    /// Hadamard.
+    H,
+    /// Phase (S) gate.
+    S,
+    /// Adjoint of the phase (S-dagger) gate.
+    SDagger,
+    /// Logical T gate (typically via magic state).
+    T,
+    /// Adjoint of the T (T-dagger) gate.
+    TDagger,
+    /// Arbitrary phase rotation.
+    Phase,
+    /// Arbitrary rotation around the X axis.
+    RX,
+    /// Arbitrary rotation around the Y axis.
+    RY,
+    /// Arbitrary rotation around the Z axis.
+    RZ,
+    /// Logical controlled-NOT.
+    CNOT,
+    /// Logical controlled-Z.
+    CZ,
+    /// Logical controlled phase gate.
+    CPhase,
+    /// Greenberger, Horne, Zeilinger state preparation or gate operation.
+    GHZ,
+    /// Swap gate.
+    SWAP,
+    /// Controlled-SWAP (Fredkin) gate.
+    CSWAP,
+    /// Logical iSWAP gate.
+    ISwap,
+    /// Logical square-root-of-SWAP gate.
+    SqrtSWAP,
+    /// Logical Toffoli (controlled-controlled-NOT) gate.
+    Toffoli,
+    /// Logical controlled-controlled-Z gate.
+    CCZ,
+    /// Magic state distillation or injection.
+    MagicState,
+    /// Another logical operation.
+    #[display("{}", _0)]
+    Other(String),
+}
 /// Chip or system model name for a quantum processing unit (QPU)
 #[derive(Clone, Debug, Display, Deserialize, PartialEq, Serialize, JsonSchema)]
 pub enum Model {
@@ -217,7 +283,7 @@ pub enum Topology {
 #[derive(Clone, Debug, Display, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[display("operation: {operation}, duration: {duration:?}, resource cost: {resource_cost:?}")]
 pub struct LogicalGate {
-    pub operation: String,
+    pub operation: LogicalOperation,
     pub duration: Option<Nanoseconds>,
     pub resource_cost: Option<String>,
 }
