@@ -1,3 +1,12 @@
+## Implementation — TOML document support (TOM)
+- Plan: `.wiki/features/toml-document-support.md`; active phase: none; state: TOM-01 complete and pruned; TOM-02, TOM-03 and TOM-05 ready; TOM-10 blocked on a cargo-fuzz host.
+- Authorized scope and decisions: TOM-01 only. Owner decisions 2026-12-08: `+++` for TOML front matter, drop null keys on write, read-only TOML RADs.
+- Baseline and local work: `0ab83a17`, uncommitted. Changed `Cargo.toml`, `Cargo.lock`, `crates/acorn-core/Cargo.toml`, `crates/acorn-core/src/util/alloc/mod.rs`, `crates/acorn-core/src/util/alloc/tests.rs`, `deny.toml`, `fuzz/Cargo.toml`, `fuzz/Cargo.lock`; added `crates/acorn-core/src/util/alloc/toml/{mod.rs,tests.rs}` and `fuzz/fuzz_targets/toml_value.rs`; updated `.wiki` plan and indexes.
+- Verified state (uncommitted tree, 2026-12-08): `cargo nextest run -p acorn-core toml frontmatter alloc` 41 passed; `cargo nextest run -p acorn-lib -p acorn-schema -E 'test(/frontmatter|agent|document|markdown|logbook|prompt/)'` 95 passed; `cargo clippy -p acorn-core --no-deps --all-targets` no warnings; `make check-wasm` passed; `cargo deny check bans` passed and failed as expected with `unbounded` enabled on purpose; `cargo audit` no TOML-crate entries; `cargo check --bin toml_value` in `fuzz/` passed; wiki validator passed.
+- Remaining work: TOM-02 onward and TOM-10, linked in the plan.
+- Blockers: the fuzz run needs nightly Rust plus `cargo-fuzz`, which is not installed here.
+- Next action: start TOM-02 (ACRE `.acorn.toml`), or TOM-03 then TOM-05 in sequence because both edit `alloc/mod.rs`.
+
 ## Implementation — Minted research-activity names (AID)
 - Plan: `.wiki/features/rad-activity-identifiers.md`; active phase: none; state: blocked on owner decisions.
 - Authorized scope and decisions: AID-01 only. Mintability compatibility was decided on 2026-12-05: `rules::kebabcase` now rejects empty, non-ASCII and malformed-hyphen values. Namespace authority and stability policy remain owner decisions.

@@ -13,6 +13,7 @@
 //! assert_eq!(version.major, 1);
 //! ```
 //!
+pub use self::toml::{decode_toml_value, encode_toml_value, MAX_TOML_BYTES};
 #[cfg(feature = "std")]
 use super::constants::app::{EXEC_HEADER_PREFIX, MAX_EXEC_BYTES};
 use super::constants::{CROCKFORD_BASE32_ALPHABET, LINE_SEPARATOR};
@@ -46,6 +47,7 @@ use std::path::{Path, PathBuf};
 use strum::EnumIs;
 use urlencoding::encode;
 
+mod toml;
 static DATE_TIME_PARSER: DateTimeParser = DateTimeParser::new();
 /// Trait for augmenting data with linked data context
 pub trait LinkedData {
@@ -1664,6 +1666,8 @@ pub fn format_bytes(bytes: u64) -> String {
     }
 }
 /// Parse frontmatter and body from content that contains YAML frontmatter (e.g., Markdown, dotprompt, etc.)
+///
+/// The opening `---` must be the first line, after an optional byte order mark and blank lines, and the closing `---` must be on its own line.
 /// ### Example
 /// Input
 /// ```markdown
@@ -1684,7 +1688,7 @@ where
     S: AsRef<str>,
 {
     let content = value.as_ref();
-    let pattern = r"(?s)---\s*(?<frontmatter>.*?)\s*---\s*(?<body>.*)";
+    let pattern = r"(?sm)\A\x{FEFF}?(?:[ \t]*\r?\n)*---[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^---[ \t]*\r?$\s*(?<body>.*)";
     let groups = vec!["frontmatter", "body"];
     let lookup = regex_capture_lookup(pattern, content, groups);
     (

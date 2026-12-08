@@ -73,6 +73,14 @@ deny = []
 skip = []
 skip-tree = []
 
+[[bans.features]]
+crate = "toml"
+deny = ["unbounded"]
+
+[[bans.features]]
+crate = "toml_parser"
+deny = ["unsafe"]
+
 [sources]
 unknown-registry = "warn"
 unknown-git = "warn"

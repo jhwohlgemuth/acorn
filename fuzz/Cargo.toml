@@ -36,5 +36,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "toml_value"
+path = "fuzz_targets/toml_value.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
 members = ["."]

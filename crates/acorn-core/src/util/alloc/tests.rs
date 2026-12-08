@@ -1,9 +1,9 @@
 #[cfg(feature = "std")]
 use super::MimeType;
 use super::{
-    detect_json, escape_ntriples_literal, expand_brace_glob, merge_unique, merge_unique_by, redact_sensitive_text, split_list, stable_deduplicate,
-    to_ascii_alphanumeric, Checksum, ChecksumAlgorithm, ParseOptions, ParseOptionsExt, SemanticVersion, StringConversion, StringExt,
-    StringInterpolation,
+    detect_json, escape_ntriples_literal, expand_brace_glob, frontmatter_and_body, merge_unique, merge_unique_by, redact_sensitive_text, split_list,
+    stable_deduplicate, to_ascii_alphanumeric, Checksum, ChecksumAlgorithm, ParseOptions, ParseOptionsExt, SemanticVersion, StringConversion,
+    StringExt, StringInterpolation,
 };
 use crate::prelude::alloc::{String, ToString};
 use crate::util::constants::app::EXEC_HEADER_PREFIX;
@@ -115,6 +115,24 @@ fn test_checksum_from_uses_default_algorithm_for_malformed_values() {
 fn test_escape_ntriples_literal_escapes_string_delimiters_and_controls() {
     assert_eq!(escape_ntriples_literal("plain"), "plain");
     assert_eq!(escape_ntriples_literal("a\\b\"c\n\r\t"), "a\\\\b\\\"c\\n\\r\\t");
+}
+#[test]
+fn test_frontmatter_and_body_requires_anchored_delimiters() {
+    assert_eq!(
+        frontmatter_and_body("\u{feff}\n---\nname: a\n---\nbody"),
+        (Some("name: a".to_string()), "body".to_string())
+    );
+    assert_eq!(
+        frontmatter_and_body("---\r\nname: a\r\n---\r\nbody"),
+        (Some("name: a".to_string()), "body".to_string())
+    );
+    assert_eq!(frontmatter_and_body("intro\n---\nname: a\n---\nbody").0, None);
+    assert_eq!(frontmatter_and_body("---\nname: a---b\n---\nbody").0, Some("name: a---b".to_string()));
+    assert_eq!(
+        frontmatter_and_body("---\nname: a\n---\nbody\n---\nname: b\n---\ntail"),
+        (Some("name: a".to_string()), "body\n---\nname: b\n---\ntail".to_string())
+    );
+    assert_eq!(frontmatter_and_body("  ---\nname: a\n---\nbody").0, None);
 }
 #[test]
 fn test_mime_type_ensure_supported_accepts_only_declared_formats() {

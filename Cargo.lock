@@ -143,6 +143,7 @@ dependencies = [
  "serde_norway",
  "strsim",
  "strum 0.28.0",
+ "toml 1.1.2+spec-1.1.0",
  "triomphe",
  "trybuild",
  "urlencoding",
