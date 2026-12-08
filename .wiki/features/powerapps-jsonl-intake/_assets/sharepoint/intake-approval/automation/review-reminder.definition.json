@@ -1,0 +1,317 @@
+{
+  "metadata": {
+    "workflowEntityId": null,
+    "processAdvisorMetadata": null,
+    "flowChargedByPaygo": null,
+    "flowclientsuspensionreason": "None",
+    "flowclientsuspensiontime": null,
+    "flowclientsuspensionreasondetails": "",
+    "creator": {
+      "id": "ea4ab5d4-f4e4-4978-87e2-7aee39b6c1b8",
+      "type": "User",
+      "tenantId": "db3dbd43-4c4b-4544-9f8a-0553f9f5f25e"
+    },
+    "provisioningMethod": "FromDefinition",
+    "failureAlertSubscription": true,
+    "clientLastModifiedTime": "2026-10-27T13:07:30.6981186Z",
+    "lastModifiedBy": "ea4ab5d4-f4e4-4978-87e2-7aee39b6c1b8",
+    "connectionKeySavedTimeKey": "2026-10-27T13:05:56.4223062Z",
+    "creationSource": null
+  },
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "$connections": {
+      "defaultValue": {},
+      "type": "Object"
+    },
+    "$authentication": {
+      "defaultValue": {},
+      "type": "SecureObject"
+    }
+  },
+  "triggers": {
+    "Recurrence": {
+      "type": "Recurrence",
+      "recurrence": {
+        "frequency": "Month",
+        "interval": 1,
+        "startTime": "2026-12-10T09:00:00",
+        "timeZone": "Eastern Standard Time"
+      },
+      "evaluatedRecurrence": {
+        "frequency": "Month",
+        "interval": 1,
+        "startTime": "2026-12-10T09:00:00",
+        "timeZone": "Eastern Standard Time"
+      },
+      "runtimeConfiguration": {
+        "concurrency": {
+          "runs": 1
+        }
+      }
+    }
+  },
+  "actions": {
+    "Initialize_reminder_lines": {
+      "type": "InitializeVariable",
+      "runAfter": {},
+      "inputs": {
+        "variables": [
+          {
+            "name": "ReminderLines",
+            "type": "array",
+            "value": []
+          }
+        ]
+      }
+    },
+    "Read_batches": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+          "$orderby": "PeriodEndUtc asc",
+          "$top": 500
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Initialize_reminder_lines": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 500
+        }
+      }
+    },
+    "Ready_batches": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_batches')?['value']",
+        "where": "@and(equals(item()?['State']?['Value'],'Ready'),greaterOrEquals(ticks(item()?['PeriodStartUtc']),ticks('2026-11-13T16:00:00Z')))"
+      },
+      "runAfter": {
+        "Read_batches": [
+          "Succeeded"
+        ]
+      }
+    },
+    "For_each_ready_batch": {
+      "type": "Foreach",
+      "foreach": "@body('Ready_batches')",
+      "runAfter": {
+        "Ready_batches": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "concurrency": {
+          "repetitions": 1
+        }
+      },
+      "actions": {
+        "Read_batch_items": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetItems"
+            },
+            "parameters": {
+              "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+              "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+              "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),items('For_each_ready_batch')?['BatchId'],decodeUriComponent('%27'))",
+              "$top": 5000
+            },
+            "authentication": "@parameters('$authentication')",
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            },
+            "paginationPolicy": {
+              "minimumItemCount": 5000
+            }
+          }
+        },
+        "Unresolved_items": {
+          "type": "Query",
+          "inputs": {
+            "from": "@body('Read_batch_items')?['value']",
+            "where": "@or(not(equals(item()?['ValidationState']?['Value'],'Valid')),not(or(equals(item()?['Decision']?['Value'],'Approve'),and(equals(item()?['Decision']?['Value'],'Exclude'),not(empty(trim(coalesce(item()?['DecisionReason'],''))))))))"
+          },
+          "runAfter": {
+            "Read_batch_items": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Has_unresolved": {
+          "type": "If",
+          "runAfter": {
+            "Unresolved_items": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "greater": [
+              "@length(body('Unresolved_items'))",
+              0
+            ]
+          },
+          "actions": {
+            "Add_reminder_line": {
+              "type": "AppendToArrayVariable",
+              "runAfter": {},
+              "inputs": {
+                "name": "ReminderLines",
+                "value": "@concat('<li>',coalesce(items('For_each_ready_batch')?['Title'],items('For_each_ready_batch')?['BatchId']),': ',string(length(body('Unresolved_items'))),' of ',string(length(body('Read_batch_items')?['value'])),' items still need a decision</li>')"
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        }
+      }
+    },
+    "Needs_reminder": {
+      "type": "If",
+      "runAfter": {
+        "For_each_ready_batch": [
+          "Succeeded"
+        ]
+      },
+      "expression": {
+        "greater": [
+          "@length(variables('ReminderLines'))",
+          0
+        ]
+      },
+      "actions": {
+        "Read_group_42_reminder": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "HttpRequest"
+            },
+            "parameters": {
+              "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/sitegroups/getbyid(42)/users",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata"
+              }
+            },
+            "authentication": "@parameters('$authentication')",
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Members_reminder": {
+          "type": "Query",
+          "inputs": {
+            "from": "@body('Read_group_42_reminder')?['value']",
+            "where": "@not(empty(item()?['Email']))"
+          },
+          "runAfter": {
+            "Read_group_42_reminder": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Recipients_reminder": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('Members_reminder')",
+            "select": "@toLower(item()?['Email'])"
+          },
+          "runAfter": {
+            "Members_reminder": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Message_each_reminder": {
+          "type": "Foreach",
+          "foreach": "@union(body('Recipients_reminder'),body('Recipients_reminder'))",
+          "actions": {
+            "Message_reminder": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                  "connectionName": "shared_teams",
+                  "operationId": "PostMessageToConversation"
+                },
+                "parameters": {
+                  "poster": "Flow bot",
+                  "location": "Chat with Flow bot",
+                  "body/recipient": "@item()",
+                  "body/messageBody": "<p>ACORN // Sponsor Highlights review</p><h2>Review reminder</h2><ul>@{join(variables('ReminderLines'),'')}</ul><p>Finalize runs on the 15th (03:00 ET) and retries daily until every item is resolved.</p>"
+                },
+                "authentication": "@parameters('$authentication')",
+                "retryPolicy": {
+                  "type": "none"
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "runAfter": {
+            "Recipients_reminder": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Skip_no_open_items": {
+            "type": "Compose",
+            "inputs": "Every Ready batch is fully decided.",
+            "runAfter": {}
+          }
+        }
+      }
+    }
+  }
+}

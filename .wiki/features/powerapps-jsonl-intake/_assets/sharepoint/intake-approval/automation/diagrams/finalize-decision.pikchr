@@ -1,0 +1,29 @@
+scale = 1
+fontscale = 1.15
+color = 0x183C43
+S: box "Daily run" bold "03:00 ET, every day" wid 2.2in ht 0.8in rad 0.08in fill 0xE7F3E9 thickness 0
+Q: box "Is a batch due?" bold "Ready · before the 15th only" "if created in an earlier month" same ht 0.95in fill 0xE7F3E9 at S+(2.7in,0)
+A: box "Every item decided?" bold "Approve, or exclude + reason" same fill 0xE7F3E9 at Q+(2.7in,0)
+N: box "Stop" bold "Nothing due today" same ht 0.8in fill 0xF1F4F4 at Q+(0,1.3in)
+W: box "Remind reviewers" bold "Stop; retry tomorrow" same ht 0.8in fill 0xE7F3E9 at A+(0,1.3in)
+P: box "Prepare + finalize" bold "Freeze approved manifest" same ht 0.8in fill 0xE7F3E9 at A+(0,-1.45in)
+T: box "Notify in Teams" bold "Reviewers + finalizers" same ht 0.8in fill 0xE7F3E9 at Q+(0,-1.45in)
+X: box "Publish logbook" bold "04:30 ET exporter run" same ht 0.8in fill 0xE7F3E9 at S+(0,-1.45in)
+arrow from S.e to Q.w thick color 0x00662C
+arrow from Q.e to A.w thick color 0x00662C
+text "yes" small at ((Q.e.x+A.w.x)/2, Q.y+0.14in)
+arrow from Q.n to N.s dashed color 0x506A70
+text "no" small at (Q.x+0.18in, (Q.n.y+N.s.y)/2)
+arrow from A.n to W.s dashed color 0x506A70
+text "no" small at (A.x+0.18in, (A.n.y+W.s.y)/2)
+arrow from A.s to P.n+(0,0.12in) thick color 0x00662C
+text "yes" small at (A.x+0.25in, (A.s.y+P.n.y)/2)
+arrow from P.w to T.e thick color 0x00662C
+arrow from T.w to X.e dashed color 0x506A70
+box "SCHEDULE" bold small wid 1.15in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at S.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at Q.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at A.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at W.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at P.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at T.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at X.n

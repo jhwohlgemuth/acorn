@@ -1,0 +1,4668 @@
+{
+  "metadata": {
+    "workflowEntityId": null,
+    "processAdvisorMetadata": null,
+    "flowChargedByPaygo": null,
+    "flowclientsuspensionreason": "None",
+    "flowclientsuspensiontime": null,
+    "flowclientsuspensionreasondetails": "",
+    "creator": {
+      "id": "ea4ab5d4-f4e4-4978-87e2-7aee39b6c1b8",
+      "type": "User",
+      "tenantId": "db3dbd43-4c4b-4544-9f8a-0553f9f5f25e"
+    },
+    "provisioningMethod": "FromDefinition",
+    "failureAlertSubscription": true,
+    "clientLastModifiedTime": "2026-10-27T13:07:30.6981186Z",
+    "lastModifiedBy": "ea4ab5d4-f4e4-4978-87e2-7aee39b6c1b8",
+    "connectionKeySavedTimeKey": "2026-10-27T13:05:56.4223062Z",
+    "creationSource": null
+  },
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "$connections": {
+      "defaultValue": {},
+      "type": "Object"
+    },
+    "$authentication": {
+      "defaultValue": {},
+      "type": "SecureObject"
+    }
+  },
+  "triggers": {
+    "Recurrence": {
+      "type": "Recurrence",
+      "recurrence": {
+        "frequency": "Day",
+        "interval": 1,
+        "startTime": "2026-12-08T03:00:00",
+        "timeZone": "Eastern Standard Time"
+      },
+      "evaluatedRecurrence": {
+        "frequency": "Day",
+        "interval": 1,
+        "startTime": "2026-12-08T03:00:00",
+        "timeZone": "Eastern Standard Time"
+      },
+      "runtimeConfiguration": {
+        "concurrency": {
+          "runs": 1
+        }
+      }
+    }
+  },
+  "actions": {
+    "Initialize_mapping_PA37A": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "ProjectionMap",
+            "type": "Object",
+            "value": {}
+          }
+        ]
+      },
+      "runAfter": {}
+    },
+    "Initialize_candidates_PA37A": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "CandidateRows",
+            "type": "Array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_mapping_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Initialize_exclusions_PA37A": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "ExcludedRows",
+            "type": "Array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_candidates_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Initialize_used_ids_PA37A": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "UsedApprovedIds",
+            "type": "Array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_exclusions_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Initialize_verified_PA37B": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "VerifiedRows",
+            "type": "Array",
+            "value": []
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_used_ids_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Initialize_total_PA37B": {
+      "type": "InitializeVariable",
+      "inputs": {
+        "variables": [
+          {
+            "name": "TotalPayloadBytes",
+            "type": "Integer",
+            "value": 0
+          }
+        ]
+      },
+      "runAfter": {
+        "Initialize_verified_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_automation_user": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "HttpRequest"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "parameters/method": "GET",
+          "parameters/uri": "_api/web/currentuser",
+          "parameters/headers": {
+            "Accept": "application/json;odata=nometadata"
+          }
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Initialize_total_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Automation_identity": {
+      "type": "Compose",
+      "inputs": "@toLower(last(split(body('Read_automation_user')?['LoginName'],'|')))",
+      "runAfter": {
+        "Read_automation_user": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Local_now": {
+      "type": "Compose",
+      "inputs": "@convertFromUtc(utcNow(),'Eastern Standard Time','yyyy-MM-ddTHH:mm:ss')",
+      "runAfter": {
+        "Automation_identity": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Month_start_utc": {
+      "type": "Compose",
+      "inputs": "@convertToUtc(startOfMonth(outputs('Local_now'),'yyyy-MM-ddTHH:mm:ss'),'Eastern Standard Time','yyyy-MM-ddTHH:mm:ssZ')",
+      "runAfter": {
+        "Local_now": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Previous_month_start_utc": {
+      "type": "Compose",
+      "inputs": "@convertToUtc(subtractFromTime(startOfMonth(outputs('Local_now'),'yyyy-MM-ddTHH:mm:ss'),1,'Month','yyyy-MM-ddTHH:mm:ss'),'Eastern Standard Time','yyyy-MM-ddTHH:mm:ssZ')",
+      "runAfter": {
+        "Month_start_utc": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Cutoff_utc": {
+      "type": "Compose",
+      "inputs": "@if(greaterOrEquals(dayOfMonth(outputs('Local_now')),15),utcNow('yyyy-MM-ddTHH:mm:ssZ'),outputs('Month_start_utc'))",
+      "runAfter": {
+        "Previous_month_start_utc": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_batches": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+          "$orderby": "PeriodEndUtc asc",
+          "$top": 500
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Cutoff_utc": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 500
+        }
+      }
+    },
+    "Due_batches": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_batches')?['value']",
+        "where": "@and(equals(item()?['State']?['Value'],'Ready'),greaterOrEquals(ticks(item()?['PeriodStartUtc']),ticks('2026-11-13T16:00:00Z')),less(ticks(item()?['Created']),ticks(outputs('Cutoff_utc'))),lessOrEquals(ticks(item()?['PeriodEndUtc']),ticks(utcNow())))"
+      },
+      "runAfter": {
+        "Read_batches": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Has_due_batch": {
+      "type": "If",
+      "runAfter": {
+        "Due_batches": [
+          "Succeeded"
+        ]
+      },
+      "expression": {
+        "greater": [
+          "@length(body('Due_batches'))",
+          0
+        ]
+      },
+      "actions": {},
+      "else": {
+        "actions": {
+          "Skip_Has_due_batch": {
+            "type": "Compose",
+            "inputs": "No Ready batch is due for finalize.",
+            "runAfter": {}
+          },
+          "Stop_Has_due_batch": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Succeeded"
+            },
+            "runAfter": {
+              "Skip_Has_due_batch": [
+                "Succeeded"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "Target_batch_id": {
+      "type": "Compose",
+      "inputs": "@first(body('Due_batches'))?['BatchId']",
+      "runAfter": {
+        "Has_due_batch": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_target_items": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Target_batch_id'),decodeUriComponent('%27'))",
+          "$top": 5000
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Target_batch_id": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 5000
+        }
+      }
+    },
+    "Unresolved_target": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_target_items')?['value']",
+        "where": "@or(not(equals(item()?['ValidationState']?['Value'],'Valid')),not(or(equals(item()?['Decision']?['Value'],'Approve'),and(equals(item()?['Decision']?['Value'],'Exclude'),not(empty(trim(coalesce(item()?['DecisionReason'],''))))))))"
+      },
+      "runAfter": {
+        "Read_target_items": [
+          "Succeeded"
+        ]
+      }
+    },
+    "All_resolved": {
+      "type": "If",
+      "runAfter": {
+        "Unresolved_target": [
+          "Succeeded"
+        ]
+      },
+      "expression": {
+        "equals": [
+          "@length(body('Unresolved_target'))",
+          0
+        ]
+      },
+      "actions": {},
+      "else": {
+        "actions": {
+          "Read_group_42_waiting": {
+            "type": "OpenApiConnection",
+            "inputs": {
+              "host": {
+                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                "connectionName": "shared_sharepointonline",
+                "operationId": "HttpRequest"
+              },
+              "parameters": {
+                "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                "parameters/method": "GET",
+                "parameters/uri": "_api/web/sitegroups/getbyid(42)/users",
+                "parameters/headers": {
+                  "Accept": "application/json;odata=nometadata"
+                }
+              },
+              "authentication": "@parameters('$authentication')",
+              "retryPolicy": {
+                "type": "none"
+              }
+            },
+            "runAfter": {},
+            "runtimeConfiguration": {
+              "secureData": {
+                "properties": [
+                  "inputs",
+                  "outputs"
+                ]
+              }
+            }
+          },
+          "Members_waiting": {
+            "type": "Query",
+            "inputs": {
+              "from": "@body('Read_group_42_waiting')?['value']",
+              "where": "@not(empty(item()?['Email']))"
+            },
+            "runAfter": {
+              "Read_group_42_waiting": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Recipients_waiting": {
+            "type": "Select",
+            "inputs": {
+              "from": "@body('Members_waiting')",
+              "select": "@toLower(item()?['Email'])"
+            },
+            "runAfter": {
+              "Members_waiting": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Message_each_waiting": {
+            "type": "Foreach",
+            "foreach": "@union(body('Recipients_waiting'),body('Recipients_waiting'))",
+            "actions": {
+              "Message_waiting": {
+                "type": "OpenApiConnection",
+                "inputs": {
+                  "host": {
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+                    "connectionName": "shared_teams",
+                    "operationId": "PostMessageToConversation"
+                  },
+                  "parameters": {
+                    "poster": "Flow bot",
+                    "location": "Chat with Flow bot",
+                    "body/recipient": "@item()",
+                    "body/messageBody": "<p>ACORN // Sponsor Highlights review</p><h2>Finalize is waiting on review</h2><p><strong>Batch</strong><br>@{coalesce(first(body('Due_batches'))?['Title'],first(body('Due_batches'))?['BatchId'])}</p><p><strong>Still undecided</strong><br>@{length(body('Unresolved_target'))} of @{length(body('Read_target_items')?['value'])} items</p><p>Finalize retries every day at 03:00 ET until every item is approved or excluded with a reason.</p>"
+                  },
+                  "authentication": "@parameters('$authentication')",
+                  "retryPolicy": {
+                    "type": "none"
+                  }
+                },
+                "runAfter": {}
+              }
+            },
+            "runAfter": {
+              "Recipients_waiting": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Skip_All_resolved": {
+            "type": "Compose",
+            "inputs": "Batch still has undecided items; reviewers were reminded.",
+            "runAfter": {
+              "Message_each_waiting": [
+                "Succeeded"
+              ]
+            }
+          },
+          "Stop_All_resolved": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Succeeded"
+            },
+            "runAfter": {
+              "Skip_All_resolved": [
+                "Succeeded"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "Caller_email_PA37A": {
+      "type": "Compose",
+      "inputs": "@outputs('Automation_identity')",
+      "runAfter": {
+        "All_resolved": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Read_finalizers_PA37A": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "HttpRequest"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "parameters/method": "GET",
+          "parameters/uri": "_api/web/sitegroups/getbyid(43)/users",
+          "parameters/headers": {
+            "Accept": "application/json;odata=nometadata"
+          }
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Caller_email_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Caller_membership_PA37A": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_finalizers_PA37A')?['value']",
+        "where": "@equals(toLower(item()?['LoginName']),concat('i:0#.f|membership|',outputs('Caller_email_PA37A')))"
+      },
+      "runAfter": {
+        "Read_finalizers_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Authorized_PA37A": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Caller_membership_PA37A')),1),equals(length(outputs('Target_batch_id')),36),not(contains(outputs('Target_batch_id'),decodeUriComponent('%27'))))",
+          true
+        ]
+      },
+      "actions": {
+        "ForbiddenPA37A_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "ForbiddenPA37A": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "ForbiddenPA37A",
+                "message": "Only a current finalizer may prepare a batch."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Caller_membership_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Batch_id_PA37A": {
+      "type": "Compose",
+      "inputs": "@trim(outputs('Target_batch_id'))",
+      "runAfter": {
+        "Authorized_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Candidate_run_id_PA37A": {
+      "type": "Compose",
+      "inputs": "@guid()",
+      "runAfter": {
+        "Batch_id_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Find_batch_PA37A": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Batch_id_PA37A'),decodeUriComponent('%27'))",
+          "$orderby": "ID asc",
+          "$top": 2
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Candidate_run_id_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Ready_batch_PA37A": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Find_batch_PA37A')?['value']),1),equals(first(body('Find_batch_PA37A')?['value'])?['State']?['Value'],'Ready'),greater(int(first(body('Find_batch_PA37A')?['value'])?['SourceCount']),0))",
+          true
+        ]
+      },
+      "actions": {
+        "BatchNotReadyPA37A_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "BatchNotReadyPA37A": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "BatchNotReadyPA37A",
+                "message": "Batch is unavailable, empty, or not Ready."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Find_batch_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_items_PA37A": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Batch_id_PA37A'),decodeUriComponent('%27'))",
+          "$orderby": "SourceItemId asc",
+          "$top": 5001
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Ready_batch_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 5001
+        }
+      }
+    },
+    "Invalid_items_PA37A": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_items_PA37A')?['value']",
+        "where": "@or(not(equals(item()?['ValidationState']?['Value'],'Valid')),not(or(equals(item()?['Decision']?['Value'],'Approve'),and(equals(item()?['Decision']?['Value'],'Exclude'),not(empty(trim(coalesce(item()?['DecisionReason'],''))))))),empty(item()?['SourceSubmissionId']),empty(item()?['SourcePayloadBase64A']),empty(item()?['SourceETag']))"
+      },
+      "runAfter": {
+        "Read_items_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Complete_batch_PA37A": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Read_items_PA37A')?['value']),int(first(body('Find_batch_PA37A')?['value'])?['SourceCount'])),equals(length(body('Read_items_PA37A')?['value']),int(first(body('Find_batch_PA37A')?['value'])?['ItemCount'])),lessOrEquals(length(body('Read_items_PA37A')?['value']),5000),equals(length(body('Invalid_items_PA37A')),0))",
+          true
+        ]
+      },
+      "actions": {
+        "InvalidBatchPA37A_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "InvalidBatchPA37A": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "InvalidBatchPA37A",
+                "message": "Batch membership or decisions are incomplete."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Invalid_items_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Invalid_drafts_PA37A": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_items_PA37A')?['value']",
+        "where": "@or(not(equals(item()?['SourceSubmissionId'],json(base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))))?['submissionId'])),not(equals(item()?['ProjectId'],json(base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))))?['projectId'])),and(not(empty(item()?['DraftProjectionBase64A'])),or(not(equals(if(empty(item()?['DraftProjectionBase64A']),base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))),base64ToString(concat(item()?['DraftProjectionBase64A'],coalesce(item()?['DraftProjectionBase64B'],'')))),string(setProperty(json(base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],'')))),'entry',setProperty(json(base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))))?['entry'],'summary',json(if(empty(item()?['DraftProjectionBase64A']),base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))),base64ToString(concat(item()?['DraftProjectionBase64A'],coalesce(item()?['DraftProjectionBase64B'],'')))))?['entry']?['summary']))))),less(length(trim(coalesce(json(if(empty(item()?['DraftProjectionBase64A']),base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))),base64ToString(concat(item()?['DraftProjectionBase64A'],coalesce(item()?['DraftProjectionBase64B'],'')))))?['entry']?['summary'],''))),1),greater(length(trim(coalesce(json(if(empty(item()?['DraftProjectionBase64A']),base64ToString(concat(item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))),base64ToString(concat(item()?['DraftProjectionBase64A'],coalesce(item()?['DraftProjectionBase64B'],'')))))?['entry']?['summary'],''))),1200))))"
+      },
+      "runAfter": {
+        "Complete_batch_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Select_source_uuids_PA37A": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Read_items_PA37A')?['value']",
+        "select": "@item()?['SourceSubmissionId']"
+      },
+      "runAfter": {
+        "Invalid_drafts_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Valid_drafts_PA37A": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Invalid_drafts_PA37A')),0),equals(length(body('Select_source_uuids_PA37A')),length(union(body('Select_source_uuids_PA37A'),body('Select_source_uuids_PA37A')))))",
+          true
+        ]
+      },
+      "actions": {
+        "InvalidDraftPA37A_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "InvalidDraftPA37A": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "InvalidDraftPA37A",
+                "message": "Draft bytes, immutable identity, or source submission IDs are invalid."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Select_source_uuids_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Bound_source_PA37A": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@or(equals(first(body('Find_batch_PA37A')?['value'])?['SourceListId'],'a904a6c6-5dd0-427b-9575-8167c4c0c412'),equals(first(body('Find_batch_PA37A')?['value'])?['SourceListId'],'746cf260-a4d3-4c8f-ab98-d78fe4a9afa1'),equals(first(body('Find_batch_PA37A')?['value'])?['SourceListId'],'31a7f178-6729-4252-a2bc-e06a07838f5c'))",
+          true
+        ]
+      },
+      "actions": {
+        "UnboundSourcePA37A_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "UnboundSourcePA37A": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "UnboundSourcePA37A",
+                "message": "Batch has no trusted materialization source."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Valid_drafts_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_source_PA37A": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "@first(body('Find_batch_PA37A')?['value'])?['SourceListId']",
+          "$filter": "@concat('Created ge ',decodeUriComponent('%27'),first(body('Find_batch_PA37A')?['value'])?['PeriodStartUtc'],decodeUriComponent('%27'),' and Created lt ',decodeUriComponent('%27'),first(body('Find_batch_PA37A')?['value'])?['PeriodEndUtc'],decodeUriComponent('%27'))",
+          "$orderby": "ID asc",
+          "$top": 5001
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Bound_source_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 5001
+        }
+      }
+    },
+    "Beyond_high_water_PA37A": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_source_PA37A')?['value']",
+        "where": "@greater(int(item()?['ID']),int(first(body('Find_batch_PA37A')?['value'])?['SourceHighWaterId']))"
+      },
+      "runAfter": {
+        "Read_source_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Select_source_receipts_PA37A": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Read_source_PA37A')?['value']",
+        "select": "@concat(string(item()?['ID']),'|',item()?['SubmissionId'],'|',item()?['ProjectId'],'|',string(ticks(item()?['Created'])),'|',item()?['@odata.etag'],'|',item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],''))"
+      },
+      "runAfter": {
+        "Beyond_high_water_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Select_review_receipts_PA37A": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Read_items_PA37A')?['value']",
+        "select": "@concat(string(item()?['SourceItemId']),'|',item()?['SourceSubmissionId'],'|',item()?['ProjectId'],'|',string(ticks(item()?['SourceCreatedUtc'])),'|',item()?['SourceETag'],'|',item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))"
+      },
+      "runAfter": {
+        "Select_source_receipts_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Exact_source_PA37A": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Read_source_PA37A')?['value']),int(first(body('Find_batch_PA37A')?['value'])?['SourceCount'])),lessOrEquals(length(body('Read_source_PA37A')?['value']),5000),equals(length(body('Beyond_high_water_PA37A')),0),equals(length(intersection(body('Select_source_receipts_PA37A'),body('Select_review_receipts_PA37A'))),int(first(body('Find_batch_PA37A')?['value'])?['SourceCount'])))",
+          true
+        ]
+      },
+      "actions": {
+        "SourceChangedPA37A_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "SourceChangedPA37A": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "SourceChangedPA37A",
+                "message": "Source interval, ETags, encoded bytes, or high-water bound no longer match review receipts."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Select_review_receipts_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Create_pending_folder_PA37A": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "CreateNewFolder"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "edd3f80a-8925-45df-aed5-1ea444ad6f02",
+          "parameters/path": "@concat('Pending/',outputs('Batch_id_PA37A'),'/',outputs('Candidate_run_id_PA37A'))"
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Exact_source_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Each_review_item_PA37A": {
+      "type": "Foreach",
+      "foreach": "@body('Read_items_PA37A')?['value']",
+      "actions": {
+        "Decision_PA37A": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@equals(items('Each_review_item_PA37A')?['Decision']?['Value'],'Approve')",
+              true
+            ]
+          },
+          "actions": {
+            "Source_text_PA37A": {
+              "type": "Compose",
+              "inputs": "@base64ToString(concat(items('Each_review_item_PA37A')?['SourcePayloadBase64A'],coalesce(items('Each_review_item_PA37A')?['SourcePayloadBase64B'],'')))",
+              "runAfter": {},
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Source_object_PA37A": {
+              "type": "Compose",
+              "inputs": "@json(outputs('Source_text_PA37A'))",
+              "runAfter": {
+                "Source_text_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Draft_text_PA37A": {
+              "type": "Compose",
+              "inputs": "@if(empty(items('Each_review_item_PA37A')?['DraftProjectionBase64A']),base64ToString(concat(items('Each_review_item_PA37A')?['SourcePayloadBase64A'],coalesce(items('Each_review_item_PA37A')?['SourcePayloadBase64B'],''))),base64ToString(concat(items('Each_review_item_PA37A')?['DraftProjectionBase64A'],coalesce(items('Each_review_item_PA37A')?['DraftProjectionBase64B'],''))))",
+              "runAfter": {
+                "Source_object_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Draft_object_PA37A": {
+              "type": "Compose",
+              "inputs": "@json(outputs('Draft_text_PA37A'))",
+              "runAfter": {
+                "Draft_text_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Source_identity_PA37A": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@and(equals(outputs('Source_object_PA37A')?['submissionId'],items('Each_review_item_PA37A')?['SourceSubmissionId']),not(empty(outputs('Source_object_PA37A')?['submissionId'])),equals(outputs('Draft_object_PA37A')?['submissionId'],outputs('Source_object_PA37A')?['submissionId']))",
+                  true
+                ]
+              },
+              "actions": {
+                "Identity_checked_PA37A": {
+                  "type": "Compose",
+                  "inputs": "@outputs('Source_object_PA37A')?['submissionId']",
+                  "runAfter": {},
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "InvalidIdentityPA37A": {
+                    "type": "Compose",
+                    "inputs": "@json('PA37A_InvalidIdentityPA37A: Source or draft identity changed.')",
+                    "runAfter": {},
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Draft_object_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Revision_PA37A": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@not(empty(outputs('Source_object_PA37A')?['revision']))",
+                  true
+                ]
+              },
+              "actions": {
+                "root_source_PA37A": {
+                  "type": "Compose",
+                  "inputs": "@outputs('Source_object_PA37A')?['revision']?['rootSubmissionId']",
+                  "runAfter": {},
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  }
+                },
+                "Resolve_root_PA37A": {
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@contains(variables('ProjectionMap'),outputs('root_source_PA37A'))",
+                      true
+                    ]
+                  },
+                  "actions": {
+                    "Known_root_PA37A": {
+                      "type": "Compose",
+                      "inputs": "@outputs('root_source_PA37A')",
+                      "runAfter": {},
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Lookup_root_PA37A": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "GetItems"
+                          },
+                          "parameters": {
+                            "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                            "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+                            "$filter": "@concat('SourceSubmissionId eq ',decodeUriComponent('%27'),replace(outputs('root_source_PA37A'),decodeUriComponent('%27'),concat(decodeUriComponent('%27'),decodeUriComponent('%27'))),decodeUriComponent('%27'))",
+                            "$orderby": "ID asc",
+                            "$top": 2
+                          },
+                          "authentication": "@parameters('$authentication')",
+                          "retryPolicy": {
+                            "type": "none"
+                          }
+                        },
+                        "runAfter": {},
+                        "runtimeConfiguration": {
+                          "secureData": {
+                            "properties": [
+                              "inputs",
+                              "outputs"
+                            ]
+                          }
+                        }
+                      },
+                      "Unique_root_PA37A": {
+                        "type": "If",
+                        "expression": {
+                          "equals": [
+                            "@and(equals(length(body('Lookup_root_PA37A')?['value']),1),not(equals(first(body('Lookup_root_PA37A')?['value'])?['BatchId'],outputs('Batch_id_PA37A'))),equals(first(body('Lookup_root_PA37A')?['value'])?['Decision']?['Value'],'Approve'))",
+                            true
+                          ]
+                        },
+                        "actions": {
+                          "Prior_batch_root_PA37A": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "GetItems"
+                              },
+                              "parameters": {
+                                "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                                "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+                                "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),first(body('Lookup_root_PA37A')?['value'])?['BatchId'],decodeUriComponent('%27'))",
+                                "$orderby": "ID asc",
+                                "$top": 2
+                              },
+                              "authentication": "@parameters('$authentication')",
+                              "retryPolicy": {
+                                "type": "none"
+                              }
+                            },
+                            "runAfter": {},
+                            "runtimeConfiguration": {
+                              "secureData": {
+                                "properties": [
+                                  "inputs",
+                                  "outputs"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "AmbiguousrootPA37A": {
+                              "type": "Compose",
+                              "inputs": "@json('PA37A_AmbiguousrootPA37A: Correction ancestor is missing, excluded, or ambiguous.')",
+                              "runAfter": {},
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Lookup_root_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Approved_prior_root_PA37A": {
+                        "type": "If",
+                        "expression": {
+                          "equals": [
+                            "@and(equals(length(body('Prior_batch_root_PA37A')?['value']),1),equals(first(body('Prior_batch_root_PA37A')?['value'])?['State']?['Value'],'Approved'),lessOrEquals(ticks(first(body('Prior_batch_root_PA37A')?['value'])?['PeriodEndUtc']),ticks(first(body('Find_batch_PA37A')?['value'])?['PeriodStartUtc'])),not(empty(coalesce(first(body('Lookup_root_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_root_PA37A')?['value'])?['SourceSubmissionId']))))",
+                            true
+                          ]
+                        },
+                        "actions": {
+                          "Mapped_root_PA37A": {
+                            "type": "Compose",
+                            "inputs": "@setProperty(variables('ProjectionMap'),outputs('root_source_PA37A'),coalesce(first(body('Lookup_root_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_root_PA37A')?['value'])?['SourceSubmissionId']))",
+                            "runAfter": {},
+                            "runtimeConfiguration": {
+                              "secureData": {
+                                "properties": [
+                                  "inputs"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "UnapprovedrootPA37A": {
+                              "type": "Compose",
+                              "inputs": "@json('PA37A_UnapprovedrootPA37A: Correction ancestor has no earlier Approved batch.')",
+                              "runAfter": {},
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Unique_root_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Unique_prior_id_root_PA37A": {
+                        "type": "If",
+                        "expression": {
+                          "equals": [
+                            "@not(contains(variables('UsedApprovedIds'),coalesce(first(body('Lookup_root_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_root_PA37A')?['value'])?['SourceSubmissionId'])))",
+                            true
+                          ]
+                        },
+                        "actions": {
+                          "Prior_id_unique_root_PA37A": {
+                            "type": "Compose",
+                            "inputs": "@coalesce(first(body('Lookup_root_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_root_PA37A')?['value'])?['SourceSubmissionId'])",
+                            "runAfter": {},
+                            "runtimeConfiguration": {
+                              "secureData": {
+                                "properties": [
+                                  "inputs"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "DuplicatePriorApprovedIdrootPA37A": {
+                              "type": "Compose",
+                              "inputs": "@json('PA37A_DuplicatePriorApprovedIdrootPA37A: Distinct prior ancestors resolve to one approved submission ID.')",
+                              "runAfter": {},
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Approved_prior_root_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Store_root_PA37A": {
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "ProjectionMap",
+                          "value": "@outputs('Mapped_root_PA37A')"
+                        },
+                        "runAfter": {
+                          "Unique_prior_id_root_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Remember_root_PA37A": {
+                        "type": "AppendToArrayVariable",
+                        "inputs": {
+                          "name": "UsedApprovedIds",
+                          "value": "@coalesce(first(body('Lookup_root_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_root_PA37A')?['value'])?['SourceSubmissionId'])"
+                        },
+                        "runAfter": {
+                          "Store_root_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "root_source_PA37A": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "predecessor_source_PA37A": {
+                  "type": "Compose",
+                  "inputs": "@outputs('Source_object_PA37A')?['revision']?['supersedesSubmissionId']",
+                  "runAfter": {
+                    "Resolve_root_PA37A": [
+                      "Succeeded"
+                    ]
+                  },
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  }
+                },
+                "Resolve_predecessor_PA37A": {
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@contains(variables('ProjectionMap'),outputs('predecessor_source_PA37A'))",
+                      true
+                    ]
+                  },
+                  "actions": {
+                    "Known_predecessor_PA37A": {
+                      "type": "Compose",
+                      "inputs": "@outputs('predecessor_source_PA37A')",
+                      "runAfter": {},
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Lookup_predecessor_PA37A": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "GetItems"
+                          },
+                          "parameters": {
+                            "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                            "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+                            "$filter": "@concat('SourceSubmissionId eq ',decodeUriComponent('%27'),replace(outputs('predecessor_source_PA37A'),decodeUriComponent('%27'),concat(decodeUriComponent('%27'),decodeUriComponent('%27'))),decodeUriComponent('%27'))",
+                            "$orderby": "ID asc",
+                            "$top": 2
+                          },
+                          "authentication": "@parameters('$authentication')",
+                          "retryPolicy": {
+                            "type": "none"
+                          }
+                        },
+                        "runAfter": {},
+                        "runtimeConfiguration": {
+                          "secureData": {
+                            "properties": [
+                              "inputs",
+                              "outputs"
+                            ]
+                          }
+                        }
+                      },
+                      "Unique_predecessor_PA37A": {
+                        "type": "If",
+                        "expression": {
+                          "equals": [
+                            "@and(equals(length(body('Lookup_predecessor_PA37A')?['value']),1),not(equals(first(body('Lookup_predecessor_PA37A')?['value'])?['BatchId'],outputs('Batch_id_PA37A'))),equals(first(body('Lookup_predecessor_PA37A')?['value'])?['Decision']?['Value'],'Approve'))",
+                            true
+                          ]
+                        },
+                        "actions": {
+                          "Prior_batch_predecessor_PA37A": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "GetItems"
+                              },
+                              "parameters": {
+                                "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                                "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+                                "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),first(body('Lookup_predecessor_PA37A')?['value'])?['BatchId'],decodeUriComponent('%27'))",
+                                "$orderby": "ID asc",
+                                "$top": 2
+                              },
+                              "authentication": "@parameters('$authentication')",
+                              "retryPolicy": {
+                                "type": "none"
+                              }
+                            },
+                            "runAfter": {},
+                            "runtimeConfiguration": {
+                              "secureData": {
+                                "properties": [
+                                  "inputs",
+                                  "outputs"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "AmbiguouspredecessorPA37A": {
+                              "type": "Compose",
+                              "inputs": "@json('PA37A_AmbiguouspredecessorPA37A: Correction ancestor is missing, excluded, or ambiguous.')",
+                              "runAfter": {},
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Lookup_predecessor_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Approved_prior_predecessor_PA37A": {
+                        "type": "If",
+                        "expression": {
+                          "equals": [
+                            "@and(equals(length(body('Prior_batch_predecessor_PA37A')?['value']),1),equals(first(body('Prior_batch_predecessor_PA37A')?['value'])?['State']?['Value'],'Approved'),lessOrEquals(ticks(first(body('Prior_batch_predecessor_PA37A')?['value'])?['PeriodEndUtc']),ticks(first(body('Find_batch_PA37A')?['value'])?['PeriodStartUtc'])),not(empty(coalesce(first(body('Lookup_predecessor_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_predecessor_PA37A')?['value'])?['SourceSubmissionId']))))",
+                            true
+                          ]
+                        },
+                        "actions": {
+                          "Mapped_predecessor_PA37A": {
+                            "type": "Compose",
+                            "inputs": "@setProperty(variables('ProjectionMap'),outputs('predecessor_source_PA37A'),coalesce(first(body('Lookup_predecessor_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_predecessor_PA37A')?['value'])?['SourceSubmissionId']))",
+                            "runAfter": {},
+                            "runtimeConfiguration": {
+                              "secureData": {
+                                "properties": [
+                                  "inputs"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "UnapprovedpredecessorPA37A": {
+                              "type": "Compose",
+                              "inputs": "@json('PA37A_UnapprovedpredecessorPA37A: Correction ancestor has no earlier Approved batch.')",
+                              "runAfter": {},
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Unique_predecessor_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Unique_prior_id_predecessor_PA37A": {
+                        "type": "If",
+                        "expression": {
+                          "equals": [
+                            "@not(contains(variables('UsedApprovedIds'),coalesce(first(body('Lookup_predecessor_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_predecessor_PA37A')?['value'])?['SourceSubmissionId'])))",
+                            true
+                          ]
+                        },
+                        "actions": {
+                          "Prior_id_unique_predecessor_PA37A": {
+                            "type": "Compose",
+                            "inputs": "@coalesce(first(body('Lookup_predecessor_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_predecessor_PA37A')?['value'])?['SourceSubmissionId'])",
+                            "runAfter": {},
+                            "runtimeConfiguration": {
+                              "secureData": {
+                                "properties": [
+                                  "inputs"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "DuplicatePriorApprovedIdpredecessorPA37A": {
+                              "type": "Compose",
+                              "inputs": "@json('PA37A_DuplicatePriorApprovedIdpredecessorPA37A: Distinct prior ancestors resolve to one approved submission ID.')",
+                              "runAfter": {},
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Approved_prior_predecessor_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Store_predecessor_PA37A": {
+                        "type": "SetVariable",
+                        "inputs": {
+                          "name": "ProjectionMap",
+                          "value": "@outputs('Mapped_predecessor_PA37A')"
+                        },
+                        "runAfter": {
+                          "Unique_prior_id_predecessor_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Remember_predecessor_PA37A": {
+                        "type": "AppendToArrayVariable",
+                        "inputs": {
+                          "name": "UsedApprovedIds",
+                          "value": "@coalesce(first(body('Lookup_predecessor_PA37A')?['value'])?['ApprovedSubmissionId'],first(body('Lookup_predecessor_PA37A')?['value'])?['SourceSubmissionId'])"
+                        },
+                        "runAfter": {
+                          "Store_predecessor_PA37A": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "predecessor_source_PA37A": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "No_revision_PA37A": {
+                    "type": "Compose",
+                    "inputs": "@outputs('Source_object_PA37A')?['submissionId']",
+                    "runAfter": {},
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Source_identity_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Projected_base_PA37A": {
+              "type": "Compose",
+              "inputs": "@if(empty(outputs('Source_object_PA37A')?['revision']),outputs('Draft_object_PA37A'),setProperty(outputs('Draft_object_PA37A'),'revision',setProperty(setProperty(outputs('Draft_object_PA37A')?['revision'],'rootSubmissionId',variables('ProjectionMap')?[outputs('Source_object_PA37A')?['revision']?['rootSubmissionId']]),'supersedesSubmissionId',variables('ProjectionMap')?[outputs('Source_object_PA37A')?['revision']?['supersedesSubmissionId']])))",
+              "runAfter": {
+                "Revision_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Changed_PA37A": {
+              "type": "Compose",
+              "inputs": "@not(and(equals(outputs('Draft_text_PA37A'),outputs('Source_text_PA37A')),equals(outputs('Projected_base_PA37A')?['revision'],outputs('Source_object_PA37A')?['revision'])))",
+              "runAfter": {
+                "Projected_base_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "New_approval_id_PA37A": {
+              "type": "Compose",
+              "inputs": "@guid()",
+              "runAfter": {
+                "Changed_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Approved_id_PA37A": {
+              "type": "Compose",
+              "inputs": "@if(outputs('Changed_PA37A'),if(empty(items('Each_review_item_PA37A')?['ApprovedSubmissionId']),outputs('New_approval_id_PA37A'),items('Each_review_item_PA37A')?['ApprovedSubmissionId']),outputs('Source_object_PA37A')?['submissionId'])",
+              "runAfter": {
+                "New_approval_id_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Unique_approved_id_PA37A": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@and(not(contains(variables('UsedApprovedIds'),outputs('Approved_id_PA37A'))),or(not(outputs('Changed_PA37A')),not(contains(body('Select_source_uuids_PA37A'),outputs('Approved_id_PA37A')))),or(outputs('Changed_PA37A'),empty(items('Each_review_item_PA37A')?['ApprovedSubmissionId']),equals(items('Each_review_item_PA37A')?['ApprovedSubmissionId'],outputs('Source_object_PA37A')?['submissionId'])))",
+                  true
+                ]
+              },
+              "actions": {
+                "Approved_id_unique_PA37A": {
+                  "type": "Compose",
+                  "inputs": "@outputs('Approved_id_PA37A')",
+                  "runAfter": {},
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "ApprovalCollisionPA37A": {
+                    "type": "Compose",
+                    "inputs": "@json('PA37A_ApprovalCollisionPA37A: Approved submission ID collides with a source or approved ID.')",
+                    "runAfter": {},
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Approved_id_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Persist_id_PA37A": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@and(outputs('Changed_PA37A'),empty(items('Each_review_item_PA37A')?['ApprovedSubmissionId']))",
+                  true
+                ]
+              },
+              "actions": {
+                "Write_approval_id_PA37A": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "HttpRequest"
+                    },
+                    "parameters": {
+                      "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                      "parameters/method": "POST",
+                      "parameters/uri": "@concat('_api/web/lists(guid%2747c8f476-1a5e-4658-9380-39bec3671a24%27)/items(',string(items('Each_review_item_PA37A')?['ID']),')')",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=nometadata",
+                        "Content-Type": "application/json;odata=nometadata",
+                        "IF-MATCH": "@items('Each_review_item_PA37A')?['@odata.etag']",
+                        "X-HTTP-Method": "MERGE"
+                      },
+                      "parameters/body": "@setProperty(json('{}'),'ApprovedSubmissionId',outputs('New_approval_id_PA37A'))"
+                    },
+                    "authentication": "@parameters('$authentication')",
+                    "retryPolicy": {
+                      "type": "none"
+                    }
+                  },
+                  "runAfter": {},
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs",
+                        "outputs"
+                      ]
+                    }
+                  }
+                },
+                "Reread_approval_item_PA37A": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "GetItems"
+                    },
+                    "parameters": {
+                      "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                      "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+                      "$filter": "@concat('ID eq ',string(items('Each_review_item_PA37A')?['ID']))",
+                      "$orderby": "ID asc",
+                      "$top": 2
+                    },
+                    "authentication": "@parameters('$authentication')",
+                    "retryPolicy": {
+                      "type": "none"
+                    }
+                  },
+                  "runAfter": {
+                    "Write_approval_id_PA37A": [
+                      "Succeeded"
+                    ]
+                  },
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs",
+                        "outputs"
+                      ]
+                    }
+                  }
+                },
+                "Exact_approval_id_PA37A": {
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@and(equals(length(body('Reread_approval_item_PA37A')?['value']),1),equals(first(body('Reread_approval_item_PA37A')?['value'])?['ApprovedSubmissionId'],outputs('New_approval_id_PA37A')),equals(first(body('Reread_approval_item_PA37A')?['value'])?['DraftVersion'],items('Each_review_item_PA37A')?['DraftVersion']),equals(first(body('Reread_approval_item_PA37A')?['value'])?['Decision']?['Value'],'Approve'))",
+                      true
+                    ]
+                  },
+                  "actions": {
+                    "Id_persisted_PA37A": {
+                      "type": "Compose",
+                      "inputs": "@outputs('New_approval_id_PA37A')",
+                      "runAfter": {},
+                      "runtimeConfiguration": {
+                        "secureData": {
+                          "properties": [
+                            "inputs"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "IdWriteRacePA37A": {
+                        "type": "Compose",
+                        "inputs": "@json('PA37A_IdWriteRacePA37A: Approval identity write could not be reconciled.')",
+                        "runAfter": {},
+                        "runtimeConfiguration": {
+                          "secureData": {
+                            "properties": [
+                              "inputs"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Reread_approval_item_PA37A": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Id_already_stable_PA37A": {
+                    "type": "Compose",
+                    "inputs": "@outputs('Source_object_PA37A')?['submissionId']",
+                    "runAfter": {},
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Unique_approved_id_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Candidate_json_PA37A": {
+              "type": "Compose",
+              "inputs": "@if(outputs('Changed_PA37A'),string(setProperty(outputs('Projected_base_PA37A'),'submissionId',outputs('Approved_id_PA37A'))),outputs('Source_text_PA37A'))",
+              "runAfter": {
+                "Persist_id_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Write_candidate_PA37A": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "CreateFile"
+                },
+                "parameters": {
+                  "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                  "folderPath": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Pending/',outputs('Batch_id_PA37A'),'/',outputs('Candidate_run_id_PA37A'))",
+                  "name": "@concat(string(items('Each_review_item_PA37A')?['SourceItemId']),'.jsonl')",
+                  "body": "@base64ToBinary(base64(outputs('Candidate_json_PA37A')))"
+                },
+                "authentication": "@parameters('$authentication')",
+                "retryPolicy": {
+                  "type": "none"
+                }
+              },
+              "runAfter": {
+                "Candidate_json_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs",
+                    "outputs"
+                  ]
+                }
+              }
+            },
+            "Read_candidate_PA37A": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetFileContentByPath"
+                },
+                "parameters": {
+                  "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                  "path": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Pending/',outputs('Batch_id_PA37A'),'/',outputs('Candidate_run_id_PA37A'),'/',string(items('Each_review_item_PA37A')?['SourceItemId']),'.jsonl')",
+                  "inferContentType": false
+                },
+                "authentication": "@parameters('$authentication')",
+                "retryPolicy": {
+                  "type": "none"
+                }
+              },
+              "runAfter": {
+                "Write_candidate_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs",
+                    "outputs"
+                  ]
+                }
+              }
+            },
+            "Exact_candidate_PA37A": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@equals(base64ToString(body('Read_candidate_PA37A')?['$content']),outputs('Candidate_json_PA37A'))",
+                  true
+                ]
+              },
+              "actions": {
+                "Candidate_verified_PA37A": {
+                  "type": "Compose",
+                  "inputs": "@length(outputs('Candidate_json_PA37A'))",
+                  "runAfter": {},
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "CandidateReadbackPA37A": {
+                    "type": "Compose",
+                    "inputs": "@json('PA37A_CandidateReadbackPA37A: Pending candidate bytes did not reread exactly.')",
+                    "runAfter": {},
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Read_candidate_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Next_mapping_PA37A": {
+              "type": "Compose",
+              "inputs": "@setProperty(variables('ProjectionMap'),outputs('Source_object_PA37A')?['submissionId'],outputs('Approved_id_PA37A'))",
+              "runAfter": {
+                "Exact_candidate_PA37A": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Store_mapping_PA37A": {
+              "type": "SetVariable",
+              "inputs": {
+                "name": "ProjectionMap",
+                "value": "@outputs('Next_mapping_PA37A')"
+              },
+              "runAfter": {
+                "Next_mapping_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Store_approved_id_PA37A": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "UsedApprovedIds",
+                "value": "@outputs('Approved_id_PA37A')"
+              },
+              "runAfter": {
+                "Store_mapping_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Store_candidate_PA37A": {
+              "type": "AppendToArrayVariable",
+              "inputs": {
+                "name": "CandidateRows",
+                "value": "@setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(json('{}'),'draftProjectionBase64A',items('Each_review_item_PA37A')?['DraftProjectionBase64A']),'draftProjectionBase64B',items('Each_review_item_PA37A')?['DraftProjectionBase64B']),'sourceItemId',items('Each_review_item_PA37A')?['SourceItemId']),'sourceSubmissionId',outputs('Source_object_PA37A')?['submissionId']),'approvedSubmissionId',outputs('Approved_id_PA37A')),'sourceETag',items('Each_review_item_PA37A')?['SourceETag']),'reviewETag',if(and(outputs('Changed_PA37A'),empty(items('Each_review_item_PA37A')?['ApprovedSubmissionId'])),first(body('Reread_approval_item_PA37A')?['value'])?['@odata.etag'],items('Each_review_item_PA37A')?['@odata.etag'])),'draftVersion',items('Each_review_item_PA37A')?['DraftVersion']),'decision','Approve'),'approvedSupersedes',if(empty(outputs('Source_object_PA37A')?['revision']),null,variables('ProjectionMap')?[outputs('Source_object_PA37A')?['revision']?['supersedesSubmissionId']])),'payloadBase64',base64(outputs('Candidate_json_PA37A')))"
+              },
+              "runAfter": {
+                "Store_approved_id_PA37A": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Store_exclusion_PA37A": {
+                "type": "AppendToArrayVariable",
+                "inputs": {
+                  "name": "ExcludedRows",
+                  "value": "@setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(json('{}'),'draftProjectionBase64A',items('Each_review_item_PA37A')?['DraftProjectionBase64A']),'draftProjectionBase64B',items('Each_review_item_PA37A')?['DraftProjectionBase64B']),'sourceItemId',items('Each_review_item_PA37A')?['SourceItemId']),'sourceSubmissionId',items('Each_review_item_PA37A')?['SourceSubmissionId']),'sourceETag',items('Each_review_item_PA37A')?['SourceETag']),'reviewETag',items('Each_review_item_PA37A')?['@odata.etag']),'draftVersion',items('Each_review_item_PA37A')?['DraftVersion']),'reason',items('Each_review_item_PA37A')?['DecisionReason'])"
+                },
+                "runAfter": {}
+              }
+            }
+          },
+          "runAfter": {}
+        }
+      },
+      "runAfter": {
+        "Create_pending_folder_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "concurrency": {
+          "repetitions": 1
+        }
+      }
+    },
+    "Manifest_object_PA37A": {
+      "type": "Compose",
+      "inputs": "@setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(json('{}'),'batchId',outputs('Batch_id_PA37A')),'candidateRunId',outputs('Candidate_run_id_PA37A')),'sourceListId',first(body('Find_batch_PA37A')?['value'])?['SourceListId']),'sourceCount',int(first(body('Find_batch_PA37A')?['value'])?['SourceCount'])),'included',variables('CandidateRows')),'excluded',variables('ExcludedRows')),'mapping',variables('ProjectionMap'))",
+      "runAfter": {
+        "Each_review_item_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Manifest_json_PA37A": {
+      "type": "Compose",
+      "inputs": "@string(outputs('Manifest_object_PA37A'))",
+      "runAfter": {
+        "Manifest_object_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Write_manifest_PA37A": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "CreateFile"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "folderPath": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Pending/',outputs('Batch_id_PA37A'),'/',outputs('Candidate_run_id_PA37A'))",
+          "name": "manifest.json",
+          "body": "@base64ToBinary(base64(outputs('Manifest_json_PA37A')))"
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Manifest_json_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Read_manifest_PA37A": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetFileContentByPath"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "path": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Pending/',outputs('Batch_id_PA37A'),'/',outputs('Candidate_run_id_PA37A'),'/manifest.json')",
+          "inferContentType": false
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Write_manifest_PA37A": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Exact_manifest_PA37A": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(greater(length(variables('CandidateRows')),0),equals(add(length(variables('CandidateRows')),length(variables('ExcludedRows'))),int(first(body('Find_batch_PA37A')?['value'])?['SourceCount'])),equals(base64ToString(body('Read_manifest_PA37A')?['$content']),outputs('Manifest_json_PA37A')))",
+          true
+        ]
+      },
+      "actions": {
+        "Respond_prepared_PA37A": {
+          "type": "Compose",
+          "inputs": {
+            "status": "prepared",
+            "manifestpath": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Pending/',outputs('Batch_id_PA37A'),'/',outputs('Candidate_run_id_PA37A'),'/manifest.json')",
+            "includedcount": "@length(variables('CandidateRows'))"
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "ManifestReadbackPA37A": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "ManifestReadbackPA37A",
+                "message": "Pending manifest bytes or counts did not reread exactly."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Read_manifest_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Finalize_request": {
+      "type": "Compose",
+      "inputs": "@concat(outputs('Target_batch_id'),'|',outputs('Candidate_run_id_PA37A'))",
+      "runAfter": {
+        "Exact_manifest_PA37A": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Caller_email_PA37B": {
+      "type": "Compose",
+      "inputs": "@outputs('Automation_identity')",
+      "runAfter": {
+        "Finalize_request": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Read_finalizers_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "HttpRequest"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "parameters/method": "GET",
+          "parameters/uri": "_api/web/sitegroups/getbyid(43)/users",
+          "parameters/headers": {
+            "Accept": "application/json;odata=nometadata"
+          }
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Caller_email_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Caller_membership_PA37B": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_finalizers_PA37B')?['value']",
+        "where": "@equals(toLower(item()?['LoginName']),concat('i:0#.f|membership|',outputs('Caller_email_PA37B')))"
+      },
+      "runAfter": {
+        "Read_finalizers_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Authorized_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@equals(length(body('Caller_membership_PA37B')),1)",
+          true
+        ]
+      },
+      "actions": {
+        "ForbiddenPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "ForbiddenPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "ForbiddenPA37B",
+                "message": "Only a current finalizer may commit a batch."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Caller_membership_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Request_parts_PA37B": {
+      "type": "Compose",
+      "inputs": "@split(coalesce(outputs('Finalize_request'),''),'|')",
+      "runAfter": {
+        "Authorized_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Valid_request_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@equals(length(outputs('Request_parts_PA37B')),2)",
+          true
+        ]
+      },
+      "actions": {
+        "InvalidRequestPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "InvalidRequestPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "InvalidRequestPA37B",
+                "message": "Expected batchId|candidateRunId."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Request_parts_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Batch_id_PA37B": {
+      "type": "Compose",
+      "inputs": "@toLower(first(outputs('Request_parts_PA37B')))",
+      "runAfter": {
+        "Valid_request_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Candidate_id_PA37B": {
+      "type": "Compose",
+      "inputs": "@toLower(last(outputs('Request_parts_PA37B')))",
+      "runAfter": {
+        "Batch_id_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Safe_ids_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(and(equals(length(outputs('Batch_id_PA37B')),36),equals(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(outputs('Batch_id_PA37B'),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f',''),'-',''),'')),and(equals(length(outputs('Candidate_id_PA37B')),36),equals(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(outputs('Candidate_id_PA37B'),'0',''),'1',''),'2',''),'3',''),'4',''),'5',''),'6',''),'7',''),'8',''),'9',''),'a',''),'b',''),'c',''),'d',''),'e',''),'f',''),'-',''),'')))",
+          true
+        ]
+      },
+      "actions": {
+        "UnsafePathPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "UnsafePathPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "UnsafePathPA37B",
+                "message": "Batch or candidate ID is not a safe UUID."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Candidate_id_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Find_batch_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Batch_id_PA37B'),decodeUriComponent('%27'))",
+          "$orderby": "ID asc",
+          "$top": 2
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Safe_ids_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Unique_batch_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@equals(length(body('Find_batch_PA37B')?['value']),1)",
+          true
+        ]
+      },
+      "actions": {
+        "MissingBatchPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "MissingBatchPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "MissingBatchPA37B",
+                "message": "Batch not found uniquely."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Find_batch_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Already_approved_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@equals(first(body('Find_batch_PA37B')?['value'])?['State']?['Value'],'Approved')",
+          true
+        ]
+      },
+      "actions": {
+        "Read_existing_manifest_PA37B": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetFileContentByPath"
+            },
+            "parameters": {
+              "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+              "path": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Approved/',outputs('Batch_id_PA37B'),'/manifest.json')",
+              "inferContentType": false
+            },
+            "authentication": "@parameters('$authentication')",
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Respond_existing_PA37B": {
+          "type": "Compose",
+          "runAfter": {
+            "Read_existing_manifest_PA37B": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "status": "approved",
+            "manifestjson": "@base64ToString(body('Read_existing_manifest_PA37B')?['$content'])"
+          }
+        },
+        "Stop_existing_PA37B": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Succeeded"
+          },
+          "runAfter": {
+            "Respond_existing_PA37B": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Not_approved_PA37B": {
+            "type": "Compose",
+            "inputs": "@true",
+            "runAfter": {},
+            "runtimeConfiguration": {
+              "secureData": {
+                "properties": [
+                  "inputs"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "runAfter": {
+        "Unique_batch_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Already_finalizing_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@equals(first(body('Find_batch_PA37B')?['value'])?['State']?['Value'],'Finalizing')",
+          true
+        ]
+      },
+      "actions": {
+        "Respond_in_progress_PA37B": {
+          "type": "Compose",
+          "inputs": {
+            "status": "in-progress",
+            "manifestjson": ""
+          }
+        },
+        "Stop_in_progress_PA37B": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Succeeded"
+          },
+          "runAfter": {
+            "Respond_in_progress_PA37B": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Not_finalizing_PA37B": {
+            "type": "Compose",
+            "inputs": "@true",
+            "runAfter": {},
+            "runtimeConfiguration": {
+              "secureData": {
+                "properties": [
+                  "inputs"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "runAfter": {
+        "Already_approved_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Ready_batch_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(first(body('Find_batch_PA37B')?['value'])?['State']?['Value'],'Ready'),greater(int(first(body('Find_batch_PA37B')?['value'])?['SourceCount']),0))",
+          true
+        ]
+      },
+      "actions": {
+        "NotReadyPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "NotReadyPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "NotReadyPA37B",
+                "message": "Batch is not complete and Ready."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Already_finalizing_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Bound_source_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@or(equals(first(body('Find_batch_PA37B')?['value'])?['SourceListId'],'a904a6c6-5dd0-427b-9575-8167c4c0c412'),equals(first(body('Find_batch_PA37B')?['value'])?['SourceListId'],'746cf260-a4d3-4c8f-ab98-d78fe4a9afa1'),equals(first(body('Find_batch_PA37B')?['value'])?['SourceListId'],'31a7f178-6729-4252-a2bc-e06a07838f5c'))",
+          true
+        ]
+      },
+      "actions": {
+        "UnboundSourcePA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "UnboundSourcePA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "UnboundSourcePA37B",
+                "message": "Batch source list is not trusted."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Ready_batch_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_pending_manifest_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetFileContentByPath"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "path": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Pending/',outputs('Batch_id_PA37B'),'/',outputs('Candidate_id_PA37B'),'/manifest.json')",
+          "inferContentType": false
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Bound_source_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Manifest_json_PA37B": {
+      "type": "Compose",
+      "inputs": "@base64ToString(body('Read_pending_manifest_PA37B')?['$content'])",
+      "runAfter": {
+        "Read_pending_manifest_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Manifest_object_PA37B": {
+      "type": "Compose",
+      "inputs": "@json(outputs('Manifest_json_PA37B'))",
+      "runAfter": {
+        "Manifest_json_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs"
+          ]
+        }
+      }
+    },
+    "Valid_manifest_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(outputs('Manifest_object_PA37B')?['batchId'],outputs('Batch_id_PA37B')),equals(outputs('Manifest_object_PA37B')?['candidateRunId'],outputs('Candidate_id_PA37B')),equals(outputs('Manifest_object_PA37B')?['sourceListId'],first(body('Find_batch_PA37B')?['value'])?['SourceListId']),equals(int(outputs('Manifest_object_PA37B')?['sourceCount']),int(first(body('Find_batch_PA37B')?['value'])?['SourceCount'])),greater(length(outputs('Manifest_object_PA37B')?['included']),0),equals(add(length(outputs('Manifest_object_PA37B')?['included']),length(outputs('Manifest_object_PA37B')?['excluded'])),int(first(body('Find_batch_PA37B')?['value'])?['SourceCount'])),lessOrEquals(int(first(body('Find_batch_PA37B')?['value'])?['SourceCount']),5000))",
+          true
+        ]
+      },
+      "actions": {
+        "InvalidManifestPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "InvalidManifestPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "InvalidManifestPA37B",
+                "message": "Pending manifest identity or counts do not match Ready batch."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Manifest_object_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Invalid_included_PA37B": {
+      "type": "Query",
+      "inputs": {
+        "from": "@outputs('Manifest_object_PA37B')?['included']",
+        "where": "@or(empty(item()?['approvedSubmissionId']),empty(item()?['sourceSubmissionId']),empty(item()?['payloadBase64']),empty(item()?['reviewETag']))"
+      },
+      "runAfter": {
+        "Valid_manifest_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Approved_ids_PA37B": {
+      "type": "Select",
+      "inputs": {
+        "from": "@outputs('Manifest_object_PA37B')?['included']",
+        "select": "@item()?['approvedSubmissionId']"
+      },
+      "runAfter": {
+        "Invalid_included_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Unique_approved_ids_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Invalid_included_PA37B')),0),equals(length(body('Approved_ids_PA37B')),length(union(body('Approved_ids_PA37B'),body('Approved_ids_PA37B')))))",
+          true
+        ]
+      },
+      "actions": {
+        "DuplicateApprovalIdPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "DuplicateApprovalIdPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "DuplicateApprovalIdPA37B",
+                "message": "Approved identity or payload is missing or duplicated."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Approved_ids_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_items_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Batch_id_PA37B'),decodeUriComponent('%27'))",
+          "$orderby": "SourceItemId asc",
+          "$top": 5001
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Unique_approved_ids_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 5001
+        }
+      }
+    },
+    "Invalid_items_PA37B": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_items_PA37B')?['value']",
+        "where": "@or(not(equals(item()?['ValidationState']?['Value'],'Valid')),not(or(equals(item()?['Decision']?['Value'],'Approve'),and(equals(item()?['Decision']?['Value'],'Exclude'),not(empty(trim(coalesce(item()?['DecisionReason'],''))))))),empty(item()?['SourceSubmissionId']),empty(item()?['SourcePayloadBase64A']),empty(item()?['SourceETag']))"
+      },
+      "runAfter": {
+        "Read_items_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Complete_batch_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Read_items_PA37B')?['value']),int(first(body('Find_batch_PA37B')?['value'])?['SourceCount'])),equals(length(body('Read_items_PA37B')?['value']),int(first(body('Find_batch_PA37B')?['value'])?['ItemCount'])),equals(length(body('Invalid_items_PA37B')),0))",
+          true
+        ]
+      },
+      "actions": {
+        "IncompleteBatchPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "IncompleteBatchPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "IncompleteBatchPA37B",
+                "message": "Ready batch counts, decisions, or review items differ."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Invalid_items_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Read_source_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "@first(body('Find_batch_PA37B')?['value'])?['SourceListId']",
+          "$filter": "@concat('Created ge ',decodeUriComponent('%27'),first(body('Find_batch_PA37B')?['value'])?['PeriodStartUtc'],decodeUriComponent('%27'),' and Created lt ',decodeUriComponent('%27'),first(body('Find_batch_PA37B')?['value'])?['PeriodEndUtc'],decodeUriComponent('%27'))",
+          "$orderby": "ID asc",
+          "$top": 5001
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Complete_batch_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 5001
+        }
+      }
+    },
+    "Beyond_high_water_PA37B": {
+      "type": "Query",
+      "inputs": {
+        "from": "@body('Read_source_PA37B')?['value']",
+        "where": "@greater(int(item()?['ID']),int(first(body('Find_batch_PA37B')?['value'])?['SourceHighWaterId']))"
+      },
+      "runAfter": {
+        "Read_source_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Source_receipts_PA37B": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Read_source_PA37B')?['value']",
+        "select": "@concat(string(item()?['ID']),'|',item()?['SubmissionId'],'|',item()?['ProjectId'],'|',string(ticks(item()?['Created'])),'|',item()?['@odata.etag'],'|',item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],''))"
+      },
+      "runAfter": {
+        "Beyond_high_water_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Review_receipts_PA37B": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Read_items_PA37B')?['value']",
+        "select": "@concat(string(item()?['SourceItemId']),'|',item()?['SourceSubmissionId'],'|',item()?['ProjectId'],'|',string(ticks(item()?['SourceCreatedUtc'])),'|',item()?['SourceETag'],'|',item()?['SourcePayloadBase64A'],coalesce(item()?['SourcePayloadBase64B'],''))"
+      },
+      "runAfter": {
+        "Source_receipts_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Exact_source_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Read_source_PA37B')?['value']),int(first(body('Find_batch_PA37B')?['value'])?['SourceCount'])),lessOrEquals(length(body('Read_source_PA37B')?['value']),5000),equals(length(body('Beyond_high_water_PA37B')),0),equals(length(intersection(body('Source_receipts_PA37B'),body('Review_receipts_PA37B'))),int(first(body('Find_batch_PA37B')?['value'])?['SourceCount'])))",
+          true
+        ]
+      },
+      "actions": {
+        "SourceChangedPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "SourceChangedPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "SourceChangedPA37B",
+                "message": "Source interval, ETags, or bytes changed."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Review_receipts_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Each_review_row_PA37B": {
+      "type": "Foreach",
+      "foreach": "@body('Read_items_PA37B')?['value']",
+      "actions": {
+        "Match_included_PA37B": {
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Manifest_object_PA37B')?['included']",
+            "where": "@equals(item()?['sourceItemId'],items('Each_review_row_PA37B')?['SourceItemId'])"
+          },
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Match_excluded_PA37B": {
+          "type": "Query",
+          "inputs": {
+            "from": "@outputs('Manifest_object_PA37B')?['excluded']",
+            "where": "@equals(item()?['sourceItemId'],items('Each_review_row_PA37B')?['SourceItemId'])"
+          },
+          "runAfter": {
+            "Match_included_PA37B": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "One_manifest_row_PA37B": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@equals(add(length(body('Match_included_PA37B')),length(body('Match_excluded_PA37B'))),1)",
+              true
+            ]
+          },
+          "actions": {
+            "Matched_row_PA37B": {
+              "type": "Compose",
+              "inputs": "@if(equals(length(body('Match_included_PA37B')),1),first(body('Match_included_PA37B')),first(body('Match_excluded_PA37B')))",
+              "runAfter": {},
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "AmbiguousManifestRowPA37B": {
+                "type": "Compose",
+                "inputs": "@json('PA37A_AmbiguousManifestRowPA37B: Review item has no unique pending manifest row.')",
+                "runAfter": {},
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Match_excluded_PA37B": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Manifest_row_PA37B": {
+          "type": "Compose",
+          "inputs": "@if(equals(length(body('Match_included_PA37B')),1),first(body('Match_included_PA37B')),first(body('Match_excluded_PA37B')))",
+          "runAfter": {
+            "One_manifest_row_PA37B": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        },
+        "Exact_review_row_PA37B": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@and(equals(items('Each_review_row_PA37B')?['SourceItemId'],outputs('Manifest_row_PA37B')?['sourceItemId']),equals(items('Each_review_row_PA37B')?['SourceSubmissionId'],outputs('Manifest_row_PA37B')?['sourceSubmissionId']),equals(items('Each_review_row_PA37B')?['SourceETag'],outputs('Manifest_row_PA37B')?['sourceETag']),equals(items('Each_review_row_PA37B')?['DraftVersion'],outputs('Manifest_row_PA37B')?['draftVersion']),equals(items('Each_review_row_PA37B')?['DraftProjectionBase64A'],outputs('Manifest_row_PA37B')?['draftProjectionBase64A']),equals(items('Each_review_row_PA37B')?['DraftProjectionBase64B'],outputs('Manifest_row_PA37B')?['draftProjectionBase64B']),equals(items('Each_review_row_PA37B')?['@odata.etag'],outputs('Manifest_row_PA37B')?['reviewETag']),equals(items('Each_review_row_PA37B')?['Decision']?['Value'],if(equals(length(body('Match_included_PA37B')),1),'Approve','Exclude')),or(equals(length(body('Match_included_PA37B')),1),equals(coalesce(items('Each_review_row_PA37B')?['DecisionReason'],''),coalesce(outputs('Manifest_row_PA37B')?['reason'],''))),or(equals(length(body('Match_excluded_PA37B')),1),or(equals(items('Each_review_row_PA37B')?['ApprovedSubmissionId'],outputs('Manifest_row_PA37B')?['approvedSubmissionId']),and(empty(items('Each_review_row_PA37B')?['ApprovedSubmissionId']),equals(outputs('Manifest_row_PA37B')?['approvedSubmissionId'],items('Each_review_row_PA37B')?['SourceSubmissionId'])))))",
+              true
+            ]
+          },
+          "actions": {
+            "Review_row_verified_PA37B": {
+              "type": "Compose",
+              "inputs": "@items('Each_review_row_PA37B')?['SourceItemId']",
+              "runAfter": {},
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "ReviewChangedPA37B": {
+                "type": "Compose",
+                "inputs": "@json('PA37A_ReviewChangedPA37B: Review snapshot changed.')",
+                "runAfter": {},
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Manifest_row_PA37B": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Verify_included_PA37B": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@equals(length(body('Match_included_PA37B')),1)",
+              true
+            ]
+          },
+          "actions": {
+            "Source_text_PA37B": {
+              "type": "Compose",
+              "inputs": "@base64ToString(concat(items('Each_review_row_PA37B')?['SourcePayloadBase64A'],coalesce(items('Each_review_row_PA37B')?['SourcePayloadBase64B'],'')))",
+              "runAfter": {},
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Source_object_PA37B": {
+              "type": "Compose",
+              "inputs": "@json(outputs('Source_text_PA37B'))",
+              "runAfter": {
+                "Source_text_PA37B": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Draft_text_PA37B": {
+              "type": "Compose",
+              "inputs": "@if(empty(items('Each_review_row_PA37B')?['DraftProjectionBase64A']),base64ToString(concat(items('Each_review_row_PA37B')?['SourcePayloadBase64A'],coalesce(items('Each_review_row_PA37B')?['SourcePayloadBase64B'],''))),base64ToString(concat(items('Each_review_row_PA37B')?['DraftProjectionBase64A'],coalesce(items('Each_review_row_PA37B')?['DraftProjectionBase64B'],''))))",
+              "runAfter": {
+                "Source_object_PA37B": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Draft_object_PA37B": {
+              "type": "Compose",
+              "inputs": "@json(outputs('Draft_text_PA37B'))",
+              "runAfter": {
+                "Draft_text_PA37B": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Projected_object_PA37B": {
+              "type": "Compose",
+              "inputs": "@if(empty(outputs('Source_object_PA37B')?['revision']),outputs('Draft_object_PA37B'),setProperty(outputs('Draft_object_PA37B'),'revision',setProperty(setProperty(outputs('Draft_object_PA37B')?['revision'],'rootSubmissionId',outputs('Manifest_object_PA37B')?['mapping']?[outputs('Source_object_PA37B')?['revision']?['rootSubmissionId']]),'supersedesSubmissionId',outputs('Manifest_object_PA37B')?['mapping']?[outputs('Source_object_PA37B')?['revision']?['supersedesSubmissionId']])))",
+              "runAfter": {
+                "Draft_object_PA37B": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Changed_PA37B": {
+              "type": "Compose",
+              "inputs": "@not(and(equals(outputs('Draft_text_PA37B'),outputs('Source_text_PA37B')),equals(outputs('Projected_object_PA37B')?['revision'],outputs('Source_object_PA37B')?['revision'])))",
+              "runAfter": {
+                "Projected_object_PA37B": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Expected_json_PA37B": {
+              "type": "Compose",
+              "inputs": "@if(outputs('Changed_PA37B'),string(setProperty(outputs('Projected_object_PA37B'),'submissionId',outputs('Manifest_row_PA37B')?['approvedSubmissionId'])),outputs('Source_text_PA37B'))",
+              "runAfter": {
+                "Changed_PA37B": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            },
+            "Exact_projection_PA37B": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@and(equals(outputs('Source_object_PA37B')?['submissionId'],items('Each_review_row_PA37B')?['SourceSubmissionId']),equals(outputs('Draft_object_PA37B')?['submissionId'],items('Each_review_row_PA37B')?['SourceSubmissionId']),equals(outputs('Manifest_object_PA37B')?['mapping']?[items('Each_review_row_PA37B')?['SourceSubmissionId']],outputs('Manifest_row_PA37B')?['approvedSubmissionId']),equals(outputs('Manifest_row_PA37B')?['approvedSupersedes'],if(empty(outputs('Source_object_PA37B')?['revision']),null,outputs('Manifest_object_PA37B')?['mapping']?[outputs('Source_object_PA37B')?['revision']?['supersedesSubmissionId']])),or(empty(outputs('Source_object_PA37B')?['revision']),and(not(empty(outputs('Manifest_object_PA37B')?['mapping']?[outputs('Source_object_PA37B')?['revision']?['rootSubmissionId']])),not(empty(outputs('Manifest_object_PA37B')?['mapping']?[outputs('Source_object_PA37B')?['revision']?['supersedesSubmissionId']])))),equals(outputs('Manifest_row_PA37B')?['payloadBase64'],base64(outputs('Expected_json_PA37B'))))",
+                  true
+                ]
+              },
+              "actions": {
+                "Projection_verified_PA37B": {
+                  "type": "Compose",
+                  "inputs": "@items('Each_review_row_PA37B')?['SourceItemId']",
+                  "runAfter": {},
+                  "runtimeConfiguration": {
+                    "secureData": {
+                      "properties": [
+                        "inputs"
+                      ]
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "ProjectionChangedPA37B": {
+                    "type": "Compose",
+                    "inputs": "@json('PA37A_ProjectionChangedPA37B: Candidate projection or mapping differs from immutable source and review draft.')",
+                    "runAfter": {},
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Expected_json_PA37B": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Read_pending_row_PA37B": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "GetFileContentByPath"
+                },
+                "parameters": {
+                  "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+                  "path": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Pending/',outputs('Batch_id_PA37B'),'/',outputs('Candidate_id_PA37B'),'/',string(items('Each_review_row_PA37B')?['SourceItemId']),'.jsonl')",
+                  "inferContentType": false
+                },
+                "authentication": "@parameters('$authentication')",
+                "retryPolicy": {
+                  "type": "none"
+                }
+              },
+              "runAfter": {
+                "Exact_projection_PA37B": [
+                  "Succeeded"
+                ]
+              },
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs",
+                    "outputs"
+                  ]
+                }
+              }
+            },
+            "Exact_pending_row_PA37B": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@equals(body('Read_pending_row_PA37B')?['$content'],outputs('Manifest_row_PA37B')?['payloadBase64'])",
+                  true
+                ]
+              },
+              "actions": {
+                "Remember_pending_bytes_PA37B": {
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "VerifiedRows",
+                    "value": "@outputs('Manifest_row_PA37B')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "else": {
+                "actions": {
+                  "CandidateBytesChangedPA37B": {
+                    "type": "Compose",
+                    "inputs": "@json('PA37A_CandidateBytesChangedPA37B: Pending candidate bytes changed.')",
+                    "runAfter": {},
+                    "runtimeConfiguration": {
+                      "secureData": {
+                        "properties": [
+                          "inputs"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Read_pending_row_PA37B": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_payload_bytes_PA37B": {
+              "type": "IncrementVariable",
+              "inputs": {
+                "name": "TotalPayloadBytes",
+                "value": "@sub(div(mul(length(outputs('Manifest_row_PA37B')?['payloadBase64']),3),4),if(endsWith(outputs('Manifest_row_PA37B')?['payloadBase64'],'=='),2,if(endsWith(outputs('Manifest_row_PA37B')?['payloadBase64'],'='),1,0)))"
+              },
+              "runAfter": {
+                "Exact_pending_row_PA37B": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Exclusion_verified_PA37B": {
+                "type": "Compose",
+                "inputs": "@items('Each_review_row_PA37B')?['SourceItemId']",
+                "runAfter": {},
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Exact_review_row_PA37B": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Exact_source_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "concurrency": {
+          "repetitions": 1
+        }
+      }
+    },
+    "Verified_rows_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@equals(length(variables('VerifiedRows')),length(outputs('Manifest_object_PA37B')?['included']))",
+          true
+        ]
+      },
+      "actions": {
+        "UnverifiedCandidatePA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "UnverifiedCandidatePA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "UnverifiedCandidatePA37B",
+                "message": "Included candidate files did not all verify."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Each_review_row_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Size_bound_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@lessOrEquals(add(variables('TotalPayloadBytes'),sub(length(variables('VerifiedRows')),1)),10485760)",
+          true
+        ]
+      },
+      "actions": {
+        "PayloadTooLargePA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "PayloadTooLargePA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "PayloadTooLargePA37B",
+                "message": "Combined JSONL exceeds 10 MiB."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Verified_rows_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Acquire_lease_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "HttpRequest"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "parameters/method": "POST",
+          "parameters/uri": "@concat('_api/web/lists(guid%272f405310-4681-40db-99ff-1bafd4b90676%27)/items(',string(first(body('Find_batch_PA37B')?['value'])?['ID']),')')",
+          "parameters/headers": {
+            "Accept": "application/json;odata=nometadata",
+            "Content-Type": "application/json;odata=nometadata",
+            "IF-MATCH": "@first(body('Find_batch_PA37B')?['value'])?['@odata.etag']",
+            "X-HTTP-Method": "MERGE"
+          },
+          "parameters/body": "@setProperty(json('{}'),'State','Finalizing')"
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Size_bound_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Read_leased_batch_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Batch_id_PA37B'),decodeUriComponent('%27'))",
+          "$orderby": "ID asc",
+          "$top": 2
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Acquire_lease_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Lease_owned_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Read_leased_batch_PA37B')?['value']),1),equals(first(body('Read_leased_batch_PA37B')?['value'])?['State']?['Value'],'Finalizing'),empty(first(body('Read_leased_batch_PA37B')?['value'])?['ApprovedAtUtc']))",
+          true
+        ]
+      },
+      "actions": {
+        "LeaseLostPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "LeaseLostPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "LeaseLostPA37B",
+                "message": "Finalization lease could not be confirmed."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Read_leased_batch_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Create_approved_folder_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "CreateNewFolder"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "edd3f80a-8925-45df-aed5-1ea444ad6f02",
+          "parameters/path": "@concat('Approved/',outputs('Batch_id_PA37B'))"
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Lease_owned_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Each_frozen_row_PA37B": {
+      "type": "Foreach",
+      "foreach": "@outputs('Manifest_object_PA37B')?['included']",
+      "actions": {
+        "Write_frozen_row_PA37B": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "CreateFile"
+            },
+            "parameters": {
+              "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+              "folderPath": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Approved/',outputs('Batch_id_PA37B'))",
+              "name": "@concat(string(items('Each_frozen_row_PA37B')?['sourceItemId']),'.jsonl')",
+              "body": "@base64ToBinary(items('Each_frozen_row_PA37B')?['payloadBase64'])"
+            },
+            "authentication": "@parameters('$authentication')",
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Read_frozen_row_PA37B": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetFileContentByPath"
+            },
+            "parameters": {
+              "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+              "path": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Approved/',outputs('Batch_id_PA37B'),'/',string(items('Each_frozen_row_PA37B')?['sourceItemId']),'.jsonl')",
+              "inferContentType": false
+            },
+            "authentication": "@parameters('$authentication')",
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {
+            "Write_frozen_row_PA37B": [
+              "Succeeded"
+            ]
+          },
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs",
+                "outputs"
+              ]
+            }
+          }
+        },
+        "Exact_frozen_row_PA37B": {
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@equals(body('Read_frozen_row_PA37B')?['$content'],items('Each_frozen_row_PA37B')?['payloadBase64'])",
+              true
+            ]
+          },
+          "actions": {
+            "Frozen_row_verified_PA37B": {
+              "type": "Compose",
+              "inputs": "@items('Each_frozen_row_PA37B')?['sourceItemId']",
+              "runAfter": {},
+              "runtimeConfiguration": {
+                "secureData": {
+                  "properties": [
+                    "inputs"
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "FrozenReadbackPA37B": {
+                "type": "Compose",
+                "inputs": "@json('PA37A_FrozenReadbackPA37B: Approved row did not reread exactly.')",
+                "runAfter": {},
+                "runtimeConfiguration": {
+                  "secureData": {
+                    "properties": [
+                      "inputs"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Read_frozen_row_PA37B": [
+              "Succeeded"
+            ]
+          }
+        }
+      },
+      "runAfter": {
+        "Create_approved_folder_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "concurrency": {
+          "repetitions": 1
+        }
+      }
+    },
+    "Write_frozen_manifest_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "CreateFile"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "folderPath": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Approved/',outputs('Batch_id_PA37B'))",
+          "name": "manifest.json",
+          "body": "@base64ToBinary(base64(outputs('Manifest_json_PA37B')))"
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Each_frozen_row_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Read_frozen_manifest_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetFileContentByPath"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "path": "@concat('/Sponsor Highlights Approved Projections TEST ONLY/Approved/',outputs('Batch_id_PA37B'),'/manifest.json')",
+          "inferContentType": false
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Write_frozen_manifest_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Exact_frozen_manifest_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@equals(base64ToString(body('Read_frozen_manifest_PA37B')?['$content']),outputs('Manifest_json_PA37B'))",
+          true
+        ]
+      },
+      "actions": {
+        "FrozenManifestChangedPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "FrozenManifestChangedPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "FrozenManifestChangedPA37B",
+                "message": "Frozen manifest did not reread exactly."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Read_frozen_manifest_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Reread_source_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "@first(body('Find_batch_PA37B')?['value'])?['SourceListId']",
+          "$filter": "@concat('Created ge ',decodeUriComponent('%27'),first(body('Find_batch_PA37B')?['value'])?['PeriodStartUtc'],decodeUriComponent('%27'),' and Created lt ',decodeUriComponent('%27'),first(body('Find_batch_PA37B')?['value'])?['PeriodEndUtc'],decodeUriComponent('%27'))",
+          "$orderby": "ID asc",
+          "$top": 5001
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Exact_frozen_manifest_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 5001
+        }
+      }
+    },
+    "Reread_items_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "47c8f476-1a5e-4658-9380-39bec3671a24",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Batch_id_PA37B'),decodeUriComponent('%27'))",
+          "$orderby": "SourceItemId asc",
+          "$top": 5001
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Reread_source_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        },
+        "paginationPolicy": {
+          "minimumItemCount": 5001
+        }
+      }
+    },
+    "Reread_source_receipts_PA37B": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Reread_source_PA37B')?['value']",
+        "select": "@concat(string(item()?['ID']),'|',item()?['SubmissionId'],'|',item()?['ProjectId'],'|',string(ticks(item()?['Created'])),'|',item()?['@odata.etag'],'|',item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],''))"
+      },
+      "runAfter": {
+        "Reread_items_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Review_etags_PA37B": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Read_items_PA37B')?['value']",
+        "select": "@concat(string(item()?['ID']),'|',item()?['@odata.etag'])"
+      },
+      "runAfter": {
+        "Reread_source_receipts_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Reread_review_etags_PA37B": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Reread_items_PA37B')?['value']",
+        "select": "@concat(string(item()?['ID']),'|',item()?['@odata.etag'])"
+      },
+      "runAfter": {
+        "Review_etags_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Still_exact_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Reread_source_receipts_PA37B')),length(body('Source_receipts_PA37B'))),equals(length(intersection(body('Reread_source_receipts_PA37B'),body('Source_receipts_PA37B'))),length(body('Source_receipts_PA37B'))),equals(length(body('Reread_review_etags_PA37B')),length(body('Review_etags_PA37B'))),equals(length(intersection(body('Reread_review_etags_PA37B'),body('Review_etags_PA37B'))),length(body('Review_etags_PA37B'))))",
+          true
+        ]
+      },
+      "actions": {
+        "PostLeaseRacePA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "PostLeaseRacePA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "PostLeaseRacePA37B",
+                "message": "Source or review snapshot changed during freeze."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Reread_review_etags_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Commit_approved_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "HttpRequest"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "parameters/method": "POST",
+          "parameters/uri": "@concat('_api/web/lists(guid%272f405310-4681-40db-99ff-1bafd4b90676%27)/items(',string(first(body('Find_batch_PA37B')?['value'])?['ID']),')')",
+          "parameters/headers": {
+            "Accept": "application/json;odata=nometadata",
+            "Content-Type": "application/json;odata=nometadata",
+            "IF-MATCH": "@first(body('Read_leased_batch_PA37B')?['value'])?['@odata.etag']",
+            "X-HTTP-Method": "MERGE"
+          },
+          "parameters/body": "@setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(setProperty(json('{}'),'State','Approved'),'ApprovedByEmail',outputs('Caller_email_PA37B')),'ApprovedAtUtc',utcNow()),'ProjectionDigest',concat('b64-edge-v1:',string(length(base64(outputs('Manifest_json_PA37B')))),':',substring(base64(outputs('Manifest_json_PA37B')),0,if(greater(length(base64(outputs('Manifest_json_PA37B'))),64),64,length(base64(outputs('Manifest_json_PA37B'))))),':',substring(base64(outputs('Manifest_json_PA37B')),if(greater(length(base64(outputs('Manifest_json_PA37B'))),64),sub(length(base64(outputs('Manifest_json_PA37B'))),64),0),if(greater(length(base64(outputs('Manifest_json_PA37B'))),64),64,length(base64(outputs('Manifest_json_PA37B'))))))),'ApprovedCount',length(outputs('Manifest_object_PA37B')?['included'])),'ExcludedCount',length(outputs('Manifest_object_PA37B')?['excluded'])),'UnresolvedCount',0)"
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Still_exact_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Read_committed_batch_PA37B": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "GetItems"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "table": "2f405310-4681-40db-99ff-1bafd4b90676",
+          "$filter": "@concat('BatchId eq ',decodeUriComponent('%27'),outputs('Batch_id_PA37B'),decodeUriComponent('%27'))",
+          "$orderby": "ID asc",
+          "$top": 2
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Commit_approved_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Committed_PA37B": {
+      "type": "If",
+      "expression": {
+        "equals": [
+          "@and(equals(length(body('Read_committed_batch_PA37B')?['value']),1),equals(first(body('Read_committed_batch_PA37B')?['value'])?['State']?['Value'],'Approved'),equals(toLower(first(body('Read_committed_batch_PA37B')?['value'])?['ApprovedByEmail']),outputs('Caller_email_PA37B')),not(empty(first(body('Read_committed_batch_PA37B')?['value'])?['ApprovedAtUtc'])),equals(first(body('Read_committed_batch_PA37B')?['value'])?['ProjectionDigest'],concat('b64-edge-v1:',string(length(base64(outputs('Manifest_json_PA37B')))),':',substring(base64(outputs('Manifest_json_PA37B')),0,if(greater(length(base64(outputs('Manifest_json_PA37B'))),64),64,length(base64(outputs('Manifest_json_PA37B'))))),':',substring(base64(outputs('Manifest_json_PA37B')),if(greater(length(base64(outputs('Manifest_json_PA37B'))),64),sub(length(base64(outputs('Manifest_json_PA37B'))),64),0),if(greater(length(base64(outputs('Manifest_json_PA37B'))),64),64,length(base64(outputs('Manifest_json_PA37B'))))))),equals(int(first(body('Read_committed_batch_PA37B')?['value'])?['ApprovedCount']),length(outputs('Manifest_object_PA37B')?['included'])),equals(int(first(body('Read_committed_batch_PA37B')?['value'])?['ExcludedCount']),length(outputs('Manifest_object_PA37B')?['excluded'])),equals(int(first(body('Read_committed_batch_PA37B')?['value'])?['UnresolvedCount']),0))",
+          true
+        ]
+      },
+      "actions": {
+        "CommitUncertainPA37B_passed": {
+          "type": "Compose",
+          "inputs": "@true",
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "secureData": {
+              "properties": [
+                "inputs"
+              ]
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "CommitUncertainPA37B": {
+            "type": "Terminate",
+            "inputs": {
+              "runStatus": "Failed",
+              "runError": {
+                "code": "CommitUncertainPA37B",
+                "message": "Approved commit could not be verified."
+              }
+            },
+            "runAfter": {}
+          }
+        }
+      },
+      "runAfter": {
+        "Read_committed_batch_PA37B": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Respond_approved_PA37B": {
+      "type": "Compose",
+      "runAfter": {
+        "Committed_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "inputs": {
+        "status": "approved",
+        "manifestjson": "@outputs('Manifest_json_PA37B')"
+      }
+    },
+    "Read_group_42_finalized": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "HttpRequest"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "parameters/method": "GET",
+          "parameters/uri": "_api/web/sitegroups/getbyid(42)/users",
+          "parameters/headers": {
+            "Accept": "application/json;odata=nometadata"
+          }
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Respond_approved_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Read_group_43_finalized": {
+      "type": "OpenApiConnection",
+      "inputs": {
+        "host": {
+          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+          "connectionName": "shared_sharepointonline",
+          "operationId": "HttpRequest"
+        },
+        "parameters": {
+          "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+          "parameters/method": "GET",
+          "parameters/uri": "_api/web/sitegroups/getbyid(43)/users",
+          "parameters/headers": {
+            "Accept": "application/json;odata=nometadata"
+          }
+        },
+        "authentication": "@parameters('$authentication')",
+        "retryPolicy": {
+          "type": "none"
+        }
+      },
+      "runAfter": {
+        "Respond_approved_PA37B": [
+          "Succeeded"
+        ]
+      },
+      "runtimeConfiguration": {
+        "secureData": {
+          "properties": [
+            "inputs",
+            "outputs"
+          ]
+        }
+      }
+    },
+    "Members_finalized": {
+      "type": "Query",
+      "inputs": {
+        "from": "@union(body('Read_group_42_finalized')?['value'],body('Read_group_43_finalized')?['value'])",
+        "where": "@not(empty(item()?['Email']))"
+      },
+      "runAfter": {
+        "Read_group_42_finalized": [
+          "Succeeded"
+        ],
+        "Read_group_43_finalized": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Recipients_finalized": {
+      "type": "Select",
+      "inputs": {
+        "from": "@body('Members_finalized')",
+        "select": "@toLower(item()?['Email'])"
+      },
+      "runAfter": {
+        "Members_finalized": [
+          "Succeeded"
+        ]
+      }
+    },
+    "Message_each_finalized": {
+      "type": "Foreach",
+      "foreach": "@union(body('Recipients_finalized'),body('Recipients_finalized'))",
+      "actions": {
+        "Message_finalized": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams",
+              "connectionName": "shared_teams",
+              "operationId": "PostMessageToConversation"
+            },
+            "parameters": {
+              "poster": "Flow bot",
+              "location": "Chat with Flow bot",
+              "body/recipient": "@item()",
+              "body/messageBody": "<p>ACORN // Sponsor Highlights review</p><h2>Monthly batch finalized</h2><p><strong>Batch</strong><br>@{coalesce(first(body('Due_batches'))?['Title'],first(body('Due_batches'))?['BatchId'])}</p><p>The approved manifest is frozen. The gated logbook export publishes it on its next run.</p>"
+            },
+            "authentication": "@parameters('$authentication')",
+            "retryPolicy": {
+              "type": "none"
+            }
+          },
+          "runAfter": {}
+        }
+      },
+      "runAfter": {
+        "Recipients_finalized": [
+          "Succeeded"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+scale = 1
+fontscale = 1.15
+color = 0x183C43
+C: box "Submit highlights" bold "Any day of the month" wid 2.2in ht 0.8in rad 0.08in fill 0xE8F1FB thickness 0
+B: box "Create monthly batch" bold "1st · 02:00 ET · last month" same fill 0xE7F3E9 at C+(2.7in,0)
+R: box "Review every item" bold "Approve, or exclude + reason" same fill 0xFFF4D6 at B+(2.7in,0)
+M: box "Remind reviewers" bold "10th · 09:00 ET if items open" same fill 0xE7F3E9 at R+(0,1.25in)
+F: box "Finalize batch" bold "Daily 03:00 ET from the 15th" same fill 0xE7F3E9 at R+(0,-1.55in)
+E: box "Publish approved logbook" bold "Daily 04:30 ET" same fill 0xE7F3E9 at B+(0,-1.55in)
+arrow from C.e to B.w thick color 0x00662C
+arrow from B.e to R.w thick color 0x00662C
+arrow from M.s to R.n+(0,0.12in) dashed color 0x506A70
+arrow from R.s to F.n+(0,0.12in) thick color 0x00662C
+text "all decided" small at (R.x+0.55in, (R.s.y+F.n.y)/2)
+Back: line from F.e right 0.35in then up until even with R color 0x506A70 dashed
+arrow from Back.end to R.e dashed color 0x506A70
+text "items open:" small "remind, retry" small "tomorrow" small at (F.e.x+0.95in, (R.y+F.y)/2)
+arrow from F.w to E.e thick color 0x00662C
+box "CONTRIBUTOR" bold small wid 1.35in ht 0.24in rad 0.06in fill 0x205795 color 0xFFFFFF thickness 0 at C.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at B.n
+box "REVIEWER" bold small wid 1.15in ht 0.24in rad 0.06in fill 0x805A0B color 0xFFFFFF thickness 0 at R.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at M.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at F.n
+box "AUTOMATED" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at E.n

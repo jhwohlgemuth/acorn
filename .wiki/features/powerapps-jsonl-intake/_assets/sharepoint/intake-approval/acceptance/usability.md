@@ -241,3 +241,7 @@ A read-only check found that the coverage dashboard counts only the operational 
 | 37–38 | global-terrain original and correction | second participant |
 
 No review decision, preparation, finalization, or export was performed. Reviewer read/save of batch 17 remains part of PA-40C.
+
+## December 7 monthly schedule
+
+After batch 17, batch creation, reminders, finalization and the approved-logbook export were scheduled, and every flow was renamed to one convention. The [automation record](../automation/README.md) has the flow IDs, recurrences, smoke runs and rename map. Batch 17 becomes due for scheduled finalization on December 15, once all eight items are decided. Neither PA-40C nor PA-40D is closed by this change.

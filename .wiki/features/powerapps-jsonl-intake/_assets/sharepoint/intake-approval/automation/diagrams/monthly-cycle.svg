@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="font-family:Arial,Helvetica,sans-serif;background:#fff" viewBox="0 0 1293.6 540">
+<path d="M13.68,314.64L307.44,314.64A11.52 11.52 0 0 0 318.96 303.12L318.96,210.96A11.52 11.52 0 0 0 307.44 199.44L13.68,199.44A11.52 11.52 0 0 0 2.16 210.96L2.16,303.12A11.52 11.52 0 0 0 13.68 314.64Z" style="fill:rgb(232,241,251);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="160.56" y="245.448" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Submit highlights</text>
+<text x="160.56" y="268.632" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Any day of the month</text>
+<path d="M402.48,314.64L696.24,314.64A11.52 11.52 0 0 0 707.76 303.12L707.76,210.96A11.52 11.52 0 0 0 696.24 199.44L402.48,199.44A11.52 11.52 0 0 0 390.96 210.96L390.96,303.12A11.52 11.52 0 0 0 402.48 314.64Z" style="fill:rgb(231,243,233);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="549.36" y="245.448" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Create monthly batch</text>
+<text x="549.36" y="268.632" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">1st · 02:00 ET · last month</text>
+<path d="M791.28,314.64L1085.04,314.64A11.52 11.52 0 0 0 1096.56 303.12L1096.56,210.96A11.52 11.52 0 0 0 1085.04 199.44L791.28,199.44A11.52 11.52 0 0 0 779.76 210.96L779.76,303.12A11.52 11.52 0 0 0 791.28 314.64Z" style="fill:rgb(255,244,214);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="938.16" y="245.448" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Review every item</text>
+<text x="938.16" y="268.632" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Approve, or exclude + reason</text>
+<path d="M791.28,134.64L1085.04,134.64A11.52 11.52 0 0 0 1096.56 123.12L1096.56,30.96A11.52 11.52 0 0 0 1085.04 19.44L791.28,19.44A11.52 11.52 0 0 0 779.76 30.96L779.76,123.12A11.52 11.52 0 0 0 791.28 134.64Z" style="fill:rgb(231,243,233);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="938.16" y="65.448" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Remind reviewers</text>
+<text x="938.16" y="88.632" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">10th · 09:00 ET if items open</text>
+<path d="M791.28,537.84L1085.04,537.84A11.52 11.52 0 0 0 1096.56 526.32L1096.56,434.16A11.52 11.52 0 0 0 1085.04 422.64L791.28,422.64A11.52 11.52 0 0 0 779.76 434.16L779.76,526.32A11.52 11.52 0 0 0 791.28 537.84Z" style="fill:rgb(231,243,233);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="938.16" y="468.648" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Finalize batch</text>
+<text x="938.16" y="491.832" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Daily 03:00 ET from the 15th</text>
+<path d="M402.48,537.84L696.24,537.84A11.52 11.52 0 0 0 707.76 526.32L707.76,434.16A11.52 11.52 0 0 0 696.24 422.64L402.48,422.64A11.52 11.52 0 0 0 390.96 434.16L390.96,526.32A11.52 11.52 0 0 0 402.48 537.84Z" style="fill:rgb(231,243,233);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="549.36" y="468.648" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Publish approved logbook</text>
+<text x="549.36" y="491.832" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Daily 04:30 ET</text>
+<polygon points="390.96,257.04 373.68,263.52 373.68,250.56" style="fill:rgb(0,102,44)" />
+<path d="M318.96,257.04L382.32,257.04" style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<polygon points="779.76,257.04 762.48,263.52 762.48,250.56" style="fill:rgb(0,102,44)" />
+<path d="M707.76,257.04L771.12,257.04" style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<polygon points="938.16,182.16 933.84,170.64 942.48,170.64" style="fill:rgb(80,106,112)" />
+<path d="M938.16,134.64L938.16,176.4" style="fill:none;stroke-width:2.16;stroke:rgb(80,106,112);stroke-dasharray:7.2,7.2;" />
+<polygon points="938.16,405.36 931.68,388.08 944.64,388.08" style="fill:rgb(0,102,44)" />
+<path d="M938.16,314.64L938.16,396.72" style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<text x="1017.36" y="368.64" text-anchor="middle" fill="rgb(24,60,67)" font-size="92%" dominant-baseline="central">all decided</text>
+<path d="M1096.56,480.24L1146.96,480.24L1146.96,257.04" style="fill:none;stroke-width:2.16;stroke-linejoin:round;stroke:rgb(80,106,112);stroke-dasharray:7.2,7.2;" />
+<polygon points="1096.56,257.04 1108.08,252.72 1108.08,261.36" style="fill:rgb(80,106,112)" />
+<path d="M1146.96,257.04L1102.32,257.04" style="fill:none;stroke-width:2.16;stroke:rgb(80,106,112);stroke-dasharray:7.2,7.2;" />
+<text x="1233.36" y="350.093" text-anchor="middle" fill="rgb(24,60,67)" font-size="92%" dominant-baseline="central">items open:</text>
+<text x="1233.36" y="368.64" text-anchor="middle" fill="rgb(24,60,67)" font-size="92%" dominant-baseline="central">remind, retry</text>
+<text x="1233.36" y="387.187" text-anchor="middle" fill="rgb(24,60,67)" font-size="92%" dominant-baseline="central">tomorrow</text>
+<polygon points="707.76,480.24 725.04,473.76 725.04,486.72" style="fill:rgb(0,102,44)" />
+<path d="M779.76,480.24L716.4,480.24" style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<path d="M72,216.72L249.12,216.72A8.64 8.64 0 0 0 257.76 208.08L257.76,190.8A8.64 8.64 0 0 0 249.12 182.16L72,182.16A8.64 8.64 0 0 0 63.36 190.8L63.36,208.08A8.64 8.64 0 0 0 72 216.72Z" style="fill:rgb(32,87,149);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="160.56" y="199.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">CONTRIBUTOR</text>
+<path d="M468,216.72L630.72,216.72A8.64 8.64 0 0 0 639.36 208.08L639.36,190.8A8.64 8.64 0 0 0 630.72 182.16L468,182.16A8.64 8.64 0 0 0 459.36 190.8L459.36,208.08A8.64 8.64 0 0 0 468 216.72Z" style="fill:rgb(0,102,44);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="549.36" y="199.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">AUTOMATED</text>
+<path d="M864,216.72L1012.32,216.72A8.64 8.64 0 0 0 1020.96 208.08L1020.96,190.8A8.64 8.64 0 0 0 1012.32 182.16L864,182.16A8.64 8.64 0 0 0 855.36 190.8L855.36,208.08A8.64 8.64 0 0 0 864 216.72Z" style="fill:rgb(128,90,11);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="938.16" y="199.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">REVIEWER</text>
+<path d="M856.8,36.72L1019.52,36.72A8.64 8.64 0 0 0 1028.16 28.08L1028.16,10.8A8.64 8.64 0 0 0 1019.52 2.16L856.8,2.16A8.64 8.64 0 0 0 848.16 10.8L848.16,28.08A8.64 8.64 0 0 0 856.8 36.72Z" style="fill:rgb(0,102,44);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="938.16" y="19.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">AUTOMATED</text>
+<path d="M856.8,439.92L1019.52,439.92A8.64 8.64 0 0 0 1028.16 431.28L1028.16,414A8.64 8.64 0 0 0 1019.52 405.36L856.8,405.36A8.64 8.64 0 0 0 848.16 414L848.16,431.28A8.64 8.64 0 0 0 856.8 439.92Z" style="fill:rgb(0,102,44);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="938.16" y="422.64" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">AUTOMATED</text>
+<path d="M468,439.92L630.72,439.92A8.64 8.64 0 0 0 639.36 431.28L639.36,414A8.64 8.64 0 0 0 630.72 405.36L468,405.36A8.64 8.64 0 0 0 459.36 414L459.36,431.28A8.64 8.64 0 0 0 468 439.92Z" style="fill:rgb(0,102,44);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="549.36" y="422.64" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">AUTOMATED</text>
+</svg>
