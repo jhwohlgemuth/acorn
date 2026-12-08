@@ -29,7 +29,7 @@ impl DiscoveryReference {
         let (actions, automation, effects, status, summary) = match recipe {
             | Some((recipe_id, effects)) => (
                 vec![FixAction::RegisteredRecipe {
-                    recipe_id: recipe_id.to_string(),
+                    recipe_id: Untrusted::new(recipe_id),
                 }],
                 FixAutomation::ConfirmationRequired,
                 effects,

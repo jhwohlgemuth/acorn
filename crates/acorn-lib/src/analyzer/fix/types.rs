@@ -52,9 +52,9 @@ pub enum FixAction {
         /// Human-readable description of the change.
         description: Untrusted<String>,
         /// Exact source value expected before applying the change.
-        expected: String,
+        expected: Untrusted<String>,
         /// Proposed replacement value.
-        replacement: String,
+        replacement: Untrusted<String>,
     },
     /// Explain a remediation that must be completed by a person.
     Manual {
@@ -64,7 +64,7 @@ pub enum FixAction {
     /// Refer to a recipe compiled into ACORN without supplying its command.
     RegisteredRecipe {
         /// Opaque trusted recipe identifier.
-        recipe_id: String,
+        recipe_id: Untrusted<String>,
     },
 }
 /// Automation level proposed for a fix.

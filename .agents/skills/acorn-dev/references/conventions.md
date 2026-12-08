@@ -48,6 +48,17 @@ Portable code must keep `make check-wasm` passing.
 
 Shared versions live in `[workspace.dependencies]` in the root `Cargo.toml`. Run `make audit` after changes and update `deny.toml` for new license concerns.
 
+## Untrusted model output
+
+Wrap inference output and fix text in `acorn_core::Untrusted` where it is produced: `Untrusted::new` takes anything `Into<T>`, so pass `&str`, `String` or `&String` directly. Keep the label through transformations with `map`, check it with `satisfies`, release it with `verify` into a validated type, and print it with `terminal()`. Only add `into_unreviewed`/`as_unreviewed` with a written reason:
+
+```rust
+#[expect(clippy::disallowed_methods, reason = "read-only diff preview; Plan::from_fixes is the only path to a write")]
+fn projection<'a>(expected: &'a Untrusted, replacement: &'a Untrusted) -> (&'a String, &'a String) {
+    (expected.as_unreviewed(), replacement.as_unreviewed())
+}
+```
+
 ## Common pitfalls
 
 ```rust

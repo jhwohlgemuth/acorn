@@ -13,6 +13,7 @@ use crate::{
     util::StringConversion,
 };
 use acorn_core::util::{suffix, MimeType};
+use acorn_core::Untrusted;
 use acorn_host::fs::{read_text, SafePath};
 use acorn_schema::standard::Standard;
 use color_eyre::eyre::{eyre, Report};
@@ -111,7 +112,7 @@ impl Fix {
                     .iter()
                     .fold((Vec::new(), Vec::new()), |(mut changes, mut unsupported), action| {
                         match action {
-                            | FixAction::DocumentChange { expected, replacement, .. } => changes.push((expected, replacement)),
+                            | FixAction::DocumentChange { expected, replacement, .. } => changes.push(projection(expected, replacement)),
                             | FixAction::Manual { .. } => unsupported.push("manual action"),
                             | FixAction::RegisteredRecipe { .. } => unsupported.push("registered recipe"),
                         }
@@ -408,6 +409,13 @@ impl PreviewSource {
             | Self::Available { target, .. } | Self::Unavailable { target, .. } => target,
         }
     }
+}
+#[expect(
+    clippy::disallowed_methods,
+    reason = "read-only diff preview of an unapproved proposal; Plan::from_fixes is the only path to a write"
+)]
+fn projection<'a>(expected: &'a Untrusted, replacement: &'a Untrusted) -> (&'a String, &'a String) {
+    (expected.as_unreviewed(), replacement.as_unreviewed())
 }
 fn diagnostic(fix_ids: Vec<String>, message: impl Into<String>, summary: impl Into<String>, target: Option<&str>) -> FixPreviewDiagnostic {
     FixPreviewDiagnostic {

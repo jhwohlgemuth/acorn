@@ -1,5 +1,5 @@
 use super::execution::{apply_vocabulary_replacement, VocabularyDocument, VocabularyTarget};
-use super::plan::Recipe;
+use super::plan::{ExecutableFix, Recipe};
 use super::service::{validate_envelope, validate_suggested_fix, PendingReference, PendingReferences, SuggestedFix, SuggestionEnvelope};
 use super::*;
 use crate::agent::{InMemoryBackend, InferenceCapabilities, InferenceFinishReason, InferenceFuture, InferenceResult, InferenceUsage};
@@ -39,8 +39,8 @@ impl Runner for RecordingRunner {
 fn action() -> FixAction {
     FixAction::DocumentChange {
         description: Untrusted::new("Replace an invalid title"),
-        expected: "Old title".to_string(),
-        replacement: "New title".to_string(),
+        expected: Untrusted::new("Old title"),
+        replacement: Untrusted::new("New title"),
     }
 }
 fn confirmation_required_fix() -> Fix {
@@ -329,13 +329,13 @@ fn test_planner_accepts_matching_approval() {
 fn test_planner_coalesces_repeated_node_recipe() {
     let mut node = planned_document_fix();
     node.actions = vec![FixAction::RegisteredRecipe {
-        recipe_id: if cfg!(target_os = "macos") {
-            "node.homebrew".to_string()
+        recipe_id: Untrusted::new(if cfg!(target_os = "macos") {
+            "node.homebrew"
         } else if cfg!(windows) {
-            "node.winget".to_string()
+            "node.winget"
         } else {
-            "unsupported".to_string()
-        },
+            "unsupported"
+        }),
     }];
     node.automation = FixAutomation::InteractiveOnly;
     node.effects = FixEffects {
@@ -383,7 +383,7 @@ fn test_planner_rejects_missing_approval() {
 fn test_planner_rejects_registered_recipe_effects_that_model_output_understates() {
     let mut recipe = planned_document_fix();
     recipe.actions = vec![FixAction::RegisteredRecipe {
-        recipe_id: "vale.install".to_string(),
+        recipe_id: Untrusted::new("vale.install"),
     }];
     recipe.automation = FixAutomation::ConfirmationRequired;
     recipe.effects = FixEffects {
@@ -402,7 +402,7 @@ fn test_planner_rejects_stale_document_preconditions_and_unapproved_recipes() {
     assert!(document.execute(directory.path(), &RecordingRunner::default(), || true).is_err());
     let mut recipe = planned_document_fix();
     recipe.actions = vec![FixAction::RegisteredRecipe {
-        recipe_id: "vale.install".to_string(),
+        recipe_id: Untrusted::new("vale.install"),
     }];
     recipe.automation = FixAutomation::ConfirmationRequired;
     recipe.effects = FixEffects {
@@ -414,7 +414,7 @@ fn test_planner_rejects_stale_document_preconditions_and_unapproved_recipes() {
     assert!(Plan::from_fixes(&[recipe], Policy::safe(false)).is_err());
     let mut offline_recipe = planned_document_fix();
     offline_recipe.actions = vec![FixAction::RegisteredRecipe {
-        recipe_id: "vale.install".to_string(),
+        recipe_id: Untrusted::new("vale.install"),
     }];
     offline_recipe.automation = FixAutomation::ConfirmationRequired;
     offline_recipe.effects = FixEffects {
@@ -427,19 +427,52 @@ fn test_planner_rejects_stale_document_preconditions_and_unapproved_recipes() {
     assert!(Plan::from_fixes(&[offline_recipe], policy).is_err());
 }
 #[test]
+fn test_planner_rejects_unapproved_document_replacement() {
+    let mut fix = confirmation_required_fix();
+    fix.actions = vec![FixAction::DocumentChange {
+        description: Untrusted::new("Replace title"),
+        expected: Untrusted::new("Old title"),
+        replacement: Untrusted::new("\u{1b}]8;;https://example.invalid\u{7}Injected"),
+    }];
+    assert!(Plan::from_fixes(core::slice::from_ref(&fix), Policy::safe(false)).is_err());
+    assert!(Plan::from_fixes(&[fix], Policy::confirmed(Vec::new(), false)).is_err());
+}
+#[test]
+fn test_planner_rejects_unregistered_recipe_id() {
+    let mut recipe = planned_document_fix();
+    recipe.actions = vec![FixAction::RegisteredRecipe {
+        recipe_id: Untrusted::new("shell.run"),
+    }];
+    recipe.automation = FixAutomation::ConfirmationRequired;
+    recipe.effects = FixEffects::recipe(false);
+    let policy = confirmed_policy(core::slice::from_ref(&recipe), false);
+    assert!(Plan::from_fixes(&[recipe], policy).is_err());
+}
+#[test]
+fn test_planner_releases_approved_document_replacement() {
+    let fix = confirmation_required_fix();
+    let policy = confirmed_policy(core::slice::from_ref(&fix), false);
+    let plan = Plan::from_fixes(&[fix], policy).unwrap();
+    let released = plan.actions.iter().find_map(|action| match action {
+        | ExecutableFix::Document { expected, replacement, .. } => Some((expected.as_str(), replacement.as_str())),
+        | _ => None,
+    });
+    assert_eq!(released, Some(("Old title", "New title")));
+}
+#[test]
 fn test_preview_applies_document_changes_atomically_and_preserves_other_fixes() {
     let mut first = planned_document_fix();
     first.actions.push(FixAction::DocumentChange {
         description: Untrusted::new("Require missing text"),
-        expected: "Absent text".to_string(),
-        replacement: "Replacement".to_string(),
+        expected: Untrusted::new("Absent text"),
+        replacement: Untrusted::new("Replacement"),
     });
     let mut second = planned_document_fix();
     second.id = "fix-0002".to_string();
     second.actions = vec![FixAction::DocumentChange {
         description: Untrusted::new("Replace title"),
-        expected: "Old title".to_string(),
-        replacement: "Final title".to_string(),
+        expected: Untrusted::new("Old title"),
+        replacement: Untrusted::new("Final title"),
     }];
     let report = FixReport::from(vec![first, second]);
     let sources = [PreviewSource::Available {
@@ -492,8 +525,8 @@ fn test_preview_retains_document_changes_from_mixed_actions_and_omits_net_zero_t
     reverse.id = "fix-0002".to_string();
     reverse.actions = vec![FixAction::DocumentChange {
         description: Untrusted::new("Restore title"),
-        expected: "New title".to_string(),
-        replacement: "Old title".to_string(),
+        expected: Untrusted::new("New title"),
+        replacement: Untrusted::new("Old title"),
     }];
     let net_zero = FixReport::from(vec![planned_document_fix(), reverse]).project(&[source]);
     assert_eq!(mixed_preview.targets.first().map(|target| target.proposed.as_str()), Some("New title"));
@@ -529,7 +562,7 @@ fn test_registered_recipe_registry_exposes_only_curated_vectors() {
 fn test_registered_recipes_run_only_fixed_argument_vectors() {
     let mut recipe = planned_document_fix();
     recipe.actions = vec![FixAction::RegisteredRecipe {
-        recipe_id: "vale.install".to_string(),
+        recipe_id: Untrusted::new("vale.install"),
     }];
     recipe.automation = FixAutomation::ConfirmationRequired;
     recipe.effects = FixEffects {
@@ -582,8 +615,8 @@ async fn test_suggestion_service_builds_vocabulary_fix_without_inference() {
         fix.actions,
         [FixAction::DocumentChange {
             description: Untrusted::new("Use canonical keywords vocabulary value"),
-            expected: "chemistrx".to_string(),
-            replacement: "chemistry".to_string(),
+            expected: Untrusted::new("chemistrx"),
+            replacement: Untrusted::new("chemistry"),
         }]
     );
 }

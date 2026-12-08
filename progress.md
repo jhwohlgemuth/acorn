@@ -6,15 +6,6 @@
 - Remaining work: AID-02 onward, linked in the plan.
 - Next action: record the owner's namespace and stability choices in the plan's Open decisions, then unblock AID-02.
 
-## Implementation — Untrusted agent-generated content (UNT)
-- Plan: [.wiki/refactors/agent-generated-content.md](.wiki/refactors/agent-generated-content.md); active phase: none; state: UNT-01 through UNT-04 are implemented and pruned. Next eligible: UNT-05 (ready).
-- Authorized scope and decisions: `Untrusted` remains transparent in serialization and JSON Schema; every fix text field will be wrapped regardless of producer; RAD records no generation source. Confirmation-required planning now requires a per-fix approval matching the current fix ID and finding fingerprint.
-- Baseline and local work: `e4afe40c`; UNT-04 modifies only the planner/re-export, its focused tests, and the three plan-construction callers named by the phase. The Analyzer/check and chat-controller locks are released.
-- Verified state: `cargo nextest run --package acorn-lib --features analysis fix` 56/56; `cargo nextest run --package acorn-cli doctor infer` 73/73; `cargo nextest run --package acorn-tui doctor` 2/2. Missing, different-ID, stale-fingerprint and matching approvals all have passing planner regressions. The literal plan command without `--features analysis` selected zero fix tests, so the recorded library result uses the feature that owns the module. All-target Clippy passes for the changed library, schema, macro and TUI crates.
-- Budget: UNT-04 remained within its five-hour slice.
-- Blockers / failed approaches: CLI-only all-target Clippy is host-blocked before reaching `acorn-cli`: the vendored `protoc.exe` repeatedly exits with Windows error 623 (`Illegal System DLL Relocation`), including when a working system `protoc` is supplied through `PROTOC`. The 73 focused CLI tests pass; no source failure is indicated.
-- Next action: Execute UNT-05 from its exact write set, wrapping fix proposal prose while preserving JSON Schemas and terminal-safe review rendering.
-
 ## Implementation — Gather extraction
 - Plan: [.wiki/features/gather-extraction.md](.wiki/features/gather-extraction.md); active phase: none; state: blocked at GAT-00 workspace manifest ownership. GAT-01 is accepted; GAT-02 has implemented pure normalization but still needs CSS/HTML extraction.
 - Authorized scope: Execute as much GAT unattended as possible alongside ABW. Preserve ABW/model-acquisition edits. No dependency changes while ABW owns the workspace manifest lock.

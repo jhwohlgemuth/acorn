@@ -38,6 +38,7 @@ The two Rust skills are copied from [BeautifulRust](https://github.com/morganlin
 - No bare `.unwrap()` in production code (`unwrap_used = "warn"`; allowed in tests). See `acorn-dev` errors reference.
 - No new warnings from `cargo clippy --workspace --no-deps --all-targets`; code is `cargo fmt` clean.
 - Errors use `color-eyre`; user-facing JSON entry points use `eserde::json::from_str`.
+- Model output and fix proposal text are `Untrusted`; leave them only via `verify`, a rendering view such as `terminal()`, or an `#[expect]`-annotated `into_unreviewed`/`as_unreviewed`. See `ARCHITECTURE.md` (Inference trust boundary).
 - New public structs use `#[serde(deny_unknown_fields)]` where appropriate, `#[validate(...)]` attributes, and `#[validate(nested)]` on nested fields.
 - CLI status output uses `Label::*()` from `acorn_host::terminal` with `tracing`, never bare `println!`.
 - Network code respects the `offline` flag and uses `acorn-lib` I/O utilities.

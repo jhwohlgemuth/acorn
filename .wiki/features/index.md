@@ -7,7 +7,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 ## Implementation and design
 
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
-- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming UNT-08.
+- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — DBA-02 SQLite current/revision resolution is ready; renderers and provenance follow.
 - [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — SPD-04 browser OAuth and SPD-24 cache coordination ready; capture, native cache and tenant acceptance remain.
 - [Interactive metadata chat and terminal prompts](interactive-metadata-chat.md) — IMC-12 TUI consumer seam and IMC-14 multi-select are ready; final release follows.

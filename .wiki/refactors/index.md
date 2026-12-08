@@ -4,7 +4,6 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 ## Implementation and design
 
-- [Type agent-generated content as untrusted](agent-generated-content.md) - Owner priority: UNT-05 fix proposal prose is ready, then action payloads; ACK's reviewed fixes consume UNT-08. The `Untrusted` type and per-fix approval are implemented.
 - [Browser workspace runtime performance](browser-performance.md) — Binding, ROR, observer and build/cache/size work remains after accepted worker/render improvements.
 - [Centralize Rust subprocess construction through cmd! and args!](command-macro-convergence.md) — Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory.
 - [Complete structured research-activity enrichment](core/research-activity-enrichment-integration.md) — Typed contributor/date/funding merge policy and provider/consumer integration remain.

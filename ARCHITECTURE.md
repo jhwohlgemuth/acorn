@@ -70,7 +70,7 @@ Code should import from the narrowest prelude that matches its behavior: `prelud
 
 ### `acorn-core`
 
-`acorn-core` owns portable `AcornError`/`AcornResult`, `Location`, `Repository`, `Release`, `Scheme`, validation primitives, and core/alloc utility implementations. It must not own schemas, filesystems, networks, presentation behavior, or embedded assets.
+`acorn-core` owns portable `AcornError`/`AcornResult`, `Location`, `Repository`, `Release`, `Scheme`, the `Untrusted` label for unverified content, validation primitives, and core/alloc utility implementations. It must not own schemas, filesystems, networks, presentation behavior, or embedded assets.
 
 ### `acorn-diff`
 
@@ -212,6 +212,18 @@ Port traits belong to the portable domain or service that consumes them. `acorn-
 - `rayon` is an optional native analysis implementation detail, not a requirement of portable analysis models.
 - Each feature or crate exposes only capabilities it implements; `std` availability must not silently select unrelated services in the final package graph.
 - Ownership transfers may break import paths at an explicit semver boundary; legacy re-export adapters are not retained.
+
+### Inference trust boundary
+
+Model output and fix proposal text are `acorn_core::Untrusted<T>` from construction: `InferenceResult.text`/`structured` (wrapped by the OpenAI and ACP producers and carried by MCP `InferenceTaskOutput`), every `Fix` text field, and every `FixAction` string, whether a model or ACORN produced the fix. The wrapper has no `Display`, `Deref`, `AsRef` or conversion into its value, and `map` keeps the label. A value leaves through exactly one of three exits:
+
+1. **Verify:** `verify` runs a validating conversion into a domain type, such as `TryFrom<InferenceResult> for SuggestionEnvelope` (schema-validated parse) or the fix planner. `satisfies` inspects a value for validation without releasing it.
+2. **Render:** `terminal()` returns `TerminalText`, which drops ANSI CSI/OSC/DCS and other string sequences (7-bit and C1), every other control except newline and tab, and bidirectional override/isolate characters. `acorn infer`, metadata chat, `FixReport` and the CLI fix review render model text this way. Dioxus text interpolation escapes the desktop chat; model text must never reach `dangerous_inner_html`.
+3. **Audited bypass:** `into_unreviewed`/`as_unreviewed` are denied by `clippy::disallowed_methods` unless the call site carries `#[expect(..., reason = "...")]`. Production has one site: the read-only fix diff projection in `acorn-lib::analyzer::fix::preview`.
+
+Fix application is bound to per-fix approval. `Approval::from(&Fix)` records the reviewed fix ID and finding fingerprint, and `Policy::confirmed` releases a confirmation-required fix only while both still match; `Policy::safe` admits only low-risk, reversible, automatic document changes. `Plan::from_fixes` is the only path from a proposal to a write: it releases document `expected`/`replacement` through `verify` after the policy check, and `recipe_id` only by resolving it against the compiled `Recipe` registry. Execution then refuses a change whose `expected` text is absent from the current document. Approval binds identity and fingerprint, not the proposal text.
+
+The label exists only in memory. Serde and JSON Schema are transparent, so JSON, MCP, chat history and structured-output schemas are unchanged, and RAD records no generation provenance. Serialization, the Tauri JSON bridge and `serde_json::Value` round-trips therefore drop the label; code that deserializes model content must wrap it again. The wrapper narrows and exposes trust decisions; it does not sanitize content or detect prompt injection. Prior chat turns are resent to models as JSON data under a prompt that treats them as data, never instructions.
 
 The active extraction order, evidence, validation gates, and write-set coordination live in the [planning wiki](.wiki/index.md), especially the [plan dependency network](.wiki/plan-network.md).
 

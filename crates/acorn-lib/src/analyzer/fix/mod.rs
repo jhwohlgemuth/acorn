@@ -149,9 +149,9 @@ impl Validate for FixAction {
                 description,
                 expected,
                 replacement,
-            } => description.satisfies(|text| !text.trim().is_empty()) && !expected.is_empty() && expected != replacement,
+            } => description.satisfies(|text| !text.trim().is_empty()) && expected.satisfies(|text| !text.is_empty()) && expected != replacement,
             | Self::Manual { instructions } => instructions.satisfies(|text| !text.trim().is_empty()),
-            | Self::RegisteredRecipe { recipe_id } => is_identifier(recipe_id),
+            | Self::RegisteredRecipe { recipe_id } => recipe_id.satisfies(|id| is_identifier(id)),
         };
         match valid {
             | true => Ok(()),

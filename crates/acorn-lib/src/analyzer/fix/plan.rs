@@ -186,8 +186,8 @@ impl Fix {
                 .vocabulary_advisory
                 .as_deref()
                 .filter(|advisory| {
-                    let same_change =
-                        (advisory.original.as_str(), advisory.replacement.as_deref()) == (expected.as_str(), Some(replacement.as_str()));
+                    let same_change = expected.satisfies(|text| *text == advisory.original)
+                        && replacement.satisfies(|text| advisory.replacement.as_ref() == Some(text));
                     advisory.complete && advisory.outcome.is_accepted() && same_change
                 })
                 .map(|_| ()),
@@ -205,21 +205,32 @@ impl Fix {
 impl FixAction {
     fn resolve(&self, target: &str, references: &[DiscoveryReference]) -> Result<ExecutableFix, PlanError> {
         match self {
-            | Self::DocumentChange { expected, replacement, .. } => SafePath::new(target)
-                .map(|target| ExecutableFix::Document {
-                    expected: expected.clone(),
-                    references: references.to_vec(),
-                    replacement: replacement.clone(),
-                    target,
+            | Self::DocumentChange { expected, replacement, .. } => expected
+                .clone()
+                .verify(|expected| {
+                    replacement.clone().verify(|replacement| {
+                        Some((expected, replacement))
+                            .filter(|(expected, replacement)| !expected.is_empty() && expected != replacement)
+                            .ok_or(PlanError::Unsupported)
+                    })
                 })
-                .map_err(|_| PlanError::Unsupported),
-            | Self::RegisteredRecipe { recipe_id } => match Recipe::from(recipe_id.as_str()) {
+                .and_then(|(expected, replacement)| {
+                    SafePath::new(target)
+                        .map(|target| ExecutableFix::Document {
+                            expected,
+                            references: references.to_vec(),
+                            replacement,
+                            target,
+                        })
+                        .map_err(|_| PlanError::Unsupported)
+                }),
+            | Self::RegisteredRecipe { recipe_id } => recipe_id.clone().verify(|recipe_id| match Recipe::from(recipe_id.as_str()) {
                 | Recipe::Unsupported => Err(PlanError::Unsupported),
                 | recipe => Ok(ExecutableFix::Recipe {
                     recipe,
                     references: references.to_vec(),
                 }),
-            },
+            }),
             | Self::Manual { .. } => Err(PlanError::Unsupported),
         }
     }

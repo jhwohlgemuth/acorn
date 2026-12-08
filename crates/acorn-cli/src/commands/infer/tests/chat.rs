@@ -78,8 +78,8 @@ fn proposed_document_fix(target: &str) -> Fix {
     Fix::init()
         .actions(vec![FixAction::DocumentChange {
             description: Untrusted::new("replace value"),
-            expected: "old".to_string(),
-            replacement: "new".to_string(),
+            expected: Untrusted::new("old"),
+            replacement: Untrusted::new("new"),
         }])
         .automation(FixAutomation::ConfirmationRequired)
         .confidence(Noul::ONE)
@@ -260,7 +260,7 @@ fn test_review_gate_excludes_recipe_and_manual_actions() {
     let mut fix = proposed_document_fix("activity.json");
     assert!(fix.is_reviewable_document_change());
     fix.actions = vec![FixAction::RegisteredRecipe {
-        recipe_id: "run".to_string(),
+        recipe_id: Untrusted::new("run"),
     }];
     assert!(!fix.is_reviewable_document_change());
     fix.actions = vec![FixAction::Manual {
@@ -322,8 +322,8 @@ async fn test_reviewed_document_plan_applies_and_rolls_back() {
     let mut fix = proposed_document_fix(&path.file_name_with_parent());
     fix.actions = vec![FixAction::DocumentChange {
         description: Untrusted::new("update title"),
-        expected: "title: ACORN".to_string(),
-        replacement: "title: ACORN TEST".to_string(),
+        expected: Untrusted::new("title: ACORN"),
+        replacement: Untrusted::new("title: ACORN TEST"),
     }];
     let preview = FixReport::from(vec![fix.clone()]).build_preview(&report, false);
     assert_eq!(preview.targets.len(), 1, "preview diagnostics: {:?}", preview.diagnostics);

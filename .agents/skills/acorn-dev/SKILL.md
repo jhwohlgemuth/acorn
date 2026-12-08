@@ -11,6 +11,6 @@ Load only the reference the current task needs.
 | --- | --- |
 | Schema field, CLI command, analyzer, export/PowerPoint fix, test commands, debugging, finding code | [tasks.md](references/tasks.md) |
 | `clippy::unwrap_used`, `color-eyre` errors, `eserde` multi-error JSON entry points | [errors.md](references/errors.md) |
-| Logging and `Label` output, feature flags, `rayon`, `bon`, doc standards, common pitfalls | [conventions.md](references/conventions.md) |
+| Logging and `Label` output, `Untrusted` model output, feature flags, `rayon`, `bon`, doc standards, common pitfalls | [conventions.md](references/conventions.md) |
 
 The always-on rules live in the repository's root `AGENTS.md`; these references explain how to satisfy them.

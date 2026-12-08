@@ -88,8 +88,8 @@ impl TryFrom<CheckReference> for Fix {
                 .map(|replacement| {
                     let action = FixAction::DocumentChange {
                         description: Untrusted::new(format!("Use canonical {} vocabulary value", advisory.vocabulary)),
-                        expected: advisory.original.clone(),
-                        replacement: replacement.clone(),
+                        expected: Untrusted::new(&advisory.original),
+                        replacement: Untrusted::new(replacement),
                     };
                     let effects = FixEffects {
                         filesystem_write: true,
