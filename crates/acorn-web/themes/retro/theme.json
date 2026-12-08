@@ -7,7 +7,7 @@
   "order": 3,
   "colorScheme": "light",
   "defaultSyntax": "acorn-light",
-  "branding": "light",
+  "branding": "retro",
   "pickerClass": "theme-selector-retro",
   "preview": false,
   "effect": "none",

@@ -48,7 +48,7 @@ pub(crate) const THEMES: &[Theme] = &[
         note: "Field Terminal · Light only",
         picker_class: "theme-selector-retro",
         color_scheme: "light",
-        branding: "light",
+        branding: "retro",
         accents: &[],
     },
     Theme {
