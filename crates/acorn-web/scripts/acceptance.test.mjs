@@ -19,7 +19,7 @@ test("documentation banner is self-contained and up to date", async () => {
 });
 
 test("both themes retain readable normal, hover, selected and disabled text and visible focus", () => {
-    for (const theme of [tokens(/\.workspace\{([^}]+)/), tokens(/\.workspace:is\(\[data-theme=light\],\[data-theme=retro\],\[data-theme=uswds\]\)\{([^}]+)/), tokens(/\.workspace\[data-theme=retro\]\{([^}]+)/), tokens(/\.workspace\[data-theme=uswds\]\{([^}]+)/)]) {
+    for (const theme of [tokens(/\.workspace\{([^}]+)/), tokens(/\.workspace\[data-color-scheme=light\]\{([^}]+)/), tokens(/\.workspace\[data-theme=retro\]\{([^}]+)/), tokens(/\.workspace\[data-theme=uswds\]\{([^}]+)/)]) {
         for (const foreground of [theme.text, theme.muted]) {
             for (const background of [theme.canvas, theme.side, theme.card, theme.hover, theme.active]) {
                 assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background}`);
