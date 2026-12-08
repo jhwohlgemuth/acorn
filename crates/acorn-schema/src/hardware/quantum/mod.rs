@@ -1,7 +1,8 @@
 //! Quantum computing paradigms and hardware definitions
 use super::vendor::Vendor;
 use crate::OneOrMany;
-use acorn_core::prelude::alloc::String;
+use acorn_core::prelude::alloc::{String, Vec};
+use acorn_core::time::Nanoseconds;
 use bon::Builder;
 use derive_more::Display;
 use schemars::JsonSchema;
@@ -148,6 +149,20 @@ pub enum Technology {
     Superconducting,
     /// Trapped ions carry the quantum state.
     TrappedIon,
+    // Spin states in semiconducturs carry the quantum state.
+    Spin,
+    // Topological states carry the quantum state.
+    Topological,
+    // Nitrogen-Vacancy (NV) centers carry the quantum state.
+    NitrogenVacancyCenters,
+    // Atoms in molecules via nuclear magnetic resonance carry the quantum state.
+    NuclearMagneticResonance,
+    // Engineered molecular spins carry the quantum state.
+    Molecular,
+    // Coherent oscillator pair states carry the quantum state.
+    Bosonic,
+    // Gottesman-Kitaev-Preskill continuous-variable modes carry the quantum state.
+    GKP,
     /// Another physical mechanism.
     Other(String),
 }
@@ -198,15 +213,53 @@ pub enum Topology {
     #[display("{}", _0)]
     Other(String),
 }
+/// Logical gates used for fault-tolerant execution.
+#[derive(Clone, Debug, Display, Deserialize, PartialEq, Serialize, JsonSchema)]
+#[display("operation: {operation}, duration: {duration:?}, resource cost: {resource_cost:?}")]
+pub struct LogicalGate {
+    pub operation: String,
+    pub duration: Option<Nanoseconds>,
+    pub resource_cost: Option<String>,
+}
+/// Logical error rates per operation.
+#[derive(Clone, Debug, Display, Deserialize, PartialEq, Serialize, JsonSchema)]
+#[display("operation: {operation}, error rate: {error_rate}, protection level: {protection_level:?}")]
+pub struct LogicalErrorRate {
+    pub operation: String,
+    pub error_rate: f64,
+    pub protection_level: Option<String>,
+}
+/// Fault-tolerance protocol implementation specifics.
+#[derive(Builder, Clone, Debug, Display, Deserialize, PartialEq, Serialize, JsonSchema)]
+#[builder(start_fn = init)]
+#[display(
+    "syndrome extraction: {syndrome_extraction:?}, decoder: {decoder:?}, logical operations: {logical_operations:?}, noise assumptions: {noise_assumptions:?}"
+)]
+pub struct ProtocolDetails {
+    pub syndrome_extraction: Option<String>,
+    pub decoder: Option<String>,
+    pub logical_operations: Option<String>,
+    pub noise_assumptions: Option<String>,
+}
 /// Fault tolerance implemented by a quantum processor configuration.
 #[derive(Builder, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[builder(start_fn = init)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct FaultTolerance {
-    /// Name of the code or technique in use.
+    /// Error-correcting code family or construction, such as the surface code.
     pub code: String,
-    /// Ratio of physical qubits allocated to each logical qubit, when known.
-    pub physical_to_logical_ratio: Option<u32>,
+    /// Fault-tolerant implementation details, such as syndrome extraction, decoder, lattice surgery, and noise assumptions.
+    pub protocol_details: Option<ProtocolDetails>,
+    /// Number of usable logical qubits.
+    pub logical_qubit_capacity: u32,
+    /// Supported logical operations and their costs, such as gate time and resource requirements.
+    pub logical_gate_set: Vec<LogicalGate>,
+    /// Logical error rates, recorded by operation and protection level.
+    pub logical_error_rates: Vec<LogicalErrorRate>,
+    /// Duration of one complete error-correction cycle.
+    pub logical_cycle_time: Nanoseconds,
+    /// Physical qubits required per logical qubit at a stated target error rate.
+    pub physical_qubits_per_logical_qubit: Option<f64>,
 }
 /// Configured quantum processing resources for a hardware requirement or platform.
 #[derive(Builder, Clone, Debug, Deserialize, Serialize, JsonSchema)]
