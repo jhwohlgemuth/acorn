@@ -26,6 +26,13 @@ CONTROL.registration.side_effect = lambda _: nullcontext(CONTROL.request)
 CONTROL.request.exists.return_value = False
 
 
+def watcher():
+    """Return a running theme watcher, the first child that development starts."""
+    themes = MagicMock(returncode=None, pid=11111)
+    themes.poll.return_value = None
+    return themes
+
+
 class WebDevTests(unittest.TestCase):
     def test_cleanup_restores_terminal_even_when_child_cleanup_fails(self):
         terminal = ["original terminal settings"]
@@ -39,7 +46,7 @@ class WebDevTests(unittest.TestCase):
                 patch.object(sys.stdin, "isatty", return_value=True), patch("termios.tcgetattr", return_value=terminal), \
                 patch("termios.tcsetattr") as restore, patch("signal.signal"), patch("os.killpg", create=True), \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), \
-                patch("urllib.request.urlopen"), patch("subprocess.Popen", side_effect=[vite, dioxus]) as launch:
+                patch("urllib.request.urlopen"), patch("subprocess.Popen", side_effect=[watcher(), vite, dioxus]) as launch:
             with self.assertRaisesRegex(RuntimeError, "cleanup failed"):
                 runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
             restore.assert_called_once()
@@ -81,7 +88,7 @@ class WebDevTests(unittest.TestCase):
             self.assertIn("Dioxus CLI not executable", missing.stderr)
             self.assertFalse(marker.exists())
             with overlay.open("a") as makefile:
-                makefile.write("web-stop web-deps web-editor-bundle web-lint web-map web-prepare:\n\t@:\nweb-dev web-build:\n\t@test -x target/tools/dioxus/bin/dx\n")
+                makefile.write("web-stop web-deps web-themes web-editor-bundle web-lint web-map web-prepare:\n\t@:\nweb-dev web-build:\n\t@test -x target/tools/dioxus/bin/dx\n")
             for target in ("web-dev", "web-build"):
                 executable.unlink(missing_ok=True)
                 marker.unlink(missing_ok=True)
@@ -99,21 +106,22 @@ class WebDevTests(unittest.TestCase):
         readiness = iter([False, True])
         def ready(origin):
             self.assertEqual(origin, "http://127.0.0.1:8084")
-            self.assertEqual(launch.call_count, 2, "Native app must not start before the payload is ready")
+            self.assertEqual(launch.call_count, 3, "Native app must not start before the payload is ready")
             return next(readiness)
         with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "process_control": CONTROL}), \
                 patch.object(sys, "argv", ["dev.py", "--native-shell", "dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), patch("time.sleep"), \
                 patch("urllib.request.urlopen"), patch.object(FRONTEND, "ready", side_effect=ready), \
-                patch("subprocess.Popen", side_effect=[vite, dioxus, desktop]) as launch:
+                patch("subprocess.Popen", side_effect=[watcher(), vite, dioxus, desktop]) as launch:
             with self.assertRaises(SystemExit) as exited:
                 runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
         self.assertEqual(exited.exception.code, 0)
-        native_command = launch.call_args_list[2].args[0]
+        native_command = launch.call_args_list[3].args[0]
         self.assertEqual(native_command[:3], ["cargo", "tauri", "dev"])
         self.assertEqual(json.loads(native_command[-1])["build"], {"beforeDevCommand": None, "devUrl": "http://127.0.0.1:8084"})
-        self.assertEqual(launch.call_args_list[1].args[0], ["dx", "serve", "--port", "8084"])
+        self.assertEqual(launch.call_args_list[0].args[0][-2:], ["crates/acorn-web/scripts/build-themes.py", "--watch"])
+        self.assertEqual(launch.call_args_list[2].args[0], ["dx", "serve", "--port", "8084"])
         vite.wait.assert_called_once_with(timeout=10)
         dioxus.wait.assert_called_once_with(timeout=10)
 
@@ -126,11 +134,11 @@ class WebDevTests(unittest.TestCase):
                 patch.object(sys, "argv", ["dev.py", "--native-shell", "dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), patch("urllib.request.urlopen"), \
-                patch("subprocess.Popen", side_effect=[vite, dioxus]) as launch:
+                patch("subprocess.Popen", side_effect=[watcher(), vite, dioxus]) as launch:
             with self.assertRaises(SystemExit) as exited:
                 runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
         self.assertEqual(exited.exception.code, 7)
-        self.assertEqual(launch.call_count, 2)
+        self.assertEqual(launch.call_count, 3)
         vite.wait.assert_called_once_with(timeout=10)
 
     def test_frontend_readiness_rejects_missing_payload_and_html_fallbacks(self):
@@ -153,20 +161,21 @@ class WebDevTests(unittest.TestCase):
 
     def test_dioxus_launch_failure_stops_vite_and_restores_terminal(self):
         termios = MagicMock(TCSADRAIN=1)
+        themes = watcher()
         vite = MagicMock(returncode=None, pid=12345)
         vite.poll.return_value = None
         with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "missing-dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=True), patch("termios.tcgetattr", return_value=[]), \
                 patch("termios.tcsetattr") as restore, patch("signal.signal"), patch("os.killpg", create=True) as terminate, \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), \
-                patch("urllib.request.urlopen"), patch("subprocess.Popen", side_effect=[vite, FileNotFoundError("missing dx")]):
+                patch("urllib.request.urlopen"), patch("subprocess.Popen", side_effect=[themes, vite, FileNotFoundError("missing dx")]):
             with self.assertRaises(FileNotFoundError):
                 runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
             if os.name == "nt":
+                themes.send_signal.assert_called_once_with(signal.CTRL_BREAK_EVENT)
                 vite.send_signal.assert_called_once_with(signal.CTRL_BREAK_EVENT)
             else:
-                terminate.assert_called_once()
-                self.assertEqual(terminate.call_args.args[0], vite.pid)
+                self.assertEqual([call.args[0] for call in terminate.call_args_list], [themes.pid, vite.pid])
             vite.wait.assert_called_once_with(timeout=10)
             restore.assert_called_once()
 
@@ -182,10 +191,10 @@ class WebDevTests(unittest.TestCase):
                         patch.object(sys, "argv", ["dev.py", "dx", "serve", *address, "--port", "8084"]), \
                         patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
                         patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), patch("urllib.request.urlopen"), \
-                        patch("subprocess.Popen", side_effect=[vite, dioxus]) as launch:
+                        patch("subprocess.Popen", side_effect=[watcher(), vite, dioxus]) as launch:
                     with self.assertRaises(SystemExit):
                         runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
-                self.assertEqual(launch.call_args_list[0].kwargs["env"]["ACORN_MAP_DEV_HOST"], expected)
+                self.assertEqual(launch.call_args_list[1].kwargs["env"]["ACORN_MAP_DEV_HOST"], expected)
     def test_rustup_selection_precedes_system_rust_and_preserves_overrides(self):
         original = {"PATH": "/opt/homebrew/bin:/custom/cargo/bin", "RUSTUP_TOOLCHAIN": "custom", "CARGO_HOME": "/custom/cargo"}
         with patch.dict(os.environ, original, clear=True), patch("subprocess.check_output", return_value="/selected/toolchain/bin/rustc\n") as which:
@@ -209,19 +218,22 @@ class WebDevTests(unittest.TestCase):
         vite.poll.return_value = None
         dioxus = MagicMock(returncode=None, pid=23456)
         dioxus.poll.return_value = None
+        themes = watcher()
         with patch.dict(sys.modules, {"frontend": FRONTEND, "rust": RUST, "termios": termios, "process_control": CONTROL}), patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), \
                 patch("os.killpg", create=True) as terminate, patch.object(CONTROL.request, "exists", side_effect=[False, False, True, True]), \
                 patch.object(RUST, "environment", return_value={"PATH": "/selected/bin"}), \
-                patch("urllib.request.urlopen"), patch("subprocess.Popen", side_effect=[vite, dioxus]):
+                patch("urllib.request.urlopen"), patch("subprocess.Popen", side_effect=[themes, vite, dioxus]):
             runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
+            themes.wait.assert_called_once_with(timeout=10)
             vite.wait.assert_called_once_with(timeout=10)
             dioxus.wait.assert_called_once_with(timeout=10)
             if os.name == "nt":
+                themes.send_signal.assert_called_once_with(signal.CTRL_BREAK_EVENT)
                 vite.send_signal.assert_called_once_with(signal.CTRL_BREAK_EVENT)
                 dioxus.send_signal.assert_called_once_with(signal.CTRL_BREAK_EVENT)
             else:
-                self.assertEqual([call.args[0] for call in terminate.call_args_list], [vite.pid, dioxus.pid])
+                self.assertEqual([call.args[0] for call in terminate.call_args_list], [themes.pid, vite.pid, dioxus.pid])
 
     def test_toolchain_failure_starts_no_servers_and_restores_terminal(self):
         termios = MagicMock(TCSADRAIN=1)
@@ -243,11 +255,11 @@ class WebDevTests(unittest.TestCase):
                 patch.object(sys, "argv", ["dev.py", "dx", "serve", "--port", "8084"]), \
                 patch.object(sys.stdin, "isatty", return_value=False), patch("signal.signal"), patch("os.killpg", create=True), \
                 patch.object(RUST, "environment", return_value={"PATH": "C:\\selected\\bin"}), patch("urllib.request.urlopen"), \
-                patch("shutil.which", side_effect=resolve) as which, patch("subprocess.Popen", side_effect=[vite, dioxus]) as launch:
+                patch("shutil.which", side_effect=resolve) as which, patch("subprocess.Popen", side_effect=[watcher(), vite, dioxus]) as launch:
             with self.assertRaises(SystemExit) as exited:
                 runpy.run_path(str(SCRIPTS / "dev.py"), run_name="__main__")
         self.assertEqual(exited.exception.code, 7)
-        self.assertEqual(launch.call_args_list[0].args[0], ["C:\\tools\\npm.CMD", "run", "dev"])
+        self.assertEqual(launch.call_args_list[1].args[0], ["C:\\tools\\npm.CMD", "run", "dev"])
         which.assert_any_call("npm", path="C:\\selected\\bin")
 
 
