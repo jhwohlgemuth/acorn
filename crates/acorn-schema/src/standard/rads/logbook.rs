@@ -4,7 +4,8 @@ use crate::enrichment::Provider;
 use crate::validation::{rules, Validate, ValidationReport};
 use crate::{ClassificationLevel, OneOrMany};
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
-use acorn_core::util::{frontmatter_and_body, MarkdownDecode, MarkdownSupport};
+use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
+use acorn_core::util::{front_matter_parts, MarkdownDecode, MarkdownSupport};
 use acorn_core::validation::ValidationError;
 use bon::Builder;
 use core::cmp::Reverse;
@@ -29,7 +30,6 @@ pub enum GraduationTarget {
     /// `meta.contributors`.
     Contributors,
 }
-
 /// Subject category for a logbook entry.
 #[derive(Clone, Copy, Debug, Deserialize, EnumIter, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -63,7 +63,6 @@ pub enum LogbookCategory {
     #[serde(alias = "code")]
     Software,
 }
-
 /// A dated project activity or assessment of project health.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
 #[serde(untagged)]
@@ -73,7 +72,6 @@ pub enum LogbookEntry {
     /// Assess overall project health for a reporting period.
     StatusUpdate(StatusUpdateEntry),
 }
-
 /// Origin of a logbook entry.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -84,7 +82,6 @@ pub enum LogbookEntryOrigin {
     /// Proposed by an enrichment provider and accepted by a person.
     Discovered,
 }
-
 /// Failure to select or graduate logbook entries.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LogbookError {
@@ -95,7 +92,6 @@ pub enum LogbookError {
     /// An accepted entry identifier did not identify a graduation candidate.
     UnknownGraduationIdentifier(String),
 }
-
 /// Format of an event described by a logbook entry.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -117,7 +113,6 @@ pub enum LogbookEventType {
     /// Workshop or working session.
     Workshop,
 }
-
 /// Temporal interpretation of a logbook timestamp.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -129,7 +124,6 @@ pub enum LogbookState {
     /// Work expected at the recorded instant.
     Upcoming,
 }
-
 /// Project health relative to the current plan.
 ///
 /// An awaiting decision or dependency belongs in `risk.kind` and its explanation.
@@ -161,7 +155,6 @@ pub enum ProjectHealth {
     /// Planned project work is finished.
     Complete,
 }
-
 /// Source of a leadership-relevant risk or dependency.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -189,7 +182,6 @@ pub enum RiskDependencyType {
     /// Another stated risk or dependency.
     Other,
 }
-
 /// One time-coded research development.
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
@@ -240,7 +232,6 @@ pub struct ActivityEntry {
     #[serde(default)]
     pub archived: bool,
 }
-
 /// A deterministic, reviewable proposal to graduate one logbook entry.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -252,12 +243,10 @@ pub struct GraduationCandidate {
     /// Value proposed for the canonical destination.
     pub value: String,
 }
-
 /// Deterministic, reviewable proposals to graduate logbook entries.
 #[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct GraduationCandidates(pub Vec<GraduationCandidate>);
-
 /// A logbook collection with an optional editorial overview.
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
@@ -277,7 +266,6 @@ pub struct Logbook {
     #[validate(nested, length(min = 1, max = 1000))]
     pub entries: Vec<LogbookEntry>,
 }
-
 /// Discovery provenance for a logbook entry.
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
@@ -295,7 +283,6 @@ pub struct LogbookDiscovery {
     #[serde(deserialize_with = "string_trim")]
     pub discovered_at: String,
 }
-
 /// A since-filtered, display-ordered logbook update set.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -323,7 +310,6 @@ pub struct LogbookUpdates {
     /// Entries at or after `since`, ordered newest first.
     pub entries: Vec<LogbookEntry>,
 }
-
 /// A risk or dependency relevant to leadership.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -335,7 +321,6 @@ pub struct ProjectRisk {
     #[serde(deserialize_with = "string_trim")]
     pub explanation: String,
 }
-
 /// Immutable half-open reporting interval used for automated artifacts.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, Validate)]
 #[validate(schema(function = "ReportingWindow::is_valid", skip_on_field_errors = false))]
@@ -348,7 +333,6 @@ pub struct ReportingWindow {
     #[validate(timestamp)]
     pub right: String,
 }
-
 /// An assessment of project health and its significance to leadership.
 #[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
 #[builder(start_fn = init, on(String, into))]
@@ -388,7 +372,6 @@ pub struct StatusUpdateEntry {
     #[validate(nested)]
     pub risk: Option<ProjectRisk>,
 }
-
 impl ActivityEntry {
     fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
         let mut report = ValidationReport::new();
@@ -417,16 +400,14 @@ impl ActivityEntry {
         report.finish()
     }
 }
-
 impl MarkdownDecode for ActivityEntry {
     fn from_markdown(content: &str) -> Result<Self, String> {
-        frontmatter_and_body(content)
+        front_matter_parts(content)
             .0
-            .ok_or_else(|| "Logbook entry Markdown requires YAML frontmatter delimited by '---'".to_string())
-            .and_then(|frontmatter| Self::from_front_matter(&frontmatter))
+            .ok_or_else(|| format!("Logbook entry Markdown {FRONT_MATTER_REQUIRED}"))
+            .and_then(|(format, frontmatter)| Self::from_front_matter_as(&frontmatter, &format))
     }
 }
-
 impl MarkdownSupport for ActivityEntry {
     fn to_markdown(&self) -> String {
         let archived = if self.archived { " · archived" } else { Default::default() };
@@ -443,7 +424,6 @@ impl MarkdownSupport for ActivityEntry {
         )
     }
 }
-
 impl From<&ResearchActivity> for GraduationCandidates {
     fn from(activity: &ResearchActivity) -> Self {
         Self(
@@ -475,13 +455,11 @@ impl From<&ResearchActivity> for GraduationCandidates {
         )
     }
 }
-
 impl From<ResearchActivity> for GraduationCandidates {
     fn from(activity: ResearchActivity) -> Self {
         Self::from(&activity)
     }
 }
-
 impl GraduationCandidates {
     /// Render the deterministic merge-request note for the current candidates.
     pub fn render_note(&self) -> String {
@@ -500,7 +478,6 @@ impl GraduationCandidates {
         )
     }
 }
-
 impl Logbook {
     /// Select entries in a validated half-open reporting window, newest first.
     pub fn entries_within(&self, window: &ReportingWindow) -> Result<Vec<LogbookEntry>, LogbookError> {
@@ -603,16 +580,14 @@ impl Logbook {
         })
     }
 }
-
 impl MarkdownDecode for Logbook {
     fn from_markdown(content: &str) -> Result<Self, String> {
-        frontmatter_and_body(content)
+        front_matter_parts(content)
             .0
-            .ok_or_else(|| "Logbook Markdown requires YAML frontmatter delimited by '---'".to_string())
-            .and_then(|frontmatter| Self::from_front_matter(&frontmatter))
+            .ok_or_else(|| format!("Logbook Markdown {FRONT_MATTER_REQUIRED}"))
+            .and_then(|(format, frontmatter)| Self::from_front_matter_as(&frontmatter, &format))
     }
 }
-
 impl MarkdownSupport for Logbook {
     fn to_markdown(&self) -> String {
         let summary = self.summary.as_ref().map(|value| format!("\n{value}\n")).unwrap_or_default();
@@ -620,7 +595,6 @@ impl MarkdownSupport for Logbook {
         format!("# Logbook\n{summary}\n{entries}\n")
     }
 }
-
 impl From<&str> for LogbookCategory {
     fn from(value: &str) -> Self {
         match value.trim().to_ascii_lowercase().as_str() {
@@ -639,13 +613,11 @@ impl From<&str> for LogbookCategory {
         }
     }
 }
-
 impl From<String> for LogbookCategory {
     fn from(value: String) -> Self {
         value.as_str().into()
     }
 }
-
 impl LogbookCategory {
     /// Return the published ontology namespace represented by this category.
     pub fn namespace(self) -> Namespace<&'static str> {
@@ -665,20 +637,17 @@ impl LogbookCategory {
         })
     }
 }
-
 impl LogbookDiscovery {
     /// Build a deterministic kebab-case entry identifier from provider and source.
     pub fn identifier(&self) -> String {
         self.provider.discovered_identifier(&self.source)
     }
 }
-
 impl From<ActivityEntry> for LogbookEntry {
     fn from(entry: ActivityEntry) -> Self {
         Self::Activity(entry)
     }
 }
-
 impl LogbookEntry {
     /// Return the stable entry identifier.
     pub fn identifier(&self) -> &str {
@@ -731,16 +700,17 @@ impl LogbookEntry {
         self.activity().is_some_and(|entry| entry.global)
     }
 }
-
 impl MarkdownDecode for LogbookEntry {
     fn from_markdown(content: &str) -> Result<Self, String> {
-        frontmatter_and_body(content)
+        front_matter_parts(content)
             .0
-            .ok_or_else(|| "Logbook entry Markdown requires YAML frontmatter delimited by '---'".to_string())
-            .and_then(|frontmatter| Self::from_front_matter(&frontmatter).or_else(|_| ActivityEntry::from_front_matter(&frontmatter).map(Into::into)))
+            .ok_or_else(|| format!("Logbook entry Markdown {FRONT_MATTER_REQUIRED}"))
+            .and_then(|(format, frontmatter)| {
+                Self::from_front_matter_as(&frontmatter, &format)
+                    .or_else(|_| ActivityEntry::from_front_matter_as(&frontmatter, &format).map(Into::into))
+            })
     }
 }
-
 impl MarkdownSupport for LogbookEntry {
     fn to_markdown(&self) -> String {
         match self {
@@ -765,7 +735,6 @@ impl MarkdownSupport for LogbookEntry {
         }
     }
 }
-
 impl Validate for LogbookEntry {
     fn validate(&self) -> Result<(), ValidationReport> {
         match self {
@@ -774,9 +743,7 @@ impl Validate for LogbookEntry {
         }
     }
 }
-
 impl core::error::Error for LogbookError {}
-
 impl fmt::Display for LogbookError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -786,7 +753,6 @@ impl fmt::Display for LogbookError {
         }
     }
 }
-
 impl From<&str> for LogbookEventType {
     fn from(value: &str) -> Self {
         match value.trim().to_ascii_lowercase().as_str() {
@@ -801,13 +767,11 @@ impl From<&str> for LogbookEventType {
         }
     }
 }
-
 impl From<String> for LogbookEventType {
     fn from(value: String) -> Self {
         value.as_str().into()
     }
 }
-
 impl LogbookEventType {
     /// Return the published ontology namespace represented by this event type.
     pub fn namespace(self) -> Namespace<&'static str> {
@@ -820,7 +784,6 @@ impl LogbookEventType {
         })
     }
 }
-
 impl From<&str> for LogbookState {
     fn from(value: &str) -> Self {
         match value.trim().to_ascii_lowercase().as_str() {
@@ -830,20 +793,17 @@ impl From<&str> for LogbookState {
         }
     }
 }
-
 impl From<String> for LogbookState {
     fn from(value: String) -> Self {
         value.as_str().into()
     }
 }
-
 impl LogbookUpdates {
     /// Return the number of selected entries already archived into canonical metadata.
     pub fn archived_count(&self) -> usize {
         self.entries.iter().filter(|entry| entry.archived()).count()
     }
 }
-
 impl MarkdownSupport for LogbookUpdates {
     fn to_markdown(&self) -> String {
         let subtitle = self.subtitle.as_ref().map(|value| format!("\n_{value}_\n")).unwrap_or_default();
@@ -865,7 +825,6 @@ impl MarkdownSupport for LogbookUpdates {
         )
     }
 }
-
 impl fmt::Display for ProjectHealth {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let label = match self {
@@ -879,7 +838,6 @@ impl fmt::Display for ProjectHealth {
         formatter.write_str(label)
     }
 }
-
 impl ProjectHealth {
     /// Return optional context for an at-risk, delayed, or paused assessment.
     pub fn reason(&self) -> Option<&str> {
@@ -889,7 +847,6 @@ impl ProjectHealth {
         }
     }
 }
-
 impl Validate for ProjectHealth {
     fn validate(&self) -> Result<(), ValidationReport> {
         let reason = match self {
@@ -907,7 +864,6 @@ impl Validate for ProjectHealth {
             .map_or(Ok(()), Err)
     }
 }
-
 impl ReportingWindow {
     /// Construct a reporting window whose upper bound is exclusive.
     pub fn new(from: Option<&str>, through: &str) -> Result<Self, LogbookError> {
@@ -942,7 +898,6 @@ impl ReportingWindow {
         rules::parse_timestamp(&self.right).map_err(|_| LogbookError::InvalidTimestamp(self.right.clone()))
     }
 }
-
 impl ResearchActivity {
     fn logbook_updates(&self, entries: Vec<LogbookEntry>, since: String, through: Option<String>) -> LogbookUpdates {
         let principal_investigators = self
@@ -1075,7 +1030,6 @@ impl ResearchActivity {
             })
     }
 }
-
 impl fmt::Display for RiskDependencyType {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let label = match self {

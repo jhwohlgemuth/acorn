@@ -6,7 +6,8 @@ use crate::util::constants::app::{RAD_MARKDOWN_OPTIONAL_SECTIONS, RAD_MARKDOWN_P
 use crate::{ContactPoint, ContactPointContext, Other};
 use acorn_core::prelude::alloc::{format, String, ToString};
 use acorn_core::prelude::alloc::{HashMap, Vec};
-use acorn_core::util::{frontmatter_and_body, MarkdownSupport};
+use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
+use acorn_core::util::{front_matter_parts, MarkdownSupport};
 use acorn_core::{AcornError, AcornResult};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug)]
@@ -345,9 +346,10 @@ impl ContactMetadata {
 }
 impl Document {
     pub(super) fn recognizes(content: &str) -> bool {
-        let (frontmatter, _) = frontmatter_and_body(content.replace("\r\n", "\n"));
-        frontmatter.is_some_and(|frontmatter| {
-            serde_norway::from_str::<serde_json::Value>(&frontmatter)
+        let (frontmatter, _) = front_matter_parts(content.replace("\r\n", "\n"));
+        frontmatter.is_some_and(|(format, frontmatter)| {
+            format
+                .decode_frontmatter(&frontmatter)
                 .ok()
                 .and_then(|value| value.get("schema").and_then(serde_json::Value::as_str).map(ToString::to_string))
                 .is_some_and(|schema| schema == RAD_MARKDOWN_SCHEMA)
@@ -377,13 +379,13 @@ impl Document {
     }
     fn parse_frontmatter(content: &str) -> AcornResult<(Header, String)> {
         let normalized = content.replace("\r\n", "\n");
-        let (frontmatter, body) = frontmatter_and_body(&normalized);
+        let (frontmatter, body) = front_matter_parts(&normalized);
         frontmatter
-            .ok_or_else(|| schema_error!("Markdown RAD requires YAML frontmatter delimited by '---'"))
-            .and_then(|frontmatter| {
-                serde_norway::from_str::<serde_json::Value>(&frontmatter)
+            .ok_or_else(|| schema_error!("Markdown RAD {FRONT_MATTER_REQUIRED}"))
+            .and_then(|(format, frontmatter)| {
+                format
+                    .decode_frontmatter(&frontmatter)
                     .map(Self::normalize_empty_required_lists)
-                    .map_err(|why| why.to_string())
                     .and_then(|value| serde_json::from_value::<Header>(value).map_err(|why| why.to_string()))
                     .map_err(|why| schema_error!("Failed to decode Markdown RAD frontmatter — {why}"))
                     .and_then(|parsed| {

@@ -1008,6 +1008,21 @@ impl MimeType {
             | _ => "unknown-file-type",
         }
     }
+    /// Line that opens and closes front matter in this format: `+++` for TOML and `---` for YAML.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::MimeType;
+    ///
+    /// assert_eq!(MimeType::Toml.frontmatter_delimiter(), Some("+++"));
+    /// assert_eq!(MimeType::Json.frontmatter_delimiter(), None);
+    /// ```
+    pub fn frontmatter_delimiter(&self) -> Option<&'static str> {
+        match self {
+            | Self::Toml => Some("+++"),
+            | Self::Yaml => Some("---"),
+            | _ => None,
+        }
+    }
     /// Resolve a textual MIME type from a path, falling back to content inference.
     #[cfg(feature = "std")]
     pub fn from_path_or_content(path: &Path, content: &str) -> Self {
@@ -1044,6 +1059,7 @@ impl MimeType {
             | false if detect_json(content) => Self::Jsonc,
             | false if is_research_activity_markdown(content) => Self::Markdown,
             | false if is_research_activity_yaml(content) => Self::Yaml,
+            | false if is_research_activity_toml(content) => Self::Toml,
             | false if is_research_activity_zon(content) => Self::Zon,
             | false => Self::Text,
         }
@@ -1811,6 +1827,12 @@ fn is_research_activity_markdown(content: &str) -> bool {
             }
             | _ => false,
         })
+    })
+}
+fn is_research_activity_toml(content: &str) -> bool {
+    decode_toml_value(content).ok().is_some_and(|value| match value {
+        | Value::Object(fields) => is_research_activity_value(&fields),
+        | _ => false,
     })
 }
 fn is_research_activity_value(fields: &serde_json::Map<String, Value>) -> bool {

@@ -2,7 +2,7 @@
 use super::matching::{aligned_score, unique_max, UniqueMatch};
 use super::SourceDocument;
 use acorn_core::prelude::{String, ToString, Vec};
-use acorn_core::util::{frontmatter_and_body, MimeType};
+use acorn_core::util::{front_matter_parts, MimeType};
 use core::fmt;
 use core::ops::{Add, Range};
 use jsonc_parser::ast::Value as JsonValue;
@@ -453,12 +453,18 @@ impl DocumentEntry {
     }
 }
 impl SourceDocument {
-    fn frontmatter(&self) -> Option<String> {
-        self.is_markdown().then(|| frontmatter_and_body(&self.content).0).flatten()
+    fn frontmatter(&self) -> Option<(MimeType, String)> {
+        self.is_markdown().then(|| front_matter_parts(&self.content).0).flatten()
     }
     fn semantic_entries(&self) -> Vec<SemanticEntry> {
-        let yaml = self.is_yaml().then(|| self.content.clone()).or_else(|| self.frontmatter());
-        yaml.and_then(|content| serde_norway::from_str::<Value>(&content).ok())
+        let is_toml = MimeType::from(self.source.as_str()).is_toml();
+        let structured = match self.is_yaml() {
+            | true => Some((MimeType::Yaml, self.content.clone())),
+            | false if is_toml => Some((MimeType::Toml, self.content.clone())),
+            | false => self.frontmatter(),
+        };
+        structured
+            .and_then(|(format, content)| format.decode_frontmatter(&content).ok())
             .map(|value| DocumentPath::default().semantic_entries(&value))
             .unwrap_or_default()
     }

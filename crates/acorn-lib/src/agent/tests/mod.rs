@@ -5,9 +5,9 @@ use super::*;
 use acorn_core::Noul;
 #[cfg(any(feature = "acp", feature = "analysis"))]
 use acorn_core::Untrusted;
-#[cfg(feature = "template")]
-use acorn_schema::agent::PromptTemplateConfiguration;
 use acorn_schema::agent::{FrontMatter, PromptFileAsset};
+#[cfg(feature = "template")]
+use acorn_schema::agent::{PromptTemplate, PromptTemplateConfiguration};
 use acorn_schema::standard::zon;
 use serde_json::json;
 
@@ -95,6 +95,21 @@ fn test_hydrate_accepts_camel_case_and_legacy_input_names() {
 }
 #[cfg(feature = "template")]
 #[test]
+fn test_hydrate_accepts_toml_front_matter_equal_to_yaml_twin() {
+    let yaml = Prompt::<Rendered>::new(
+        "---\nname: summarize\ndescription: Summarize text\nconfig:\n  temperature: 0.2\n  stop: [\"END\"]\n---\nbody".to_string(),
+    );
+    let toml = Prompt::<Rendered>::new(
+        "+++\nname = \"summarize\"\ndescription = \"Summarize text\"\n\n[config]\ntemperature = 0.2\nstop = [\"END\"]\n+++\nbody".to_string(),
+    );
+    let yaml = PromptFileAsset::Summarize.hydrate(yaml).expect("YAML front matter hydrates");
+    let toml = PromptFileAsset::Summarize.hydrate(toml).expect("TOML front matter hydrates");
+    assert_eq!(toml.metadata, yaml.metadata);
+    assert_eq!(toml.metadata.config, Some(json!({"stop": ["END"], "temperature": 0.2})));
+    assert_eq!(toml.body, "body");
+}
+#[cfg(feature = "template")]
+#[test]
 fn test_hydrate_appends_complete_zon_data_by_default() {
     let prompt = PromptHydrator::hydrate(PromptFileAsset::Summarize, &context(json!({"text": "source"}))).unwrap();
     assert!(prompt.body.ends_with("# Input Data (ZON)\n\n```zon\ntext:source\n```"));
@@ -113,6 +128,20 @@ fn test_hydrate_rejects_invalid_frontmatter() {
     let prompt = Prompt::<Rendered>::new("---\nname: [\n---\nbody".to_string());
     let error = PromptFileAsset::Summarize.hydrate(prompt).unwrap_err().into_error();
     assert!(error.to_string().contains("frontmatter"));
+}
+#[cfg(feature = "template")]
+#[test]
+fn test_hydrate_rejects_missing_front_matter_naming_both_delimiters() {
+    let error = PromptFileAsset::Summarize
+        .hydrate(Prompt::<Rendered>::new("body only".to_string()))
+        .unwrap_err()
+        .into_error()
+        .to_string();
+    assert!(
+        error.contains("'---' (YAML)") && error.contains("'+++' (TOML)"),
+        "unexpected error: {error}"
+    );
+    assert!(!error.contains("YAML frontmatter"), "unexpected error: {error}");
 }
 #[cfg(feature = "template")]
 #[test]
@@ -258,6 +287,33 @@ async fn test_in_memory_backend_returns_deterministic_result() {
     let expected = result();
     let actual = run_inference(&InMemoryBackend::new(expected.clone()), &request()).await.unwrap();
     assert_eq!(actual, expected);
+}
+#[cfg(feature = "template")]
+#[test]
+fn test_hydrate_toml_prompt_fixture_matches_yaml_twin() {
+    let render = |name: &str| {
+        let source = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures").join(name))
+            .expect("read prompt fixture");
+        PromptTemplate::render_content(
+            &source,
+            &PromptTemplateConfiguration::init().build(),
+            json!({"text": "Ada Lovelace, mathematician"}),
+        )
+        .expect("render prompt fixture")
+    };
+    let toml = render("test.toml.prompt");
+    let yaml = render("test.prompt");
+    assert!(toml.starts_with("+++\n"), "{toml}");
+    let toml = PromptFileAsset::Summarize
+        .hydrate(Prompt::<Rendered>::new(toml))
+        .expect("hydrate TOML prompt fixture");
+    let yaml = PromptFileAsset::Summarize
+        .hydrate(Prompt::<Rendered>::new(yaml))
+        .expect("hydrate YAML prompt fixture");
+    assert_eq!(toml.metadata, yaml.metadata);
+    assert_eq!(toml.body.replace("\r\n", "\n"), yaml.body.replace("\r\n", "\n"));
+    assert!(toml.body.ends_with("Text: Ada Lovelace, mathematician"), "{}", toml.body);
+    assert_eq!(toml.metadata.output.as_ref().and_then(|output| output.format.as_deref()), Some("json"));
 }
 #[test]
 fn test_inference_contract_round_trips_without_transport_or_secret_fields() {

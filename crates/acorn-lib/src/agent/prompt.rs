@@ -1,7 +1,8 @@
 use super::{HydratedPrompt, PromptContext, PromptDataFormat};
 use crate::error::ApiResult;
 use acorn_core::prelude::{String, ToString};
-use acorn_core::util::{frontmatter_and_body, longest_character_run, MarkdownSupport};
+use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
+use acorn_core::util::{front_matter_parts, longest_character_run, MarkdownSupport};
 use acorn_schema::agent::{FrontMatter, PromptFileAsset, PromptTemplate};
 use acorn_schema::standard::zon;
 use acorn_schema::validation::Validate;
@@ -59,16 +60,19 @@ impl Prompt<Rejected> {
     pub(super) fn into_error(self) -> Report {
         eyre!(self.content)
     }
+    fn missing_parts() -> Self {
+        Self::new(format!("Rendered prompt {FRONT_MATTER_REQUIRED} and a non-empty body"))
+    }
 }
 impl Prompt<Rendered> {
     fn into_parts(self) -> Result<(FrontMatter, String), Prompt<Rejected>> {
         self.validate().and_then(|prompt| {
-            let (frontmatter, body) = frontmatter_and_body(prompt.content);
+            let (frontmatter, body) = front_matter_parts(prompt.content);
             frontmatter
-                .filter(|frontmatter| !frontmatter.trim().is_empty())
-                .ok_or_else(|| Prompt::<Rejected>::new("Rendered prompt requires non-empty YAML frontmatter and body".to_string()))
-                .and_then(|frontmatter| {
-                    FrontMatter::from_front_matter(&frontmatter)
+                .filter(|(_, frontmatter)| !frontmatter.trim().is_empty())
+                .ok_or_else(Prompt::<Rejected>::missing_parts)
+                .and_then(|(format, frontmatter)| {
+                    FrontMatter::from_front_matter_as(&frontmatter, &format)
                         .map_err(|why| Prompt::<Rejected>::new(format!("Failed to parse rendered prompt frontmatter — {why}")))
                 })
                 .and_then(|metadata| {
@@ -78,9 +82,7 @@ impl Prompt<Rendered> {
                         .map(|()| metadata)
                 })
                 .and_then(|metadata| match body.trim().is_empty() {
-                    | true => Err(Prompt::<Rejected>::new(
-                        "Rendered prompt requires non-empty YAML frontmatter and body".to_string(),
-                    )),
+                    | true => Err(Prompt::<Rejected>::missing_parts()),
                     | false => Ok((metadata, body.trim().to_string())),
                 })
         })

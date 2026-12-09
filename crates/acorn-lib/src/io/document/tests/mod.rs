@@ -308,6 +308,15 @@ fn test_resolver_resolves_retained_phone_alias() {
     assert!(matches!(index.resolve(&query), DocumentMatch::Unique(_)));
 }
 #[test]
+fn test_resolver_resolves_toml_alias_path_before_text_search() {
+    let content = "[meta]\nid = \"invalid identifier\"\n";
+    let index = DocumentIndex::new(document(content, "index.toml"));
+    let query = DocumentQuery::new()
+        .with_path(DocumentPath::parse("meta.identifier"))
+        .with_value("invalid identifier");
+    assert!(matches!(index.resolve(&query), DocumentMatch::Unique(_)));
+}
+#[test]
 fn test_resolver_resolves_yaml_alias_path_before_text_search() {
     let content = "meta:\n  id: invalid identifier\n";
     let index = DocumentIndex::new(document(content, "index.yaml"));
@@ -385,6 +394,23 @@ fn test_resolves_markdown_frontmatter_alias_to_original_value() {
     };
     assert_eq!(&content[span.0.clone()], "00.invalid");
     assert_eq!(index.position(span.0.start).map(|position| position.line), Some(4));
+}
+#[test]
+fn test_resolves_markdown_toml_frontmatter_alias_to_original_value() {
+    let content = "+++\nschema = \"acorn/research-activity\"\n\n[[meta.graphics]]\ncontentUrl = \"00.invalid\"\n+++\n# Example\n";
+    let index = rad_document(content);
+    let query = DocumentQuery::new()
+        .with_path(DocumentPath::parse("meta.media[0].content_url"))
+        .with_value("00.invalid");
+    let span = match index.resolve(&query) {
+        | DocumentMatch::Unique(span) => span,
+        | result => {
+            assert!(matches!(result, DocumentMatch::Unique(_)), "expected a unique Markdown TOML frontmatter span");
+            return;
+        }
+    };
+    assert_eq!(&content[span.0.clone()], "00.invalid");
+    assert_eq!(index.position(span.0.start).map(|position| position.line), Some(5));
 }
 #[test]
 fn test_resolves_markdown_list_item_to_original_value() {

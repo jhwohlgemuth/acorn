@@ -36,7 +36,10 @@ Reviewed 2026-12-08 against `0ab83a17` with a clean worktree. CodeGraph was cons
   - **CLI and adapter surfaces that dispatch on `MimeType::Yaml`:** `crates/acorn-cli/src/cli/parse.rs:103`, `crates/acorn-cli/src/commands/infer/prompt.rs:221-227`, `crates/acorn-cli/src/commands/export/mod.rs:206`, and `crates/acorn-lib/src/io/adapter/mod.rs:55-108,613,706`.
 - **ACRE TOML configuration (implemented).** `.acorn.toml` is the sixth entry in `DEFAULT_CONFIG_FILENAMES` (`crates/acorn-lib/src/util/constants/app.rs`), so the daemon's index `[1]` is unchanged. `ApplicationConfiguration::parse_toml` and `to_toml` (`crates/acorn-lib/src/io/config/application.rs`) go through `decode_toml_value`, `encode_toml_value`, and `eserde`; `read`, `write`, `render`, `decode`, and `encode` dispatch `MimeType::Toml`. `parse()` tries TOML after YAML for content that is not JSON, including content that starts with a `[table]` header, and reports both errors when both fail. Tests are in `crates/acorn-lib/src/io/config/tests/toml.rs`.
 - **Some ACRE nulls carry meaning (found while adding ACRE TOML).** `daemon.bind.grpc` and `daemon.bind.rpc` default to `127.0.0.1:50051` and `127.0.0.1:8001`; an explicit null disables the listener. Dropping that null would re-enable the listener on read. `to_toml` therefore re-reads its output, compares it with `ValueExt::changed_paths` (`acorn_core::util`), and refuses to write when anything would change, naming the affected settings (for example `daemon.bind.grpc`). `tests/fixtures/config/with_folders.toml` is the standalone TOML twin of the folder fixtures. Other nulls are still dropped. TOM-09 must document this.
-- **TOML front matter (implemented).** `front_matter_parts` (`crates/acorn-core/src/util/alloc/mod.rs`) returns the format as `MimeType::Toml` or `MimeType::Yaml`, decoded and encoded through `MimeType::decode_frontmatter` and `encode_frontmatter`; it recognizes `+++` TOML front matter with the same anchoring as `---`; `frontmatter_and_body` is unchanged and still YAML-only. `MarkdownSupport::from_front_matter_as` and `to_front_matter_as` take a `&MimeType`; the YAML-only methods delegate to them. `MimeType::infer_from` recognizes Markdown RADs with TOML front matter. No prompt, logbook, or Markdown RAD consumer uses TOML front matter yet.
+- **TOML front matter (implemented).** `front_matter_parts` (`crates/acorn-core/src/util/alloc/mod.rs`) returns the format as `MimeType::Toml` or `MimeType::Yaml`, decoded and encoded through `MimeType::decode_frontmatter` and `encode_frontmatter`; it recognizes `+++` TOML front matter with the same anchoring as `---`; `frontmatter_and_body` is unchanged and still YAML-only. `MarkdownSupport::from_front_matter_as` and `to_front_matter_as` take a `&MimeType`; the YAML-only methods delegate to them. `MimeType::infer_from` recognizes Markdown RADs with TOML front matter. `MimeType::frontmatter_delimiter` returns `+++` or `---`.
+- **Prompt and logbook front matter (implemented).** `Prompt::<Rendered>::into_parts` (`crates/acorn-lib/src/agent/prompt.rs`), `PromptTemplate::render_content` (`crates/acorn-schema/src/agent/mod.rs`), and the three `MarkdownDecode` implementations in `crates/acorn-schema/src/standard/rads/logbook.rs` read front matter through `front_matter_parts` and `from_front_matter_as`. `render_content` re-wraps the rendered header with the source's own delimiter. Missing front matter errors share `acorn_core::util::constants::app::FRONT_MATTER_REQUIRED`, which names both delimiters, across prompts, logbooks, and Markdown RADs. `tests/fixtures/test.toml.prompt` is the TOML twin of `tests/fixtures/test.prompt`. None of the nine embedded `.prompt` templates uses a null in its front matter, so dropping null keys loses nothing there. The new `acorn-lib` prompt tests need `--features analysis,template`.
+- **Structured TOML RADs (implemented, reading only).** `ResearchActivity`'s `DocumentCodec::decode` and the generic `codec::decode_value` (`crates/acorn-schema/src/codec.rs`) accept `MimeType::Toml` through `decode_toml_value` and the same `eserde` path as JSON and ZON. `decode_single` and `decode_structured` were deliberately left without TOML: they serve DataCite, Invenio, DCAT, HuWise, Kitfile, and text, which the boundaries keep in their native formats. `MimeType::infer_from` returns `Toml` for a TOML RAD (checked after YAML), and `ResearchActivity::is_toml` exposes it. `encode` and `encode_value` still reject TOML. Fixtures: `tests/fixtures/schema/rads/valid.toml` and its twin `valid.yaml`; tests in `crates/acorn-schema/src/standard/rads/tests/toml.rs`.
+- **Markdown RADs and the document index (implemented).** `Document::recognizes` and `parse_frontmatter` (`crates/acorn-schema/src/standard/rads/markdown.rs`) accept `+++` TOML front matter. `normalize_empty_lists` needed no change: Markdown RAD front matter omits empty lists, so a missing list already reads back as empty, and only YAML can write the null it converts. `SourceDocument::semantic_entries` (`crates/acorn-lib/src/io/document/index.rs`) indexes standalone `.toml` documents and TOML front matter, so `acorn check` diagnostics resolve to TOML source spans.
 - **Test environment notes.** `acorn-lib` unit tests need `--features analysis` when run with `-p acorn-lib`; its default features are only `std`. `io::config::tests::test_acre_power_automate_intake_defaults_and_validation` fails on the untouched baseline under `-p acorn-lib --features analysis` (checked by stashing these changes); it is unrelated to TOML.
 - **Where TOML and the current data model don't fit (the bridge tests confirm the null, date-time, root, and integer cases):**
   - TOML has no null. Typed `Option` fields lose nothing when a `None` key is dropped, because a missing key deserializes back to `None`. Nulls inside free-form `serde_json::Value` fields, such as `FrontMatter.config` (`crates/acorn-schema/src/agent/mod.rs:453`), cannot be represented. Neither can the null-to-empty-list case handled by `normalize_empty_lists` (`markdown.rs:360-363`).
@@ -74,7 +77,7 @@ Recorded 2026-12-08.
 
 # Dependencies and coordination
 
-- TOM-05 and TOM-06 (and TOM-07 if approved) edit schema codec and RAD roots. Claim the Schema roots lock.
+- TOM-07, if approved, edits schema codec and RAD roots. Claim the Schema roots lock.
 - TOM-08 edits the CLI parse root and the browser format pickers. TOM-09 regenerates help. Serialize with CLI and documentation owners.
 
 # Validation
@@ -95,53 +98,11 @@ Recorded 2026-12-08.
 
 # Execution phases
 
-## TOM-04 — Prompt and logbook front matter consumers
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-lib/src/agent/prompt.rs`, `crates/acorn-schema/src/agent/mod.rs`, `crates/acorn-schema/src/standard/rads/logbook.rs`, `crates/acorn-lib/src/agent/tests/mod.rs`, `crates/acorn-schema/src/standard/rads/tests/mod.rs`
-- Primary integration lock: Library roots
-- Outcome:
-  - Rendered prompts, prompt templates, and logbook entries accept TOML front matter through `front_matter_parts` and `from_front_matter_as`.
-  - Error messages no longer say "YAML" when the format is unknown or not YAML.
-  - A TOML prompt and its YAML twin produce equal `FrontMatter` values, including `config` without nulls.
-- Focused validation: `cargo nextest run -p acorn-lib --features analysis agent`; `cargo nextest run -p acorn-schema logbook agent`
-- Handoff: Record any prompt template whose `config` relies on null, since dropping null keys loses it; document it in TOM-09.
-
-## TOM-05 — Decode structured TOML RADs
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/codec.rs`, `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-core/src/util/alloc/mod.rs` (`infer_from` and RAD detection only), `crates/acorn-schema/src/standard/rads/tests/mod.rs` (module declaration only), `crates/acorn-schema/src/standard/rads/tests/toml.rs` (new)
-- Primary integration lock: Schema roots
-- Outcome:
-  - Add TOML decode branches to `decode_structured`, `decode_single`, `decode_value`, and the RAD codec. A single document is a root table.
-  - Content inference recognizes a TOML RAD.
-  - A TOML RAD fixture and its YAML twin decode to equal `ResearchActivity` values and validate the same way.
-- Focused validation: `cargo nextest run -p acorn-schema toml codec`; `make check-wasm`
-- Handoff: TOM-06 is independent. TOM-08 becomes eligible.
-
-## TOM-06 — Markdown RAD and document index TOML front matter
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-schema/src/standard/rads/markdown.rs`, `crates/acorn-lib/src/io/document/index.rs`, `crates/acorn-schema/src/standard/rads/tests/toml.rs`, `crates/acorn-lib/src/io/document/tests/mod.rs`
-- Primary integration lock: Schema roots
-- Outcome:
-  - `recognizes` and `parse_frontmatter` accept TOML front matter.
-  - `normalize_empty_lists` handles keys that are missing rather than null.
-  - Semantic indexing reads TOML front matter and standalone `.toml` documents.
-- Focused validation: `cargo nextest run -p acorn-schema toml markdown`; `cargo nextest run -p acorn-lib --features analysis document`
-- Handoff: Record which Markdown RAD fixtures rely on null-to-empty-list handling. TOM-07 stays deferred.
-
 ## TOM-07 — Encode TOML RADs and front matter
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: TOM-05, TOM-06; owner approval of RAD writing, deferred by decision 3
+- Prerequisites: owner approval of RAD writing, deferred by decision 3
 - Exact write set: `crates/acorn-schema/src/codec.rs`, `crates/acorn-schema/src/standard/rads/markdown.rs`, `crates/acorn-schema/src/standard/rads/tests/toml.rs`
 - Primary integration lock: Schema roots
 - Outcome:
@@ -153,9 +114,9 @@ Recorded 2026-12-08.
 
 ## TOM-08 — CLI, adapter, and browser format surfaces
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: TOM-05
+- Prerequisites: none
 - Exact write set: `crates/acorn-cli/src/cli/parse.rs`, `crates/acorn-cli/src/commands/infer/prompt.rs`, `crates/acorn-cli/src/commands/export/mod.rs`, `crates/acorn-lib/src/io/adapter/mod.rs`, `crates/acorn-cli/src/commands/format/tests/mod.rs`, `crates/acorn-cli/src/commands/export/tests/mod.rs`, `crates/acorn-cli/src/commands/check/mod.rs`, `crates/acorn-cli/src/commands/format/acre.rs`, `crates/acorn-lib/src/analyzer/host/service/mod.rs`
 - Primary integration lock: CLI contract
 - Outcome:
@@ -169,7 +130,7 @@ Recorded 2026-12-08.
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: TOM-04, TOM-06, TOM-08
+- Prerequisites: TOM-08
 - Exact write set: `README.md`, `ARCHITECTURE.md`, `CommandLineHelp.md`, `docs/src/` (format and configuration pages)
 - Primary integration lock: Documentation generation
 - Outcome:
@@ -186,6 +147,6 @@ Recorded 2026-12-08.
 - Prerequisites: a host with nightly Rust and `cargo-fuzz` installed. Linux or macOS is preferred because libFuzzer support on Windows MSVC is unreliable.
 - Exact write set: `fuzz/corpus/toml_value/` (seed corpus, new), plus a fix to `crates/acorn-core/src/util/alloc/toml/mod.rs` only if a crash reproduces
 - Primary integration lock: TOML bridge
-- Outcome: `cargo +nightly fuzz run toml_value -- -max_total_time=300` from `fuzz/` completes without a crash, seeded with the TOML configurations in `crates/acorn-lib/src/io/config/tests/toml.rs` and the TOM-05 fixtures when they exist. Any crash becomes a regression test in `crates/acorn-core/src/util/alloc/toml/tests.rs`.
+- Outcome: `cargo +nightly fuzz run toml_value -- -max_total_time=300` from `fuzz/` completes without a crash, seeded with `tests/fixtures/config/with_folders.toml`, `tests/fixtures/schema/rads/valid.toml`, and the TOML strings in `crates/acorn-lib/src/io/config/tests/toml.rs`. Any crash becomes a regression test in `crates/acorn-core/src/util/alloc/toml/tests.rs`.
 - Focused validation: the fuzz run above; `cargo nextest run -p acorn-core toml`
 - Handoff: Record the host, toolchain, run time, and executions. Remove this phase once the run is clean.

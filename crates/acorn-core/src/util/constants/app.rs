@@ -14,6 +14,8 @@ pub(crate) const DAMERAU_LEVENSHTEIN_VARIANT: &str = "unicode-scalar-unrestricte
 pub(crate) const EXACT_VARIANT: &str = "unicode-scalar-equality";
 /// Prefix for an executable Rhai extension ABI marker.
 pub const EXEC_HEADER_PREFIX: &str = "// @acorn-exec-v";
+/// Diagnostic suffix for a document that lacks front matter, naming both supported delimiters.
+pub const FRONT_MATTER_REQUIRED: &str = "requires front matter delimited by '---' (YAML) or '+++' (TOML)";
 #[cfg(feature = "alloc")]
 pub(crate) const EXTENDED_JACCARD_VARIANT: &str = "unique-thresholded-best-token-pairs";
 #[cfg(feature = "alloc")]

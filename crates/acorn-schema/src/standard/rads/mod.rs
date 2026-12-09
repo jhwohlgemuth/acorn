@@ -38,9 +38,7 @@ use crate::vocabulary::{
 };
 use crate::{ClassificationLevel, ContactPoint, ImageObject, Keyword, MediaObject, OneOrMany, OrganizationType, Other, Status, Website};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
-#[cfg(feature = "std")]
-use acorn_core::util::MimeType;
-use acorn_core::util::{LinkedData, MarkdownDecode, MarkdownSupport, ToProse, Unstructured};
+use acorn_core::util::{LinkedData, MarkdownDecode, MarkdownSupport, MimeType, ToProse, Unstructured};
 use acorn_core::validation::ValidationError;
 use acorn_core::AcornResult;
 use acorn_macros::With;
@@ -970,6 +968,10 @@ impl ResearchActivity {
         Text: TryFrom<T>,
     {
         Text::try_from(source).ok().is_some_and(|text| Document::recognizes(text.content()))
+    }
+    /// Return whether content has a TOML research activity shape.
+    pub fn is_toml(content: &str) -> bool {
+        MimeType::infer_from(content).is_toml()
     }
     /// Return whether content has a YAML research activity shape.
     pub fn is_yaml(content: &str) -> bool {

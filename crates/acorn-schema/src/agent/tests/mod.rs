@@ -347,6 +347,18 @@ fn test_render_accepts_prompt_asset_str_and_string_inputs() {
     });
 }
 #[test]
+fn test_render_content_keeps_toml_front_matter_delimiters() {
+    let source = "+++\nname = \"greet\"\n\n[input.default]\nwho = \"world\"\n+++\nHello {{who}}";
+    let rendered = PromptTemplate::render_content(source, &PromptTemplateConfiguration::init().build(), serde_json::json!({}))
+        .expect("TOML prompt renders");
+    assert!(rendered.starts_with("+++\nname = \"greet\""), "{rendered}");
+    assert!(rendered.ends_with("\n+++\nHello world"), "{rendered}");
+    let error = PromptTemplate::render_content("Hello", &PromptTemplateConfiguration::init().build(), serde_json::json!({}))
+        .expect_err("front matter is required")
+        .to_string();
+    assert!(error.contains("'+++' (TOML)"), "unexpected error: {error}");
+}
+#[test]
 fn test_render_unknown_asset_returns_error() {
     let config = PromptTemplateConfiguration::init().build();
     let error = PromptTemplate::render("unknown.prompt", &config).expect_err("unknown prompt should fail");

@@ -941,6 +941,28 @@ fn test_logbook_json_markdown_and_yaml_preserve_entry_order_and_defaults() {
     assert_eq!(parsed.entries[1].identifier(), "second");
 }
 #[test]
+fn test_logbook_markdown_accepts_toml_front_matter() {
+    let logbook = Logbook::init()
+        .entries(vec![
+            logbook_entry("first", "2026-09-01T12:00:00Z"),
+            logbook_entry("second", "2026-09-02T12:00:00Z"),
+        ])
+        .build();
+    let yaml = Logbook::from_markdown(&format!("---\n{}---\n", logbook.to_front_matter().expect("YAML front matter"))).expect("parse YAML logbook");
+    let toml_front_matter = logbook.to_front_matter_as(&MimeType::Toml).expect("TOML front matter");
+    let toml = Logbook::from_markdown(&format!("+++\n{toml_front_matter}+++\n")).expect("parse TOML logbook");
+    assert_eq!(
+        serde_json::to_value(&toml).expect("serialize TOML logbook"),
+        serde_json::to_value(&yaml).expect("serialize YAML logbook")
+    );
+    let entry = &logbook.entries[0];
+    let entry_front_matter = entry.to_front_matter_as(&MimeType::Toml).expect("TOML entry front matter");
+    let parsed = LogbookEntry::from_markdown(&format!("+++\n{entry_front_matter}+++\nNotes")).expect("parse TOML logbook entry");
+    assert_eq!(parsed.identifier(), "first");
+    let error = Logbook::from_markdown("no front matter").expect_err("front matter is required");
+    assert!(error.contains("'+++' (TOML)"), "unexpected error: {error}");
+}
+#[test]
 fn test_logbook_serializes_as_last_rad_attribute() {
     let activity = ResearchActivity {
         notes: Some(Other::Unformatted("Fixture note".to_string())),
@@ -2088,4 +2110,5 @@ fn test_with_derive_updates_research_and_sections_immutably() {
     assert_eq!(updated_sections.research.focus, "Updated research focus");
 }
 mod laws;
+mod toml;
 mod validation_regressions;

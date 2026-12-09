@@ -86,7 +86,6 @@ fn test_unsupported_structured_formats_return_diagnostics() {
         MimeType::Svg,
         MimeType::Tar,
         MimeType::Text,
-        MimeType::Toml,
         MimeType::Ttf,
         MimeType::Turtle,
         MimeType::Webp,
@@ -101,4 +100,8 @@ fn test_unsupported_structured_formats_return_diagnostics() {
             "unsupported-format"
         );
     }
+    assert_eq!(
+        encode_value(&Value::Null, &MimeType::Toml).expect_err("TOML encoding is deferred").code,
+        "unsupported-format"
+    );
 }

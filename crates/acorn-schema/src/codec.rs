@@ -6,7 +6,7 @@ use crate::standard::{cff::Cff, ckan, czml, datacite, invenio, modelkit::kitfile
 use crate::standard::{dcat, huwise};
 use crate::types::OneOrMany;
 use acorn_core::prelude::{format, vec, String, ToString, Vec};
-use acorn_core::util::{MarkdownDecode, MarkdownSupport, MimeType};
+use acorn_core::util::{decode_toml_value, MarkdownDecode, MarkdownSupport, MimeType};
 use acorn_macros::With;
 use bon::Builder;
 use core::fmt;
@@ -185,6 +185,13 @@ impl DocumentCodec for ResearchActivity {
                         .and_then(|json| decode_research_activity_json(&json))
                 }),
             | MimeType::Markdown => Self::from_markdown(content).map_err(|error| vec![CodecDiagnostic::deserialize(error)]),
+            | MimeType::Toml => decode_toml_value(content)
+                .map_err(|error| vec![CodecDiagnostic::deserialize(error)])
+                .and_then(|value| {
+                    serde_json::to_string(&value)
+                        .map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())])
+                        .and_then(|json| decode_research_activity_json(&json))
+                }),
             | MimeType::Yaml => serde_norway::from_str(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())]),
             | MimeType::Zon => zon::decode_value(content)
                 .map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())])
@@ -267,6 +274,7 @@ pub fn decode_value(content: &str, format: &MimeType) -> Result<serde_json::Valu
         | MimeType::Jsonc => {
             jsonc_parser::parse_to_serde_value(content, &Default::default()).map_err(|error| CodecDiagnostic::deserialize(error.to_string()))
         }
+        | MimeType::Toml => decode_toml_value(content).map_err(CodecDiagnostic::deserialize),
         | MimeType::Yaml => serde_norway::from_str(content).map_err(|error| CodecDiagnostic::deserialize(error.to_string())),
         | MimeType::Zon => zon::decode_value(content).map_err(|error| CodecDiagnostic::deserialize(error.to_string())),
         | _ => Err(CodecDiagnostic::unsupported(format, "structured document")),

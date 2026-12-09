@@ -12,7 +12,8 @@ use crate::validation::{is_partial_date, validate_license, IntoValidationReport,
 use crate::OneOrMany;
 use acorn_core::prelude::alloc::{format, vec, Box, String, ToString, Vec};
 #[cfg(feature = "std")]
-use acorn_core::util::{frontmatter_and_body, longest_character_run};
+use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
+use acorn_core::util::{front_matter_parts, longest_character_run};
 use acorn_core::util::{strip_suffixes, MarkdownLabel, MarkdownSupport, SemanticVersion, StringInterpolation};
 use acorn_core::validation::ValidationError;
 use acorn_core::{AcornError, AcornResult, Location, Noul};
@@ -1278,11 +1279,11 @@ impl PromptTemplate {
     }
     /// Render a Dotprompt asset using its declared defaults and caller-supplied values.
     pub fn render_content(source: &str, config: &PromptTemplateConfiguration, data: serde_json::Value) -> AcornResult<String> {
-        let (header, body) = frontmatter_and_body(source);
+        let (header, body) = front_matter_parts(source);
         header
-            .ok_or_else(|| AcornError::new("Prompt requires YAML frontmatter"))
-            .and_then(|header| {
-                FrontMatter::from_front_matter(&header).map_err(AcornError::new).and_then(|metadata| {
+            .ok_or_else(|| AcornError::new(format!("Prompt {FRONT_MATTER_REQUIRED}")))
+            .and_then(|(format, header)| {
+                FrontMatter::from_front_matter_as(&header, &format).map_err(AcornError::new).and_then(|metadata| {
                     let defaults = metadata
                         .input
                         .as_ref()
@@ -1311,7 +1312,10 @@ impl PromptTemplate {
                             renderer.register_helper("json", Box::new(json));
                             renderer
                                 .render_template(&body, &inputs)
-                                .map(|body| format!("---\n{header}\n---\n{body}"))
+                                .map(|body| {
+                                    let delimiter = format.frontmatter_delimiter().unwrap_or("---");
+                                    format!("{delimiter}\n{header}\n{delimiter}\n{body}")
+                                })
                                 .map_err(|why| AcornError::new(why.to_string()))
                         }
                         | _ => Err(AcornError::new("Prompt inputs must serialize as objects")),

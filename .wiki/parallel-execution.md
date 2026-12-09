@@ -52,9 +52,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | SPD-04 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host OAuth authentication |
 | HIL-01 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | documentation generation |
 | HIL-08 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | ASPECT authoring contract |
-| TOM-04 | [Accept TOML for ACRE configurations, RADs, and prompt front matter](features/toml-document-support.md) | Library roots |
-| TOM-05 | [Accept TOML for ACRE configurations, RADs, and prompt front matter](features/toml-document-support.md) | Schema roots |
-| TOM-06 | [Accept TOML for ACRE configurations, RADs, and prompt front matter](features/toml-document-support.md) | Schema roots |
+| TOM-08 | [Accept TOML for ACRE configurations, RADs, and prompt front matter](features/toml-document-support.md) | CLI contract |
 | DIF-02 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
