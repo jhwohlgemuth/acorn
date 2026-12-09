@@ -28,7 +28,7 @@ use crate::{
 use acorn_core::{
     prelude::{HashMap, HashSet},
     time::{Seconds, UnitOfTime},
-    util::{detect_json, split_list, MimeType, ParseOptionsExt},
+    util::{decode_toml_value, detect_json, encode_toml_value, split_list, MimeType, ParseOptionsExt, ValueExt},
     validation::ValidationError,
     Location, Scheme, SimpleOrDetailed,
 };
@@ -864,25 +864,17 @@ impl ApplicationConfiguration {
         } else if trimmed.starts_with('{') || trimmed.starts_with('[') {
             match Self::parse_json(trimmed) {
                 | Ok(value) => Ok(value),
-                | Err(json_errors) => match Self::parse_yaml(trimmed) {
-                    | Ok(value) => Ok(value),
-                    | Err(why) => {
-                        let details: Vec<String> = json_errors
-                            .iter()
-                            .map(|e| format!("{}: {}", e.path().map_or("root".into(), |p| p.to_string()), e.message()))
-                            .collect();
-                        Err(eyre!(
-                            "Failed to parse ACORN configuration as JSON or YAML.\nJSON errors:\n{}\nYAML error: {why}",
-                            details.join("\n")
-                        ))
-                    }
-                },
+                | Err(json_errors) => Self::parse_yaml_or_toml(trimmed).map_err(|why| {
+                    let details = json_errors
+                        .iter()
+                        .map(|e| format!("{}: {}", e.path().map_or("root".into(), |p| p.to_string()), e.message()))
+                        .collect::<Vec<String>>()
+                        .join("\n");
+                    eyre!("Failed to parse ACORN configuration as JSON, YAML, or TOML.\nJSON errors:\n{details}\n{why}")
+                }),
             }
         } else {
-            match Self::parse_yaml(trimmed) {
-                | Ok(value) => Ok(value),
-                | Err(why) => Err(eyre!("Failed to parse ACORN configuration YAML — {why}")),
-            }
+            Self::parse_yaml_or_toml(trimmed).map_err(|why| eyre!("Failed to parse ACORN configuration as YAML or TOML.\n{why}"))
         }
     }
     /// Parse ACRE configuration from its supported RON map representation.
@@ -919,8 +911,28 @@ impl ApplicationConfiguration {
                     })
             })
     }
+    /// Parse ACRE configuration from TOML.
+    /// ### Note
+    /// TOML has no null, so an omitted key takes the field's default. Date-times become strings.
+    pub fn parse_toml(content: impl AsRef<str>) -> ApiResult<Self> {
+        decode_toml_value(content.as_ref())
+            .map_err(|why| eyre!("Failed to parse ACRE TOML configuration — {why}"))
+            .and_then(|value| serde_json::to_string(&value).map_err(|why| eyre!("Failed to adapt ACRE TOML data — {why}")))
+            .and_then(|json| {
+                Self::parse_json(json).map_err(|errors| {
+                    let details = errors
+                        .iter()
+                        .map(|error| format!("{}: {}", error.path().map_or("root".into(), |path| path.to_string()), error.message()))
+                        .collect::<Vec<_>>();
+                    eyre!("Failed to deserialize ACRE TOML configuration.\n{}", details.join("\n"))
+                })
+            })
+    }
     fn parse_yaml(content: impl AsRef<str>) -> serde_norway::Result<Self> {
         serde_norway::from_str(content.as_ref())
+    }
+    fn parse_yaml_or_toml(content: &str) -> Result<Self, String> {
+        Self::parse_yaml(content).or_else(|yaml| Self::parse_toml(content).map_err(|toml| format!("YAML error: {yaml}\nTOML error: {toml}")))
     }
     /// Serialize this configuration as a canonical RON map.
     ///
@@ -931,6 +943,33 @@ impl ApplicationConfiguration {
             .map_err(|why| eyre!("Failed to adapt ACRE configuration to RON — {why}"))
             .and_then(|json| serde_json::from_str::<ron::DataValue>(&json).map_err(|why| eyre!("Failed to adapt ACRE configuration to RON — {why}")))
             .and_then(|value| ron::serialize(&value.canonicalize("")).map_err(|why| eyre!("Failed to serialize ACRE RON configuration — {why}")))
+    }
+    /// Serialize this configuration as TOML.
+    ///
+    /// Null values are omitted, and comments and source layout are not retained.
+    /// Serialization fails when omitting a null would change the configuration that is read back,
+    /// such as a disabled daemon listener (`daemon.bind.grpc = null`) whose default is enabled.
+    pub fn to_toml(&self) -> ApiResult<String> {
+        serde_json::to_value(self)
+            .map_err(|why| eyre!("Failed to adapt ACRE configuration to TOML — {why}"))
+            .and_then(|value| {
+                encode_toml_value(&value)
+                    .map_err(|why| eyre!("Failed to serialize ACRE TOML configuration — {why}"))
+                    .and_then(|content| {
+                        Self::parse_toml(&content)
+                            .and_then(|reread| serde_json::to_value(reread).map_err(|why| eyre!("Failed to adapt ACRE TOML data — {why}")))
+                            .and_then(|reread| {
+                                let changed = value.changed_paths(&reread);
+                                match changed.is_empty() {
+                                    | true => Ok(content),
+                                    | false => Err(eyre!(
+                                        "ACRE configuration cannot be written as TOML because TOML has no null; these settings would change: {}",
+                                        changed.join(", ")
+                                    )),
+                                }
+                            })
+                    })
+            })
     }
     /// Validate and canonically format a RON data map without adding omitted ACRE fields.
     ///
@@ -1002,6 +1041,7 @@ impl ApplicationConfiguration {
             | MimeType::Json | MimeType::Jsonc => self.render_json(),
             | MimeType::Yaml => serde_norway::to_string(self).map_err(|why| eyre!("Failed to serialize YAML config — {why}")),
             | MimeType::Ron => self.to_ron(),
+            | MimeType::Toml => self.to_toml(),
             | _ => Err(eyre!("Unsupported configuration file extension")),
         }
     }
@@ -1168,6 +1208,7 @@ impl DocumentCodec for ApplicationConfiguration {
                 Self::parse(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())])
             }
             | MimeType::Ron => Self::parse_ron(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())]),
+            | MimeType::Toml => Self::parse_toml(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())]),
             | _ => Err(vec![CodecDiagnostic::unsupported(format, Self::NAME)]),
         }
     }
@@ -1176,21 +1217,25 @@ impl DocumentCodec for ApplicationConfiguration {
             | MimeType::Json | MimeType::Jsonc => serde_json::to_string_pretty(self).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
             | MimeType::Yaml => serde_norway::to_string(self).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
             | MimeType::Ron => self.to_ron().map_err(|error| CodecDiagnostic::serialize(error.to_string())),
+            | MimeType::Toml => self.to_toml().map_err(|error| CodecDiagnostic::serialize(error.to_string())),
             | _ => Err(CodecDiagnostic::unsupported(format, Self::NAME)),
         }
     }
 }
 impl InputOutput for ApplicationConfiguration {
-    /// Read and parse application configuration file (JSON, JSONC, YAML, or RON)
+    /// Read and parse application configuration file (JSON, JSONC, YAML, RON, or TOML)
     fn read(path: impl Into<PathBuf>) -> ApiResult<Self> {
         let source = path.into();
         match MimeType::from_path(&source) {
             | MimeType::Json => Self::read_json(source.clone()),
             | MimeType::Jsonc => Self::read_jsonc(source.clone()),
             | MimeType::Yaml => Self::read_yaml(source.clone()),
-            | MimeType::Ron => read_file(&source)
-                .map_err(|why| eyre!("Failed to read RON config `{}` — {why}", source.display()))
-                .and_then(|content| Self::parse_ron(content).map_err(|why| eyre!("Failed to parse RON config `{}` — {why}", source.display()))),
+            | mime @ MimeType::Ron => read_file(&source)
+                .map_err(|why| eyre!("Failed to read {mime} config `{}` — {why}", source.display()))
+                .and_then(|content| Self::parse_ron(content).map_err(|why| eyre!("Failed to parse {mime} config `{}` — {why}", source.display()))),
+            | mime @ MimeType::Toml => read_file(&source)
+                .map_err(|why| eyre!("Failed to read {mime} config `{}` — {why}", source.display()))
+                .and_then(|content| Self::parse_toml(content).map_err(|why| eyre!("Failed to parse {mime} config `{}` — {why}", source.display()))),
             | _ => Err(eyre!("Unsupported configuration file extension")),
         }
     }
@@ -1250,7 +1295,7 @@ impl InputOutput for ApplicationConfiguration {
         };
         Self::parse_yaml(content).map_err(|why| eyre!("Failed to parse YAML config — {why}"))
     }
-    /// Write configuration to specified path (detects JSON, JSONC, YAML, or RON from extension)
+    /// Write configuration to specified path (detects JSON, JSONC, YAML, RON, or TOML from extension)
     ///
     /// JSONC files are written as strict JSON (no comments generated).
     fn write(&self, path: impl Into<PathBuf>) -> ApiResult<()> {
@@ -1259,6 +1304,7 @@ impl InputOutput for ApplicationConfiguration {
             | MimeType::Json | MimeType::Jsonc => self.write_json(&target),
             | MimeType::Yaml => self.write_yaml(&target),
             | MimeType::Ron => self.to_ron().and_then(|content| write_file(&target, content)),
+            | MimeType::Toml => self.to_toml().and_then(|content| write_file(&target, content)),
             | _ => Err(eyre!("Unsupported configuration file extension")),
         }
     }

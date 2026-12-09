@@ -201,11 +201,15 @@ fn test_acre_folder_fixtures_resolve_across_formats() {
     let json = ApplicationConfiguration::read(root.join("with_folders.json")).expect("read folder JSON fixture");
     let yaml = ApplicationConfiguration::read(root.join("with_folders.yaml")).expect("read folder YAML fixture");
     let jsonc = ApplicationConfiguration::read(root.join("with_folders.jsonc")).expect("read folder JSONC fixture");
+    let toml = ApplicationConfiguration::read(root.join("with_folders.toml")).expect("read folder TOML fixture");
     assert!(json.validate().is_ok());
     assert!(yaml.validate().is_ok());
     assert!(jsonc.validate().is_ok());
+    assert!(toml.validate().is_ok());
     assert_eq!(json.folders().count(), 2);
     assert_eq!(yaml.folders().count(), json.folders().count());
+    assert_eq!(toml.folders().count(), json.folders().count());
+    assert_eq!(toml.folder("acorn").expect("toml alias").id, json.folder("acorn").expect("json alias").id);
     assert_eq!(yaml.folder("pilot").expect("yaml folder").id, "pilot");
     assert_eq!(yaml.folder("acorn").expect("yaml alias").id, json.folder("acorn").expect("json alias").id);
     assert_eq!(yaml.variable("power_automate.callback_url"), Some("POWER_AUTOMATE_CALLBACK_URL"));
@@ -1035,7 +1039,7 @@ fn test_default_config_filename_precedence_is_preserved() {
 fn test_default_config_filenames_require_supported_extensions() {
     assert_eq!(
         DEFAULT_CONFIG_FILENAMES,
-        [".acorn.json", ".acorn.jsonc", ".acorn.yaml", ".acorn.yml", ".acorn.ron"]
+        [".acorn.json", ".acorn.jsonc", ".acorn.yaml", ".acorn.yml", ".acorn.ron", ".acorn.toml"]
     );
 }
 #[tokio::test]
@@ -1643,3 +1647,4 @@ fn test_with_models_keeps_unique_identifiers() {
 }
 
 mod ron;
+mod toml;

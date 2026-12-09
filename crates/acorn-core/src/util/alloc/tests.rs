@@ -1,16 +1,25 @@
-#[cfg(feature = "std")]
-use super::MimeType;
 use super::{
-    detect_json, escape_ntriples_literal, expand_brace_glob, frontmatter_and_body, merge_unique, merge_unique_by, redact_sensitive_text, split_list,
-    stable_deduplicate, to_ascii_alphanumeric, Checksum, ChecksumAlgorithm, ParseOptions, ParseOptionsExt, SemanticVersion, StringConversion,
-    StringExt, StringInterpolation,
+    detect_json, escape_ntriples_literal, expand_brace_glob, front_matter_parts, frontmatter_and_body, merge_unique, merge_unique_by,
+    redact_sensitive_text, split_list, stable_deduplicate, to_ascii_alphanumeric, Checksum, ChecksumAlgorithm, MarkdownSupport, MimeType,
+    ParseOptions, ParseOptionsExt, SemanticVersion, StringConversion, StringExt, StringInterpolation, ValueExt,
 };
 use crate::prelude::alloc::{String, ToString};
 use crate::util::constants::app::EXEC_HEADER_PREFIX;
 use jsonc_parser::parse_to_serde_value;
 use proptest::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+struct Note {
+    tags: Option<Vec<String>>,
+    title: String,
+}
+impl MarkdownSupport for Note {
+    fn to_markdown(&self) -> String {
+        self.title.clone()
+    }
+}
 proptest! {
     #[test]
     fn test_ascii_alphanumeric_is_idempotent(input in any::<String>()) {
@@ -117,6 +126,25 @@ fn test_escape_ntriples_literal_escapes_string_delimiters_and_controls() {
     assert_eq!(escape_ntriples_literal("a\\b\"c\n\r\t"), "a\\\\b\\\"c\\n\\r\\t");
 }
 #[test]
+fn test_front_matter_parts_selects_format_by_delimiter() {
+    assert_eq!(
+        front_matter_parts("---\ntitle: a\n---\nbody"),
+        (Some((MimeType::Yaml, "title: a".to_string())), "body".to_string())
+    );
+    assert_eq!(
+        front_matter_parts("\u{feff}\n+++\r\ntitle = \"a\"\r\n+++\r\nbody"),
+        (Some((MimeType::Toml, "title = \"a\"".to_string())), "body".to_string())
+    );
+    assert_eq!(front_matter_parts("---\n---\nbody"), (None, "body".to_string()));
+    assert_eq!(front_matter_parts("intro\n+++\ntitle = \"a\"\n+++\nbody").0, None);
+    assert_eq!(
+        front_matter_parts("+++\ntitle = \"a+++b\"\n+++\nbody").0,
+        Some((MimeType::Toml, "title = \"a+++b\"".to_string()))
+    );
+    assert_eq!(front_matter_parts("+++\ntitle = \"a\"\n---\nbody").0, None);
+    assert_eq!(frontmatter_and_body("+++\ntitle = \"a\"\n+++\nbody").0, None);
+}
+#[test]
 fn test_frontmatter_and_body_requires_anchored_delimiters() {
     assert_eq!(
         frontmatter_and_body("\u{feff}\n---\nname: a\n---\nbody"),
@@ -133,6 +161,29 @@ fn test_frontmatter_and_body_requires_anchored_delimiters() {
         (Some("name: a".to_string()), "body\n---\nname: b\n---\ntail".to_string())
     );
     assert_eq!(frontmatter_and_body("  ---\nname: a\n---\nbody").0, None);
+}
+#[test]
+fn test_markdown_support_reads_and_writes_toml_front_matter() {
+    let note = Note::from_front_matter_as("title = \"ACORN\"\ntags = [\"a\"]\n", &MimeType::Toml).expect("TOML front matter decodes");
+    assert_eq!(
+        note,
+        Note::from_front_matter("title: ACORN\ntags: [a]").expect("YAML front matter decodes")
+    );
+    let untagged = Note {
+        tags: None,
+        title: "ACORN".to_string(),
+    };
+    let encoded = untagged.to_front_matter_as(&MimeType::Toml).expect("TOML front matter encodes");
+    assert!(!encoded.contains("tags"), "{encoded}");
+    assert_eq!(
+        Note::from_front_matter_as(&encoded, &MimeType::Toml).expect("encoded TOML decodes"),
+        untagged
+    );
+    assert_eq!(
+        untagged.to_front_matter().expect("YAML encodes"),
+        untagged.to_front_matter_as(&MimeType::Yaml).expect("YAML encodes")
+    );
+    assert!(Note::from_front_matter_as("title = ", &MimeType::Toml).is_err());
 }
 #[test]
 fn test_mime_type_ensure_supported_accepts_only_declared_formats() {
@@ -193,6 +244,14 @@ fn test_mime_type_identifies_archive_formats() {
         .iter()
         .for_each(|format| assert!(format.is_archive()));
     assert!(!MimeType::Json.is_archive());
+}
+#[test]
+fn test_mime_type_infers_markdown_from_toml_front_matter() {
+    assert_eq!(
+        MimeType::infer_from("+++\nschema = \"acorn/research-activity\"\n+++\n# Title\n"),
+        MimeType::Markdown
+    );
+    assert_eq!(MimeType::infer_from("+++\nname = \"prompt\"\n+++\n# Title\n"), MimeType::Text);
 }
 #[test]
 fn test_mime_type_infers_rhai_from_abi_header() {
@@ -346,6 +405,14 @@ fn test_string_interpolation_replaces_contiguous_scalar_placeholders() {
     );
     assert_eq!("before {{ title }} after".replace_placeholder_with_string("title", ""), "before  after");
     assert_eq!("{{ other }}".replace_placeholder_with_string("title", "Value"), "{{ other }}");
+}
+#[test]
+fn test_value_ext_changed_paths_compares_nested_leaves_and_treats_missing_as_null() {
+    let before = serde_json::json!({"daemon": {"bind": {"grpc": null, "rpc": "127.0.0.1:8001"}}, "members": ["a"], "omitted": null});
+    let after = serde_json::json!({"daemon": {"bind": {"grpc": "127.0.0.1:50051", "rpc": "127.0.0.1:8001"}}, "members": ["b"]});
+    assert_eq!(before.changed_paths(&after), ["daemon.bind.grpc", "members"]);
+    assert!(before.changed_paths(&before).is_empty());
+    assert_eq!(serde_json::json!(1).changed_paths(&serde_json::json!(2)), [""]);
 }
 #[test]
 fn test_words_excludes_paths_and_dotted_tokens() {

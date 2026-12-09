@@ -64,7 +64,7 @@ pub trait MarkdownLabel {
     /// Heading rendered above each item.
     const LABEL: &'static str;
 }
-/// Write Markdown data, including YAML front matter and escaped text
+/// Write Markdown data, including YAML or TOML front matter and escaped text
 pub trait MarkdownSupport {
     /// Decode an encoded Markdown scalar value.
     fn decode_markdown_text(&self) -> String
@@ -78,8 +78,17 @@ pub trait MarkdownSupport {
     where
         Self: DeserializeOwned + Sized,
     {
-        serde_norway::from_str::<Value>(value)
-            .map_err(|why| why.to_string())
+        Self::from_front_matter_as(value, &MimeType::Yaml)
+    }
+    /// Deserialize front matter in `format` while preserving nested enum representations.
+    ///
+    /// See [`MimeType::decode_frontmatter`] for the supported formats.
+    fn from_front_matter_as(value: &str, format: &MimeType) -> Result<Self, String>
+    where
+        Self: DeserializeOwned + Sized,
+    {
+        format
+            .decode_frontmatter(value)
             .and_then(|value| serde_json::from_value(value).map_err(|why| why.to_string()))
     }
     /// Normalize a vocabulary value for fuzzy matching.
@@ -100,9 +109,18 @@ pub trait MarkdownSupport {
     where
         Self: Serialize,
     {
+        self.to_front_matter_as(&MimeType::Yaml)
+    }
+    /// Serialize front matter in `format` while preserving nested enum representations.
+    ///
+    /// See [`MimeType::encode_frontmatter`] for the supported formats.
+    fn to_front_matter_as(&self, format: &MimeType) -> Result<String, String>
+    where
+        Self: Serialize,
+    {
         serde_json::to_value(self)
             .map_err(|why| why.to_string())
-            .and_then(|value| serde_norway::to_string(&value).map_err(|why| why.to_string()))
+            .and_then(|value| format.encode_frontmatter(&value))
     }
     /// Convert `self` to Markdown format string
     fn to_markdown(&self) -> String;
@@ -225,6 +243,22 @@ where
 pub trait Unstructured {
     /// Return raw content as a string slice
     fn content(&self) -> &str;
+}
+/// Extension methods for JSON values
+pub trait ValueExt {
+    /// List the dotted paths of leaf values that differ between `self` and `other`.
+    ///
+    /// A key missing from one object compares as null, so a null and an omitted key are equal.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::ValueExt;
+    /// use serde_json::json;
+    ///
+    /// let before = json!({"bind": {"grpc": null, "rpc": "127.0.0.1:8001"}, "name": "acorn"});
+    /// let after = json!({"bind": {"grpc": "127.0.0.1:50051", "rpc": "127.0.0.1:8001"}});
+    /// assert_eq!(before.changed_paths(&after), ["bind.grpc", "name"]);
+    /// ```
+    fn changed_paths(&self, other: &Self) -> Vec<String>;
 }
 /// Cryptographic hash algorithm used across ACORN metadata and packaging.
 ///
@@ -854,6 +888,36 @@ impl FromStr for MimeType {
     }
 }
 impl MimeType {
+    /// Decode front matter written in this format into a JSON value.
+    ///
+    /// [`MimeType::Toml`] front matter sits between `+++` lines and [`MimeType::Yaml`] front matter between `---` lines;
+    /// every other type is rejected.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::MimeType;
+    /// use serde_json::json;
+    ///
+    /// assert_eq!(MimeType::Toml.decode_frontmatter("title = \"ACORN\""), Ok(json!({"title": "ACORN"})));
+    /// assert!(MimeType::Json.decode_frontmatter("{}").is_err());
+    /// ```
+    pub fn decode_frontmatter(&self, value: &str) -> Result<Value, String> {
+        match self {
+            | Self::Toml => decode_toml_value(value),
+            | Self::Yaml => serde_norway::from_str::<Value>(value).map_err(|why| why.to_string()),
+            | _ => Err(format!("{} front matter is not supported", self.file_type_ref())),
+        }
+    }
+    /// Encode a JSON value as front matter in this format.
+    /// ### Note
+    /// TOML front matter omits null values; see [`encode_toml_value`]. Types other than
+    /// [`MimeType::Toml`] and [`MimeType::Yaml`] are rejected.
+    pub fn encode_frontmatter(&self, value: &Value) -> Result<String, String> {
+        match self {
+            | Self::Toml => encode_toml_value(value),
+            | Self::Yaml => serde_norway::to_string(value).map_err(|why| why.to_string()),
+            | _ => Err(format!("{} front matter is not supported", self.file_type_ref())),
+        }
+    }
     /// Require this MIME type to be one of the formats supported by an operation.
     pub fn ensure_supported(&self, supported: &[Self], operation: &str) -> AcornResult<()> {
         match supported.contains(self) {
@@ -1387,6 +1451,11 @@ where
             .collect::<Vec<_>>()
     }
 }
+impl ValueExt for Value {
+    fn changed_paths(&self, other: &Self) -> Vec<String> {
+        changed_value_paths(self, other, "")
+    }
+}
 impl StringExt for Vec<&str> {
     fn is_numeric(&self) -> bool {
         self.iter().any(|value| value.is_numeric())
@@ -1479,6 +1548,25 @@ pub fn case_insensitive_glob(value: &str) -> String {
             | false => character.to_string(),
         })
         .collect()
+}
+fn changed_value_paths(before: &Value, after: &Value, path: &str) -> Vec<String> {
+    match (before, after) {
+        | (Value::Object(before), Value::Object(after)) => before
+            .keys()
+            .chain(after.keys())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .flat_map(|key| {
+                changed_value_paths(
+                    before.get(key).unwrap_or(&Value::Null),
+                    after.get(key).unwrap_or(&Value::Null),
+                    &format!("{path}.{key}"),
+                )
+            })
+            .collect(),
+        | _ if before == after => Vec::new(),
+        | _ => vec![path.trim_start_matches('.').to_string()],
+    }
 }
 /// Returns true when any pattern exists in the haystack.
 pub fn contains_any(patterns: &[&str], haystack: &str) -> bool {
@@ -1665,6 +1753,32 @@ pub fn format_bytes(bytes: u64) -> String {
         format!("{:.2} {}", size, units.get(index).unwrap_or(&""))
     }
 }
+/// Split content into its front matter, the front matter's format, and the body.
+///
+/// `---` delimits YAML and `+++` delimits TOML, with the anchoring rules of [`frontmatter_and_body`].
+/// Without front matter, the body is the trimmed content.
+/// ### Example
+/// ```rust
+/// use acorn_core::util::{front_matter_parts, MimeType};
+///
+/// let (front_matter, body) = front_matter_parts("+++\ntitle = \"ACORN\"\n+++\nBody");
+/// assert_eq!(front_matter, Some((MimeType::Toml, "title = \"ACORN\"".to_string())));
+/// assert_eq!(body, "Body");
+/// ```
+pub fn front_matter_parts<S>(value: S) -> (Option<(MimeType, String)>, String)
+where
+    S: AsRef<str>,
+{
+    let content = value.as_ref();
+    let (yaml, yaml_body) = split_front_matter(content, "---");
+    match yaml {
+        | Some(front_matter) => (Some((MimeType::Yaml, front_matter)), yaml_body),
+        | None => match split_front_matter(content, r"\+\+\+") {
+            | (Some(front_matter), body) => (Some((MimeType::Toml, front_matter)), body),
+            | (None, _) => (None, yaml_body),
+        },
+    }
+}
 /// Parse frontmatter and body from content that contains YAML frontmatter (e.g., Markdown, dotprompt, etc.)
 ///
 /// The opening `---` must be the first line, after an optional byte order mark and blank lines, and the closing `---` must be on its own line.
@@ -1687,18 +1801,11 @@ pub fn frontmatter_and_body<S>(value: S) -> (Option<String>, String)
 where
     S: AsRef<str>,
 {
-    let content = value.as_ref();
-    let pattern = r"(?sm)\A\x{FEFF}?(?:[ \t]*\r?\n)*---[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^---[ \t]*\r?$\s*(?<body>.*)";
-    let groups = vec!["frontmatter", "body"];
-    let lookup = regex_capture_lookup(pattern, content, groups);
-    (
-        lookup.get("frontmatter").cloned().filter(|s| !s.is_empty()),
-        lookup.get("body").cloned().unwrap_or_else(|| content.trim().to_string()),
-    )
+    split_front_matter(value.as_ref(), "---")
 }
 fn is_research_activity_markdown(content: &str) -> bool {
-    frontmatter_and_body(content).0.is_some_and(|frontmatter| {
-        serde_norway::from_str::<Value>(&frontmatter).ok().is_some_and(|value| match value {
+    front_matter_parts(content).0.is_some_and(|(format, frontmatter)| {
+        format.decode_frontmatter(&frontmatter).ok().is_some_and(|value| match value {
             | Value::Object(fields) => {
                 fields.get("schema").and_then(Value::as_str) == Some("acorn/research-activity") || is_research_activity_value(&fields)
             }
@@ -1941,6 +2048,14 @@ pub fn regex_to_glob(pattern: impl AsRef<str>) -> Option<String> {
     } else {
         None
     }
+}
+fn split_front_matter(content: &str, delimiter: &str) -> (Option<String>, String) {
+    let pattern = format!(r"(?sm)\A\x{{FEFF}}?(?:[ \t]*\r?\n)*{delimiter}[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^{delimiter}[ \t]*\r?$\s*(?<body>.*)");
+    let lookup = regex_capture_lookup(pattern.as_str(), content, vec!["frontmatter", "body"]);
+    (
+        lookup.get("frontmatter").cloned().filter(|s| !s.is_empty()),
+        lookup.get("body").cloned().unwrap_or_else(|| content.trim().to_string()),
+    )
 }
 /// Split a delimited list value into its trimmed, non-empty entries.
 ///
