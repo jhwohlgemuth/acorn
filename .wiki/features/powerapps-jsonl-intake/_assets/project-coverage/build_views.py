@@ -1,6 +1,9 @@
 """Build SharePoint-native coverage cards and their view-configuration scope."""
 import json
-from build_dashboard import COVERAGE, MONTHS, ROOT, SITE, http, list_uri, package
+from build_dashboard import COVERAGE_ID, MONTHS_ID, PROD_PREFIX, ROOT, SITE, http, list_id_uri, package
+
+ARCHIVE_FORM = SITE+'/Lists/Sponsor%20Highlights%20Intake%20Pilot/DispForm.aspx?ID='
+PROD_FORM = SITE+'/Lists/PA31%20TEST%20ONLY%20Receipts/DispForm.aspx?ID='
 
 
 def element(tag, text=None, style=None, children=None, attributes=None):
@@ -44,7 +47,11 @@ def submission_links():
     receipt_id = "substring([$receipt],0,indexOf([$receipt],'|'))"
     summary = "substring([$receipt],indexOf([$receipt],'|')+1,indexOf([$receipt]+'|END','|END'))"
     tooltip = "=replaceAll(replaceAll(replaceAll("+summary+",'%7C','|'),'%3B',';'),'%25','%')"
-    link = element('a', "='Submission #' + "+receipt_id, {'color': '#00674F', 'font-size': '13px', 'font-weight': '600', 'padding': '5px 9px', 'margin': '3px 6px 3px 0', 'border': '1px solid #AEC8BF', 'border-radius': '6px', 'background-color': '#FFFFFF', 'text-decoration': 'none'}, attributes={'href': "='"+SITE+"/Lists/Sponsor%20Highlights%20Intake%20Pilot/DispForm.aspx?ID=' + "+receipt_id, 'target': '_blank', 'title': tooltip})
+    is_prod = "indexOf("+receipt_id+",'"+PROD_PREFIX+"') == 0"
+    number = "substring("+receipt_id+",1,20)"
+    label = "=if("+is_prod+", 'Submission #' + "+number+", 'Submission #' + "+receipt_id+" + ' (archive)')"
+    href = "=if("+is_prod+", '"+PROD_FORM+"' + "+number+", '"+ARCHIVE_FORM+"' + "+receipt_id+")"
+    link = element('a', label, {'color': '#00674F', 'font-size': '13px', 'font-weight': '600', 'padding': '5px 9px', 'margin': '3px 6px 3px 0', 'border': '1px solid #AEC8BF', 'border-radius': '6px', 'background-color': '#FFFFFF', 'text-decoration': 'none'}, attributes={'href': href, 'target': '_blank', 'title': tooltip})
     link['forEach'] = "receipt in split([$ReceiptLinks],';')"
     return element('div', style={'display': "=if([$ReceiptLinks] == '', 'none', 'flex')", 'flex-direction': 'column', 'width': '100%', 'margin-top': '12px'}, children=[
         element('div', 'View submissions · reviewers', {'font-size': '12px', 'font-weight': '600', 'color': '#526A70', 'margin-bottom': '4px'}),
@@ -56,17 +63,17 @@ def configure():
     actions = {}
     previous = None
     for prefix, title, fields, formatter, sort in [
-        ('Months', MONTHS, ['Title', 'MonthLabel', 'ProjectsExpected', 'ProjectsSubmitted', 'HighlightCount', 'GeneralCount', 'IsCurrentMonth', 'RefreshedAt', 'RosterBasis', 'ReceiptItemIds', 'ReceiptLinks'], month_formatter(), '<OrderBy><FieldRef Name="Title" Ascending="FALSE"/></OrderBy>'),
-        ('Projects', COVERAGE, ['Title', 'MonthKey', 'MonthLabel', 'ProjectId', 'HighlightCount', 'FirstReceived', 'LastReceived', 'RefreshedAt', 'ReceiptItemIds', 'ReceiptLinks'], project_formatter(), '<OrderBy><FieldRef Name="MonthKey" Ascending="FALSE"/><FieldRef Name="Title"/></OrderBy>')]:
+        ('Months', MONTHS_ID, ['Title', 'MonthLabel', 'ProjectsExpected', 'ProjectsSubmitted', 'HighlightCount', 'GeneralCount', 'IsCurrentMonth', 'RefreshedAt', 'RosterBasis', 'ReceiptItemIds', 'ReceiptLinks'], month_formatter(), '<OrderBy><FieldRef Name="Title" Ascending="FALSE"/></OrderBy>'),
+        ('Projects', COVERAGE_ID, ['Title', 'MonthKey', 'MonthLabel', 'ProjectId', 'HighlightCount', 'FirstReceived', 'LastReceived', 'RefreshedAt', 'ReceiptItemIds', 'ReceiptLinks'], project_formatter(), '<OrderBy><FieldRef Name="MonthKey" Ascending="FALSE"/><FieldRef Name="Title"/></OrderBy>')]:
         name = prefix+'_view'
-        actions[name] = http('POST', list_uri(title)+'/DefaultView', {'CustomFormatter': json.dumps(formatter).replace('&', r'\u0026').replace('<', r'\u003c').replace('>', r'\u003e'), 'ViewQuery': sort, 'RowLimit': 100, 'Paged': True}, previous, {'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE'})
+        actions[name] = http('POST', list_id_uri(title)+'/DefaultView', {'CustomFormatter': json.dumps(formatter).replace('&', r'\u0026').replace('<', r'\u003c').replace('>', r'\u003e'), 'ViewQuery': sort, 'RowLimit': 100, 'Paged': True}, previous, {'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE'})
         previous = name
         name = prefix+'_clear_fields'
-        actions[name] = http('POST', list_uri(title)+'/DefaultView/ViewFields/RemoveAllViewFields', dependency=previous)
+        actions[name] = http('POST', list_id_uri(title)+'/DefaultView/ViewFields/RemoveAllViewFields', dependency=previous)
         previous = name
         for field in fields:
             name = prefix+'_field_'+field
-            actions[name] = http('POST', list_uri(title)+f"/DefaultView/ViewFields/AddViewField('{field}')", dependency=previous)
+            actions[name] = http('POST', list_id_uri(title)+f"/DefaultView/ViewFields/AddViewField('{field}')", dependency=previous)
             previous = name
     return package('Configure_coverage_views', actions)
 

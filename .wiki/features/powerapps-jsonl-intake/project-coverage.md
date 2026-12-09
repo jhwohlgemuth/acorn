@@ -4,7 +4,22 @@ title: "Monthly project coverage dashboard"
 description: "Dashboard contract, prepared source, deployment handoff and live acceptance boundaries."
 ---
 
-# Current state — October 30, 2026
+# Current state — December 8, 2026
+
+**Counts production submissions.** The owner asked for the dashboard to run as a [PROD] element fed by the production intake form. F05 (`87f168d5-5a4f-4d70-a434-a7189514e19e`), now **[PROD] ACORN Report - Build Monthly Project Coverage**, reads two receipt lists each run:
+
+| Source | List ID | Receipt link |
+| --- | --- | --- |
+| [PROD] Sponsor Highlights Receipts (production form) | `31a7f178-6729-4252-a2bc-e06a07838f5c` | **Submission #N**; its stored ID is `PN` |
+| [ARCHIVE] Sponsor Highlights Intake (retired form, through November 5) | `a904a6c6-5dd0-427b-9575-8167c4c0c412` | **Submission #N (archive)** |
+
+Both lists share one schema and no SubmissionId appears in both. The refresh decodes each list, prefixes production item IDs with `P`, and merges them in `created` order before counting, so the counting contract below is unchanged. Each source still rejects more than 5,000 rows. Formatters open a `P` ID in the production list's display form and any other ID in the archive's.
+
+The summary lists are now titled **[PROD] Sponsor Highlights Months** and **[PROD] Sponsor Highlights Coverage**; their URLs did not change. F05 and the view-configuration scope address them by GUID, so titles can change freely. The first run on the new definition (09:56 Eastern) gave December 2 highlights (P37, P39), November 26 (one archive and 25 production) and October 24 (22 archive and 2 production). Test submissions whose summary says TEST ONLY are counted, as before.
+
+The production display-form link still contains `/Lists/PA31 TEST ONLY Receipts`. The [storage URL migration](storage-url-migration/index.md) must update the four view formatters when that list moves. Before the change the owner's copy of the old definition was saved as **[TEST] ACORN Report - Coverage Backup 2026-12-08** (Off).
+
+# Earlier state — October 30, 2026
 
 **Published and refreshing.** [Monthly Project Coverage](https://ornl.sharepoint.com/sites/ResearchEnablement/SitePages/Monthly-Project-Coverage.aspx) shows the current month immediately and eleven preceding months inside a **Previous months** section that starts collapsed. Cards use full month names such as **October 2026**; the sortable/filterable list keys remain `YYYY-MM`. Green progress bars show expected-project coverage; month links open green submitted and amber awaiting project cards. Desktop and SharePoint mobile preview were inspected. List editing controls, comments and unrelated page recommendations are hidden on the dashboard.
 
@@ -80,9 +95,9 @@ To restore this layout, use **Save view as** from All Items for each named view,
 
 | Resource | Purpose |
 | --- | --- |
-| `Sponsor Highlights Months` | Unique `Title` month key (`YYYY-MM`), user-facing `MonthLabel` (`MMMM yyyy`), frozen expected-project JSON, expected/covered project totals, original/general highlight counts, counted `ReceiptItemIds` and summary-bearing `ReceiptLinks`, current-month flag, roster basis and verification time. |
-| `Sponsor Highlights Coverage` | Unique month/catalog-item key, project identity/name, stable `MonthKey`, user-facing `MonthLabel`, distinct original count, counted `ReceiptItemIds` and summary-bearing `ReceiptLinks`, first/last received times and last changed timestamp. Long project IDs use plain multiline text. |
-| `ACORN Monthly Project Coverage` | Independent scheduled flow; reads existing intake/catalog and writes only the two new summary lists. |
+| `[PROD] Sponsor Highlights Months` | Unique `Title` month key (`YYYY-MM`), user-facing `MonthLabel` (`MMMM yyyy`), frozen expected-project JSON, expected/covered project totals, original/general highlight counts, counted `ReceiptItemIds` and summary-bearing `ReceiptLinks`, current-month flag, roster basis and verification time. |
+| `[PROD] Sponsor Highlights Coverage` | Unique month/catalog-item key, project identity/name, stable `MonthKey`, user-facing `MonthLabel`, distinct original count, counted `ReceiptItemIds` and summary-bearing `ReceiptLinks`, first/last received times and last changed timestamp. Long project IDs use plain multiline text. |
+| `[PROD] ACORN Report - Build Monthly Project Coverage` | Independent scheduled flow; reads the [PROD] Receipts and [ARCHIVE] Intake lists plus the catalog, and writes only the two summary lists. |
 | `Monthly Project Coverage` page | Native SharePoint List web parts; monthly progress cards link to project rows filtered to the selected month. Previous months remain available in the same month list. The deployed dashboard uses the standard SharePoint connector and does not require Power BI. |
 
 The refresh reads source receipts/catalog plus existing summary lists once, computes each month's counts, and updates only changed project rows. It updates the current month's success timestamp each run; unchanged historical summaries are not rewritten. Month and project loops are serialized. Trigger concurrency is verified as one. REST summary reads fail closed on continuation markers or list limits; source connector reads request 5,001 rows and reject more than 5,000. The current pilot is below these limits. Local contract tests cover rejection at the bounds; maximum-size service load testing has not been performed.

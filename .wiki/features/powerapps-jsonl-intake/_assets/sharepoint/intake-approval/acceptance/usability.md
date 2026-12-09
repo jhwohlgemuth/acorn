@@ -1,6 +1,6 @@
 # PA-40A usability and report fidelity checkpoint
 
-November 11, 2026. Scope: TEST ONLY contributor and reviewer apps. This is an automated checkpoint, not a usability go decision. The owner declined the requested contributor walkthrough and asked for tasks that need no human intervention. No new submission, review decision, save, or publication was made during this check.
+November 11, 2026. Scope: TEST ONLY contributor and reviewer apps (renamed [PROD] Sponsor Highlights Intake and Review on December 7; see the [stage cleanup](../automation/README.md#naming)). This is an automated checkpoint, not a usability go decision. The owner declined the requested contributor walkthrough and asked for tasks that need no human intervention. No new submission, review decision, save, or publication was made during this check.
 
 | Check | Observation | Verdict |
 | --- | --- | --- |

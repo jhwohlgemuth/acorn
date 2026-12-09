@@ -46,6 +46,39 @@
           }
         }
       },
+      "Read_prod_receipts_COV": {
+        "type": "OpenApiConnection",
+        "inputs": {
+          "host": {
+            "connectionName": "shared_sharepointonline",
+            "operationId": "GetItems",
+            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+          },
+          "parameters": {
+            "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
+            "table": "31a7f178-6729-4252-a2bc-e06a07838f5c",
+            "$orderby": "ID asc",
+            "$top": 5001
+          },
+          "authentication": "@parameters('$authentication')"
+        },
+        "runAfter": {
+          "Read_receipts_COV": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "paginationPolicy": {
+            "minimumItemCount": 5001
+          },
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
       "Read_catalog_COV": {
         "type": "OpenApiConnection",
         "inputs": {
@@ -63,7 +96,7 @@
           "authentication": "@parameters('$authentication')"
         },
         "runAfter": {
-          "Read_receipts_COV": [
+          "Read_prod_receipts_COV": [
             "Succeeded"
           ]
         },
@@ -90,7 +123,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/items?$orderby=Title asc&$top=5001",
+            "parameters/uri": "_api/web/lists(guid'af93f6ad-3bd4-426b-91e4-0ab479484eee')/items?$orderby=Title asc&$top=5001",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -118,7 +151,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/items?$top=5001",
+            "parameters/uri": "_api/web/lists(guid'afdd1164-2589-4366-a415-270daf4efd3c')/items?$top=5001",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -135,7 +168,7 @@
           ]
         }
       },
-      "Decode_receipts_COV": {
+      "Decode_archive_COV": {
         "type": "Select",
         "inputs": {
           "from": "@body('Read_receipts_COV')?['value']",
@@ -153,6 +186,56 @@
         },
         "runAfter": {
           "Read_coverage_COV": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
+      "Decode_prod_COV": {
+        "type": "Select",
+        "inputs": {
+          "from": "@body('Read_prod_receipts_COV')?['value']",
+          "select": {
+            "created": "@item()?['Created']",
+            "id": "@item()?['SubmissionId']",
+            "itemId": "@concat('P',string(item()?['ID']))",
+            "project": "@item()?['ProjectId']",
+            "revision": "@json(base64ToString(concat(item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],string(null)))))?['revision']",
+            "payloadId": "@json(base64ToString(concat(item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],string(null)))))?['submissionId']",
+            "payloadProject": "@json(base64ToString(concat(item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],string(null)))))?['projectId']",
+            "summary": "@json(base64ToString(concat(item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],string(null)))))?['entry']?['summary']",
+            "parent": "@item()?['CorrectionParentId']"
+          }
+        },
+        "runAfter": {
+          "Decode_archive_COV": [
+            "Succeeded"
+          ]
+        },
+        "runtimeConfiguration": {
+          "secureData": {
+            "properties": [
+              "inputs",
+              "outputs"
+            ]
+          }
+        }
+      },
+      "Decode_receipts_COV": {
+        "type": "Query",
+        "inputs": {
+          "from": "@sort(union(body('Decode_archive_COV'),body('Decode_prod_COV')),'created')",
+          "where": "@not(empty(item()))"
+        },
+        "runAfter": {
+          "Decode_prod_COV": [
             "Succeeded"
           ]
         },
@@ -184,6 +267,12 @@
             {
               "lessOrEquals": [
                 "@length(body('Read_receipts_COV')?['value'])",
+                5000
+              ]
+            },
+            {
+              "lessOrEquals": [
+                "@length(body('Read_prod_receipts_COV')?['value'])",
                 5000
               ]
             },
@@ -529,7 +618,7 @@
                               "parameters": {
                                 "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                                 "parameters/method": "POST",
-                                "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/items",
+                                "parameters/uri": "_api/web/lists(guid'afdd1164-2589-4366-a415-270daf4efd3c')/items",
                                 "parameters/headers": {
                                   "Accept": "application/json;odata=nometadata",
                                   "Content-Type": "application/json;odata=nometadata"
@@ -604,7 +693,7 @@
                                     "parameters": {
                                       "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                                       "parameters/method": "POST",
-                                      "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/items(@{first(body('Read_project_COV'))?['Id']})",
+                                      "parameters/uri": "_api/web/lists(guid'afdd1164-2589-4366-a415-270daf4efd3c')/items(@{first(body('Read_project_COV'))?['Id']})",
                                       "parameters/headers": {
                                         "Accept": "application/json;odata=nometadata",
                                         "Content-Type": "application/json;odata=nometadata",
@@ -712,7 +801,7 @@
                           "parameters": {
                             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                             "parameters/method": "POST",
-                            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/items",
+                            "parameters/uri": "_api/web/lists(guid'af93f6ad-3bd4-426b-91e4-0ab479484eee')/items",
                             "parameters/headers": {
                               "Accept": "application/json;odata=nometadata",
                               "Content-Type": "application/json;odata=nometadata"
@@ -799,7 +888,7 @@
                                 "parameters": {
                                   "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                                   "parameters/method": "POST",
-                                  "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/items(@{first(body('Read_month_COV'))?['Id']})",
+                                  "parameters/uri": "_api/web/lists(guid'af93f6ad-3bd4-426b-91e4-0ab479484eee')/items(@{first(body('Read_month_COV'))?['Id']})",
                                   "parameters/headers": {
                                     "Accept": "application/json;odata=nometadata",
                                     "Content-Type": "application/json;odata=nometadata",

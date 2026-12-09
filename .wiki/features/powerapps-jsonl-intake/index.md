@@ -45,6 +45,7 @@ Durable evidence remains in the [SharePoint pilot](sharepoint-pilot.md), [native
 | 2 | [Retained GitLab fallback hardening](gitlab-fallback-hardening/index.md) | PA-15, PA-16, PA-17 | Finish bounded-write, concurrency, and native-restore acceptance only in recreated isolated systems. |
 | 3 | [Shared Power Platform deployment](shared-deployment/index.md) | PA-12 and PA-12A | Move the accepted SharePoint solution to a named shared environment and audience after the pilot release. |
 | 4 | [Scheduled GitLab and SharePoint sync release](scheduled-sync/index.md) | SGS-01, SGS-02, SGS-03 | Bind and accept the hardened catalog and approved-snapshot schedulers, then deploy with monitoring and disable-only rollback. |
+| 5 | [Remove TEST ONLY from storage URLs](storage-url-migration/index.md) | URL-01–URL-07 | Move the seven [PROD] lists and libraries to clean URLs, keeping GUIDs, frozen bytes and permissions. Added 2026-12-07 after the stage rename. |
 
 # Dependency order
 

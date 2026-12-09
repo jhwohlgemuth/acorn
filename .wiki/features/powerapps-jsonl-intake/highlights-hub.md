@@ -48,7 +48,7 @@ Current friendly names:
 | Solution | ACORN SharePoint |
 | SharePoint connection reference | SharePoint ACORN-0c871 |
 | Retained GitLab intake | [PREMIUM] Highlights Intake - GitLab Intake |
-| Retained test export libraries | PA19 TEST ONLY Exports; PA24 TEST ONLY Exports |
+| Retained test export libraries | PA19 TEST ONLY Exports; PA24 TEST ONLY Exports (December 7: PA19 became [PROD] Sponsor Highlights Receipt Files; PA24 was deleted) |
 
 The intake and correction flows now use **Export ready** / **Export verified** in their Teams messages. Both flow saves returned the ready confirmation. Recipient selection, conditions, payloads and destinations were retained. The active SharePoint flows remain On; GitLab intake and catalog remain Off.
 

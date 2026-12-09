@@ -90,8 +90,10 @@ def evaluate(expression, context):
                     'not': lambda x: not x, 'or': lambda *xs: any(xs),
                     'outputs': lambda name: context['outputs'][name],
                     'replace': lambda text, old, new: text.replace(old, new),
+                    'sort': lambda xs, key: sorted(xs, key=lambda x: x[key]),
                     'string': lambda x: '' if x is None else str(x), 'sub': lambda a, b: a-b,
                     'substring': lambda x, start, count: x[start:start+count],
+                    'union': lambda a, b: a+[x for x in b if x not in a],
                     'utcNow': lambda: context['now'],
                 }
                 result = functions[token](*args)
@@ -148,6 +150,23 @@ class CoverageTests(unittest.TestCase):
                 self.assertEqual(text.count('('), text.count(')'), node)
                 self.assertEqual(text.count('['), text.count(']'), node)
         visit(FLOW)
+
+    def test_both_receipt_lists_merge_chronologically_with_distinct_ids(self):
+        def receipt(item_id, created, summary):
+            payload = base64.b64encode(json.dumps({'submissionId': 's'+str(item_id)+created, 'projectId': 'alpha', 'entry': {'summary': summary}}).encode()).decode()
+            return {'ID': item_id, 'Created': created, 'SubmissionId': 's'+str(item_id)+created, 'ProjectId': 'alpha', 'PayloadBase64A': payload, 'PayloadBase64B': None, 'CorrectionParentId': None}
+        archive = [receipt(1, '2026-10-02T12:00:00Z', 'old'), receipt(2, '2026-11-04T12:00:00Z', 'last old')]
+        prod = [receipt(1, '2026-10-20T12:00:00Z', 'new'), receipt(2, '2026-12-07T12:00:00Z', 'newest')]
+        decoded = {}
+        for name, rows in [('Decode_archive_COV', archive), ('Decode_prod_COV', prod)]:
+            select = FLOW[name]['inputs']
+            self.assertIn(select['from'], ("@body('Read_receipts_COV')?['value']", "@body('Read_prod_receipts_COV')?['value']"))
+            decoded[name] = [{key: evaluate(value, {'item': row}) for key, value in select['select'].items()} for row in rows]
+        merged = evaluate(FLOW['Decode_receipts_COV']['inputs']['from'], {'body': decoded})
+        self.assertEqual([row['itemId'] for row in merged], ['1', 'P1', '2', 'P2'])
+        self.assertEqual(apply_query(FLOW['Invalid_receipts_COV'], merged), [])
+        self.assertIn('Decode_prod_COV', FLOW['Decode_receipts_COV']['runAfter'])
+        self.assertIn('secureData', FLOW['Decode_receipts_COV']['runtimeConfiguration'])
 
     def test_corrections_do_not_count_as_new_submissions(self):
         rows = [{'id': 'a', 'revision': None}, {'id': 'b', 'revision': {'rootSubmissionId': 'a', 'supersedesSubmissionId': 'a'}}, {'id': 'c', 'revision': {'rootSubmissionId': 'a', 'supersedesSubmissionId': 'b'}}]
@@ -232,6 +251,13 @@ class CoverageTests(unittest.TestCase):
                 selected = selected_actions(selected[name+'_missing'], context)
             self.assertEqual(list(selected), [name+'_'+expected] if expected else [])
 
+    def test_receipt_links_open_the_list_that_holds_each_receipt(self):
+        for formatter in (month_formatter(), project_formatter()):
+            text = json.dumps(formatter)
+            self.assertIn('/Lists/PA31%20TEST%20ONLY%20Receipts/DispForm.aspx?ID=', text)
+            self.assertIn('/Lists/Sponsor%20Highlights%20Intake%20Pilot/DispForm.aspx?ID=', text)
+            self.assertIn("indexOf(substring([$receipt],0,indexOf([$receipt],'|')),'P') == 0", text)
+
     def test_rest_formatters_round_trip_without_xml_metacharacters(self):
         actions = configure()['operationDefinition']['actions']
         for name, expected in [('Months_view', month_formatter()), ('Projects_view', project_formatter())]:
@@ -290,11 +316,11 @@ class CoverageTests(unittest.TestCase):
         self.assertFalse(evaluate_condition(condition, context))
 
     def test_truncated_reads_and_history_overflow_stop_before_writes(self):
-        bodies = {name: {'value': []} for name in ['Read_receipts_COV', 'Read_catalog_COV', 'Read_first_month_COV', 'Read_coverage_COV']}
+        bodies = {name: {'value': []} for name in ['Read_receipts_COV', 'Read_prod_receipts_COV', 'Read_catalog_COV', 'Read_first_month_COV', 'Read_coverage_COV']}
         bodies['Invalid_receipts_COV'] = []
         guard = FLOW['Bounded_valid_input_COV']['expression']
         self.assertTrue(evaluate_condition(guard, {'body': bodies}))
-        for name, limit in [('Read_receipts_COV', 5000), ('Read_catalog_COV', 5000), ('Read_first_month_COV', 120), ('Read_coverage_COV', 5000)]:
+        for name, limit in [('Read_receipts_COV', 5000), ('Read_prod_receipts_COV', 5000), ('Read_catalog_COV', 5000), ('Read_first_month_COV', 120), ('Read_coverage_COV', 5000)]:
             invalid = {**bodies, name: {'value': [None] * (limit+1)}}
             self.assertFalse(evaluate_condition(guard, {'body': invalid}))
         for name in ['Read_first_month_COV', 'Read_coverage_COV']:

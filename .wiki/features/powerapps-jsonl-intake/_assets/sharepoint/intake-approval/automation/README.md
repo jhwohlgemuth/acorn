@@ -8,10 +8,10 @@ Each batch holds one calendar month in Eastern time, using the half-open window 
 
 | Ref | Flow | ID | Recurrence (Eastern) | Behavior |
 |---|---|---|---|---|
-| F33 | [BETA] ACORN Review - Create Monthly Batch | `85e1a7a1-1d81-47c1-8989-01db29df40c8` | Month, start 2027-01-01 02:00 | Creates and fills last month's batch from PA31. Messages group 42 in Teams. Skips a month with no receipts or one already covered. |
-| F34 | [BETA] ACORN Review - Send Review Reminder | `969f3de4-679e-4f63-9077-b2f706b9df0e` | Month, start 2026-12-10 09:00 | Messages group 42 about Ready batches with open items. |
-| F35 | [BETA] ACORN Review - Finalize Monthly Batch | `c2fc27dd-f925-4e52-b81a-bb621d6d8e4d` | Day, start 2026-12-08 03:00 | Picks the due Ready batch with the earliest period end. Due means created before the current month, or any batch from the 15th onward. If every item is decided, it prepares and finalizes the batch, then messages groups 42 and 43. Otherwise it messages group 42 and retries the next day. |
-| F22 | [BETA] ACORN Export - Build Approved Logbook | `6f74ecff-bfcd-4377-afdf-39b03b4beff1` | Day, start 2026-12-08 04:30 | Existing exporter. The recurrence was changed from a 2070 start, and the flow was turned On. |
+| F33 | [PROD] ACORN Review - Create Monthly Batch | `85e1a7a1-1d81-47c1-8989-01db29df40c8` | Month, start 2027-01-01 02:00 | Creates and fills last month's batch from PA31. Messages group 42 in Teams. Skips a month with no receipts or one already covered. |
+| F34 | [PROD] ACORN Review - Send Review Reminder | `969f3de4-679e-4f63-9077-b2f706b9df0e` | Month, start 2026-12-10 09:00 | Messages group 42 about Ready batches with open items. |
+| F35 | [PROD] ACORN Review - Finalize Monthly Batch | `c2fc27dd-f925-4e52-b81a-bb621d6d8e4d` | Day, start 2026-12-08 03:00 | Picks the due Ready batch with the earliest period end. Due means created before the current month, or any batch from the 15th onward. If every item is decided, it prepares and finalizes the batch, then messages groups 42 and 43. Otherwise it messages group 42 and retries the next day. |
+| F22 | [PROD] ACORN Export - Build Approved Logbook | `6f74ecff-bfcd-4377-afdf-39b03b4beff1` | Day, start 2026-12-08 04:30 | Existing exporter. The recurrence was changed from a 2070 start, and the flow was turned On. |
 
 F34 and F35 ignore batches whose `PeriodStartUtc` is before `2026-11-13T16:00:00Z`, which excludes fixtures, acceptance batches and stale batch 9. An item is decided when it is `Valid` and either approved, or excluded with a reason. The flow diagrams are in [diagrams/](diagrams/). The source is `.pikchr`, and `render.sh` regenerates the SVGs.
 
@@ -49,4 +49,30 @@ Run inputs and outputs are hidden by secure-data settings, so each path was read
 
 ## Naming
 
-On December 7, all 32 existing flows were renamed to `[STAGE] ACORN <Area> - <Verb> <Object>`. STAGE is omitted for production and is otherwise one of BETA, PREMIUM, SETUP or TEST. The three new flows were named the same way. [flow-names.json](flow-names.json) maps each old name to its new name by flow ID (F01–F35). IDs and connections are unchanged. Older wiki records keep the names that were current when they were written.
+On December 7, all 32 existing flows were renamed to `[STAGE] ACORN <Area> - <Verb> <Object>`, and the three new flows were named the same way. [flow-names.json](flow-names.json) maps each old name to its current name by flow ID (F01–F35). IDs and connections are unchanged. Older wiki records keep the names that were current when they were written.
+
+Later that day the stages were settled. Every live resource now carries one of these tags:
+
+| Tag | Meaning |
+|---|---|
+| [PROD] | Part of the current intake and review workflow. Was [BETA]. |
+| [ARCHIVE] | The retired SharePoint intake route (F02–F08 and its app and lists). Kept for its history; nothing new writes to it. |
+| [PREMIUM] | The GitLab route, which needs a premium licence. |
+| [TEST] | Owner experiments. |
+
+Seven flows had no part in either route: F17, F21, F23, F24, F25, F26 and F27. Each was exported as a legacy package to the owner's Downloads folder, then deleted. On December 8 the owner asked to keep the two GitLab syncs, so F25 and F26 were re-imported from their packages as [PREMIUM] flows with new IDs (see `flow-names.json`). Both are Off, and their configuration still keeps every write gate false. Six test lists (PA19 Receipts and Projects; PA24 Exports, Projects and Receipts; Review Source Fixtures) were sent to the site recycle bin, and the unused exporter group 44 was removed.
+
+### Current resources
+
+| Kind | Name |
+|---|---|
+| Apps | [PROD] Sponsor Highlights Intake; [PROD] Sponsor Highlights Review; [PROD] Sponsor Highlights UI (component library); [ARCHIVE] Highlights Intake; [PREMIUM] Highlights Intake |
+| Groups | 42 (PROD) Sponsor Highlights Reviewers; 43 (PROD) Sponsor Highlights Finalizers. SharePoint does not allow brackets in group names. |
+| [PROD] lists | Sponsor Highlights Receipts, Receipt Files, Projects, Review Batches, Review Items, Summary Queue, Approved Projections, Collected Export, Coverage, Months |
+| [ARCHIVE] lists | Sponsor Highlights Intake, Exports, Guides |
+
+F05 feeds the Monthly Project Coverage dashboard. Since December 8 it counts receipts from both the [PROD] Receipts list and the [ARCHIVE] Intake list, and it addresses every list by GUID. See [project coverage](../../../../project-coverage.md#current-state--december-8-2026).
+
+Only titles changed. The URLs still contain the old names, for example `/Lists/PA31 TEST ONLY Receipts` and `/Sponsor Highlights Approved Projections TEST ONLY`, because flows write to those paths and approved batches store paths under them. Changing the URLs is a separate migration: see the [storage URL migration plan](../../../../storage-url-migration/index.md).
+
+Review fixture batches 5 and 6 still show as Ready. Their source list, Review Source Fixtures, is now in the recycle bin, and F34 and F35 already ignore both batches.

@@ -85,7 +85,7 @@
             "children": [
               {
                 "elmType": "a",
-                "txtContent": "='Submission #' + substring([$receipt],0,indexOf([$receipt],'|'))",
+                "txtContent": "=if(indexOf(substring([$receipt],0,indexOf([$receipt],'|')),'P') == 0, 'Submission #' + substring(substring([$receipt],0,indexOf([$receipt],'|')),1,20), 'Submission #' + substring([$receipt],0,indexOf([$receipt],'|')) + ' (archive)')",
                 "style": {
                   "color": "#00674F",
                   "font-size": "13px",
@@ -98,7 +98,7 @@
                   "text-decoration": "none"
                 },
                 "attributes": {
-                  "href": "='https://ornl.sharepoint.com/sites/ResearchEnablement/Lists/Sponsor%20Highlights%20Intake%20Pilot/DispForm.aspx?ID=' + substring([$receipt],0,indexOf([$receipt],'|'))",
+                  "href": "=if(indexOf(substring([$receipt],0,indexOf([$receipt],'|')),'P') == 0, 'https://ornl.sharepoint.com/sites/ResearchEnablement/Lists/PA31%20TEST%20ONLY%20Receipts/DispForm.aspx?ID=' + substring(substring([$receipt],0,indexOf([$receipt],'|')),1,20), 'https://ornl.sharepoint.com/sites/ResearchEnablement/Lists/Sponsor%20Highlights%20Intake%20Pilot/DispForm.aspx?ID=' + substring([$receipt],0,indexOf([$receipt],'|')))",
                   "target": "_blank",
                   "title": "=replaceAll(replaceAll(replaceAll(substring([$receipt],indexOf([$receipt],'|')+1,indexOf([$receipt]+'|END','|END')),'%7C','|'),'%3B',';'),'%25','%')"
                 },

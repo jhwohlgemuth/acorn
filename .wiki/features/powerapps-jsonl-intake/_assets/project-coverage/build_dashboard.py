@@ -5,10 +5,18 @@ from uuid import NAMESPACE_URL, uuid5
 
 ROOT = Path(__file__).resolve().parent
 SITE = 'https://ornl.sharepoint.com/sites/ResearchEnablement'
+# [ARCHIVE] Sponsor Highlights Intake: receipts from the retired form, through 2026-11-05.
 INTAKE = 'a904a6c6-5dd0-427b-9575-8167c4c0c412'
+# [PROD] Sponsor Highlights Receipts: receipts from the current intake form.
+PROD_RECEIPTS = '31a7f178-6729-4252-a2bc-e06a07838f5c'
+# Item IDs overlap between the two lists, so current-form IDs carry this prefix.
+PROD_PREFIX = 'P'
 CATALOG = '88dfa78d-a62f-4e0f-aae5-0d5ea52758ed'
-MONTHS = 'Sponsor Highlights Months'
-COVERAGE = 'Sponsor Highlights Coverage'
+# Titles are used only by provision(); the refresh and views address the lists by GUID.
+MONTHS = '[PROD] Sponsor Highlights Months'
+COVERAGE = '[PROD] Sponsor Highlights Coverage'
+MONTHS_ID = 'af93f6ad-3bd4-426b-91e4-0ab479484eee'
+COVERAGE_ID = 'afdd1164-2589-4366-a415-270daf4efd3c'
 REFS = json.loads((ROOT.parent/'sharepoint/SharePoint_intake_SP.clipboard.json').read_text())['connectionReferences']
 
 
@@ -44,6 +52,15 @@ def get_items(table, dependency=None):
         'runtimeConfiguration': {'paginationPolicy': {'minimumItemCount': 5001}, 'secureData': {'properties': ['inputs', 'outputs']}}}
 
 
+def decode(source, item_id, dependency):
+    """Select the receipt fields the refresh uses; both receipt lists share one schema."""
+    raw = "json(base64ToString(concat(item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],string(null)))))"
+    return {'type': 'Select', 'inputs': {'from': "@body('"+source+"')?['value']", 'select': {
+        'created': "@item()?['Created']", 'id': "@item()?['SubmissionId']", 'itemId': item_id, 'project': "@item()?['ProjectId']",
+        'revision': '@'+raw+"?['revision']", 'payloadId': '@'+raw+"?['submissionId']", 'payloadProject': '@'+raw+"?['projectId']",
+        'summary': '@'+raw+"?['entry']?['summary']", 'parent': "@item()?['CorrectionParentId']"}}, 'runAfter': after(dependency), 'runtimeConfiguration': {'secureData': {'properties': ['inputs', 'outputs']}}}
+
+
 def scope(actions, dependency=None):
     return {'type': 'Scope', 'actions': actions, 'runAfter': after(dependency)}
 
@@ -64,6 +81,10 @@ def package(name, actions):
 
 def list_uri(title):
     return "_api/web/lists/getbytitle('"+title+"')"
+
+
+def list_id_uri(list_id):
+    return "_api/web/lists(guid'"+list_id+"')"
 
 
 def provision():
@@ -102,14 +123,15 @@ def provision():
 
 
 def refresh():
-    a = {'Read_receipts_COV': get_items(INTAKE), 'Read_catalog_COV': get_items(CATALOG, 'Read_receipts_COV')}
-    a['Read_first_month_COV'] = http('GET', list_uri(MONTHS)+'/items?$orderby=Title asc&$top=5001', dependency='Read_catalog_COV')
-    a['Read_coverage_COV'] = http('GET', list_uri(COVERAGE)+'/items?$top=5001', dependency='Read_first_month_COV')
-    raw = "json(base64ToString(concat(item()?['PayloadBase64A'],coalesce(item()?['PayloadBase64B'],string(null)))))"
-    a['Decode_receipts_COV'] = {'type': 'Select', 'inputs': {'from': "@body('Read_receipts_COV')?['value']", 'select': {
-        'created': "@item()?['Created']", 'id': "@item()?['SubmissionId']", 'itemId': "@string(item()?['ID'])", 'project': "@item()?['ProjectId']",
-        'revision': '@'+raw+"?['revision']", 'payloadId': '@'+raw+"?['submissionId']", 'payloadProject': '@'+raw+"?['projectId']",
-        'summary': '@'+raw+"?['entry']?['summary']", 'parent': "@item()?['CorrectionParentId']"}}, 'runAfter': after('Read_coverage_COV'), 'runtimeConfiguration': {'secureData': {'properties': ['inputs', 'outputs']}}}
+    a = {'Read_receipts_COV': get_items(INTAKE), 'Read_prod_receipts_COV': get_items(PROD_RECEIPTS, 'Read_receipts_COV'),
+         'Read_catalog_COV': get_items(CATALOG, 'Read_prod_receipts_COV')}
+    a['Read_first_month_COV'] = http('GET', list_id_uri(MONTHS_ID)+'/items?$orderby=Title asc&$top=5001', dependency='Read_catalog_COV')
+    a['Read_coverage_COV'] = http('GET', list_id_uri(COVERAGE_ID)+'/items?$top=5001', dependency='Read_first_month_COV')
+    a['Decode_archive_COV'] = decode('Read_receipts_COV', "@string(item()?['ID'])", 'Read_coverage_COV')
+    a['Decode_prod_COV'] = decode('Read_prod_receipts_COV', "@concat('"+PROD_PREFIX+"',string(item()?['ID']))", 'Decode_archive_COV')
+    # One chronological receipt set; everything downstream reads Decode_receipts_COV.
+    a['Decode_receipts_COV'] = {**query("@sort(union(body('Decode_archive_COV'),body('Decode_prod_COV')),'created')", "@not(empty(item()))", 'Decode_prod_COV'),
+                                'runtimeConfiguration': {'secureData': {'properties': ['inputs', 'outputs']}}}
     a['Invalid_receipts_COV'] = query("@body('Decode_receipts_COV')", "@or(empty(item()?['id']),empty(item()?['project']),empty(item()?['created']),not(equals(item()?['id'],item()?['payloadId'])),not(equals(item()?['project'],item()?['payloadProject'])),not(equals(coalesce(item()?['parent'],string(null)),coalesce(item()?['revision']?['supersedesSubmissionId'],string(null)))))", 'Decode_receipts_COV')
     work = {
         'Originals_COV': query("@body('Decode_receipts_COV')", "@empty(item()?['revision'])"),
@@ -143,8 +165,8 @@ def refresh():
     # Compose preserves numeric/null types before HTTP serialization.
     project['Project_values_COV'] = compose(fields, 'Project_links_COV')
     project['Upsert_project_COV'] = condition({'equals': ["@length(body('Read_project_COV'))", 0]},
-        {'Create_project_COV': http('POST', list_uri(COVERAGE)+'/items', "@string(outputs('Project_values_COV'))")},
-        {'Update_project_COV': http('POST', list_uri(COVERAGE)+"/items(@{first(body('Read_project_COV'))?['Id']})", "@string(outputs('Project_values_COV'))", headers={'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE'})}, 'Project_values_COV')
+        {'Create_project_COV': http('POST', list_id_uri(COVERAGE_ID)+'/items', "@string(outputs('Project_values_COV'))")},
+        {'Update_project_COV': http('POST', list_id_uri(COVERAGE_ID)+"/items(@{first(body('Read_project_COV'))?['Id']})", "@string(outputs('Project_values_COV'))", headers={'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE'})}, 'Project_values_COV')
     project['Upsert_project_COV']['else']['actions'] = {'Project_changed_COV': condition(
         {'or': [{'not': {'equals': ["@first(body('Read_project_COV'))?['HighlightCount']", "@length(body('Project_receipts_COV'))"]}},
                 {'not': {'equals': ["@first(body('Read_project_COV'))?['Title']", "@items('For_project_COV')?['name']"]}},
@@ -160,8 +182,8 @@ def refresh():
     month_values['ReceiptLinks'] = "@join(body('Month_links_COV'),';')"
     per_month['Month_values_COV'] = compose(month_values, 'Month_links_COV')
     per_month['Upsert_month_COV'] = condition({'equals': ["@length(body('Read_month_COV'))", 0]},
-        {'Create_month_COV': http('POST', list_uri(MONTHS)+'/items', "@string(outputs('Month_values_COV'))")},
-        {'Update_month_COV': http('POST', list_uri(MONTHS)+"/items(@{first(body('Read_month_COV'))?['Id']})", "@string(outputs('Month_values_COV'))", headers={'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE'})}, 'Month_values_COV')
+        {'Create_month_COV': http('POST', list_id_uri(MONTHS_ID)+'/items', "@string(outputs('Month_values_COV'))")},
+        {'Update_month_COV': http('POST', list_id_uri(MONTHS_ID)+"/items(@{first(body('Read_month_COV'))?['Id']})", "@string(outputs('Month_values_COV'))", headers={'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE'})}, 'Month_values_COV')
     per_month['Upsert_month_COV']['else']['actions'] = {'Month_changed_COV': condition(
         {'or': [{'equals': ["@outputs('Month_key_COV')", "@outputs('Current_month_COV')"]},
                 {'equals': ["@first(body('Read_month_COV'))?['IsCurrentMonth']", True]},
@@ -173,7 +195,7 @@ def refresh():
         per_month['Upsert_month_COV']['else']['actions'])}
     work['Bound_months_COV'] = condition({'and': [{'greater': ["@outputs('Month_count_COV')", 0]}, {'lessOrEquals': ["@outputs('Month_count_COV')", 120]}]},
         {'For_month_COV': {'type': 'Foreach', 'foreach': "@range(0,outputs('Month_count_COV'))", 'actions': per_month, 'runAfter': {}, 'runtimeConfiguration': {'concurrency': {'repetitions': 1}}}}, {'Stop_months_COV': fail('Month range is invalid or exceeds ten years.')}, 'Month_count_COV')
-    a['Bounded_valid_input_COV'] = condition({'and': [{'lessOrEquals': ["@length(body('Read_receipts_COV')?['value'])", 5000]}, {'lessOrEquals': ["@length(body('Read_catalog_COV')?['value'])", 5000]}, {'equals': ["@length(body('Invalid_receipts_COV'))", 0]}, {'lessOrEquals': ["@length(body('Read_first_month_COV')?['value'])", 120]}, {'lessOrEquals': ["@length(body('Read_coverage_COV')?['value'])", 5000]}, {'equals': ["@empty(body('Read_first_month_COV')?['odata.nextLink'])", True]}, {'equals': ["@empty(body('Read_coverage_COV')?['odata.nextLink'])", True]}]}, work, {'Stop_input_COV': fail('Invalid or truncated source. Dashboard refresh stopped; inspect last refreshed timestamps.')}, 'Invalid_receipts_COV')
+    a['Bounded_valid_input_COV'] = condition({'and': [{'lessOrEquals': ["@length(body('Read_receipts_COV')?['value'])", 5000]}, {'lessOrEquals': ["@length(body('Read_prod_receipts_COV')?['value'])", 5000]}, {'lessOrEquals': ["@length(body('Read_catalog_COV')?['value'])", 5000]}, {'equals': ["@length(body('Invalid_receipts_COV'))", 0]}, {'lessOrEquals': ["@length(body('Read_first_month_COV')?['value'])", 120]}, {'lessOrEquals': ["@length(body('Read_coverage_COV')?['value'])", 5000]}, {'equals': ["@empty(body('Read_first_month_COV')?['odata.nextLink'])", True]}, {'equals': ["@empty(body('Read_coverage_COV')?['odata.nextLink'])", True]}]}, work, {'Stop_input_COV': fail('Invalid or truncated source. Dashboard refresh stopped; inspect last refreshed timestamps.')}, 'Invalid_receipts_COV')
     return package('Refresh_project_coverage', a)
 
 

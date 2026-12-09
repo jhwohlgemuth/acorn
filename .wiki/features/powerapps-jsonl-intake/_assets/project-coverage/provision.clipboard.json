@@ -28,7 +28,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')?$select=Id",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')?$select=Id",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -66,7 +66,7 @@
                   "Accept": "application/json;odata=nometadata",
                   "Content-Type": "application/json;odata=nometadata"
                 },
-                "parameters/body": "{\"BaseTemplate\": 100, \"Description\": \"Derived project coverage; intake receipts remain authoritative.\", \"Title\": \"Sponsor Highlights Months\"}"
+                "parameters/body": "{\"BaseTemplate\": 100, \"Description\": \"Derived project coverage; intake receipts remain authoritative.\", \"Title\": \"[PROD] Sponsor Highlights Months\"}"
               },
               "authentication": "@parameters('$authentication')",
               "retryPolicy": {
@@ -125,7 +125,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "POST",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/getbyinternalnameortitle('Title')",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/getbyinternalnameortitle('Title')",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata",
@@ -156,7 +156,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'MonthLabel'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'MonthLabel'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -202,7 +202,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -257,7 +257,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'ExpectedProjects'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'ExpectedProjects'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -303,7 +303,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -358,7 +358,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'ProjectsExpected'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'ProjectsExpected'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -404,7 +404,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -459,7 +459,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'ProjectsSubmitted'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'ProjectsSubmitted'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -505,7 +505,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -560,7 +560,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'HighlightCount'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'HighlightCount'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -606,7 +606,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -661,7 +661,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'GeneralCount'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'GeneralCount'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -707,7 +707,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -762,7 +762,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'IsCurrentMonth'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'IsCurrentMonth'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -808,7 +808,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -863,7 +863,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'RefreshedAt'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'RefreshedAt'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -909,7 +909,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -964,7 +964,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'RosterBasis'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'RosterBasis'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1010,7 +1010,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1065,7 +1065,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'ReceiptItemIds'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'ReceiptItemIds'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1111,7 +1111,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1166,7 +1166,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields?$filter=InternalName eq 'ReceiptLinks'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields?$filter=InternalName eq 'ReceiptLinks'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1212,7 +1212,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Months')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Months')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1267,7 +1267,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')?$select=Id",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')?$select=Id",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1309,7 +1309,7 @@
                   "Accept": "application/json;odata=nometadata",
                   "Content-Type": "application/json;odata=nometadata"
                 },
-                "parameters/body": "{\"BaseTemplate\": 100, \"Description\": \"Derived project coverage; intake receipts remain authoritative.\", \"Title\": \"Sponsor Highlights Coverage\"}"
+                "parameters/body": "{\"BaseTemplate\": 100, \"Description\": \"Derived project coverage; intake receipts remain authoritative.\", \"Title\": \"[PROD] Sponsor Highlights Coverage\"}"
               },
               "authentication": "@parameters('$authentication')",
               "retryPolicy": {
@@ -1368,7 +1368,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'CoverageKey'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'CoverageKey'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1414,7 +1414,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1469,7 +1469,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'MonthKey'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'MonthKey'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1515,7 +1515,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1570,7 +1570,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'MonthLabel'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'MonthLabel'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1616,7 +1616,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1671,7 +1671,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'ProjectId'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'ProjectId'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1717,7 +1717,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1772,7 +1772,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'HighlightCount'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'HighlightCount'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1818,7 +1818,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1873,7 +1873,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'FirstReceived'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'FirstReceived'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -1919,7 +1919,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -1974,7 +1974,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'LastReceived'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'LastReceived'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -2020,7 +2020,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -2075,7 +2075,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'RefreshedAt'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'RefreshedAt'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -2121,7 +2121,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -2176,7 +2176,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'ReceiptItemIds'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'ReceiptItemIds'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -2222,7 +2222,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"
@@ -2277,7 +2277,7 @@
           "parameters": {
             "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
             "parameters/method": "GET",
-            "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'ReceiptLinks'&$select=InternalName",
+            "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields?$filter=InternalName eq 'ReceiptLinks'&$select=InternalName",
             "parameters/headers": {
               "Accept": "application/json;odata=nometadata",
               "Content-Type": "application/json;odata=nometadata"
@@ -2323,7 +2323,7 @@
                   "parameters": {
                     "dataset": "https://ornl.sharepoint.com/sites/ResearchEnablement",
                     "parameters/method": "POST",
-                    "parameters/uri": "_api/web/lists/getbytitle('Sponsor Highlights Coverage')/fields/createfieldasxml",
+                    "parameters/uri": "_api/web/lists/getbytitle('[PROD] Sponsor Highlights Coverage')/fields/createfieldasxml",
                     "parameters/headers": {
                       "Accept": "application/json;odata=nometadata",
                       "Content-Type": "application/json;odata=nometadata"

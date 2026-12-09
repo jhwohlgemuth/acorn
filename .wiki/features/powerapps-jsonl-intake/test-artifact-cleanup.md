@@ -188,3 +188,52 @@ Active and retained workflow display names now use [BETA]. The two custom soluti
 The [beta verification record](_assets/sharepoint/intake-approval/beta-repair/verification.md) distinguishes published repairs, synthetic tests, and participant evidence still required. No participant receipt, Ready batch, source JSONL, or review audit was deleted.
 
 Closed thirteen completed working tabs. At that checkpoint, the two published form players and the prepared obsolete-flow deletion dialog remained; the owner’s unrelated unsaved summ tab was preserved. The deletion dialog is no longer pending. No unsaved product edit was discarded.
+
+## December 7 stage cleanup
+
+At the owner's request, every live flow, app, list and group was tagged [PROD], [ARCHIVE], [PREMIUM] or [TEST]. [BETA] became [PROD]. The retired SharePoint intake route became [ARCHIVE]. The [automation record](_assets/sharepoint/intake-approval/automation/README.md#naming) lists the current names, and [flow-names.json](_assets/sharepoint/intake-approval/automation/flow-names.json) maps each flow ID to its name.
+
+The owner approved removing everything that fit neither route. Each flow was exported as a legacy package to the owner's Downloads folder before deletion. The lists went to the site recycle bin.
+
+| Deleted resource | Type | Historical ID |
+| --- | --- | --- |
+| F17 [BETA] ACORN Review - Fill Batch from Operational List | Instant flow | `44c87c4e-6693-49a2-868d-8b1c78c383b5` |
+| F21 [BETA] ACORN Review - Read Approved Batch | Instant flow | `1a6d07d9-fee5-4736-9578-a58e1dd73f9a` |
+| F23 [SETUP] ACORN Review - Provision Storage | Instant flow | `7e585965-5884-402a-8125-dde4eb535422` |
+| F24 [SETUP] ACORN Review - Restrict Storage | Instant flow | `250c3ee7-14b1-46e6-b864-12e9a6355659` |
+| F25 [BETA] ACORN Catalog - Sync GitLab Projects (restored Dec 8) | Flow | `031af465-9b60-4e7b-7960-028505194a42` |
+| F26 [BETA] ACORN Export - Sync Approved JSONL to GitLab (restored Dec 8) | Flow | `2c4eb90a-dc08-60cf-cec6-a58c8334f414` |
+| F27 [SETUP] ACORN Intake - Recover Premium Dependencies | Instant flow | `2319a31d-c322-4dbb-af0e-929eb22068cb` |
+| PA19 TEST ONLY Receipts | List (recycle bin) | `fcae092f-c899-4254-bf13-1108997a0a77` |
+| PA19 TEST ONLY Projects | List (recycle bin) | `40f2847e-3698-4ae6-b84b-7e42002c84eb` |
+| PA24 TEST ONLY Exports | Library (recycle bin) | `905b083e-e909-4eef-a496-166a2b2bc8d7` |
+| PA24 TEST ONLY Projects | List (recycle bin) | `c482b248-39fb-45f8-833e-26baf05cc15c` |
+| PA24 TEST ONLY Receipts | List (recycle bin) | `13fa719a-32ae-45de-b444-95d3a33e8048` |
+| Sponsor Highlights Review Source Fixtures TEST ONLY | List (recycle bin) | `746cf260-a4d3-4c8f-ab98-d78fe4a9afa1` |
+| Sponsor Highlights Exporter TEST ONLY | SharePoint group 44 | `44` |
+
+PA19 TEST ONLY Exports (`03074b27-a5e9-4c22-8fd4-0bd991a11a79`) was kept and renamed **[PROD] Sponsor Highlights Receipt Files**, because the production intake writes one receipt file there per submission. The PA24 Receipts, Projects and Exports rows under [October 27 PA-24 restore closeout](#october-27-pa-24-restore-closeout) now describe deleted lists.
+
+### December 8 group descriptions
+
+The December 7 rename changed only the two role groups' titles; their About Me text (the `Notes` field of each group's User Information List item) still began "TEST ONLY". Both now read as production groups. Membership, permissions and titles are unchanged, and no flow or app reads this text.
+
+| Group | About Me |
+| --- | --- |
+| 42 (PROD) Sponsor Highlights Reviewers | Production role group for Sponsor Highlights reviewer flow authorization; no site-wide permission. |
+| 43 (PROD) Sponsor Highlights Finalizers | Production role group for Sponsor Highlights finalization flow authorization; no site-wide permission. |
+
+### December 8 GitLab sync restore
+
+The owner had not meant to delete the GitLab syncs. An admin `Restore-AdminFlow` attempt returned "Failed", so both were re-imported from their legacy packages ("Create as new") with the existing ACORN GitLab Logbook connector, the `acorn-powerautomate-intake-catalog` connection and the owner's SharePoint connection:
+
+| Flow | New ID | State |
+| --- | --- | --- |
+| F25 [PREMIUM] ACORN Catalog - Sync GitLab Projects | `9309de27-1250-484e-957c-9333b8454fd3` | Off, as before deletion; `catalogSyncReady` false |
+| F26 [PREMIUM] ACORN Export - Sync Approved JSONL to GitLab | `96b4d0c2-66b6-49f3-bdd6-95c8c7a387e8` | Off, as before deletion; `approvedSourceReady` and `gitLabWriteReady` false |
+
+Flow checker reports no errors; its only warning is that each flow is off. The definitions are byte-identical to the exports, so they still name the `Sponsor Highlights Collected Export TEST ONLY` library. F27 stays deleted.
+
+### December 8 dashboard promotion
+
+F05 and the Coverage and Months lists moved from [ARCHIVE]/untagged to [PROD] when the dashboard began counting production receipts ([project coverage](project-coverage.md#current-state--december-8-2026)). The pre-change definition was kept as **[TEST] ACORN Report - Coverage Backup 2026-12-08** (Off); delete it once the owner is satisfied with the new counts.

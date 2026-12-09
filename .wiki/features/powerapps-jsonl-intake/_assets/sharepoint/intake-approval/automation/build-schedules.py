@@ -51,9 +51,9 @@ TEAMS_HOST = {'apiId': '/providers/Microsoft.PowerApps/apis/shared_teams',
               'connectionName': 'shared_teams'}
 SECURE = {'secureData': {'properties': ['inputs', 'outputs']}}
 FLOWS = {
-    'batch': '[BETA] ACORN Review - Create Monthly Batch',
-    'finalize': '[BETA] ACORN Review - Finalize Monthly Batch',
-    'reminder': '[BETA] ACORN Review - Send Review Reminder',
+    'batch': '[PROD] ACORN Review - Create Monthly Batch',
+    'finalize': '[PROD] ACORN Review - Finalize Monthly Batch',
+    'reminder': '[PROD] ACORN Review - Send Review Reminder',
 }
 
 
