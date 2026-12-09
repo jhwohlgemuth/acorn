@@ -1771,56 +1771,33 @@ pub fn format_bytes(bytes: u64) -> String {
 }
 /// Split content into its front matter, the front matter's format, and the body.
 ///
-/// `---` delimits YAML and `+++` delimits TOML, with the anchoring rules of [`frontmatter_and_body`].
-/// Without front matter, the body is the trimmed content.
+/// `---` delimits YAML and `+++` delimits TOML (e.g., Markdown, Dotprompt). The opening delimiter must be the first line,
+/// after an optional byte order mark and blank lines, and the closing delimiter must be on its own line.
+/// Empty front matter counts as none. Without front matter, the body is the trimmed content.
 /// ### Example
 /// ```rust
-/// use acorn_core::util::{front_matter_parts, MimeType};
+/// use acorn_core::util::{frontmatter_and_body, MimeType};
 ///
-/// let (front_matter, body) = front_matter_parts("+++\ntitle = \"ACORN\"\n+++\nBody");
+/// let (front_matter, body) = frontmatter_and_body("+++\ntitle = \"ACORN\"\n+++\nBody");
 /// assert_eq!(front_matter, Some((MimeType::Toml, "title = \"ACORN\"".to_string())));
 /// assert_eq!(body, "Body");
 /// ```
-pub fn front_matter_parts<S>(value: S) -> (Option<(MimeType, String)>, String)
+pub fn frontmatter_and_body<S>(value: S) -> (Option<(MimeType, String)>, String)
 where
     S: AsRef<str>,
 {
     let content = value.as_ref();
-    let (yaml, yaml_body) = split_front_matter(content, "---");
+    let (yaml, yaml_body) = split_markdown_content(content, "---");
     match yaml {
         | Some(front_matter) => (Some((MimeType::Yaml, front_matter)), yaml_body),
-        | None => match split_front_matter(content, r"\+\+\+") {
+        | None => match split_markdown_content(content, r"\+\+\+") {
             | (Some(front_matter), body) => (Some((MimeType::Toml, front_matter)), body),
             | (None, _) => (None, yaml_body),
         },
     }
 }
-/// Parse frontmatter and body from content that contains YAML frontmatter (e.g., Markdown, dotprompt, etc.)
-///
-/// The opening `---` must be the first line, after an optional byte order mark and blank lines, and the closing `---` must be on its own line.
-/// ### Example
-/// Input
-/// ```markdown
-/// ---
-/// title: This is frontmatter
-/// ---
-/// This is the body
-/// ```
-/// Output
-/// ```yaml
-/// title: This is frontmatter
-/// ```
-/// ```markdown
-/// This is the body
-/// ```
-pub fn frontmatter_and_body<S>(value: S) -> (Option<String>, String)
-where
-    S: AsRef<str>,
-{
-    split_front_matter(value.as_ref(), "---")
-}
 fn is_research_activity_markdown(content: &str) -> bool {
-    front_matter_parts(content).0.is_some_and(|(format, frontmatter)| {
+    frontmatter_and_body(content).0.is_some_and(|(format, frontmatter)| {
         format.decode_frontmatter(&frontmatter).ok().is_some_and(|value| match value {
             | Value::Object(fields) => {
                 fields.get("schema").and_then(Value::as_str) == Some("acorn/research-activity") || is_research_activity_value(&fields)
@@ -2071,14 +2048,6 @@ pub fn regex_to_glob(pattern: impl AsRef<str>) -> Option<String> {
         None
     }
 }
-fn split_front_matter(content: &str, delimiter: &str) -> (Option<String>, String) {
-    let pattern = format!(r"(?sm)\A\x{{FEFF}}?(?:[ \t]*\r?\n)*{delimiter}[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^{delimiter}[ \t]*\r?$\s*(?<body>.*)");
-    let lookup = regex_capture_lookup(pattern.as_str(), content, vec!["frontmatter", "body"]);
-    (
-        lookup.get("frontmatter").cloned().filter(|s| !s.is_empty()),
-        lookup.get("body").cloned().unwrap_or_else(|| content.trim().to_string()),
-    )
-}
 /// Split a delimited list value into its trimmed, non-empty entries.
 ///
 /// ### Example
@@ -2095,6 +2064,14 @@ pub fn split_list(value: impl AsRef<str>) -> Vec<String> {
         .filter(|entry| !entry.is_empty())
         .map(String::from)
         .collect()
+}
+fn split_markdown_content(content: &str, delimiter: &str) -> (Option<String>, String) {
+    let pattern = format!(r"(?sm)\A\x{{FEFF}}?(?:[ \t]*\r?\n)*{delimiter}[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^{delimiter}[ \t]*\r?$\s*(?<body>.*)");
+    let lookup = regex_capture_lookup(pattern.as_str(), content, vec!["frontmatter", "body"]);
+    (
+        lookup.get("frontmatter").cloned().filter(|s| !s.is_empty()),
+        lookup.get("body").cloned().unwrap_or_else(|| content.trim().to_string()),
+    )
 }
 /// Remove duplicate values while retaining their first-occurrence order.
 pub fn stable_deduplicate<T>(values: impl IntoIterator<Item = T>) -> Vec<T>

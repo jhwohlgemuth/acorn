@@ -1,7 +1,7 @@
 use super::{
-    detect_json, escape_ntriples_literal, expand_brace_glob, front_matter_parts, frontmatter_and_body, merge_unique, merge_unique_by,
-    redact_sensitive_text, split_list, stable_deduplicate, to_ascii_alphanumeric, Checksum, ChecksumAlgorithm, MarkdownSupport, MimeType,
-    ParseOptions, ParseOptionsExt, SemanticVersion, StringConversion, StringExt, StringInterpolation, ValueExt,
+    detect_json, escape_ntriples_literal, expand_brace_glob, frontmatter_and_body, merge_unique, merge_unique_by, redact_sensitive_text, split_list,
+    stable_deduplicate, to_ascii_alphanumeric, Checksum, ChecksumAlgorithm, MarkdownSupport, MimeType, ParseOptions, ParseOptionsExt,
+    SemanticVersion, StringConversion, StringExt, StringInterpolation, ValueExt,
 };
 use crate::prelude::alloc::{String, ToString};
 use crate::util::constants::app::EXEC_HEADER_PREFIX;
@@ -126,41 +126,38 @@ fn test_escape_ntriples_literal_escapes_string_delimiters_and_controls() {
     assert_eq!(escape_ntriples_literal("a\\b\"c\n\r\t"), "a\\\\b\\\"c\\n\\r\\t");
 }
 #[test]
+fn test_front_matter_parts_requires_anchored_delimiters() {
+    let yaml = |front_matter: &str| Some((MimeType::Yaml, front_matter.to_string()));
+    assert_eq!(
+        frontmatter_and_body("\u{feff}\n---\nname: a\n---\nbody"),
+        (yaml("name: a"), "body".to_string())
+    );
+    assert_eq!(frontmatter_and_body("---\r\nname: a\r\n---\r\nbody"), (yaml("name: a"), "body".to_string()));
+    assert_eq!(frontmatter_and_body("intro\n---\nname: a\n---\nbody").0, None);
+    assert_eq!(frontmatter_and_body("---\nname: a---b\n---\nbody").0, yaml("name: a---b"));
+    assert_eq!(
+        frontmatter_and_body("---\nname: a\n---\nbody\n---\nname: b\n---\ntail"),
+        (yaml("name: a"), "body\n---\nname: b\n---\ntail".to_string())
+    );
+    assert_eq!(frontmatter_and_body("  ---\nname: a\n---\nbody").0, None);
+}
+#[test]
 fn test_front_matter_parts_selects_format_by_delimiter() {
     assert_eq!(
-        front_matter_parts("---\ntitle: a\n---\nbody"),
+        frontmatter_and_body("---\ntitle: a\n---\nbody"),
         (Some((MimeType::Yaml, "title: a".to_string())), "body".to_string())
     );
     assert_eq!(
-        front_matter_parts("\u{feff}\n+++\r\ntitle = \"a\"\r\n+++\r\nbody"),
+        frontmatter_and_body("\u{feff}\n+++\r\ntitle = \"a\"\r\n+++\r\nbody"),
         (Some((MimeType::Toml, "title = \"a\"".to_string())), "body".to_string())
     );
-    assert_eq!(front_matter_parts("---\n---\nbody"), (None, "body".to_string()));
-    assert_eq!(front_matter_parts("intro\n+++\ntitle = \"a\"\n+++\nbody").0, None);
+    assert_eq!(frontmatter_and_body("---\n---\nbody"), (None, "body".to_string()));
+    assert_eq!(frontmatter_and_body("intro\n+++\ntitle = \"a\"\n+++\nbody").0, None);
     assert_eq!(
-        front_matter_parts("+++\ntitle = \"a+++b\"\n+++\nbody").0,
+        frontmatter_and_body("+++\ntitle = \"a+++b\"\n+++\nbody").0,
         Some((MimeType::Toml, "title = \"a+++b\"".to_string()))
     );
-    assert_eq!(front_matter_parts("+++\ntitle = \"a\"\n---\nbody").0, None);
-    assert_eq!(frontmatter_and_body("+++\ntitle = \"a\"\n+++\nbody").0, None);
-}
-#[test]
-fn test_frontmatter_and_body_requires_anchored_delimiters() {
-    assert_eq!(
-        frontmatter_and_body("\u{feff}\n---\nname: a\n---\nbody"),
-        (Some("name: a".to_string()), "body".to_string())
-    );
-    assert_eq!(
-        frontmatter_and_body("---\r\nname: a\r\n---\r\nbody"),
-        (Some("name: a".to_string()), "body".to_string())
-    );
-    assert_eq!(frontmatter_and_body("intro\n---\nname: a\n---\nbody").0, None);
-    assert_eq!(frontmatter_and_body("---\nname: a---b\n---\nbody").0, Some("name: a---b".to_string()));
-    assert_eq!(
-        frontmatter_and_body("---\nname: a\n---\nbody\n---\nname: b\n---\ntail"),
-        (Some("name: a".to_string()), "body\n---\nname: b\n---\ntail".to_string())
-    );
-    assert_eq!(frontmatter_and_body("  ---\nname: a\n---\nbody").0, None);
+    assert_eq!(frontmatter_and_body("+++\ntitle = \"a\"\n---\nbody").0, None);
 }
 #[test]
 fn test_markdown_support_reads_and_writes_toml_front_matter() {

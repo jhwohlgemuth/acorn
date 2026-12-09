@@ -2,7 +2,7 @@
 use super::matching::{aligned_score, unique_max, UniqueMatch};
 use super::SourceDocument;
 use acorn_core::prelude::{String, ToString, Vec};
-use acorn_core::util::{front_matter_parts, MimeType};
+use acorn_core::util::{frontmatter_and_body, MimeType};
 use core::fmt;
 use core::ops::{Add, Range};
 use jsonc_parser::ast::Value as JsonValue;
@@ -454,7 +454,7 @@ impl DocumentEntry {
 }
 impl SourceDocument {
     fn frontmatter(&self) -> Option<(MimeType, String)> {
-        self.is_markdown().then(|| front_matter_parts(&self.content).0).flatten()
+        self.is_markdown().then(|| frontmatter_and_body(&self.content).0).flatten()
     }
     fn semantic_entries(&self) -> Vec<SemanticEntry> {
         let is_toml = MimeType::from(self.source.as_str()).is_toml();

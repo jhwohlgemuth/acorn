@@ -7,7 +7,7 @@ use crate::{ContactPoint, ContactPointContext, Other};
 use acorn_core::prelude::alloc::{format, String, ToString};
 use acorn_core::prelude::alloc::{HashMap, Vec};
 use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
-use acorn_core::util::{front_matter_parts, MarkdownSupport};
+use acorn_core::util::{frontmatter_and_body, MarkdownSupport};
 use acorn_core::{AcornError, AcornResult};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug)]
@@ -346,7 +346,7 @@ impl ContactMetadata {
 }
 impl Document {
     pub(super) fn recognizes(content: &str) -> bool {
-        let (frontmatter, _) = front_matter_parts(content.replace("\r\n", "\n"));
+        let (frontmatter, _) = frontmatter_and_body(content.replace("\r\n", "\n"));
         frontmatter.is_some_and(|(format, frontmatter)| {
             format
                 .decode_frontmatter(&frontmatter)
@@ -379,7 +379,7 @@ impl Document {
     }
     fn parse_frontmatter(content: &str) -> AcornResult<(Header, String)> {
         let normalized = content.replace("\r\n", "\n");
-        let (frontmatter, body) = front_matter_parts(&normalized);
+        let (frontmatter, body) = frontmatter_and_body(&normalized);
         frontmatter
             .ok_or_else(|| schema_error!("Markdown RAD {FRONT_MATTER_REQUIRED}"))
             .and_then(|(format, frontmatter)| {

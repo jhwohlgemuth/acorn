@@ -13,7 +13,7 @@ use crate::OneOrMany;
 use acorn_core::prelude::alloc::{format, vec, Box, String, ToString, Vec};
 #[cfg(feature = "std")]
 use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
-use acorn_core::util::{front_matter_parts, longest_character_run};
+use acorn_core::util::{frontmatter_and_body, longest_character_run};
 use acorn_core::util::{strip_suffixes, MarkdownLabel, MarkdownSupport, SemanticVersion, StringInterpolation};
 use acorn_core::validation::ValidationError;
 use acorn_core::{AcornError, AcornResult, Location, Noul};
@@ -1279,7 +1279,7 @@ impl PromptTemplate {
     }
     /// Render a Dotprompt asset using its declared defaults and caller-supplied values.
     pub fn render_content(source: &str, config: &PromptTemplateConfiguration, data: serde_json::Value) -> AcornResult<String> {
-        let (header, body) = front_matter_parts(source);
+        let (header, body) = frontmatter_and_body(source);
         header
             .ok_or_else(|| AcornError::new(format!("Prompt {FRONT_MATTER_REQUIRED}")))
             .and_then(|(format, header)| {

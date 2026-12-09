@@ -1,6 +1,6 @@
 use super::*;
 use crate::codec::decode_value;
-use acorn_core::util::front_matter_parts;
+use acorn_core::util::frontmatter_and_body;
 use pretty_assertions::assert_eq;
 
 fn rad_fixture(name: &str) -> String {
@@ -8,7 +8,7 @@ fn rad_fixture(name: &str) -> String {
 }
 /// Rewrite Markdown with YAML front matter to the same Markdown with TOML front matter.
 fn toml_front_matter(markdown: &str) -> String {
-    let (front_matter, body) = front_matter_parts(markdown);
+    let (front_matter, body) = frontmatter_and_body(markdown);
     let (format, yaml) = front_matter.expect("Markdown has front matter");
     let value = format.decode_frontmatter(&yaml).expect("decode YAML front matter");
     let toml = MimeType::Toml.encode_frontmatter(&value).expect("encode TOML front matter");

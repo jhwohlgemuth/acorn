@@ -5,7 +5,7 @@ use crate::validation::{rules, Validate, ValidationReport};
 use crate::{ClassificationLevel, OneOrMany};
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
 use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
-use acorn_core::util::{front_matter_parts, MarkdownDecode, MarkdownSupport};
+use acorn_core::util::{frontmatter_and_body, MarkdownDecode, MarkdownSupport};
 use acorn_core::validation::ValidationError;
 use bon::Builder;
 use core::cmp::Reverse;
@@ -402,7 +402,7 @@ impl ActivityEntry {
 }
 impl MarkdownDecode for ActivityEntry {
     fn from_markdown(content: &str) -> Result<Self, String> {
-        front_matter_parts(content)
+        frontmatter_and_body(content)
             .0
             .ok_or_else(|| format!("Logbook entry Markdown {FRONT_MATTER_REQUIRED}"))
             .and_then(|(format, frontmatter)| Self::from_front_matter_as(&frontmatter, &format))
@@ -582,7 +582,7 @@ impl Logbook {
 }
 impl MarkdownDecode for Logbook {
     fn from_markdown(content: &str) -> Result<Self, String> {
-        front_matter_parts(content)
+        frontmatter_and_body(content)
             .0
             .ok_or_else(|| format!("Logbook Markdown {FRONT_MATTER_REQUIRED}"))
             .and_then(|(format, frontmatter)| Self::from_front_matter_as(&frontmatter, &format))
@@ -702,7 +702,7 @@ impl LogbookEntry {
 }
 impl MarkdownDecode for LogbookEntry {
     fn from_markdown(content: &str) -> Result<Self, String> {
-        front_matter_parts(content)
+        frontmatter_and_body(content)
             .0
             .ok_or_else(|| format!("Logbook entry Markdown {FRONT_MATTER_REQUIRED}"))
             .and_then(|(format, frontmatter)| {

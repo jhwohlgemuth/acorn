@@ -2,7 +2,7 @@ use super::{HydratedPrompt, PromptContext, PromptDataFormat};
 use crate::error::ApiResult;
 use acorn_core::prelude::{String, ToString};
 use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
-use acorn_core::util::{front_matter_parts, longest_character_run, MarkdownSupport};
+use acorn_core::util::{frontmatter_and_body, longest_character_run, MarkdownSupport};
 use acorn_schema::agent::{FrontMatter, PromptFileAsset, PromptTemplate};
 use acorn_schema::standard::zon;
 use acorn_schema::validation::Validate;
@@ -67,7 +67,7 @@ impl Prompt<Rejected> {
 impl Prompt<Rendered> {
     fn into_parts(self) -> Result<(FrontMatter, String), Prompt<Rejected>> {
         self.validate().and_then(|prompt| {
-            let (frontmatter, body) = front_matter_parts(prompt.content);
+            let (frontmatter, body) = frontmatter_and_body(prompt.content);
             frontmatter
                 .filter(|(_, frontmatter)| !frontmatter.trim().is_empty())
                 .ok_or_else(Prompt::<Rejected>::missing_parts)
