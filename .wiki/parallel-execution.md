@@ -75,6 +75,12 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | WME-10 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | compiled MCP contract tests |
 | WME-06 | [Evaluate ACORN WebMCP and MCP interoperability](testing/webmcp-evaluations.md) | outbound MCP client integration tests |
 | CMD-01 | [Centralize Rust subprocess construction through cmd! and args!](refactors/command-macro-convergence.md) | Command runtime API. |
+| VMS-01 | [Visual media similarity and duplicate evidence](features/visual-media-similarity.md) | media similarity evaluation corpus |
+| TER-01 | [ACORN Terminal page in Desktop](features/desktop-terminal.md) | Desktop command allowlist |
+| CPL-01 | [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | Copilot CLI protocol qualification |
+| ORN-01 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | knowledge graph public contract |
+| AEN-01 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | enrichment capability contract |
+| WDS-01 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | design-system public contract |
 
 ## Acceptance and external systems
 
@@ -95,6 +101,9 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | Plan | Next recorded phase | Primary lock |
 | --- | --- | --- |
 | [Rust browser and Tauri desktop workspace for ACORN tools](features/acorn-browser-workspace/index.md) | ABW-50 (planned) | reviewed local write contract |
+| [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
+| [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
+| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | Child phases own locks |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-12 (blocked) | Workspace graph |
 | [Generic ask executor adapters](features/ask-executor-adapters.md) | ADP-06 (blocked) | Router release gate |

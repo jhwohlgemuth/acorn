@@ -3,7 +3,7 @@ type: Plan
 title: Rust browser and Tauri desktop workspace for ACORN tools
 description: Prioritize desktop and web capability and UX; consolidate testing and acceptance at the end, defer Needle indefinitely, and retain the deferred Windows track.
 created: "2026-11-07"
-updated: "2026-12-01"
+updated: "2026-12-09"
 difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
@@ -13,9 +13,9 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-01
+# Currency review — 2026-12-09
 
-Scope: `crates/acorn-web/src/host.rs`, `crates/acorn-desktop/src/commands/`, `crates/acorn-host/src/command/`, `desktop acceptance and release manifests`, `browser route/IPC fixtures`; overlapping history through `b8579271` and the existing uncommitted tree. The requested shared/macOS/Linux capability batch is implemented. Remaining phases are acceptance, actual channel delivery, the reproduced system Save-panel blocker, and owner-deferred Windows/signing work. Retain worksheet names and IDs; neither Needle nor Windows gates the implemented workflows. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Scope: shared Dioxus route and page ownership, `crates/acorn-web/src/host.rs`, `crates/acorn-desktop/src/commands/`, `crates/acorn-host/src/command/`, desktop acceptance/release manifests, and current child-plan links. The requested shared/macOS/Linux capability batch remains implemented. The 2026-12-09 review found no active Terminal page or Copilot CLI profile and added independent executable plans rather than expanding this acceptance plan. Remaining ABW phases are acceptance, actual channel delivery, the reproduced system Save-panel blocker, and owner-deferred Windows/signing work. Retain worksheet names and IDs; neither Needle nor Windows gates shared capability. Source inspection is distinguished from fresh execution acceptance.
 
 
 # Remaining outcome
@@ -27,6 +27,28 @@ Finish acceptance and channel delivery for the implemented browser/desktop works
 The shared Dioxus app, native shell/companion/credentials, content selection, local/repository/intake workflows, maps/CZML, exports, agents/MCP, models, daemon/servers, Rhai, provisioning, reports and bot status are implemented. Source, unit/IPC fixtures and earlier packaged/browser observations establish capability; they do not close the full live-provider/native/accessibility matrix. Multi-bucket state/controls and hosted bot observation are already accepted at their defined fixture boundary. The ORNL marker fulfills the owner-selected 3D-object outcome. Full React/shadcn migration is cancelled; modular Dioxus themes have a separate plan.
 
 The manual macOS ARM64 preview and separate `acorn-desktop-preview` cask have published-byte evidence recorded in the desktop guide. Trusted channels remain pending in the bundled manifest. ABW-97's disabled Save state reproduced in Apple TextEdit as well as ACORN; application responsibility has not been established. An optimized rebuild does not resolve that host observation.
+
+# Desktop follow-on map
+
+ABW remains the shared shell, host authority, acceptance and publication umbrella. New capabilities get independent plans and return their observed rows here at release:
+
+| Capability | Owner | ABW relationship |
+| --- | --- | --- |
+| In-app ACORN command composition, output, and cancellation | [Desktop Terminal](../desktop-terminal.md) | Consumes ABW selected-root, companion, write-review, save and process-lifecycle boundaries; adds no arbitrary shell |
+| GitHub Copilot CLI selection beside Claude, Codex and OpenCode | [Copilot CLI agent](../copilot-cli-agent.md) | Extends ABW-54 without changing consent, selected-context or deny-mutation policy |
+| Deterministic-first RAD enrichment and reviewed agent assistance | [Discovery and Enrichment](../discovery-enrichment/index.md) | ABW-50 and ABW-51 consume completed child contracts; broad ABW acceptance does not block each child |
+| Image similarity and duplicate evidence | [Visual media similarity](../visual-media-similarity.md) | Reports into existing reviewed report/media surfaces; no automatic source replacement |
+| Non-RAD concepts, reasoning and nanopublications | [Ontology, Reasoning, and Nanopublications](../ontology-reasoning/index.md) | Extends the read-only Graph after RAD graph acceptance; ABW-65 identity/source behavior remains the baseline |
+| Existing RAD templates, graph, theme and agent chat | TPL, GPH, USW and ACK plans | These remain separately owned acceptance/implementation children rather than missing ABW features |
+| Publishable workspace design system for downstream apps and agents | [Workspace design system publication](../../refactors/published-workspace-design-system.md) | Consumes the shared production UI, catalog, Storybook and theme contract; static consumption does not replace native ABW behavior or acceptance |
+
+The principal remaining ABW work is:
+
+- acceptance of implemented local, repository, report, agent, MCP, model, daemon/server, extension, publication and bot workflows;
+- native dialog/provider/accessibility/package observations on supported hosts;
+- the unresolved macOS Save-state diagnosis;
+- trusted release signing/publication channels; and
+- explicit Windows/Needle resumption where noted.
 
 # Release contract
 
@@ -138,7 +160,7 @@ The original IDs and headings below remain stable for worksheet references. Capa
 - Primary integration lock: desktop agent transport and consent
 - Outcome: Accept the implemented non-Needle agent and named-endpoint sessions, consent, cancellation and offline behavior against the corresponding worksheet and platform matrix. Record actual observations and unsupported rows; open a bounded repair phase for any defect rather than claiming an unchecked pass.
 - Focused validation: Fake ACP/endpoint transports, wrong profile/host, refusal, timeout, malformed result, cancellation, denied mutation, no selected-file transfer before consent, and no reusable path or Tauri handle in agent context.
-- Handoff: Record supported profiles and transport evidence, keep deferred native acceptance and unavailable external agents explicit. Outbound MCP is split into ABW-75 to retain a separate five-hour transport slice.
+- Handoff: Record supported profiles and transport evidence, keep deferred native acceptance and unavailable external agents explicit. The independently qualified [Copilot CLI profile](../copilot-cli-agent.md) joins this matrix after its protocol and permission contract is accepted; its implementation is not hidden inside ABW-54. Outbound MCP is split into ABW-75 to retain a separate five-hour transport slice.
 
 ## ABW-75 — Expose configured outbound MCP tools
 

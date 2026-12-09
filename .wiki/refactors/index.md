@@ -12,7 +12,8 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [Complete the shared API client contract](api/shared-client-contract.md) — Provider inventory/shared client contract and bounded migrations remain.
 - [Establish the CLI composition boundary](core/cli-composition-boundary.md) — Parser/startup/request/dispatch/exit composition remains coupled; desktop DTOs do not close it.
 - [Resolve workspace dependency audit findings](workspace-dependency-audit.md) — AUD-01 ready: cached scan has 52 unignored entries; refresh database, map reachability and bound remediation.
-- [Modular web and desktop themes with complete Retro settings coverage](modular-app-themes/index.md) — MTH design/census and immutable before images precede separately authorized Dioxus theme discovery/Retro implementation.
+- [Modular web and desktop themes with complete Retro settings coverage](modular-app-themes/index.md) — Rebaseline current production, extract all five appearances into generated packages, and preserve route/control visuals across browser and native hosts.
+- [Publish the ACORN workspace design system](published-workspace-design-system.md) — Package production-derived tokens, themes, assets, component/pattern recipes, Storybook and agent guidance for downstream apps.
 - [Review and harden the ZON codec](zon-codec-hardening.md) — Grammar/escaping consolidation, conformance/property tests and measured parser decisions remain.
 - [Coordinate incremental builds and reload development](blaze-development-pilot/index.md) — Isolated Blaze qualification/measurements and daemon/function reload pilots remain; Cargo stays authoritative.
 - [Isolate GitLab CI test and reporting runners](ci-runner-pools.md) — RUN-01 needs runner administration and capacity; config/token/build-volume isolation unverified.

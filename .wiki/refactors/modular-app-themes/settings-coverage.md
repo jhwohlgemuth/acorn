@@ -1,6 +1,6 @@
 # Retro settings coverage contract
 
-Owner requirement, November 30: every control across all pages' settings sections must use the new Retro theme. This document is an initial source-backed inventory, not a completed census or acceptance record. MTH-01 must enumerate exact route/control/state rows before implementation; changes to routes invalidate the corresponding inventory rows.
+Owner requirement, November 30: every control across all pages' settings sections must use Retro. Retro is now an active hard-coded production appearance, but this document remains an initial source-based inventory, not completed coverage or acceptance. MTH-01 must enumerate exact route/control/state rows against the current production app before package extraction; changes to routes invalidate the corresponding inventory rows.
 
 The same inventory also defines the settings portion of the mandatory [existing-theme screenshot baseline](visual-regression.md). Capture each applicable control/state before refactoring for Dark, Light, USWDS and every Grid accent, then compare matched production images after migration. Retro's new design approval cannot authorize visual changes to existing themes or replace their before-image evidence.
 
@@ -40,10 +40,10 @@ Specific checks:
 - Reduced motion removes decorative movement without hiding current selection. Switching themes clears prior presentation attributes and preserves settings values.
 - Disabled native-only controls remain readable in web mode; enabled desktop controls are separately inspected in the packaged application.
 - Destructive/native controls are verified with fixtures and disabled/cancel paths, not by deleting user data, publishing, running models or changing credentials.
-- The 17 generic catalog families and five existing pattern stories supplement this inventory; they do not replace route coverage.
+- The 19 current catalog families and five existing pattern families supplement this inventory; they do not replace route coverage.
 
 ## Completion rule
 
-Retro remains preview-only until every applicable route/section/control/state row has accepted evidence, with any owner-deferred platform explicitly listed. New routes or settings controls must update this inventory and consume shared tokens. Missing coverage or hard-coded appearance escaping the theme contract is a defect, even when the main workspace looks correct.
+Retro remains available in the current app, but it is not MTH-complete until every applicable route/section/control/state row has accepted evidence and its hard-coded presentation is extracted into the package contract. Any owner-deferred platform remains explicit. New routes or settings controls must update this inventory and consume shared tokens. Missing coverage or hard-coded appearance escaping the future package contract is a defect, even when the main workspace looks correct.
 
 Each refactored existing theme remains unaccepted until all its settings rows satisfy the frozen near-pixel-perfect before/after contract. A shared control change for Retro must preserve all existing-theme baselines. Missing controls, changed wrapping/geometry, lost focus outlines or altered selection appearance cannot be accepted by regenerating snapshots or masking the affected region.

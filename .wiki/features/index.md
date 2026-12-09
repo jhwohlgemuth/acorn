@@ -12,6 +12,12 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 - [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — SPD-04 browser OAuth and SPD-24 cache coordination ready; capture, native cache and tenant acceptance remain.
 - [Interactive metadata chat and terminal prompts](interactive-metadata-chat.md) — IMC-12 TUI consumer seam and IMC-14 multi-select are ready; final release follows.
 - [Model acquisition and metadata hardening](model-acquisition-hardening.md) — MOD-03 typed request/file-set API and consumer migration remain; independent producer artifacts and registry matrix pending.
+- [Compose automatic RAD enrichment with optional agents](automatic-rad-enrichment.md) — AEN-01 freezes deterministic-first capability planning, followed by optional bounded agent proposals and reviewed Desktop integration.
+- [Automated image caption enrichment](automated-caption-enrichment.md) — CAP-01 freezes separate caption and accessibility text semantics before runtime qualification, bounded image loading, reviewed proposals, and native Save.
+- [Visual media similarity and duplicate evidence](visual-media-similarity.md) — VMS-01 freezes a licensed image-pair corpus; exact/perceptual baselines precede optional FastEmbed ranking and a read-only Desktop report.
+- [ACORN Terminal page in Desktop](desktop-terminal.md) — TER-01 defines a fixed ACORN command catalog before bounded process streaming, cancellation, and an in-app Terminal page.
+- [Support GitHub Copilot CLI as an agent](copilot-cli-agent.md) — CPL-01 verifies the actual Copilot CLI transport, auth and permissions before adding it beside Claude, Codex and OpenCode.
+- [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — ORN-01 defines portable concept, statement and rule values for bounded non-RAD RDF, reasoning and nanopublication evidence.
 - [CZML standard data model](czml-standard-model/index.md) — CZM-14 public usage/classification documentation; optional AGI types require a confirmed consumer.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
@@ -50,5 +56,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 - [PowerApp and Power Automate highlight intake portfolio](powerapps-jsonl-intake/index.md) — Coordinates approval release, fallback, shared deployment and scheduled sync; no duplicate phases.
 - [Live bot observability over SSE](sse-bot-observability.md) — Coordinates GBO live acceptance and ABW-70 native/deployment checks; hosted-web implementation accepted.
 - [Ask routing and sidecar coordination](slm-sidecars.md) — Coordinates deferred routing release and independent Swift/Julia feasibility; no duplicate phases.
+- [Discovery and Enrichment](discovery-enrichment/index.md) — Coordinates deterministic-first discovery, structured enrichment, agent-assisted ambiguity, caption proposals and visual similarity.
+- [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md) — Coordinates non-RAD concepts, traceable reasoning and nanopublication evidence without confusing them with RAD facts.
 
 See the [dependency network](../plan-network.md) and [execution locks](../parallel-execution.md) before claiming a phase.
