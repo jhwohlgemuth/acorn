@@ -253,7 +253,12 @@ impl StandardHostExt for Standard {
         let mime = MimeType::from_path(path);
         let extension = path.extension().and_then(|value| value.to_str());
         let is_czml = extension.is_some_and(|value| value.eq_ignore_ascii_case("czml"));
-        if file_name.is_some_and(|value| matches!(value, ".acorn.json" | ".acorn.jsonc" | ".acorn.yaml" | ".acorn.yml" | ".acorn.ron")) {
+        if file_name.is_some_and(|value| {
+            matches!(
+                value,
+                ".acorn.json" | ".acorn.jsonc" | ".acorn.yaml" | ".acorn.yml" | ".acorn.ron" | ".acorn.toml"
+            )
+        }) {
             Self::ApplicationConfigurationResearchEnablement
         } else if is_czml {
             Self::Czml

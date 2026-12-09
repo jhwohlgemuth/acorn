@@ -613,7 +613,9 @@ pub fn format_acre(path: &Path, original: &str) -> ApiResult<String> {
                 .map(|content| if content.ends_with('\n') { content } else { format!("{content}\n") })
                 .map_err(|why| eyre!("Format ACRE YAML — {why}")),
             | MimeType::Ron => ApplicationConfiguration::format_ron(original),
-            | _ => Err(eyre!("ACRE formatting supports JSON, JSONC, YAML, YML, and RON files")),
+            // Rewriting TOML would discard comments, so a valid TOML configuration is kept as written.
+            | MimeType::Toml => Ok(original.to_string()),
+            | _ => Err(eyre!("ACRE formatting supports JSON, JSONC, YAML, YML, RON, and TOML files")),
         })
 }
 async fn format_metadata<T>(path: &Path, input: &FormatPreviewInput) -> ApiResult<(String, String, Vec<String>, Vec<String>, Vec<String>)>

@@ -14,7 +14,7 @@ use acorn::agent::{
 use acorn::io::{read_clipboard, resolve_glob};
 use acorn_core::{
     time::{Milliseconds, UnitOfTime},
-    util::{constants::app::MAX_EXEC_BYTES, MimeType},
+    util::{constants::app::MAX_EXEC_BYTES, decode_toml_value, MimeType},
 };
 use acorn_schema::agent::PromptFileAsset;
 use acorn_schema::validation::Validate;
@@ -218,14 +218,19 @@ async fn async_result(pending: Option<(HydratedPrompt, ConfiguredInference)>, ou
 pub(super) fn decode(content: &str, format: Option<MimeType>) -> Result<Value> {
     match format {
         | Some(MimeType::Json) => serde_json::from_str(content).map_err(|why| eyre!("Invalid JSON prompt data — {why}")),
+        | Some(MimeType::Toml) => decode_toml_value(content).map_err(|why| eyre!("Invalid TOML prompt data — {why}")),
         | Some(MimeType::Yaml) => serde_norway::from_str(content).map_err(|why| eyre!("Invalid YAML prompt data — {why}")),
         | Some(MimeType::Zon) => zon::decode_value(content).map_err(|why| eyre!("Invalid ZON prompt data — {why}")),
-        | Some(other) => Err(eyre!("Unsupported prompt data format '{other}'; expected json, yaml, yml, zon, or zonf")),
+        | Some(other) => Err(eyre!(
+            "Unsupported prompt data format '{other}'; expected json, toml, yaml, yml, zon, or zonf"
+        )),
         | None => serde_json::from_str(content)
             .map_err(|why| why.to_string())
             .or_else(|_| zon::decode_value(content).map_err(|why| why.to_string()))
+            // TOML goes before YAML, which reads a TOML document as one plain string.
+            .or_else(|_| decode_toml_value(content))
             .or_else(|_| serde_norway::from_str(content).map_err(|why| why.to_string()))
-            .map_err(|why| eyre!("Standard input is not valid JSON, ZON, or YAML — {why}")),
+            .map_err(|why| eyre!("Standard input is not valid JSON, ZON, TOML, or YAML — {why}")),
     }
 }
 fn expand_paths(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {

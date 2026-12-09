@@ -22,7 +22,7 @@ use crate::test::util::{fixture_path, temp_test_dir, TestCleanup};
 use acorn::io::export::pdf::{configured_browser_executable, initialize_page, render_html_to_pdf, PdfMargins};
 #[cfg(feature = "pdf")]
 use acorn::util::constants::env::CHROME_PATH;
-use acorn_core::util::MimeType;
+use acorn_core::util::{encode_toml_value, MimeType};
 use acorn_schema::codec::DocumentCodec;
 use acorn_schema::pid::raid;
 use acorn_schema::standard::datacite;
@@ -567,6 +567,21 @@ fn test_export_crosswalk_import_options_loads_acre_defaults_and_cli_overrides() 
     let overridden = CrosswalkImportOptions::load(&Some(config), Some(contact.as_path()), Some("cli-import"))?;
     assert!(overridden.contact.is_some());
     assert_eq!(overridden.identifier.as_deref(), Some("cli-import"));
+    Ok(())
+}
+#[test]
+fn test_export_crosswalk_import_options_loads_toml_contact() -> Result<()> {
+    let temp_dir = temp_test_dir("crosswalk_import_options_loads_toml_contact");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let contact = temp_dir.join("contact.toml");
+    let expected = serde_json::to_value(ContactPoint::default())?;
+    let content = encode_toml_value(&expected).map_err(|why| eyre!(why))?;
+    write(&contact, content)?;
+    let loaded = CrosswalkImportOptions::load(&None, Some(contact.as_path()), None)?;
+    assert_eq!(loaded.contact.map(serde_json::to_value).transpose()?, Some(expected));
+    write(&contact, "email = [\n")?;
+    let error = CrosswalkImportOptions::load(&None, Some(contact.as_path()), None).expect_err("invalid TOML contact should fail");
+    assert!(error.to_string().contains("Parse crosswalk contact TOML"), "{error}");
     Ok(())
 }
 #[ignore = "Only works on Windows?"]

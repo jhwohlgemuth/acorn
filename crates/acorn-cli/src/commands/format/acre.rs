@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const FILE_NAMES: [&str; 5] = [".acorn.json", ".acorn.jsonc", ".acorn.yaml", ".acorn.yml", ".acorn.ron"];
+const FILE_NAMES: [&str; 6] = [".acorn.json", ".acorn.jsonc", ".acorn.yaml", ".acorn.yml", ".acorn.ron", ".acorn.toml"];
 
 fn format_file(path: &Path, options: &CommandOptions) -> Result<String, Report> {
     read_to_string(path)
@@ -33,41 +33,43 @@ fn format_file(path: &Path, options: &CommandOptions) -> Result<String, Report> 
 }
 async fn format_paths(path: &Option<PathBuf>, options: &CommandOptions) -> Result<(), Report> {
     let explicit_file = path.as_ref().is_some_and(|candidate| candidate.is_file());
-    resolve_paths_including(path, options, &[".acorn.ron"]).await.and_then(|paths| {
-        let selected = paths
-            .iter()
-            .filter(|candidate| {
-                explicit_file
-                    || candidate
-                        .file_name()
-                        .and_then(|name| name.to_str())
-                        .is_some_and(|name| FILE_NAMES.contains(&name))
-            })
-            .collect::<Vec<_>>();
-        let viewport = match options.interactive {
-            | true => Viewport::open().map(Some),
-            | false => Ok(None),
-        };
-        viewport.and_then(|mut viewport| {
-            viewport
-                .as_mut()
-                .map_or(Ok(()), |viewport| viewport.push("Formatting ACRE configuration"))
-                .and_then(|()| {
-                    let results = selected.par_iter().map(|path| format_file(path, options)).collect::<Vec<_>>();
-                    viewport
-                        .as_mut()
-                        .map_or(Ok(()), |viewport| {
-                            selected.iter().zip(&results).try_for_each(|(path, result)| {
-                                viewport.push(match result {
-                                    | Ok(feedback) => feedback.clone(),
-                                    | Err(why) => format!("{}: failed — {why}", path.display()),
+    resolve_paths_including(path, options, &[".acorn.ron", ".acorn.toml"])
+        .await
+        .and_then(|paths| {
+            let selected = paths
+                .iter()
+                .filter(|candidate| {
+                    explicit_file
+                        || candidate
+                            .file_name()
+                            .and_then(|name| name.to_str())
+                            .is_some_and(|name| FILE_NAMES.contains(&name))
+                })
+                .collect::<Vec<_>>();
+            let viewport = match options.interactive {
+                | true => Viewport::open().map(Some),
+                | false => Ok(None),
+            };
+            viewport.and_then(|mut viewport| {
+                viewport
+                    .as_mut()
+                    .map_or(Ok(()), |viewport| viewport.push("Formatting ACRE configuration"))
+                    .and_then(|()| {
+                        let results = selected.par_iter().map(|path| format_file(path, options)).collect::<Vec<_>>();
+                        viewport
+                            .as_mut()
+                            .map_or(Ok(()), |viewport| {
+                                selected.iter().zip(&results).try_for_each(|(path, result)| {
+                                    viewport.push(match result {
+                                        | Ok(feedback) => feedback.clone(),
+                                        | Err(why) => format!("{}: failed — {why}", path.display()),
+                                    })
                                 })
                             })
-                        })
-                        .and_then(|()| results.into_iter().collect::<Result<Vec<_>, _>>().map(|_| ()))
-                })
+                            .and_then(|()| results.into_iter().collect::<Result<Vec<_>, _>>().map(|_| ()))
+                    })
+            })
         })
-    })
 }
 pub(super) async fn run(
     path: &Option<PathBuf>,

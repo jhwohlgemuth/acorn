@@ -3,7 +3,7 @@ use crate::cli::arguments::{
     AcpAgentKind, InferenceArgs, InferenceBackendKind, InferenceEndpointMode, InferenceOutputFormat, PromptDataFormatArg, PromptRun,
 };
 use acorn::agent::{InferenceFinishReason, InferenceProvenance, InferenceResult};
-use acorn_core::Untrusted;
+use acorn_core::{util::MimeType, Untrusted};
 use acorn_schema::validation::Validate;
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre::Result;
@@ -244,4 +244,12 @@ fn test_stdin_decode_precedence_accepts_each_supported_format() {
     assert!(decode(r#"{"name":"json"}"#, None).is_ok());
     assert!(decode("name:zon", None).is_ok());
     assert!(decode("name: yaml\n", None).is_ok());
+}
+#[test]
+fn test_stdin_decode_reads_toml_as_a_table_before_yaml() {
+    let expected = json!({"name": "toml", "tags": ["a", "b"]});
+    let content = "name = \"toml\"\ntags = [\"a\", \"b\"]\n";
+    assert_eq!(decode(content, None).expect("TOML standard input should decode"), expected);
+    assert_eq!(decode(content, Some(MimeType::Toml)).expect("TOML prompt data should decode"), expected);
+    assert!(decode("name = ", Some(MimeType::Toml)).is_err_and(|why| why.to_string().contains("Invalid TOML prompt data")));
 }

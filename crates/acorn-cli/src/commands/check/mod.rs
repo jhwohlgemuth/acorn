@@ -152,13 +152,13 @@ impl PrepareLocation for Location {
                         .map_err(|why| eyre!("Materialize remote check source at {} — {why}", path.display()))
                 })
             }
-            | _ if scheme.is_file() => resolve_paths_including(&Some(self.uri_as_path()), options, &["Kitfile", ".acorn.ron"])
+            | _ if scheme.is_file() => resolve_paths_including(&Some(self.uri_as_path()), options, &["Kitfile", ".acorn.ron", ".acorn.toml"])
                 .await
                 .and_then(|paths| {
                     Fingerprint::from_files(paths.clone()).map(|fingerprint| Prepared::new(Input::Paths { paths, temporary: None }, fingerprint))
                 }),
             | Location::Simple(value) if scheme.is_unsupported() => {
-                resolve_paths_including(&Some(PathBuf::from(value)), options, &["Kitfile", ".acorn.ron"])
+                resolve_paths_including(&Some(PathBuf::from(value)), options, &["Kitfile", ".acorn.ron", ".acorn.toml"])
                     .await
                     .and_then(|paths| {
                         Fingerprint::from_files(paths.clone()).map(|fingerprint| Prepared::new(Input::Paths { paths, temporary: None }, fingerprint))

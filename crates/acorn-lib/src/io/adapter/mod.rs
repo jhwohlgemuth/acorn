@@ -19,7 +19,7 @@ use crate::{
 };
 use acorn_core::{
     prelude::{vec, Vec},
-    util::{file_extension, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, Unstructured},
+    util::{decode_toml_value, file_extension, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, Unstructured},
 };
 use acorn_host::{fs::SafePath, terminal::Label};
 use acorn_schema::standard::zon;
@@ -42,6 +42,7 @@ use acorn_schema::{
 };
 use color_eyre::eyre::eyre;
 use owo_colors::OwoColorize;
+use serde::de::DeserializeOwned;
 use std::path::{Path, PathBuf};
 use tracing::debug;
 
@@ -53,6 +54,7 @@ macro_rules! impl_logbook_input_output {
                 serde_json::from_str(content)
                     .ok()
                     .or_else(|| serde_norway::from_str(content).ok())
+                    .or_else(|| decode_toml(content).ok())
                     .or_else(|| Self::from_markdown(content).ok())
             }
             fn read(path: impl Into<PathBuf>) -> ApiResult<Self> {
@@ -60,6 +62,9 @@ macro_rules! impl_logbook_input_output {
                 match MimeType::from_path(&source) {
                     | MimeType::Json | MimeType::Jsonc => Self::read_json(source),
                     | MimeType::Markdown => Self::read_markdown(source),
+                    | MimeType::Toml => {
+                        read_file(source).and_then(|content| decode_toml(&content).map_err(|why| eyre!("Failed to parse TOML {} — {why}", $label)))
+                    }
                     | MimeType::Yaml => Self::read_yaml(source),
                     | _ => Err(eyre!("Unsupported {} file extension", $label)),
                 }
@@ -634,7 +639,7 @@ impl Batch for ResearchActivity {
 }
 impl InputOutput for ResearchActivity {
     fn parse(content: &str) -> Option<Self> {
-        [MimeType::Jsonc, MimeType::Yaml, MimeType::Zon]
+        [MimeType::Jsonc, MimeType::Yaml, MimeType::Zon, MimeType::Toml]
             .into_iter()
             .find_map(|format| Self::decode(content, &format).ok())
     }
@@ -644,6 +649,7 @@ impl InputOutput for ResearchActivity {
             | MimeType::Json => Self::read_json(source.clone()),
             | MimeType::Jsonc => Self::read_jsonc(source.clone()),
             | MimeType::Markdown => Self::read_markdown(source.clone()),
+            | MimeType::Toml => read_research_activity_toml(source.clone()),
             | MimeType::Yaml => Self::read_yaml(source.clone()),
             | MimeType::Zon => Self::read_zon(source.clone()),
             | _ => Err(eyre!("Unsupported research activity data file extension")),
@@ -838,6 +844,9 @@ impl WeightsExt for Weights {
             })
     }
 }
+fn decode_toml<T: DeserializeOwned>(content: &str) -> Result<T, String> {
+    decode_toml_value(content).and_then(|value| serde_json::from_value(value).map_err(|why| why.to_string()))
+}
 fn format_metadata(metadata: ResearchActivityMetadata, context: Option<PathBuf>) -> ResearchActivityMetadata {
     let path_parent = match context {
         | Some(path) => parent(path),
@@ -877,6 +886,16 @@ fn read_document(path: impl Into<PathBuf>) -> ApiResult<text::Document> {
 }
 fn read_document_text(path: impl Into<PathBuf>) -> ApiResult<text::Document> {
     read_file(path.into()).map(|content| text::Document { content })
+}
+fn read_research_activity_toml(path: PathBuf) -> ApiResult<ResearchActivity> {
+    read_file(path).and_then(|content| {
+        decode_toml_value(&content)
+            .map_err(|why| eyre!("Failed to parse TOML RAD — {why}"))
+            .and_then(|value| {
+                ResearchActivity::print_migration_warnings(&value);
+                ResearchActivity::decode(&content, &MimeType::Toml).map_err(Codec::errors)
+            })
+    })
 }
 fn read_text(path: impl Into<PathBuf>) -> ApiResult<Text> {
     read_file(path.into()).map(|content| Text { content })

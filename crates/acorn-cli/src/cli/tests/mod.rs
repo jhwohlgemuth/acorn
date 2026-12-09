@@ -2009,6 +2009,16 @@ fn test_sync_vscode_and_goose_arguments() {
     }
 }
 #[test]
+fn test_toml_standard_inference_and_check_format() {
+    let content = "title = \"Activity\"\n[contact]\n[meta]\n";
+    let standard = infer_standard_from_content(Path::new("activity.toml"), content, &MimeType::Toml).expect("TOML RAD should infer");
+    assert_eq!(standard, Standard::ResearchActivityData);
+    let error = infer_standard_from_content(Path::new("activity.toml"), "title = ", &MimeType::Toml).expect_err("invalid TOML should fail");
+    assert!(error.to_string().contains("invalid application/toml"), "{error}");
+    let check = Arguments::try_parse_from(["acorn", "check", "--format", "toml"]).expect("check accepts TOML format");
+    assert!(matches!(check.command, Some(Commands::Check(arguments)) if arguments.format == Some(MimeType::Toml)));
+}
+#[test]
 fn test_tools_export_and_needle_custom_location_arguments() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|why| why.into_inner());
     let serve = Arguments::try_parse_from(["acorn", "serve", "mcp"]).expect("parse MCP server");

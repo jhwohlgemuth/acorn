@@ -288,6 +288,7 @@ fn test_classify_paths_detects_only_canonical_acre_filenames() {
         PathBuf::from(".acorn.yaml"),
         PathBuf::from(".acorn.yml"),
         PathBuf::from(".acorn.ron"),
+        PathBuf::from(".acorn.toml"),
         PathBuf::from("custom.json"),
     ];
     let groups = classify_paths(&paths, Standard::ResearchActivityData);
@@ -296,11 +297,11 @@ fn test_classify_paths_detects_only_canonical_acre_filenames() {
         vec![
             StandardPaths {
                 standard: Standard::ApplicationConfigurationResearchEnablement,
-                paths: paths[..5].to_vec(),
+                paths: paths[..6].to_vec(),
             },
             StandardPaths {
                 standard: Standard::ResearchActivityData,
-                paths: vec![paths[5].clone()],
+                paths: vec![paths[6].clone()],
             },
         ]
     );

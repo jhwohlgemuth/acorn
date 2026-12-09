@@ -5,12 +5,13 @@ mod robustness;
 use super::migrate::Migration;
 use super::*;
 use crate::test::utils::fixture_path;
+use acorn_core::util::encode_toml_value;
 use acorn_schema::agent::opencode;
 use acorn_schema::standard::cff::IdentifierType;
 use acorn_schema::standard::rads::Sections;
 use acorn_schema::standard::text::Document;
 use acorn_schema::standard::zon;
-use std::fs::{read, write};
+use std::fs::{read, read_to_string, write};
 use tempfile::tempdir;
 
 #[test]
@@ -72,6 +73,27 @@ fn test_field_migrations_detect_deprecated_rad_paths() {
             ("sections.outcomes", "sections.impact")
         ]
     );
+}
+#[test]
+fn test_logbook_input_output_reads_toml() {
+    let directory = tempdir().expect("temporary directory should be created");
+    let entry: LogbookEntry = acorn_schema::standard::rads::ActivityEntry::init()
+        .identifier("first-entry")
+        .project_id("example-project")
+        .timestamp("2026-09-01T12:00:00Z")
+        .category("other")
+        .state("completed")
+        .summary("First entry")
+        .build()
+        .into();
+    let logbook = Logbook::init().entries(vec![entry]).build();
+    let content = encode_toml_value(&serde_json::to_value(&logbook).expect("logbook should serialize")).expect("logbook should encode as TOML");
+    let path = directory.path().join("logbook.toml");
+    write(&path, &content).expect("TOML logbook should be written");
+    let parsed = Logbook::read(&path).expect("TOML logbook should read");
+    assert_eq!(parsed.entries[0].identifier(), "first-entry");
+    assert_eq!(Logbook::parse(&content).map(|value| value.entries.len()), Some(1));
+    assert!(logbook.write(&path).is_err(), "TOML logbook writing stays deferred");
 }
 #[test]
 fn test_logbook_input_output_round_trips_supported_formats() {
@@ -315,6 +337,24 @@ fn test_research_activity_format() {
         Some("42.png".to_string())
     );
     assert_eq!(post.contact.affiliation.as_deref(), Some("National Security Sciences Directorate"));
+}
+#[test]
+fn test_research_activity_reads_toml_like_its_yaml_twin() {
+    let toml_path = fixture_path("schema/rads/valid.toml");
+    let as_value = |activity: &ResearchActivity| serde_json::to_value(activity).expect("RAD should serialize");
+    let from_yaml = ResearchActivity::read(fixture_path("schema/rads/valid.yaml")).expect("YAML RAD should read");
+    let expected = as_value(&from_yaml);
+    let from_toml = ResearchActivity::read(&toml_path).expect("TOML RAD should read");
+    assert_eq!(as_value(&from_toml), expected);
+    let content = read_to_string(&toml_path).expect("TOML RAD fixture should be readable");
+    assert_eq!(ResearchActivity::parse(&content).as_ref().map(as_value), Some(expected.clone()));
+    let batch = ResearchActivity::batch_read(&toml_path).expect("TOML RAD should batch read");
+    assert!(matches!(&batch, OneOrMany::One(activity) if as_value(activity) == expected));
+    let directory = tempdir().expect("temporary directory should be created");
+    assert!(
+        from_yaml.write(directory.path().join("activity.toml")).is_err(),
+        "TOML RAD writing stays deferred"
+    );
 }
 #[test]
 fn test_text_input_output_rejects_unsupported_extension() {

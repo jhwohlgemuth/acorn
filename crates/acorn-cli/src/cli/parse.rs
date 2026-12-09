@@ -5,7 +5,10 @@ use acorn::io::config::application::Hook;
 use acorn::io::ApiResult;
 use acorn::io::{Executor, Platform, Remote};
 use acorn_analysis::readability::ReadabilityType;
-use acorn_core::{time::Day, util::MimeType};
+use acorn_core::{
+    time::Day,
+    util::{decode_toml_value, MimeType},
+};
 use acorn_schema::{
     enrichment::Provider,
     standard::{zon, Standard},
@@ -88,7 +91,7 @@ fn infer_rdf_standard(path: &Path, content: &str, mime: &MimeType) -> ApiResult<
         })
         .and_then(|standard| standard.ok_or_else(|| unknown_standard(path, None, None)))
 }
-/// Infer the metadata standard from JSON, JSON Lines, YAML, or ZON content.
+/// Infer the metadata standard from JSON, JSON Lines, TOML, YAML, or ZON content.
 ///
 /// Returns `ApiResult<Standard>` — the inferred standard based on
 /// the decoded object structure.
@@ -97,16 +100,18 @@ pub(crate) fn infer_standard_from_content(path: &Path, content: &str, mime: &Mim
         | MimeType::JsonLines => infer_json_lines_standard(path, content),
         | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle => infer_rdf_standard(path, content, mime),
         | _ => {
-            let root = match mime {
-                | mime @ MimeType::Json => serde_json::from_str::<Value>(content)
-                    .map_err(|why| eyre!("Unable to infer source schema for {} — invalid {mime} ({why})", path.display())),
-                | mime @ MimeType::Yaml => serde_norway::from_str::<Value>(content)
-                    .map_err(|why| eyre!("Unable to infer source schema for {} — invalid {mime} ({why})", path.display())),
-                | mime @ MimeType::Zon => {
-                    zon::decode_value(content).map_err(|why| eyre!("Unable to infer source schema for {} — invalid {mime} ({why})", path.display()))
-                }
-                | _ => Err(eyre!("Unable to infer source schema for {} — unsupported file type", path.display())),
-            };
+            let root =
+                match mime {
+                    | mime @ MimeType::Json => serde_json::from_str::<Value>(content)
+                        .map_err(|why| eyre!("Unable to infer source schema for {} — invalid {mime} ({why})", path.display())),
+                    | mime @ MimeType::Toml => decode_toml_value(content)
+                        .map_err(|why| eyre!("Unable to infer source schema for {} — invalid {mime} ({why})", path.display())),
+                    | mime @ MimeType::Yaml => serde_norway::from_str::<Value>(content)
+                        .map_err(|why| eyre!("Unable to infer source schema for {} — invalid {mime} ({why})", path.display())),
+                    | mime @ MimeType::Zon => zon::decode_value(content)
+                        .map_err(|why| eyre!("Unable to infer source schema for {} — invalid {mime} ({why})", path.display())),
+                    | _ => Err(eyre!("Unable to infer source schema for {} — unsupported file type", path.display())),
+                };
             root.and_then(|value| infer_standard_from_value(path, value))
         }
     }
@@ -171,11 +176,12 @@ pub(crate) fn parse_check_format(s: &str) -> Result<MimeType, String> {
         | "rdf-xml" | "rdfxml" => Ok(MimeType::RdfXml),
         | "ron" => Ok(MimeType::Ron),
         | "text" | "txt" => Ok(MimeType::Text),
+        | "toml" => Ok(MimeType::Toml),
         | "ttl" | "turtle" => Ok(MimeType::Turtle),
         | "yaml" | "yml" => Ok(MimeType::Yaml),
         | "zon" | "zonf" => Ok(MimeType::Zon),
         | _ => Err(format!(
-            "unknown check format '{s}' — expected one of: cff, json, jsonc, jsonld, markdown, rdfxml, ron, text, turtle, yaml, zon"
+            "unknown check format '{s}' — expected one of: cff, json, jsonc, jsonld, markdown, rdfxml, ron, text, toml, turtle, yaml, zon"
         )),
     }
 }

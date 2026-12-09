@@ -28,7 +28,7 @@ use acorn_analysis::{Check, CheckCategory, CheckSummary, IntoChecks, StandardCro
 use acorn_core::prelude::HashMap;
 use acorn_core::{
     prelude::{Arc, HashSet},
-    util::{format_bytes, regex_join, suffix, MimeType},
+    util::{decode_toml_value, format_bytes, regex_join, suffix, MimeType},
 };
 use acorn_host::{fs::read_text, terminal::Label};
 use acorn_schema::{
@@ -203,8 +203,11 @@ impl CrosswalkImportOptions {
             .map_err(|why| eyre!("Read crosswalk contact — {why}"))
             .and_then(|content| match MimeType::from_path(path) {
                 | MimeType::Json => serde_json::from_str(&content).map_err(|why| eyre!("Parse crosswalk contact JSON — {why}")),
+                | MimeType::Toml => decode_toml_value(&content)
+                    .map_err(|why| eyre!("Parse crosswalk contact TOML — {why}"))
+                    .and_then(|value| serde_json::from_value(value).map_err(|why| eyre!("Parse crosswalk contact TOML — {why}"))),
                 | MimeType::Yaml => serde_norway::from_str(&content).map_err(|why| eyre!("Parse crosswalk contact YAML — {why}")),
-                | format => Err(eyre!("Crosswalk contact must use JSON or YAML, not {format}")),
+                | format => Err(eyre!("Crosswalk contact must use JSON, TOML, or YAML, not {format}")),
             })
     }
 }

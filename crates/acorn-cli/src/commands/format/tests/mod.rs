@@ -313,6 +313,33 @@ async fn test_format_acre_ron_dry_run_write_and_invalid_preservation() -> Result
     Ok(())
 }
 #[tokio::test]
+async fn test_format_acre_toml_directory_validates_and_keeps_content() -> Result<()> {
+    let temp_dir = temp_test_dir("format_acre_toml");
+    let _cleanup = TestCleanup::new(temp_dir.clone());
+    let path = temp_dir.join(".acorn.toml");
+    let source = "# keep this comment\nmodels = [\"acme/example\"]\n";
+    fs::write(&path, source)?;
+    let options = CommandOptions::init()
+        .maybe_path(Some(temp_dir))
+        .dry_run(false)
+        .fuzzy(VocabularyFuzzyMode::Strict)
+        .interactive(false)
+        .no_color(true)
+        .offline(OFFLINE)
+        .threads(1)
+        .verbose(Verbosity::new(0, 0))
+        .build();
+    let result = run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options).await;
+    assert!(result.is_ok(), "ACRE TOML formatting should succeed: {result:?}");
+    assert_eq!(fs::read_to_string(&path)?, source);
+    fs::write(&path, "models = [\n")?;
+    assert!(run(&None, false, &[], Standard::ApplicationConfigurationResearchEnablement, &options)
+        .await
+        .is_err());
+    assert_eq!(fs::read_to_string(&path)?, "models = [\n");
+    Ok(())
+}
+#[tokio::test]
 async fn test_format_acre_yaml_preserves_comments_and_legacy_version_omission() -> Result<()> {
     let temp_dir = temp_test_dir("format_acre_yaml");
     let _cleanup = TestCleanup::new(temp_dir.clone());
