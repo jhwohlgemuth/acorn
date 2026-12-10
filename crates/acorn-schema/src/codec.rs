@@ -10,6 +10,7 @@ use acorn_core::util::{decode_toml_value, encode_toml_value, MarkdownDecode, Mar
 use acorn_macros::With;
 use bon::Builder;
 use core::fmt;
+use eserde::path::Segment;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
@@ -123,14 +124,7 @@ impl DocumentCodec for czml::Document {
         match format {
             | MimeType::Json => serde_json::from_str::<serde_json::Value>(content)
                 .map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())])
-                .and_then(|_| {
-                    eserde::json::from_str::<Self>(content).map_err(|errors| {
-                        errors
-                            .iter()
-                            .map(|error| CodecDiagnostic::deserialize(error.message()).with_path(error.path().map(ToString::to_string)))
-                            .collect()
-                    })
-                }),
+                .and_then(|document| eserde::json::from_str::<Self>(content).map_err(|errors| filter_czml_diagnostics(&document, &errors))),
             | _ => Err(vec![CodecDiagnostic::unsupported(format, Self::NAME)]),
         }
     }
@@ -140,6 +134,48 @@ impl DocumentCodec for czml::Document {
             | _ => Err(CodecDiagnostic::unsupported(format, Self::NAME)),
         }
     }
+}
+/// Keep the CZML decode diagnostics that describe the source, dropping follow-on errors from resuming mid-value.
+///
+/// The content already parsed as JSON, so a diagnostic at an ancestor of an earlier diagnostic, or at a path the
+/// document does not contain, comes from the error pass continuing inside a value it already rejected.
+/// If every diagnostic would be dropped, all of them are kept so an error is never lost.
+fn filter_czml_diagnostics(document: &serde_json::Value, errors: &eserde::DeserializationErrors) -> Vec<CodecDiagnostic> {
+    let located = errors
+        .iter()
+        .map(|error| {
+            (
+                error.path().map(|path| path.iter().cloned().collect::<Vec<_>>()).unwrap_or_default(),
+                error,
+            )
+        })
+        .collect::<Vec<_>>();
+    let genuine = located
+        .iter()
+        .enumerate()
+        .filter(|(position, (segments, _))| {
+            let resolves = segments
+                .iter()
+                .try_fold(document, |value, segment| match segment {
+                    | Segment::Seq { index } => value.get(*index),
+                    | Segment::Map { key } => value.get(key.as_str()),
+                    | Segment::Enum { .. } => Some(value),
+                })
+                .is_some();
+            let follows_earlier = located.iter().take(*position).any(|(earlier, _)| earlier.starts_with(segments));
+            resolves && !follows_earlier
+        })
+        .map(|(_, (_, error))| *error)
+        .collect::<Vec<_>>();
+    let selected = if genuine.is_empty() {
+        located.iter().map(|(_, error)| *error).collect()
+    } else {
+        genuine
+    };
+    selected
+        .into_iter()
+        .map(|error| CodecDiagnostic::deserialize(error.message()).with_path(error.path().map(ToString::to_string)))
+        .collect()
 }
 impl DocumentCodec for Kitfile {
     const NAME: &'static str = "Kitfile";

@@ -6,11 +6,11 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 ## Implementation and design
 
+- [Add SARIF output to acorn check](sarif-check-output.md) — SAR-01 is ready: host-only SARIF 2.1.0 mapping precedes diagnostic/source-region expansion, CLI integration and generated help.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — DBA-02 SQLite current/revision resolution is ready; renderers and provenance follow.
 - [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — SPD-04 browser OAuth and SPD-24 cache coordination ready; capture, native cache and tenant acceptance remain.
-- [Interactive metadata chat and terminal prompts](interactive-metadata-chat.md) — IMC-12 TUI consumer seam and IMC-14 multi-select are ready; final release follows.
 - [Model acquisition and metadata hardening](model-acquisition-hardening.md) — MOD-03 typed request/file-set API and consumer migration remain; independent producer artifacts and registry matrix pending.
 - [Compose automatic RAD enrichment with optional agents](automatic-rad-enrichment.md) — AEN-01 freezes deterministic-first capability planning, followed by optional bounded agent proposals and reviewed Desktop integration.
 - [Automated image caption enrichment](automated-caption-enrichment.md) — CAP-01 freezes separate caption and accessibility text semantics before runtime qualification, bounded image loading, reviewed proposals, and native Save.
@@ -18,7 +18,6 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 - [ACORN Terminal page in Desktop](desktop-terminal.md) — TER-01 defines a fixed ACORN command catalog before bounded process streaming, cancellation, and an in-app Terminal page.
 - [Support GitHub Copilot CLI as an agent](copilot-cli-agent.md) — CPL-01 verifies the actual Copilot CLI transport, auth and permissions before adding it beside Claude, Codex and OpenCode.
 - [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — ORN-01 defines portable concept, statement and rule values for bounded non-RAD RDF, reasoning and nanopublication evidence.
-- [CZML standard data model](czml-standard-model/index.md) — CZM-14 public usage/classification documentation; optional AGI types require a confirmed consumer.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
 - [Mint persistent names for research activities](rad-activity-identifiers.md) — Mintability is characterized; owner decisions on namespace authority, mintability compatibility and stability gate derivation, configuration and crosswalk emission.
@@ -40,7 +39,6 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 - [Scheduled GitLab and SharePoint sync release](powerapps-jsonl-intake/scheduled-sync/index.md) — Offline definitions exist; named isolated targets/connector acceptance precede authorized activation.
 - [Retained GitLab intake fallback hardening](powerapps-jsonl-intake/gitlab-fallback-hardening/index.md) — Isolated byte-boundary, concurrent-writer and native restore acceptance need authorized disposable systems.
-- [ACORN CLI shell completion files](cli-shell-completions.md) — Completion implementation is complete; CSC-03 retains final lint/drift/help evidence after the dependency-build stall.
 - [Rust browser and Tauri desktop workspace for ACORN tools](acorn-browser-workspace/index.md) — Capability batch implemented; worksheet/native/provider/accessibility acceptance, Save-panel diagnosis and channel delivery remain. Windows, Needle and Apple signing deferred.
 - [Browser RADS project templates and editor URL intake](browser-rads-templates.md) — TPL-06 packaged template/deep-link/keyboard and native-save acceptance only.
 - [Research activity graph in the ACORN browser](browser-research-graph.md) — Graph/Turtle and bucket provenance implemented; GPH-07 combined-source acceptance remains.

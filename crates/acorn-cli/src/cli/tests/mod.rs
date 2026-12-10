@@ -604,6 +604,16 @@ fn test_diff_similarity_preprocessing_modes() {
     .is_err());
 }
 #[test]
+fn test_download_aliases_parse_as_download() {
+    ["download", "fetch", "pull"].into_iter().for_each(|name| {
+        let arguments = Arguments::try_parse_from(["acorn", name, "model", "acme/model"]).unwrap();
+        match arguments.command {
+            | Some(Commands::Download(arguments)) => assert!(matches!(arguments.command, Some(DownloadCommands::Model(_)))),
+            | other => panic!("unexpected command for {name}: {other:?}"),
+        }
+    });
+}
+#[test]
 fn test_download_canonicalize_argument() {
     let arguments = Arguments::try_parse_from(["acorn", "download", "https://github.com/user/repository", "--canonicalize"]).unwrap();
     match arguments.command {

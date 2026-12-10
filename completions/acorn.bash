@@ -82,6 +82,9 @@ _acorn() {
             acorn,mcp)
                 cmd="acorn__subcmd__mcp"
                 ;;
+            acorn,pull)
+                cmd="acorn__subcmd__download"
+                ;;
             acorn,report)
                 cmd="acorn__subcmd__report"
                 ;;
@@ -776,7 +779,7 @@ _acorn() {
 
     case "${cmd}" in
         acorn)
-            opts="-P -N -i -X -w -p -t -v -q -h -V --database-backend --database-path --no-local-database --interactive --offline --watch --watch-mode --poll-interval --threads --clear-cache --clear-logs --reset-database --no-clear-cache --cache-ttl --verbose --quiet --markdown-help --generate-completions --help --version check lint create daemon doctor diff download fetch export infer ask format fmt gather harvest import load intake link mcp report say swhid skill serve sync tui exec help"
+            opts="-P -N -i -X -w -p -t -v -q -h -V --database-backend --database-path --no-local-database --interactive --offline --watch --watch-mode --poll-interval --threads --clear-cache --clear-logs --reset-database --no-clear-cache --cache-ttl --verbose --quiet --markdown-help --generate-completions --help --version check lint create daemon doctor diff download fetch pull export infer ask format fmt gather harvest import load intake link mcp report say swhid skill serve sync tui exec help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

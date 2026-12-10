@@ -60,6 +60,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('diff', 'diff', [CompletionResultType]::ParameterValue, 'Compare files semantically or calculate pairwise similarity')
             [CompletionResult]::new('download', 'download', [CompletionResultType]::ParameterValue, 'Download research activity data from buckets or model weights for local inference')
             [CompletionResult]::new('fetch', 'fetch', [CompletionResultType]::ParameterValue, 'Download research activity data from buckets or model weights for local inference')
+            [CompletionResult]::new('pull', 'pull', [CompletionResultType]::ParameterValue, 'Download research activity data from buckets or model weights for local inference')
             [CompletionResult]::new('export', 'export', [CompletionResultType]::ParameterValue, 'Export research activity data to a specific target')
             [CompletionResult]::new('infer', 'infer', [CompletionResultType]::ParameterValue, 'Run bounded inference through Needle or a configured prompt backend')
             [CompletionResult]::new('ask', 'ask', [CompletionResultType]::ParameterValue, 'Run bounded inference through Needle or a configured prompt backend')
@@ -723,6 +724,40 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
+        'acorn;pull' {
+            [CompletionResult]::new('-c', '-c', [CompletionResultType]::ParameterName, 'Path to configuration file (JSON, JSONC, or YAML)')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'Path to configuration file (JSON, JSONC, or YAML)')
+            [CompletionResult]::new('--filter', '--filter', [CompletionResultType]::ParameterName, 'Regular expression pattern(s) used to include files while downloading')
+            [CompletionResult]::new('-i', '-i', [CompletionResultType]::ParameterName, 'Regular expression pattern(s) to ignore while downloading')
+            [CompletionResult]::new('--ignore', '--ignore', [CompletionResultType]::ParameterName, 'Regular expression pattern(s) to ignore while downloading')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Path to output directory where the downloaded content should be saved')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Path to output directory where the downloaded content should be saved')
+            [CompletionResult]::new('--archive-format', '--archive-format', [CompletionResultType]::ParameterName, 'Force archive handling and bypass content inference')
+            [CompletionResult]::new('--netrc-file', '--netrc-file', [CompletionResultType]::ParameterName, 'Use exactly this netrc file for HTTPS BagIt archive downloads')
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('-f', '-f', [CompletionResultType]::ParameterName, 'Save downloaded files directly beneath the output directory')
+            [CompletionResult]::new('--flatten', '--flatten', [CompletionResultType]::ParameterName, 'Save downloaded files directly beneath the output directory')
+            [CompletionResult]::new('-C', '-C ', [CompletionResultType]::ParameterName, 'Replace existing files or directories at selected output paths')
+            [CompletionResult]::new('--clobber', '--clobber', [CompletionResultType]::ParameterName, 'Replace existing files or directories at selected output paths')
+            [CompletionResult]::new('--netrc', '--netrc', [CompletionResultType]::ParameterName, 'Use the netrc file in your home directory for HTTPS BagIt archive downloads')
+            [CompletionResult]::new('--strict', '--strict', [CompletionResultType]::ParameterName, 'Reject deprecated research activity fields during database ingestion')
+            [CompletionResult]::new('--canonicalize', '--canonicalize', [CompletionResultType]::ParameterName, 'Rewrite deprecated research activity fields before database ingestion')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('chromium', 'chromium', [CompletionResultType]::ParameterValue, 'Install the pinned Chromium build used by PDF export')
+            [CompletionResult]::new('model', 'model', [CompletionResultType]::ParameterValue, 'Download model weights for use with ACORN research harnesses and local inference')
+            [CompletionResult]::new('needle', 'needle', [CompletionResultType]::ParameterValue, 'Download and verify the pinned Needle 3 engine, model, and license for this platform')
+            [CompletionResult]::new('reviewed', 'reviewed', [CompletionResultType]::ParameterValue, 'Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer')
+            [CompletionResult]::new('vale', 'vale', [CompletionResultType]::ParameterValue, 'Install the pinned Vale build used by prose analysis')
+            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+            break
+        }
         'acorn;download;chromium' {
             [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
@@ -736,6 +771,18 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             break
         }
         'acorn;fetch;chromium' {
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'acorn;pull;chromium' {
             [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
             [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
@@ -823,6 +870,44 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
+        'acorn;pull;model' {
+            [CompletionResult]::new('--model-file', '--model-file', [CompletionResultType]::ParameterName, 'URI or local path to a model list file')
+            [CompletionResult]::new('-c', '-c', [CompletionResultType]::ParameterName, 'Path to an application configuration file listing models')
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'Path to an application configuration file listing models')
+            [CompletionResult]::new('--search-limit', '--search-limit', [CompletionResultType]::ParameterName, 'Maximum number of Hugging Face repositories to search')
+            [CompletionResult]::new('--minimum-popularity', '--minimum-popularity', [CompletionResultType]::ParameterName, 'Minimum downloads required for a GGUF fallback repository')
+            [CompletionResult]::new('--sync', '--sync', [CompletionResultType]::ParameterName, 'Synchronize resolved models with configured inference applications')
+            [CompletionResult]::new('--filter', '--filter', [CompletionResultType]::ParameterName, 'Regular expression pattern(s) used to include model weight sources while downloading')
+            [CompletionResult]::new('-i', '-i', [CompletionResultType]::ParameterName, 'Regular expression pattern(s) to ignore model weight sources while downloading')
+            [CompletionResult]::new('--ignore', '--ignore', [CompletionResultType]::ParameterName, 'Regular expression pattern(s) to ignore model weight sources while downloading')
+            [CompletionResult]::new('--quantization', '--quantization', [CompletionResultType]::ParameterName, 'Ordered, exact GGUF quantizations to consider')
+            [CompletionResult]::new('--gpu-memory', '--gpu-memory', [CompletionResultType]::ParameterName, 'Maximum GPU memory available for model weights')
+            [CompletionResult]::new('-o', '-o', [CompletionResultType]::ParameterName, 'Local directory where downloaded model weights should be saved')
+            [CompletionResult]::new('--local-dir', '--local-dir', [CompletionResultType]::ParameterName, 'Local directory where downloaded model weights should be saved')
+            [CompletionResult]::new('--output', '--output', [CompletionResultType]::ParameterName, 'Local directory where downloaded model weights should be saved')
+            [CompletionResult]::new('--whitelist', '--whitelist', [CompletionResultType]::ParameterName, 'Only download models with these user-facing names')
+            [CompletionResult]::new('--whitelist-file', '--whitelist-file', [CompletionResultType]::ParameterName, 'URI or local path to a model whitelist file')
+            [CompletionResult]::new('--format', '--format', [CompletionResultType]::ParameterName, 'Output format for --raw results')
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('--no-fallback', '--no-fallback', [CompletionResultType]::ParameterName, 'Disable automatic GGUF fallback repository discovery')
+            [CompletionResult]::new('--interactive', '--interactive', [CompletionResultType]::ParameterName, 'Open an interactive picker when fallback finds multiple repositories')
+            [CompletionResult]::new('--force', '--force', [CompletionResultType]::ParameterName, 'Assume synchronized models exist under the models directory')
+            [CompletionResult]::new('--dry-run', '--dry-run', [CompletionResultType]::ParameterName, 'Preview resolution and synchronization without writes')
+            [CompletionResult]::new('--what-if', '--what-if', [CompletionResultType]::ParameterName, 'Preview resolution and synchronization without writes')
+            [CompletionResult]::new('--copy', '--copy', [CompletionResultType]::ParameterName, 'Copy local model files into the model directory instead of referencing in place')
+            [CompletionResult]::new('--symlink', '--symlink', [CompletionResultType]::ParameterName, 'Create symlinks to local model files in the model directory instead of referencing in place')
+            [CompletionResult]::new('--skip-verify-checksum', '--skip-verify-checksum', [CompletionResultType]::ParameterName, 'Skip SHA-256 checksum verification when checksum sidecar metadata is available')
+            [CompletionResult]::new('--raw', '--raw', [CompletionResultType]::ParameterName, 'Output structured JSON (or YAML with --format yaml) of resolved models')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
         'acorn;download;needle' {
             [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
@@ -836,6 +921,18 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             break
         }
         'acorn;fetch;needle' {
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'acorn;pull;needle' {
             [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
             [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
@@ -965,6 +1062,65 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
         'acorn;fetch;reviewed;help;help' {
             break
         }
+        'acorn;pull;reviewed' {
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('apply', 'apply', [CompletionResultType]::ParameterValue, 'Download an exact review into a new directory; emit verified file receipts')
+            [CompletionResult]::new('plan', 'plan', [CompletionResultType]::ParameterValue, 'Read immutable file metadata and emit a review; no payload files are downloaded')
+            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+            break
+        }
+        'acorn;pull;reviewed;apply' {
+            [CompletionResult]::new('--plan', '--plan', [CompletionResultType]::ParameterName, 'JSON plan returned by `download reviewed plan`')
+            [CompletionResult]::new('--review', '--review', [CompletionResultType]::ParameterName, 'Exact SHA-256 shown in the reviewed plan')
+            [CompletionResult]::new('--destination', '--destination', [CompletionResultType]::ParameterName, 'New destination directory; its parent must already exist')
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('--consent', '--consent', [CompletionResultType]::ParameterName, 'Confirm the complete file list, destination and license evidence')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'acorn;pull;reviewed;plan' {
+            [CompletionResult]::new('--source', '--source', [CompletionResultType]::ParameterName, 'Source JSON containing provider, origin, repository, revision and relative files')
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'acorn;pull;reviewed;help' {
+            [CompletionResult]::new('apply', 'apply', [CompletionResultType]::ParameterValue, 'Download an exact review into a new directory; emit verified file receipts')
+            [CompletionResult]::new('plan', 'plan', [CompletionResultType]::ParameterValue, 'Read immutable file metadata and emit a review; no payload files are downloaded')
+            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+            break
+        }
+        'acorn;pull;reviewed;help;apply' {
+            break
+        }
+        'acorn;pull;reviewed;help;plan' {
+            break
+        }
+        'acorn;pull;reviewed;help;help' {
+            break
+        }
         'acorn;download;vale' {
             [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
@@ -978,6 +1134,18 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             break
         }
         'acorn;fetch;vale' {
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
+        'acorn;pull;vale' {
             [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
             [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
             [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
@@ -1057,6 +1225,41 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             break
         }
         'acorn;fetch;help;help' {
+            break
+        }
+        'acorn;pull;help' {
+            [CompletionResult]::new('chromium', 'chromium', [CompletionResultType]::ParameterValue, 'Install the pinned Chromium build used by PDF export')
+            [CompletionResult]::new('model', 'model', [CompletionResultType]::ParameterValue, 'Download model weights for use with ACORN research harnesses and local inference')
+            [CompletionResult]::new('needle', 'needle', [CompletionResultType]::ParameterValue, 'Download and verify the pinned Needle 3 engine, model, and license for this platform')
+            [CompletionResult]::new('reviewed', 'reviewed', [CompletionResultType]::ParameterValue, 'Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer')
+            [CompletionResult]::new('vale', 'vale', [CompletionResultType]::ParameterValue, 'Install the pinned Vale build used by prose analysis')
+            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+            break
+        }
+        'acorn;pull;help;chromium' {
+            break
+        }
+        'acorn;pull;help;model' {
+            break
+        }
+        'acorn;pull;help;needle' {
+            break
+        }
+        'acorn;pull;help;reviewed' {
+            [CompletionResult]::new('apply', 'apply', [CompletionResultType]::ParameterValue, 'Download an exact review into a new directory; emit verified file receipts')
+            [CompletionResult]::new('plan', 'plan', [CompletionResultType]::ParameterValue, 'Read immutable file metadata and emit a review; no payload files are downloaded')
+            break
+        }
+        'acorn;pull;help;reviewed;apply' {
+            break
+        }
+        'acorn;pull;help;reviewed;plan' {
+            break
+        }
+        'acorn;pull;help;vale' {
+            break
+        }
+        'acorn;pull;help;help' {
             break
         }
         'acorn;export' {

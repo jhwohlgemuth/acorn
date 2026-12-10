@@ -97,6 +97,100 @@ fn test_confirm_layout_keeps_both_buttons_and_focus() {
     }
 }
 #[test]
+fn test_multi_select_keys_toggle_limit_scroll_and_commit_in_display_order() {
+    let key = |code| KeyEvent::new(code, KeyModifiers::NONE);
+    let press = |selection: MultiSelect, code| {
+        let next = match selection.step(key(code)) {
+            | MultiSelectStep::Next(next) => Some(next),
+            | _ => None,
+        };
+        next.expect("navigation or toggle step")
+    };
+    let start = MultiSelect::new(4, 2);
+    let bottom = [KeyCode::Down, KeyCode::Char('j'), KeyCode::Down, KeyCode::Down]
+        .into_iter()
+        .fold(start.clone(), press);
+    assert_eq!(bottom.cursor, 3);
+    assert_eq!(press(press(start.clone(), KeyCode::Up), KeyCode::Char('k')).cursor, 0);
+    let two = [
+        KeyCode::Down,
+        KeyCode::Down,
+        KeyCode::Char(' '),
+        KeyCode::Up,
+        KeyCode::Up,
+        KeyCode::Char(' '),
+    ]
+    .into_iter()
+    .fold(start.clone(), press);
+    assert_eq!(two.chosen(), vec![0, 2]);
+    let refused = press(press(two.clone(), KeyCode::Down), KeyCode::Char(' '));
+    assert!(refused.limited);
+    assert_eq!(refused.chosen(), vec![0, 2]);
+    let untoggled = press(press(refused, KeyCode::Down), KeyCode::Char(' '));
+    assert!(!untoggled.limited);
+    assert_eq!(untoggled.chosen(), vec![0]);
+    assert_eq!(two.step(key(KeyCode::Enter)), MultiSelectStep::Done(PromptOutcome::Selected(vec![0, 2])));
+    assert_eq!(start.step(key(KeyCode::Enter)), MultiSelectStep::Done(PromptOutcome::Selected(vec![])));
+    assert_eq!(two.step(key(KeyCode::Esc)), MultiSelectStep::Done(PromptOutcome::Cancelled));
+    assert_eq!(
+        two.step(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+        MultiSelectStep::Done(PromptOutcome::Cancelled)
+    );
+    assert_eq!(two.step(key(KeyCode::Char('x'))), MultiSelectStep::Unchanged);
+}
+#[test]
+fn test_multi_select_rejects_empty_options_and_zero_limit() {
+    let mut viewport = core::mem::ManuallyDrop::new(Viewport::builder().anchor(0).height(4).origin(0).width(20).build());
+    assert!(viewport.choose_many("Fields", &[], 1, true).is_err());
+    assert!(viewport.choose_many("Fields", &["title".to_string()], 0, true).is_err());
+}
+#[test]
+fn test_multi_select_renders_markers_scrolls_and_fits_narrow_widths() {
+    let options = ["title", "creators", "keywords", "funding"].map(String::from).to_vec();
+    let render = |height, width, no_color, selection: MultiSelect| {
+        let viewport = core::mem::ManuallyDrop::new(
+            Viewport::builder()
+                .anchor(0)
+                .height(height)
+                .origin(0)
+                .width(width)
+                .overlay(Overlay::ChooseMany {
+                    prompt: "Fields".into(),
+                    options: options.clone(),
+                    selection,
+                    no_color,
+                })
+                .build(),
+        );
+        let mut output = Vec::new();
+        viewport.render_overlay(&mut output).expect("render multi-select");
+        String::from_utf8(output).expect("terminal bytes")
+    };
+    let selected = MultiSelect::new(4, 2).toggled().moved(true);
+    let colored = render(5, 30, false, selected.clone());
+    let plain = render(5, 30, true, selected.clone());
+    assert!(colored.contains("Fields (1/2)"), "{colored:?}");
+    assert!(colored.contains("\x1b[38;5;212m  ✓ title"), "{colored:?}");
+    assert!(colored.contains("> • creators") && colored.contains("  • funding"), "{colored:?}");
+    assert!(plain.contains("  ✓ title") && plain.contains("> • creators"), "{plain:?}");
+    assert!(!plain.contains("[38;"), "{plain:?}");
+    let limited = selected.toggled().moved(true).toggled();
+    let limited_plain = render(5, 40, true, limited.clone());
+    assert!(limited_plain.contains("Fields (2/2)\x1b[1;13H limit reached"), "{limited_plain:?}");
+    assert!(!limited_plain.contains("[38;"), "{limited_plain:?}");
+    let limited_colored = render(5, 40, false, limited.clone());
+    assert!(
+        limited_colored.contains("Fields (2/2)\x1b[1;13H\x1b[38;5;9m limit reached"),
+        "{limited_colored:?}"
+    );
+    assert!(!render(5, 13, false, limited).contains("limit"));
+    let scrolled = render(3, 30, true, MultiSelect::new(4, 2).moved(true).moved(true).moved(true));
+    assert!(scrolled.contains("> • funding") && scrolled.contains("  • keywords"), "{scrolled:?}");
+    assert!(!scrolled.contains("title") && !scrolled.contains("creators"), "{scrolled:?}");
+    let narrow = render(5, 7, true, MultiSelect::new(4, 2));
+    assert!(narrow.contains("> • ti") && !narrow.contains("tit"), "{narrow:?}");
+}
+#[test]
 fn test_non_tty_is_rejected_before_raw_mode() {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         assert!(Viewport::open_at(0, 40, 12).is_err());
@@ -121,6 +215,15 @@ fn test_viewport_pty_child() {
             .choose("Choose standard", &["RAD".to_string(), "DataCite".to_string()], false)
             .expect("choose"),
         PromptOutcome::Selected(1)
+    );
+    let fields = ["title", "creators", "keywords"].map(String::from);
+    assert_eq!(
+        viewport.choose_many("Choose fields", &fields, 2, false).expect("choose many"),
+        PromptOutcome::Selected(vec![0, 1])
+    );
+    assert_eq!(
+        viewport.choose_many("Choose fields", &fields, 2, false).expect("cancel choose many"),
+        PromptOutcome::Cancelled
     );
     assert_eq!(
         viewport.confirm("Narrow?", false).expect("narrow refusal"),
@@ -203,6 +306,10 @@ fn test_viewport_stays_inline_and_restores_terminal_in_pty() {
     thread::sleep(Duration::from_millis(200));
     master.write_all(b"\x1b[B\r").expect("choose second option");
     thread::sleep(Duration::from_millis(200));
+    master.write_all(b" j j \r").expect("choose two fields past the limit");
+    thread::sleep(Duration::from_millis(200));
+    master.write_all(b" \x1b").expect("cancel multi-select");
+    thread::sleep(Duration::from_millis(250));
     master.write_all(b"\r").expect("confirm narrow default No");
     thread::sleep(Duration::from_millis(200));
     master.write_all(b"\r").expect("confirm default No");
@@ -236,6 +343,10 @@ fn test_viewport_stays_inline_and_restores_terminal_in_pty() {
     assert!(
         rendered.contains("[Yes]") && rendered.contains("[No]"),
         "confirm buttons missing: {rendered:?}"
+    );
+    assert!(
+        rendered.contains("Choose fiel") && rendered.contains('✓'),
+        "multi-select control missing: {rendered:?}"
     );
     assert!(
         rendered.contains("Working") && rendered.contains("Failing") && rendered.contains("Waiting"),

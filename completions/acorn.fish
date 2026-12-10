@@ -58,6 +58,7 @@ complete -c acorn -n "__fish_acorn_needs_command" -f -a "doctor" -d 'Diagnose an
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "diff" -d 'Compare files semantically or calculate pairwise similarity'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "download" -d 'Download research activity data from buckets or model weights for local inference'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "fetch" -d 'Download research activity data from buckets or model weights for local inference'
+complete -c acorn -n "__fish_acorn_needs_command" -f -a "pull" -d 'Download research activity data from buckets or model weights for local inference'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "export" -d 'Export research activity data to a specific target'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "infer" -d 'Run bounded inference through Needle or a configured prompt backend'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "ask" -d 'Run bounded inference through Needle or a configured prompt backend'
@@ -672,6 +673,103 @@ complete -c acorn -n "__fish_acorn_using_subcommand fetch; and __fish_seen_subco
 complete -c acorn -n "__fish_acorn_using_subcommand fetch; and __fish_seen_subcommand_from help" -f -a "reviewed" -d 'Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer'
 complete -c acorn -n "__fish_acorn_using_subcommand fetch; and __fish_seen_subcommand_from help" -f -a "vale" -d 'Install the pinned Vale build used by prose analysis'
 complete -c acorn -n "__fish_acorn_using_subcommand fetch; and __fish_seen_subcommand_from help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s c -l config -d 'Path to configuration file (JSON, JSONC, or YAML)' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -l filter -d 'Regular expression pattern(s) used to include files while downloading' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s i -l ignore -d 'Regular expression pattern(s) to ignore while downloading' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s o -l output -d 'Path to output directory where the downloaded content should be saved' -r -f -a "(__fish_complete_directories)"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -l archive-format -d 'Force archive handling and bypass content inference' -r -f -a "7z\t'7-Zip archive'
+tar\t'Uncompressed TAR archive'
+tar.gz\t'Gzip-compressed TAR archive'
+zip\t'ZIP archive'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -l netrc-file -d 'Use exactly this netrc file for HTTPS BagIt archive downloads' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+native\t'Require native filesystem notifications'
+poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s f -l flatten -d 'Save downloaded files directly beneath the output directory'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s C -l clobber -d 'Replace existing files or directories at selected output paths'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -l netrc -d 'Use the netrc file in your home directory for HTTPS BagIt archive downloads'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -l strict -d 'Reject deprecated research activity fields during database ingestion'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -l canonicalize -d 'Rewrite deprecated research activity fields before database ingestion'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -a "chromium" -d 'Install the pinned Chromium build used by PDF export'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -a "model" -d 'Download model weights for use with ACORN research harnesses and local inference'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -a "needle" -d 'Download and verify the pinned Needle 3 engine, model, and license for this platform'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -a "reviewed" -d 'Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -a "vale" -d 'Install the pinned Vale build used by prose analysis'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and not __fish_seen_subcommand_from chromium model needle reviewed vale help" -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from chromium" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+native\t'Require native filesystem notifications'
+poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from chromium" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from chromium" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from chromium" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from chromium" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l model-file -d 'URI or local path to a model list file' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -s c -l config -d 'Path to an application configuration file listing models' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l search-limit -d 'Maximum number of Hugging Face repositories to search' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l minimum-popularity -d 'Minimum downloads required for a GGUF fallback repository' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l sync -d 'Synchronize resolved models with configured inference applications' -r -f -a "all\t'Synchronize all eligible targets'
+opencode\t'Synchronize OpenCode only'
+llama-swap\t'Synchronize llama-swap only'
+vscode\t'Synchronize VS Code only'
+goose\t'Synchronize Goose CLI only'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l filter -d 'Regular expression pattern(s) used to include model weight sources while downloading' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -s i -l ignore -d 'Regular expression pattern(s) to ignore model weight sources while downloading' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l quantization -d 'Ordered, exact GGUF quantizations to consider' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l gpu-memory -d 'Maximum GPU memory available for model weights' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -s o -l local-dir -l output -d 'Local directory where downloaded model weights should be saved' -r -f -a "(__fish_complete_directories)"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l whitelist -d 'Only download models with these user-facing names' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l whitelist-file -d 'URI or local path to a model whitelist file' -r
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l format -d 'Output format for --raw results' -r -f -a "json\t''
+yaml\t''"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+native\t'Require native filesystem notifications'
+poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l no-fallback -d 'Disable automatic GGUF fallback repository discovery'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l interactive -d 'Open an interactive picker when fallback finds multiple repositories'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l force -d 'Assume synchronized models exist under the models directory'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l dry-run -l what-if -d 'Preview resolution and synchronization without writes'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l copy -d 'Copy local model files into the model directory instead of referencing in place'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l symlink -d 'Create symlinks to local model files in the model directory instead of referencing in place'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l skip-verify-checksum -d 'Skip SHA-256 checksum verification when checksum sidecar metadata is available'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -l raw -d 'Output structured JSON (or YAML with --format yaml) of resolved models'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from model" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from needle" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+native\t'Require native filesystem notifications'
+poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from needle" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from needle" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from needle" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from needle" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+native\t'Require native filesystem notifications'
+poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -f -a "apply" -d 'Download an exact review into a new directory; emit verified file receipts'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -f -a "plan" -d 'Read immutable file metadata and emit a review; no payload files are downloaded'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from reviewed" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from vale" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+native\t'Require native filesystem notifications'
+poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from vale" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from vale" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from vale" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from vale" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "chromium" -d 'Install the pinned Chromium build used by PDF export'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "model" -d 'Download model weights for use with ACORN research harnesses and local inference'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "needle" -d 'Download and verify the pinned Needle 3 engine, model, and license for this platform'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "reviewed" -d 'Preview immutable GitLab/public GGUF files and apply an exact reviewed transfer'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "vale" -d 'Install the pinned Vale build used by prose analysis'
+complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s b -l branch -d 'Export files that were changed in a given Git branch' -r
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l chrome-path -d 'Chrome or Chromium executable to use for PDF export' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s c -l commit -d 'Export files that were changed in a given Git commit' -r

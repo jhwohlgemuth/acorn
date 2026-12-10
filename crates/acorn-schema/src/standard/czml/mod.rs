@@ -3,6 +3,19 @@
 //! This module represents source packets and values. It does not merge packets, interpolate samples, resolve references, fetch assets, or render a scene.
 //! CesiumJS 1.146 requires the first packet to have `id: "document"` and a `version` whose major number is 1.
 //! Validation enforces that rule.
+//!
+//! The public standard surface is [`Standard::Czml`](super::Standard::Czml), serialized as `czml`.
+//! [`Standard::detect_value`](super::Standard::detect_value) classifies a JSON array whose first packet has `id: "document"` as CZML.
+//! Only schema checks, JSON Schema export, and semantic diff are supported; crosswalks and formatting are not.
+//! Field shapes follow czml-writer's schema at [`SCHEMA_REVISION`].
+//!
+//! # AGI extension graphics
+//!
+//! The six vendor graphics in czml-writer's `Schema/Extensions/AGI/` (`agi_conicSensor`, `agi_customPatternSensor`, `agi_rectangularSensor`,
+//! `agi_groundElevationVolume`, `agi_fan`, and `agi_vector`) are intentionally not typed; open-source CesiumJS does not render them.
+//! They decode into [`Packet`]'s extension map as untyped JSON and re-encode unchanged, so documents that use them round-trip losslessly,
+//! but their contents are not validated. Type them only when a consumer needs them checked, and give each new [`Packet`] field
+//! `#[serde(default)]` so absent properties are not reported as missing fields.
 mod custom;
 mod enums;
 mod graphics;

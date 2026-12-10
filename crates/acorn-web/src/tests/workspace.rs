@@ -90,7 +90,9 @@ fn test_loaded_file_matches_page_input() {
         content: "title = \"Test\"".into(),
     };
     assert!(!file_loadable(&toml, Tool::Activity));
-    assert!([Tool::Crosswalk, Tool::Format, Tool::Standard].into_iter().all(|tool| file_loadable(&toml, tool)));
+    assert!([Tool::Crosswalk, Tool::Format, Tool::Standard]
+        .into_iter()
+        .all(|tool| file_loadable(&toml, tool)));
     assert!(!file_loadable(&svg, Tool::Standard));
     assert!(!file_loadable(&long_text, Tool::Inspect));
 }

@@ -349,8 +349,8 @@ fn test_render_accepts_prompt_asset_str_and_string_inputs() {
 #[test]
 fn test_render_content_keeps_toml_front_matter_delimiters() {
     let source = "+++\nname = \"greet\"\n\n[input.default]\nwho = \"world\"\n+++\nHello {{who}}";
-    let rendered = PromptTemplate::render_content(source, &PromptTemplateConfiguration::init().build(), serde_json::json!({}))
-        .expect("TOML prompt renders");
+    let rendered =
+        PromptTemplate::render_content(source, &PromptTemplateConfiguration::init().build(), serde_json::json!({})).expect("TOML prompt renders");
     assert!(rendered.starts_with("+++\nname = \"greet\""), "{rendered}");
     assert!(rendered.ends_with("\n+++\nHello world"), "{rendered}");
     let error = PromptTemplate::render_content("Hello", &PromptTemplateConfiguration::init().build(), serde_json::json!({}))

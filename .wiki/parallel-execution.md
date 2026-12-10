@@ -24,7 +24,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Host authentication capability | `acorn-host/src/auth/`, ACRE auth profile translation | SPD establishes the reusable interface first; headless HCI-02/03/04 extend it after accepted SPD-26. Shared files serialize with API/configuration and intake owners. |
 | HTTP transport | shared request, redirect, retry, response-bound, and redaction code | Provider work consumes policy and does not fork it. |
 | Schema roots | PID/research-activity/standards module indexes, validation and shared fixtures | One schema integration owner; codec leaves use dedicated fixtures. |
-| CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 and interactive metadata chat serialize renderer changes; preserve current callers and machine-readable stdout. |
+| CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 serializes renderer changes; preserve current callers and machine-readable stdout. |
 | CLI contract | `src/cli/`, `main.rs`, dispatch roots and generated help | Command leaves avoid syntax registration until the CLI owner integrates once. |
 | Export dispatch | export command root, templates, shared snapshots and assets | PowerPoint leaves may prepare; context/renderer integration is serialized. |
 | Transfer/archive | archive, OCI, GGUF, bucket source/transfer and shared fixtures | Claim exact leaf files; one owner changes shared staging or safe-path policy. |
@@ -40,13 +40,11 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
-| CZM-14 | [CZML standard data model](features/czml-standard-model/index.md) | Documentation generation |
+| SAR-01 | [Add SARIF output to acorn check](features/sarif-check-output.md) | analyzer/check contract |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | GAT-00 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | Workspace graph |
 | SEP-01 | [Add full-page group separators to a combined activity report](features/grouped-report-separators.md) | API/config roots |
-| IMC-12 | [Interactive metadata chat and terminal prompts](features/interactive-metadata-chat.md) | chat controller interface |
-| IMC-14 | [Interactive metadata chat and terminal prompts](features/interactive-metadata-chat.md) | inline terminal controls |
 | MOD-03 | [Model acquisition and metadata hardening](features/model-acquisition-hardening.md) | model acquisition API |
 | SPD-24 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host credential cache lifecycle |
 | SPD-04 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host OAuth authentication |
@@ -110,7 +108,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | browser and desktop template acceptance |
 | [Research activity graph in the ACORN browser](features/browser-research-graph.md) | GPH-07 (blocked) | browser acceptance and documentation |
 | [Pilot optional CEL metadata validation profiles](features/cel-validation-profile-pilot.md) | CEL-01 (blocked) | CEL pilot contract |
-| [ACORN CLI shell completion files](features/cli-shell-completions.md) | CSC-03 (blocked) | CI/build |
 | [Live GitLab bot status feed](features/gitlab-bot-live-status.md) | GBO-01 (planned) | GitLab bot HTTP and runtime state |
 | [Julia decision sidecar profile](features/julia-decision-sidecar.md) | JUL-01 (planned) | Julia adoption decision |
 | [Needle routing and native capability parity](features/needle-router-native-parity.md) | PAR-16 (blocked) | Router release gate |

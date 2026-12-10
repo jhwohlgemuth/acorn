@@ -849,7 +849,7 @@ Download research activity data from buckets or model weights for local inferenc
 
 **Usage:** `acorn-cli download [OPTIONS] [URL]... [COMMAND]`
 
-**Command Alias:** `fetch`
+**Command Aliases:** `fetch`, `pull`
 
 ###### **Subcommands:**
 

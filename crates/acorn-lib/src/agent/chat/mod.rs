@@ -1,4 +1,10 @@
 //! Terminal independent state for a metadata conversation.
+//!
+//! This is the consumer contract shared by the inline CLI chat and a future `acorn-tui` screen.
+//! A consumer owns input and drawing; it turns user intent into a [`ChatAction`], calls [`ChatState::dispatch`], and renders the returned [`ChatEvent`].
+//! Metadata checks and fix decisions are recorded as [`ChatRole::Tool`] turns, and [`ChatContext::omitted`] tells the consumer to show that older turns were left out of the next request.
+//! Actions and events serialize as externally tagged JSON, so their snapshots are stable across consumers.
+//! Nothing here depends on a terminal, so consumers never share drawing code.
 use super::MAX_TOOL_RESULT_BYTES;
 use crate::util::constants::app::{MAX_CHAT_CONTEXT_BYTES, MAX_CHAT_CONTEXT_TURNS};
 use acorn_core::{
@@ -10,7 +16,7 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 /// An input to the pure chat state transition.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub enum ChatAction {
     /// Attach a caller-confirmed metadata target.
     Attach(AttachedTarget),

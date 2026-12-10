@@ -1286,44 +1286,46 @@ impl PromptTemplate {
         header
             .ok_or_else(|| AcornError::new(format!("Prompt {FRONT_MATTER_REQUIRED}")))
             .and_then(|(format, header)| {
-                FrontMatter::from_front_matter_as(&header, &format).map_err(AcornError::new).and_then(|metadata| {
-                    let defaults = metadata
-                        .input
-                        .as_ref()
-                        .and_then(|input| input.get("default"))
-                        .and_then(serde_json::Value::as_object)
-                        .cloned()
-                        .unwrap_or_default();
-                    config.to_render_value().and_then(|config| match (config, data) {
-                        | (serde_json::Value::Object(config), serde_json::Value::Object(data)) => {
-                            let mut inputs = defaults;
-                            inputs.extend(
-                                config
-                                    .into_iter()
-                                    .filter(|(_, value)| !value.is_null())
-                                    .map(|(key, value)| (key.to_case(Case::Camel), value)),
-                            );
-                            let data = data.into_iter().map(|(key, value)| {
-                                let camel_key = key.to_case(Case::Camel);
-                                (if inputs.contains_key(&camel_key) { camel_key } else { key }, value)
-                            });
-                            inputs.extend(data.collect::<Vec<_>>());
-                            handlebars_helper!(json: |value: Json| value.to_string());
-                            let mut renderer = Handlebars::new();
-                            renderer.register_escape_fn(no_escape);
-                            renderer.set_strict_mode(true);
-                            renderer.register_helper("json", Box::new(json));
-                            renderer
-                                .render_template(&body, &inputs)
-                                .map(|body| {
-                                    let delimiter = format.frontmatter_delimiter().unwrap_or(MimeType::YAML_FRONTMATTER_DELIMITER);
-                                    format!("{delimiter}\n{header}\n{delimiter}\n{body}")
-                                })
-                                .map_err(|why| AcornError::new(why.to_string()))
-                        }
-                        | _ => Err(AcornError::new("Prompt inputs must serialize as objects")),
+                FrontMatter::from_front_matter_as(&header, &format)
+                    .map_err(AcornError::new)
+                    .and_then(|metadata| {
+                        let defaults = metadata
+                            .input
+                            .as_ref()
+                            .and_then(|input| input.get("default"))
+                            .and_then(serde_json::Value::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        config.to_render_value().and_then(|config| match (config, data) {
+                            | (serde_json::Value::Object(config), serde_json::Value::Object(data)) => {
+                                let mut inputs = defaults;
+                                inputs.extend(
+                                    config
+                                        .into_iter()
+                                        .filter(|(_, value)| !value.is_null())
+                                        .map(|(key, value)| (key.to_case(Case::Camel), value)),
+                                );
+                                let data = data.into_iter().map(|(key, value)| {
+                                    let camel_key = key.to_case(Case::Camel);
+                                    (if inputs.contains_key(&camel_key) { camel_key } else { key }, value)
+                                });
+                                inputs.extend(data.collect::<Vec<_>>());
+                                handlebars_helper!(json: |value: Json| value.to_string());
+                                let mut renderer = Handlebars::new();
+                                renderer.register_escape_fn(no_escape);
+                                renderer.set_strict_mode(true);
+                                renderer.register_helper("json", Box::new(json));
+                                renderer
+                                    .render_template(&body, &inputs)
+                                    .map(|body| {
+                                        let delimiter = format.frontmatter_delimiter().unwrap_or(MimeType::YAML_FRONTMATTER_DELIMITER);
+                                        format!("{delimiter}\n{header}\n{delimiter}\n{body}")
+                                    })
+                                    .map_err(|why| AcornError::new(why.to_string()))
+                            }
+                            | _ => Err(AcornError::new("Prompt inputs must serialize as objects")),
+                        })
                     })
-                })
             })
     }
 }

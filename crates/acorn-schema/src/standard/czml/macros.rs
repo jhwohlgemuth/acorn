@@ -12,7 +12,6 @@ macro_rules! czml_enum {
 }
 pub(super) use czml_enum;
 
-#[allow(unused_macros, reason = "CZM-03B will instantiate the property definitions")]
 macro_rules! czml_property {
     (
         $(#[$meta:meta])* $vis:vis struct $name:ident : $scalar:ty, $allowed:expr, deletable {

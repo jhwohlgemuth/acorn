@@ -1375,6 +1375,294 @@ esac
     ;;
 esac
 ;;
+(pull)
+_arguments "${_arguments_options[@]}" : \
+'()-c+[Path to configuration file (JSON, JSONC, or YAML)]:PATH:_files' \
+'()--config=[Path to configuration file (JSON, JSONC, or YAML)]:PATH:_files' \
+'*--filter=[Regular expression pattern(s) used to include files while downloading]:LIST:_default' \
+'*-i+[Regular expression pattern(s) to ignore while downloading]:LIST:_default' \
+'*--ignore=[Regular expression pattern(s) to ignore while downloading]:LIST:_default' \
+'-o+[Path to output directory where the downloaded content should be saved]:PATH:_files -/' \
+'--output=[Path to output directory where the downloaded content should be saved]:PATH:_files -/' \
+'--archive-format=[Force archive handling and bypass content inference]:FORMAT:((7z\:"7-Zip archive"
+tar\:"Uncompressed TAR archive"
+tar.gz\:"Gzip-compressed TAR archive"
+zip\:"ZIP archive"))' \
+'(--netrc)--netrc-file=[Use exactly this netrc file for HTTPS BagIt archive downloads]:PATH:_files' \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'-f[Save downloaded files directly beneath the output directory]' \
+'--flatten[Save downloaded files directly beneath the output directory]' \
+'-C[Replace existing files or directories at selected output paths]' \
+'--clobber[Replace existing files or directories at selected output paths]' \
+'(--netrc-file)--netrc[Use the netrc file in your home directory for HTTPS BagIt archive downloads]' \
+'--strict[Reject deprecated research activity fields during database ingestion]' \
+'--canonicalize[Rewrite deprecated research activity fields before database ingestion]' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+'::url -- Bucket repository URL(s):_urls' \
+":: :_acorn__subcmd__download_commands" \
+"*::: :->download" \
+&& ret=0
+
+    case $state in
+    (download)
+        words=($line[2] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:acorn-download-command-$line[2]:"
+        case $line[2] in
+            (chromium)
+_arguments "${_arguments_options[@]}" : \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(model)
+_arguments "${_arguments_options[@]}" : \
+'--model-file=[URI or local path to a model list file]:URI_OR_PATH:_default' \
+'-c+[Path to an application configuration file listing models]:PATH:_files' \
+'--config=[Path to an application configuration file listing models]:PATH:_files' \
+'--search-limit=[Maximum number of Hugging Face repositories to search]:LIMIT:_default' \
+'--minimum-popularity=[Minimum downloads required for a GGUF fallback repository]:COUNT:_default' \
+'--sync=[Synchronize resolved models with configured inference applications]::TARGET:((all\:"Synchronize all eligible targets"
+opencode\:"Synchronize OpenCode only"
+llama-swap\:"Synchronize llama-swap only"
+vscode\:"Synchronize VS Code only"
+goose\:"Synchronize Goose CLI only"))' \
+'*--filter=[Regular expression pattern(s) used to include model weight sources while downloading]:LIST:_default' \
+'*-i+[Regular expression pattern(s) to ignore model weight sources while downloading]:LIST:_default' \
+'*--ignore=[Regular expression pattern(s) to ignore model weight sources while downloading]:LIST:_default' \
+'*--quantization=[Ordered, exact GGUF quantizations to consider]:LIST:_default' \
+'--gpu-memory=[Maximum GPU memory available for model weights]:MEMORY:_default' \
+'-o+[Local directory where downloaded model weights should be saved]:PATH:_files -/' \
+'--local-dir=[Local directory where downloaded model weights should be saved]:PATH:_files -/' \
+'--output=[Local directory where downloaded model weights should be saved]:PATH:_files -/' \
+'*--whitelist=[Only download models with these user-facing names]:NAME:_default' \
+'--whitelist-file=[URI or local path to a model whitelist file]:URI_OR_PATH:_default' \
+'--format=[Output format for --raw results]:FORMAT:(json yaml)' \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'--no-fallback[Disable automatic GGUF fallback repository discovery]' \
+'--interactive[Open an interactive picker when fallback finds multiple repositories]' \
+'--force[Assume synchronized models exist under the models directory]' \
+'--dry-run[Preview resolution and synchronization without writes]' \
+'--what-if[Preview resolution and synchronization without writes]' \
+'(--symlink)--copy[Copy local model files into the model directory instead of referencing in place]' \
+'(--copy)--symlink[Create symlinks to local model files in the model directory instead of referencing in place]' \
+'--skip-verify-checksum[Skip SHA-256 checksum verification when checksum sidecar metadata is available]' \
+'(--sync)--raw[Output structured JSON (or YAML with --format yaml) of resolved models]' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+'*::model -- Model ID/name(s), local path(s), direct URL(s), or explicit oci\:// artifact reference(s):_default' \
+&& ret=0
+;;
+(needle)
+_arguments "${_arguments_options[@]}" : \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(reviewed)
+_arguments "${_arguments_options[@]}" : \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+":: :_acorn__subcmd__download__subcmd__reviewed_commands" \
+"*::: :->reviewed" \
+&& ret=0
+
+    case $state in
+    (reviewed)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:acorn-download-reviewed-command-$line[1]:"
+        case $line[1] in
+            (apply)
+_arguments "${_arguments_options[@]}" : \
+'--plan=[JSON plan returned by \`download reviewed plan\`]:PLAN:_files' \
+'--review=[Exact SHA-256 shown in the reviewed plan]:REVIEW:_default' \
+'--destination=[New destination directory; its parent must already exist]:DESTINATION:_files' \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'--consent[Confirm the complete file list, destination and license evidence]' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(plan)
+_arguments "${_arguments_options[@]}" : \
+'--source=[Source JSON containing provider, origin, repository, revision and relative files]:SOURCE:_files' \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_acorn__subcmd__download__subcmd__reviewed__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:acorn-download-reviewed-help-command-$line[1]:"
+        case $line[1] in
+            (apply)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(plan)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(vale)
+_arguments "${_arguments_options[@]}" : \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_acorn__subcmd__download__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:acorn-download-help-command-$line[1]:"
+        case $line[1] in
+            (chromium)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(model)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(needle)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(reviewed)
+_arguments "${_arguments_options[@]}" : \
+":: :_acorn__subcmd__download__subcmd__help__subcmd__reviewed_commands" \
+"*::: :->reviewed" \
+&& ret=0
+
+    case $state in
+    (reviewed)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:acorn-download-help-reviewed-command-$line[1]:"
+        case $line[1] in
+            (apply)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(plan)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(vale)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
 (export)
 _arguments "${_arguments_options[@]}" : \
 '(--schema)-b+[Export files that were changed in a given Git branch]:BRANCH:_default' \
@@ -3873,6 +4161,7 @@ _acorn_commands() {
 'diff:Compare files semantically or calculate pairwise similarity' \
 'download:Download research activity data from buckets or model weights for local inference' \
 'fetch:Download research activity data from buckets or model weights for local inference' \
+'pull:Download research activity data from buckets or model weights for local inference' \
 'export:Export research activity data to a specific target' \
 'infer:Run bounded inference through Needle or a configured prompt backend' \
 'ask:Run bounded inference through Needle or a configured prompt backend' \

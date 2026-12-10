@@ -7,7 +7,7 @@ use core::{future::Future, time::Duration};
 use crossterm::event::EventStream;
 use crossterm::{
     cursor::{self, MoveTo, Show},
-    event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
+    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
     queue,
     style::{Attribute, Color, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor},
     terminal::{self, Clear, ClearType},
@@ -32,6 +32,13 @@ pub(crate) enum Overlay {
         selected: usize,
         no_color: bool,
     },
+    #[cfg_attr(not(test), allow(dead_code))]
+    ChooseMany {
+        prompt: String,
+        options: Vec<String>,
+        selection: MultiSelect,
+        no_color: bool,
+    },
     Confirm {
         prompt: String,
         yes: bool,
@@ -41,6 +48,22 @@ pub(crate) enum Overlay {
         label: String,
         frame: usize,
     },
+}
+/// Cursor, toggled options, and caller limit for one multi-select prompt.
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct MultiSelect {
+    cursor: usize,
+    limit: usize,
+    limited: bool,
+    selected: Vec<bool>,
+}
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Debug, Eq, PartialEq)]
+enum MultiSelectStep {
+    Done(PromptOutcome<Vec<usize>>),
+    Next(MultiSelect),
+    Unchanged,
 }
 /// A completed prompt value or an explicit user cancellation.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -72,6 +95,68 @@ pub(crate) struct Viewport {
     #[builder(default)]
     scroll_from_bottom: usize,
     width: u16,
+}
+#[cfg_attr(not(test), allow(dead_code))]
+impl MultiSelect {
+    fn new(count: usize, limit: usize) -> Self {
+        Self {
+            cursor: 0,
+            limit,
+            limited: false,
+            selected: vec![false; count],
+        }
+    }
+    /// Selected option indices in their original display order.
+    fn chosen(&self) -> Vec<usize> {
+        self.selected
+            .iter()
+            .enumerate()
+            .filter_map(|(index, selected)| selected.then_some(index))
+            .collect()
+    }
+    fn count(&self) -> usize {
+        self.selected.iter().filter(|selected| **selected).count()
+    }
+    fn moved(&self, down: bool) -> Self {
+        let last = self.selected.len().saturating_sub(1);
+        let cursor = if down {
+            self.cursor.saturating_add(1).min(last)
+        } else {
+            self.cursor.saturating_sub(1)
+        };
+        Self {
+            cursor,
+            limited: false,
+            ..self.clone()
+        }
+    }
+    /// Toggle the focused option; selecting past the limit is refused and reported.
+    fn toggled(&self) -> Self {
+        let focused = self.selected.get(self.cursor).copied().unwrap_or(false);
+        let limited = !focused && self.count() >= self.limit;
+        let selected = self
+            .selected
+            .iter()
+            .enumerate()
+            .map(|(index, selected)| if index == self.cursor && !limited { !selected } else { *selected })
+            .collect();
+        Self {
+            limited,
+            selected,
+            ..self.clone()
+        }
+    }
+    fn step(&self, key: KeyEvent) -> MultiSelectStep {
+        match key.code {
+            | KeyCode::Esc => MultiSelectStep::Done(PromptOutcome::Cancelled),
+            | KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => MultiSelectStep::Done(PromptOutcome::Cancelled),
+            | KeyCode::Enter => MultiSelectStep::Done(PromptOutcome::Selected(self.chosen())),
+            | KeyCode::Up | KeyCode::Char('k') => MultiSelectStep::Next(self.moved(false)),
+            | KeyCode::Down | KeyCode::Char('j') => MultiSelectStep::Next(self.moved(true)),
+            | KeyCode::Char(' ') => MultiSelectStep::Next(self.toggled()),
+            | _ => MultiSelectStep::Unchanged,
+        }
+    }
 }
 impl Drop for Viewport {
     fn drop(&mut self) {
@@ -217,6 +302,61 @@ impl Viewport {
                     }
                     | _ => Ok(None),
                 },
+                | Ok(Event::Resize(width, rows)) => {
+                    self.resize(width, rows);
+                    self.render().map(|()| None)
+                }
+                | Ok(_) => Ok(None),
+                | Err(why) => Err(why.into()),
+            };
+            match outcome {
+                | Ok(Some(outcome)) => break Ok(outcome),
+                | Err(why) => break Err(why),
+                | Ok(None) => {}
+            }
+        });
+        self.overlay = None;
+        self.render().and(result)
+    }
+    /// Select up to `limit` options; Enter returns their indices in display order.
+    ///
+    /// Arrow keys or `j`/`k` move the `>` cursor and Space toggles the focused option between `•` and a pink `✓`.
+    /// Selecting past the limit is refused and the prompt shows a red "limit reached" notice. Enter may return an empty list;
+    /// Escape or Ctrl-C cancels without a partial selection.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) fn choose_many(&mut self, prompt: &str, options: &[String], limit: usize, no_color: bool) -> Result<PromptOutcome<Vec<usize>>> {
+        match (options.is_empty(), limit) {
+            | (true, _) => Err(eyre!("Choose requires at least one option")),
+            | (false, 0) => Err(eyre!("Multi-select requires a selection limit of at least one")),
+            | (false, _) => self.choose_many_nonempty(prompt, options, limit, no_color),
+        }
+    }
+    #[cfg_attr(not(test), allow(dead_code))]
+    fn choose_many_nonempty(&mut self, prompt: &str, options: &[String], limit: usize, no_color: bool) -> Result<PromptOutcome<Vec<usize>>> {
+        self.overlay = Some(Overlay::ChooseMany {
+            prompt: prompt.to_string(),
+            options: options.to_vec(),
+            selection: MultiSelect::new(options.len(), limit),
+            no_color: no_color || env::var_os("NO_COLOR").is_some(),
+        });
+        let result = self.render().and_then(|()| loop {
+            let outcome: Result<Option<PromptOutcome<Vec<usize>>>> = match event::read() {
+                | Ok(Event::Key(key)) if key.kind == KeyEventKind::Press => {
+                    let step = match &self.overlay {
+                        | Some(Overlay::ChooseMany { selection, .. }) => selection.step(key),
+                        | _ => MultiSelectStep::Unchanged,
+                    };
+                    match step {
+                        | MultiSelectStep::Done(outcome) => Ok(Some(outcome)),
+                        | MultiSelectStep::Next(next) => {
+                            if let Some(Overlay::ChooseMany { selection, .. }) = &mut self.overlay {
+                                *selection = next;
+                            }
+                            self.render().map(|()| None)
+                        }
+                        | MultiSelectStep::Unchanged => Ok(None),
+                    }
+                }
                 | Ok(Event::Resize(width, rows)) => {
                     self.resize(width, rows);
                     self.render().map(|()| None)
@@ -396,6 +536,38 @@ impl Viewport {
                             print_overlay(output, 0, self.anchor.saturating_add(offset), &line, color)
                         })
                     })
+                }
+                | Some(Overlay::ChooseMany {
+                    prompt,
+                    options,
+                    selection,
+                    no_color,
+                }) => {
+                    let visible = usize::from(self.height.saturating_sub(1));
+                    let first = selection.cursor.saturating_sub(visible.saturating_sub(1));
+                    let header = clip_to_width(&format!("{prompt} ({}/{})", selection.count(), selection.limit), width);
+                    let header_width = display_width(&header);
+                    let notice = if selection.limited { " limit reached" } else { "" };
+                    let notice = clip_to_width(notice, width.saturating_sub(header_width));
+                    let notice_color = (!*no_color).then_some(Color::Red);
+                    let notice_column = u16::try_from(header_width).unwrap_or(u16::MAX);
+                    queue!(output, cursor::Hide)
+                        .and_then(|()| print_overlay(output, 0, self.anchor, &header, None))
+                        .and_then(|()| match notice.is_empty() {
+                            | true => Ok(()),
+                            | false => print_overlay(output, notice_column, self.anchor, &notice, notice_color),
+                        })
+                        .and_then(|()| {
+                            options.iter().enumerate().skip(first).take(visible).try_for_each(|(index, option)| {
+                                let chosen = selection.selected.get(index).copied().unwrap_or(false);
+                                let cursor_marker = if index == selection.cursor { ">" } else { " " };
+                                let selection_marker = if chosen { "✓" } else { "•" };
+                                let line = clip_to_width(&format!("{cursor_marker} {selection_marker} {option}"), width);
+                                let offset = u16::try_from(index.saturating_sub(first).saturating_add(1)).unwrap_or(u16::MAX);
+                                let color = (chosen && !*no_color).then_some(Color::AnsiValue(212));
+                                print_overlay(output, 0, self.anchor.saturating_add(offset), &line, color)
+                            })
+                        })
                 }
                 | Some(Overlay::Confirm { prompt, yes, no_color }) => queue!(output, cursor::Hide)
                     .and_then(|()| print_overlay(output, 0, self.anchor, &clip_to_width(prompt, width), None))

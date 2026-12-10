@@ -105,6 +105,17 @@ acorn format index.json --enrich --provider orcid --provider ror --dry-run
 
 Existing populated values are preserved, ambiguous identity matches remain unchanged, and successful provider results survive later provider failures. See [Metadata enrichment](../../concepts/enrichment.md) for provider behavior, environment variables, provenance, and the complete workflow.
 
+## Interactive review
+
+`acorn format --interactive` reviews uncertain formatting and enrichment decisions in the current terminal. Both standard input and standard output must be terminals. Deterministic formatting and accepted high-confidence values apply without a prompt. When a value is ambiguous, such as several matching ORCID or ROR records or an uncertain vocabulary term, you choose one of up to five candidates. Each candidate shows its value and evidence source, followed by **Skip** to leave the field unchanged. A field with no candidates stays unchanged and its diagnostic explains why. Each choice is validated against the original source before it enters the plan. Configured format hooks run before the reviewed plan is applied through the usual transaction and rollback. Escape cancels without writing.
+
+```sh
+acorn format --interactive --enrich activity.json
+acorn format --interactive --enrich --dry-run activities/
+```
+
+With `--dry-run`, the session shows each diff and decision but writes nothing. Without `--interactive`, enrichment behaves as before and writes only deterministic results.
+
 ## Resolved values
 - `meta.keywords`: Resolve keywords against [ACORN Keywords Vocabulary](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/keywords.csv)
 - `meta.technology`: Resolve technology against [ACORN Technology Vocabulary](https://code.ornl.gov/research-enablement/acorn/-/blob/main/crates/acorn-schema/assets/constants/technology.csv)

@@ -13,6 +13,12 @@ For direct inference APIs, embedded prompt instructions remain Markdown and the 
 
 The CLI exposes that boundary through [`acorn infer run`](../cli-reference/commands/infer.md). ACP is the default backend and OpenCode is its default agent; `--agent codex` selects an installed `codex-acp` adapter, and `--agent claude` selects `claude-agent-acp`. Claude sessions disable tools and user/project settings sources, disallow permission bypass, and require Plan mode before inference. `--backend ollama --model MODEL` uses the local Ollama server through its OpenAI-compatible Chat Completions API. `ACORN_INFERENCE_BACKEND` supplies a default backend and an explicit `--backend` wins over it. ACORN never falls back between backends or agents. ACP permission requests remain governed by the fixed deny-mutation policy even when a session observer is attached.
 
+## Chat controller contract
+
+`acorn ask --interactive` keeps its conversation in `acorn::agent::ChatState`, which has no terminal dependency. A consumer turns user intent into a `ChatAction` (`Attach`, `UserText`, `AssistantText`, `ToolResult`, `Failure`, `Cancel`, or `Clear`), calls `ChatState::dispatch`, and renders the returned `ChatEvent`. Dispatch returns a new state and leaves the old one unchanged. Metadata check results and fix decisions are recorded as tool turns. `ChatState::context` selects the latest 16 turns within 32 KiB and reports whether older turns were omitted. Actions and events serialize as externally tagged JSON, for example `{"UserText":"question"}` and `"Cancelled"`, and the unit tests freeze that form.
+
+The inline CLI chat is the first consumer. A future `acorn-tui` chat screen would be a second consumer of the same actions and events: it would draw them with its own widgets and share no terminal drawing code with the CLI. The unit tests include a headless consumer that drives attach, check, prompt, decision, cancel, and clear without a terminal. The screen itself is not implemented; it still needs its own input handling, path confirmation, transcript storage through `ChatSession`, and fix review.
+
 Explicit executor bindings use the same trusted agent profiles:
 
 ```json

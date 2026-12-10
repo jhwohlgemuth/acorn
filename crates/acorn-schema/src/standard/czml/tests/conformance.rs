@@ -98,11 +98,13 @@ fn test_fictional_scene_and_malformed_cases() {
         match name.as_str() {
             | "bareComposite" | "rgbaFraction" | "unknownSubproperty" | "wrongArity" => {
                 let diagnostics = Document::decode(&content, &MimeType::Json).expect_err("invalid value encoding");
+                assert!(!diagnostics.is_empty(), "{name}");
                 assert!(
-                    diagnostics
-                        .iter()
-                        .any(|diagnostic| diagnostic.code == "deserialize" && diagnostic.path.is_some()),
-                    "{name}"
+                    diagnostics.iter().all(|diagnostic| diagnostic.code == "deserialize"
+                        && diagnostic.path.as_deref().is_some_and(|path| path.starts_with("[1]"))
+                        && !diagnostic.message.is_empty()
+                        && !diagnostic.message.contains("missing field")),
+                    "{name}: {diagnostics:?}"
                 );
             }
             | _ => {

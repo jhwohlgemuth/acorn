@@ -68,7 +68,7 @@ Authentication reuse does not make tokens interchangeable. Token requests and ca
 
 Keep the initial implementation bounded: two explicit interactive grants (browser authorization code with PKCE and device authorization), one live Entra profile and one SharePoint intake consumer. Prove reusable boundaries with fixtures rather than adding unrelated live service integrations, an unrestricted token-management CLI, other OAuth grant types, or a new crate. A narrow `auth login` and `auth cache status/clear` CLI is in scope for reusable sign-in and repeatable testing. A later OneDrive/Graph consumer should reuse byte capture; a different Entra API should reuse sign-in with its own permissions and API adapter.
 
-The existing Confirm control is implemented in `crates/acorn-cli/src/io/interactive/mod.rs` (`Viewport::confirm`, `PromptOutcome`) and already used by manual intake. It renders filled Yes/No buttons, defaults to No, supports keyboard cancellation and no-color display. Its viewport currently requires stdin/stdout TTYs and writes to stdout, so using it for OAuth requires a tested stderr rendering path that preserves existing callers. See the [interactive controls plan](../interactive-metadata-chat.md).
+The existing Confirm control is implemented in `crates/acorn-cli/src/io/interactive/mod.rs` (`Viewport::confirm`, `PromptOutcome`) and already used by manual intake. It renders filled Yes/No buttons, defaults to No, supports keyboard cancellation and no-color display. Its viewport currently requires stdin/stdout TTYs and writes to stdout, so using it for OAuth requires a tested stderr rendering path that preserves existing callers. The same module also provides Choose, multi-select `choose_many`, and Spin.
 
 # Product and security contract
 

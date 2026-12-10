@@ -157,7 +157,7 @@ pub enum Commands {
     ///     $> acorn download model --config .acorn.json
     ///
     #[clap(verbatim_doc_comment, next_help_heading = "FLAGS")]
-    #[command(visible_alias = "fetch")]
+    #[command(visible_aliases = ["fetch", "pull"])]
     Download(Box<arguments::Download>),
     /// Export research activity data to a specific target
     ///

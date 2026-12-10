@@ -21,6 +21,31 @@ acorn infer run summarize --backend openai --model qwen3 --base-url http://local
 acorn infer run summarize --backend ollama --model gemma4
 ```
 
+## Interactive metadata chat
+
+`acorn ask --interactive [PROMPT]` keeps a conversation about local metadata in the current terminal. The optional prompt is the first message. Both standard input and standard output must be terminals. The chat draws in a bounded region starting at the current row and does not switch to a full-screen view. It uses ACP with OpenCode by default, or the `--agent`, `--backend`, `--model`, and `--base-url` selectors that `infer run` accepts. Needle-only flags are rejected.
+
+```sh
+acorn ask --interactive
+acorn ask --interactive "Open activity.json and explain its findings" --agent claude
+```
+
+| Command or key | Effect |
+| --- | --- |
+| `/open PATH` | Attach a file or folder under the current directory after you confirm the path and its standard |
+| `/check` | Recheck the attached target |
+| `/fix` | Review each proposed fix as a diff; Enter defaults to **No** |
+| `/history` | Print the current and saved transcript paths |
+| `/clear` | Archive the transcript and start a fresh context |
+| `/help` | List commands and keys |
+| `/exit`, Escape | End the session |
+| Enter | Send the message |
+| Page Up, Page Down | Scroll the conversation |
+
+Attachments use the local standards that [`acorn check`](check.md) detects. A folder that mixes standards needs an explicit choice. OCI artifacts use `acorn check` instead. Attaching a file gives the model context; it does not permit writes. The model only sees check results and the conversation, and cannot open paths or write files. A path the model mentions is never used until you confirm it. Each request carries at most the latest 16 turns and 32 KiB of text; the chat says when older turns were left out.
+
+Each session writes a new JSONL transcript under `ask/sessions` in ACORN's platform data directory. Files are user-only where the platform supports it, and recognized credentials are redacted before writing. Complete records are flushed as they happen, so an interrupted session stays readable. A new command never resumes an old session. The saved path is shown on `/clear` and on exit; `/history` lists every saved transcript.
+
 ## Native capability routing
 
 `--route` opts into the native capability registry. Without `--capability`, it only previews Needle's choice and never invokes a handler. When Needle returns a call, its name appears in `response.function_calls`; the outcome may be `needs-input` or `withheld`. The pinned runner selected 44 of 75 supported calibration capabilities correctly, below the required 95% gate. Use a direct ACORN command when you need a reliable operation choice. See the [routing evaluation](../../inference/routing-evaluation.md) for the measured limits.

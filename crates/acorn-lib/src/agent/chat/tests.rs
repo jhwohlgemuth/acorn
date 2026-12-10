@@ -1,5 +1,61 @@
 use super::*;
+use serde_json::{json, to_value};
 
+fn headless_line(event: &ChatEvent) -> String {
+    match event {
+        | ChatEvent::Attached(target) => format!("attached {} as {}", target.source, target.standard),
+        | ChatEvent::Turn(turn) => format!("{event}: {}", turn.text),
+        | ChatEvent::Failed(message) => format!("{event}: {message}"),
+        | ChatEvent::Cancelled | ChatEvent::Cleared => event.to_string(),
+    }
+}
+#[test]
+fn test_actions_and_events_have_stable_json_snapshots() {
+    let target = AttachedTarget {
+        source: Location::from("activity.json"),
+        standard: Standard::ResearchActivityData,
+    };
+    let target_json = to_value(&target).expect("target JSON");
+    let actions = [
+        ChatAction::Attach(target.clone()),
+        ChatAction::AssistantText("answer".into()),
+        ChatAction::Cancel,
+        ChatAction::Clear,
+        ChatAction::Failure("timeout".into()),
+        ChatAction::ToolResult("check: 1 issue".into()),
+        ChatAction::UserText("question".into()),
+    ];
+    let events = actions
+        .iter()
+        .map(|action| ChatState::default().dispatch(action.clone()).event)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        to_value(&actions).expect("action JSON"),
+        json!([
+            {"Attach": target_json},
+            {"AssistantText": "answer"},
+            "Cancel",
+            "Clear",
+            {"Failure": "timeout"},
+            {"ToolResult": "check: 1 issue"},
+            {"UserText": "question"},
+        ])
+    );
+    assert_eq!(
+        to_value(&events).expect("event JSON"),
+        json!([
+            {"Attached": target_json},
+            {"Turn": {"role": "Assistant", "text": "answer"}},
+            "Cancelled",
+            "Cleared",
+            {"Failed": "timeout"},
+            {"Turn": {"role": "Tool", "text": "check: 1 issue"}},
+            {"Turn": {"role": "User", "text": "question"}},
+        ])
+    );
+    let decoded: Vec<ChatAction> = serde_json::from_value(to_value(&actions).expect("action JSON")).expect("decoded actions");
+    assert_eq!(decoded, actions);
+}
 #[test]
 fn test_attachment_and_clear_are_explicit_events() {
     let target = AttachedTarget {
@@ -58,4 +114,43 @@ fn test_event_order_and_failure_retention() {
         vec![ChatRole::User, ChatRole::Tool]
     );
     assert!(matches!(state.events().get(1), Some(ChatEvent::Failed(message)) if message == "timeout"));
+}
+#[test]
+fn test_headless_consumer_drives_a_conversation_without_a_terminal() {
+    let target = AttachedTarget {
+        source: Location::from("activity.json"),
+        standard: Standard::ResearchActivityData,
+    };
+    let actions = [
+        ChatAction::Attach(target.clone()),
+        ChatAction::ToolResult("check: 1 issue in activity.json".into()),
+        ChatAction::UserText("Explain the issue".into()),
+        ChatAction::AssistantText("The title is missing".into()),
+        ChatAction::ToolResult("Fix title declined".into()),
+        ChatAction::Cancel,
+    ];
+    let (state, lines) = actions.into_iter().fold((ChatState::default(), Vec::new()), |(state, lines), action| {
+        let transition = state.dispatch(action);
+        let lines = lines.into_iter().chain([headless_line(&transition.event)]).collect::<Vec<_>>();
+        (transition.state, lines)
+    });
+    let expected_attached = format!("attached activity.json as {}", Standard::ResearchActivityData);
+    assert_eq!(
+        lines,
+        vec![
+            expected_attached.as_str(),
+            "tool: check: 1 issue in activity.json",
+            "user: Explain the issue",
+            "assistant: The title is missing",
+            "tool: Fix title declined",
+            "cancelled",
+        ]
+    );
+    assert_eq!(state.target(), Some(&target));
+    assert_eq!(state.context().turns.len(), 4);
+    assert!(!state.context().omitted);
+    let cleared = state.dispatch(ChatAction::Clear);
+    assert_eq!(headless_line(&cleared.event), "cleared");
+    assert!(cleared.state.events().is_empty() && cleared.state.target().is_none());
+    assert_eq!(state.events().len(), 6);
 }
