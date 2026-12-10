@@ -71,7 +71,7 @@
 
 ## Implementation — Needle routing calibration and near-parity evaluation
 
-- Plan: `.wiki/features/needle-router-native-parity.md`; PAR-34's synthetic corpus-policy and execution-safety matrix is accepted and pruned. PAR-16 is ready for explicit-dispatch release; the former PAR-15 automatic-selection gate remains retired.
+- Plan: `.wiki/features/needle-routing-release.md`; PAR-34's synthetic corpus-policy and execution-safety matrix is accepted and pruned. PAR-16 is ready for explicit-dispatch release; the former PAR-15 automatic-selection gate remains retired.
 - Authorized scope: Finish explicit-dispatch safety evidence and preserve the frozen held-out split for any separately versioned future automatic selector. PAR-34's two CLI inference files are handed to BGO-05.
 - Verified state: The November 9 calibration over 100 cases retained 74/75 supported targets but selected only 44/75 correct raw names and accepted seven correct previews. Focused `needle` tests pass 32 cases including all 30 negative corpus rows with zero handler calls or artifacts, caller arguments, offline and remote policy, exact mutation authority, incompatible version/schema/effect contracts, and response errors. The focused CLI routing suite passes eight tests with one live-run test ignored, including explicit BGO native dispatch. Strict `acorn-lib` Clippy passes. The corpus lacks canonical argument mappings or alternate contract declarations for some rows, which remain explicitly unsupported; synthetic tests do not prove live model flags.
 - Remaining work: PAR-16 release checks and publication of measured explicit-dispatch limits.

@@ -76,7 +76,7 @@ A valid `verify` result does not mean job updates work. A 403 on "Checking for j
 - Status: blocked
 - Budget: 5 active hours maximum
 - Prerequisites: owner resumes Windows work; runner-administrator remediation or an external service change resolves runner 55645's 403 on final trace/status updates. Job 4483744 checked out the branch but was canceled and its final update failed; `gitlab-runner verify` alone does not prove job completion.
-- Exact write set: GitLab project 16689 runner 55645 tags, one disposable CI job, `CONTRIBUTING.md`, `.wiki/testing/gitlab-shell-runner-readiness.md`, `.wiki/testing/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`, `.wiki/migrations/index.md`, `.wiki/migrations/needle-3-upgrade.md`, `.wiki/features/model-acquisition-hardening.md`, `.wiki/migrations/podman-makefile.md`
+- Exact write set: GitLab project 16689 runner 55645 tags, one disposable CI job, `CONTRIBUTING.md`, `.wiki/testing/gitlab-shell-runner-readiness.md`, `.wiki/testing/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`, `.wiki/migrations/index.md`, `.wiki/features/needle-routing-release.md`, `.wiki/features/model-acquisition-hardening.md`, `.wiki/migrations/podman-makefile.md`
 - Primary integration lock: Windows runner host
 - Outcome: Finish a tagged PowerShell job on runner 55645 and record its native OS and architecture.
 - Focused validation: Run a disposable project 16689 job tagged only `windows-x86_64` that prints the PowerShell version and native OS/architecture. Confirm GitLab assigns it to runner 55645.

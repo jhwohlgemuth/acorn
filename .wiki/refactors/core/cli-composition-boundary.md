@@ -46,7 +46,7 @@ Command implementations receive immutable execution values rather than clap-only
 
 Schedule after any active CLI syntax owner releases `src/cli/` and generated help. Provider and service extraction may proceed independently, but this plan consumes their final request and error types rather than inventing interface-owned duplicates.
 
-The [native routing plan](../../features/needle-router-native-parity.md) owns capability descriptors and CLI/service equivalence adapters; the [generic adapter plan](../../features/ask-executor-adapters.md) owns external executor bindings. PAR-00 inventories reusable operation seams; coordinate each PAR command leaf with this plan before editing. Share normalized operation requests/results and keep parsing/presentation in the CLI. A missing service seam gets a separately bounded owner phase.
+The [Needle routing plan](../../features/needle-routing-release.md) owns capability descriptors, CLI/service equivalence adapters and external executor bindings. PAR-00 inventories reusable operation seams; coordinate each PAR command leaf with this plan before editing. Share normalized operation requests/results and keep parsing/presentation in the CLI. A missing service seam gets a separately bounded owner phase.
 
 # Decisions
 

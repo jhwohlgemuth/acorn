@@ -183,7 +183,7 @@ After the platform and registry acceptance matrix passes, delete this plan and r
 
 - [Runner-pool isolation](../refactors/ci-runner-pools.md)
 - [Remote container creation](../refactors/core/remote-create-container-targets.md)
-- [Needle 3 release-host validation](needle-3-upgrade.md)
+- [Needle 3 release-host validation](../features/needle-routing-release.md)
 
 [^1]: [Podman build documentation](https://docs.podman.io/en/stable/markdown/podman-build.1.html)
 [^2]: [Containerfile platform build arguments](https://github.com/containers/common/blob/main/docs/Containerfile.5.md#platformosarch-arg)

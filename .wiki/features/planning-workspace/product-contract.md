@@ -1,0 +1,174 @@
+# Planning product contract
+
+## Information architecture
+
+ACORN navigation remains a single Workspace shell:
+
+1. Home
+2. Portfolio
+3. **Planning**
+4. Review
+5. Format / Discover / Inspect / Compare / Convert
+6. Analyze tools
+7. Application pages, including **Skills** and About
+
+The Planning route is immediately after Portfolio because both summarize loaded content, but they represent different domains: Portfolio summarizes validated research activities; Planning summarizes `.wiki` plans. A shared workspace can contain either or both. One route must never reinterpret a planning Markdown file as a research activity.
+
+## Planning page
+
+The Planning page has one tab list and a single persisted active-tab query parameter. **Overview** is the leftmost and default tab:
+
+- **Overview**
+- **Phase Tracker**
+- **Plan Network**
+- **Search**
+
+There is no separate Priorities tab. Tab semantics reuse ACORN's existing shared `Tabs` component: roving focus, arrow keys, Home, End, `aria-selected`, and `aria-controls`. Narrow screens use a horizontally scrollable tab list without hiding a tab behind an unlabeled menu. A route without a valid Planning tab selection opens Overview.
+
+### Overview
+
+Overview combines a portfolio dashboard with the ordered plan list. The dashboard should begin with concise, accessible visualizations rather than a wall of counters. At minimum, show:
+
+- phase counts by `planned`, `ready`, `in-progress`, `waiting-on-validation`, and `blocked`;
+- plan/Epic counts and plan-status distribution;
+- ready, in-progress, blocked, and externally waiting work;
+- estimated active hours, including a visible count of unestimated phases;
+- repository/bucket and package coverage;
+- impact and difficulty distribution; and
+- a warning summary for malformed or unresolved planning evidence.
+
+Metrics and visualizations derive from the current filters. A label or summary table must expose the same meaning to nonvisual users; color never carries a status alone. Overview can add further measured views, such as OS-tag coverage or dependency/blocked-path summaries, but it must not duplicate source data that would drift from `.wiki` files.
+
+The list's default and reset rank is `.wiki/index.md`'s explicit executable-plan table/link order when ACORN can parse and resolve it. The page shows that priority source. If no reliable index order exists, use a documented deterministic fallback: active/blocked phase urgency, plan-level priority, impact, title, repository ID, then source path, and show a warning that fallback ordering is active.
+
+Place the familiar ACORN workspace sort, filter, search, view and reset controls inside a clearly labeled **Settings** section on Overview. Settings may be expanded by default on wide screens but must remain a standard collapsible section, preserve user choice in session/UI preferences, and not hide active filter state. Controls include:
+
+- sort by priority/source order, title, status, impact, difficulty, remaining work, or phase counts;
+- ascending/descending and list/card view;
+- plan/Epic kind;
+- plan status and phase status;
+- priority, impact and difficulty;
+- package and tags, including canonical `os:<name>` labels;
+- repository/bucket;
+- parse-warning state; and
+- quick text/regex search.
+
+Rows/cards show title, description, repository, status, phase counts, next phase, remaining-time estimate, impact, difficulty, tags/packages, source warning, and priority position from the authoritative index. Selecting one opens the plan detail panel and updates deep-link state.
+
+The first three plans in authoritative source priority receive a persistent “Top priority” visual treatment: stronger card/row outline, rank marker, heading emphasis, and optional compact action/summary density. The identity and rank markers are calculated before user sorting or filtering. Alternate sorts may move the plans within the visible list but must not transfer or recompute the top-three emphasis. Filtering a top plan out removes it from view; another plan is not promoted into its visual rank. The treatment includes rank text/semantics and remains distinguishable under forced colors, grayscale and keyboard focus.
+
+### Phase Tracker
+
+Statuses are:
+
+- Planned
+- Ready
+- In Progress
+- Waiting on Validation
+- Blocked
+
+Show board and simple/list modes. Coordination Epics appear separately because they do not have executable phase estimates. Cards expose phase ID/title, plan, plan and phase statuses, source order, prerequisites, write set, primary lock, estimated work, and focused-validation summary. Selecting a card focuses its plan/phase anchor in the detail panel.
+
+The page does not allow drag/drop to change source status. Status is source truth in `.wiki` Markdown; the UI is read-only.
+
+### Plan Network
+
+Use **Plan Network**, not “Dependency Graph.” The latter omits reference, Epic-child, and phase-reference relationships.
+
+Edge kinds:
+
+- `dependency` — text under Dependencies/Prerequisites/Blocked-by or an explicit prerequisite reference;
+- `reference` — ordinary internal plan link;
+- `phase-reference` — uniquely owned phase ID referenced from another plan; and
+- `epic-child` — an executable plan linked from a coordination Epic.
+
+The tab supports plan/Epic/status/repository/tag filters, edge-type filters, plan text search, blocked-path highlighting, selected-node neighborhoods at 0/1/2 hops, deterministic layout modes by dependency layer, repository, status, and OS label, and node preview/detail. Keyboard users receive the equivalent ordered node/list view and explicit connection details. A graph with unresolved/cyclic links still renders valid nodes and lists diagnostics.
+
+### Search
+
+Search is across:
+
+- frontmatter title/description;
+- status/priority/impact/difficulty;
+- tags/packages/OS labels;
+- section headings and prose;
+- phase IDs/titles/bodies;
+- adjacent Markdown document text;
+- repository/bucket and `.wiki` path; and
+- asset relative paths and recognized extensions.
+
+Search supports case-sensitive and regex modes, displays snippets around matches, allows document/asset/type filters, and reports regex errors without changing the loaded workspace. `+` term combination follows current OKF behavior only if usability validation confirms the interaction; otherwise use the existing ACORN SearchPattern contract and document it.
+
+## Plan detail
+
+The detail drawer/panel includes:
+
+- title, description, source repository and normalized path/revision;
+- kind, plan status, impact, difficulty, packages, tags/OS labels;
+- remaining active work estimate;
+- phase list and status;
+- rendered Markdown sections;
+- linked/child plans;
+- adjacent Markdown documents;
+- assets;
+- parse/integrity warnings; and
+- copyable agent commands and an open raw source action.
+
+Internal links resolve relative to the source document. Plan links may target a plan, phase anchor, adjacent Markdown document, or plan-local asset. Do not silently route unresolved links to the public web. External `http`/`https` links use safe target/relationship behavior; other schemes are displayed as unsupported unless a narrow ACORN contract already exists.
+
+The raw Markdown source is always available. Rich rendering supports a CommonMark/GFM subset, code blocks, tables, task-list-like content, headings, emphasis, links and images. Raw HTML, `<script>`, event handlers, external styles, forms, iframes and unsafe URLs are not rendered.
+
+## `.wiki` folder semantics
+
+A directory is a planning wiki root only when a path component is exactly `.wiki`. Names like `.wiki-backup`, `wiki`, or `planning.wiki` do not receive this treatment unless another documented source marker identifies them.
+
+Every planning root in the loaded tree:
+
+- uses a distinct planning icon rather than the normal folder icon;
+- displays a “Planning wiki” badge/accessible text;
+- uses a distinct accent font/color treatment that is still intelligible in forced-colors and grayscale modes;
+- has a stable `data-planning-wiki`/semantic hook for tests;
+- retains the normal expand/collapse keyboard behavior; and
+- may link directly to the Planning page scoped to that bucket.
+
+The unique icon and accent may be theme-aware, but color never carries the meaning alone. This applies to local folder trees, remote bucket trees, detail/source trees, and any future native source picker summary.
+
+## Skills page
+
+The sidebar label and route become **Skills**. The route has three tabs:
+
+- **ACORN** — the ACORN research-workflow skill currently bundled;
+- **Planning** — the repository's `.agents/skills/planning` bundle, including references, scripts and agent metadata; and
+- **ACORN Dev** — the canonical ACORN code-development skill, including consolidated code/Rust guidance, ACORN recipes, review criteria, and references to the future ast-grep rule catalog.
+
+Each tab displays version/revision, source provenance, included-file manifest, compatibility, raw `SKILL.md`, checksums, folder/ZIP download, and Desktop Save state. The ACORN Dev tab additionally lists the bundled ast-grep rule manifest, supported languages, rule/prose mapping and tool version without exposing the rules as a fourth skill. The page explains that downloaded skills are user-managed and do not update automatically outside the installed ACORN application; installing a skill does not silently install or run an ast-grep binary.
+
+Preserve `/skill` as a route alias to Skills/ACORN while updating internal links and release docs to `/skills`. The existing singular `acorn-skill.zip` name remains available through a compatibility path during migration; a skill catalog identifies canonical per-skill archives.
+
+## About page
+
+ACORN About becomes a single project overview. It should explain:
+
+- ACORN's research metadata, validation, analysis, format, graph, export and browser/Desktop capabilities;
+- the Planning workspace and `.wiki` local/remote capability;
+- lineage from OKF Plan Browser's planning behavior and skill, without implying the old frontend is embedded;
+- local-first/privacy, no telemetry, explicit remote/agent consent, and credential scope;
+- GitHub/GitLab/local-folder sources and pinned revisions;
+- the ACORN, Planning, and ACORN Dev skills, the future skill-plus-ast-grep-rule development model, Waza-based iteration, and user responsibility to review generated instructions/code;
+- supported browser/Desktop channels and current deferrals; and
+- maintainer, license, source, release, AI-use disclosure and contribution links.
+
+Do not preserve a second “About OKF Plan Browser” page or duplicate project/technology lists. Merge relevant facts and remove obsolete React/Tailwind/Tauri technology claims.
+
+## State and persistence
+
+- Parse/projection values are derived from immutable workspace file bytes and are not separately persisted.
+- The selected Planning tab, filters, sort, graph mode/state, selected plan and open document may use ACORN's existing URL/session preference mechanisms.
+- Dragged graph positions or local UI selection do not modify `.wiki` files.
+- Remote credentials remain session-scoped and provider/host scoped.
+- Refresh replaces only the selected bucket's workspace files after all requested `.wiki` content succeeds, or reports partial/unavailable files according to existing ACORN policy.
+- Clearing workspace data removes source content and derived Planning state; it must not delete a user-managed local clone or downloaded skill folder.
+
+## Read-only and agent boundary
+
+Plan cards may offer copy commands such as “Create/update a plan,” “Execute phase,” or “Review portfolio.” Copying a command is not execution. Desktop Oakley, Terminal, Waza, or another agent surface requires its own explicit consent and review contract before acting. The Planning page never sends plan contents automatically.

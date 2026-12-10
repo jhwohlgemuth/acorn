@@ -41,6 +41,7 @@ ABW remains the shared shell, host authority, acceptance and publication umbrell
 | Non-RAD concepts, reasoning and nanopublications | [Ontology, Reasoning, and Nanopublications](../ontology-reasoning/index.md) | Extends the read-only Graph after RAD graph acceptance; ABW-65 identity/source behavior remains the baseline |
 | Existing RAD templates, graph, theme and agent chat | TPL, GPH, USW and ACK plans | These remain separately owned acceptance/implementation children rather than missing ABW features |
 | Publishable workspace design system for downstream apps and agents | [Workspace design system publication](../../refactors/published-workspace-design-system.md) | Consumes the shared production UI, catalog, Storybook and theme contract; static consumption does not replace native ABW behavior or acceptance |
+| `.wiki` portfolio browsing and the multi-skill development workflow | [Planning workspace](../planning-workspace/index.md) | Reuses ABW local/remote buckets, persistence, file trees, tabs/drawers, graph patterns, credentials and native Save; adds no parallel shell or source authority |
 
 The principal remaining ABW work is:
 

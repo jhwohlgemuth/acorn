@@ -24,6 +24,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Host authentication capability | `acorn-host/src/auth/`, ACRE auth profile translation | SPD establishes the reusable interface first; headless HCI-02/03/04 extend it after accepted SPD-26. Shared files serialize with API/configuration and intake owners. |
 | HTTP transport | shared request, redirect, retry, response-bound, and redaction code | Provider work consumes policy and does not fork it. |
 | Schema roots | PID/research-activity/standards module indexes, validation and shared fixtures | One schema integration owner; codec leaves use dedicated fixtures. |
+| Planning contract | planning values, parser/projections, `.wiki` source semantics, Plan Network edge vocabulary | Freeze PWB-02/03 values and projections before UI consumers; claim exact model/parser roots. |
 | CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 serializes renderer changes; preserve current callers and machine-readable stdout. |
 | CLI contract | `src/cli/`, `main.rs`, dispatch roots and generated help | Command leaves avoid syntax registration until the CLI owner integrates once. |
 | Export dispatch | export command root, templates, shared snapshots and assets | PowerPoint leaves may prepare; context/renderer integration is serialized. |
@@ -31,6 +32,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Ask capability routing | `io/mcp/tools/`, Needle startup/catalog, inference dispatch | Caller-owned registry injection has landed; RTR owns binding/context contracts next. Serialize native registration and adapter integration; do not edit these roots concurrently with Needle or CLI inference work. |
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
 | CI/build | `Makefile`, `.gitlab-ci.yml`, reusable job templates | One owner wires targets/jobs after tool-specific leaves are ready. |
+| Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `evals/skills/`, skill CI | PWB-10 freezes package compatibility before Waza consumers; browser, Desktop and release integration share one catalog owner. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
 ## Ready phase inventory
@@ -41,6 +43,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
 | SAR-01 | [Add SARIF output to acorn check](features/sarif-check-output.md) | analyzer/check contract |
+| PWB-01 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning product contract |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | GAT-00 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | Workspace graph |
@@ -102,7 +105,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | Child phases own locks |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-12 (blocked) | Workspace graph |
-| [Generic ask executor adapters](features/ask-executor-adapters.md) | ADP-06 (blocked) | Router release gate |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
 | [Release-gated Beam inference integration](features/beam-inference-integration.md) | BEAM-01 (blocked) | Beam adoption decision |
 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | browser and desktop template acceptance |
@@ -110,7 +112,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Pilot optional CEL metadata validation profiles](features/cel-validation-profile-pilot.md) | CEL-01 (blocked) | CEL pilot contract |
 | [Live GitLab bot status feed](features/gitlab-bot-live-status.md) | GBO-01 (planned) | GitLab bot HTTP and runtime state |
 | [Julia decision sidecar profile](features/julia-decision-sidecar.md) | JUL-01 (planned) | Julia adoption decision |
-| [Needle routing and native capability parity](features/needle-router-native-parity.md) | PAR-16 (blocked) | Router release gate |
+| [Needle routing, executor adapters, and Needle 3 release](features/needle-routing-release.md) | PAR-16 (blocked) | Router release gate |
 | [Opt-in netrc authentication for native downloads](features/netrc-support.md) | NTR-07 (blocked) | Documentation generation |
 | [Intake approval pilot acceptance and cutover](features/powerapps-jsonl-intake/approval-release/index.md) | PA-40B (blocked) | Power Platform user acceptance |
 | [Retained GitLab intake fallback hardening](features/powerapps-jsonl-intake/gitlab-fallback-hardening/index.md) | PA-15 (blocked) | GitLab intake route |
@@ -127,7 +129,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Add an optional USWDS theme to the ACORN browser workspace](features/uswds-browser-theme.md) | USW-05 (planned) | browser theme acceptance |
 | [Automated JSONL management with the Vergil GitLab bot](features/vergil-gitlab-jsonl-automation/index.md) | BOT-01 (blocked) | deployment approvals |
 | [Unify development toolchains with mise](migrations/mise-toolchain-integration.md) | MSE-01 (planned) | development tool version contract |
-| [Needle 2 to Needle 3 upgrade](migrations/needle-3-upgrade.md) | NDL-02 (blocked) | Needle host matrix |
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |

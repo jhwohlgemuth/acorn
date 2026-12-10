@@ -6,6 +6,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 ## Implementation and design
 
+- [Integrate planning portfolios into the ACORN Browser Workspace](planning-workspace/index.md) — PWB-01 is ready: freeze the ACORN-native Planning page, `.wiki` semantics, ACORN/Planning/ACORN Dev catalog, future ast-grep rules and Waza loop before portable parser, UI and release work.
 - [Add SARIF output to acorn check](sarif-check-output.md) — SAR-01 is ready: host-only SARIF 2.1.0 mapping precedes diagnostic/source-region expansion, CLI integration and generated help.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.
@@ -45,8 +46,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 - [Add an optional USWDS theme to the ACORN browser workspace](uswds-browser-theme.md) — USW-05 observed screen-reader and live-map keyboard acceptance only.
 - [Live GitLab bot status feed](gitlab-bot-live-status.md) — Feed/auth implemented; GBO-01/02 sustained-client and deployment credential/origin acceptance remain.
 - [Opt-in netrc authentication for native downloads](netrc-support.md) — Implementation/macOS/Linux evidence accepted; NTR-07 native Windows acceptance deferred. Earthdata excluded.
-- [Needle routing and native capability parity](needle-router-native-parity.md) — PAR-16 final release is blocked on explicit resumption; all Needle work is indefinitely deferred.
-- [Generic ask executor adapters](ask-executor-adapters.md) — Heterogeneous executor matrix/release waits for owner-deferred PAR-16; existing non-Needle adapters remain available.
+- [Needle routing, executor adapters, and Needle 3 release](needle-routing-release.md) — PAR-16, ADP-06/07 and NDL-02/06 consolidated; all Needle work indefinitely owner-deferred. Non-Needle agents, MCP and adapters unaffected.
 
 ## Coordination
 

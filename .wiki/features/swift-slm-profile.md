@@ -19,7 +19,7 @@ Scope: `crates/acorn-lib/src/io/sidecar/mod.rs`, `scripts/slm/check-macos-host.s
 
 # Goal
 
-Ship the Swift Tongue, Redact, and Title profile as one independently gated release using the generic adapter contract. Native routing and generic adapters are tracked in [separate plans](ask-executor-adapters.md).
+Ship the Swift Tongue, Redact, and Title profile as one independently gated release using the generic adapter contract. Native routing and generic adapters are tracked in the [Needle routing plan](needle-routing-release.md).
 
 # SLM adapter evidence
 
