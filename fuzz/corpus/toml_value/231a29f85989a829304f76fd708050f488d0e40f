@@ -1,0 +1,57 @@
+"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Amft"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Amfolderscount = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "Https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+ = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Amfolderscount = 4, memory = "80GBtle = 2741809807"
+doi = "10.1038/nature12373"
+ = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+res
+corresponding = true
+position = "first"
+affiliations = [{ name ntenance"]
+
+[sections.research]
+focus = "Optimizing research content through scientific processes"
+areas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(865) 576-7658"
+schemaVersimaVersion = 7on = 7
+ff-profile/jason-h-wohlgemuth"organization = "GSHS"

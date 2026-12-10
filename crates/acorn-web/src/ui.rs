@@ -33,11 +33,12 @@ const APP_NAME: &str = "ACORN Research Intelligence";
 const BANNER_GRID: &str = include_str!("../assets/generated/themes/grid/banner.svg");
 /// Shared banner artwork, inlined so each theme can recolor its letters and USWDS can reveal its flag through CSS.
 const BANNER_MARK: &str = include_str!("../assets/generated/banner.svg");
-const FORMAT_CHOICES: [(MimeType, &str, &str); 10] = [
+const FORMAT_CHOICES: [(MimeType, &str, &str); 11] = [
     (MimeType::Json, "JSON", "JavaScript Object Notation"),
     (MimeType::Jsonc, "JSONC", "JavaScript Object Notation with Comments"),
     (MimeType::LdJson, "JSON-LD", "JavaScript Object Notation for Linked Data"),
     (MimeType::Yaml, "YAML", "YAML Ain't Markup Language"),
+    (MimeType::Toml, "TOML", "Tom's Obvious Minimal Language"),
     (MimeType::Zon, "ZON", "Zig Object Notation"),
     (MimeType::Cff, "CFF", "Citation File Format"),
     (MimeType::Markdown, "MD", "Markdown"),
@@ -45,7 +46,7 @@ const FORMAT_CHOICES: [(MimeType, &str, &str); 10] = [
     (MimeType::Turtle, "TTL", "Turtle"),
     (MimeType::Text, "TXT", "Plain text"),
 ];
-const FORMAT_WIDTHS: [usize; 10] = [42, 46, 60, 44, 37, 35, 32, 37, 34, 35];
+const FORMAT_WIDTHS: [usize; 11] = [42, 46, 60, 44, 44, 37, 35, 32, 37, 34, 35];
 const RAD_TITLE: &str = "Research Activity Data";
 const REVIEW_TOOLS: [Tool; 3] = [Tool::Standard, Tool::Fair, Tool::Readability];
 const STANDARD_CHOICES: [(Standard, &str, &str); 12] = [
@@ -1881,7 +1882,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                     if matches!(previous.format.as_str(), "json" | "yaml") { previous.format.clone() } else { "json".into() }
                                 } else if v == "dublin-core" {
                                     if matches!(previous.format.as_str(), "json" | "json-ld" | "rdf-xml" | "turtle" | "yaml") { previous.format.clone() } else { "json".into() }
-                                } else if matches!(previous.format.as_str(), "json" | "jsonc" | "markdown" | "yaml" | "zon") {
+                                } else if matches!(previous.format.as_str(), "json" | "jsonc" | "markdown" | "toml" | "yaml" | "zon") {
                                     previous.format.clone()
                                 } else {
                                     "json".into()
@@ -1890,7 +1891,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             } }
                         }
                         if matches!(tool, Tool::Standard | Tool::Format) {
-                            ChoiceField { label: "Format", value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| tool != Tool::Format || match current.standard.as_str() { "citation-file-format" => matches!(format, MimeType::Cff | MimeType::Json | MimeType::Yaml), "datacite" | "invenio" => matches!(format, MimeType::Json | MimeType::Yaml), "dublin-core" => matches!(format, MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml), _ => matches!(format, MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Yaml | MimeType::Zon) }).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
+                            ChoiceField { label: "Format", value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| tool != Tool::Format || match current.standard.as_str() { "citation-file-format" => matches!(format, MimeType::Cff | MimeType::Json | MimeType::Yaml), "datacite" | "invenio" => matches!(format, MimeType::Json | MimeType::Yaml), "dublin-core" => matches!(format, MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml), _ => matches!(format, MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Toml | MimeType::Yaml | MimeType::Zon) }).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
                             if tool == Tool::Format && current.format == "jsonc" { p { class: "muted small", "JSONC comments are removed when formatting." } }
                         }
                         if tool == Tool::Crosswalk {

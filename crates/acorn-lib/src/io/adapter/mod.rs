@@ -19,7 +19,7 @@ use crate::{
 };
 use acorn_core::{
     prelude::{vec, Vec},
-    util::{decode_toml_value, file_extension, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, Unstructured},
+    util::{decode_toml_value, encode_toml_value, file_extension, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, Unstructured},
 };
 use acorn_host::{fs::SafePath, terminal::Label};
 use acorn_schema::standard::zon;
@@ -85,8 +85,15 @@ macro_rules! impl_logbook_input_output {
                     }
                     | MimeType::Markdown => self
                         .to_front_matter()
-                        .map(|frontmatter| format!("---\n{frontmatter}---\n{}", self.to_markdown()))
+                        .map(|frontmatter| {
+                            let delimiter = MimeType::YAML_FRONTMATTER_DELIMITER;
+                            format!("{delimiter}\n{frontmatter}{delimiter}\n{}", self.to_markdown())
+                        })
                         .map_err(|why| eyre!("Failed to serialize Markdown {} — {why}", $label)),
+                    | MimeType::Toml => serde_json::to_value(self)
+                        .map_err(|why| why.to_string())
+                        .and_then(|value| encode_toml_value(&value))
+                        .map_err(|why| eyre!("Failed to serialize TOML {} — {why}", $label)),
                     | MimeType::Yaml => serde_norway::to_string(self).map_err(|why| eyre!("Failed to serialize YAML {} — {why}", $label)),
                     | _ => Err(eyre!("Unsupported {} serialization mime type: {mime:?}", $label)),
                 }
@@ -96,6 +103,7 @@ macro_rules! impl_logbook_input_output {
                 match MimeType::from_path(&output) {
                     | MimeType::Json | MimeType::Jsonc => self.write_json(output),
                     | MimeType::Markdown => self.write_markdown(output),
+                    | MimeType::Toml => self.serialize_as(&MimeType::Toml).and_then(|content| write_file(output, content)),
                     | MimeType::Yaml => self.write_yaml(output),
                     | _ => Err(eyre!("Unsupported {} file extension for writing", $label)),
                 }
@@ -681,6 +689,10 @@ impl InputOutput for ResearchActivity {
     fn serialize_as(&self, mime: &MimeType) -> ApiResult<String> {
         self.encode(mime).map_err(|error| eyre!(error.to_string()))
     }
+    fn serialize_preserving_front_matter(&self, mime: &MimeType, source: &str) -> ApiResult<String> {
+        self.encode_preserving_front_matter(mime, source)
+            .map_err(|error| eyre!(error.to_string()))
+    }
     fn linked_content(&self) -> ApiResult<Option<String>> {
         serde_json::to_string_pretty(&self.with_context())
             .map(Some)
@@ -734,6 +746,7 @@ impl InputOutput for ResearchActivity {
             | MimeType::Cff => self.write_cff(output),
             | MimeType::Json | MimeType::Jsonc => self.write_json(output),
             | MimeType::Markdown => self.write_markdown(output),
+            | MimeType::Toml => Codec::write(MimeType::Toml, self, output),
             | MimeType::Yaml => self.write_yaml(output),
             | MimeType::Zon => self.write_zon(output),
             | _ => Err(eyre!("Unsupported research activity data file extension for writing")),

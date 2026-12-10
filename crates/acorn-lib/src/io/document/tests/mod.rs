@@ -396,6 +396,34 @@ fn test_resolves_markdown_frontmatter_alias_to_original_value() {
     assert_eq!(index.position(span.0.start).map(|position| position.line), Some(4));
 }
 #[test]
+fn test_resolves_markdown_section_after_toml_frontmatter_comments() {
+    let content = "+++
+## Mission
+schema = \"acorn/research-activity\"
++++
+# Example
+
+## Mission
+Real mission
+";
+    let index = rad_document(content);
+    let query = DocumentQuery::new()
+        .with_path(DocumentPath::parse("sections.mission"))
+        .with_value("Real mission");
+    let span = match index.resolve(&query) {
+        | DocumentMatch::Unique(span) => span,
+        | result => {
+            assert!(
+                matches!(result, DocumentMatch::Unique(_)),
+                "expected the body section after TOML front matter"
+            );
+            return;
+        }
+    };
+    assert_eq!(&content[span.0.clone()], "Real mission");
+    assert_eq!(index.position(span.0.start).map(|position| position.line), Some(7));
+}
+#[test]
 fn test_resolves_markdown_toml_frontmatter_alias_to_original_value() {
     let content = "+++\nschema = \"acorn/research-activity\"\n\n[[meta.graphics]]\ncontentUrl = \"00.invalid\"\n+++\n# Example\n";
     let index = rad_document(content);
@@ -405,7 +433,10 @@ fn test_resolves_markdown_toml_frontmatter_alias_to_original_value() {
     let span = match index.resolve(&query) {
         | DocumentMatch::Unique(span) => span,
         | result => {
-            assert!(matches!(result, DocumentMatch::Unique(_)), "expected a unique Markdown TOML frontmatter span");
+            assert!(
+                matches!(result, DocumentMatch::Unique(_)),
+                "expected a unique Markdown TOML frontmatter span"
+            );
             return;
         }
     };

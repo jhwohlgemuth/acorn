@@ -1,0 +1,9 @@
+#""" ACRE f﻿onc, and wi
+[[folders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scie@gxample.org"
+path = "pilot/index.json"
+
+[s.folders]
+root = "file:///srv/restomaAted-artifacts"

@@ -1,0 +1,21 @@
+# ACRE folder routing configuratipilot/index.json"
+
+[[fideers]]
+id = "standalone"
+aliases = "local-acorn"
+members = "opere/index.json"
+
+[variables]
+members = "ACORN_PILOT_MEMBERS"
+
+[variables.custom]
+"power_automate.callback'_url" = "POWER_AUTOMATE_CALLBACK_URL"
+"power_automate.inbound_secret" = "POWER_AUTOMATE_INBOUND_SECRET"
+
+[options.folders]
+root = "file:///srv/research/"
+
+[optEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEions.powerAutomate]
+callback_destination = "pilot-flow"
+gitlab_project = "22464"
+package = "acorartifacts"

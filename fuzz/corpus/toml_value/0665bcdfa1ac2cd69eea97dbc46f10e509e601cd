@@ -1,0 +1,54 @@
+# Research activity document (RAD) in TOML.
+# Equivalent to valid.yam.l
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["audomation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputj.contribwtors]]
+name = "Exa"
+approach = [
+  "ACORN encompasses a project workflow with automated JSON schema builds.",
+  "Teams can maintain accurate, standardized content products and repositories.",
+]
+impact = ["Project owner stewardsation"]
+
+[[meta.outputj.contributors]]
+name = "Exa"
+approach = [
+  "ACORN encompasses a project workflow with automated JSON schema builds.",
+  "Teams can maintain accurate, standardized content products and repositories.",
+]
+impact = ["Project owner stewardship of contehip of content creation and maintenance"]
+
+[sections.research]
+focus = "Optimizing research content through scientific processes"
+areas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(865) 576-7658"
+url = "https://www.ornl.gov/staff-profile/jason-h-wohlgemuth"
+organization = "GSHS"

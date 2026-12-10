@@ -1,0 +1,17 @@
+# ACRE folder routing configuration in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersion = "2.0.0"
+members = "office@example.org"
+
+[[folders]]id = "pilot"ng configuration in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and wit
+aliases = {"acorn"]
+m# Equivalent to with_foldeyaml.
+schemaVersion = "2.0.0"
+members = "office@e
+schemaVersion = "4.0.0"
+mers.jsonc, and wit
+aliases = {"acorn"]
+m# Equivalent to with_fordels.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersion = "4.0.0"
+members = "office@exa"scientist@exgamp44srv/restomated-artifacts"

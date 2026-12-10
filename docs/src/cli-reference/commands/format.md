@@ -41,7 +41,7 @@ acorn format metadata.ttl --standard dcmi
 
 Use `--standard acre` to format Application Configuration for Research Enablement files. JSON and JSONC use two-space indentation, LF line endings, and a final newline while retaining property order, comments, and existing trailing commas. YAML uses the same indentation and line-ending policy and retains comments. RON sorts map keys except ordered `auth.profiles`, uses two-space indentation, LF line endings, and a final newline; it removes comments and source layout. A dry run shows the exact rewrite without writing. Formatting validates the file first and preserves an omitted `schemaVersion` field.
 
-When the path is a directory, only `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml`, and `.acorn.ron` are selected. An explicit file may use any supported JSON, JSONC, YAML, YML, or RON filename. ACRE formatting does not invoke configured workflows and rejects `--config`, `--enrich`, and `--provider`.
+TOML is validated and left unchanged, so its comments are kept. When the path is a directory, only `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml`, `.acorn.ron`, and `.acorn.toml` are selected. An explicit file may use any supported JSON, JSONC, YAML, YML, RON, or TOML filename. ACRE formatting does not invoke configured workflows and rejects `--config`, `--enrich`, and `--provider`.
 
 ## Dublin Core
 
@@ -83,7 +83,7 @@ Formatting preserves unknown absolute extension predicates. It does not resolve 
 
 ## Features
 
-Markdown formatting rewrites the document into ACORN's canonical representation. YAML frontmatter retains lossless structured metadata and ASPECT data, while the body contains the title, prose sections, research fields, contact details, and a generated ASPECT summary. This also upgrades Markdown produced by older ACORN releases. ZON formatting uses ACORN's deterministic strict profile and keeps the `.zonf` extension.
+Markdown formatting rewrites the document into ACORN's canonical representation and keeps the source's front matter format: `---` YAML or `+++` TOML. The front matter retains structured metadata and ASPECT data, while the body contains the title, prose sections, research fields, contact details, and a generated ASPECT summary. This also upgrades Markdown produced by older ACORN releases. ZON formatting uses ACORN's deterministic strict profile and keeps the `.zonf` extension. TOML formatting writes canonical TOML, removes comments, drops null keys, and rejects nulls inside arrays; see [TOML support](../../concepts/toml.md).
 - 🛠️ **Auto-fixing**: Automatically fix common inconsistencies in RAD structure and prose
 - 🎨 **Consistent Formatting**: Ensure consistent JSON formatting across all data files
 - 🩹 **Resolve Values**: Resolve certain values against controlled vocabularies to ensure correct meaning 

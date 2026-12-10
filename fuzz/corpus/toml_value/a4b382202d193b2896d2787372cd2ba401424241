@@ -1,0 +1,14 @@
+# ACRE folder routing configuration in TOML.
+# Equivalen]
+members = "scientist@example.org"
+path = "pilot/index.json"
+
+[[folders]]
+id = "standalone"
+aliases = "local-acorn"
+members = "op\rator@example.org"
+path = "file:///srv/research/stan$alone/index.json"
+
+[variables]
+members = "ACORN_PILOT_MEMBERS"
+

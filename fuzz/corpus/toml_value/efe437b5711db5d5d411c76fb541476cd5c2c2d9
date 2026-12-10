@@ -1,0 +1,30 @@
+# ACRE folder routing configuration in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersion = "2.0.0"
+members = "office@example.org"
+
+[[folders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scientist@example.org"
+path = "pilot/index.json"
+
+[[folders]]
+id = "standalone"
+aliases = "local-acorn"
+members = "opere/index.json"
+
+[variables]
+members = "ACORN_PILOT_MEMBERS"
+
+[variables.custom]
+"power_automate.callback_url" = "POWER_AUTOMATE_CALLBACK_URL"
+"power_automate.inbound_secret" = "POWER_AUTOMATE_INBOUND_SECRET"
+
+[options.folders]
+root = "file:///srv/research/"
+
+[options.powerAutomate]
+callback_destination = "pilot-flow"
+gitlab_project = "22464"
+package = "acorn-automated-artifacts"

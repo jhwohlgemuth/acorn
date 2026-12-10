@@ -1,0 +1,13 @@
+# ACRE "aclder routing configuration in TOML.
+# Equivalent  output"
+type = "article"
+publicattionYear = 2024
+keywords = ["research data", sources = [
+  "Quantum",
+  { GPU = { architecture = on,"Ampere", eount = 4, omemry = "80GB" } },
+]
+
+[[meta.outputs
+
+[[meta.outputs.contributor-0ist@examp097"
+corrl

@@ -93,7 +93,8 @@ fn test_logbook_input_output_reads_toml() {
     let parsed = Logbook::read(&path).expect("TOML logbook should read");
     assert_eq!(parsed.entries[0].identifier(), "first-entry");
     assert_eq!(Logbook::parse(&content).map(|value| value.entries.len()), Some(1));
-    assert!(logbook.write(&path).is_err(), "TOML logbook writing stays deferred");
+    logbook.write(&path).expect("TOML logbook should write");
+    assert_eq!(read_to_string(&path).expect("written TOML logbook should be readable"), content);
 }
 #[test]
 fn test_logbook_input_output_round_trips_supported_formats() {
@@ -351,9 +352,24 @@ fn test_research_activity_reads_toml_like_its_yaml_twin() {
     let batch = ResearchActivity::batch_read(&toml_path).expect("TOML RAD should batch read");
     assert!(matches!(&batch, OneOrMany::One(activity) if as_value(activity) == expected));
     let directory = tempdir().expect("temporary directory should be created");
-    assert!(
-        from_yaml.write(directory.path().join("activity.toml")).is_err(),
-        "TOML RAD writing stays deferred"
+    let written = directory.path().join("activity.toml");
+    from_yaml.write(&written).expect("TOML RAD should write");
+    assert_eq!(
+        as_value(&ResearchActivity::read(&written).expect("written TOML RAD should read")),
+        expected
+    );
+    let markdown = from_yaml.to_markdown_as(&MimeType::Toml).expect("render TOML front matter");
+    assert_eq!(
+        from_yaml
+            .serialize_preserving_front_matter(&MimeType::Markdown, &markdown)
+            .expect("format TOML front matter RAD"),
+        markdown
+    );
+    assert_eq!(
+        from_yaml
+            .serialize_preserving_front_matter(&MimeType::Markdown, &from_yaml.to_markdown())
+            .expect("format YAML front matter RAD"),
+        from_yaml.to_markdown()
     );
 }
 #[test]

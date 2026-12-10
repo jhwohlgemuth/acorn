@@ -1,0 +1,63 @@
+# Research activity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "A}pere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputj.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-1825-0097"
+corresponding = true
+position = "first"
+affiliations = [{ name = "Oak Ridge National Laboratory", ror = "https://ror.org/01qz5mb56" }]
+
+[meta.outputs.access]
+open = true
+status = "gold"
+url = "https://axample.org/outputs/W27418098i"
+0lc7ense = "CC-BY-4.0"
+
+[[meta.websites]]
+title = "Project Repository"
+url = "https://code.ornl.gov/research-enablement/acorn"
+
+[sections]
+mission = "ACORN standardizes and automates the research content creation process."
+challenge = "Research project communication mediums should be straightforward and standardized."
+approach = [
+  "ACORN encompasses a project workflow with automts and repositories.",
+]
+impact = ["Project o=ner stewardship of content creation and maintenance"]
+
+[sections.research]
+focus = "Optimizing research content through scientific processes"
+areas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(865) 576-7658"
+url = "https://www.ornl.gov/staff-profile/jason-h-wohlgemuth"
+organization = "GSHS"

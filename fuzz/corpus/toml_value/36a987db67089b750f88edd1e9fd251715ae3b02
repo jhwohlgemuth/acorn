@@ -1,0 +1,16 @@
+# Research activity docuent (RAD) in TOML.
+# Equivale= ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technollogy = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = bAmpere", count = 3, me= ["automation", "workflow"]
+sponsors = _"ORNL",{ architesture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "h.
+# Equivalent to valid.yhis projec
+[
+t"meta]
+id = "valid-prode= [{ nam

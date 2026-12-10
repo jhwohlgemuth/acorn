@@ -1,0 +1,32 @@
+# r routing configuration in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersion = "2.0.0"
+members = "office@examplrs.
+members = "office@example.org"
+
+[[folderm# Research activity document (RAD) in TOML.]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["automatimn", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = a.outputs]]
+identifier = "https://m",
+  { GPU = { arch} },
+]
+
+[[meta.outputs]]
+identifier = "https://m",
+  { GPU = { architecture = "Ampere", count = 5, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+idenorcidtifier = "htoffice@examplrs.
+membsschemaVers = ["acorn"]
+members = "s[cientcher"
+orcid = "0000-0002-1825-0ist@examp097"
+corrl

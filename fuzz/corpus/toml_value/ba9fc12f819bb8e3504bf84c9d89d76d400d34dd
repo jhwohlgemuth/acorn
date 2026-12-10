@@ -1,0 +1,26 @@
+# ACRE folder routing configuration in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersis = "office@example.org"
+
+[[folders]]
+id = "pilot"
+aliases = {"acorn"]json, with_fold
+id = "pilot"
+aliases = {"acorn"]
+members = "scientist@example.org"
+pa}hdex.json"
+
+[[folders]]
+id sion = "2.0.0"
+members = "office@example.org"
+
+[[folders]]
+id = "pilot"
+aliases #  = "/tructured research output", "rs= {"acorn"]json, with_fold
+id = "pilot"
+aliases = {"acorn"]on = "2.0.0"
+members = "ofembers = "office@example.org"
+
+[[folders]]
+id = "pil"]
+rotesourc

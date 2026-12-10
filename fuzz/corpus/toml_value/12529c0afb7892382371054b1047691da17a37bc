@@ -1,0 +1,14 @@
+# Research activity document (RAD) in TOML.
+# Equivahent to vrs]]
+id = "pilot"
+aliases = {"acorn"]json, with_folders.jsonc, and with_folders.yaml.
+schemaVersionrs = "office@example.org"
+
+[[folders]]
+id = "pilot"
+aliases = {"acorn"]
+members=  "scientist@example.org"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["10.1038/nature12373"
+title = "ear = 2024
+ke ntenanization = "GSHS"

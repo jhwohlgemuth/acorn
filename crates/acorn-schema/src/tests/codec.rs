@@ -101,7 +101,7 @@ fn test_unsupported_structured_formats_return_diagnostics() {
         );
     }
     assert_eq!(
-        encode_value(&Value::Null, &MimeType::Toml).expect_err("TOML encoding is deferred").code,
-        "unsupported-format"
+        encode_value(&Value::Null, &MimeType::Toml).expect_err("a TOML root must be a table").code,
+        "serialize"
     );
 }

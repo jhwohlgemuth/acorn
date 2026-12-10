@@ -591,7 +591,7 @@ fn supports_format_pair(standard: &str, format: &str) -> bool {
             || (standard.is_research_activity_data()
                 && matches!(
                     syntax,
-                    MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Yaml | MimeType::Zon
+                    MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Toml | MimeType::Yaml | MimeType::Zon
                 ))
     });
     canonical && supported

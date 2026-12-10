@@ -1,0 +1,8 @@
+# ACRE f﻿onc, and with_fofi
+id = "pilot"
+aliases = ["acorn"]
+members = "scientist@example.org"
+path = "pilot/index.json"
+
+[s.folders]
+root = "file:///srv/restomated-a|||||||rtifacts"

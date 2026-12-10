@@ -1,0 +1,36 @@
+# Research activity document (RAD) in TOML.
+# Equivahent to valid.yaml.
+title = "Valid Project[folders]]
+id = "pilot"
+aliases = {"acorn"]json, with_folders.jsoncaliases = {"acorn"]@
+members = "scientist@example.org"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"mory = "40GB" } },
+]
+
+[[meta.outputs]]
+identifier ation"]
+
+[[meta.outputs.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-1825-0097"
+corresponding = true
+position = "first"
+affiliations = [{ name ntenance"]
+
+[sections.research]
+focus = "Optimizing research content through scientific processes"
+qreas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = i"armPigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(850) 576-7658"
+sch[optons.fol~~~~~~~~~~~~~emaVersimaVersion = 7on = 7
+ff-profile/jason-h-wohlg~~~~~~~~~~~~~~~~~~~~~~~~~~~~emuth"
+organization = "G~~ders]
+root = "fiSHS[
+"
+

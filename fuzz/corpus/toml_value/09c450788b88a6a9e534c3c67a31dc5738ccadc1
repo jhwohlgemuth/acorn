@@ -1,0 +1,56 @@
+# Research activity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = ionYear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputs.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-1825-0097"
+corresponding = true
+position = "first"
+affiliations = [{ name = "Oak Ridge Nationaleed validity choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = ionYear = 2024
+keywords = ["reseacrh data", "workflow automation"]
+
+[[meta.outputs.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-1825-0097"
+corresponding = true
+position = "first"
+affiliations = [{ name = "Oak Ridge National Laboratory", ror = "httptputs/W27418 9807"
+license = "CC-BY-4.0"
+
+[[meta.websites]]
+title = "Project Repository"
+url = "https://code.ornl.gov/research-enablement/acorn"
+
+[sections]
+mission = "ACORN standardizes and automates the rese = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(730) 576-7658"
+schemaVersimaVersion = 7on = 7
+ff-profile/jason-h-wohlgemuth"
+organization = "GSHS"

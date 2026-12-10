@@ -2,7 +2,7 @@
 use super::{DocumentEntry, DocumentParser, SourceDocument};
 use crate::{error::ApiResult, io::Parse};
 use acorn_core::prelude::{format, Vec};
-use acorn_core::util::MarkdownSupport;
+use acorn_core::util::{MarkdownSupport, MimeType};
 use acorn_schema::standard::rads::ResearchActivity;
 use color_eyre::eyre::eyre;
 use convert_case::{Case, Casing};
@@ -22,10 +22,17 @@ impl DocumentParser for MarkdownParser {
                 Some((offset, line.trim_end_matches(['\r', '\n'])))
             })
             .collect::<Vec<_>>();
+        let delimiters = [MimeType::YAML_FRONTMATTER_DELIMITER, MimeType::TOML_FRONTMATTER_DELIMITER];
+        let delimiter = lines
+            .iter()
+            .map(|(_, line)| line.trim())
+            .find(|line| !line.is_empty())
+            .filter(|line| delimiters.contains(line))
+            .unwrap_or(MimeType::YAML_FRONTMATTER_DELIMITER);
         let body_start = lines
             .iter()
             .enumerate()
-            .filter(|(_, (_, line))| line.trim() == "---")
+            .filter(|(_, (_, line))| line.trim() == delimiter)
             .nth(1)
             .map(|(index, _)| index.saturating_add(1))
             .unwrap_or_default();

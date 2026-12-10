@@ -232,7 +232,7 @@ Perform static analysis on research activity data and apply standardized best pr
    Only files matching at least one pattern will be processed
 * `--format <FORMAT>` — Force the file format used for standard input or clipboard text
 
-   Supported formats: cff, json, jsonc, jsonld, markdown, rdfxml, ron, text, turtle, yaml, zon
+   Supported formats: cff, json, jsonc, jsonld, markdown, rdfxml, ron, text, toml, turtle, yaml, zon
 * `--fuzzy <MODE>` — Controlled-vocabulary fuzzy matching profile used by prose checks
 
   Default value: `relaxed`

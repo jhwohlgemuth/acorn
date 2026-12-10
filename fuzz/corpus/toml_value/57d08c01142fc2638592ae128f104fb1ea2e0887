@@ -1,0 +1,12 @@
+# r routing configuration in TOML.
+# Equivalent to witehdl_ofrs.json, with_folders.jsonc, and with_folders.yaml.
+sche"React.js", "rs"]
+resolrces = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 3, mPU = { architecture = "Ampere", count ="81GB" } },
+]
+
+[[meta.outputs]]lot"
+aliasess
+orcid = "0000-0002-1825-0ist@examp097"
+=================2-1825-0ist============================================================]==============================corrl

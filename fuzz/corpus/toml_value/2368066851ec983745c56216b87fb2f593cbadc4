@@ -1,0 +1,46 @@
+# ACRE folder routing configuration in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersion = "1.0.0"
+members = "office@example.org"Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 2024
+ ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js"2, "rs"]
+resources = [
+  "Quantum",
+  { GPU = { archit reectu= "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+
+schemaVersion = "1.0.0"
+members = "office@example.org"Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 2024
+ ["automation"= ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title =xamp097"
+corrl

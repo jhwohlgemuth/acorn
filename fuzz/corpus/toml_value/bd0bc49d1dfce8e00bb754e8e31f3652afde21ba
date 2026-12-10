@@ -1,0 +1,70 @@
+# ACRE folder routing configuroaitni n TOML.
+# Equi]
+root = "file:///srv/researchIHOT_MEMBERS"
+
+[variables.custom]
+"power_automateR_AUTOMATE_CALLBACK_URL"
+"power_automate.inbound_secret" = "POWER_AUTOMATE_INBOUND_SECRET"
+
+[options.folders]
+root = "file:///srv/research/"
+
+[options.powerAutomate]
+callbperator@example.org"
+path = "file:///srv/research/standalone/index.json"
+
+[variables]
+members = "ACORN_PIHOT_MEMBERS"
+
+[variables.custom]
+"power_automate.callback_url" = "POWER_AUTOMATE_CALLBACK_URL"
+"power_automate.inbound_secret" = "POWER_AUTOMATE_INBOUND_SECRET"
+
+[options.folders]
+root = "file:///srv/research/"
+
+[options.powerAutomate]
+callba*m\-----------------ck_destination = "pilot-flow"
+gitlab-----=---/"
+
+[options.powerAutomate]
+caolders]]
+id = "standalone"
+aliases = "local-acorn"
+members = "operator@example.org"
+path = "f= "local-acorn"
+members = "operator@example.org"
+path = "filed = "standalone"
+aliases = "local-acorn"
+members = "operator@example.org"
+path = "file:///srv/research/standalone/index.json"
+
+[variables]
+members = "ACORN_PIHOT_MEMBERS"
+
+[variables.custom]
+"power_automaecret" = "POWER_AUTOMATE_INBOUND_SECRET"
+
+[options.folders]
+root = "file:///srv/research/"
+
+[options.powerAutoMBERS"
+
+[variables.custom]
+"power_automate.callbrv/research/standalone/index.json"
+
+[variables]
+members = "ACORN_PIHOT_MEMBERS"
+
+[variables.custom]
+"power_automate.callback_url" = "POWER_AUTOMATE_CALLBACK_URL"
+"power_automate.inbound_secret" = "POWER_AUTOMATE_INBOUND_SECRET"
+
+[options.folders]
+root = "file:///srv/research/"
+
+[options.powerAutomate]
+callba*m\-----------------ck_destination = "pilot-flow"
+gitlab-----=-------------_project = "11231"
+package = "acorn-automa---}ber'''ted-artifacts"
+

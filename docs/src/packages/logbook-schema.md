@@ -172,6 +172,6 @@ The enum delegates `Validate` to the selected entry variant. The containing `Res
 
 ## Markdown representation
 
-The schema types support Markdown conversion. Decoding expects YAML front matter delimited by `---`; the typed fields come from that front matter. Rendering produces a human-readable `# Logbook` document with one heading per entry. Activity entries include state, category, origin, optional classification and event information, summary, and supporting items. Status entries include health, leadership significance, optional health context, evidence, and risk details.
+The schema types support Markdown conversion. Decoding expects YAML front matter delimited by `---` or TOML front matter delimited by `+++`; the typed fields come from that front matter. Logbooks can also be read from and written to standalone `.toml` files. Rendering produces a human-readable `# Logbook` document with one heading per entry. Activity entries include state, category, origin, optional classification and event information, summary, and supporting items. Status entries include health, leadership significance, optional health context, evidence, and risk details.
 
 For the complete Rust surface, see the [`research_activity::logbook` API documentation](https://docs.rs/acorn-schema/latest/acorn_schema/research_activity/logbook/).

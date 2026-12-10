@@ -1,0 +1,27 @@
+# Research activity document (logy = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openae research content creation process."
+challenge = "Research project communication mediums should be straightforward and standardized."
+approach = [
+  "ACORN encompasses a project workflow with automated JSON schema builds.",
+  "Teams can maintain accurate, standardized content products and repositories.",
+]
+impact = ["Project owner stewardship of content creation and maintenance"]
+
+[sections.research]
+focus = "Optimizing research content through scientific processes"
+areas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(865) 576-7658"
+url = "https://www.ornl.gov/staff-profile/jason-h-wohlgemuth"
+organization = "GSHS"

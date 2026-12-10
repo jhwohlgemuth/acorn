@@ -888,6 +888,10 @@ impl FromStr for MimeType {
     }
 }
 impl MimeType {
+    /// Line that opens and closes TOML front matter.
+    pub const TOML_FRONTMATTER_DELIMITER: &str = "+++";
+    /// Line that opens and closes YAML front matter.
+    pub const YAML_FRONTMATTER_DELIMITER: &str = "---";
     /// Decode front matter written in this format into a JSON value.
     ///
     /// [`MimeType::Toml`] front matter sits between `+++` lines and [`MimeType::Yaml`] front matter between `---` lines;
@@ -1018,8 +1022,8 @@ impl MimeType {
     /// ```
     pub fn frontmatter_delimiter(&self) -> Option<&'static str> {
         match self {
-            | Self::Toml => Some("+++"),
-            | Self::Yaml => Some("---"),
+            | Self::Toml => Some(Self::TOML_FRONTMATTER_DELIMITER),
+            | Self::Yaml => Some(Self::YAML_FRONTMATTER_DELIMITER),
             | _ => None,
         }
     }
@@ -1787,10 +1791,10 @@ where
     S: AsRef<str>,
 {
     let content = value.as_ref();
-    let (yaml, yaml_body) = split_markdown_content(content, "---");
+    let (yaml, yaml_body) = split_markdown_content(content, MimeType::YAML_FRONTMATTER_DELIMITER);
     match yaml {
         | Some(front_matter) => (Some((MimeType::Yaml, front_matter)), yaml_body),
-        | None => match split_markdown_content(content, r"\+\+\+") {
+        | None => match split_markdown_content(content, MimeType::TOML_FRONTMATTER_DELIMITER) {
             | (Some(front_matter), body) => (Some((MimeType::Toml, front_matter)), body),
             | (None, _) => (None, yaml_body),
         },
@@ -2066,6 +2070,7 @@ pub fn split_list(value: impl AsRef<str>) -> Vec<String> {
         .collect()
 }
 fn split_markdown_content(content: &str, delimiter: &str) -> (Option<String>, String) {
+    let delimiter = fancy_regex::escape(delimiter);
     let pattern = format!(r"(?sm)\A\x{{FEFF}}?(?:[ \t]*\r?\n)*{delimiter}[ \t]*\r?\n\s*(?<frontmatter>.*?)\s*^{delimiter}[ \t]*\r?$\s*(?<body>.*)");
     let lookup = regex_capture_lookup(pattern.as_str(), content, vec!["frontmatter", "body"]);
     (

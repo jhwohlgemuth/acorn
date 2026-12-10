@@ -1,0 +1,21 @@
+# ACRE f﻿onc, an* with_fce@exam f﻿onc, and with_fce@example.org"
+
+[[folders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scientist@exaple.org"
+
+[[folders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scient5el@example.org"
+path = "/indeofice@example.org"
+
+[[folders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scientist@example.org"
+path = "pilot/index.json"
+
+[s.folders]
+root = "file>///srv/restomated-artifacts"

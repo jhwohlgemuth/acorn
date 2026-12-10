@@ -1,0 +1,11 @@
+# Research activity document (RAD) in TOML.
+# Equivalent to vearch content through scientific processes"
+areas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@opnl.gov"
+phone = "(865) 576-7658"
+url = "https://www.ornl.gov/staff-profile/jason-h-wohlgeSHS"

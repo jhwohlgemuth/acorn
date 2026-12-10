@@ -109,7 +109,7 @@ fn supported(name: &str) -> bool {
         .is_some_and(|extension| {
             matches!(
                 extension.to_ascii_lowercase().as_str(),
-                "cff" | "json" | "jsonld" | "rdf" | "ttl" | "yaml" | "yml" | "md" | "txt" | "svg"
+                "cff" | "json" | "jsonld" | "rdf" | "ttl" | "toml" | "yaml" | "yml" | "md" | "txt" | "svg"
             )
         })
 }
@@ -201,10 +201,11 @@ mod tests {
         fs::write(root.path().join("a.yaml"), "name: example").unwrap();
         fs::write(root.path().join("bad.txt"), [255]).unwrap();
         fs::write(root.path().join("ignored.exe"), "ignored").unwrap();
+        fs::write(root.path().join("nested/c.toml"), "name = \"example\"").unwrap();
         let result = read_text_folder(root.path()).unwrap();
         assert_eq!(
             result.files.iter().map(|file| file.0.as_str()).collect::<Vec<_>>(),
-            ["a.yaml", "nested/b.json"]
+            ["a.yaml", "nested/b.json", "nested/c.toml"]
         );
         assert_eq!(result.skipped, 2);
     }

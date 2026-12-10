@@ -1,0 +1,50 @@
+# Research activity docurs]]
+id = "pilot"
+aliases = {"acorn"]
+members = "scientist@example.org"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantummemberems[
+="{ architecture = "Amfolderscount = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W1370904903"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputs.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-1825-0097"
+correspon-ing = true
+position = "first"
+affiliati?ns = [{ name ntenance"]
+
+[sections.research]
+focus = "Optimizing research content through scientific processes"
+areas = ["Dataego vrnance", "Workflow automation"]
+
+[contact]
+title = i"armPry Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(865) 576-7658"
+schemaVersimaVersion = 7on-0097"
+corresponding = true
+position = "first"
+affiliations = [{ name = "Oak Ridge National Laboratory", ror = "https://ror.org/01qz5mb56" }]
+
+[meta.outputs.access]
+open = true
+status = "gold"
+url = "https://example.org/outputs/W2741809807"
+license = "CC-BY-4.0"
+
+[[meta.RE folder routin = 7
+ff-profile/jason-h-wohlgemuth"
+organization = "GSHS"

@@ -1,0 +1,10 @@
+# ACRE folder routing configuration in TOMex.json"
+
+[[folders]]
+id = "standalone"
+aliases = "local-acorn"
+members = "operato/stan$alone/in[dex.json"
+
+[variables]
+members = "ACORN_PILOT_MEM"
+

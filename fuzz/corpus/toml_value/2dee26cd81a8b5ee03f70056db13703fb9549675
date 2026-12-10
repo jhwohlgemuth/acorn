@@ -1,0 +1,47 @@
+[optionid = "pilot"? 7
+aliases = {"acorn"]
+members = "scientist@example.org"
+pa}h = "pilot/index.json"
+
+[[f]esl]odr
+id = ["research  choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = falss = "80SS?SSSSSSSSSSSchGB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 20:4
+keywords = ["research data", "workflow autoemaVersion utputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 20:4# Research activity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = falss = "80SSSSSSSSSSSSSSchGB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W27e = "Structured research output"
+type = "article"
+publicationYear = 20:4
+keywords = ["research data", "workflow autoemaVersion utputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10.1038/nature12373"
+title = "Structured research output"
+type = "article"
+publicationYear = 20:4
+keywords = ["research data", "workflow autoemaVersion =m

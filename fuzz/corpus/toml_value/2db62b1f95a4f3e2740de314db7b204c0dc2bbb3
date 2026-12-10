@@ -1,0 +1,15 @@
+# ACRE folder routing configuraalent to with_folders.json, with_folders.j,onc, th_folders.yaml.
+schemaVersion? = "2.0.0"
+members = "office@ehample.org"
+
+[[folders]]
+id = "pilot"
+aliases = {"acorn"]json, with_olders.jsonc, and wient to with_folders.json, with_folders.j,onc, and with_folders.yaml.
+schemaVersion? = "2.0.0"
+members = "office@ehample.org"
+
+[[folders]]
+id = "pilot"
+aliases = {"acorn"]json, with_olders.jsonc, and with_folders.olders.jsonc, and wient to with_folders.json, with_folders.j,onc, and with_folders.yaml.
+schemaVersion? = "2.0.0"
+members = "ample.org"//[folderoot = "file:///srv/restomated-artifacts"

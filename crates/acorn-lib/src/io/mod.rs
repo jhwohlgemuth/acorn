@@ -215,6 +215,13 @@ pub trait InputOutput: Sized {
             | _ => Err(eyre!("Unsupported workflow serialization mime type: {mime:?}")),
         }
     }
+    /// Serialize this value in `mime`, keeping the front matter format of the `source` text.
+    fn serialize_preserving_front_matter(&self, mime: &MimeType, _source: &str) -> ApiResult<String>
+    where
+        Self: Serialize,
+    {
+        self.serialize_as(mime)
+    }
     /// Write data to specified path
     fn write(&self, path: impl Into<PathBuf>) -> ApiResult<()>;
     /// Write data as CFF to specified path

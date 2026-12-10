@@ -1,0 +1,8 @@
+# ACRE foldlders.yaml.
+schemaVersion = "2.0.0"
+members = "office@example.org"
+
+[[folders]]
+id = "pilot"
+aliasesschemaVers = ["acorn"]
+members = "sated-artifacts"

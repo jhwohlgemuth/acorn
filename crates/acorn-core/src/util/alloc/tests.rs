@@ -132,7 +132,10 @@ fn test_front_matter_parts_requires_anchored_delimiters() {
         frontmatter_and_body("\u{feff}\n---\nname: a\n---\nbody"),
         (yaml("name: a"), "body".to_string())
     );
-    assert_eq!(frontmatter_and_body("---\r\nname: a\r\n---\r\nbody"), (yaml("name: a"), "body".to_string()));
+    assert_eq!(
+        frontmatter_and_body("---\r\nname: a\r\n---\r\nbody"),
+        (yaml("name: a"), "body".to_string())
+    );
     assert_eq!(frontmatter_and_body("intro\n---\nname: a\n---\nbody").0, None);
     assert_eq!(frontmatter_and_body("---\nname: a---b\n---\nbody").0, yaml("name: a---b"));
     assert_eq!(

@@ -1,0 +1,46 @@
+# Research ac"rstivity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validit(y ch*oose this project"
+
+[mse
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technollogy = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 3, me= ["automation", "workflow"]
+sponsors = _"ORNL",{ architecture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outpu]st]
+identifier = "http]:/e", count = 4, memory = "80GB" } },
+]
+
+[[meta.oject"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technollogy = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 3, me= ["automation", "workflow"]
+sponsors = _"ORNL",{ architecture = "Ampeelanex.org/W2741809807"
+doi = "10.)/openalex.org/W2741809807"
+doi = "10.)038/nature12373"
+title = "/tructured research output"
+type = "article"
+keywordsionYear = 2024
+"research data", "workflow automation"]
+
+[[meta.ou]te = "/tructured research outpareasype = "aralent to valid.yhis projec
+[
+t"meta]
+id = "valid-prode= [{ nam

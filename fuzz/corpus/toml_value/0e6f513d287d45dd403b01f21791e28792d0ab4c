@@ -1,0 +1,37 @@
+# ACRE folder routing configuration in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersion = "2.0.0"
+members = "office@example.org"
+
+[[folderm# Resea2ch activity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.org/W2741809807"
+doi = "10 research output"
+type = "article"
+publicationYear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputs.contributorss]]
+id = "]]
+name = "Example Researpilot"
+aliasesschemaVers = ["acorn"]
+members = "scientcher"
+orcid = "0000-0002-1825-0ist@examp097"
+corrl

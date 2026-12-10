@@ -30,6 +30,8 @@ fn test_file_format_for_loaded_content() {
     assert_eq!(file_format("record.yaml"), Some("yaml"));
     assert_eq!(file_format("record.md"), Some("markdown"));
     assert_eq!(file_format("record.jsonld"), Some("json-ld"));
+    assert_eq!(file_format("record.toml"), Some("toml"));
+    assert_eq!(file_format("project/.acorn.toml"), Some("toml"));
     assert_eq!(file_format("cover.svg"), None);
 }
 #[test]
@@ -83,6 +85,12 @@ fn test_loaded_file_matches_page_input() {
         Tool::Format
     ));
     assert!(file_loadable(&yaml, Tool::Standard));
+    let toml = SuppliedFile {
+        path: "project/index.toml".into(),
+        content: "title = \"Test\"".into(),
+    };
+    assert!(!file_loadable(&toml, Tool::Activity));
+    assert!([Tool::Crosswalk, Tool::Format, Tool::Standard].into_iter().all(|tool| file_loadable(&toml, tool)));
     assert!(!file_loadable(&svg, Tool::Standard));
     assert!(!file_loadable(&long_text, Tool::Inspect));
 }

@@ -11,8 +11,7 @@
 //! use acorn_schema::research_activity::ResearchActivity;
 //! ```
 //!
-#[cfg(feature = "std")]
-use crate::codec::DocumentCodec;
+use crate::codec::{CodecDiagnostic, DocumentCodec};
 use crate::enrichment::Provider;
 use crate::hardware::Resource;
 use crate::infrastructure::ComputeEnvironment;
@@ -38,7 +37,7 @@ use crate::vocabulary::{
 };
 use crate::{ClassificationLevel, ContactPoint, ImageObject, Keyword, MediaObject, OneOrMany, OrganizationType, Other, Status, Website};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
-use acorn_core::util::{LinkedData, MarkdownDecode, MarkdownSupport, MimeType, ToProse, Unstructured};
+use acorn_core::util::{frontmatter_and_body, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, ToProse, Unstructured};
 use acorn_core::validation::ValidationError;
 use acorn_core::AcornResult;
 use acorn_macros::With;
@@ -925,6 +924,17 @@ impl ResearchActivity {
         }
         report.finish()
     }
+    /// Encode in `format`, keeping the front matter format of the `source` Markdown text.
+    ///
+    /// A Markdown research activity whose source uses `+++` TOML front matter is written with TOML
+    /// front matter; every other source and format matches [`DocumentCodec::encode`].
+    pub fn encode_preserving_front_matter(&self, format: &MimeType, source: &str) -> Result<String, CodecDiagnostic> {
+        let front_matter = frontmatter_and_body(source).0.map(|(front_matter, _)| front_matter);
+        match (format, front_matter) {
+            | (MimeType::Markdown, Some(MimeType::Toml)) => self.to_markdown_as(&MimeType::Toml),
+            | _ => self.encode(format),
+        }
+    }
     /// Creates a new `ResearchActivity`
     pub fn new() -> Self {
         ResearchActivity::default()
@@ -937,6 +947,7 @@ impl ResearchActivity {
                 serde_json::to_string_pretty(self).map_err(|why| schema_error!("Failed to serialize JSON RAD — {why}"))
             }
             | MimeType::Markdown => Ok(self.to_markdown()),
+            | MimeType::Toml => <Self as DocumentCodec>::encode(self, mime).map_err(|why| schema_error!("Failed to serialize TOML RAD — {why}")),
             | MimeType::Yaml => <Self as DocumentCodec>::encode(self, mime).map_err(|why| schema_error!("Failed to serialize YAML RAD — {why}")),
             | MimeType::Zon => zon::encode(self).map_err(|why| schema_error!("Failed to serialize ZON RAD — {why}")),
             | _ => Err(schema_error!("Unsupported mime type for research activity serialization: {mime:?}")),
@@ -961,6 +972,13 @@ impl ResearchActivity {
                 .or_else(|| Some(self.contact.organization.clone())),
         }
         .filter(|value| !value.trim().is_empty())
+    }
+    /// Render a Markdown research activity with front matter in `format`.
+    ///
+    /// [`MimeType::Toml`] writes `+++` front matter and drops null keys; [`MimeType::Yaml`] matches
+    /// [`MarkdownSupport::to_markdown`]. Other formats are rejected.
+    pub fn to_markdown_as(&self, format: &MimeType) -> Result<String, CodecDiagnostic> {
+        Document::from(self).to_markdown_as(format).map_err(CodecDiagnostic::serialize)
     }
     /// Return whether Markdown content has an ACORN research activity shape.
     pub fn is_markdown<T>(source: T) -> bool

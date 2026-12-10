@@ -1,0 +1,6 @@
+# ACRE f﻿on
+members = "scientist@example.org"
+path = "pilot/index.json"
+
+[s.folders]
+root = "fiacts"

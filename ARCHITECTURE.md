@@ -212,6 +212,7 @@ Port traits belong to the portable domain or service that consumes them. `acorn-
 - `rayon` is an optional native analysis implementation detail, not a requirement of portable analysis models.
 - Each feature or crate exposes only capabilities it implements; `std` availability must not silently select unrelated services in the final package graph.
 - Ownership transfers may break import paths at an explicit semver boundary; legacy re-export adapters are not retained.
+- TOML enters and leaves ACORN through one JSON-value bridge: `acorn_core::util::{decode_toml_value, encode_toml_value}`. Decoding caps input at `MAX_TOML_BYTES` (1 MiB), turns date-times into strings, and rejects non-finite floats. Encoding drops null object keys and rejects nulls inside arrays, non-table roots, and integers above `i64::MAX`. Codecs, ACRE, and front matter convert through `serde_json::Value` and then deserialize with the same `eserde` path as JSON, so every format shares one set of diagnostics and `#[validate]` rules. The front matter delimiter selects the format (`+++` TOML, `---` YAML) and is kept when ACORN rewrites a document. `deny.toml` bans the `toml` `unbounded` and `toml_parser` `unsafe` features.
 
 ### Inference trust boundary
 

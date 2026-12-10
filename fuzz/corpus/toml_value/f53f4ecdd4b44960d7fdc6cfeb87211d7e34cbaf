@@ -1,0 +1,50 @@
+# r routing configuratiodocument (RAD) in TOML.]
+id = "valid-project"
+archive = false
+draft = false
+s = "10.1038/nature12373"
+title = "/tructured research output"
+type = "article"
+keywordsionYear = 2024
+keywords = ["research or"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "[ac(864)"576-7658"
+url tatus = "active"
+keywords = ["automatimn", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = a.outputs]]
+identifier = "https://m",
+  { GPU = { architecture = "Ampere", count ="80GB" } },
+]
+
+[[meta.outputs]]lot"
+aliasesschemaVers = ["acorn"]
+members = "s[cientcher"
+orcid = "0000-0002-1825-0ist@examp097"
+============n in TOML.
+# Equivalent to with_folders.json, with_folders.jsonc, and with_folders.yaml.
+schemaVersion = "4.0.0"
+members = "office@examplrs.
+members = "office@example.org"
+
+[[folderm# Research activity document (RAD) in TOML.]
+id = "valid-project"
+archive = false
+draft = false
+s = "10.1038/nature12373"
+title = "/tructured research output"
+type = "article"
+keywordsionYear = 2024
+keywords = ["research or"
+first = "Audson"
+last = "Cargohlmuth"
+ems]]lot"
+aliasesschemaVers = ["acorn"]
+members = "s[cientcher"
+orcid = "0000-0002-1825-0ist@examp097"
+======================================================================================================================corrl

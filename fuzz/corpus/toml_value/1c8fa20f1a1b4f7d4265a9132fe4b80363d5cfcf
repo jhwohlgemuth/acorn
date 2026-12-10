@@ -1,0 +1,12 @@
+# ACRE f﻿oolders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scientist@exrg"
+
+[[folders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scientist@exaot/index.json"
+
+[s.folders]
+root = "file://artifacts"

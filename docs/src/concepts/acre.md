@@ -4,7 +4,7 @@ Application Configuration for Research Enablement (ACRE) is ACORN's versioned co
 
 ## Use an ACRE file
 
-Create `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml`, or `.acorn.ron` in the project directory. ACORN checks those names in that order. New files should declare schema version `2.0.0`:
+Create `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml`, `.acorn.ron`, or `.acorn.toml` in the project directory. ACORN checks those names in that order. New files should declare schema version `2.0.0`:
 
 ```yaml
 schemaVersion: 2.0.0
@@ -26,6 +26,8 @@ acorn export --schema --standard acre
 Canonical filenames are detected automatically by `acorn check`. For a custom filename or piped input, add `--standard acre`.
 
 RON uses string-keyed maps and the same ACRE names and string enum values. For example, `.acorn.ron` may contain `{"schemaVersion": "2.0.0", "models": ["acme/example"]}`. Use `--format ron --standard acre` for piped input. RON formatting produces stable map order and removes comments; preview the exact rewrite with `--dry-run`.
+
+TOML uses the same names, with tables for nested settings. `acorn format` validates `.acorn.toml` and leaves its text unchanged. TOML has no null, so a configuration whose nulls carry meaning, such as a null `daemon.bind.grpc` that disables a listener, cannot be written as TOML. See [TOML support](toml.md).
 
 ## Attributes
 

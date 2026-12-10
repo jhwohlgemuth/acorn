@@ -18,9 +18,10 @@ use dioxus::prelude::*;
 use serde_json::{json, Value};
 use strum::IntoEnumIterator;
 
-const FILE_KIND_FILTERS: [(Option<MimeType>, &str, &str, &str); 6] = [
+const FILE_KIND_FILTERS: [(Option<MimeType>, &str, &str, &str); 7] = [
     (Some(MimeType::Json), "json", "JSON", "JSON files"),
     (Some(MimeType::Yaml), "yaml", "YAML", "YAML files"),
+    (Some(MimeType::Toml), "toml", "TOML", "TOML files"),
     (Some(MimeType::Markdown), "markdown", "Markdown", "Markdown files"),
     (Some(MimeType::Text), "text", "Text", "Text files"),
     (None, "image", "Images", "Image files"),
@@ -188,6 +189,7 @@ pub(crate) fn file_format(path: &str) -> Option<&'static str> {
         | MimeType::Markdown => Some("markdown"),
         | MimeType::RdfXml => Some("rdf-xml"),
         | MimeType::Text => Some("text"),
+        | MimeType::Toml => Some("toml"),
         | MimeType::Turtle => Some("turtle"),
         | MimeType::Yaml => Some("yaml"),
         | MimeType::Zon => Some("zon"),
@@ -216,6 +218,7 @@ pub(crate) fn file_loadable(file: &SuppliedFile, tool: Tool) -> bool {
                     | MimeType::LdJson
                     | MimeType::Markdown
                     | MimeType::RdfXml
+                    | MimeType::Toml
                     | MimeType::Turtle
                     | MimeType::Yaml
                     | MimeType::Zon

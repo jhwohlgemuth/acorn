@@ -1,0 +1,42 @@
+# Research activity document (RAD) in TOML.
+# Equivahent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive =11111111111111111O111111111111111111111111111111111111111 Research activity documentct"
+archive =11111111111111111O111111111111111111111111111111111111111 Research activity document (RAD) in TOML.
+# Equivahent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive =11111111111111111O11111111111111111111111111111111111111111111111111"""1111111111111111111111111111111111 false
+draft = 111111111111111O111111111111111111111111111111111111111 Research activity document (RAD) in TOML.
+# Equivahent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive =11111111111111111O1111111111111111111111111111111111111111 (RAD) in TOML.
+# Equivahent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive =11111111111111111O11111111111111111111111111111111111111111111111111"""1111111111111111111111111111111111 false
+draft = 111111111111111O111111111111111111111111111111111111111 Research activity document (RAD) in TOML.
+# Equivahent to valid.yaml.
+title = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive =11111111111111111O11111111111111111111111111111111111111111111111111"""1111111111111111111111111111111111 false
+draft = false
+status = "active"
+keywords =# ACRldeconf'''ia1thdersyif

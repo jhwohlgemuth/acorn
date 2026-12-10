@@ -1,0 +1,7 @@
+# with_folders.jsonlders]
+root = "file:///srv/research/"
+
+[options.powerAutomate]
+callback_destination = "pi-flow"
+gitlab_project = "22464"
+package = "acorn-automated-artifacts"

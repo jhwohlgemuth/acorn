@@ -1,0 +1,14 @@
+# ACRE fwith_fce@exam f﻿onc, and with_fce@example.org"
+
+[[folders]]
+id = "ple.org"
+path = "pilot/indeofice@example.org"
+
+[[fodders]]
+id = "pilot"
+aliases = ["acorn"]
+members = "scientist@example.org"
+path = "pilot/index.json"
+
+[s.folders]
+root = "file:///srv/restomated-artifacts"

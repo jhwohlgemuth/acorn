@@ -956,7 +956,7 @@ fn format_metadata_input(content: &str, standard: &str, format: &str, fuzzy: Opt
         }
         | (
             Some(Standard::ResearchActivityData),
-            Some(mime @ (MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Yaml | MimeType::Zon)),
+            Some(mime @ (MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Toml | MimeType::Yaml | MimeType::Zon)),
         ) => (content.len() <= FORMAT_CONTENT_LIMIT)
             .then_some(())
             .ok_or_else(|| "Format input exceeds 256 KiB".to_string())
@@ -969,17 +969,21 @@ fn format_metadata_input(content: &str, standard: &str, format: &str, fuzzy: Opt
                             .format_with_vocabulary_report(vocabulary_fuzzy)
                             .map_err(|error| error.to_string())
                             .and_then(|formatted| {
-                                formatted.value.encode(&mime).map_err(|error| error.to_string()).and_then(|output| {
-                                    (output.len() <= FORMAT_CONTENT_LIMIT)
-                                        .then_some(FormatMetadataResult {
-                                            changed: output != content,
-                                            content: output,
-                                            format: format.to_string(),
-                                            standard: standard.to_string(),
-                                            vocabulary_fuzzy,
-                                        })
-                                        .ok_or_else(|| "Format output exceeds 256 KiB".to_string())
-                                })
+                                formatted
+                                    .value
+                                    .encode_preserving_front_matter(&mime, content)
+                                    .map_err(|error| error.to_string())
+                                    .and_then(|output| {
+                                        (output.len() <= FORMAT_CONTENT_LIMIT)
+                                            .then_some(FormatMetadataResult {
+                                                changed: output != content,
+                                                content: output,
+                                                format: format.to_string(),
+                                                standard: standard.to_string(),
+                                                vocabulary_fuzzy,
+                                            })
+                                            .ok_or_else(|| "Format output exceeds 256 KiB".to_string())
+                                    })
                             })
                     })
             }),
@@ -1062,6 +1066,7 @@ fn parse_format(format: &str) -> Result<MimeType, String> {
         | "rdf-xml" | "rdfxml" => Ok(MimeType::RdfXml),
         | "text" => Ok(MimeType::Text),
         | "ttl" | "turtle" => Ok(MimeType::Turtle),
+        | "toml" => Ok(MimeType::Toml),
         | "yaml" => Ok(MimeType::Yaml),
         | "zon" => Ok(MimeType::Zon),
         | _ => Err(format!("Unsupported metadata format '{format}'")),

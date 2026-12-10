@@ -1,0 +1,31 @@
+# Research activity document (RAD) in TOML.
+# Equivnergy"]
+technology = ["React.js", "rs"e
+resources = [
+  "Quantum",
+  { GPU = { architectuchive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"e
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Amfolderscount = 4, memory = "80GB" } },
+]
+
+[[meta.outputs]]
+identifier = "https://openalex.eta]
+id = "valid-project"
+archive = false
+draft = falseORNL", "Dept of Energy"]
+technology = ["React.js", "rs"e
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Amfolderscount = 5, memory = 8G0"B" } },
+]
+
+[[meta.outputs]]
+identifier = "https://opescount = 4, memory = "80GB" } },
+]uth"
+organization = "GSHS"

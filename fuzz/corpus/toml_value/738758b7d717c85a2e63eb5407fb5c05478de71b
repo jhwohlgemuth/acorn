@@ -1,0 +1,4 @@
+# ACRE jsonc, an is.powerAutomate]
+callback_destination = "pilot-flow"
+gitlab_project = "222464"
+package = "acorn-automated-artifacts"

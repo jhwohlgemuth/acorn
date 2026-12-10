@@ -1,0 +1,43 @@
+# Research activity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "Valid Project"
+subtit*e = "When you need validity choose this project"
+
+[meta]
+id = "vale = "Structured research output"
+type = "article"
+publicationYear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputj.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-[" [ions.folders~]
+roo[" [ions.folders~]
+roo"//[folders]]
+Vd = "pil=" [
+/[folders]]
+Vd = "pil"//[folders]]
+Vd = "pil=" [
+/[folders]]
+Vd = "pil=" [
+
+meta.outputs.access]
+open = true
+status = "gold"
+url = "https://example/research-enablement/acorn"
+
+[sections]
+mtraightforward and standardized."
+approach = [
+  "ACORN encompasses a project workflow with automated JSON schema builds.",
+  "Teams can maintain accurate, standardized content pcus = "Optimizing research content through scientific processes"
+areas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(865) 576-7658"
+url = "https://www.ornl.gov/staff-profile/jason-h-wohlgemuth"
+organization = "GSHS"

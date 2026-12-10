@@ -17,8 +17,7 @@ trait NormalizeRepositoryContent {
     fn normalize_structured(&self, value: Value, actions: &[WorkflowAction]) -> ServiceResult<NormalizedContent>;
 }
 trait NormalizeResearchActivity {
-    fn normalize(self, format: &MimeType, actions: &[WorkflowAction]) -> ServiceResult<NormalizedContent>;
-    fn serialize(&self, format: &MimeType) -> ServiceResult<String>;
+    fn normalize(self, format: &MimeType, source: &str, actions: &[WorkflowAction]) -> ServiceResult<NormalizedContent>;
 }
 struct NormalizedContent {
     content: String,
@@ -38,7 +37,7 @@ impl NormalizeRepositoryContent for MimeType {
                 .and_then(|value| self.normalize_structured(value, actions)),
             | MimeType::Markdown if ResearchActivity::is_markdown(content) => ResearchActivity::decode(content, self)
                 .map_err(codec_invalid)
-                .and_then(|activity| activity.normalize(self, actions)),
+                .and_then(|activity| activity.normalize(self, content, actions)),
             | MimeType::Markdown => {
                 let normalized = format!("{}\n", content.replace("\r\n", "\n").trim_end());
                 (!normalized.trim().is_empty())
@@ -53,7 +52,7 @@ impl NormalizeRepositoryContent for MimeType {
     }
     fn normalize_structured(&self, value: Value, actions: &[WorkflowAction]) -> ServiceResult<NormalizedContent> {
         match serde_json::from_value::<ResearchActivity>(value.clone()) {
-            | Ok(activity) => activity.normalize(self, actions),
+            | Ok(activity) => activity.normalize(self, "", actions),
             | Err(_) => encode_value(&value, self)
                 .map_err(internal)
                 .map(|content| NormalizedContent { content, linked: None }),
@@ -61,7 +60,7 @@ impl NormalizeRepositoryContent for MimeType {
     }
 }
 impl NormalizeResearchActivity for ResearchActivity {
-    fn normalize(mut self, format: &MimeType, actions: &[WorkflowAction]) -> ServiceResult<NormalizedContent> {
+    fn normalize(mut self, format: &MimeType, source: &str, actions: &[WorkflowAction]) -> ServiceResult<NormalizedContent> {
         self.validate().map_err(invalid).and_then(|()| {
             self = match actions
                 .iter()
@@ -70,7 +69,7 @@ impl NormalizeResearchActivity for ResearchActivity {
                 | true => self.format(),
                 | false => self,
             };
-            self.serialize(format).and_then(|content| {
+            self.encode_preserving_front_matter(format, source).map_err(internal).and_then(|content| {
                 actions
                     .contains(&WorkflowAction::Link)
                     .then(|| serde_json::to_string_pretty(&self.with_context()).map_err(internal))
@@ -78,9 +77,6 @@ impl NormalizeResearchActivity for ResearchActivity {
                     .map(|linked| NormalizedContent { content, linked })
             })
         })
-    }
-    fn serialize(&self, format: &MimeType) -> ServiceResult<String> {
-        self.encode(format).map_err(internal)
     }
 }
 fn codec_invalid(errors: Vec<acorn_schema::codec::CodecDiagnostic>) -> ServiceError {

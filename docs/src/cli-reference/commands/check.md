@@ -72,7 +72,7 @@ The JSON check envelope reports unsuccessful schema findings for invalid bounds;
 
 `--suggest-fixes` analyzes the input once and sends normalized failing checks to the selected inference backend. Suggestions are reviewable data only; this command never builds or executes a fix plan. ACP through OpenCode is the default. Use `--backend ollama --model MODEL` for a local Ollama server, or `--backend openai --model MODEL` for another OpenAI-compatible endpoint. Use `--output json` for a single object containing normalized checks and the grouped fix report. Suggestion mode cannot be combined with `--watch`, and check failures retain their normal exit status.
 
-ACORN recognizes `.md` and `.markdown` research activity files by their `schema: acorn/research-activity` YAML frontmatter discriminator. Legacy Markdown previously exported by ACORN is also accepted. Ordinary Markdown remains plain text and is not selected by RAD directory discovery.
+ACORN recognizes `.md` and `.markdown` research activity files by their `schema: acorn/research-activity` frontmatter discriminator, in YAML front matter between `---` lines or TOML front matter between `+++` lines. Legacy Markdown previously exported by ACORN is also accepted. Ordinary Markdown remains plain text and is not selected by RAD directory discovery.
 
 ## Controlled-vocabulary checks
 
@@ -98,9 +98,9 @@ When `--suggest-fixes` is enabled, a complete and unambiguous accepted result be
 
 ## Checking text from standard input or the clipboard
 
-When no file, directory, Git selector, filter, or ignore pattern is supplied, `acorn check` reads non-empty piped standard input automatically. Use `--paste` to read text from the system clipboard instead. ACORN infers JSON, JSONC, RAD Markdown, RAD YAML, and ZON; other content is checked as plain text.
+When no file, directory, Git selector, filter, or ignore pattern is supplied, `acorn check` reads non-empty piped standard input automatically. Use `--paste` to read text from the system clipboard instead. ACORN infers JSON, JSONC, RAD Markdown, RAD YAML, RAD TOML, and ZON; other content is checked as plain text.
 
-Use `--format` to override inference with `cff`, `json`, `jsonc`, `jsonld`, `markdown`, `rdfxml`, `text`, `turtle`, `yaml`, or `zon`. Combine it with `--standard` to select the schema or analyzer independently:
+Use `--format` to override inference with `cff`, `json`, `jsonc`, `jsonld`, `markdown`, `rdfxml`, `ron`, `text`, `toml`, `turtle`, `yaml`, or `zon`. Combine it with `--standard` to select the schema or analyzer independently:
 
 ```sh
 cat metadata.jsonc | acorn check --format jsonc --standard datacite
@@ -115,7 +115,7 @@ The aliases `json-ld`, `md`, `rdf-xml`, `ttl`, `txt`, `yml`, and `zonf` are acce
 
 An explicit filesystem selection or `--paste` takes precedence over piped standard input. Empty implicit standard input preserves the existing behavior of checking the current directory. Clipboard input must contain non-whitespace text, and clipboard or standard-input checks cannot be combined with `--watch`.
 
-Application Configuration for Research Enablement is auto-detected only for the exact filenames `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, and `.acorn.yml`. Use `--standard acre` for custom filenames, standard input, or clipboard content. ACRE runs schema validation only; prose, readability, link, FAIR, quality, and crosswalk checks are not applicable.
+Application Configuration for Research Enablement is auto-detected only for the exact filenames `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml`, `.acorn.ron`, and `.acorn.toml`. Use `--standard acre` for custom filenames, standard input, or clipboard content. ACRE runs schema validation only; prose, readability, link, FAIR, quality, and crosswalk checks are not applicable.
 
 ## Checking Dublin Core
 
@@ -197,7 +197,7 @@ For CFF input, ACORN checks:
 Link checks require network access. Use `acorn --offline check ./CITATION.cff` or `--disable-website-checks` to skip them.
 
 > [!NOTE]
-> Directory and Git-change discovery selects RAD `.json`, `.jsonc`, `.yaml`, `.yml`, `.md`, and `.zonf` files, but not `.cff` files. Pass each `CITATION.cff` path directly.
+> Directory and Git-change discovery selects RAD `.json`, `.jsonc`, `.yaml`, `.yml`, `.md`, and `.zonf` files, but not `.cff` or `.toml` files. Pass each `CITATION.cff` or TOML RAD path directly.
 
 ## Check categories
 

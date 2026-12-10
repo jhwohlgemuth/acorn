@@ -1,0 +1,14 @@
+# Research activity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "Vresponding = true
+position = "first"
+affiliations = [{ name = "Oak Ridge National Laboratory", ror = "https://ror.org/01alid Project"
+su = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+~raft == "10.1038/nature12373"
+title = "/trtput"
+type =utputs/W2741809807"
+license = "CC-Bm

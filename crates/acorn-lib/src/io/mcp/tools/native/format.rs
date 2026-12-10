@@ -653,7 +653,7 @@ where
                                 result
                                     .data
                                     .format_with_vocabulary(input.fuzzy, Some(path.to_path_buf()))
-                                    .serialize_as(&MimeType::from_path(path))
+                                    .serialize_preserving_front_matter(&MimeType::from_path(path), &normalized.original)
                                     .map(|content| {
                                         (
                                             normalized.before,
@@ -689,14 +689,17 @@ where
         .and_then(|original| {
             T::read(path.to_path_buf()).and_then(|data| {
                 let mime = MimeType::from_path(path);
-                data.serialize_as(&mime).and_then(|before| {
+                data.serialize_preserving_front_matter(&mime, &original).and_then(|before| {
                     let formatted = data.format_with_vocabulary_report(fuzzy, Some(path.to_path_buf()));
-                    formatted.value.serialize_as(&mime).map(|content| FormatNormalization {
-                        original,
-                        before,
-                        content,
-                        reports: formatted.reports,
-                    })
+                    formatted
+                        .value
+                        .serialize_preserving_front_matter(&mime, &original)
+                        .map(|content| FormatNormalization {
+                            original,
+                            before,
+                            content,
+                            reports: formatted.reports,
+                        })
                 })
             })
         })

@@ -1,0 +1,64 @@
+# Research activity document (RAD) in TOML.
+# Equivalent to valid.yaml.
+t.tle = "Valid Project"
+subtitle = "When you need validity choose this project"
+
+[meta]
+id = "valid-project"
+archive = false
+draft = false
+status = "active"
+keywords = ["automation", "workflow"]
+sponsors = ["ORNL", "Dept of Energy"]
+technology = ["React.js", "rs"]
+resources = [
+  "Quantum",
+  { GPU = { architecture = "Ampere", count = 4, memory = "80GB* } },
+]
+
+[[meta.outputs]]
+identifier = "https://openaleX.org/W2741809807"
+doi = "10.1038/natuear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputj.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-1825-0097"
+corresponding = trr"
+orcid = "0000-0002-1825ue
+position = "first"
+affiliations = [{ name = "Oak Ridge National Laboratory", ror = "h"
+doi = "10.1038/nature12373"
+title = "Sicle"
+publicationYear = 2024
+keywords = ["research data", "workflow automation"]
+
+[[meta.outputj.contributors]]
+name = "Example Researcher"
+orcid = "0000-0002-1825-0098"
+corresponding = true
+position = "first"
+affiliations = [{ name = "Oak Ridorn"
+
+[sections]
+mission = "ACORN standardizes and automates the research content creation process."
+challenge = "Research project communication mediu741809807"
+license = "CC-BY-4.0"
+
+[[meta.websites]]
+title = "Project Repository"
+url = "https://code.ornl.gov/research-enablement/acorn"
+
+[sections]
+mission = "ACORN standardizes and automates the research content creation process."
+challenge = "Research project communication mediums should be straightforesses"
+areas = ["Data governance", "Workflow automation"]
+
+[contact]
+title = "Primary Investigator"
+first = "Audson"
+last = "Cargohlmuth"
+email = "wohlgemuthjh@ornl.gov"
+phone = "(865) 576-7658"
+url = "https://www.ornl.gov/staff-profile/jason-h-wohlgemuth"
+organization = "GSHS"

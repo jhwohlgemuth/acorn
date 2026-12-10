@@ -14,7 +14,7 @@ use acorn_core::prelude::alloc::{format, vec, Box, String, ToString, Vec};
 #[cfg(feature = "std")]
 use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
 use acorn_core::util::{frontmatter_and_body, longest_character_run};
-use acorn_core::util::{strip_suffixes, MarkdownLabel, MarkdownSupport, SemanticVersion, StringInterpolation};
+use acorn_core::util::{strip_suffixes, MarkdownLabel, MarkdownSupport, MimeType, SemanticVersion, StringInterpolation};
 use acorn_core::validation::ValidationError;
 use acorn_core::{AcornError, AcornResult, Location, Noul};
 use bon::Builder;
@@ -824,7 +824,10 @@ impl FrontMatter {
 impl MarkdownSupport for FrontMatter {
     fn to_markdown(&self) -> String {
         self.to_front_matter()
-            .map(|frontmatter| format!("---\n{frontmatter}---"))
+            .map(|frontmatter| {
+                let delimiter = MimeType::YAML_FRONTMATTER_DELIMITER;
+                format!("{delimiter}\n{frontmatter}{delimiter}")
+            })
             .unwrap_or_default()
     }
 }
@@ -1313,7 +1316,7 @@ impl PromptTemplate {
                             renderer
                                 .render_template(&body, &inputs)
                                 .map(|body| {
-                                    let delimiter = format.frontmatter_delimiter().unwrap_or("---");
+                                    let delimiter = format.frontmatter_delimiter().unwrap_or(MimeType::YAML_FRONTMATTER_DELIMITER);
                                     format!("{delimiter}\n{header}\n{delimiter}\n{body}")
                                 })
                                 .map_err(|why| AcornError::new(why.to_string()))

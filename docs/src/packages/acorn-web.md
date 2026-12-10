@@ -82,7 +82,7 @@ const bounds = validateBigOList(["O(n log n)", "O(n - m)"]);
 
 Both operations report generic [URNs](../concepts/urn.md) with the `urn` kind. A concrete parser takes precedence, so `urn:isbn:...` is an ISBN and is not reported again as a URN. For a URN, `valid` means only that the value passed local RFC 8141 syntax checks and was normalized; it does not establish namespace registration, assignment, or resolution.
 
-`validateMetadataStandard` accepts content, a standard, and a format. Portable standards are Citation File Format, CKAN, DataCite, Dublin Core, document text, InvenioRDM, Kitfile, ModelKit, RAiD, Research Activity Data, and plain text. Formats are `cff`, `json`, `jsonc`, `json-ld`, `markdown`, `rdf-xml`, `text`, `turtle`, `yaml`, and `zon`; each standard still rejects formats its codec does not support. Dublin Core accepts native graph JSON or YAML, JSON-LD, RDF/XML, and Turtle.
+`validateMetadataStandard` accepts content, a standard, and a format. Portable standards are Citation File Format, CKAN, DataCite, Dublin Core, document text, InvenioRDM, Kitfile, ModelKit, RAiD, Research Activity Data, and plain text. Formats are `cff`, `json`, `jsonc`, `json-ld`, `markdown`, `rdf-xml`, `text`, `toml`, `turtle`, `yaml`, and `zon`; each standard still rejects formats its codec does not support. Dublin Core accepts native graph JSON or YAML, JSON-LD, RDF/XML, and Turtle.
 
 `diffContent` returns either a three-line-context unified text diff or a deterministic RFC 6902 JSON Patch. JSON Patch mode requires valid JSON on both sides.
 

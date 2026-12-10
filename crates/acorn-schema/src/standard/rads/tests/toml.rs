@@ -1,5 +1,5 @@
 use super::*;
-use crate::codec::decode_value;
+use crate::codec::{decode_value, encode_value};
 use acorn_core::util::frontmatter_and_body;
 use pretty_assertions::assert_eq;
 
@@ -59,9 +59,87 @@ fn test_toml_rad_decode_reports_syntax_and_schema_errors() {
     assert!(!schema.is_empty());
 }
 #[test]
-fn test_toml_rad_encoding_stays_deferred() {
+fn test_toml_markdown_rad_writes_plus_delimited_front_matter() {
+    let activity = ResearchActivity::decode(&rad_fixture("valid.yaml"), &MimeType::Yaml).expect("decode YAML RAD");
+    let toml = activity.to_markdown_as(&MimeType::Toml).expect("render TOML front matter");
+    let yaml = activity.to_markdown_as(&MimeType::Yaml).expect("render YAML front matter");
+    assert!(
+        toml.starts_with(
+            "+++
+"
+        ),
+        "{toml}"
+    );
+    assert_eq!(yaml, activity.to_markdown());
+    assert_eq!(toml, toml_front_matter(&yaml));
+    assert_eq!(
+        serde_json::to_value(ResearchActivity::decode(&toml, &MimeType::Markdown).expect("decode TOML front matter RAD")).expect("serialize TOML"),
+        serde_json::to_value(ResearchActivity::decode(&yaml, &MimeType::Markdown).expect("decode YAML front matter RAD")).expect("serialize YAML")
+    );
+    assert!(activity.to_markdown_as(&MimeType::Json).is_err());
+}
+#[test]
+fn test_toml_rad_encoding_round_trips_every_rad_fixture() {
+    let failures = ["data", "report", "schema/rads", "analyzer", "export"]
+        .iter()
+        .flat_map(|folder| {
+            let pattern = fixtures_dir().join(folder).join("**/*").display().to_string();
+            glob::glob(&pattern).expect("valid fixture pattern").flatten()
+        })
+        .filter_map(|path| {
+            let format = MimeType::from(path.to_string_lossy().as_ref());
+            std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|content| ResearchActivity::decode(&content, &format).ok())
+                .map(|activity| (path, activity))
+        })
+        .map(|(path, activity)| {
+            let encoded = activity.encode(&MimeType::Toml).map_err(|error| error.to_string());
+            let markdown = activity.to_markdown_as(&MimeType::Toml).map_err(|error| error.to_string());
+            let round_trip = encoded.and_then(|toml| ResearchActivity::decode(&toml, &MimeType::Toml).map_err(|errors| format!("{errors:?}")));
+            let markdown_round_trip =
+                markdown.and_then(|markdown| ResearchActivity::decode(&markdown, &MimeType::Markdown).map_err(|errors| format!("{errors:?}")));
+            let yaml_markdown = ResearchActivity::decode(&activity.to_markdown(), &MimeType::Markdown).ok();
+            let matches = round_trip.as_ref().ok().map(|value| serde_json::to_value(value).ok()) == Some(serde_json::to_value(&activity).ok())
+                && markdown_round_trip.as_ref().ok().map(|value| serde_json::to_value(value).ok())
+                    == yaml_markdown.map(|value| serde_json::to_value(value).ok());
+            (path, matches, round_trip.err().or(markdown_round_trip.err()))
+        })
+        .collect::<Vec<_>>();
+    assert!(failures.len() >= 10, "expected the RAD fixtures to decode, found {}", failures.len());
+    let failed = failures
+        .into_iter()
+        .filter(|(_, matches, _)| !matches)
+        .map(|(path, _, error)| format!("{}: {error:?}", path.display()))
+        .collect::<Vec<_>>();
+    assert!(
+        failed.is_empty(),
+        "TOML round trip changed RAD fixtures:
+{}",
+        failed.join(
+            "
+"
+        )
+    );
+}
+#[test]
+fn test_toml_rad_encoding_round_trips_the_toml_fixture() {
     let activity = ResearchActivity::decode(&rad_fixture("valid.toml"), &MimeType::Toml).expect("decode TOML RAD");
-    assert!(activity.encode(&MimeType::Toml).is_err());
+    let encoded = activity.encode(&MimeType::Toml).expect("encode TOML RAD");
+    let decoded = ResearchActivity::decode(&encoded, &MimeType::Toml).expect("decode encoded TOML RAD");
+    assert_eq!(MimeType::infer_from(&encoded), MimeType::Toml);
+    assert_eq!(
+        serde_json::to_value(&decoded).expect("serialize decoded RAD"),
+        serde_json::to_value(&activity).expect("serialize original RAD")
+    );
+    assert_eq!(
+        encode_value(&serde_json::json!({"title": "ACORN", "meta": {"doi": null}}), &MimeType::Toml).expect("encode TOML value"),
+        "title = \"ACORN\"
+
+[meta]
+"
+    );
+    assert!(encode_value(&serde_json::json!({"keywords": [null]}), &MimeType::Toml).is_err());
 }
 #[test]
 fn test_toml_rad_fixture_is_detected_as_toml() {

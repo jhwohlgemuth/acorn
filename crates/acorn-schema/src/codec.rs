@@ -6,7 +6,7 @@ use crate::standard::{cff::Cff, ckan, czml, datacite, invenio, modelkit::kitfile
 use crate::standard::{dcat, huwise};
 use crate::types::OneOrMany;
 use acorn_core::prelude::{format, vec, String, ToString, Vec};
-use acorn_core::util::{decode_toml_value, MarkdownDecode, MarkdownSupport, MimeType};
+use acorn_core::util::{decode_toml_value, encode_toml_value, MarkdownDecode, MarkdownSupport, MimeType};
 use acorn_macros::With;
 use bon::Builder;
 use core::fmt;
@@ -207,6 +207,9 @@ impl DocumentCodec for ResearchActivity {
         match format {
             | MimeType::Json | MimeType::Jsonc => serde_json::to_string_pretty(self).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
             | MimeType::Markdown => Ok(self.to_markdown()),
+            | MimeType::Toml => serde_json::to_value(self)
+                .map_err(|error| CodecDiagnostic::serialize(error.to_string()))
+                .and_then(|value| encode_toml_value(&value).map_err(CodecDiagnostic::serialize)),
             | MimeType::Yaml => serde_json::to_string(self)
                 .map_err(|error| CodecDiagnostic::serialize(error.to_string()))
                 .and_then(|json| serde_norway::from_str::<serde_norway::Value>(&json).map_err(|error| CodecDiagnostic::serialize(error.to_string())))
@@ -292,6 +295,7 @@ fn encode_structured<T: DocumentCodec + Serialize>(value: &T, format: &MimeType)
 pub fn encode_value(value: &serde_json::Value, format: &MimeType) -> Result<String, CodecDiagnostic> {
     match format {
         | MimeType::Json | MimeType::Jsonc => serde_json::to_string_pretty(value).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
+        | MimeType::Toml => encode_toml_value(value).map_err(CodecDiagnostic::serialize),
         | MimeType::Yaml => serde_norway::to_string(value).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
         | MimeType::Zon => zon::encode(value).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
         | _ => Err(CodecDiagnostic::unsupported(format, "structured document")),

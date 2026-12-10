@@ -1,0 +1,15 @@
+# ACRE folder routing configuration in TO.
+schemaVersion = "2.0.0"
+membmembers = "ACORN_PILOT_MEMBERS"
+
+[variables.custom]
+"powem_turaoate.callback'_url" = "POWER_AUTOMATE_CALLBACK_URL"
+"power_automate.inbound_secret" = "POWER_AUTOMATE_INBOUND_SECRET"
+
+[options.folders]
+root = "file:///srv/research/"
+
+[options.powerAutomate]
+callback_destination = "pilot-flow"
+gitlab_project = "22464"
+package = "acorn-automated-artifacts"

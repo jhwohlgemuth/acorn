@@ -7,7 +7,7 @@ use crate::{ContactPoint, ContactPointContext, Other};
 use acorn_core::prelude::alloc::{format, String, ToString};
 use acorn_core::prelude::alloc::{HashMap, Vec};
 use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
-use acorn_core::util::{frontmatter_and_body, MarkdownSupport};
+use acorn_core::util::{frontmatter_and_body, MarkdownSupport, MimeType};
 use acorn_core::{AcornError, AcornResult};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug)]
@@ -398,6 +398,37 @@ impl Document {
     fn parse_body(content: &str, frontmatter: &Header) -> AcornResult<Body> {
         BodySections::try_from(content).and_then(|sections| sections.into_body(frontmatter))
     }
+    fn render(&self, delimiter: &str, frontmatter: &str) -> String {
+        let subtitle = self
+            .body
+            .subtitle
+            .as_ref()
+            .map(|value| format!("> {}\n", value.to_markdown_text()))
+            .unwrap_or_default();
+        let aspect = self
+            .frontmatter
+            .aspect
+            .as_ref()
+            .map(|value| format!("\n\n{}", value.to_markdown()))
+            .unwrap_or_default();
+        format!(
+            "{delimiter}\n{frontmatter}{delimiter}\n# {title}\n{subtitle}{sections}\n\n{contact}{aspect}\n",
+            title = self.body.title.to_markdown_text(),
+            sections = self.body.sections.as_ref().map(MarkdownSupport::to_markdown).unwrap_or_default(),
+            contact = self.body.contact.to_markdown().trim_end(),
+        )
+    }
+    /// Render Markdown with front matter in `format`, which must be TOML or YAML.
+    pub(super) fn to_markdown_as(&self, format: &MimeType) -> Result<String, String> {
+        format
+            .frontmatter_delimiter()
+            .ok_or_else(|| format!("{format} front matter is not supported"))
+            .and_then(|delimiter| {
+                self.frontmatter
+                    .to_front_matter_as(format)
+                    .map(|frontmatter| self.render(delimiter, &frontmatter))
+            })
+    }
 }
 impl From<&ResearchActivity> for Document {
     fn from(activity: &ResearchActivity) -> Self {
@@ -426,25 +457,7 @@ impl From<&ResearchActivity> for Document {
 }
 impl MarkdownSupport for Document {
     fn to_markdown(&self) -> String {
-        let frontmatter = self.frontmatter.to_markdown();
-        let subtitle = self
-            .body
-            .subtitle
-            .as_ref()
-            .map(|value| format!("> {}\n", value.to_markdown_text()))
-            .unwrap_or_default();
-        let aspect = self
-            .frontmatter
-            .aspect
-            .as_ref()
-            .map(|value| format!("\n\n{}", value.to_markdown()))
-            .unwrap_or_default();
-        format!(
-            "---\n{frontmatter}---\n# {title}\n{subtitle}{sections}\n\n{contact}{aspect}\n",
-            title = self.body.title.to_markdown_text(),
-            sections = self.body.sections.as_ref().map(MarkdownSupport::to_markdown).unwrap_or_default(),
-            contact = self.body.contact.to_markdown().trim_end(),
-        )
+        self.render(MimeType::YAML_FRONTMATTER_DELIMITER, &self.frontmatter.to_markdown())
     }
 }
 impl TryFrom<&str> for Document {

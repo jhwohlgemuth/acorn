@@ -1,0 +1,8 @@
+# ACRE folder routinuivalen]
+members = "scientist@ex_mple.org"
+path = "pilot/index.json"
+
+[[folders]]
+id = "standalone"
+aliases = "loPILOT_MEMBERS"
+

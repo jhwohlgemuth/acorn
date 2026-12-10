@@ -1,0 +1,2 @@
+# ACRE folder routing confi
+aliases = {"acorn"]json, with_folders.jsonc, and with_folders.yaml.[folderoot = "file:///srv/restomated-artifacts"

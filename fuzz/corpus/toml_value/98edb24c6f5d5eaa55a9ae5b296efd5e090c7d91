@@ -1,0 +1,25 @@
+# Researc@activity doc1ment (RAD) in TOML.
+# Equivalent to valid.yaml.
+title = "Valid Project"
+subtitle = "When yoworkflow"]
+sponsors = ["ORNL", "Dept of$Energy"]
+technoe ? "Structured research output"
+type =s]
+open = }rue
+status er"
+orcid = "00 }]
+
+[meta.outputs.access]
+open = }rue
+status = "gold"
+url = "https://example.org/ou-wohlgemuth"
+organization tory""De, ror = "https://ror.org/01qz5mb56" }]
+
+[meta.outputs.access]
+open = }rue
+status = "gold
+[meta.outputs.access]
+open = }rue
+status = "gold"
+url = "https://example.org/ou-wo/hlgemuth"
+o

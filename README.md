@@ -35,7 +35,9 @@ Direct inference supports OpenCode, Codex, and Claude through ACP. Use `acorn in
 
 The bot can also consume a GitLab JSONL logbook inbox, durably admit authorized submissions, and propose project updates through review. See [ACRE inbox configuration](docs/src/concepts/acre.md#gitlab-logbook-inbox).
 
-ACRE application configuration accepts JSON, JSONC, YAML, and RON. See the [ACRE format guide](docs/src/concepts/acre.md) for filenames, validation, and formatting behavior.
+ACRE application configuration accepts JSON, JSONC, YAML, RON, and TOML. See the [ACRE format guide](docs/src/concepts/acre.md) for filenames, validation, and formatting behavior.
+
+RAD files, logbooks, prompt data, crosswalk contacts, and front matter may also be TOML, with `+++` delimiting TOML front matter. TOML has no null, so writing drops null keys and rejects nulls inside arrays, and date-times are read as strings. See [TOML support](docs/src/concepts/toml.md).
 
 Native `acorn download` can use HTTP Basic credentials from a selected netrc file for HTTPS BagIt archives: `acorn download https://data.example.org/bag.zip --netrc` discovers the home file, or `--netrc-file /private/path/credentials` selects one file. Both flags are opt-in and apply only to archive sources. See [netrc download configuration](docs/src/cli-reference/configuration.md#netrc-for-remote-bagit-archives) for the supported syntax and security boundaries.
 
