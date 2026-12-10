@@ -396,32 +396,22 @@ fn test_resolves_markdown_frontmatter_alias_to_original_value() {
     assert_eq!(index.position(span.0.start).map(|position| position.line), Some(4));
 }
 #[test]
-fn test_resolves_markdown_section_after_toml_frontmatter_comments() {
-    let content = "+++
-## Mission
-schema = \"acorn/research-activity\"
-+++
-# Example
-
-## Mission
-Real mission
-";
+fn test_resolves_markdown_title_after_toml_frontmatter_comments() {
+    let content = "+++\n# Draft\nschema = \"acorn/research-activity\"\nnotes = \"Example\"\n+++\n# Example\n";
     let index = rad_document(content);
-    let query = DocumentQuery::new()
-        .with_path(DocumentPath::parse("sections.mission"))
-        .with_value("Real mission");
+    let query = DocumentQuery::new().with_path(DocumentPath::parse("title"));
     let span = match index.resolve(&query) {
         | DocumentMatch::Unique(span) => span,
         | result => {
             assert!(
                 matches!(result, DocumentMatch::Unique(_)),
-                "expected the body section after TOML front matter"
+                "expected the body title after TOML front matter"
             );
             return;
         }
     };
-    assert_eq!(&content[span.0.clone()], "Real mission");
-    assert_eq!(index.position(span.0.start).map(|position| position.line), Some(7));
+    assert_eq!(&content[span.0.clone()], "Example");
+    assert_eq!(index.position(span.0.start).map(|position| position.line), Some(6));
 }
 #[test]
 fn test_resolves_markdown_toml_frontmatter_alias_to_original_value() {
