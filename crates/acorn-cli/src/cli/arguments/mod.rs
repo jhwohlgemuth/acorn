@@ -190,6 +190,8 @@ pub(crate) enum CheckOutputFormat {
     JsonPatch,
     /// Machine-readable checks, fix proposals and versioned category execution states.
     JsonReport,
+    /// SARIF 2.1.0 diagnostic log for code-scanning and CI consumers.
+    Sarif,
 }
 /// Local daemon service and job operations.
 #[derive(Debug, Subcommand)]

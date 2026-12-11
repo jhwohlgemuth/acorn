@@ -94,6 +94,9 @@ pub enum Scheme {
     /// Open Container Initiative artifact.
     #[display("oci")]
     OCI,
+    /// Amazon S3 compatible object storage.
+    #[display("s3")]
+    S3,
     /// Secure Shell endpoint.
     #[display("ssh")]
     SSH,
@@ -304,7 +307,7 @@ impl Location {
     }
     /// Return whether this location uses the S3 URI scheme.
     pub fn is_s3(&self) -> bool {
-        has_named_uri_scheme(self.into(), "s3")
+        self.scheme().is_s_3()
     }
     /// Normalize path separators and lexical `.` and `..` components.
     pub fn normalize(&self) -> String {
@@ -547,6 +550,7 @@ impl From<&str> for Scheme {
             | "http" => Self::HTTP,
             | "file" => Self::File,
             | "oci" => Self::OCI,
+            | "s3" => Self::S3,
             | "ssh" => Self::SSH,
             | _ => Self::Unsupported,
         }
@@ -558,12 +562,6 @@ impl<'a> From<&'a Location> for &'a str {
             | Location::Simple(value) | Location::Detailed { uri: value, .. } => value,
         }
     }
-}
-fn has_named_uri_scheme(value: &str, expected: &str) -> bool {
-    UriRef::parse(value)
-        .ok()
-        .and_then(|uri| uri.scheme().map(|scheme| scheme.as_str().eq_ignore_ascii_case(expected)))
-        .unwrap_or(false)
 }
 
 #[cfg(test)]

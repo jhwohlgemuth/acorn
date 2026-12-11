@@ -70,6 +70,18 @@ fn fixture(name: &str) -> PathBuf {
         .join("fixtures")
         .join(name)
 }
+fn sarif_check(path: &str, args: &[&str]) -> (std::process::Output, Value) {
+    let output = Command::cargo_bin("acorn")
+        .expect("ACORN binary")
+        .env("NO_COLOR", "1")
+        .env("ACORN_NO_LOCAL_DATABASE", "true")
+        .args(["--offline", "check", &fixture(path).to_string_lossy(), "--output", "sarif"])
+        .args(args)
+        .output()
+        .expect("SARIF check output");
+    let log = serde_json::from_slice::<Value>(&output.stdout).expect("stdout should contain only the SARIF log");
+    (output, log)
+}
 fn normalized_process(args: &[String]) -> String {
     let output = Command::cargo_bin("acorn")
         .unwrap()
@@ -415,6 +427,102 @@ fn test_check_ron_acre_stdin() {
         .output()
         .expect("stdin RON check output");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+#[test]
+fn test_check_sarif_all_adds_pass_results_without_changing_status() {
+    let skip = ["--skip", "link,prose,readability,schema,quality"];
+    let (default, default_log) = sarif_check("data/valid_project/index.json", &skip);
+    assert!(default.status.success(), "{}", String::from_utf8_lossy(&default.stderr));
+    assert!(default_log["runs"][0]["results"].as_array().unwrap().is_empty());
+    let (all, all_log) = sarif_check("data/valid_project/index.json", &[skip[0], skip[1], "--all"]);
+    assert!(all.status.success(), "{}", String::from_utf8_lossy(&all.stderr));
+    let results = all_log["runs"][0]["results"].as_array().unwrap();
+    assert!(results.iter().any(|result| result["kind"] == "pass" && result["level"] == "none"));
+    assert!(results.iter().all(|result| result["properties"]["category"] == "fair"));
+}
+#[test]
+fn test_check_sarif_expands_schema_issues_with_regions() {
+    let skip = ["--skip", "fair,link,prose,readability,quality"];
+    let (output, log) = sarif_check("data/invalid_project_a/index.json", &skip);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("ACORN found 8 issues"));
+    assert_eq!(log["version"], "2.1.0");
+    assert_eq!(log["runs"].as_array().unwrap().len(), 1);
+    let run = &log["runs"][0];
+    assert_eq!(run["tool"]["driver"]["name"], "acorn");
+    let results = run["results"].as_array().unwrap();
+    assert_eq!(results.len(), 8);
+    assert!(results.iter().all(|result| result["kind"] == "fail" && result["level"] == "error"));
+    let first = &results[0];
+    assert_eq!(first["ruleId"], "acorn.schema.kebabcase");
+    assert_eq!(first["properties"]["category"], "schema");
+    assert_eq!(first["locations"][0]["logicalLocations"][0]["fullyQualifiedName"], "meta.identifier");
+    let physical = &first["locations"][0]["physicalLocation"];
+    assert_eq!(physical["artifactLocation"]["uri"], "invalid_project_a/index.json");
+    assert_eq!(physical["region"]["startLine"], 3);
+    assert_eq!(physical["region"]["startColumn"], 11);
+    let rules = run["tool"]["driver"]["rules"].as_array().unwrap();
+    assert_eq!(rules.len(), 7);
+    assert!(results
+        .iter()
+        .all(|result| rules[result["ruleIndex"].as_u64().unwrap() as usize]["id"] == result["ruleId"]));
+    let (no_fail, no_fail_log) = sarif_check("data/invalid_project_a/index.json", &[skip[0], skip[1], "--no-fail"]);
+    assert!(no_fail.status.success(), "{}", String::from_utf8_lossy(&no_fail.stderr));
+    assert_eq!(no_fail_log, log);
+}
+#[test]
+fn test_check_sarif_keeps_legacy_json_shape() {
+    let output = Command::cargo_bin("acorn")
+        .expect("ACORN binary")
+        .env("ACORN_NO_LOCAL_DATABASE", "true")
+        .args([
+            "--quiet",
+            "--offline",
+            "check",
+            &fixture("data/invalid_project_a/index.json").to_string_lossy(),
+            "--skip",
+            "fair,link,prose,readability,quality",
+            "--output",
+            "json",
+        ])
+        .output()
+        .expect("JSON check output");
+    let report = serde_json::from_slice::<Value>(&output.stdout).expect("JSON check envelope");
+    assert_eq!(
+        report.as_object().unwrap().keys().map(String::as_str).collect::<Vec<_>>(),
+        ["checks", "fixes"]
+    );
+    let checks = report["checks"].as_array().unwrap();
+    assert_eq!(checks.len(), 8);
+    assert!(checks.iter().all(|check| check["record"] == "check" && check["category"] == "schema"));
+}
+#[test]
+fn test_check_sarif_rejects_suggested_fixes() {
+    let output = Command::cargo_bin("acorn")
+        .expect("ACORN binary")
+        .env("NO_COLOR", "1")
+        .env("ACORN_NO_LOCAL_DATABASE", "true")
+        .args(["--offline", "check", "missing.json", "--output", "sarif", "--suggest-fixes"])
+        .output()
+        .expect("SARIF suggestion output");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--output sarif does not support --suggest-fixes"));
+}
+#[test]
+fn test_check_sarif_unresolved_locator_has_no_region() {
+    let (output, log) = sarif_check(
+        "data/big_o/invalid-reference",
+        &["--skip", "fair,link,prose,quality,readability", "--no-fail"],
+    );
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let location = &log["runs"][0]["results"][0]["locations"][0];
+    assert_eq!(location["physicalLocation"]["artifactLocation"]["uri"], "invalid-reference/index.json");
+    assert!(location["physicalLocation"].get("region").is_none());
+    assert_eq!(
+        location["logicalLocations"][0]["fullyQualifiedName"],
+        "aspect.computation[0].stages[0].complexity.bounds[0]"
+    );
 }
 #[test]
 fn test_check_validation_compatibility_snapshots() {

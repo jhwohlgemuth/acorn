@@ -11,7 +11,7 @@ use crate::{
         },
         vale::ValeOutputItem,
     },
-    io::document::{DocumentIndex, DocumentMatch, DocumentPath, DocumentPosition, DocumentQuery, DocumentSpan},
+    io::document::{DocumentIndex, DocumentMatch, DocumentPosition, DocumentQuery, DocumentSpan},
     util::constants::MAX_LENGTH_REPORT_SPAN_PREFIX,
 };
 use acorn_core::prelude::{Arc, HashMap};
@@ -317,12 +317,7 @@ impl CheckRender for Check {
                         | None => "No URL".to_string(),
                     };
                     let source_text = if text.is_empty() { " ".to_string() } else { text };
-                    let query = match locator.as_deref() {
-                        | Some(locator) => DocumentQuery::new()
-                            .with_path(DocumentPath::parse(locator))
-                            .with_needle(source_text.clone()),
-                        | None => DocumentQuery::new().with_needle(source_text.clone()),
-                    };
+                    let query = DocumentQuery::located(locator.as_deref(), source_text.clone());
                     let heading = locator.as_deref().unwrap_or(category.message());
                     let report = DocumentReport::init()
                         .title(&title)
@@ -368,10 +363,7 @@ impl CheckRender for Check {
                     let title = uri.as_deref().unwrap_or(finding.resource.as_str());
                     let heading: String = finding.indicator.clone().into();
                     let source_text = finding.evidence.as_deref().unwrap_or(&finding.remediation);
-                    let query = match finding.locator.as_deref() {
-                        | Some(locator) => DocumentQuery::new().with_path(DocumentPath::parse(locator)).with_needle(source_text),
-                        | None => DocumentQuery::new().with_needle(source_text),
-                    };
+                    let query = DocumentQuery::located(finding.locator.as_deref(), source_text);
                     let report = DocumentReport::init()
                         .title(title)
                         .index(index)
@@ -506,10 +498,7 @@ impl CheckRender for Check {
             | (CheckCategory::Link, CheckKind::Standard, _) => {
                 let context = self.context.as_deref().map(str::trim).unwrap_or("No URL");
                 let text = if context.is_empty() { " " } else { context };
-                let query = match self.locator.as_deref() {
-                    | Some(locator) => DocumentQuery::new().with_path(DocumentPath::parse(locator)).with_needle(text),
-                    | None => DocumentQuery::new().with_needle(text),
-                };
+                let query = DocumentQuery::located(self.locator.as_deref(), text);
                 vec![document.locate(&query)]
             }
             | (CheckCategory::Prose, _, Some(ErrorKind::Vale(values))) => values.iter().map(|item| self.prose_position(document, item)).collect(),

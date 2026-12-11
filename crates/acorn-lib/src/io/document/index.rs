@@ -238,6 +238,13 @@ impl DocumentQuery {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Create a needle query, scoped to the structured path at `locator` when one is given.
+    pub fn located(locator: Option<&str>, needle: impl Into<String>) -> Self {
+        match locator {
+            | Some(locator) => Self::new().with_path(DocumentPath::parse(locator)).with_needle(needle),
+            | None => Self::new().with_needle(needle),
+        }
+    }
     /// Add a candidate structured path.
     pub fn with_path(mut self, path: DocumentPath) -> Self {
         self.paths.push(path);
@@ -285,6 +292,10 @@ impl DocumentIndex {
     /// Return the indexed document.
     pub fn document(&self) -> &SourceDocument {
         &self.document
+    }
+    /// Return whether byte offsets map to physical source lines rather than extracted text.
+    pub(crate) fn is_physical(&self) -> bool {
+        self.physical
     }
     /// Convert a byte offset to one-based physical line and character column.
     pub fn position(&self, byte: usize) -> Option<DocumentPosition> {

@@ -42,7 +42,6 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
-| SAR-01 | [Add SARIF output to acorn check](features/sarif-check-output.md) | analyzer/check contract |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (external contract documentation) |
 | PWB-01 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning product contract |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |

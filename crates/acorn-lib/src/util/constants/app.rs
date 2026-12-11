@@ -123,6 +123,8 @@ pub const DISCLAIMER: &str = "Oak Ridge National Laboratory is managed by UT-Bat
 pub const DISPLAY_PATH_CHARACTER_COUNT: usize = 20;
 /// Default Docker daemon socket path.
 pub const DOCKER_SOCKET: &str = "/var/run/docker.sock";
+/// ACORN documentation landing page.
+pub const DOCUMENTATION_URL: &str = "https://acorn.ornl.gov";
 /// Maximum number of converted documents retained in the process-local cache.
 pub const DOCUMENT_CACHE_LIMIT: usize = 64;
 /// Research activity fields tracked for enrichment provenance.
@@ -287,6 +289,12 @@ pub const RAD_INDEX_FILENAMES: [&str; 7] = [
 ];
 /// Date and UTC time format used in full timestamp report output.
 pub const REPORT_FULL_TIMESTAMP_FORMAT: &str = "%B %-d, %Y at %H:%M UTC";
+/// SARIF column unit matching character columns reported by document indexes.
+pub const SARIF_COLUMN_KIND: &str = "unicodeCodePoints";
+/// OASIS SARIF 2.1.0 JSON schema URI.
+pub const SARIF_SCHEMA: &str = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json";
+/// SARIF specification version emitted by ACORN.
+pub const SARIF_VERSION: &str = "2.1.0";
 /// Prompt text copied to clipboard by `acorn skill` for agent use.
 pub const SKILL_CLIPBOARD_PROMPT: &str = "Load the ACORN skill and use it for tasks during this session. Run `acorn skill` to get the skill path.";
 /// Embedded skill asset filename.

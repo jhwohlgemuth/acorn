@@ -63,6 +63,9 @@ pub(crate) use preflight;
 fn patch_without_suggestions(arguments: &arguments::Check) -> bool {
     !arguments.suggest_fixes && arguments.output.is_patch()
 }
+fn sarif_with_suggestions(arguments: &arguments::Check) -> bool {
+    arguments.suggest_fixes && arguments.output.is_sarif()
+}
 fn preflight_inner(command: &str, options: &CommandOptions) -> eyre::Result<()> {
     let CommandOptions {
         offline,
@@ -870,6 +873,7 @@ pub(crate) fn validate_watch_arguments(args: &Arguments) -> Void {
     let paste = matches!(&args.command, Some(Commands::Check(arguments)) if arguments.paste);
     let suggest_fixes = matches!(&args.command, Some(Commands::Check(arguments)) if arguments.suggest_fixes);
     let patch_output_without_suggestions = matches!(&args.command, Some(Commands::Check(arguments)) if patch_without_suggestions(arguments));
+    let sarif_output_with_suggestions = matches!(&args.command, Some(Commands::Check(arguments)) if sarif_with_suggestions(arguments));
     match (
         args.watch,
         watch_supported,
@@ -877,12 +881,14 @@ pub(crate) fn validate_watch_arguments(args: &Arguments) -> Void {
         paste,
         suggest_fixes,
         patch_output_without_suggestions,
+        sarif_output_with_suggestions,
     ) {
-        | (true, false, _, _, _, _) => Err(eyre!("--watch is only supported by the check and gather commands")),
-        | (false, _, true, _, _, _) => Err(eyre!("--ignore-sync-failure requires --watch")),
-        | (true, _, _, true, _, _) => Err(eyre!("Clipboard text cannot be used with --watch")),
-        | (true, _, _, _, true, _) => Err(eyre!("--suggest-fixes cannot be used with --watch")),
-        | (_, _, _, _, _, true) => Err(eyre!("--output diff and --output json-patch require --suggest-fixes")),
+        | (true, false, _, _, _, _, _) => Err(eyre!("--watch is only supported by the check and gather commands")),
+        | (false, _, true, _, _, _, _) => Err(eyre!("--ignore-sync-failure requires --watch")),
+        | (true, _, _, true, _, _, _) => Err(eyre!("Clipboard text cannot be used with --watch")),
+        | (true, _, _, _, true, _, _) => Err(eyre!("--suggest-fixes cannot be used with --watch")),
+        | (_, _, _, _, _, true, _) => Err(eyre!("--output diff and --output json-patch require --suggest-fixes")),
+        | (_, _, _, _, _, _, true) => Err(eyre!("--output sarif does not support --suggest-fixes")),
         | _ => Ok(()),
     }
 }

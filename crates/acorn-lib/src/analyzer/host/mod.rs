@@ -8,6 +8,7 @@ pub mod discovery;
 pub mod oci;
 pub mod render;
 pub mod runtime;
+pub mod sarif;
 pub mod service;
 pub mod tabular;
 pub mod vale;

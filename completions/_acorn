@@ -87,7 +87,8 @@ relaxed\:"Accept lower-confidence fuzzy matches while retaining ambiguity safegu
 human\:"Human-readable checks and fix summaries"
 json\:"Machine-readable checks and fix proposals"
 json-patch\:"RFC 6902 preview envelope for proposed document changes"
-json-report\:"Machine-readable checks, fix proposals and versioned category execution states"))' \
+json-report\:"Machine-readable checks, fix proposals and versioned category execution states"
+sarif\:"SARIF 2.1.0 diagnostic log for code-scanning and CI consumers"))' \
 '--backend=[Inference backend; CLI overrides \`ACORN_INFERENCE_BACKEND\`, then defaults to \`acp\`]:BACKEND:((acp\:"Run a local Agent Client Protocol process"
 ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
@@ -157,7 +158,8 @@ relaxed\:"Accept lower-confidence fuzzy matches while retaining ambiguity safegu
 human\:"Human-readable checks and fix summaries"
 json\:"Machine-readable checks and fix proposals"
 json-patch\:"RFC 6902 preview envelope for proposed document changes"
-json-report\:"Machine-readable checks, fix proposals and versioned category execution states"))' \
+json-report\:"Machine-readable checks, fix proposals and versioned category execution states"
+sarif\:"SARIF 2.1.0 diagnostic log for code-scanning and CI consumers"))' \
 '--backend=[Inference backend; CLI overrides \`ACORN_INFERENCE_BACKEND\`, then defaults to \`acp\`]:BACKEND:((acp\:"Run a local Agent Client Protocol process"
 ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
 openai\:"Call an OpenAI-compatible HTTP endpoint"))' \

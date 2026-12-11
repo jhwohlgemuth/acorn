@@ -24,6 +24,7 @@ use acorn::{
             oci::analyze as analyze_oci,
             render::{Render, RenderContext},
             runtime::StaticAnalyzer,
+            sarif::to_sarif,
             service::{analyze_paths, AnalysisReport, ExecutionStatus},
             tabular::checks_to_csv,
             vale::{Vale, ValeConfig},
@@ -403,6 +404,7 @@ fn execute_oci(
             }
             | CheckOutputFormat::Json => handle_json(&issues, &FixReport::default(), options, None),
             | CheckOutputFormat::JsonReport => handle_json(&issues, &FixReport::default(), options, Some(&report)),
+            | CheckOutputFormat::Sarif => handle_sarif(&issues, options, report.render_context(&options.report)),
             | CheckOutputFormat::Diff | CheckOutputFormat::JsonPatch => Err(eyre!("OCI artifact checks do not support fix-preview output")),
         }
     })
@@ -452,11 +454,17 @@ async fn execute_paths(
                     report.render_context(&options.report),
                     DiffFormat::JsonPatch,
                 ),
-                | (CheckOutputFormat::Diff | CheckOutputFormat::Json | CheckOutputFormat::JsonPatch | CheckOutputFormat::JsonReport, Err(why)) => {
-                    Err(why)
-                }
+                | (
+                    CheckOutputFormat::Diff
+                    | CheckOutputFormat::Json
+                    | CheckOutputFormat::JsonPatch
+                    | CheckOutputFormat::JsonReport
+                    | CheckOutputFormat::Sarif,
+                    Err(why),
+                ) => Err(why),
                 | (CheckOutputFormat::Json, Ok(fixes)) => handle_json(&issues, &fixes, options, None),
                 | (CheckOutputFormat::JsonReport, Ok(fixes)) => handle_json(&issues, &fixes, options, Some(&report)),
+                | (CheckOutputFormat::Sarif, Ok(_)) => handle_sarif(&issues, options, report.render_context(&options.report)),
                 | (CheckOutputFormat::Human, Ok(fixes)) => {
                     let checked = handle(&issues, &fair_profiles, &paths, options, report.render_context(&options.report));
                     print!("{fixes}");
@@ -549,6 +557,15 @@ fn handle_json(issues: &CheckBatch, fixes: &FixReport, options: &AnalysisContext
             .map_err(|count| eyre!("ACORN found {count} issue{}", suffix(count)))
     })
 }
+fn handle_sarif(issues: &CheckBatch, options: &AnalysisContext, render_context: RenderContext<'_>) -> Result<(), Report> {
+    to_sarif(issues.as_slice(), render_context.documents)
+        .map(|output| println!("{output}"))
+        .and_then(|()| {
+            issues
+                .finish_status(options.report.extension.no_fail)
+                .map_err(|count| eyre!("ACORN found {count} issue{}", suffix(count)))
+        })
+}
 async fn prepare(source: &InputSource, options: &CommandOptions, format: Option<&MimeType>) -> Result<Prepared<Input>, Report> {
     match source {
         | InputSource::Location(location) => location.prepare(options).await,
@@ -615,7 +632,8 @@ pub async fn run(
     output: CheckOutputFormat,
     inference: &InferenceArgs,
 ) -> Result<(), Report> {
-    let is_silent = verbose.is_silent();
+    // SARIF stdout carries only the log, so status banners and external tool output are silenced.
+    let is_silent = verbose.is_silent() || output.is_sarif();
     let command_options = CommandOptions::init()
         .maybe_branch(branch.clone())
         .maybe_commit(commit.clone())

@@ -210,12 +210,12 @@ impl Source {
                 action: None,
             },
             | Location::Detailed {
-                scheme: Scheme::OCI | Scheme::SSH | Scheme::Unsupported,
+                scheme: Scheme::OCI | Scheme::S3 | Scheme::SSH | Scheme::Unsupported,
                 uri,
                 ..
             } if simple_as_remote => Self::Remote { name: None, identifier: uri },
             | Location::Detailed {
-                scheme: Scheme::OCI | Scheme::SSH | Scheme::Unsupported,
+                scheme: Scheme::OCI | Scheme::S3 | Scheme::SSH | Scheme::Unsupported,
                 uri,
                 ..
             } => Self::Unsupported(uri),

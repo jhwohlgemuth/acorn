@@ -97,7 +97,8 @@ complete -c acorn -n "__fish_acorn_using_subcommand check" -l output -d 'Check a
 human\t'Human-readable checks and fix summaries'
 json\t'Machine-readable checks and fix proposals'
 json-patch\t'RFC 6902 preview envelope for proposed document changes'
-json-report\t'Machine-readable checks, fix proposals and versioned category execution states'"
+json-report\t'Machine-readable checks, fix proposals and versioned category execution states'
+sarif\t'SARIF 2.1.0 diagnostic log for code-scanning and CI consumers'"
 complete -c acorn -n "__fish_acorn_using_subcommand check" -l backend -d 'Inference backend; CLI overrides `ACORN_INFERENCE_BACKEND`, then defaults to `acp`' -r -f -a "acp\t'Run a local Agent Client Protocol process'
 ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"
@@ -147,7 +148,8 @@ complete -c acorn -n "__fish_acorn_using_subcommand lint" -l output -d 'Check an
 human\t'Human-readable checks and fix summaries'
 json\t'Machine-readable checks and fix proposals'
 json-patch\t'RFC 6902 preview envelope for proposed document changes'
-json-report\t'Machine-readable checks, fix proposals and versioned category execution states'"
+json-report\t'Machine-readable checks, fix proposals and versioned category execution states'
+sarif\t'SARIF 2.1.0 diagnostic log for code-scanning and CI consumers'"
 complete -c acorn -n "__fish_acorn_using_subcommand lint" -l backend -d 'Inference backend; CLI overrides `ACORN_INFERENCE_BACKEND`, then defaults to `acp`' -r -f -a "acp\t'Run a local Agent Client Protocol process'
 ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
 openai\t'Call an OpenAI-compatible HTTP endpoint'"

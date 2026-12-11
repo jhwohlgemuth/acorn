@@ -74,6 +74,23 @@ The JSON check envelope reports unsuccessful schema findings for invalid bounds;
 
 ACORN recognizes `.md` and `.markdown` research activity files by their `schema: acorn/research-activity` frontmatter discriminator, in YAML front matter between `---` lines or TOML front matter between `+++` lines. Legacy Markdown previously exported by ACORN is also accepted. Ordinary Markdown remains plain text and is not selected by RAD directory discovery.
 
+## SARIF output
+
+`--output sarif` writes one [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log with a single run for code-scanning tools and CI dashboards:
+
+```sh
+acorn check path/to/project/index.json --output sarif > acorn.sarif
+```
+
+Standard output contains only the log: status banners and external tool output are suppressed, and errors stay on standard error. The selected checks, `--all`, `--no-fail`, and the exit status are the same as for `--output json`.
+
+- **Results.** A schema check produces one result per validation issue, and a prose check produces one result per Vale finding. Other checks produce one result each. Results follow check order.
+- **Rules.** A check's own rule ID, such as `vocabulary.canonical-change`, is kept exactly. Otherwise ACORN derives `acorn.prose.<vale-rule>`, `acorn.schema.<error-code>`, or `acorn.<category>`. Each rule appears once in `tool.driver.rules`, and a result's `ruleIndex` points at it.
+- **Levels.** Failed errors and warnings are `fail` results at `error` and `warning` level. Failed suggestions and informational checks are `fail` results at `note` level. Successful checks, shown with `--all`, are `pass` results at level `none`.
+- **Locations.** The artifact URI is the reported check path with `/` separators; absolute paths become `file://` URIs. A metadata path such as `meta.identifier` is a logical location. A physical region is included only when the finding resolves to one place in the source. Lines and columns are one-based and count Unicode code points (`columnKind: unicodeCodePoints`). Extracted text from PDF and other binary documents never receives a region.
+
+SARIF output does not include fix suggestions; `--suggest-fixes --output sarif` fails before analysis starts. Logs contain no command line, environment, working directory, credentials, or source text.
+
 ## Controlled-vocabulary checks
 
 For Research Activity Data, prose checks also compare authored values in `meta.keywords`, `meta.technology`, `meta.partners`, `meta.funders[*].name`, `contact.organization`, and `contact.affiliation` with ACORN's embedded vocabularies. The default `--fuzzy relaxed` profile reports high-precision relaxed-only canonical changes as warnings. Use strict matching or disable these findings without disabling other prose checks:

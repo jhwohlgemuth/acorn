@@ -170,6 +170,16 @@ fn test_check_patch_output_requires_suggestions() {
     assert!(matches!(arguments.command, Some(Commands::Check(arguments)) if arguments.output == CheckOutputFormat::Diff));
 }
 #[test]
+fn test_check_sarif_output_rejects_suggestions() {
+    let arguments = Arguments::try_parse_from(["acorn", "check", "activity.json", "--output", "sarif"]).expect("parse SARIF output");
+    assert!(matches!(&arguments.command, Some(Commands::Check(arguments)) if arguments.output == CheckOutputFormat::Sarif));
+    assert!(crate::commands::validate_watch_arguments(&arguments).is_ok());
+    let suggested = Arguments::try_parse_from(["acorn", "check", "activity.json", "--suggest-fixes", "--output", "sarif"])
+        .expect("parse SARIF suggestion output");
+    let error = crate::commands::validate_watch_arguments(&suggested).expect_err("SARIF suggestions should be rejected");
+    assert!(error.to_string().contains("--output sarif does not support --suggest-fixes"));
+}
+#[test]
 fn test_check_vale_directory_argument() {
     let arguments = Arguments::try_parse_from(["acorn", "check", "--vale-directory", "/opt/vale"]).expect("parse --vale-directory");
     match arguments.command {

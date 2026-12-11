@@ -7,7 +7,6 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 ## Implementation and design
 
 - [Integrate planning portfolios into the ACORN Browser Workspace](planning-workspace/index.md) — PWB-01 is ready: freeze the ACORN-native Planning page, `.wiki` semantics, ACORN/Planning/ACORN Dev catalog, future ast-grep rules and Waza loop before portable parser, UI and release work.
-- [Add SARIF output to acorn check](sarif-check-output.md) — SAR-01 is ready: host-only SARIF 2.1.0 mapping precedes diagnostic/source-region expansion, CLI integration and generated help.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.

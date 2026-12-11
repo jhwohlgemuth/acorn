@@ -146,7 +146,7 @@ Capabilities ACORN must add or generalize:
 - The existing [Research Graph](../browser-research-graph.md) and ACORN graph components supply presentation interaction patterns, not a schema or functional dependency on RAD nodes.
 - [Workspace design system publication](../../refactors/published-workspace-design-system.md) consumes the finished Planning components. Planning uses existing ACORN tokens/components and does not wait for the public package.
 - [Desktop Terminal](../desktop-terminal.md) remains separate. Planning copy commands must not depend on Terminal; if a future reviewed handoff is added, it requires explicit Terminal coordination.
-- The [SARIF check-output plan](../sarif-check-output.md) is unrelated to planning portfolios and remains in the analyzer/check queue. No analyzer result format is used to represent `.wiki` plans.
+- [SARIF check output](../../../docs/src/cli-reference/commands/check.md#sarif-output) is unrelated to planning portfolios. No analyzer result format is used to represent `.wiki` plans.
 - The nearest schema, WASM, library, CLI/build, web UI, and desktop native phases have separate locks. No phase starts while its exact shared file is owned by another implementation.
 
 # Validation strategy

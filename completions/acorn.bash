@@ -945,7 +945,7 @@ _acorn() {
                     return 0
                     ;;
                 --output)
-                    COMPREPLY=($(compgen -W "diff human json json-patch json-report" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "diff human json json-patch json-report sarif" -- "${cur}"))
                     return 0
                     ;;
                 --backend)

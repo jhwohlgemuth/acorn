@@ -284,6 +284,8 @@ Perform static analysis on research activity data and apply standardized best pr
     RFC 6902 preview envelope for proposed document changes
   - `json-report`:
     Machine-readable checks, fix proposals and versioned category execution states
+  - `sarif`:
+    SARIF 2.1.0 diagnostic log for code-scanning and CI consumers
 
 * `--backend <BACKEND>` — Inference backend; CLI overrides `ACORN_INFERENCE_BACKEND`, then defaults to `acp`
 

@@ -158,6 +158,8 @@ fn test_location_round_trips_supported_uri_schemes() {
     assert_eq!(serde_json::to_string(&Scheme::SSH).expect("serialize SSH scheme"), "\"ssh\"");
     assert_eq!(serde_json::from_str::<Scheme>("\"ssh\"").expect("deserialize SSH scheme"), Scheme::SSH);
     assert!(Scheme::from("oci").is_oci());
+    assert_eq!(Location::from("s3://bucket/key").scheme(), Scheme::S3);
+    assert_eq!(serde_json::to_string(&Scheme::S3).expect("serialize S3 scheme"), "\"s3\"");
 }
 #[test]
 fn test_repository_classification_requires_provider_domain() {
