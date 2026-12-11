@@ -4,7 +4,7 @@ This records the SPD-02 contract for a future read-only SharePoint source. The c
 
 ## Tenant feasibility status
 
-As of October 27, 2026, the operator has an enterprise SharePoint account, but no approved Entra public-client registration or delegated Graph consent has been identified. SPD-01 therefore remains blocked; browser access does not prove CLI Graph access. The tenant administrator or application owner needs to identify or approve a public-client application, its tenant/client IDs, system-browser loopback redirect and device-code policy, and the minimum delegated read scopes for this specific export. A read-only Graph metadata/content probe and same-revision byte comparison must then be recorded before any live-read claim. No Power Platform app, flow or permission was changed by this work.
+The operator has an enterprise SharePoint account, but no approved Entra public-client registration or delegated Graph consent has been identified. SPD-01 therefore remains blocked; browser access does not prove CLI Graph access. The tenant administrator or application owner needs to identify or approve a public-client application, its tenant/client IDs, system-browser loopback redirect and device-code policy, and the minimum delegated read scopes for this specific export. A read-only Graph metadata/content probe and same-revision byte comparison must then be recorded before any live-read claim. No Power Platform app, flow or permission was changed by this work.
 
 ## Operator boundary
 

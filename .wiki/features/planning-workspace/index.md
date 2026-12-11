@@ -20,7 +20,7 @@ Scope: the local `~/dev/re/okf-plan-browser` repository and its published capabi
 
 # Goal
 
-Make ACORN Browser Workspace the single local-first web and Desktop home for research tools and `.wiki` planning portfolios. A user should be able to load a local project or GitHub/GitLab repository once, then inspect research activities and its planning portfolio through the same selected workspace, source provenance, credential, refresh, file-tree, storage, search, drawer, graph, theme, accessibility, and native host infrastructure.
+Make ACORN Browser Workspace the single local-first web and Desktop home for research tools and `.wiki` planning portfolios. A user should be able to load a local project or GitHub/GitLab repository once, then inspect research activities and its planning portfolio through the same selected workspace, source provenance, credential, refresh, file-tree, storage, search, drawer, graph, theme, accessibility, and native host infrastructure, while preserving project boundaries: a plan portfolio is related only to RAD/research source content under the same parent project root adjacent to that `.wiki` directory.
 
 The Planning capability appears directly below **Portfolio** in the Workspace navigation. It is a page with four tabs, with **Overview** first and selected by default:
 
@@ -38,6 +38,7 @@ Fold the useful OKF Plan Browser about material into ACORN's existing **About** 
 ## In scope
 
 - Read-only local and remote `.wiki` portfolio loading through ACORN's existing workspace and repository buckets.
+- Three distinct source modes: one or more project folders with `.wiki` roots, a standalone `.wiki` folder/collection, and one or more project folders with no `.wiki` roots. A project-wiki mode may associate its plans only with RAD/source files beneath the same adjacent project parent; standalone planning and no-wiki research collections never gain inferred cross-project plan relationships.
 - Multiple repositories in one ACORN workspace, with existing bucket provenance, branch/ref pinning, cancellation, retry, credential, and refresh behavior.
 - Portable plan/frontmatter/phase/link models and strict, diagnostic parser behavior implemented in ACORN crates.
 - Overview dashboard and prioritized plan list, Phase Tracker, Plan Network, Search, and accessible plan/document detail surfaces.
@@ -78,7 +79,7 @@ ACORN capabilities to reuse:
 
 Capabilities ACORN must add or generalize:
 
-- portable plan/phase/Epic/frontmatter/source-document values and diagnostics;
+- portable plan/phase/Epic/frontmatter/source-document values and diagnostics, including source mode and immediate-parent project identity;
 - YAML frontmatter plus Markdown section/phase/link parsing in Rust;
 - deterministic plan edge extraction and portfolio projections;
 - Markdown rendering with safe internal/external link and bounded asset resolution;
@@ -106,7 +107,9 @@ Capabilities ACORN must add or generalize:
 - **Markdown safety:** render a supported CommonMark/GFM subset into typed Dioxus nodes; reject raw HTML, scripts, remote object frames, unsafe schemes, and traversal. Open external links safely. Link source documents and local assets through a relative-path resolver.
 - **Assets:** image types already supported by the workspace remain in the initial asset path. PDF/Pikchr viewer support is explicitly added only for loaded `.wiki` assets with bounded size/count; no arbitrary executable or office attachment support is implied.
 - **Remote loading:** existing ACORN GitHub/GitLab behavior remains authoritative. Do not import OKF's independent repository fetch, credential, CORS-proxy, archive parser, or Tauri request path into ACORN.
-- **Multi-repository identity:** a plan ID includes the workspace bucket/repository identity and normalized `.wiki` path. Display titles are not identifiers.
+- **Project affinity:** the `.wiki` root's immediate parent is its project boundary. Plans in `project/.wiki/` may relate to research/source files only under `project/`; never infer a link to another loaded project or bucket merely because the plan title, package, path fragment or repository workspace is similar.
+- **Source modes:** classify loaded roots as project collections with adjacent `.wiki`, standalone `.wiki` collections, or project collections with no `.wiki`. Keep the modes separate in source identity, filters and UI labels even when they coexist in one workspace. A standalone `.wiki` can render its own portfolio but has no RAD association. A no-wiki project collection renders research content but no Planning portfolio.
+- **Multi-repository identity:** a plan ID includes the workspace bucket/repository identity, project root identity and normalized `.wiki` path. Display titles are not identifiers.
 - **Skills source:** ACORN, Planning, and ACORN Dev remain separate canonical skill folders. ACORN's packaging script becomes a catalog packager; Planning stays in `.agents/skills/planning`, and the ACORN-specific development recipes plus consolidated code/Rust guidance stay in `.agents/skills/acorn-dev` to avoid generated source copies or competing instructions.
 - **Skill plus rules:** the future deterministic code-enforcement layer belongs beside `acorn-dev` as AST rules, not as a fourth skill. PWB-10A defines the boundary, metadata, routing and test contract; ast-grep rules are introduced in a later bounded implementation phase when the rule catalog and supported language/runtime are frozen. Natural-language guidance remains for judgment; rules handle only repeatable structural cases such as prohibited syntax and deterministic API patterns.
 - **Waza:** Waza is a development and CI tool, not a browser/Desktop runtime dependency. Model-backed evaluation remains opt-in; offline checks and deterministic grader tests are required gates.
@@ -115,9 +118,12 @@ Capabilities ACORN must add or generalize:
 # Acceptance criteria
 
 - A workspace loaded from a local folder or GitHub/GitLab URL recognizes every exact `.wiki` path as a special planning folder in the loaded tree, with a unique icon, distinct non-color-only label/accent, and an accessible name.
+- With no planning roots loaded, Overview offers a clearly labeled sample-data action; the synthetic OKF planning fixture is marked as sample data, is offline/bundled, has an explicit remove/reset path, and cannot silently replace an existing research or project wiki workspace.
+- Plans from `project/.wiki` are associated only with RAD/research files below that same `project/` parent. A plan in one loaded project never auto-associates with a RAD file in another project, and loading a standalone `.wiki` or multiple folders without `.wiki` never fabricates a project-plan relationship.
+- The UI distinguishes project-with-wiki, standalone-wiki, and no-wiki project-collection modes, including mixed workspaces containing more than one mode.
 - A user can navigate from Portfolio to Planning, land on the leftmost Overview tab, select Overview/Phase Tracker/Plan Network/Search, and deep-link tab/plan/phase state without losing the existing research workspace.
 - `.wiki/index.md`, folder-plan `index.md` entrypoints, adjacent Markdown, frontmatter, phases, links, tags, OS labels, packages, and assets produce stable, deterministic projections.
-- Overview visualizes phase-status counts, plan/Epic and status distributions, ready/in-progress/blocked/waiting work, impact/difficulty, source coverage, warnings, and estimated effort with equivalent accessible text.
+- Overview visualizes phase-status counts, plan/Epic and status distributions, ready/in-progress/blocked/waiting work, impact/difficulty, source coverage, warnings, and estimated effort with equivalent accessible text. When no planning roots are loaded, its empty state offers a prominent **Load sample OKF planning wiki data** button that loads only an explicitly bundled, synthetic planning fixture and never changes the persisted research workspace without consent.
 - The Overview list defaults to the root portfolio's explicit queue; the familiar ACORN sort/filter/view/reset controls live in **Settings**. Alternate sorting never reassigns the persistent visual identity of the authoritative top three plans, and filters do not promote replacement top-priority plans.
 - When the explicit queue is unavailable, the documented stable fallback and warning are shown.
 - Phase Tracker exposes planned, ready, in-progress, waiting-on-validation, and blocked phases plus Epic coordination records; no completed phases are fabricated or retained from source order.
@@ -145,7 +151,7 @@ Capabilities ACORN must add or generalize:
 
 # Validation strategy
 
-- Start with fixtures copied or minimized from the OKF test/e2e corpus, then recast expected values through Rust types rather than retaining TypeScript helpers.
+- Start with fixtures copied or minimized from the OKF test/e2e corpus, then recast expected values through Rust types rather than retaining TypeScript helpers. Select or derive a bounded synthetic subset as the bundled empty-Overview sample and verify that no private/real `.wiki` content enters it.
 - Cover malformed YAML, unknown fields, malformed phase sections, mixed new/legacy phase syntax, coordination Epics, adjacent documents, `os:<name>` labels, Unicode headings, duplicate phase IDs, unresolved/ambiguous links, relative traversal, symlink-like paths, missing assets, and huge response/file limits.
 - Prove deterministic projections: parsing the same bytes yields the same plan/edge/search/priority arrays and hashes.
 - Pin one representative multi-repository `.wiki` fixture with a local root and simulated GitHub/GitLab snapshots.
@@ -173,10 +179,10 @@ Capabilities ACORN must add or generalize:
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: PWB-01
-- Exact write set: `crates/acorn-schema/src/planning/mod.rs` (new), `crates/acorn-schema/src/planning/tests.rs` (new), `crates/acorn-schema/src/lib.rs`, `tests/fixtures/planning/`
+- Exact write set: `crates/acorn-schema/src/planning/mod.rs` (new), `crates/acorn-schema/src/planning/tests.rs` (new), `crates/acorn-schema/src/lib.rs`, `tests/fixtures/planning/` with project-with-wiki, standalone-wiki, no-wiki and mixed-source cases
 - Primary integration lock: planning schema roots
-- Outcome: Define strict serde/JSON Schema-friendly values for portfolio plan metadata, plan/Epic kind, statuses, phase descriptors, links, diagnostics, source identity, ordered priority entries, supported OS tags, and bounded adjacent document/asset references. Do not put Markdown or host I/O in this crate.
-- Focused validation: Unknown-field, enum, missing-title, `execution: phased/coordination`, phase-budget, package/tag, OS-label, stable-ID, path, and round-trip tests; `cargo nextest run --package acorn-schema planning`; portability check for the selected feature set
+- Outcome: Define strict serde/JSON Schema-friendly values for portfolio plan metadata, plan/Epic kind, statuses, phase descriptors, links, diagnostics, source identity, project parent identity, project-with-wiki/standalone-wiki/no-wiki source mode, ordered priority entries, supported OS tags, and bounded adjacent document/asset references. Do not put Markdown or host I/O in this crate.
+- Focused validation: Unknown-field, enum, missing-title, `execution: phased/coordination`, phase-budget, package/tag, OS-label, stable-ID, project-boundary/source-mode/path, and round-trip tests; `cargo nextest run --package acorn-schema planning`; portability check for the selected feature set
 - Handoff: Freeze the portable value vocabulary and serde diagnostics, then make parser work independent of UI or host I/O.
 
 ## PWB-03 — Parse `.wiki` portfolios and build deterministic projections
@@ -186,7 +192,7 @@ Capabilities ACORN must add or generalize:
 - Prerequisites: PWB-02
 - Exact write set: `crates/acorn-lib/src/io/planning/mod.rs` (new), `crates/acorn-lib/src/io/planning/parser.rs` (new), `crates/acorn-lib/src/io/planning/projection.rs` (new), `crates/acorn-lib/src/io/planning/tests.rs` (new), `crates/acorn-lib/src/io/mod.rs`, `tests/fixtures/planning/`
 - Primary integration lock: planning parser and graph contract
-- Outcome: Parse YAML frontmatter and Markdown into PWB-02 values; derive phases, dependencies, phase references, Epic child links, headings, index priority order, time estimates, search text, adjacent documents, assets, and diagnostics entirely from supplied bytes/paths. Resolve same-repository links safely and identify unique `.wiki` roots without host access.
+- Outcome: Parse YAML frontmatter and Markdown into PWB-02 values; derive phases, dependencies, phase references, Epic child links, headings, index priority order, time estimates, search text, adjacent documents, assets, and diagnostics entirely from supplied bytes/paths. Resolve same-repository links safely, identify unique `.wiki` roots and their immediate project parents, and derive a standalone/project-with-wiki/no-wiki source mode without host access. A plan never receives an association outside its `.wiki` parent's project boundary.
 - Focused validation: `cargo nextest run --package acorn-lib planning`; deterministic fixture snapshots; malicious path/link, malformed frontmatter, CRLF/LF, duplicate phase/link, coordination, adjacent document, missing asset, and large-input budget tests
 - Handoff: Freeze portfolio/graph/search projections and the warning model before any WASM or UI consumer.
 
@@ -197,31 +203,31 @@ Capabilities ACORN must add or generalize:
 - Prerequisites: PWB-03
 - Exact write set: `crates/acorn-wasm/src/` planning leaf (new), `crates/acorn-wasm/src/lib.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/tests/workspace.rs`, `crates/acorn-web/src/tests/planning.rs` (new)
 - Primary integration lock: acorn-wasm public bindings
-- Outcome: Add a bounded serialized planning request/result adapter and workspace projection for multiple buckets. Preserve `.wiki` root and source identity, associate plan paths with bucket provenance, cap project/file/asset/search work, and recompute deterministically from existing immutable workspace files rather than storing a second editable portfolio copy.
-- Focused validation: WASM request/response round trips, multi-bucket identity, worker fallback if applicable, empty/unreadable/malformed source, 10,000-file/256 MiB bound behavior, `cargo test -p acorn-web`, and `cargo check -p acorn-wasm --target wasm32-unknown-unknown`
+- Outcome: Add a bounded serialized planning request/result adapter and workspace projection for multiple buckets. Preserve `.wiki` root, immediate parent project, source mode and source identity; associate plan paths with bucket provenance and only same-parent RAD/source files; cap project/file/asset/search work; and recompute deterministically from existing immutable workspace files rather than storing a second editable portfolio copy.
+- Focused validation: WASM request/response round trips, multi-bucket identity, same-parent association and negative cross-project/no-wiki/standalone cases, worker fallback if applicable, empty/unreadable/malformed source, 10,000-file/256 MiB bound behavior, `cargo test -p acorn-web`, and `cargo check -p acorn-wasm --target wasm32-unknown-unknown`
 - Handoff: Record the stable browser projection API and make route/file-tree/UI phases independent of parser internals.
 
-## PWB-05 — Recognize `.wiki` sources and special folder presentation
+## PWB-05 — Classify `.wiki` source modes and project-local associations
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: PWB-04; existing repository loader and file-tree behavior
 - Exact write set: `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/assets/remote.js`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/workspace.rs`, `crates/acorn-web/assets/remote.test.mjs`, `crates/acorn-web/scripts/parity-smoke.mjs`
 - Primary integration lock: workspace file-tree and source loading
-- Outcome: Detect exact `.wiki` path components in local and remote sources; show a unique planning icon and a distinct accessible label/accent in every loaded-tree directory; surface `.wiki` folder counts/source state; retain Markdown and existing image bytes; and qualify bounded PDF/Pikchr planning-asset path ingestion without broadening unrelated workspace formats.
-- Focused validation: Local folder/drop and GitHub/GitLab `.wiki` fixtures; `.wiki-other` negative case; hidden/file-path normalization; icon/name in light/dark/high-contrast; 200% zoom; tree keyboard semantics; no credential/source regressions; remote size/cancellation tests
-- Handoff: Freeze `.wiki` recognition and visual semantics before any Planning page claim depends on it.
+- Outcome: Detect exact `.wiki` path components in local and remote sources; classify each loaded member as project with wiki, standalone wiki, or project without wiki; retain the `.wiki` immediate parent as the only allowed RAD/project-association root; show a unique planning icon, source-mode text and a distinct accessible label/accent in every loaded-tree directory; surface `.wiki` folder counts/source state; retain Markdown and existing image bytes; and qualify bounded PDF/Pikchr planning-asset path ingestion without broadening unrelated workspace formats. Never attach a plan to RAD/source files outside the same parent, and never attach a standalone wiki to a no-wiki project merely because both are loaded.
+- Focused validation: Local folder/drop and GitHub/GitLab project-with-wiki, standalone-wiki, no-wiki and mixed-mode fixtures; same-parent RAD association and cross-project/standalone negative cases; `.wiki-other` negative case; hidden/file-path normalization; icon/name in light/dark/high-contrast; 200% zoom; tree keyboard semantics; no credential/source regressions; remote size/cancellation tests
+- Handoff: Freeze `.wiki` recognition, source-mode classification, project-local RAD affinity and visual semantics before any Planning page claim depends on it.
 
 ## PWB-06 — Add the Planning route and Overview tab
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: PWB-05
-- Exact write set: `crates/acorn-web/src/planning/mod.rs` (new), `crates/acorn-web/src/planning/overview.rs` (new), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/planning.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`
+- Exact write set: `crates/acorn-web/src/planning/mod.rs` (new), `crates/acorn-web/src/planning/overview.rs` (new), `crates/acorn-web/src/planning/sample.rs` (new), `crates/acorn-web/assets/examples/planning/` (new bounded synthetic `.wiki`), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/planning.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`
 - Primary integration lock: shared workspace page and route
-- Outcome: Add **Planning** immediately below **Portfolio** and a reusable Planning shell whose leftmost **Overview** tab is selected by default. Render a bounded dashboard with at least phase counts by status, plan/Epic counts and status distribution, blocked/ready work, repository/package coverage, impact/difficulty distribution, and estimated active work. Below the dashboard, render the plan list in explicit `.wiki/index.md` priority order by default and add the normal ACORN sort/filter controls inside a collapsed-or-expanded **Settings** section. The top three plans from authoritative source priority always retain an extra visual treatment across every alternate sort/filter mode unless a plan is excluded from the filtered result; their visual rank is not reassigned after sorting. Show Plan/Epic state, next phase, counts, source provenance and warnings, and open detail without discarding research selection.
-- Focused validation: Default leftmost tab and deep-link fallback, dashboard totals versus source fixtures, explicit/fallback ordering, every sort/filter/reset control in Settings, top-three emphasis independent of alternate sorting and non-color accessibility, multi-repo labels, Epic treatment, empty/malformed warning states, keyboard/mobile, `cargo test -p acorn-web`
-- Handoff: Freeze tab URLs, dashboard metrics, Settings controls and stable authoritative top-three identity; retain shared row/drawer semantics for later tabs.
+- Outcome: Add **Planning** immediately below **Portfolio** and a reusable Planning shell whose leftmost **Overview** tab is selected by default. When no plan source is loaded, Overview renders a prominent **Load sample OKF planning wiki data** action backed by a bundled synthetic fixture and a reviewed load/remove flow. The page labels project-with-wiki, standalone-wiki and no-wiki members explicitly; Overview never combines unrelated project-plan relationships merely because a workspace contains multiple buckets. Render a bounded dashboard with at least phase counts by status, plan/Epic counts and status distribution, blocked/ready work, repository/package coverage, impact/difficulty distribution, and estimated active work. Below the dashboard, render the plan list in explicit `.wiki/index.md` priority order by default and add the normal ACORN sort/filter controls inside a collapsed-or-expanded **Settings** section. The top three plans from authoritative source priority always retain an extra visual treatment across every alternate sort/filter mode unless a plan is excluded from the filtered result; their visual rank is not reassigned after sorting. Show Plan/Epic state, next phase, counts, source provenance and warnings, and open detail without discarding research selection.
+- Focused validation: Default leftmost tab and deep-link fallback, dashboard totals versus source fixtures, explicit/fallback ordering, every sort/filter/reset control in Settings, top-three emphasis independent of alternate sorting and non-color accessibility, mixed source-mode labels, same-parent relations and cross-project negatives, multi-repo labels, Epic treatment, malformed warning states, empty-state **Load sample OKF planning wiki data** button/load/label/remove behavior and no-silent-replacement review path, keyboard/mobile, `cargo test -p acorn-web`
+- Handoff: Freeze tab URLs, dashboard metrics, Settings controls, stable authoritative top-three identity and the empty-state sample-data action; retain shared row/drawer semantics for later tabs.
 
 ## PWB-07 — Add the Phase Tracker tab
 
@@ -241,8 +247,8 @@ Capabilities ACORN must add or generalize:
 - Prerequisites: PWB-06; PWB-03 graph projections
 - Exact write set: `crates/acorn-web/src/planning/network.rs` (new), `crates/acorn-web/src/planning/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/planning.rs`, `crates/acorn-web/assets/effects.js` and graph script files only where an existing shared interaction hook is proven reusable
 - Primary integration lock: browser graph presentation
-- Outcome: Implement **Plan Network**, reusing ACORN's bounded SVG, pan/zoom, minimap/list/focus patterns. Distinguish dependency, reference, phase-reference, and Epic-child edges; offer force-like deterministic layout, dependency layers, repository, status, and OS grouping; emphasize blocked paths and selected neighborhoods; and provide full keyboard/list fallback.
-- Focused validation: Cycles, duplicate edges, missing targets, external links, 0/1/2-hop filtering, blocked path, 1,500-node/3,000-edge caps or updated measured limits, deterministic layout, pan/zoom/reset, reduced motion, screen-reader node/edge description, responsive/forced-colors behavior
+- Outcome: Implement **Plan Network**, reusing ACORN's bounded SVG, pan/zoom, minimap/list/focus patterns. Distinguish dependency, reference, phase-reference, and Epic-child edges; keep project-local scopes visible and do not infer plan/RAD edges across buckets or beyond a `.wiki` root's immediate project parent; offer force-like deterministic layout, dependency layers, repository, status, and OS grouping; emphasize blocked paths and selected neighborhoods; and provide full keyboard/list fallback.
+- Focused validation: Cycles, duplicate edges, missing targets, external links, same-parent project associations, cross-project/standalone/no-wiki negative cases, 0/1/2-hop filtering, blocked path, 1,500-node/3,000-edge caps or updated measured limits, deterministic layout, pan/zoom/reset, reduced motion, screen-reader node/edge description, responsive/forced-colors behavior
 - Handoff: Freeze graph labels and source edge semantics for Search/detail navigation and WDS catalog updates.
 
 ## PWB-09 — Add Planning Search
@@ -330,5 +336,5 @@ Capabilities ACORN must add or generalize:
 - Exact write set: `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `README.md`, `ARCHITECTURE.md`, `docs/src/` focused workspace/skill pages, `crates/acorn-web/design-system/components.json`, `.wiki/features/planning-workspace/`, `.wiki/features/index.md`, `.wiki/features/acorn-browser-workspace/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: planning workspace release gate
 - Outcome: Fold OKF planning-browser capability, source lineage, local-first model, supported GitHub/GitLab/local sources, Planning page, Skills tabs, Waza workflow, privacy, release limits, and AI disclosure into one ACORN About/project overview. Update architecture and acceptance records, run serialized gates and representative local/browser/Desktop/package sessions, verify the current public ACORN site/package build where authorized, and retire this plan only after durable docs/tests/release evidence replace it.
-- Focused validation: Overview/Phase Tracker/Plan Network/Search/local and remote multi-bucket/browser/Desktop flows; dashboard totals, Settings controls, top-three emphasis, `.wiki` folder icon/accent/accessibility; ACORN/Planning/ACORN Dev Skills downloads/native Save; ast-grep rule suite and skill-rule linkage; Waza offline suite; generated skill drift; `make lint`; `make test`; `make check-wasm`; `git diff --check`; planning validator; current documentation build/link and skill packaging checks
+- Focused validation: Overview/Phase Tracker/Plan Network/Search/local and remote multi-bucket/browser/Desktop flows; empty Overview sample-data load/remove, dashboard totals, Settings controls, top-three emphasis, `.wiki` folder icon/accent/accessibility; ACORN/Planning/ACORN Dev Skills downloads/native Save; ast-grep rule suite and skill-rule linkage; Waza offline suite; generated skill drift; `make lint`; `make test`; `make check-wasm`; `git diff --check`; planning validator; current documentation build/link and skill packaging checks
 - Handoff: Record all accepted, unsupported, and deferred rows. Delete completed plan phases and retire all wiki references after the code, tests, catalog, About page, architecture, and acceptance evidence are durable.

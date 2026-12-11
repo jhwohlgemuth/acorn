@@ -8,6 +8,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 - [Integrate planning portfolios into the ACORN Browser Workspace](planning-workspace/index.md) — PWB-01 is ready: freeze the ACORN-native Planning page, `.wiki` semantics, ACORN/Planning/ACORN Dev catalog, future ast-grep rules and Waza loop before portable parser, UI and release work.
 - [Add SARIF output to acorn check](sarif-check-output.md) — SAR-01 is ready: host-only SARIF 2.1.0 mapping precedes diagnostic/source-region expansion, CLI integration and generated help.
+- [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — DBA-02 SQLite current/revision resolution is ready; renderers and provenance follow.
@@ -44,14 +45,11 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 - [Browser RADS project templates and editor URL intake](browser-rads-templates.md) — TPL-06 packaged template/deep-link/keyboard and native-save acceptance only.
 - [Research activity graph in the ACORN browser](browser-research-graph.md) — Graph/Turtle and bucket provenance implemented; GPH-07 combined-source acceptance remains.
 - [Add an optional USWDS theme to the ACORN browser workspace](uswds-browser-theme.md) — USW-05 observed screen-reader and live-map keyboard acceptance only.
-- [Live GitLab bot status feed](gitlab-bot-live-status.md) — Feed/auth implemented; GBO-01/02 sustained-client and deployment credential/origin acceptance remain.
-- [Opt-in netrc authentication for native downloads](netrc-support.md) — Implementation/macOS/Linux evidence accepted; NTR-07 native Windows acceptance deferred. Earthdata excluded.
 - [Needle routing, executor adapters, and Needle 3 release](needle-routing-release.md) — PAR-16, ADP-06/07 and NDL-02/06 consolidated; all Needle work indefinitely owner-deferred. Non-Needle agents, MCP and adapters unaffected.
 
 ## Coordination
 
 - [PowerApp and Power Automate highlight intake portfolio](powerapps-jsonl-intake/index.md) — Coordinates approval release, fallback, shared deployment and scheduled sync; no duplicate phases.
-- [Live bot observability over SSE](sse-bot-observability.md) — Coordinates GBO live acceptance and ABW-70 native/deployment checks; hosted-web implementation accepted.
 - [Ask routing and sidecar coordination](slm-sidecars.md) — Coordinates deferred routing release and independent Swift/Julia feasibility; no duplicate phases.
 - [Discovery and Enrichment](discovery-enrichment/index.md) — Coordinates deterministic-first discovery, structured enrichment, agent-assisted ambiguity, caption proposals and visual similarity.
 - [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md) — Coordinates non-RAD concepts, traceable reasoning and nanopublication evidence without confusing them with RAD facts.

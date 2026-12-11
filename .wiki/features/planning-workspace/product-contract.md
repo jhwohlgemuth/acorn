@@ -14,6 +14,8 @@ ACORN navigation remains a single Workspace shell:
 
 The Planning route is immediately after Portfolio because both summarize loaded content, but they represent different domains: Portfolio summarizes validated research activities; Planning summarizes `.wiki` plans. A shared workspace can contain either or both. One route must never reinterpret a planning Markdown file as a research activity.
 
+Planning-to-research association is project-local. For a path shaped `project/.wiki/...`, plan documents and assets may be connected only to RAD/research source files beneath the same `project/` parent. The UI must not infer a relationship across sibling project folders, repository buckets, or similarly named packages. Classify each loaded source as one of: **project with wiki**, **standalone `.wiki`**, or **project without `.wiki`**. A mixed workspace may contain all three, but their scopes remain separate and are labeled explicitly.
+
 ## Planning page
 
 The Planning page has one tab list and a single persisted active-tab query parameter. **Overview** is the leftmost and default tab:
@@ -27,7 +29,9 @@ There is no separate Priorities tab. Tab semantics reuse ACORN's existing shared
 
 ### Overview
 
-Overview combines a portfolio dashboard with the ordered plan list. The dashboard should begin with concise, accessible visualizations rather than a wall of counters. At minimum, show:
+Overview combines a portfolio dashboard with the ordered plan list. When no project-with-wiki or standalone-wiki root is loaded, display a planning-specific empty state with a prominent **Load sample OKF planning wiki data** button. The action loads a bundled synthetic `.wiki` fixture, marks it clearly as sample data, and either creates a temporary/sample planning source in a blank Planning state or requires explicit review before changing a workspace that already contains unrelated research files. It must not fetch the network, store credentials, infer project/RAD relationships, or silently replace an existing project wiki. Provide a reset/remove-sample action and retain the normal local/GitHub/GitLab loading path.
+
+When plans are present, the dashboard begins with concise, accessible visualizations rather than a wall of counters. At minimum, show:
 
 - phase counts by `planned`, `ready`, `in-progress`, `waiting-on-validation`, and `blocked`;
 - plan/Epic counts and plan-status distribution;
@@ -53,8 +57,7 @@ Place the familiar ACORN workspace sort, filter, search, view and reset controls
 - parse-warning state; and
 - quick text/regex search.
 
-Rows/cards show title, description, repository, status, phase counts, next phase, remaining-time estimate, impact, difficulty, tags/packages, source warning, and priority position from the authoritative index. Selecting one opens the plan detail panel and updates deep-link state.
-
+Rows/cards show title, description, repository, status, phase counts, next phase, remaining-time estimate, impact, difficulty, tags/packages, source warning, and priority position from the authoritative index. Selecting one opens the plan detail panel and updates deep-link state. Related research activity/source controls enumerate only files from the same immediate project parent. Standalone wiki rows show no related RAD list; no-wiki project sources do not create a synthetic plan row.
 The first three plans in authoritative source priority receive a persistent “Top priority” visual treatment: stronger card/row outline, rank marker, heading emphasis, and optional compact action/summary density. The identity and rank markers are calculated before user sorting or filtering. Alternate sorts may move the plans within the visible list but must not transfer or recompute the top-three emphasis. Filtering a top plan out removes it from view; another plan is not promoted into its visual rank. The treatment includes rank text/semantics and remains distinguishable under forced colors, grayscale and keyboard focus.
 
 ### Phase Tracker
@@ -82,7 +85,7 @@ Edge kinds:
 - `phase-reference` — uniquely owned phase ID referenced from another plan; and
 - `epic-child` — an executable plan linked from a coordination Epic.
 
-The tab supports plan/Epic/status/repository/tag filters, edge-type filters, plan text search, blocked-path highlighting, selected-node neighborhoods at 0/1/2 hops, deterministic layout modes by dependency layer, repository, status, and OS label, and node preview/detail. Keyboard users receive the equivalent ordered node/list view and explicit connection details. A graph with unresolved/cyclic links still renders valid nodes and lists diagnostics.
+The tab supports plan/Epic/status/repository/tag filters, edge-type filters, plan text search, blocked-path highlighting, selected-node neighborhoods at 0/1/2 hops, deterministic layout modes by dependency layer, repository, status, and OS label, and node preview/detail. Plan-to-plan edges remain governed by planning source links across their own documented scope. If RAD nodes are offered in a combined optional layer, show only same-project `project/.wiki` to `project/...` relationships; standalone `.wiki` and no-wiki project sources cannot create RAD edges. Keyboard users receive the equivalent ordered node/list view and explicit connection details. A graph with unresolved/cyclic links still renders valid nodes and lists diagnostics.
 
 ### Search
 
@@ -118,9 +121,17 @@ Internal links resolve relative to the source document. Plan links may target a 
 
 The raw Markdown source is always available. Rich rendering supports a CommonMark/GFM subset, code blocks, tables, task-list-like content, headings, emphasis, links and images. Raw HTML, `<script>`, event handlers, external styles, forms, iframes and unsafe URLs are not rendered.
 
-## `.wiki` folder semantics
+## Source mode and `.wiki` folder semantics
 
 A directory is a planning wiki root only when a path component is exactly `.wiki`. Names like `.wiki-backup`, `wiki`, or `planning.wiki` do not receive this treatment unless another documented source marker identifies them.
+
+Determine source mode from the loaded root and path, not from plan title or metadata:
+
+- **Project with wiki:** the source is/contains `project/.wiki`. Plans belong to `project/`; only research/RAD files below that project may appear in related activity/source panels, package relationships or combined graph projections.
+- **Standalone `.wiki`:** the selected root is a `.wiki` directory or a collection whose members are `.wiki` roots without adjacent project content. Render the planning portfolio normally, but show “Standalone planning wiki” and no RAD association. A standalone wiki never scans sibling buckets to invent project affinity.
+- **Project without `.wiki`:** the source contains research/project files but no exact `.wiki` root. Keep it in research Portfolio/Review workflows and show no plans for that source. Its RAD files are not eligible to attach to a standalone `.wiki` elsewhere in the workspace.
+
+A collection is evaluated member-by-member. If a selected parent contains two project folders, one with `.wiki`, and a RAD-only folder, the first retains its local association while the second remains a no-wiki research source. Do not flatten all paths into one global project namespace.
 
 Every planning root in the loaded tree:
 
@@ -131,7 +142,7 @@ Every planning root in the loaded tree:
 - retains the normal expand/collapse keyboard behavior; and
 - may link directly to the Planning page scoped to that bucket.
 
-The unique icon and accent may be theme-aware, but color never carries the meaning alone. This applies to local folder trees, remote bucket trees, detail/source trees, and any future native source picker summary.
+The unique icon and accent may be theme-aware, but color never carries the meaning alone. This applies to local folder trees, remote bucket trees, detail/source trees, and any future native source picker summary. The parent/root tree also labels the source mode, and detail/graph views show the project association or explicitly state that the planning source is standalone.
 
 ## Skills page
 

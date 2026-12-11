@@ -43,6 +43,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
 | SAR-01 | [Add SARIF output to acorn check](features/sarif-check-output.md) | analyzer/check contract |
+| RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (external contract documentation) |
 | PWB-01 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning product contract |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
@@ -83,7 +84,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 
 ## Acceptance and external systems
 
-ABW's implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in ABW's matrix. ACK-01 can consume the implemented host contracts before broad acceptance. GBO, TPL, GPH, USW and NTR retain their specific unobserved acceptance rows. ABW-97 is a host-session blocker, not an ongoing product-code lock.
+ABW's implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in ABW's matrix. ACK-01 can consume the implemented host contracts before broad acceptance. TPL, GPH and USW retain their specific unobserved acceptance rows. ABW-97 is a host-session blocker, not an ongoing product-code lock.
 
 Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACD macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 
@@ -110,10 +111,8 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | browser and desktop template acceptance |
 | [Research activity graph in the ACORN browser](features/browser-research-graph.md) | GPH-07 (blocked) | browser acceptance and documentation |
 | [Pilot optional CEL metadata validation profiles](features/cel-validation-profile-pilot.md) | CEL-01 (blocked) | CEL pilot contract |
-| [Live GitLab bot status feed](features/gitlab-bot-live-status.md) | GBO-01 (planned) | GitLab bot HTTP and runtime state |
 | [Julia decision sidecar profile](features/julia-decision-sidecar.md) | JUL-01 (planned) | Julia adoption decision |
 | [Needle routing, executor adapters, and Needle 3 release](features/needle-routing-release.md) | PAR-16 (blocked) | Router release gate |
-| [Opt-in netrc authentication for native downloads](features/netrc-support.md) | NTR-07 (blocked) | Documentation generation |
 | [Intake approval pilot acceptance and cutover](features/powerapps-jsonl-intake/approval-release/index.md) | PA-40B (blocked) | Power Platform user acceptance |
 | [Retained GitLab intake fallback hardening](features/powerapps-jsonl-intake/gitlab-fallback-hardening/index.md) | PA-15 (blocked) | GitLab intake route |
 | [PowerApp and Power Automate highlight intake portfolio](features/powerapps-jsonl-intake/index.md) | Coordination only | Child phases own locks |
@@ -124,7 +123,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Mint persistent names for research activities](features/rad-activity-identifiers.md) | AID-02 (blocked) | acorn-schema RAD public API |
 | [Headless CI SharePoint JSONL download](features/sharepoint-headless-ci-download/index.md) | HCI-01 (blocked) | isolated CI federation provisioning. |
 | [Ask routing and sidecar coordination](features/slm-sidecars.md) | Coordination only | Child phases own locks |
-| [Live bot observability over SSE](features/sse-bot-observability.md) | Coordination only | Child phases own locks |
 | [Swift SLM capability profile](features/swift-slm-profile.md) | SLM-01 (blocked) | SLM release gate |
 | [Add an optional USWDS theme to the ACORN browser workspace](features/uswds-browser-theme.md) | USW-05 (planned) | browser theme acceptance |
 | [Automated JSONL management with the Vergil GitLab bot](features/vergil-gitlab-jsonl-automation/index.md) | BOT-01 (blocked) | deployment approvals |

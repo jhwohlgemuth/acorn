@@ -54,7 +54,7 @@ Soundex retains the first ASCII letter, does not let `H` or `W` reset adjacent-c
 
 The slide-specific uncapped/long-string Winkler variants, Double Metaphone, Metaphone 3, positional n-gram weighting, the month-error heuristic, geographic distance, and a general domain-rule engine are unsupported. Double Metaphone and Metaphone 3 remain deferred because the supplied source names them without a complete implementable specification; Metaphone 3 also requires a compatible license and demonstrated need. Similarity-based duplicate suggestions and automatic record merging are likewise outside this API.
 
-Release-mode Criterion observations on the 2026-10-10 development host were 1.66–1.67 µs for 16-scalar Needleman-Wunsch and 332–333 µs for 256 scalars; 81.3–81.9 µs for a 16-document TF-IDF corpus and 1.077–1.084 ms for 256 documents; 1.186–1.194 ms for the bounded nested Monge-Elkan case; and 183–442 ns for the three phonetic encoders. These measurements are regression observations, not portable performance guarantees. Long edit, repeated-token, nested-comparison, and growing-corpus cases all remained within their explicit work limits.
+Release-mode Criterion observations on the development host were 1.66–1.67 µs for 16-scalar Needleman-Wunsch and 332–333 µs for 256 scalars; 81.3–81.9 µs for a 16-document TF-IDF corpus and 1.077–1.084 ms for 256 documents; 1.186–1.194 ms for the bounded nested Monge-Elkan case; and 183–442 ns for the three phonetic encoders. These measurements are regression observations, not portable performance guarantees. Long edit, repeated-token, nested-comparison, and growing-corpus cases all remained within their explicit work limits.
 
 ## Controlled-vocabulary resolution
 

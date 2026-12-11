@@ -171,6 +171,16 @@ fn note_payload(project_id: u64, noteable_type: &str, system: bool, bot: bool) -
         "issue": { "iid": 3 }
     })
 }
+/// A bot with an observation token that polls an empty local GitLab event feed.
+async fn observed_polling_bot(token: &str) -> (TestServer, Server) {
+    let gitlab = gitlab_event_server(Arc::new(Mutex::new(GitLabEventRepository::default()))).await;
+    let options = Options::with_token("test").domain(&gitlab.base_url).identifier("30").build();
+    let config = Config::new(options, "127.0.0.1:0".parse().unwrap())
+        .with_operation_queue(operation_queue())
+        .with_observation(Some(token.into()), Vec::new())
+        .unwrap();
+    (gitlab, Server::new(config))
+}
 fn operation_queue() -> OperationQueue {
     OperationQueue::from(temp_dir().join(format!("acorn-webhook-test-{}.db", nanoid::nanoid!())))
 }
@@ -187,6 +197,19 @@ async fn post_webhook(server_url: &str, payload: &serde_json::Value, headers: &[
         req = req.header(*k, *v);
     }
     req.send().await.unwrap()
+}
+/// Read server-sent event text until it contains `needle`, failing after five seconds.
+async fn read_events_until(response: &mut reqwest::Response, needle: &str) -> String {
+    let mut text = String::new();
+    while !text.contains(needle) {
+        let chunk = tokio::time::timeout(core::time::Duration::from_secs(5), response.chunk())
+            .await
+            .expect("event stream stalled")
+            .unwrap()
+            .expect("event stream ended");
+        text.push_str(&String::from_utf8_lossy(&chunk));
+    }
+    text
 }
 fn settlement_failure() -> ApiResult<()> {
     Err(color_eyre::eyre::eyre!("injected settlement failure"))
@@ -850,6 +873,39 @@ async fn test_note_poll_worker_rejects_graduation_without_developer_access() {
     assert_eq!(queue.counts().unwrap().succeeded, 0);
     server.stop().await.unwrap();
 }
+#[tokio::test]
+async fn test_observation_reconnect_receives_a_fresh_snapshot_without_replay() {
+    let token = "observation-test-token-0123456789abcdef";
+    let (gitlab, bot) = observed_polling_bot(token).await;
+    let server = TestServer::start(bot.router()).await.unwrap();
+    let client = reqwest::Client::new();
+    let url = format!("{}/events", server.base_url);
+    let mut first = client.get(&url).bearer_auth(token).send().await.unwrap();
+    assert!(read_events_until(&mut first, "\"poll_count\":0").await.contains("event: state"));
+    drop(first);
+    for _ in 0..2 {
+        bot.poll_once().await.unwrap();
+    }
+    let mut reconnected = client.get(&url).bearer_auth(token).header("Last-Event-ID", "1").send().await.unwrap();
+    assert_eq!(reconnected.status(), StatusCode::OK);
+    let text = read_events_until(&mut reconnected, "\"poll_count\":2").await;
+    assert_eq!(text.matches("event: state").count(), 1);
+    assert!(!text.contains("\"poll_count\":0"));
+    assert!(!text.lines().any(|line| line.starts_with("id:")));
+    let state = client
+        .get(format!("{}/state", server.base_url))
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap();
+    assert_eq!(state.get("poll_count").and_then(serde_json::Value::as_u64), Some(2));
+    drop(reconnected);
+    server.stop().await.unwrap();
+    gitlab.stop().await.unwrap();
+}
 #[test]
 fn test_observation_rejects_weak_secrets_and_non_origin_allowlists() {
     for origin in [
@@ -970,6 +1026,109 @@ async fn test_observation_requires_dedicated_bearer_and_exact_origin() {
     assert!(String::from_utf8_lossy(&changed).contains("\"accepting\":false"));
     drop(response);
     server.stop().await.unwrap();
+}
+#[tokio::test]
+async fn test_observation_rotated_token_replaces_the_previous_credential() {
+    let previous = "observation-previous-token-0123456789abcdef";
+    let rotated = "observation-rotated-token-0123456789abcdef";
+    let origin = "https://workspace.example";
+    let queue = operation_queue();
+    let observed = |token: &str| {
+        Server::new(
+            Config::new(Options::default(), "127.0.0.1:0".parse().unwrap())
+                .with_operation_queue(queue.clone())
+                .with_observation(Some(token.into()), vec![origin.into()])
+                .unwrap(),
+        )
+    };
+    let client = reqwest::Client::new();
+    let first = TestServer::start(observed(previous).router()).await.unwrap();
+    let mut stream = client
+        .get(format!("{}/events", first.base_url))
+        .bearer_auth(previous)
+        .header("Origin", origin)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stream.status(), StatusCode::OK);
+    assert!(read_events_until(&mut stream, "poll_count").await.contains("event: state"));
+    drop(stream);
+    first.stop().await.unwrap();
+    let second = TestServer::start(observed(rotated).router()).await.unwrap();
+    for route in ["state", "events"] {
+        let url = format!("{}/{route}", second.base_url);
+        let refused = client.get(&url).bearer_auth(previous).header("Origin", origin).send().await.unwrap();
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(refused.headers().get("access-control-allow-origin").unwrap(), origin);
+        assert!(!refused.text().await.unwrap().contains(rotated));
+        let accepted = client.get(&url).bearer_auth(rotated).header("Origin", origin).send().await.unwrap();
+        assert_eq!(accepted.status(), StatusCode::OK);
+        drop(accepted);
+    }
+    assert_eq!(queue.counts().unwrap().queued, 0);
+    second.stop().await.unwrap();
+}
+#[tokio::test]
+async fn test_observation_slow_clients_do_not_delay_polling_or_replay_states() {
+    let token = "observation-test-token-0123456789abcdef";
+    let (gitlab, bot) = observed_polling_bot(token).await;
+    let server = TestServer::start(bot.router()).await.unwrap();
+    let client = reqwest::Client::new();
+    let url = format!("{}/events", server.base_url);
+    let mut streams = Vec::new();
+    for _ in 0..16 {
+        let response = client.get(&url).bearer_auth(token).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        streams.push(response);
+    }
+    for expected in 1..=3 {
+        let summary = tokio::time::timeout(core::time::Duration::from_secs(5), bot.poll_once())
+            .await
+            .expect("an unread observation stream delayed polling")
+            .unwrap();
+        assert_eq!(summary.processed_count, 0);
+        assert_eq!(bot.snapshot().unwrap().poll_count, expected);
+    }
+    let latest = read_events_until(streams.first_mut().unwrap(), "\"poll_count\":3").await;
+    assert!((1..=4).contains(&latest.matches("event: state").count()));
+    drop(streams);
+    server.stop().await.unwrap();
+    gitlab.stop().await.unwrap();
+}
+#[tokio::test(start_paused = true)]
+async fn test_observation_stream_heartbeats_then_expires_and_frees_capacity() {
+    use futures::StreamExt;
+    use tower::ServiceExt;
+    let token = "observation-test-token-0123456789abcdef";
+    let bot = Server::new(
+        Config::new(Options::default(), "127.0.0.1:0".parse().unwrap())
+            .with_observation(Some(token.into()), Vec::new())
+            .unwrap(),
+    );
+    let request = || {
+        axum::http::Request::builder()
+            .uri("/events")
+            .header("Authorization", format!("Bearer {token}"))
+            .body(axum::body::Body::empty())
+            .unwrap()
+    };
+    let response = bot.router().oneshot(request()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let started = tokio::time::Instant::now();
+    let frames = response
+        .into_body()
+        .into_data_stream()
+        .map(|frame| String::from_utf8_lossy(&frame.unwrap()).into_owned())
+        .collect::<Vec<_>>()
+        .await;
+    let elapsed = started.elapsed().as_secs();
+    assert!(frames.first().is_some_and(|frame| frame.contains("event: state")));
+    assert_eq!(frames.iter().filter(|frame| frame.contains("event: state")).count(), 1);
+    assert!((55..=60).contains(&frames.iter().filter(|frame| frame.contains("heartbeat")).count()));
+    assert!((900..905).contains(&elapsed));
+    for _ in 0..16 {
+        assert_eq!(bot.router().oneshot(request()).await.unwrap().status(), StatusCode::OK);
+    }
 }
 #[test]
 fn test_processing_updates_after_to_latest_event_timestamp() {

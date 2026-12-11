@@ -3,7 +3,7 @@ type: Plan
 title: Rust browser and Tauri desktop workspace for ACORN tools
 description: Prioritize desktop and web capability and UX; consolidate testing and acceptance at the end, defer Needle indefinitely, and retain the deferred Windows track.
 created: "2026-11-07"
-updated: "2026-12-09"
+updated: "2026-12-10"
 difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
@@ -67,6 +67,12 @@ Retain the [transfer](transfer-contract.md), [callback delivery](intake-delivery
 - Native shell/file/companion/credential APIs are implemented prerequisites for TPL and ACK. Each consumer retains its own integration and acceptance criteria; broad ABW acceptance is not an implementation gate.
 - Run focused checks after a repair, then the final matrix and serialized workspace gates. Do not infer native dialogs, live providers, assistive technology, signing or package installation from mocked browser tests.
 
+# Bot observation boundary
+
+The bot remains the source of state; SSE carries observation from bot to viewer only. It does not replace GitLab webhook POST or polling, does not authorize bot controls, and leaves GitLab ingress and durable work processing on their existing contracts. A disconnected viewer shows stale status and obtains a fresh snapshot on reconnect. ABW-53 separately owns local `acornd` management; any future bot control action needs its own typed operation, authority and acceptance plan. The Vergil deployment and callback acceptance plan remains independent.
+
+The bounded authenticated `/state` and `/events` feed, native protected-credential bridge and shared desktop/browser dashboard are implemented; the owner approved the breaking `/state` authentication change and exact browser-origin allowlist on 2026-11-30. On 2026-12-10 the owner accepted loopback evidence for the feed: `acorn-lib` bot tests cover the dedicated bearer and exact origin, refused query tokens, 16-stream capacity and its release, unread clients that neither delay polling nor receive replayed states, a reconnect that gets a fresh snapshot with no event IDs or replay, a restart with a rotated token that refuses the previous one, 15-second heartbeats and 15-minute expiry. Hosted-web observation is fixture-accepted. Live deployment connectivity is accepted only through ABW-70.
+
 # Execution phases
 
 The original IDs and headings below remain stable for worksheet references. Capability phases now contain only their outstanding acceptance outcome. Each session is bounded to five active hours; split an oversized matrix into explicit follow-up slices instead of declaring unobserved rows complete.
@@ -102,8 +108,8 @@ The original IDs and headings below remain stable for worksheet references. Capa
 - Prerequisites: verified multi-bucket state and controls; existing index projection and organization/ROR bridge; ABW-65 acceptance deferred; exclusive geospatial owner
 - Exact write set: `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `crates/acorn-desktop/README.md`, `crates/acorn-web/README.md`, this plan, and the existing focused tests named under validation; product repairs require a separately bounded write set.
 - Primary integration lock: project-aware geospatial DTO and Cesium selection state
-- Outcome: Accept the implemented source-aware project maps, selection and accessible fallback against the corresponding worksheet and platform matrix. Record actual observations and unsupported rows; open a bounded repair phase for any defect rather than claiming an unchecked pass.
-- Focused validation: Run focused Rust projection tests and geospatial bridge tests, then Chromium checks for multiple projects per organization, projects spanning organizations, duplicate/missing ROR identifiers, filter/selection parity, replacement/restoration, table data parity, no-network default, and bounded payload size. ABW-09 owns accessible-table equivalence.
+- Outcome: Make the primary workflow explicit and complete: **Home loads files, Portfolio validates projects, and Geospatial displays every unique ROR referenced by each validated project on the globe**. A validated project contributes all of its distinct resolved ROR organizations and preserves the project-to-organization membership for filtering and selection. Deduplicate repeated ROR values across files and projects, retain every distinct ROR without silently truncating the validated-project set, keep unresolved or locationless RORs visible in the equivalent table with an explanation, and never add RORs from invalid or unvalidated files. Accept the implemented source-aware project maps, selection, accessible fallback and corresponding worksheet/platform matrix; open a bounded repair phase for defects rather than claiming an unchecked pass.
+- Focused validation: Load mixed/duplicate files on Home, validate them in Portfolio, then verify Geospatial contains one map point for every distinct resolved ROR referenced by every validated project. Cover projects spanning organizations, one organization used by multiple projects, one project with more than 1,000 referenced organizations, invalid/unvalidated and locationless records excluded from map points but reported correctly, duplicate HTTP/HTTPS/bare ROR forms, filter/selection and table/marker parity, replacement/restoration, no-network default, and bounded rendering that preserves complete membership/results rather than dropping validated project RORs. ABW-09 owns accessible-table equivalence.
 - Handoff: Record the implemented project DTO and fallback contract; continue ABW-72. Preserve final test/resource obligations under ABW-18.
 
 ## ABW-72 — Load local CZML on the Cesium globe
@@ -250,7 +256,7 @@ The original IDs and headings below remain stable for worksheet references. Capa
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: Implemented ABW-11/48 shell and credentials; available GBO-02 authenticated feed interface; bot origins are configured per ad hoc private-network deployment, as confirmed by the owner
+- Prerequisites: Implemented ABW-11/48 shell and credentials; the implemented authenticated bot feed (loopback-accepted 2026-12-10; see [Bot observation boundary](#bot-observation-boundary)); bot origins are configured per ad hoc private-network deployment, as confirmed by the owner
 - Exact write set: `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `crates/acorn-desktop/README.md`, `crates/acorn-web/README.md`, this plan, and the existing focused tests named under validation; product repairs require a separately bounded write set.
 - Primary integration lock: desktop bot observation bridge and shared dashboard UI
 - Outcome: Accept the implemented native bot credentials, bounded status, disconnect/stale behavior and deployment-specific connectivity against the corresponding worksheet and platform matrix. Record actual observations and unsupported rows; open a bounded repair phase for any defect rather than claiming an unchecked pass.
@@ -386,8 +392,8 @@ The original IDs and headings below remain stable for worksheet references. Capa
 - Prerequisites: Capability/UX implementation batch complete, including ABW-44 and ABW-72; exclusive geospatial/build acceptance owner
 - Exact write set: `crates/acorn-web/src/geospatial.rs`, `crates/acorn-web/src/geospatial_page.rs`, `crates/acorn-web/geospatial/src/bridge.ts`, `crates/acorn-web/geospatial/src/map.tsx`, `crates/acorn-web/geospatial/src/map.css`, `crates/acorn-web/geospatial/tests/bridge.test.mjs`, `crates/acorn-web/geospatial/tests/home.test.mjs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/acorn-browser-workspace/index.md`, `.wiki/features/acorn-browser-workspace/_assets/acorn-browser-geospatial-preview.svg`
 - Primary integration lock: Resium/CesiumJS project rendering and measured resource budget
-- Outcome: Complete maximum-project/marker timing and memory measurements, lazy-index failure/retry, and remaining browser selection/fallback acceptance for the project-aware offline map. Review the measured static and runtime budgets before release. Native-webview acceptance belongs to ABW-11 and ABW-13–15.
-- Focused validation: Exercise the 500-file workspace at up to 1,000 project/location entities, absent/corrupt local index, duplicate/unresolved/locationless organizations, table/marker selection, filtering, WebGL failure, and replacement/restoration across available engines; measure memory and interaction response and preserve the no-network and Fast Refresh checks. ABW-09 owns keyboard selection acceptance.
+- Outcome: Prove that the project-aware offline map remains complete for **every unique ROR referenced by validated projects**, including project sets larger than 1,000 markers, while meeting measured timing and memory budgets. Use progressive/batched/clustered rendering or another bounded presentation strategy when all simultaneous globe entities would exceed the viewer budget, but do not use the bridge/render limit to discard ROR membership or table results. Complete lazy-index failure/retry and remaining browser selection/fallback acceptance. Native-webview acceptance belongs to ABW-11 and ABW-13–15.
+- Focused validation: Exercise the 500-file workspace, a validated project with more than 1,000 distinct ROR references, absent/corrupt local index, duplicate/unresolved/locationless organizations, full membership counts versus table/map projections, table/marker selection, filtering, WebGL failure, and replacement/restoration across available engines; measure memory and interaction response at each presentation batch/cluster and preserve the no-network and Fast Refresh checks. Any displayed-marker truncation must be visible and navigable, but the underlying validated-project ROR set must remain complete. ABW-09 owns keyboard selection acceptance.
 - Handoff: Remove ABW-18 after preserving the project DTO, bridge schema, measured budget, no-network configuration, and accessible fallback in `crates/acorn-web/README.md`; feed ABW-08 and native release acceptance. ABW-72 and ABW-11 implementation do not wait for these measurements.
 
 ## ABW-08 — Accept responsive and bounded browser behavior

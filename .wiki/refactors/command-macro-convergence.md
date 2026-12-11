@@ -39,7 +39,7 @@ Source inspection used the indexed tree, a current Rust-source inventory, `a7844
 
 # Priority, boundaries, and migration contract
 
-- Portfolio rank is immediately after [netrc support](../features/netrc-support.md) (NTR), ahead of gather extraction. This is a scheduling order, not a false code dependency: external NTR platform acceptance does not block command-only work once NTR releases overlapping Workspace graph, CLI, and host locks. Begin CMD-01 after NTR's higher-priority implementation owns no overlapping file or lock.
+- Portfolio rank is ahead of gather extraction.
 - Add `cmd!(build program, args![...])` for a configured `std::process::Command`, `cmd!(build async program, args![...])` for Tokio child transports, and `cmd!(spec program, args![...])` for reusable `CommandSpec`. The returned builders may still set environment, directory, stdio, `kill_on_drop`, process group, and execution options; arguments must be complete before that configuration. Keep these forms macro-hygienic when `acorn-cmd` is renamed downstream. Implement the async form by converting the prepared standard command with Tokio's `Command::from_std` if parity tests confirm its lifecycle behavior; do not make Tokio mandatory for `acorn-cmd`.
 - Consolidate the eight direct `Command::new` expansions in `cmd!` and five runtime constructors into one private backend where practical. Since exported macros expand in downstream crates, expose any necessary documented, hidden entry point through `$crate` while keeping the raw constructor private to the backend. The backend is the necessary exception to the call-site rule; the final audit must name its exact remaining location. A constructor hidden in another helper or a renamed alias is still a violation outside that backend.
 - Preserve non-UTF-8 and path arguments as `OsString`/`OsStr`, not lossy strings. Preserve any deliberately selected shell interpreter, quoting, and the distinction between `output`, `status`, `spawn`, and managed execution. Do not change timeout, cancellation, output capture, child cleanup, stream wiring, directory, environment-clear, or failure semantics just to use a macro.
@@ -58,7 +58,7 @@ Source inspection used the indexed tree, a current Rust-source inventory, `a7844
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: claim command-library ownership; NTR implementation locks are released. Verify current macro forms and constructor inventory within this slice.
+- Prerequisites: claim command-library ownership. Verify current macro forms and constructor inventory within this slice.
 - Exact write set: `crates/acorn-cmd/src/lib.rs`, `crates/acorn-cmd/src/runtime.rs`, `crates/acorn-cmd/src/tests.rs`.
 - Primary integration lock: Command runtime API.
 - Outcome: Add the `build`, `build async`, and `spec` macro forms, require `args!` for their structured argv, preserve existing forms, and route internal direct constructors through one private native backend. Cover renamed-crate hygiene in macro tests where possible without changing downstream fixtures yet.
@@ -113,7 +113,7 @@ Source inspection used the indexed tree, a current Rust-source inventory, `a7844
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: CMD-01; CLI command owner available after the accepted netrc CLI work releases its shared files.
+- Prerequisites: CMD-01; CLI command owner available.
 - Exact write set: `crates/acorn-cli/src/commands/daemon/install.rs`, `crates/acorn-cli/src/commands/daemon/tests.rs`, `crates/acorn-cli/src/commands/exec/automation.rs`, `crates/acorn-cli/examples/metadata_chat.rs`.
 - Primary integration lock: CLI command leaves.
 - Outcome: Convert staged daemon actions, Rhai automation commands, and the metadata-chat example to `cmd!`/`args!` without changing optional flags, error text, permissions, or output handling.
@@ -146,7 +146,7 @@ Source inspection used the indexed tree, a current Rust-source inventory, `a7844
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: CMD-01; NTR and other manifest owners have released Workspace graph.
+- Prerequisites: CMD-01; other manifest owners have released Workspace graph.
 - Exact write set: `Cargo.lock`, `crates/acorn-web/Cargo.toml`, `crates/acorn-web/build.rs`, `xtask/Cargo.toml`, `xtask/src/main.rs`, `xtask/src/benchmark_history.rs`, `xtask/src/application_release/mod.rs`.
 - Primary integration lock: Workspace graph.
 - Outcome: Give the browser build script a host-only `acorn-cmd` build dependency and xtask a command dependency; migrate their six Git/Cargo/Python process calls to `cmd!`/`args!` without adding `acorn-cmd` to the browser WASM runtime graph or changing rerun directives and release behavior.

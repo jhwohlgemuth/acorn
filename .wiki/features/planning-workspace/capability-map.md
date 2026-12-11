@@ -6,7 +6,7 @@ This map distinguishes migrated behavior from implementation code. The OKF Plan 
 
 | OKF capability | OKF implementation evidence | ACORN capability available now | Import/recast required |
 | --- | --- | --- | --- |
-| Multiple local `.wiki` folders | File System Access/drag-drop ingestion, persisted handles, merge/replacement store | Bounded local file/folder/drop selection plus one persistent workspace and multiple named buckets | Detect `.wiki` roots, preserve bucket identity, add special folder icon/text/accent, and associate every plan path with a bucket |
+| Multiple local `.wiki` folders | File System Access/drag-drop ingestion, persisted handles, merge/replacement store | Bounded local file/folder/drop selection plus one persistent workspace and multiple named buckets | Detect `.wiki` roots, preserve bucket and immediate-parent project identity, classify standalone/project-with-wiki/no-wiki sources, and allow plan-to-RAD association only inside the same parent project |
 | GitHub/GitLab remote wiki | `src/lib/remoteWiki.ts`, GitHub/GitLab API/archive traversal, token and CORS handling | ACORN remote loader, branch/tag/commit, cancellation, retries, progress, token session storage, provenance, multi-bucket refresh | Do not port OKF network code; feed only `.wiki` bytes into ACORN's parser and make `.wiki`-specific diagnostics |
 | YAML frontmatter | `frontmatter.ts`, `wikiParser.ts` | YAML/JSON codecs exist for other schemas | Add planning-specific portable values, validation, unknown-field and diagnostic handling |
 | Plan/Epic model | `types/wiki.ts`, `planKind.ts` | No planning domain values | Add plan, Epic coordination, phase, link, source, warning, and portfolio projections in Rust |
@@ -20,7 +20,7 @@ This map distinguishes migrated behavior from implementation code. The OKF Plan 
 | Image/PDF/Pikchr assets | `AssetViewer`, Pikchr WASM, embedded demo assets | Images and SVG supported in workspace; existing diagram skill conventions, no plan asset viewer | Extend `.wiki` assets only with bounded PDF/Pikchr support and path resolution; do not import a frontend framework |
 | One-click refresh | Local reselection and remote re-fetch per source | Existing bucket add/refresh, progress/cancel/provenance | Add planning-root refresh and deterministic re-projection, not a second refresh stack |
 | Plan deep links | Query selection and fragment anchors | Dioxus route/query support and file drawer | Add stable plan ID/phase anchor/tab parameters |
-| Demo/tour | Embedded synthetic gallery and walkthrough | Sample workspace and route tour infrastructure | Add a compact bundled `.wiki` planning example, share tour infrastructure, do not duplicate state |
+| Demo/tour | Embedded synthetic gallery and walkthrough | Sample workspace and route tour infrastructure | Add a compact bundled `.wiki` planning example and expose **Load sample OKF planning wiki data** on empty Planning Overview; mark it as synthetic, isolate or review workspace effects, and reuse tour infrastructure without duplicating state |
 | Planning Skill page | Raw skill, ZIP, OpenCode catalog, prompts/downloads | Singular ACORN skill definition/archive with integrity and native Save; separate project-local `acorn-dev`, coding guidelines, Rust and sort skills exist | Generalize to Skills catalog with ACORN, Planning and ACORN Dev tabs; consolidate overlapping code guidance into ACORN Dev with a future ast-grep rule boundary |
 | About | OKF/skill/local-first/technology/project explanation | ACORN About with privacy/AI/release/skill sections | Merge information into one ACORN project overview and remove OKF-specific technology identity |
 | Desktop | Tauri local folder/assets/remote transport/credentials | ACORN Tauri host, selected-root, native dialogs, Save, releases | Reuse ACORN host; only generalize selected skill Save |
@@ -54,11 +54,11 @@ Incomplete: ACORN supports source/editor Markdown but does not render a plan bod
 
 ### 4. Generic graph projection
 
-Incomplete: the existing research graph already has interaction/UI patterns but domain node types are RAD-specific. Planning work needs a generic planning graph projection and a thin reusable visual contract; do not force Plan values into RAD `GraphNodeKind`.
+Incomplete: the existing research graph already has interaction/UI patterns but domain node types are RAD-specific. Planning work needs a generic planning graph projection and a thin reusable visual contract; do not force Plan values into RAD `GraphNodeKind`. If a combined view is later introduced, edges between a plan and RAD node require the same immediate parent project identity; standalone plans and no-wiki RAD collections remain disconnected and visibly scoped.
 
 ### 5. `.wiki` semantics in the file tree
 
-Missing: folder recognition. A path component equal to `.wiki` must become a `planning-wiki` presentation token with a dedicated icon, visible “Planning wiki” label/badge, accent styling, and non-color semantics. The normal folder icon cannot be the sole presentation.
+Missing: folder recognition and project-boundary identity. A path component equal to `.wiki` must become a `planning-wiki` presentation token with a dedicated icon, visible “Planning wiki” label/badge, source-mode label and non-color semantics. Its immediate parent becomes the project-affinity root for plan/RAD connections. The normal folder icon cannot be the sole presentation, and no plan may be attached to RAD content outside that parent or to a no-wiki/standalone source merely because both are loaded together.
 
 ### 6. Plan asset support
 

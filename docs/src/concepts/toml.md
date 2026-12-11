@@ -67,4 +67,4 @@ TOML input is limited to 1 MiB before parsing, and nesting deeper than the parse
 
 `fuzz/fuzz_targets/toml_value.rs` checks that decoding never panics and that every decoded value encodes and decodes back unchanged. Its corpus in `fuzz/corpus/toml_value/` starts from the ACRE and RAD TOML fixtures and the ACRE TOML test strings. Run it with `make fuzz FUZZ_TARGET=toml_value`; `make fuzz-smoke` includes it. libFuzzer is unreliable on Windows MSVC, so use Linux or macOS.
 
-On 2026-12-09 a 300-second run (`cargo +nightly fuzz run toml_value -- -max_total_time=300`) in a Linux x86_64 container with rustc 1.102.0-nightly and cargo-fuzz 0.13.2 completed 826,921 executions without a crash. The corpus was then minimized with `cargo fuzz cmin`.
+A 300-second run (`cargo +nightly fuzz run toml_value -- -max_total_time=300`) in a Linux x86_64 container with rustc 1.102.0-nightly and cargo-fuzz 0.13.2 completed 826,921 executions without a crash. The corpus was then minimized with `cargo fuzz cmin`.

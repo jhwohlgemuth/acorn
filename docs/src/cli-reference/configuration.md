@@ -146,7 +146,15 @@ Netrc applies to top-level HTTPS archive URLs, including `--archive-format` when
 
 Explicit request authentication and provider credentials take precedence. The CLI authorizes only each initial archive origin for netrc credentials. Redirects to other origins cannot carry those credentials, and HTTP downgrades never receive them. This release does not authenticate repository enumeration, Hugging Face or GitLab provider requests, link checking, OAuth, proxies, FTP, cookies, or browser/WASM downloads. Earthdata cookie and redirect workflows have not been validated; use of a netrc file alone does not establish Earthdata compatibility.
 
-As of November 28, 2026, native synthetic archive and credential-file tests passed on macOS ARM64, Linux x86_64, and Linux ARM64. Windows filename fallback is implemented, but native Windows acceptance has not been run.
+#### Supported platforms
+
+| Platform | Architectures | `--netrc` home file | File protection check |
+| --- | --- | --- | --- |
+| Linux | x86_64, ARM64 | `$HOME/.netrc` | Requires owner-only permissions, such as `600` |
+| macOS | ARM64 | `$HOME/.netrc` | Requires owner-only permissions, such as `600` |
+| Windows | x86_64 | `%USERPROFILE%\.netrc`, then `%USERPROFILE%\_netrc` only when `.netrc` is absent | None; restrict access with a file ACL |
+
+Each platform is validated with synthetic credential files and local HTTPS fixtures. No live authenticated service is part of this validation.
 
 ### Bucket sources
 
