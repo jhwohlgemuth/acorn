@@ -1003,13 +1003,16 @@ try {
     assert.equal(await page.locator('[data-theme-choice="uswds"]').getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator("#theme-toggle").isVisible(), false);
     assert.equal(await page.locator(".theme-static").isVisible(), true);
-    assert.match(await page.locator(".theme-static").innerText(), /🇺🇸\s*USWDS/);
+    assert.equal(await page.locator(".theme-static").innerText(), "USWDS");
     const uswdsLink = page.getByRole("link", { name: "USWDS", exact: true });
     assert.equal(await uswdsLink.innerText(), "USWDS");
     assert.equal(await uswdsLink.getAttribute("href"), "https://designsystem.digital.gov/");
     assert.equal(await uswdsLink.getAttribute("target"), "_blank");
     assert.equal(await uswdsLink.getAttribute("rel"), "noopener noreferrer");
     assert.equal(await page.locator(".theme-flag").evaluate((flag) => flag.closest("a")), null);
+    assert.equal(await page.locator(".theme-flag").getAttribute("alt"), "");
+    const themeFlag = await page.locator(".theme-flag").getAttribute("src");
+    assert.ok((await page.request.get(new URL(themeFlag, page.url()).href)).ok(), "bundled USWDS flag loads beside the theme name");
     assert.equal(await homeIcon.locator(".legacy-icon").evaluate((node) => getComputedStyle(node).display), "none");
     assert.equal(await homeIcon.locator(".usa-icon").evaluate((node) => getComputedStyle(node).display), "inline");
     const homeSprite = await homeIcon.locator("use").getAttribute("href");
@@ -1018,8 +1021,8 @@ try {
     await page.evaluate(() => window.acornChrome.notifications.dismiss());
     await page.locator(".notifications button").evaluateAll((buttons) => buttons.forEach((button) => button.click()));
     await nav("Home");
-    await page.locator(".banner-mark #flag").waitFor({ state: "visible" });
-    for (const part of ["acorn", "flag", "leaf"]) assert.ok((await page.request.get(new URL(await page.locator(`.banner-mark #${part}`).getAttribute("href"), page.url()).href)).ok(), `USWDS banner ${part} loads`);
+    assert.equal(await page.locator(".banner-mark #flag").count(), 0);
+    for (const part of ["acorn", "leaf"]) assert.ok((await page.request.get(new URL(await page.locator(`.banner-mark #${part}`).getAttribute("href"), page.url()).href)).ok(), `USWDS banner ${part} loads`);
     const bannerSpacing = () => page.evaluate(() => document.querySelector(".home-subtitle").getBoundingClientRect().top - document.querySelector(".banner-mark").getBoundingClientRect().bottom);
     assert.ok(await bannerSpacing() >= 4, "USWDS Home banner does not overlap its subtitle at desktop width");
     await shot("home-uswds");
@@ -1393,7 +1396,7 @@ try {
         Array(4).fill("rgb(38, 38, 38)"),
         "Light Home banner letters use the light ink",
     );
-    assert.equal(await page.locator(".banner-mark #flag").isVisible(), false);
+    assert.equal(await page.locator(".banner-mark #flag").count(), 0);
     await shot("home-light");
     const sha = "a".repeat(40);
     const remoteContent = await readFile("crates/acorn-web/assets/examples/publications.json", "utf8");

@@ -4,7 +4,7 @@ Retrieved November 11, 2026. `technology.svg` embeds the following source bytes 
 
 `javascript-logo.svg` is a locally drawn JavaScript mark used for the Driver.js entry on the About page.
 
-Home banners are vector redraws traced from the repository artwork: `docs/src/_assets/banner.svg` and `docs/src/_assets/themes/grid/banner.svg` are staged unchanged. Light, dark, retro, and USWDS Home share `banner.svg`, recolouring its letters through CSS; USWDS also reveals its isolated `themes/uswds/flag.svg`. It is ACORN artwork and does not identify the site as an official government website.
+Home banners are vector redraws traced from the repository artwork: `docs/src/_assets/banner.svg` and `docs/src/_assets/themes/grid/banner.svg` are staged unchanged. Light, dark, retro, and USWDS Home share `banner.svg`, recolouring its letters through CSS. The USWDS theme label displays ACORN's isolated `themes/uswds/flag.svg` artwork; it does not identify the site as an official government website.
 
 The USWDS theme uses the `dist/img/sprite.svg` symbols from [`@uswds/uswds` 3.14.0](https://www.npmjs.com/package/@uswds/uswds/v/3.14.0), plus unchanged icon paths from that package's `dist/img/material-icons` for `difference`, `fullscreen`, `fullscreen_exit`, `menu_book`, `pause`, `play_arrow`, `shuffle`, `storage`, and `wrap_text`. They are bundled in [`vendor/uswds-sprite.svg`](vendor/uswds-sprite.svg) (SHA-256 `409581dfe45d02abd999772e7fd4231f7e2006ecf834b0e0d165b18b058b64f6`). The package's combined Apache-2.0 and CC0 terms are preserved in [`vendor/uswds.LICENSE`](vendor/uswds.LICENSE). The sprite is served locally; other themes retain ACORN's existing icon artwork.
 

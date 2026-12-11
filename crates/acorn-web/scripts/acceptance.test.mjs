@@ -81,16 +81,14 @@ test("banners isolate letters and compose the appropriate artwork", async () => 
     assert.match(banner, /<image id="acorn" href="acorn\.svg" x="832\.706" y="116\.867" width="380\.281" height="520\.283" transform="rotate\(29\.95 1025\.5 290\)"/);
     assert.ok(banner.indexOf('id="r"') < banner.indexOf('id="acorn"'));
     assert.ok(banner.indexOf('id="acorn"') < banner.indexOf('id="c"'));
-    assert.match(banner, /<image id="flag" href="themes\/uswds\/flag\.svg" x="1636\.75" y="200\.939" width="420\.909" height="309\.959" display="none"/);
-    assert.ok(banner.indexOf('id="c"') < banner.indexOf('id="flag"'));
-    assert.ok(banner.indexOf('id="flag"') < banner.indexOf("</svg>"));
+    assert.doesNotMatch(banner, /id="flag"|href="themes\/uswds\/flag\.svg"/);
     const canvases = { "banner.svg": "257 13 1403 577", "themes/grid/banner-still.svg": "125 -10 1898 769", "themes/grid/banner.svg": "125 -10 1898 769" };
     for (const [file, viewBox] of Object.entries(canvases)) {
         const [, , width, height] = viewBox.split(" ");
         assert.match(await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8"), new RegExp(`viewBox="${viewBox}" width="${width}" height="${height}"`), file);
     }
     assert.match(await readFile(new URL("../../../docs/src/_assets/acorn.svg", assets), "utf8"), /width="430" height="589" viewBox="302 224 430 589"/);
-    assert.match(await readFile(new URL("../../../docs/src/_assets/themes/uswds/flag.svg", assets), "utf8"), /viewBox="801 124 258 190" width="258" height="190"/);
+    assert.match(await readFile(new URL("../../../docs/src/_assets/themes/uswds/flag.svg", assets), "utf8"), /viewBox="815 124 244 190" width="244" height="190"/);
     for (const file of ["themes/grid/banner-still.svg", "themes/grid/banner.svg"]) {
         assert.match(await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8"), /<image id="acorn-art" href="\.\.\/\.\.\/acorn-pixel\.svg" x="834\.595" y="89\.419" width="536\.218" height="714\.957" transform="rotate\(30 1105\.69 336\.531\)"/, file);
         assert.match(await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8"), /<g id="leaf-holo" filter="url\(#holo\)"><rect class="leaf-fill" x="1027\.21" y="18\.034" width="149\.24" height="202\.8"/, file);

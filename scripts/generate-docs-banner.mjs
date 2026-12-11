@@ -14,7 +14,6 @@ export async function makeDocsBanner() {
     const replacements = [
         ['href="acorn.svg"', `href="${embedded(acorn)}"`],
         ['href="leaf.svg"', `href="${embedded(leaf)}"`],
-        [/<image id="flag"[^>]*\/>\s*/, ""],
         ["<title>ACORN</title>", '<title>ACORN</title>\n  <style>@media (prefers-color-scheme: dark) { .banner-text { fill: #fff; } }</style>'],
     ];
     return replacements.reduce((result, [oldValue, newValue]) => {

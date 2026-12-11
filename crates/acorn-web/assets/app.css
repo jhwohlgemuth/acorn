@@ -104,7 +104,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .theme-toggle{display:flex;align-items:center;gap:9px;background:none;border:0;padding:4px 0;min-height:32px;font-size:12px}
 .theme-static{display:none;align-items:center;gap:6px;min-height:32px;font-size:12px;color:var(--text)}
 .theme-static-grid{display:none;align-items:center;gap:10px;min-height:32px;color:var(--focus);font-size:12px;font-weight:700;letter-spacing:.12em}
-.theme-flag{font-size:16px;line-height:1}
+.theme-flag{display:block;width:21px;height:16px}
 .workspace[data-theme=uswds] .theme-toggle{display:none}
 .workspace[data-theme=uswds] .theme-static{display:inline-flex}
 .workspace[data-theme=grid] .theme-toggle{display:none}
@@ -1214,9 +1214,6 @@ abbr[title]{text-decoration:underline dotted;text-underline-offset:3px;cursor:he
 [data-theme=grid][data-grid-accent=neon] .brand-icon-grid{filter:hue-rotate(-82deg)}
 [data-theme=grid][data-grid-accent=quorra] .brand-icon-grid{filter:hue-rotate(35deg)}
 [data-theme=grid][data-grid-accent=rinzler] .brand-icon-grid{filter:hue-rotate(144deg) brightness(1.12)}
-[data-theme=uswds] .home-banner{--banner-shift:calc(-199 / 1930)}
-[data-theme=uswds] .home-banner .banner-mark svg{overflow:visible}
-[data-theme=uswds] .home-banner .banner-mark #flag{display:inline}
 #home-actions{flex-wrap:nowrap;gap:8px;padding-block:12px}
 #home-actions button{padding:9px 10px}
 html[data-acorn-tour-complete=true] #tour-start{display:none}

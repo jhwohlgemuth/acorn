@@ -31,7 +31,7 @@ use strum::{EnumIs, IntoEnumIterator};
 const APP_NAME: &str = "ACORN Research Intelligence";
 /// Grid banner artwork, inlined so it can load its composed pixel acorn and leaf; its own styles stop the scan sweep under reduced motion.
 const BANNER_GRID: &str = include_str!("../assets/generated/themes/grid/banner.svg");
-/// Shared banner artwork, inlined so each theme can recolor its letters and USWDS can reveal its flag through CSS.
+/// Shared banner artwork, inlined so each theme can recolor its letters.
 const BANNER_MARK: &str = include_str!("../assets/generated/banner.svg");
 const FORMAT_CHOICES: [(MimeType, &str, &str); 11] = [
     (MimeType::Json, "JSON", "JavaScript Object Notation"),
@@ -71,7 +71,7 @@ static BANNER_ACORN_PIXEL: Asset = asset!("/assets/generated/acorn-pixel.svg", A
 #[used]
 static BANNER_LEAF: Asset = asset!("/assets/generated/leaf.svg", AssetOptions::builder().with_hash_suffix(false));
 #[used]
-static BANNER_USWDS_FLAG: Asset = asset!("/assets/generated/themes/uswds/flag.svg", AssetOptions::builder().with_hash_suffix(false));
+static USWDS_FLAG: Asset = asset!("/assets/generated/themes/uswds/flag.svg", AssetOptions::builder().with_hash_suffix(false));
 #[derive(Clone, Debug, PartialEq, Routable)]
 pub(crate) enum Route {
     #[layout(Shell)]
@@ -576,7 +576,6 @@ fn Graph(gkind: String, gedge: String, gsel: String, gsig: String) -> Element {
 #[component]
 fn Home() -> Element {
     let banner_mark = BANNER_MARK
-        .replace("themes/uswds/flag.svg", &BANNER_USWDS_FLAG.to_string())
         .replace("acorn.svg", &BANNER_ACORN.to_string())
         .replace("leaf.svg", &BANNER_LEAF.to_string());
     let banner_grid = BANNER_GRID
@@ -1272,7 +1271,7 @@ fn Shell() -> Element {
                     span { class: "notification-icon notification-icon-info", Icon { name: "info" } }
                     span { class: "notification-text" }
                     button { "aria-label": "Dismiss notification", "Dismiss" } }
-                main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", span { class: "theme-flag", "aria-hidden": "true", "🇺🇸" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-retro", "Retro" } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
+                main { id: "content-main", inert: drawer().then_some(""), tabindex: "-1", div { class: "page-toolbar", button { id: "theme-toggle", class: "theme-toggle", "aria-label": if initially_dark { "Switch to light theme (current: Dark)" } else if initially_uswds { "Switch to dark theme (current: USWDS)" } else { "Switch to dark theme (current: Light)" }, title: "Switch between dark and light themes", "aria-pressed": if initially_uswds { None } else { Some(initially_dark) }, onclick: move |_| { script::toggle_theme(); }, span { class: "switch-track", span { class: "switch-thumb" } } span { class: "theme-icon", "aria-hidden": "true", span { class: "theme-moon", "☾" } span { class: "theme-sun", "☀" } } span { id: "theme-label", class: "nav-label", if initially_uswds { "USWDS" } else if initially_dark { "Dark" } else { "Light" } } } span { class: "theme-static", img { class: "theme-flag", src: USWDS_FLAG, alt: "", width: "21", height: "16" } a { href: "https://designsystem.digital.gov/", target: "_blank", rel: "noopener noreferrer", "USWDS" } } span { class: "theme-static-retro", "Retro" } span { class: "theme-static-grid", span { "Grid" } span { class: "grid-accent-choices grid-toolbar-accents", role: "group", "aria-label": "Grid accent color",
                     for (accent, label) in [("tron", "Tron"), ("clu", "Clu"), ("quorra", "Quorra"), ("rinzler", "Hot pink"), ("neon", "Neon green")] {
                         button { class: "grid-accent-choice", "data-grid-accent-choice": accent, "aria-label": "{label} accent", "aria-pressed": "false", onclick: move |_| { script::choose_grid_accent(accent); } }
                     }
