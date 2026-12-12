@@ -298,16 +298,16 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     };
     const store = (entry, index, bytes) => {
         if (bytes.byteLength > remoteLimits.file) throw new RemoteSizeError("Repository file exceeds the size limit.");
-        const image = window.acornWorkspace.imageMime(entry.path);
+        const binary = window.acornWorkspace.assetMime(entry.path);
         let content;
-        try { content = image ? window.acornWorkspace.imageContent(entry.path, bytes) : new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+        try { content = binary ? window.acornWorkspace.assetContent(entry.path, bytes) : new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
         catch {
             skipped += 1;
             reasons.invalidContent += 1;
-            rejected.push({ path: entry.path, reason: image ? "not a PNG, JPEG or WebP image" : "not UTF-8 text" });
+            rejected.push({ path: entry.path, reason: binary === "application/pdf" ? "not a PDF document" : binary ? "not a PNG, JPEG or WebP image" : "not UTF-8 text" });
         }
         if (content !== undefined) {
-            const storedBytes = image ? content.length : bytes.byteLength;
+            const storedBytes = binary ? content.length : bytes.byteLength;
             if (total + storedBytes > remoteLimits.total) throw new RemoteSizeError("Repository exceeds the stored total size limit.");
             total += storedBytes;
             slots[index] = { path: entry.path, content };
@@ -503,8 +503,8 @@ async function readGitLabBatches(paths, project, revision, post, onProgress = ()
     for (const [index, group] of groups.entries()) {
         if (!failure) {
             onProgress(index + 1, groups.length);
-            const images = group.filter((path) => window.acornWorkspace.imageMime(path));
-            const text = group.filter((path) => !window.acornWorkspace.imageMime(path));
+            const images = group.filter((path) => window.acornWorkspace.assetMime(path));
+            const text = group.filter((path) => !window.acornWorkspace.assetMime(path));
             try {
                 const body = JSON.stringify({ query, variables: { project, ref: revision, text, images } });
                 const result = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode((await post(body, remoteLimits.listing)).bytes));

@@ -11,7 +11,15 @@ const imageContent = (path, bytes) => {
 };
 
 const imageMime = (path) => /\.png$/i.test(path) ? "image/png" : /\.jpe?g$/i.test(path) ? "image/jpeg" : /\.webp$/i.test(path) ? "image/webp" : "";
-const context = { window: { isSecureContext: true, sessionStorage, acornWorkspace: { validPath: (path) => !path.split("/").some((part) => [".", "..", ""].includes(part)) && /\.(cff|json|jsonld|rdf|ttl|md|ya?ml|txt|svg|png|jpe?g|webp)$/i.test(path), imageMime, imageContent } }, URL, TextDecoder, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, atob, Event, fetch };
+const planningAsset = (path) => /\.(pdf|pikchr)$/i.test(path) && path.split("/").slice(0, -1).includes(".wiki");
+const assetMime = (path) => imageMime(path) || (planningAsset(path) && /\.pdf$/i.test(path) ? "application/pdf" : "");
+const assetContent = (path, bytes) => {
+    if (imageMime(path)) return imageContent(path, bytes);
+    if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new Error("PDF bytes do not start with a PDF header.");
+    return `data:application/pdf;base64,${Buffer.from(bytes).toString("base64")}`;
+};
+const validPath = (path) => !path.split("/").some((part) => [".", "..", ""].includes(part)) && (/\.(cff|json|jsonld|rdf|ttl|md|ya?ml|txt|svg|png|jpe?g|webp)$/i.test(path) || planningAsset(path));
+const context = { window: { isSecureContext: true, sessionStorage, acornWorkspace: { validPath, assetMime, assetContent, imageMime, imageContent } }, URL, TextDecoder, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, atob, Event, fetch };
 runInNewContext(await readFile(new URL("remote.js", import.meta.url), "utf8"), context);
 const sha = "a".repeat(40);
 const response = (data, status = 200) => new Response(typeof data === "string" ? data : JSON.stringify(data), { status });
@@ -437,6 +445,31 @@ test("GitHub identifies visible authenticated 401 and 403 failures", async () =>
         context.loadRemoteBucket(source, new AbortController().signal, async () => response({ message: "403 Forbidden" }, 403), "private-demo-token"),
         /GitHub denied access \(403\).*repository access/i,
     );
+});
+test("pinned GitHub and GitLab imports keep PDF and Pikchr planning assets only inside .wiki", async () => {
+    const pdf = Buffer.from("%PDF-1.4\n%%EOF\n");
+    const contents = { "project/.wiki/_assets/brief.pdf": pdf, "project/.wiki/_assets/flow.pikchr": Buffer.from("box \"Plan\""), "project/.wiki/fake.pdf": Buffer.from("not a pdf"), "project/.wiki-other/brief.pdf": pdf, "project/docs/brief.pdf": pdf, "project/.wiki/plan.md": Buffer.from("# Plan") };
+    const paths = Object.keys(contents);
+    const shas = paths.map((_, index) => String(index + 1).repeat(40));
+    for (const kind of ["github", "gitlab"]) {
+        const source = context.parseRemoteBucket(kind === "github" ? "a/b" : "https://gitlab.com/a/b");
+        const result = await context.loadRemoteBucket(source, new AbortController().signal, async (url) => {
+            if (url.endsWith("/a/b") || url.endsWith("/projects/a%2Fb")) return response({ default_branch: "main" });
+            if (url.includes("/commits/")) return response(kind === "github" ? { sha } : { id: sha });
+            if (url.includes("/git/trees/")) return response({ tree: paths.map((path, index) => ({ type: "blob", path, sha: shas[index] })) });
+            if (url.includes("/repository/tree?")) return response(paths.map((path) => ({ type: "blob", path })));
+            if (url.includes("/graphql")) return response({});
+            const path = kind === "github" ? paths[shas.findIndex((value) => url.includes(value))] : decodeURIComponent(url.split("/repository/files/")[1].split("/raw")[0]);
+            return kind === "github" ? response({ encoding: "base64", content: contents[path].toString("base64") }) : new Response(contents[path]);
+        });
+        const loaded = Object.fromEntries(result.files.map((file) => [file.path, file.content]));
+        assert.deepEqual(Object.keys(loaded).sort(), ["project/.wiki/_assets/brief.pdf", "project/.wiki/_assets/flow.pikchr", "project/.wiki/plan.md"], kind);
+        assert.equal(loaded["project/.wiki/_assets/brief.pdf"], `data:application/pdf;base64,${pdf.toString("base64")}`);
+        assert.equal(loaded["project/.wiki/_assets/flow.pikchr"], 'box "Plan"');
+        assert.equal(result.reasons.unsupported, 2);
+        assert.equal(result.reasons.invalidContent, 1);
+        assert.ok(result.rejected.some((entry) => entry.path === "project/.wiki/fake.pdf" && entry.reason === "not a PDF document"));
+    }
 });
 test("pinned GitHub and GitLab imports retain image bytes for the catalog", async () => {
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/RZkAAAAASUVORK5CYII=", "base64");

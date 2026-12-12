@@ -1084,6 +1084,18 @@ impl MimeType {
     pub fn is_image(&self) -> bool {
         self.is_raster_image() || self.is_svg()
     }
+    /// Whether this MIME type is media rather than editable text: an image or a PDF.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::MimeType;
+    ///
+    /// assert!(MimeType::from("cover.png").is_media());
+    /// assert!(MimeType::from("brief.pdf").is_media());
+    /// assert!(!MimeType::from("flow.pikchr").is_media());
+    /// ```
+    pub fn is_media(&self) -> bool {
+        self.is_image() || self.is_pdf()
+    }
     /// Return whether this file type is accepted as OCI model content.
     pub fn is_model_resource(&self) -> bool {
         match self {
@@ -1146,9 +1158,10 @@ impl MimeType {
             | other => other.file_type_ref(),
         }
     }
-    /// Whether bytes begin with the expected signature for a supported raster image.
+    /// Whether bytes begin with the expected signature for a supported raster image or PDF.
     pub fn signature(&self, bytes: &[u8]) -> bool {
         match self {
+            | Self::Pdf => bytes.starts_with(b"%PDF-"),
             | Self::Png => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
             | Self::Jpeg => bytes.starts_with(&[0xff, 0xd8, 0xff]),
             | Self::Webp => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"),

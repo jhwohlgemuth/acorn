@@ -1343,6 +1343,29 @@ try {
     await drawer.waitFor({ state: "hidden" });
     assert.match(await page.locator(".sidebar-session").getAttribute("title"), /Selected: folder\/readme\.txt/);
     assert.equal(await page.locator("#content").inputValue(), "Local folder text");
+    await mkdir(resolve(temporary, "planning/project/.wiki/_assets"), { recursive: true });
+    await mkdir(resolve(temporary, "planning/project/data"), { recursive: true });
+    await mkdir(resolve(temporary, "planning/project/.wiki-backup"), { recursive: true });
+    await writeFile(resolve(temporary, "planning/project/.wiki/plan.md"), "---\ntype: Plan\ntitle: Smoke plan\n---\n# Goal\n");
+    await writeFile(resolve(temporary, "planning/project/.wiki/_assets/brief.pdf"), "%PDF-1.4\n%%EOF\n");
+    await writeFile(resolve(temporary, "planning/project/.wiki/_assets/flow.pikchr"), 'box "Plan"');
+    await writeFile(resolve(temporary, "planning/project/.wiki-backup/brief.pdf"), "%PDF-1.4\n%%EOF\n");
+    await writeFile(resolve(temporary, "planning/project/data/index.json"), "{}");
+    await nav("Home");
+    await choose("Folder", resolve(temporary, "planning"));
+    await page.locator(".load-status").getByText(/4 files loaded; 1 entries skipped/).waitFor();
+    await page.locator(".loaded-tree > summary").click();
+    assert.match(await page.locator(".planning-sources").textContent(), /1 planning wiki · 1 project with planning wiki/);
+    await page.locator(".loaded-tree summary").filter({ hasText: /^\s*planning\s*$/ }).click();
+    const project = page.locator(".loaded-tree details[data-source-mode=project-with-wiki] > summary");
+    assert.match(await project.textContent(), /project\s*Project with planning wiki/);
+    await project.click();
+    const wiki = page.locator(".loaded-tree details.wiki-folder > summary");
+    assert.equal(await wiki.count(), 1);
+    assert.match(await wiki.textContent(), /\.wiki\s*Planning wiki/);
+    await wiki.click();
+    await page.getByRole("button", { name: "flow.pikchr", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "brief.pdf", exact: true }).isDisabled(), true);
     await nav("Home");
     await choose("Files", [
         { name: "large.txt", mimeType: "text/plain", buffer: Buffer.alloc(16 * 1024 * 1024 + 1) },

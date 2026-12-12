@@ -43,7 +43,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (external contract documentation) |
-| PWB-04 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | acorn-wasm public bindings |
+| PWB-06 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | shared workspace page and route |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | GAT-00 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | Workspace graph |

@@ -1174,6 +1174,7 @@ mod workspace_tests {
         ));
     }
 }
+mod planning;
 mod software;
 mod tabs;
 mod url_intent_tests {

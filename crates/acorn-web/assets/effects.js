@@ -542,7 +542,7 @@ function createWorkspaceInput() {
         pick(mode) {
             cancel();
             const input = document.createElement("input");
-            input.type = "file"; input.multiple = true; input.accept = ".json,.yaml,.yml,.md,.txt,.svg,.png,.jpg,.jpeg,.webp";
+            input.type = "file"; input.multiple = true; input.accept = ".json,.yaml,.yml,.md,.txt,.svg,.png,.jpg,.jpeg,.webp,.pdf,.pikchr";
             if (mode === "folder") {
                 if (!("webkitdirectory" in input)) { window.acornChrome?.notifications.notify("Folder selection is unavailable in this browser. Choose files instead.", "warning"); return; }
                 input.webkitdirectory = true;
@@ -604,9 +604,9 @@ async function readWorkspaceFiles(candidates, skipped = 0) {
         try {
             const buffer = await file.arrayBuffer();
             if (buffer.byteLength > workspaceLimits.file || bytes + buffer.byteLength > workspaceLimits.total) { skipped += 1; continue; }
-            const image = workspaceImageMime(path);
-            const content = image ? workspaceImageContent(path, buffer) : new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-            const storedBytes = image ? content.length : buffer.byteLength;
+            const binary = workspaceAssetMime(path);
+            const content = binary ? workspaceAssetContent(path, buffer) : new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+            const storedBytes = binary ? content.length : buffer.byteLength;
             if (bytes + storedBytes > workspaceLimits.total) { skipped += 1; continue; }
             files.push({ path, content }); paths.add(path); bytes += storedBytes;
         } catch { skipped += 1; }
@@ -618,16 +618,33 @@ function validWorkspacePath(path) {
     const parts = path.split("/");
     // oxlint-disable-next-line no-control-regex -- Reject control characters in workspace paths.
     return !/[\\:\x00-\x1f\x7f]/.test(path) && parts.length <= workspaceLimits.depth
-        && parts.every((part) => part && part !== "." && part !== "..") && /\.(cff|json|jsonld|rdf|ttl|ya?ml|md|txt|svg|png|jpe?g|webp)$/i.test(path);
+        && parts.every((part) => part && part !== "." && part !== "..")
+        && (/\.(cff|json|jsonld|rdf|ttl|ya?ml|md|txt|svg|png|jpe?g|webp)$/i.test(path) || workspacePlanningAsset(path));
+}
+// PDF and Pikchr files are planning assets, accepted only inside a `.wiki` directory.
+function workspacePlanningAsset(path) {
+    return /\.(pdf|pikchr)$/i.test(path) && path.split("/").slice(0, -1).includes(".wiki");
+}
+function workspaceAssetContent(path, buffer) {
+    if (workspaceImageMime(path)) return workspaceImageContent(path, buffer);
+    const bytes = new Uint8Array(buffer);
+    if (![37, 80, 68, 70, 45].every((byte, index) => bytes[index] === byte)) throw new Error("PDF bytes do not start with a PDF header.");
+    return `data:application/pdf;base64,${workspaceBase64(bytes)}`;
+}
+function workspaceAssetMime(path) {
+    return workspaceImageMime(path) || (workspacePlanningAsset(path) && /\.pdf$/i.test(path) ? "application/pdf" : "");
+}
+function workspaceBase64(bytes) {
+    const parts = [];
+    for (let start = 0; start < bytes.length; start += 32768) parts.push(String.fromCharCode(...bytes.subarray(start, start + 32768)));
+    return btoa(parts.join(""));
 }
 function workspaceImageContent(path, buffer) {
     const bytes = new Uint8Array(buffer);
     // Trust the bytes, not the extension: repositories often hold JPEGs named .png and vice versa.
     const mime = workspaceImageMime(path) ? workspaceImageSniff(bytes) : "";
     if (!mime) throw new Error("Image bytes are not a PNG, JPEG or WebP image.");
-    const parts = [];
-    for (let start = 0; start < bytes.length; start += 32768) parts.push(String.fromCharCode(...bytes.subarray(start, start + 32768)));
-    return `data:${mime};base64,${btoa(parts.join(""))}`;
+    return `data:${mime};base64,${workspaceBase64(bytes)}`;
 }
 function workspaceImageSniff(bytes) {
     const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
@@ -641,7 +658,7 @@ function workspaceImageMime(path) {
     if (/\.webp$/i.test(path)) return "image/webp";
     return "";
 }
-window.acornWorkspace = { ...createWorkspaceInput(), validPath: validWorkspacePath, imageMime: workspaceImageMime, imageContent: workspaceImageContent };
+window.acornWorkspace = { ...createWorkspaceInput(), validPath: validWorkspacePath, assetMime: workspaceAssetMime, assetContent: workspaceAssetContent, imageMime: workspaceImageMime, imageContent: workspaceImageContent };
 if (document.addEventListener) {
     document.addEventListener("keydown", (event) => {
         if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.repeat || (event.code !== "Backslash" && event.key !== "\\" && !(event.shiftKey && event.key === "|"))) return;

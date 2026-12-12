@@ -40,6 +40,7 @@ pub(crate) enum IconName {
     Panel,
     PanelOpen,
     Pause,
+    Planning,
     Play,
     Portfolio,
     Reset,
@@ -138,6 +139,9 @@ impl IconName {
             | Self::Pause => {
                 r#"<rect class="s" x="6" y="4" width="4" height="16" rx="1"/><rect class="s" x="14" y="4" width="4" height="16" rx="1"/>"#
             }
+            | Self::Planning => {
+                r#"<path class="s" d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path class="s" d="m7 12 1.5 1.5L11 11m2 1h4m-10 4.5h10"/>"#
+            }
             | Self::Play => r#"<path class="s" d="m8 4 12 8-12 8Z" />"#,
             | Self::Portfolio => {
                 r#"<rect class="s" x="3" y="3" width="7" height="7" rx="1" />
@@ -226,7 +230,7 @@ impl IconName {
             | Self::X => Some("close"),
             | Self::ZoomIn => Some("zoom_in"),
             | Self::ZoomOut => Some("zoom_out"),
-            | Self::Bot | Self::Save | Self::Unknown => None,
+            | Self::Bot | Self::Planning | Self::Save | Self::Unknown => None,
         }
     }
 }

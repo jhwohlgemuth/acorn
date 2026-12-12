@@ -6,7 +6,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 ## Implementation and design
 
-- [Integrate planning portfolios into the ACORN Browser Workspace](planning-workspace/index.md) — Contract, fixtures and portable `acorn_schema::planning` parser/projections are implemented; PWB-04 WASM/workspace adapter is ready before `.wiki` tree semantics, Planning tabs, Skills, Waza and About work.
+- [Integrate planning portfolios into the ACORN Browser Workspace](planning-workspace/index.md) — Contract, fixtures and portable `acorn_schema::planning` parser/projections are implemented; the workspace projection, `planPortfolio` binding and `.wiki` tree semantics (PWB-04/05) are implemented; PWB-06 Planning route and Overview is ready before the other Planning tabs, Skills, Waza and About work.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — GAT-00 parser dependency qualification is ready; extraction, transport and CLI/TUI integration follow.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: ACK-01 selects a browser service boundary for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.

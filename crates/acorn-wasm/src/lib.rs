@@ -1,4 +1,4 @@
-//! JavaScript bindings for ACORN's portable validation, identifier, diff, crosswalk, and analysis APIs.
+//! JavaScript bindings for ACORN's portable validation, identifier, diff, crosswalk, analysis, and planning APIs.
 //!
 //! This crate is the `wasm-bindgen` surface over the portable `acorn-lib` /
 //! `acorn-schema` stack. It operates entirely on caller-supplied in-memory values
@@ -116,6 +116,7 @@
 //! assert!(orcid("https://orcid.org/0000-0002-2057-9115").is_ok());
 //! ```
 extern crate alloc;
+pub mod planning;
 use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails, FairEvidence, FairPrinciple, FairProfile};
 use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput, Expression};

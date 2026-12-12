@@ -6,6 +6,8 @@ use crate::search_ui::SearchField;
 use crate::ui::{execute, validate_files, ChoiceField, FileInput, Icon, Route, TemplatePicker, UrlFileInput};
 use crate::window_sync;
 use acorn_core::util::MimeType;
+use acorn_schema::planning::{Source, SourceMode};
+use acorn_schema::util::constants::app::PLANNING_ROOT;
 use acorn_web::{
     operations::{Request, Tool},
     presentation::{items, text},
@@ -42,6 +44,9 @@ pub(crate) struct BucketHistory {
     repositories: Vec<String>,
     refs: Vec<String>,
 }
+/// Visible, non-color label for a planning source mode; the schema's own `Display` is its kebab-case value.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ModeLabel(pub(crate) SourceMode);
 impl LoadTone {
     fn icon(self) -> &'static str {
         match self {
@@ -65,6 +70,16 @@ impl LoadTone {
             | Self::Success => "Content loaded",
             | Self::Warning => "Loaded with skipped entries",
         }
+    }
+}
+impl core::fmt::Display for ModeLabel {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let label = match self.0 {
+            | SourceMode::ProjectWithWiki => "Project with planning wiki",
+            | SourceMode::ProjectWithoutWiki => "Project without planning wiki",
+            | SourceMode::StandaloneWiki => "Standalone planning wiki",
+        };
+        formatter.write_str(label)
     }
 }
 /// Keywords listed in an activity's own metadata.
@@ -114,10 +129,15 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
     let snapshot = workspace();
+    let sources = snapshot.planning_sources();
     let buckets = snapshot
         .bucket_list()
         .into_iter()
         .map(|(prefix, bucket)| {
+            let wikis = sources
+                .iter()
+                .filter(|source| source.wiki.is_some() && source.bucket.as_ref().is_some_and(|value| value.name == prefix))
+                .count();
             let (count, bytes) = snapshot
                 .files
                 .iter()
@@ -125,7 +145,7 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
                 .fold((0_usize, 0_usize), |(count, bytes), file| {
                     (count.saturating_add(1), bytes.saturating_add(file.content.len()))
                 });
-            (prefix, bucket, count, bytes)
+            (prefix, bucket, count, bytes, wikis)
         })
         .collect::<Vec<_>>();
     let bucket_count = buckets.len();
@@ -152,7 +172,7 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
                         div { dt { span { "Files" } span { class: "bucket-capacity-value", "{file_usage}" } } dd { progress { value: "{file_count}", max: "{file_limit}", title: "{file_usage}", "aria-label": "Files: {file_usage}" } } }
                         div { dt { span { "Storage" } span { class: "bucket-capacity-value", "{storage_usage}" } } dd { progress { value: "{storage_bytes}", max: "{storage_limit}", title: "{storage_usage}", "aria-label": "Storage: {storage_usage}" } } }
                     }
-                    for (prefix, bucket, count, bytes) in buckets {
+                    for (prefix, bucket, count, bytes, wikis) in buckets {
                         div { class: "bucket-source", key: "{prefix}",
                             div { class: "bucket-source-heading",
                                 div { class: "bucket-source-identity",
@@ -162,7 +182,9 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
                                         span { "Revision " code { "{bucket.source.revision.chars().take(12).collect::<String>()}" } }
                                     }
                                 }
-                                span { class: "bucket-source-size", "{count} files · {bytes / 1024} KiB" }
+                                span { class: "bucket-source-size", "{count} files · {bytes / 1024} KiB"
+                                    if wikis > 0 { span { class: "bucket-source-planning", " · " Icon { name: "planning" } "{wikis} planning " if wikis == 1 { "wiki" } else { "wikis" } } }
+                                }
                             }
                             crate::snapshot::SnapshotSave { source: Some(bucket.source.clone()), disabled: loading }
                             div { class: "actions bucket-source-actions",
@@ -206,7 +228,7 @@ fn file_kind(file: &SuppliedFile) -> &'static str {
 }
 pub(crate) fn file_loadable(file: &SuppliedFile, tool: Tool) -> bool {
     let mime = MimeType::from(file.path.as_str());
-    !mime.is_image()
+    !MimeType::from(file.path.as_str()).is_media()
         && file.content.len() <= tool.limit()
         && match tool {
             | Tool::Activity | Tool::Fair => matches!(mime, MimeType::Json),
@@ -228,7 +250,14 @@ pub(crate) fn file_loadable(file: &SuppliedFile, tool: Tool) -> bool {
         }
 }
 #[component]
-fn FileTree(paths: Vec<String>, prefix: String, descending: bool, tool: Option<Tool>, onselect: Option<EventHandler<SuppliedFile>>) -> Element {
+fn FileTree(
+    paths: Vec<String>,
+    prefix: String,
+    descending: bool,
+    tool: Option<Tool>,
+    onselect: Option<EventHandler<SuppliedFile>>,
+    #[props(default)] modes: BTreeMap<String, SourceMode>,
+) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
     let drawer = use_context::<Signal<Option<Detail>>>();
@@ -236,22 +265,49 @@ fn FileTree(paths: Vec<String>, prefix: String, descending: bool, tool: Option<T
     rsx! { ul { class: "file-tree", for (is_file, name) in children {
         {let path = format!("{prefix}{name}");
         let thumbnail = workspace.read().image_file(&path);
-        let loadable = workspace.read().files.iter().find(|file| file.path == path).is_some_and(|file| tool.is_none_or(|tool| file_loadable(file, tool)));
+        let viewable = !MimeType::from(path.as_str()).is_pdf();
+        let loadable = viewable && workspace.read().files.iter().find(|file| file.path == path).is_some_and(|file| tool.is_none_or(|tool| file_loadable(file, tool)));
+        let wiki = planning_folder(&name);
+        let mode = modes.get(&path).copied();
+        let folder_title = folder_title(wiki, mode);
         rsx! { li {
-            if is_file { button { class: "file-leaf", disabled: !loadable, title: if loadable { "" } else { "This file cannot be loaded into this page" }, "aria-pressed": workspace.read().selected.as_deref() == Some(path.as_str()), onclick: move |_| {
+            if is_file { button { class: "file-leaf", disabled: !loadable, title: if loadable { "" } else if viewable { "This file cannot be loaded into this page" } else { "PDF planning assets open from plan details" }, "aria-pressed": workspace.read().selected.as_deref() == Some(path.as_str()), onclick: move |_| {
                 if loadable {
                     let snapshot = workspace();
                     if let Some(file) = snapshot.files.iter().find(|file| file.path == path) {
                         if tool.is_some() {
                             if let Some(onselect) = onselect { onselect.call(file.clone()); } else { input.set(file.content.to_string()); }
                         } else { details::open(drawer, Detail::file(file, &snapshot)); }
-                        if !MimeType::from(file.path.as_str()).is_image() { workspace.write().selected = Some(path.clone()); }
+                        if !MimeType::from(file.path.as_str()).is_media() { workspace.write().selected = Some(path.clone()); }
                     }
                 }
             }, if let Some(thumbnail) = thumbnail { img { class: "file-thumb", src: thumbnail, alt: "" } } else { Icon { name: "file" } } "{name}" } }
-            else { details { summary { Icon { name: "folder-open" } "{name}" } FileTree { paths: paths.clone(), prefix: format!("{path}/"), descending, tool, onselect } } }
+            else { details { class: if wiki { "tree-folder wiki-folder" } else { "tree-folder" }, "data-source-mode": mode.map(|mode| mode.to_string()).unwrap_or_default(),
+                summary { title: "{folder_title}",
+                    if wiki { Icon { name: "planning" } } else { Icon { name: "folder-open" } }
+                    span { class: "tree-folder-name", "{name}" }
+                    if wiki { span { class: "wiki-badge", "Planning wiki" } }
+                    if let Some(mode) = mode { span { class: "source-mode-badge", "{ModeLabel(mode)}" } }
+                }
+                FileTree { paths: paths.clone(), prefix: format!("{path}/"), descending, tool, onselect, modes: modes.clone() }
+            } }
         }}}
     } } }
+}
+/// Workspace folders labeled with their planning source mode, only when a planning wiki is loaded.
+pub(crate) fn folder_modes(workspace: &Workspace, sources: &[Source]) -> BTreeMap<String, SourceMode> {
+    let planning = sources.iter().any(|source| source.wiki.is_some());
+    sources
+        .iter()
+        .filter(|_| planning)
+        .filter_map(|source| workspace.planning_folder(source).map(|folder| (folder, source.mode)))
+        .collect()
+}
+/// Tooltip for a tree folder: its planning role, then its source mode.
+fn folder_title(wiki: bool, mode: Option<SourceMode>) -> String {
+    let role = wiki.then_some("Planning wiki: plans relate only to research in its parent project folder");
+    let mode = mode.map(|mode| ModeLabel(mode).to_string());
+    [role.map(String::from), mode].into_iter().flatten().collect::<Vec<_>>().join(" · ")
 }
 #[component]
 fn IdentifierDonut(counts: BTreeMap<String, usize>) -> Element {
@@ -319,7 +375,10 @@ pub(crate) fn LoadedFiles(
             .collect::<BTreeSet<_>>()
     });
     let mut descending = use_signal(|| false);
+    let sources = use_memo(move || workspace.read().planning_sources());
     let snapshot = workspace();
+    let modes = folder_modes(&snapshot, &sources());
+    let planning = planning_summary(&sources());
     let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
     let selected = selected_kinds();
     let counts = FILE_KIND_FILTERS
@@ -377,8 +436,9 @@ pub(crate) fn LoadedFiles(
                 }
             }
             p { class: "loaded-files-count small muted", role: "status", "{paths.len()} of {snapshot.files.len()} files shown" }
+            if let Some(planning) = planning { p { class: "planning-sources small", Icon { name: "planning" } "{planning}" } }
             if paths.is_empty() { p { class: "loaded-files-empty small muted", "No matching files." } }
-            else { FileTree { paths, prefix: String::new(), descending: descending(), tool, onselect } }
+            else { FileTree { paths, prefix: String::new(), descending: descending(), tool, onselect, modes } }
         }
     } }
 }
@@ -685,6 +745,21 @@ pub(crate) fn matches_tags(keywords: &BTreeSet<&str>, selected: &BTreeSet<String
 }
 fn notify_dashboard_kind(message: &str, kind: &'static str) {
     script::notify_dashboard(message, kind);
+}
+/// Whether a tree folder name is a planning wiki root: exactly `.wiki`, never a lookalike such as `.wiki-backup`.
+pub(crate) fn planning_folder(name: &str) -> bool {
+    name == PLANNING_ROOT
+}
+/// Loaded planning wikis and source modes, or `None` when no `.wiki` folder is loaded.
+pub(crate) fn planning_summary(sources: &[Source]) -> Option<String> {
+    let wikis = sources.iter().filter(|source| source.wiki.is_some()).count();
+    let noun = if wikis == 1 { "planning wiki" } else { "planning wikis" };
+    let modes = SourceMode::iter().filter_map(|mode| {
+        let count = sources.iter().filter(|source| source.mode == mode).count();
+        (count > 0).then(|| format!("{count} {}", ModeLabel(mode).to_string().to_lowercase()))
+    });
+    let parts = core::iter::once(format!("{wikis} {noun}")).chain(modes).collect::<Vec<_>>();
+    (wikis > 0).then(|| parts.join(" · "))
 }
 #[component]
 pub(crate) fn Portfolio(dashboard_only: bool) -> Element {

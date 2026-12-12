@@ -1,6 +1,10 @@
 //! Bounded supplied files and projections of explicitly validated activities.
 use acorn_core::util::{MimeType, StringConversion};
+use acorn_schema::bucket::{Bucket, BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::pid::{Identifier, PID};
+use acorn_schema::planning::projection::is_related;
+use acorn_schema::planning::{wiki_root, Plan, Portfolio, PortfolioSummary, Source, WorkspaceFile};
+use acorn_schema::util::constants::app::MAX_PLANNING_DOCUMENT_BYTES;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
 use data_encoding::BASE64;
@@ -16,6 +20,22 @@ pub const FILE_LIMIT: usize = 16 * 1024 * 1024;
 pub const TOTAL_LIMIT: usize = 256 * 1024 * 1024;
 /// Human-readable workspace limits shared by loaders and error messages.
 pub const LIMITS_LABEL: &str = "16 MiB per file · 10,000 files · 256 MiB stored total";
+/// How much of each workspace file a planning projection reads.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FileMode {
+    /// Paths and sizes only; no file text is copied.
+    Metadata,
+    /// Paths, sizes, and the text of bounded `.wiki` Markdown documents.
+    Read,
+}
+/// Planning portfolio derived from immutable workspace files; never stored or edited separately.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Planning {
+    /// Plans, edges, ranking, source modes, and diagnostics.
+    pub portfolio: Portfolio,
+    /// Dashboard totals for [`Planning::portfolio`].
+    pub summary: PortfolioSummary,
+}
 /// Result of a user-mediated browser selection.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -67,6 +87,16 @@ pub struct WorkspaceBucket {
     #[serde(default)]
     pub file: bool,
 }
+/// A workspace path split into the parts its acceptance rules inspect.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WorkspacePath<'a> {
+    /// Media type inferred from the extension.
+    pub mime: MimeType,
+    /// `/`-separated segments.
+    pub parts: Vec<&'a str>,
+    /// Original path text.
+    pub path: &'a str,
+}
 /// Provenance of a repository snapshot without credentials or absolute file authority.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -81,6 +111,46 @@ pub struct WorkspaceSource {
     pub path: String,
     /// Immutable revision used to read files.
     pub revision: String,
+}
+impl From<&WorkspaceSource> for BucketSourceIdentity {
+    fn from(source: &WorkspaceSource) -> Self {
+        Self::new(source.into(), source.locator())
+    }
+}
+impl From<&WorkspaceSource> for BucketSourceKind {
+    fn from(source: &WorkspaceSource) -> Self {
+        match source.kind.as_str() {
+            | "github" => Self::GitHub,
+            | "gitlab" => Self::GitLab,
+            | _ => Self::Git,
+        }
+    }
+}
+impl SuppliedFile {
+    /// Stored bytes for a data URL whose decoded bytes carry one declared kind's signature within [`FILE_LIMIT`].
+    fn data_url_size(&self, kinds: &[MimeType]) -> Option<usize> {
+        kinds
+            .iter()
+            .find_map(|kind| self.content.strip_prefix(&format!("data:{kind};base64,")).map(|payload| (kind, payload)))
+            .and_then(|(kind, payload)| {
+                BASE64
+                    .decode(payload.as_bytes())
+                    .ok()
+                    .filter(|decoded| kind.signature(decoded) && decoded.len() <= FILE_LIMIT && BASE64.encode(decoded) == payload)
+            })
+            .map(|_| self.content.len())
+    }
+    /// Stored bytes when the file fits [`FILE_LIMIT`]; raster images and PDFs must be verified base64 data URLs.
+    ///
+    /// A raster data URL declares the sniffed format, which may differ from a mislabeled extension.
+    pub fn stored_size(&self) -> Option<usize> {
+        let mime = MimeType::from(self.path.as_str());
+        match mime {
+            | MimeType::Pdf => self.data_url_size(&[MimeType::Pdf]),
+            | _ if mime.is_raster_image() => self.data_url_size(&[MimeType::Jpeg, MimeType::Png, MimeType::Webp]),
+            | _ => (self.content.len() <= FILE_LIMIT).then_some(self.content.len()),
+        }
+    }
 }
 impl Workspace {
     /// Validated records only; invalid or unvalidated files never enter the portfolio.
@@ -129,7 +199,7 @@ impl Workspace {
         self.files
             .iter()
             .find(|file| Some(&file.path) == self.selected.as_ref())
-            .filter(|file| !MimeType::from(file.path.as_str()).is_image())
+            .filter(|file| !MimeType::from(file.path.as_str()).is_media())
             .map(|file| file.content.to_string())
             .unwrap_or_default()
     }
@@ -181,6 +251,73 @@ impl Workspace {
             .find(|prefix| !self.buckets.contains_key(prefix) && !self.files.iter().any(|file| file.path.starts_with(&format!("{prefix}/"))))
             .unwrap_or_else(|| "bucket-next".into())
     }
+    /// Planning portfolio parsed from the current files, recomputed rather than persisted.
+    ///
+    /// Each repository bucket keeps its own identity, so plans never merge across buckets.
+    pub fn planning(&self) -> Planning {
+        let portfolio = Portfolio::new(&self.planning_input(FileMode::Read));
+        let summary = PortfolioSummary::new(&portfolio);
+        Planning { portfolio, summary }
+    }
+    /// Bucket-relative planning input; in [`FileMode::Read`] only bounded `.wiki` Markdown carries text.
+    pub fn planning_input(&self, mode: FileMode) -> Vec<WorkspaceFile> {
+        self.files
+            .iter()
+            .map(|file| {
+                let (bucket, path) = self.planning_location(&file.path);
+                let size = u64::try_from(file.content.len()).unwrap_or(u64::MAX);
+                let markdown = MimeType::from(path.as_str()).is_markdown() && wiki_root(&path).is_some();
+                let readable = mode == FileMode::Read && markdown && size <= MAX_PLANNING_DOCUMENT_BYTES;
+                WorkspaceFile {
+                    bucket,
+                    text: readable.then(|| file.content.to_string()),
+                    path,
+                    size,
+                }
+            })
+            .collect()
+    }
+    /// Planning bucket and bucket-relative path for a workspace path; local files have no bucket.
+    pub fn planning_location(&self, path: &str) -> (Option<Bucket>, String) {
+        let namespaced = self.buckets.iter().find_map(|(prefix, bucket)| {
+            path.strip_prefix(&format!("{prefix}/"))
+                .map(|relative| (Some(bucket.source.bucket(prefix)), relative.to_string()))
+        });
+        let legacy = || {
+            self.source
+                .as_ref()
+                .map(|source| (Some(source.bucket(&self.next_bucket_prefix())), path.to_string()))
+        };
+        namespaced.or_else(legacy).unwrap_or_else(|| (None, path.to_string()))
+    }
+    /// Workspace folder that holds a planning source's project, or `None` for an unnamed local root.
+    pub fn planning_folder(&self, source: &Source) -> Option<String> {
+        let prefix = source
+            .bucket
+            .as_ref()
+            .map(|bucket| bucket.name.as_str())
+            .filter(|name| self.buckets.contains_key(*name));
+        let folder = [prefix.unwrap_or_default(), source.project.as_str()]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("/");
+        (!folder.is_empty()).then_some(folder)
+    }
+    /// Plans whose `.wiki` parent project owns a workspace path; plans never relate across projects or buckets.
+    pub fn related_plans<'a>(&self, planning: &'a Planning, path: &str) -> Vec<&'a Plan> {
+        let (bucket, relative) = self.planning_location(path);
+        planning
+            .portfolio
+            .plans
+            .iter()
+            .filter(|plan| is_related(plan, &planning.portfolio.sources, bucket.as_ref(), &relative))
+            .collect()
+    }
+    /// Source modes and project boundaries without parsing any plan text.
+    pub fn planning_sources(&self) -> Vec<Source> {
+        Portfolio::new(&self.planning_input(FileMode::Metadata)).sources
+    }
     /// Accept a selection atomically; total failure preserves the prior session.
     pub fn replace(&self, selection: Selection) -> Self {
         let mut files = selection.files;
@@ -188,7 +325,7 @@ impl Workspace {
         let (accepted, _, skipped) = files
             .into_iter()
             .fold((BTreeMap::new(), 0_usize, selection.skipped), |(mut accepted, bytes, skipped), file| {
-                let size = valid_path(&file.path).then(|| stored_size(&file)).flatten();
+                let size = valid_path(&file.path).then(|| file.stored_size()).flatten();
                 let available = accepted.len() < FILE_COUNT && !accepted.contains_key(&file.path);
                 if let Some(size) = size.filter(|size| available && bytes.saturating_add(*size) <= TOTAL_LIMIT) {
                     let bytes = bytes.saturating_add(size);
@@ -486,7 +623,66 @@ impl WorkspaceBucket {
         })
     }
 }
+impl<'a> From<&'a str> for WorkspacePath<'a> {
+    fn from(path: &'a str) -> Self {
+        Self {
+            mime: MimeType::from(path),
+            parts: path.split('/').collect(),
+            path,
+        }
+    }
+}
+impl WorkspacePath<'_> {
+    /// Whether the final segment has an extension.
+    pub fn has_extension(&self) -> bool {
+        self.path.rsplit_once('.').is_some()
+    }
+    /// Whether the path is a PDF or Pikchr planning asset inside a `.wiki` directory.
+    pub fn is_planning_asset(&self) -> bool {
+        matches!(self.mime, MimeType::Pdf | MimeType::Pikchr) && wiki_root(self.path).is_some()
+    }
+    /// Whether the path has no separators, drive markers or control characters, and at most 20 segments, none empty, `.` or `..`.
+    pub fn is_safe(&self) -> bool {
+        !self.path.contains(['\\', ':'])
+            && !self.path.chars().any(char::is_control)
+            && self.parts.len() <= 20
+            && self.parts.iter().all(|part| !part.is_empty() && !matches!(*part, "." | ".."))
+    }
+    /// Whether the extension names a research, text or image format any workspace folder may hold.
+    pub fn is_supported(&self) -> bool {
+        matches!(
+            self.mime,
+            MimeType::Cff
+                | MimeType::Json
+                | MimeType::LdJson
+                | MimeType::RdfXml
+                | MimeType::Turtle
+                | MimeType::Yaml
+                | MimeType::Markdown
+                | MimeType::Text
+                | MimeType::Svg
+                | MimeType::Png
+                | MimeType::Jpeg
+                | MimeType::Webp
+        )
+    }
+    /// Whether the path is safe, has an extension, and is a supported format or a planning asset.
+    pub fn is_valid(&self) -> bool {
+        self.is_safe() && self.has_extension() && (self.is_supported() || self.is_planning_asset())
+    }
+}
 impl WorkspaceSource {
+    /// Credential-free planning bucket named by its workspace prefix, with this repository as its source.
+    pub fn bucket(&self, prefix: &str) -> Bucket {
+        Bucket::init().name(prefix).source(BucketSourceIdentity::from(self)).build()
+    }
+    /// Repository web locator: `github.com` for GitHub, the loading host otherwise.
+    pub fn locator(&self) -> String {
+        match BucketSourceKind::from(self) {
+            | BucketSourceKind::GitHub => format!("https://github.com/{}", self.project),
+            | _ => format!("https://{}/{}", self.host, self.project),
+        }
+    }
     /// Construct a source file link pinned to the revision used for loading.
     pub fn link(&self, path: &str) -> Option<String> {
         let host = self.host.as_str();
@@ -621,45 +817,9 @@ pub fn many(value: &Value) -> Vec<&Value> {
 fn metadata<'a>(value: &'a Value, field: &str) -> &'a Value {
     value.get("meta").and_then(|meta| meta.get(field)).unwrap_or(&Value::Null)
 }
-fn stored_size(file: &SuppliedFile) -> Option<usize> {
-    let mime = MimeType::from(file.path.as_str());
-    if mime.is_raster_image() {
-        // The data URL declares the sniffed format, which may differ from a mislabeled extension.
-        [MimeType::Jpeg, MimeType::Png, MimeType::Webp]
-            .into_iter()
-            .find_map(|kind| {
-                let prefix = format!("data:{kind};base64,");
-                file.content.strip_prefix(&prefix).map(|payload| (kind, payload))
-            })
-            .and_then(|(kind, payload)| BASE64.decode(payload.as_bytes()).ok().map(|decoded| (kind, payload, decoded)))
-            .and_then(|(kind, payload, decoded)| {
-                (kind.signature(&decoded) && decoded.len() <= FILE_LIMIT && BASE64.encode(&decoded) == payload).then_some(file.content.len())
-            })
-    } else {
-        (file.content.len() <= FILE_LIMIT).then_some(file.content.len())
-    }
-}
 /// Reject traversal, absolute paths, unsupported extensions and paths deeper than 20 segments.
+///
+/// PDF and Pikchr planning assets are accepted only inside a `.wiki` directory.
 pub fn valid_path(path: &str) -> bool {
-    let parts = path.split('/').collect::<Vec<_>>();
-    !path.contains(['\\', ':'])
-        && !path.chars().any(char::is_control)
-        && parts.len() <= 20
-        && parts.iter().all(|part| !part.is_empty() && !matches!(*part, "." | ".."))
-        && path.rsplit_once('.').is_some()
-        && matches!(
-            MimeType::from(path),
-            MimeType::Cff
-                | MimeType::Json
-                | MimeType::LdJson
-                | MimeType::RdfXml
-                | MimeType::Turtle
-                | MimeType::Yaml
-                | MimeType::Markdown
-                | MimeType::Text
-                | MimeType::Svg
-                | MimeType::Png
-                | MimeType::Jpeg
-                | MimeType::Webp
-        )
+    WorkspacePath::from(path).is_valid()
 }

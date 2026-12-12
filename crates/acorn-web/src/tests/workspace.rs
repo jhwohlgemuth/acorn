@@ -1,12 +1,46 @@
 use crate::workspace::{
-    activity_keywords, batch_files, file_format, file_loadable, tag_colors, top_topics, tree_children, visible_file_paths, TAG_COLOR_COUNT,
+    activity_keywords, batch_files, file_format, file_loadable, folder_modes, planning_folder, planning_summary, tag_colors, top_topics,
+    tree_children, visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
 };
+use acorn_schema::planning::SourceMode;
 use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
-use acorn_web::session::SuppliedFile;
-use alloc::collections::BTreeSet;
+use acorn_web::session::{SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
+use alloc::collections::{BTreeMap, BTreeSet};
 use serde_json::json;
+
+fn planning_workspace() -> Workspace {
+    let file = |path: &str| SuppliedFile {
+        path: path.into(),
+        content: "---\ntype: Plan\ntitle: Plan\n---\n# Plan".into(),
+    };
+    let source = WorkspaceSource {
+        kind: "github".into(),
+        host: "api.github.com".into(),
+        project: "org/repo".into(),
+        path: String::new(),
+        revision: "a".repeat(40),
+    };
+    Workspace {
+        files: vec![
+            file("bucket-1/alpha/.wiki/plan.md"),
+            file("bucket-1/alpha/data/index.json"),
+            file("bucket-1/beta/.wiki-backup/old.md"),
+            file("bucket-1/beta/data/index.json"),
+            file("bucket-1/plans/.wiki/solo.md"),
+        ],
+        buckets: BTreeMap::from([(
+            "bucket-1".into(),
+            WorkspaceBucket {
+                source,
+                reference: "main".into(),
+                file: false,
+            },
+        )]),
+        ..Workspace::default()
+    }
+}
 
 #[test]
 fn test_activity_keywords_read_unique_text_keywords() {
@@ -33,6 +67,24 @@ fn test_file_format_for_loaded_content() {
     assert_eq!(file_format("record.toml"), Some("toml"));
     assert_eq!(file_format("project/.acorn.toml"), Some("toml"));
     assert_eq!(file_format("cover.svg"), None);
+}
+#[test]
+fn test_folder_modes_label_project_standalone_and_no_wiki_folders() {
+    let workspace = planning_workspace();
+    let modes = folder_modes(&workspace, &workspace.planning_sources());
+    assert_eq!(
+        modes,
+        BTreeMap::from([
+            ("bucket-1/alpha".to_string(), SourceMode::ProjectWithWiki),
+            ("bucket-1/beta".to_string(), SourceMode::ProjectWithoutWiki),
+            ("bucket-1/plans".to_string(), SourceMode::StandaloneWiki),
+        ])
+    );
+    let research = Workspace {
+        files: workspace.files.iter().filter(|file| !file.path.contains("/.wiki/")).cloned().collect(),
+        ..workspace.clone()
+    };
+    assert!(folder_modes(&research, &research.planning_sources()).is_empty());
 }
 #[test]
 fn test_loaded_file_matches_page_input() {
@@ -95,6 +147,38 @@ fn test_loaded_file_matches_page_input() {
         .all(|tool| file_loadable(&toml, tool)));
     assert!(!file_loadable(&svg, Tool::Standard));
     assert!(!file_loadable(&long_text, Tool::Inspect));
+}
+#[test]
+fn test_pdf_planning_assets_are_not_loaded_into_text_tools() {
+    let pdf = SuppliedFile {
+        path: ".wiki/_assets/brief.pdf".into(),
+        content: "data:application/pdf;base64,JVBERi0=".into(),
+    };
+    let pikchr = SuppliedFile {
+        path: ".wiki/_assets/flow.pikchr".into(),
+        content: "box".into(),
+    };
+    assert!(!file_loadable(&pdf, Tool::Format));
+    assert!(!file_loadable(&pdf, Tool::Diff));
+    assert!(file_loadable(&pikchr, Tool::Diff));
+}
+#[test]
+fn test_planning_folder_matches_only_exact_wiki_names() {
+    assert!(planning_folder(".wiki"));
+    for name in [".wiki-other", ".wiki-backup", "wiki", ".Wiki", "a.wiki"] {
+        assert!(!planning_folder(name), "{name}");
+    }
+}
+#[test]
+fn test_planning_summary_counts_wikis_and_source_modes() {
+    let workspace = planning_workspace();
+    assert_eq!(
+        planning_summary(&workspace.planning_sources()).as_deref(),
+        Some("2 planning wikis · 1 project with planning wiki · 1 project without planning wiki · 1 standalone planning wiki")
+    );
+    assert_eq!(planning_summary(&[]), None);
+    assert_eq!(ModeLabel(SourceMode::StandaloneWiki).to_string(), "Standalone planning wiki");
+    assert_eq!(SourceMode::StandaloneWiki.to_string(), "standalone-wiki");
 }
 #[test]
 fn test_tag_colors_repeat_after_palette_and_ignore_project_order() {
