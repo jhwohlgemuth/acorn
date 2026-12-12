@@ -17,6 +17,7 @@ use crate::{
     },
     util::{constants::app::APPLICATION, StringConversion},
 };
+use acorn_core::Diagnostic;
 use acorn_core::{
     prelude::{vec, Vec},
     util::{decode_toml_value, encode_toml_value, file_extension, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, Unstructured},
@@ -25,7 +26,7 @@ use acorn_host::{fs::SafePath, terminal::Label};
 use acorn_schema::standard::zon;
 use acorn_schema::{
     agent::{opencode, Weights},
-    codec::{CodecDiagnostic, DocumentCodec},
+    codec::DocumentCodec,
     pid::raid::Metadata,
     standard::rads::{Logbook, LogbookEntry, ResearchActivity, ResearchActivityMetadata},
     standard::{
@@ -190,7 +191,7 @@ impl InputOutput for Cff {
     }
 }
 impl Codec {
-    fn errors(errors: Vec<CodecDiagnostic>) -> color_eyre::Report {
+    fn errors(errors: Vec<Diagnostic>) -> color_eyre::Report {
         eyre!(errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("\n"))
     }
     fn read<T: DocumentCodec>(format: MimeType, path: PathBuf) -> ApiResult<T> {

@@ -19,7 +19,6 @@ acorn-core = { workspace = true, features = ["alloc"] }
 acorn-diff.workspace = true
 acorn-macros = { workspace = true, default-features = false }
 acorn-schema.workspace = true
-acorn-wasm = { path = "../acorn-wasm" }
 case = "1.0.0"
 data-encoding.workspace = true
 dioxus = { version = "=0.7.10", features = ["web", "router"] }
@@ -35,6 +34,9 @@ strum.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 wasm-bindgen = "0.2.128"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+acorn-wasm = { path = "../acorn-wasm" }
 
 [features]
 default = []

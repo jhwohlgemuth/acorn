@@ -25,6 +25,7 @@ use crate::{
         text_diff_changes_with_color,
     },
 };
+use acorn_core::Diagnostic;
 use acorn_core::{
     prelude::{HashMap, HashSet},
     time::{Seconds, UnitOfTime},
@@ -38,7 +39,7 @@ use acorn_host::{
     terminal::Label,
 };
 use acorn_schema::{
-    codec::{CodecDiagnostic, DocumentCodec},
+    codec::DocumentCodec,
     hardware::memory::Memory,
     validation::{is_identifier, Validate, ValidationReport},
     OneOrMany,
@@ -1202,23 +1203,21 @@ impl ApplicationConfiguration {
 #[cfg(feature = "analysis")]
 impl DocumentCodec for ApplicationConfiguration {
     const NAME: &'static str = "ACRE configuration";
-    fn decode(content: &str, format: &MimeType) -> Result<Self, Vec<CodecDiagnostic>> {
+    fn decode(content: &str, format: &MimeType) -> Result<Self, Vec<Diagnostic>> {
         match format {
-            | MimeType::Json | MimeType::Jsonc | MimeType::Yaml => {
-                Self::parse(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())])
-            }
-            | MimeType::Ron => Self::parse_ron(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())]),
-            | MimeType::Toml => Self::parse_toml(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())]),
-            | _ => Err(vec![CodecDiagnostic::unsupported(format, Self::NAME)]),
+            | MimeType::Json | MimeType::Jsonc | MimeType::Yaml => Self::parse(content).map_err(|error| vec![Diagnostic::decode(error.to_string())]),
+            | MimeType::Ron => Self::parse_ron(content).map_err(|error| vec![Diagnostic::decode(error.to_string())]),
+            | MimeType::Toml => Self::parse_toml(content).map_err(|error| vec![Diagnostic::decode(error.to_string())]),
+            | _ => Err(vec![Diagnostic::unsupported(format, Self::NAME)]),
         }
     }
-    fn encode(&self, format: &MimeType) -> Result<String, CodecDiagnostic> {
+    fn encode(&self, format: &MimeType) -> Result<String, Diagnostic> {
         match format {
-            | MimeType::Json | MimeType::Jsonc => serde_json::to_string_pretty(self).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
-            | MimeType::Yaml => serde_norway::to_string(self).map_err(|error| CodecDiagnostic::serialize(error.to_string())),
-            | MimeType::Ron => self.to_ron().map_err(|error| CodecDiagnostic::serialize(error.to_string())),
-            | MimeType::Toml => self.to_toml().map_err(|error| CodecDiagnostic::serialize(error.to_string())),
-            | _ => Err(CodecDiagnostic::unsupported(format, Self::NAME)),
+            | MimeType::Json | MimeType::Jsonc => serde_json::to_string_pretty(self).map_err(|error| Diagnostic::encode(error.to_string())),
+            | MimeType::Yaml => serde_norway::to_string(self).map_err(|error| Diagnostic::encode(error.to_string())),
+            | MimeType::Ron => self.to_ron().map_err(|error| Diagnostic::encode(error.to_string())),
+            | MimeType::Toml => self.to_toml().map_err(|error| Diagnostic::encode(error.to_string())),
+            | _ => Err(Diagnostic::unsupported(format, Self::NAME)),
         }
     }
 }

@@ -885,15 +885,15 @@ pub enum GpuArchitecture {
     Pascal,
     /// AMD RDNA 1 microarchitecture (RX 5xxx)
     #[display("RDNA1")]
-    #[serde(alias = "RDNA1", alias = "RDNA 1", alias = "rdna1", alias = "RDNA1", alias = "rdna 1")]
+    #[serde(alias = "RDNA1", alias = "RDNA 1", alias = "rdna1", alias = "rdna 1")]
     Rdna1,
     /// AMD RDNA 2 microarchitecture (RX 6xxx)
     #[display("RDNA2")]
-    #[serde(alias = "RDNA2", alias = "RDNA 2", alias = "rdna2", alias = "RDNA2", alias = "rdna 2")]
+    #[serde(alias = "RDNA2", alias = "RDNA 2", alias = "rdna2", alias = "rdna 2")]
     Rdna2,
     /// AMD RDNA 3 microarchitecture (RX 7xxx)
     #[display("RDNA3")]
-    #[serde(alias = "RDNA3", alias = "RDNA 3", alias = "rdna3", alias = "RDNA3", alias = "rdna 3")]
+    #[serde(alias = "RDNA3", alias = "RDNA 3", alias = "rdna3", alias = "rdna 3")]
     Rdna3,
     /// NVIDIA Tesla microarchitecture (G80, GT200, pre-Fermi, 2006-2009)
     ///

@@ -19,6 +19,7 @@ macro_rules! schema_error {
 #[cfg(feature = "alloc")]
 pub mod agent;
 pub mod assets;
+pub mod bucket;
 pub mod codec;
 pub mod computation;
 pub mod discovery;
@@ -30,6 +31,8 @@ pub mod infrastructure;
 pub mod namespaces;
 pub mod oci;
 pub mod pid;
+#[cfg(feature = "alloc")]
+pub mod planning;
 pub mod software;
 pub mod standard;
 mod types;

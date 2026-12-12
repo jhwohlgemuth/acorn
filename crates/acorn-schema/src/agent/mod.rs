@@ -4,6 +4,7 @@
 
 use crate::hardware::memory::Memory;
 use crate::oci;
+use crate::planning::{Difficulty, Execution, Impact, Priority, Status};
 use crate::standard::rads::aspect::data::Modality;
 #[cfg(feature = "std")]
 use crate::standard::zon;
@@ -11,6 +12,7 @@ use crate::util::constants::app::DEFAULT_HUGGINGFACE_DOMAIN;
 use crate::validation::{is_partial_date, validate_license, IntoValidationReport, Validate, ValidationReport};
 use crate::OneOrMany;
 use acorn_core::prelude::alloc::{format, vec, Box, String, ToString, Vec};
+use acorn_core::time::Hours;
 #[cfg(feature = "std")]
 use acorn_core::util::constants::app::FRONT_MATTER_REQUIRED;
 use acorn_core::util::{frontmatter_and_body, longest_character_run};
@@ -476,6 +478,35 @@ pub struct FrontMatter {
     pub output: Option<PromptOutput>,
     /// Prompt variant name.
     pub variant: Option<String>,
+    /// Plan creation date: `YYYY-MM-DD` or a zoned RFC 3339 timestamp.
+    pub created: Option<String>,
+    /// Plan difficulty.
+    pub difficulty: Option<Difficulty>,
+    /// Plan execution model.
+    pub execution: Option<Execution>,
+    /// Plan impact.
+    pub impact: Option<Impact>,
+    /// OKF planning format version.
+    #[serde(alias = "okf-version", rename = "okf_version")]
+    pub okf_version: Option<String>,
+    /// Packages a plan affects.
+    pub package: Option<Vec<String>>,
+    /// Default active-work budget for each plan phase.
+    #[serde(alias = "phase-budget-hours", rename = "phase_budget_hours")]
+    pub phase_budget: Option<Hours>,
+    /// Explicit plan priority.
+    pub priority: Option<Priority>,
+    /// Declared plan status.
+    pub status: Option<Status>,
+    /// Authored tags, unchanged.
+    pub tags: Option<Vec<String>>,
+    /// Plan title.
+    pub title: Option<String>,
+    /// Document type, such as `Plan` or `Note`.
+    #[serde(rename = "type")]
+    pub r#type: Option<String>,
+    /// Plan update date: `YYYY-MM-DD` or a zoned RFC 3339 timestamp.
+    pub updated: Option<String>,
     /// Additional front matter fields retained during parsing.
     #[builder(default)]
     #[serde(default, flatten)]

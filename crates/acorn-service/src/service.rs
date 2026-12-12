@@ -9,7 +9,8 @@ use acorn_analysis::readability::{score::ReadabilityScore, ReadabilityType};
 use acorn_analysis::{check_readability_for_text_with_threshold, Check, CheckBatch, CheckCategory, CheckSeverity, FairEvidence};
 use acorn_core::prelude::{format, ToString, Vec};
 use acorn_core::util::{MimeType, ToProse};
-use acorn_schema::codec::{CodecDiagnostic, DocumentCodec};
+use acorn_core::Severity;
+use acorn_schema::codec::DocumentCodec;
 use acorn_schema::pid::raid;
 use acorn_schema::standard::modelkit::kitfile::Kitfile;
 use acorn_schema::standard::rads::ResearchActivity;
@@ -201,14 +202,18 @@ impl From<Check> for Diagnostic {
         }
     }
 }
-impl From<CodecDiagnostic> for Diagnostic {
-    fn from(diagnostic: CodecDiagnostic) -> Self {
+impl From<acorn_core::Diagnostic> for Diagnostic {
+    fn from(diagnostic: acorn_core::Diagnostic) -> Self {
         Diagnostic {
             category: CheckCategory::Schema,
             code: diagnostic.code,
             message: diagnostic.message,
             path: diagnostic.path,
-            severity: CheckSeverity::Error,
+            severity: match diagnostic.severity {
+                | Severity::Error => CheckSeverity::Error,
+                | Severity::Info => CheckSeverity::Info,
+                | Severity::Warning => CheckSeverity::Warning,
+            },
         }
     }
 }

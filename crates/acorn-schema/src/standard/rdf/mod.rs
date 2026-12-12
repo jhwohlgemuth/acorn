@@ -3,11 +3,11 @@ use super::dublin_core::{
     DublinCoreDescription, DublinCoreDocument, DublinCoreLiteral, DublinCoreResource, DublinCoreValue, DCAM_NAMESPACE, DCTERMS_NAMESPACE,
     ELEMENTS_NAMESPACE, TYPE_NAMESPACE,
 };
-use crate::codec::CodecDiagnostic;
 use crate::util::constants::app::{RDF_TYPE, XSD_STRING};
 use crate::validation::rules;
 use acorn_core::prelude::{format, vec, String, ToString, Vec};
 use acorn_core::util::{escape_ntriples_literal, MimeType};
+use acorn_core::Diagnostic;
 use alloc::collections::BTreeMap;
 use core::fmt;
 use oxixml_model::Triple as OxiTriple;
@@ -241,7 +241,7 @@ fn canonical_ntriples_from_document(document: &DublinCoreDocument) -> Result<Str
 fn canonicalize_document(document: &DublinCoreDocument) -> Result<DublinCoreDocument, String> {
     graph_from_document(document).and_then(canonical_document)
 }
-pub(super) fn decode(content: &str, format: &MimeType) -> Result<DublinCoreDocument, Vec<CodecDiagnostic>> {
+pub(super) fn decode(content: &str, format: &MimeType) -> Result<DublinCoreDocument, Vec<Diagnostic>> {
     let decoded = match format {
         | MimeType::LdJson => decode_json_ld(content),
         | MimeType::RdfXml => decode_rdf_xml(content),
@@ -252,7 +252,7 @@ pub(super) fn decode(content: &str, format: &MimeType) -> Result<DublinCoreDocum
             .and_then(canonical_document),
         | _ => Err(format!("Unsupported Dublin Core RDF format '{format}'")),
     };
-    decoded.map_err(|message| vec![CodecDiagnostic::deserialize(message)])
+    decoded.map_err(|message| vec![Diagnostic::decode(message)])
 }
 fn decode_json_ld(content: &str) -> Result<DublinCoreDocument, String> {
     serde_json::from_str(content)
@@ -279,7 +279,7 @@ fn document_from_graph(graph: FastGraph) -> Result<DublinCoreDocument, String> {
         })
         .map(|descriptions| DublinCoreDocument::new(descriptions.into_values().collect()))
 }
-pub(super) fn encode(document: &DublinCoreDocument, format: &MimeType) -> Result<String, CodecDiagnostic> {
+pub(super) fn encode(document: &DublinCoreDocument, format: &MimeType) -> Result<String, Diagnostic> {
     canonicalize_document(document)
         .and_then(|document| match format {
             | MimeType::LdJson => document.encode_json_ld(),
@@ -294,7 +294,7 @@ pub(super) fn encode(document: &DublinCoreDocument, format: &MimeType) -> Result
             }),
             | _ => Err(format!("Unsupported Dublin Core RDF format '{format}'")),
         })
-        .map_err(CodecDiagnostic::serialize)
+        .map_err(Diagnostic::encode)
 }
 fn expand_iri(value: &str, context: &Context) -> Result<String, String> {
     expand_iri_depth(value, context, 0)

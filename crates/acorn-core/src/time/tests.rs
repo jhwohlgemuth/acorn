@@ -21,6 +21,35 @@ fn test_day_parse_resolves_calendar_bounds() {
     assert!(Day::parse("JANUARY").is_none());
 }
 #[test]
+fn test_hours_parse_written_durations() {
+    let parsed = |value: &str| Hours::parse(value).map(Hours::get);
+    assert_eq!(parsed("up to 5 active hours"), Some(5.0));
+    assert_eq!(parsed("~2h"), Some(2.0));
+    assert_eq!(parsed("3–4 hrs"), Some(4.0));
+    assert_eq!(parsed("at most 45 minutes"), Some(0.75));
+    assert_eq!(parsed("5"), None);
+    assert_eq!(parsed("soon"), None);
+}
+#[test]
+fn test_hours_reject_negative_and_non_finite_values() {
+    assert_eq!(Hours::new(0.5).map(Hours::get), Some(0.5));
+    assert!(Hours::new(0.0).is_some_and(|hours| !hours.is_positive()));
+    assert_eq!(Hours::new(-1.0), None);
+    assert_eq!(Hours::new(f64::INFINITY), None);
+    assert_eq!(Hours::new(f64::NAN), None);
+    assert_eq!([Hours::new(1.5), Hours::new(2.0)].into_iter().flatten().sum::<Hours>().get(), 3.5);
+    assert_eq!(serde_json::to_string(&Hours::new(2.5)).unwrap_or_default(), "2.5");
+}
+#[test]
+fn test_hours_saturate_instead_of_overflowing() {
+    let most = Hours::new(f64::MAX).unwrap_or_default();
+    assert_eq!((most + most).get(), f64::MAX);
+    assert_eq!([most, most, most].into_iter().sum::<Hours>().get(), f64::MAX);
+    assert_eq!(Hours::parse("1e400 hours").map(Hours::get), None);
+    assert_eq!(Hours::parse(&format!("{} hours", "9".repeat(400))).map(Hours::get), Some(f64::MAX));
+    assert_eq!(Hours::from(Minutes::new(u64::MAX)).get(), u64::MAX as f64 / 60.0);
+}
+#[test]
 fn test_millisecond_conversion_rejects_negative_values() {
     assert!(Milliseconds::try_from(SignedDuration::from_millis(-1)).is_err());
     assert_eq!(
@@ -35,6 +64,13 @@ fn test_microsecond_and_nanosecond_conversions() {
     assert_eq!(Microseconds::from(Milliseconds::new(2)), Microseconds::new(2_000));
     assert_eq!(Milliseconds::from(Microseconds::new(2_999)), Milliseconds::new(2));
     assert_eq!(Nanoseconds::from(Microseconds::new(u64::MAX)), Nanoseconds::new(u64::MAX));
+}
+#[test]
+fn test_minutes_convert_to_hours_and_seconds() {
+    assert_eq!(Hours::from(Minutes::new(90)).get(), 1.5);
+    assert_eq!(Seconds::from(Minutes::new(2)), Seconds::new(120));
+    assert_eq!(Duration::from(Minutes::new(1)), Duration::from_secs(60));
+    assert_eq!(Minutes::from(3).to_string(), "3");
 }
 #[test]
 fn test_month_abbreviations_round_trip_and_reject_unknown_values() {

@@ -480,6 +480,11 @@ pub enum MimeType {
     /// Portable Document Format (PDF)
     #[display("application/pdf")]
     Pdf,
+    /// Pikchr diagram source.
+    ///
+    /// See <https://pikchr.org/>. `text/x-pikchr` is an ACORN convention, not a registered media type.
+    #[display("text/x-pikchr")]
+    Pikchr,
     /// Portable Network Graphic (PNG)
     #[display("image/png")]
     Png,
@@ -779,6 +784,7 @@ impl From<&str> for MimeType {
     /// | otf | font/otf |
     /// | ttf | font/ttf |
     /// | pdf | application/pdf |
+    /// | pikchr | text/x-pikchr |
     /// | png | image/png |
     /// | pt | application/vnd.pytorch.model |
     /// | pth | application/vnd.pytorch.model |
@@ -817,6 +823,7 @@ impl From<&str> for MimeType {
             | "ttf" => MimeType::Ttf,
             | "parquet" => MimeType::Parquet,
             | "pdf" => MimeType::Pdf,
+            | "pikchr" => MimeType::Pikchr,
             | "png" => MimeType::Png,
             | "pt" | "pth" => MimeType::Pytorch,
             | "ppt" | "pps" | "pot" => MimeType::Ppt,
@@ -985,6 +992,7 @@ impl MimeType {
             | MimeType::Ttf => "ttf",
             | MimeType::Parquet => "parquet",
             | MimeType::Pdf => "pdf",
+            | MimeType::Pikchr => "pikchr",
             | MimeType::Png => "png",
             | MimeType::Ppt => "ppt",
             | MimeType::Pytorch => "pt",
@@ -1112,6 +1120,18 @@ impl MimeType {
             || media_type.is_yaml()
             || media_type.is_zon()
             || path.file_name().is_some_and(|name| name == "Kitfile")
+    }
+    /// Whether this MIME type is a viewable document asset: a workspace image, a PDF, or a Pikchr diagram.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::MimeType;
+    ///
+    /// assert!(MimeType::from("_assets/flow.pikchr").is_viewable_asset());
+    /// assert!(MimeType::from("brief.PDF").is_viewable_asset());
+    /// assert!(!MimeType::from("notes.md").is_viewable_asset());
+    /// ```
+    pub fn is_viewable_asset(&self) -> bool {
+        self.is_image() || self.is_pdf() || self.is_pikchr()
     }
     /// Return the short format key used by metadata operations.
     pub fn metadata_format_key(&self) -> &str {

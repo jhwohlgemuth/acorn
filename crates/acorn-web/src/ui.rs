@@ -1,3 +1,4 @@
+#![allow(unreachable_code, reason = "Dioxus Routable emits unreachable code for the route layout")]
 use crate::desktop_chat::{self, OakleyHidden};
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::host::LocalFormats;

@@ -79,7 +79,7 @@ impl NormalizeResearchActivity for ResearchActivity {
         })
     }
 }
-fn codec_invalid(errors: Vec<acorn_schema::codec::CodecDiagnostic>) -> ServiceError {
+fn codec_invalid(errors: Vec<acorn_core::Diagnostic>) -> ServiceError {
     invalid(errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("\n"))
 }
 fn internal(message: impl core::fmt::Display) -> ServiceError {

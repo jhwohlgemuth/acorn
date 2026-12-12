@@ -11,7 +11,7 @@
 //! use acorn_schema::research_activity::ResearchActivity;
 //! ```
 //!
-use crate::codec::{CodecDiagnostic, DocumentCodec};
+use crate::codec::DocumentCodec;
 use crate::enrichment::Provider;
 use crate::hardware::Resource;
 use crate::infrastructure::ComputeEnvironment;
@@ -40,6 +40,7 @@ use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::util::{frontmatter_and_body, LinkedData, MarkdownDecode, MarkdownSupport, MimeType, ToProse, Unstructured};
 use acorn_core::validation::ValidationError;
 use acorn_core::AcornResult;
+use acorn_core::Diagnostic;
 use acorn_macros::With;
 use aspect::AspectFramework;
 use bon::Builder;
@@ -928,7 +929,7 @@ impl ResearchActivity {
     ///
     /// A Markdown research activity whose source uses `+++` TOML front matter is written with TOML
     /// front matter; every other source and format matches [`DocumentCodec::encode`].
-    pub fn encode_preserving_front_matter(&self, format: &MimeType, source: &str) -> Result<String, CodecDiagnostic> {
+    pub fn encode_preserving_front_matter(&self, format: &MimeType, source: &str) -> Result<String, Diagnostic> {
         let front_matter = frontmatter_and_body(source).0.map(|(front_matter, _)| front_matter);
         match (format, front_matter) {
             | (MimeType::Markdown, Some(MimeType::Toml)) => self.to_markdown_as(&MimeType::Toml),
@@ -977,8 +978,8 @@ impl ResearchActivity {
     ///
     /// [`MimeType::Toml`] writes `+++` front matter and drops null keys; [`MimeType::Yaml`] matches
     /// [`MarkdownSupport::to_markdown`]. Other formats are rejected.
-    pub fn to_markdown_as(&self, format: &MimeType) -> Result<String, CodecDiagnostic> {
-        Document::from(self).to_markdown_as(format).map_err(CodecDiagnostic::serialize)
+    pub fn to_markdown_as(&self, format: &MimeType) -> Result<String, Diagnostic> {
+        Document::from(self).to_markdown_as(format).map_err(Diagnostic::encode)
     }
     /// Return whether Markdown content has an ACORN research activity shape.
     pub fn is_markdown<T>(source: T) -> bool

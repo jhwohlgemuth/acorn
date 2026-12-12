@@ -9,6 +9,9 @@ use color_eyre::eyre::eyre;
 #[cfg(feature = "duckdb")]
 pub use duckdb::{params, params_from_iter, Connection, Error, Params, ParamsFromIter, Row as BackendRow, ToSql};
 use jiff::Timestamp;
+// Keep the alternate SQLite dependency visible during all-feature builds.
+#[cfg(feature = "duckdb")]
+use rusqlite as _;
 #[cfg(not(feature = "duckdb"))]
 pub use rusqlite::{params, params_from_iter, Connection, Error, Params, ParamsFromIter, Row as BackendRow, ToSql};
 use std::env;

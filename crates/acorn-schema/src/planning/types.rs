@@ -1,0 +1,274 @@
+//! Structured planning values.
+use super::{Kind, LinkKind, LinkTarget, PhaseIdentifier, PrioritySource, SourceMode, Status};
+use crate::agent::FrontMatter;
+use crate::bucket::Bucket;
+use crate::infrastructure::Platform;
+use crate::util::constants::app::UNTITLED_PLAN;
+use crate::validation::Validate;
+use acorn_core::prelude::alloc::{format, String, Vec};
+use acorn_core::time::Hours;
+use acorn_core::util::MimeType;
+use acorn_core::Diagnostic;
+use derive_more::Display;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_with::skip_serializing_none;
+
+/// A viewable asset owned by a folder plan.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Asset {
+    /// Asset format; [`MimeType::is_viewable_asset`] holds for every asset.
+    pub kind: MimeType,
+    /// Wiki-relative path.
+    pub path: String,
+}
+/// A directed Plan Network edge.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Edge {
+    /// Relationship kind.
+    pub kind: LinkKind,
+    /// Source plan.
+    pub source: Id,
+    /// Target plan.
+    pub target: Id,
+}
+/// Plan Network edges ordered by source, target, and kind.
+#[derive(Clone, Debug, Default, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct Edges(pub(super) Vec<Edge>);
+/// Remaining active work estimate.
+#[derive(Clone, Copy, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Estimate {
+    /// Epics counted (no phase estimate applies).
+    pub epics: usize,
+    /// Phases with a usable estimate.
+    pub estimated: usize,
+    /// Sum of estimated active hours.
+    pub hours: Hours,
+    /// Phases without any estimate; never counted as zero hours.
+    pub unknown: usize,
+}
+/// Stable plan identifier: `<bucket>:<wiki root>/<wiki-relative path>`, or `<wiki root>/<path>` without a bucket.
+/// ### Example
+/// ```rust
+/// use acorn_schema::bucket::Bucket;
+/// use acorn_schema::planning::Id;
+///
+/// assert_eq!(Id::new(Some(&Bucket::from("repo")), "project/.wiki", "beta/index.md").as_str(), "repo:project/.wiki/beta/index.md");
+/// assert_eq!(Id::new(None, ".wiki", "plan.md").as_str(), ".wiki/plan.md");
+/// ```
+#[derive(Clone, Debug, Deserialize, Display, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[display("{_0}")]
+#[serde(transparent)]
+pub struct Id(String);
+/// A Markdown link found in a plan.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Link {
+    /// Link destination as written.
+    pub href: String,
+    /// [`LinkKind::Dependency`] or [`LinkKind::Reference`], from the enclosing heading.
+    pub kind: LinkKind,
+    /// One-based line.
+    pub line: usize,
+    /// Resolved target.
+    pub target: LinkTarget,
+    /// Link text.
+    pub text: String,
+}
+/// A plan's executable phase.
+#[skip_serializing_none]
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct Phase {
+    /// Phase body Markdown, excluding its heading.
+    pub body: String,
+    /// Hours from an explicit `Budget:` field.
+    pub budget: Option<Hours>,
+    /// Stable identifier such as `PWB-10A` or `Phase 2`.
+    pub id: PhaseIdentifier,
+    /// One-based line of the phase heading or list item.
+    #[validate(range(min = 1))]
+    pub line: usize,
+    /// Other phase identifiers referenced in the body.
+    #[serde(default)]
+    pub refs: Vec<PhaseIdentifier>,
+    /// Hours from an explicit `Remaining:` field.
+    pub remaining: Option<Hours>,
+    /// Effective status.
+    pub status: Status,
+    /// Whether the status came from an explicit `Status:` field rather than the plan default.
+    pub status_declared: bool,
+    /// Title without the identifier.
+    pub title: String,
+}
+/// A parsed plan or Epic entrypoint.
+#[skip_serializing_none]
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    /// Wiki-relative assets owned by a folder plan, ordered by path.
+    #[serde(default)]
+    pub assets: Vec<Asset>,
+    /// Bucket that supplied the plan, when the input named one.
+    pub bucket: Option<Bucket>,
+    /// Wiki-relative adjacent Markdown documents owned by a folder plan.
+    #[serde(default)]
+    pub documents: Vec<String>,
+    /// Status derived from phases when declared in-progress metadata is stale.
+    pub effective_status: Option<Status>,
+    /// Remaining work estimate.
+    pub estimate: Estimate,
+    /// Front matter; recognized planning fields are typed and checked.
+    pub frontmatter: FrontMatter,
+    /// Stable identifier.
+    pub id: Id,
+    /// Plan or Epic.
+    pub kind: Kind,
+    /// Markdown links outside fenced code.
+    #[serde(default)]
+    pub links: Vec<Link>,
+    /// Wiki-relative entrypoint path.
+    #[validate(nonempty)]
+    pub path: String,
+    /// Unique phase-like identifiers referenced anywhere outside fenced code.
+    #[serde(default)]
+    pub phase_refs: Vec<PhaseIdentifier>,
+    /// Executable phases in source order; always empty for an Epic.
+    #[serde(default)]
+    #[validate(nested)]
+    pub phases: Vec<Phase>,
+    /// Operating-system platforms derived from `os:` and platform tags.
+    #[serde(default)]
+    pub platforms: Vec<Platform>,
+    /// Bucket-relative `.wiki` root path.
+    #[validate(nonempty)]
+    pub root: String,
+    /// Lowercased search haystack.
+    pub search_text: String,
+    /// Level-one Markdown sections.
+    #[serde(default)]
+    pub sections: Vec<Section>,
+}
+/// Parsed portfolio across every supplied bucket.
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Portfolio {
+    /// Diagnostics ordered by source, path, line, code, and message.
+    #[serde(default)]
+    pub diagnostics: Vec<Diagnostic>,
+    /// Plan Network edges in deterministic order.
+    #[serde(default)]
+    pub edges: Edges,
+    /// Plans ordered by bucket, root, and path.
+    #[serde(default)]
+    pub plans: Vec<Plan>,
+    /// Authoritative per-root ranking, independent of UI sorting.
+    #[serde(default)]
+    pub ranking: Vec<RankedPlan>,
+    /// Loaded sources and their modes.
+    #[serde(default)]
+    pub sources: Vec<Source>,
+}
+/// Dashboard read model derived from a [`Portfolio`].
+#[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PortfolioSummary {
+    /// Coordination Epics.
+    pub epics: usize,
+    /// Error diagnostics.
+    pub errors: usize,
+    /// Remaining work across executable plans.
+    pub estimate: Estimate,
+    /// Executable phases by status, in status order.
+    #[serde(default)]
+    pub phases: Vec<StatusCount>,
+    /// Plans and Epics by effective status, in status order.
+    #[serde(default)]
+    pub plan_statuses: Vec<StatusCount>,
+    /// Executable plans.
+    pub plans: usize,
+    /// Warning diagnostics.
+    pub warnings: usize,
+}
+/// A plan's authoritative position within its wiki root.
+#[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RankedPlan {
+    /// Ranked plan.
+    pub plan: Id,
+    /// One-based rank within the root.
+    pub rank: usize,
+    /// Rank origin.
+    pub source: PrioritySource,
+}
+/// A level-one Markdown section.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Section {
+    /// Body Markdown excluding the heading.
+    pub body: String,
+    /// Heading text; empty for leading text before the first heading.
+    pub heading: String,
+    /// One-based heading line.
+    pub line: usize,
+}
+/// One loaded planning or research source and its project boundary.
+#[skip_serializing_none]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    /// Bucket that supplied the source, when the input named one.
+    pub bucket: Option<Bucket>,
+    /// Source mode.
+    pub mode: SourceMode,
+    /// Bucket-relative project root; empty for the bucket root.
+    pub project: String,
+    /// Bucket-relative `.wiki` root, when present.
+    pub wiki: Option<String>,
+}
+/// Number of plans or phases with one status.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusCount {
+    /// Count.
+    pub count: usize,
+    /// Status.
+    pub status: Status,
+}
+/// One workspace file offered to the parser.
+#[skip_serializing_none]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkspaceFile {
+    /// Bucket that supplied the file; files without one share a single unnamed bucket.
+    pub bucket: Option<Bucket>,
+    /// Bucket-relative path using `/` or `\` separators.
+    pub path: String,
+    /// Byte length.
+    pub size: u64,
+    /// UTF-8 text for Markdown files; `None` for assets and unread files.
+    pub text: Option<String>,
+}
+impl Id {
+    /// Return the identifier text.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    /// Build a stable identifier from an optional bucket, a wiki root, and a wiki-relative path.
+    pub fn new(bucket: Option<&Bucket>, root: &str, path: &str) -> Self {
+        match bucket {
+            | Some(bucket) => Self(format!("{}:{root}/{path}", bucket.name)),
+            | None => Self(format!("{root}/{path}")),
+        }
+    }
+}
+impl Plan {
+    /// Front matter title, or [`UNTITLED_PLAN`] when none is usable.
+    pub fn title(&self) -> &str {
+        self.frontmatter.title.as_deref().unwrap_or(UNTITLED_PLAN)
+    }
+}

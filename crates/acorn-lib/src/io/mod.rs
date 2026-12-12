@@ -34,6 +34,7 @@ use acorn_host::{
     fs::{file_checksum, file_uri_to_path, project_cache_directory, read_text, SafePath},
     terminal::Label,
 };
+pub use acorn_schema::infrastructure::Platform;
 use acorn_schema::{
     standard::zon,
     vocabulary::{VocabularyFormat, VocabularyFuzzyMode},
@@ -303,6 +304,15 @@ pub trait PathExt {
     /// Return split GGUF filename parts as `(group, index, count)`.
     fn to_gguf_parts(&self) -> Option<(String, u64, u64)>;
 }
+/// MCP Bundle helpers for the portable [`Platform`].
+pub trait PlatformExt: Sized {
+    /// Return the executable filename used in an MCP Bundle.
+    fn binary_name(self) -> ApiResult<&'static str>;
+    /// Return whether a binary path has the suffix required by this platform.
+    fn has_valid_binary(self, binary: &Path) -> bool;
+    /// Resolve an explicit target or infer the current executable's platform.
+    fn resolve(platform: Option<Self>, external_binary: bool) -> ApiResult<Self>;
+}
 pub(crate) trait ToCstInput {
     fn to_cst_input(&self) -> CstInputValue;
 }
@@ -353,41 +363,6 @@ pub enum Executor {
     VirtualMachine,
     /// Custom or unspecified execution method
     Other(String),
-}
-/// Operating-system platform identifier used by portable artifacts.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Platform {
-    /// IBM AIX.
-    Aix,
-    /// Android.
-    Android,
-    /// Apple macOS.
-    Darwin,
-    /// DragonFly BSD.
-    DragonFly,
-    /// FreeBSD.
-    FreeBsd,
-    /// Haiku.
-    Haiku,
-    /// illumos.
-    Illumos,
-    /// Apple iOS.
-    Ios,
-    /// Linux.
-    Linux,
-    /// NetBSD.
-    NetBsd,
-    /// OpenBSD.
-    OpenBsd,
-    /// Redox.
-    Redox,
-    /// Oracle Solaris.
-    Solaris,
-    /// Windows.
-    Win32,
-    /// 64-bit Windows.
-    Win64,
 }
 /// Progress indicator types for `with_progress`.
 #[derive(Clone, Copy, Debug, Default, EnumIs)]
@@ -816,24 +791,21 @@ impl PathConversion for PathBuf {
         <Path as PathConversion>::cross_platform_display(self)
     }
 }
-impl Platform {
-    /// Return the executable filename used in an MCP Bundle.
-    pub fn binary_name(self) -> ApiResult<&'static str> {
+impl PlatformExt for Platform {
+    fn binary_name(self) -> ApiResult<&'static str> {
         match self {
             | Self::Darwin | Self::Linux => Ok(APPLICATION),
             | Self::Win32 | Self::Win64 => Ok("acorn.exe"),
             | _ => Err(eyre!("MCPB does not support target platform '{self:?}'")),
         }
     }
-    /// Return whether a binary path has the suffix required by this platform.
-    pub fn has_valid_binary(self, binary: &Path) -> bool {
+    fn has_valid_binary(self, binary: &Path) -> bool {
         match self {
             | Self::Win32 | Self::Win64 => binary.extension().and_then(|value| value.to_str()) == Some("exe"),
             | _ => true,
         }
     }
-    /// Resolve an explicit target or infer the current executable's platform.
-    pub fn resolve(platform: Option<Self>, external_binary: bool) -> ApiResult<Self> {
+    fn resolve(platform: Option<Self>, external_binary: bool) -> ApiResult<Self> {
         match (platform, external_binary, consts::OS, consts::ARCH) {
             | (Some(platform), _, _, _) => Ok(platform),
             | (None, true, _, _) => Err(eyre!("--platform is required with --binary")),

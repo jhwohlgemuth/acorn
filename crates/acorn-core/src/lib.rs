@@ -4,6 +4,8 @@
 extern crate alloc;
 #[cfg(feature = "alloc")]
 pub mod big_o;
+#[cfg(feature = "alloc")]
+pub mod diagnostic;
 pub mod error;
 mod location;
 pub mod options;
@@ -14,6 +16,8 @@ pub mod time;
 mod untrusted;
 pub mod util;
 pub mod validation;
+#[cfg(feature = "alloc")]
+pub use diagnostic::{Diagnostic, Severity};
 pub use error::{AcornError, AcornResult};
 pub use location::{Location, Release, Repository, Scheme, SimpleOrDetailed};
 pub use untrusted::{TerminalText, Untrusted};

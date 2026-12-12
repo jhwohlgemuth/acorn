@@ -1,0 +1,419 @@
+---
+source: crates/acorn-schema/src/planning/tests.rs
+expression: compact
+---
+{
+  "diagnostics": [
+    "error malformed:.wiki/bad-yaml.md Some(1) invalid-yaml",
+    "error malformed:.wiki/duplicate-phases.md Some(1) missing-title",
+    "warning malformed:.wiki/duplicate-phases.md Some(3) status-mismatch",
+    "warning malformed:.wiki/duplicate-phases.md Some(9) invalid-field",
+    "warning malformed:.wiki/duplicate-phases.md Some(13) duplicate-phase",
+    "warning malformed:.wiki/index.md None priority-fallback",
+    "warning malformed:.wiki/links.md Some(15) unsafe-link",
+    "warning malformed:.wiki/links.md Some(16) unresolved-link",
+    "warning malformed:.wiki/links.md Some(19) missing-asset",
+    "warning malformed:.wiki/unknown-field.md Some(4) unknown-field",
+    "error malformed:.wiki/unknown-field.md Some(5) invalid-field",
+    "error malformed:.wiki/unknown-field.md Some(6) invalid-field",
+    "error malformed:.wiki/unknown-field.md Some(8) invalid-field",
+    "error malformed:.wiki/unknown-field.md Some(9) invalid-field",
+    "error malformed:.wiki/unknown-field.md Some(10) invalid-field",
+    "warning mixed-collection:alpha-project/.wiki/index.md None priority-fallback",
+    "warning mixed-collection:planning-only/.wiki/index.md None priority-fallback",
+    "warning standalone-wiki:.wiki/index.md None priority-fallback",
+    "warning standalone-wiki:.wiki/solo.md Some(20) unsafe-link"
+  ],
+  "edges": [
+    {
+      "kind": "dependency",
+      "source": "project-with-wiki:.wiki/alpha.md",
+      "target": "project-with-wiki:.wiki/beta/index.md"
+    },
+    {
+      "kind": "phase-reference",
+      "source": "project-with-wiki:.wiki/alpha.md",
+      "target": "project-with-wiki:.wiki/beta/index.md"
+    },
+    {
+      "kind": "reference",
+      "source": "project-with-wiki:.wiki/alpha.md",
+      "target": "project-with-wiki:.wiki/gamma.md"
+    },
+    {
+      "kind": "phase-reference",
+      "source": "project-with-wiki:.wiki/beta/index.md",
+      "target": "project-with-wiki:.wiki/alpha.md"
+    },
+    {
+      "kind": "epic-child",
+      "source": "project-with-wiki:.wiki/epic.md",
+      "target": "project-with-wiki:.wiki/alpha.md"
+    },
+    {
+      "kind": "epic-child",
+      "source": "project-with-wiki:.wiki/epic.md",
+      "target": "project-with-wiki:.wiki/gamma.md"
+    }
+  ],
+  "plans": [
+    {
+      "effective_status": "blocked",
+      "estimate": {
+        "epics": 0,
+        "estimated": 0,
+        "hours": 0.0,
+        "unknown": 2
+      },
+      "id": "malformed:.wiki/duplicate-phases.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "DUP-01",
+          "planned",
+          false
+        ],
+        [
+          "DUP-01",
+          "blocked",
+          true
+        ]
+      ]
+    },
+    {
+      "effective_status": "planned",
+      "estimate": {
+        "epics": 0,
+        "estimated": 1,
+        "hours": 5.0,
+        "unknown": 0
+      },
+      "id": "malformed:.wiki/links.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "LNK-01",
+          "planned",
+          true
+        ]
+      ]
+    },
+    {
+      "effective_status": null,
+      "estimate": {
+        "epics": 0,
+        "estimated": 0,
+        "hours": 0.0,
+        "unknown": 1
+      },
+      "id": "malformed:.wiki/unknown-field.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "UNK-01",
+          "planned",
+          true
+        ]
+      ]
+    },
+    {
+      "effective_status": "ready",
+      "estimate": {
+        "epics": 0,
+        "estimated": 1,
+        "hours": 5.0,
+        "unknown": 0
+      },
+      "id": "mixed-collection:alpha-project/.wiki/plan.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "APJ-01",
+          "ready",
+          true
+        ]
+      ]
+    },
+    {
+      "effective_status": "blocked",
+      "estimate": {
+        "epics": 0,
+        "estimated": 0,
+        "hours": 0.0,
+        "unknown": 1
+      },
+      "id": "mixed-collection:planning-only/.wiki/plan.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "PLO-01",
+          "blocked",
+          true
+        ]
+      ]
+    },
+    {
+      "effective_status": "in-progress",
+      "estimate": {
+        "epics": 0,
+        "estimated": 2,
+        "hours": 6.0,
+        "unknown": 0
+      },
+      "id": "project-with-wiki:.wiki/alpha.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "ALP-01",
+          "in-progress",
+          true
+        ],
+        [
+          "ALP-02",
+          "planned",
+          true
+        ]
+      ]
+    },
+    {
+      "effective_status": "planned",
+      "estimate": {
+        "epics": 0,
+        "estimated": 2,
+        "hours": 6.5,
+        "unknown": 0
+      },
+      "id": "project-with-wiki:.wiki/beta/index.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "BET-01",
+          "ready",
+          true
+        ],
+        [
+          "BET-02",
+          "blocked",
+          true
+        ]
+      ]
+    },
+    {
+      "effective_status": "planned",
+      "estimate": {
+        "epics": 1,
+        "estimated": 0,
+        "hours": 0.0,
+        "unknown": 0
+      },
+      "id": "project-with-wiki:.wiki/epic.md",
+      "kind": "epic",
+      "phases": []
+    },
+    {
+      "effective_status": "planned",
+      "estimate": {
+        "epics": 0,
+        "estimated": 0,
+        "hours": 0.0,
+        "unknown": 2
+      },
+      "id": "project-with-wiki:.wiki/gamma.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "Phase 1",
+          "ready",
+          true
+        ],
+        [
+          "Phase 2",
+          "planned",
+          false
+        ]
+      ]
+    },
+    {
+      "effective_status": "waiting-on-validation",
+      "estimate": {
+        "epics": 0,
+        "estimated": 1,
+        "hours": 5.0,
+        "unknown": 0
+      },
+      "id": "standalone-wiki:.wiki/solo.md",
+      "kind": "plan",
+      "phases": [
+        [
+          "SOL-01",
+          "waiting-on-validation",
+          true
+        ]
+      ]
+    }
+  ],
+  "ranking": [
+    {
+      "plan": "malformed:.wiki/duplicate-phases.md",
+      "rank": 1,
+      "source": "fallback"
+    },
+    {
+      "plan": "malformed:.wiki/unknown-field.md",
+      "rank": 2,
+      "source": "fallback"
+    },
+    {
+      "plan": "malformed:.wiki/links.md",
+      "rank": 3,
+      "source": "fallback"
+    },
+    {
+      "plan": "mixed-collection:alpha-project/.wiki/plan.md",
+      "rank": 1,
+      "source": "fallback"
+    },
+    {
+      "plan": "mixed-collection:planning-only/.wiki/plan.md",
+      "rank": 1,
+      "source": "fallback"
+    },
+    {
+      "plan": "project-with-wiki:.wiki/beta/index.md",
+      "rank": 1,
+      "source": "index"
+    },
+    {
+      "plan": "project-with-wiki:.wiki/alpha.md",
+      "rank": 2,
+      "source": "index"
+    },
+    {
+      "plan": "project-with-wiki:.wiki/gamma.md",
+      "rank": 3,
+      "source": "index"
+    },
+    {
+      "plan": "project-with-wiki:.wiki/epic.md",
+      "rank": 4,
+      "source": "fallback"
+    },
+    {
+      "plan": "standalone-wiki:.wiki/solo.md",
+      "rank": 1,
+      "source": "fallback"
+    }
+  ],
+  "sources": [
+    {
+      "bucket": {
+        "name": "malformed"
+      },
+      "mode": "standalone-wiki",
+      "project": "",
+      "wiki": ".wiki"
+    },
+    {
+      "bucket": {
+        "name": "mixed-collection"
+      },
+      "mode": "project-with-wiki",
+      "project": "alpha-project",
+      "wiki": "alpha-project/.wiki"
+    },
+    {
+      "bucket": {
+        "name": "mixed-collection"
+      },
+      "mode": "project-without-wiki",
+      "project": "beta-research"
+    },
+    {
+      "bucket": {
+        "name": "mixed-collection"
+      },
+      "mode": "standalone-wiki",
+      "project": "planning-only",
+      "wiki": "planning-only/.wiki"
+    },
+    {
+      "bucket": {
+        "name": "no-wiki-project"
+      },
+      "mode": "project-without-wiki",
+      "project": ""
+    },
+    {
+      "bucket": {
+        "name": "project-with-wiki"
+      },
+      "mode": "project-with-wiki",
+      "project": "",
+      "wiki": ".wiki"
+    },
+    {
+      "bucket": {
+        "name": "standalone-wiki"
+      },
+      "mode": "standalone-wiki",
+      "project": "",
+      "wiki": ".wiki"
+    }
+  ],
+  "summary": {
+    "epics": 1,
+    "errors": 7,
+    "estimate": {
+      "epics": 1,
+      "estimated": 7,
+      "hours": 27.5,
+      "unknown": 6
+    },
+    "phases": [
+      {
+        "count": 5,
+        "status": "planned"
+      },
+      {
+        "count": 3,
+        "status": "ready"
+      },
+      {
+        "count": 1,
+        "status": "in-progress"
+      },
+      {
+        "count": 1,
+        "status": "waiting-on-validation"
+      },
+      {
+        "count": 3,
+        "status": "blocked"
+      }
+    ],
+    "plan_statuses": [
+      {
+        "count": 4,
+        "status": "planned"
+      },
+      {
+        "count": 1,
+        "status": "ready"
+      },
+      {
+        "count": 1,
+        "status": "in-progress"
+      },
+      {
+        "count": 1,
+        "status": "waiting-on-validation"
+      },
+      {
+        "count": 2,
+        "status": "blocked"
+      }
+    ],
+    "plans": 9,
+    "warnings": 12
+  }
+}

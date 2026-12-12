@@ -22,12 +22,45 @@ pub const HANDLE_RESOLVER_URI: &str = "https://hdl.handle.net";
 pub const IDENTIFIERS_ORG_URI: &str = "https://identifiers.org";
 /// ISNI identifier schema URI.
 pub const ISNI_SCHEMA_URI: &str = "https://isni.org/";
+/// Largest single planning Markdown document, in bytes, that the planning parser reads.
+pub const MAX_PLANNING_DOCUMENT_BYTES: u64 = 2_097_152;
+/// Most workspace files considered by one planning portfolio parse, matching workspace bounds.
+pub const MAX_PLANNING_FILES: usize = 10_000;
+/// Most total bytes considered by one planning portfolio parse, matching workspace bounds.
+pub const MAX_PLANNING_TOTAL_BYTES: u64 = 268_435_456;
 /// Maximum length of an opaque RRID payload.
 pub const MAX_RRID_PAYLOAD_LENGTH: usize = 255;
 /// Name-to-Thing resolver URI accepted for SWHID values.
 pub const N2T_URI: &str = "https://n2t.net";
 /// ORCID identifier schema URI.
 pub const ORCID_SCHEMA_URI: &str = "https://orcid.org/";
+/// JSON Schema pattern every planning phase identifier matches: `PWB-10A`, `Phase 2`, or `2`.
+pub const PHASE_IDENTIFIER_PATTERN: &str = "^([A-Z][A-Z0-9]*-[0-9]+[A-Z]?|Phase [0-9]+|[0-9]+)$";
+/// Heading words that mark links beneath them as plan dependencies.
+pub const PLANNING_DEPENDENCY_HEADINGS: [&str; 3] = ["blocked by", "dependencies", "prerequisites"];
+/// Front matter fields recognized in a planning document; other fields produce an `unknown-field` warning.
+pub const PLANNING_FIELDS: [&str; 14] = [
+    "created",
+    "description",
+    "difficulty",
+    "execution",
+    "impact",
+    "okf_version",
+    "package",
+    "phase_budget_hours",
+    "priority",
+    "status",
+    "tags",
+    "title",
+    "type",
+    "updated",
+];
+/// Phase field names that hold remaining active work.
+pub const PLANNING_REMAINING_FIELDS: [&str; 3] = ["remaining", "remaining hours", "time remaining"];
+/// Exact path component that marks a planning wiki root.
+pub const PLANNING_ROOT: &str = ".wiki";
+/// Directories inside a planning wiki that are never read.
+pub const PLANNING_SKIP_DIRECTORIES: [&str; 2] = [".git", "node_modules"];
 /// Optional second-level headings in Markdown research activity data.
 pub const RAD_MARKDOWN_OPTIONAL_SECTIONS: [&str; 3] = ["Achievement", "Capabilities", "ASPECT"];
 /// Prose headings that must be supplied together when a Markdown research activity includes sections.
@@ -54,5 +87,7 @@ pub const SOFTWARE_HERITAGE_RESOLVER_URI: &str = "https://archive.softwareherita
 pub const SWHID_SCHEMA_URI: &str = "https://www.swhid.org/specification/v1.2";
 /// DCMI Type Vocabulary namespace.
 pub const TYPE_NAMESPACE: &str = "http://purl.org/dc/dcmitype/";
+/// Title used for a plan whose front matter has none.
+pub const UNTITLED_PLAN: &str = "Untitled";
 /// XML Schema string datatype IRI.
 pub const XSD_STRING: &str = "http://www.w3.org/2001/XMLSchema#string";

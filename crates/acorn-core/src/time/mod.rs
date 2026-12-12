@@ -1,5 +1,6 @@
 //! Portable, unit-safe temporal values
-use core::{num::TryFromIntError, time::Duration};
+use alloc::string::String;
+use core::{iter::Sum, num::TryFromIntError, ops::Add, time::Duration};
 use derive_more::Display;
 use jiff::{civil::Date, SignedDuration};
 use schemars::JsonSchema;
@@ -72,6 +73,13 @@ pub enum Month {
     #[display("UNKNOWN")]
     Unknown,
 }
+/// Non-negative, finite hour quantity that may be fractional, such as a 90-minute work estimate.
+///
+/// Construct values with [`Hours::new`] or [`Hours::parse`]; both reject negative, infinite, and NaN values.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Display, JsonSchema, PartialEq, PartialOrd, Serialize)]
+#[display("{_0}")]
+#[serde(transparent)]
+pub struct Hours(f64);
 /// Non-negative millisecond quantity used at serialized duration and timestamp boundaries.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Display, Eq, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
 #[display("{_0}")]
@@ -87,6 +95,11 @@ pub struct Microseconds(u64);
 #[display("{_0}")]
 #[serde(transparent)]
 pub struct Nanoseconds(u64);
+/// Non-negative minute quantity.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Display, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[display("{_0}")]
+#[serde(transparent)]
+pub struct Minutes(u64);
 /// Non-negative second quantity used at serialized duration boundaries.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Display, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
 #[display("{_0}")]
@@ -256,9 +269,113 @@ impl UnitOfTime for Nanoseconds {
         self.0
     }
 }
+impl Add for Hours {
+    type Output = Self;
+    /// Saturating addition; see [`Hours::saturating_add`].
+    fn add(self, other: Self) -> Self {
+        self.saturating_add(other)
+    }
+}
+impl From<Minutes> for Hours {
+    fn from(value: Minutes) -> Self {
+        Self::saturating(value.get() as f64 / 60.0)
+    }
+}
+impl Hours {
+    /// Return the hour count.
+    pub const fn get(self) -> f64 {
+        self.0
+    }
+    /// Whether this quantity is a usable positive budget.
+    pub fn is_positive(self) -> bool {
+        self.0 > 0.0
+    }
+    /// Construct a non-negative, finite hour quantity.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::time::Hours;
+    ///
+    /// assert_eq!(Hours::new(1.5).map(Hours::get), Some(1.5));
+    /// assert_eq!(Hours::new(-1.0), None);
+    /// assert_eq!(Hours::new(f64::NAN), None);
+    /// ```
+    pub fn new(value: f64) -> Option<Self> {
+        (value.is_finite() && value >= 0.0).then_some(Self(value))
+    }
+    /// Parse a written duration such as `5 hours`, `up to 5 active hours`, `3-4 hrs`, `~2h`, or `90 minutes`.
+    ///
+    /// A range resolves to its upper bound and values too large to represent saturate at [`f64::MAX`] hours.
+    /// Bare numbers without a unit are rejected.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::time::Hours;
+    ///
+    /// assert_eq!(Hours::parse("5 active hours maximum").map(Hours::get), Some(5.0));
+    /// assert_eq!(Hours::parse("3-4 hours").map(Hours::get), Some(4.0));
+    /// assert_eq!(Hours::parse("90 minutes").map(Hours::get), Some(1.5));
+    /// assert_eq!(Hours::parse("5"), None);
+    /// ```
+    pub fn parse(value: &str) -> Option<Self> {
+        let lowered = value.trim().to_lowercase();
+        let unprefixed = ["up to ", "at most ", "maximum ", "max. ", "max ", "~", "≤"]
+            .iter()
+            .find_map(|prefix| lowered.strip_prefix(prefix))
+            .unwrap_or(&lowered)
+            .trim_start();
+        let (lower, rest) = leading_number(unprefixed);
+        let ranged = rest.trim_start().strip_prefix(['-', '–']).map(|upper| leading_number(upper.trim_start()));
+        let (upper, tail) = match ranged {
+            | Some((Some(upper), tail)) => (Some(upper), tail),
+            | Some((None, _)) | None => (lower, rest),
+        };
+        let qualified = tail.trim_start();
+        let unqualified = ["active ", "agent "]
+            .iter()
+            .find_map(|word| qualified.strip_prefix(word))
+            .unwrap_or(qualified);
+        let unit: String = unqualified.chars().take_while(char::is_ascii_alphabetic).collect();
+        let divisor = match unit.as_str() {
+            | "h" | "hr" | "hrs" | "hour" | "hours" => Some(1.0),
+            | "m" | "min" | "mins" | "minute" | "minutes" => Some(60.0),
+            | _ => None,
+        };
+        lower
+            .zip(upper)
+            .zip(divisor)
+            .map(|((lower, upper), divisor)| Self::saturating(lower.max(upper) / divisor))
+    }
+    /// Clamp to `0.0..=f64::MAX`, mapping NaN to zero.
+    fn saturating(value: f64) -> Self {
+        match value.is_nan() {
+            | true => Self(0.0),
+            | false => Self(value.clamp(0.0, f64::MAX)),
+        }
+    }
+    /// Add two quantities, saturating at [`f64::MAX`] hours instead of overflowing to infinity.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::time::Hours;
+    ///
+    /// let most = Hours::new(f64::MAX).unwrap_or_default();
+    /// assert_eq!(most.saturating_add(most).get(), f64::MAX);
+    /// ```
+    pub fn saturating_add(self, other: Self) -> Self {
+        Self::saturating(self.0 + other.0)
+    }
+}
+impl Sum for Hours {
+    fn sum<I: Iterator<Item = Self>>(values: I) -> Self {
+        values.fold(Self::default(), Add::add)
+    }
+}
 impl From<Milliseconds> for Seconds {
     fn from(value: Milliseconds) -> Self {
         Self::new(value.get() / 1_000)
+    }
+}
+impl From<Minutes> for Seconds {
+    fn from(value: Minutes) -> Self {
+        Self::new(value.get().saturating_mul(60))
     }
 }
 impl From<u64> for Seconds {
@@ -270,6 +387,24 @@ impl TryFrom<SignedDuration> for Seconds {
     type Error = TryFromIntError;
     fn try_from(value: SignedDuration) -> Result<Self, Self::Error> {
         u64::try_from(if value.is_negative() { -1 } else { value.as_secs() }).map(Self)
+    }
+}
+impl From<Minutes> for Duration {
+    fn from(value: Minutes) -> Self {
+        Duration::from_secs(Seconds::from(value).get())
+    }
+}
+impl From<u64> for Minutes {
+    fn from(value: u64) -> Self {
+        Self::new(value)
+    }
+}
+impl UnitOfTime for Minutes {
+    fn new(value: u64) -> Self {
+        Self(value)
+    }
+    fn get(self) -> u64 {
+        self.0
     }
 }
 impl UnitOfTime for Seconds {
@@ -292,6 +427,11 @@ impl From<Microseconds> for u64 {
 }
 impl From<Nanoseconds> for u64 {
     fn from(value: Nanoseconds) -> Self {
+        value.get()
+    }
+}
+impl From<Minutes> for u64 {
+    fn from(value: Minutes) -> Self {
         value.get()
     }
 }
@@ -319,6 +459,14 @@ impl TryFrom<Month> for u8 {
             | Month::Unknown => Err("unrecognized month"),
         }
     }
+}
+fn leading_number(text: &str) -> (Option<f64>, &str) {
+    let length = text
+        .chars()
+        .take_while(|character| character.is_ascii_digit() || *character == '.')
+        .count();
+    let digits = text.get(..length).unwrap_or_default();
+    (digits.parse::<f64>().ok(), text.get(length..).unwrap_or_default())
 }
 
 #[cfg(test)]

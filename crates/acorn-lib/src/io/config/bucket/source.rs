@@ -2,7 +2,7 @@
 use super::Bucket;
 use crate::{
     io::{
-        api::{github, gitlab, Authenticator, Configuration, Credential, Endpoint, Params, Secret},
+        api::{github, gitlab, Authenticator, Configuration, Credential, Endpoint, Params},
         download::{DownloadItem, DownloadTask},
         files_all, http, write_file_bytes, ApiResult, Parse, PathExt,
     },
@@ -11,6 +11,8 @@ use crate::{
 };
 use acorn_core::{prelude::HashSet, Location, Repository, Scheme, SimpleOrDetailed};
 use acorn_host::fs::SafePath;
+use acorn_schema::bucket::redact_locator;
+pub use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
 use color_eyre::eyre::{eyre, Report};
 use fluent_uri::Uri;
 use schemars::JsonSchema;
@@ -44,24 +46,7 @@ pub enum BucketSource {
     #[serde(skip)]
     Archive(BagArchive),
 }
-/// Stable class of bucket source used in manifests and provenance.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-#[non_exhaustive]
-#[serde(rename_all = "lowercase")]
-pub enum BucketSourceKind {
-    /// Verified BagIt archive payload.
-    Archive,
-    /// Generic Git repository.
-    Git,
-    /// GitHub repository.
-    GitHub,
-    /// GitLab repository.
-    GitLab,
-    /// Hugging Face repository.
-    HuggingFace,
-    /// OCI artifact repository.
-    OCI,
-}
+
 /// Adapter over the verified `data/` payload of a BagIt archive.
 #[derive(Clone, Copy)]
 pub(crate) struct ArchiveBucketSource<'a> {
@@ -84,13 +69,7 @@ pub(super) struct BucketDetailsInput {
     #[serde(alias = "codeRepository", alias = "repository")]
     source: BucketSourceInput,
 }
-/// Credential-free identity of a configured bucket source.
-#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BucketSourceIdentity {
-    kind: BucketSourceKind,
-    locator: String,
-}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct BucketSourceItem {
     key: String,
@@ -229,27 +208,7 @@ impl TryFrom<String> for BucketSource {
         Self::try_from(value.as_str())
     }
 }
-impl BucketSourceIdentity {
-    /// Return the stable source class.
-    pub const fn kind(&self) -> BucketSourceKind {
-        self.kind
-    }
-    /// Return the credential-free source locator.
-    pub fn locator(&self) -> &str {
-        &self.locator
-    }
-    pub(crate) fn new(kind: BucketSourceKind, locator: impl Into<String>) -> Self {
-        let locator = Secret::from(locator.into());
-        let locator = match Uri::parse(locator.expose_secret()).ok().map(|uri| Scheme::from(uri.scheme().as_str())) {
-            | Some(Scheme::HTTP | Scheme::HTTPS) => redact(locator),
-            | _ => locator.expose_secret().to_string(),
-        };
-        Self { kind, locator }
-    }
-    pub(crate) fn with_locator(&self, locator: &str) -> Self {
-        Self::new(self.kind, locator)
-    }
-}
+
 impl BucketSourceItem {
     pub(crate) fn key(&self) -> &str {
         &self.key
@@ -279,31 +238,11 @@ impl BucketSourceItem {
         self.version.as_deref()
     }
 }
-impl From<Repository> for BucketSourceKind {
-    fn from(value: Repository) -> Self {
-        match value {
-            | Repository::Git { .. } => Self::Git,
-            | Repository::GitHub { .. } => Self::GitHub,
-            | Repository::GitLab { .. } => Self::GitLab,
-            | Repository::HuggingFace { .. } => Self::HuggingFace,
-            | Repository::OCI { .. } => Self::OCI,
-        }
-    }
-}
-impl From<&BucketSourceIdentity> for Location {
-    fn from(identity: &BucketSourceIdentity) -> Self {
-        Self::from(identity.locator())
-    }
-}
-impl From<BucketSourceIdentity> for Location {
-    fn from(identity: BucketSourceIdentity) -> Self {
-        Self::from(&identity)
-    }
-}
+
 impl Parse<&str> for Repository {
     fn parse(value: &str) -> ApiResult<Self> {
         let diagnostic = match value.contains("://") {
-            | true => redact(Secret::from(value)),
+            | true => redact_locator(value),
             | false => value.to_string(),
         };
         let invalid = |reason: &str| eyre!("Invalid bucket source '{diagnostic}' — {reason}");
@@ -588,27 +527,4 @@ fn local_bucket_items(root: &Path) -> ApiResult<Vec<BucketSourceItem>> {
         .map(|relative| BucketSourceItem::new(relative.display().to_string(), relative, None, None))
         .collect::<ApiResult<Vec<_>>>()
         .and_then(BucketSourceItem::validate)
-}
-fn redact(value: Secret) -> String {
-    let value = value.expose_secret();
-    Uri::parse(value).map_or_else(
-        |_| {
-            let bounded = value.split(['?', '#']).next().unwrap_or_default();
-            match bounded.split_once("://") {
-                | Some((scheme, rest)) => format!("{scheme}://{}", rest.rsplit_once('@').map_or(rest, |(_, safe)| safe)),
-                | None => bounded.rsplit_once('@').map_or(bounded, |(_, safe)| safe).to_string(),
-            }
-        },
-        |uri| {
-            let path = uri.path();
-            match uri.authority() {
-                | Some(authority) => {
-                    let authority = authority.as_str();
-                    let authority = authority.rsplit_once('@').map_or(authority, |(_, safe)| safe);
-                    format!("{}://{authority}{path}", uri.scheme())
-                }
-                | None => format!("{}:{path}", uri.scheme()),
-            }
-        },
-    )
 }

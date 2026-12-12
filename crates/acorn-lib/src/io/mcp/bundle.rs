@@ -2,7 +2,7 @@
 use super::{ToolCallContext, ToolRegistry};
 use crate::{
     error::ApiResult,
-    io::{CommandTemplate, DeterministicZipEntry, Platform},
+    io::{CommandTemplate, DeterministicZipEntry, Platform, PlatformExt},
     util::constants::app::{APPLICATION, MCPB_MANIFEST_VERSION, MCPB_SPEC_REVISION, ORGANIZATION, QUALIFIER},
 };
 use acorn_core::prelude::{String, Vec};

@@ -24,7 +24,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Host authentication capability | `acorn-host/src/auth/`, ACRE auth profile translation | SPD establishes the reusable interface first; headless HCI-02/03/04 extend it after accepted SPD-26. Shared files serialize with API/configuration and intake owners. |
 | HTTP transport | shared request, redirect, retry, response-bound, and redaction code | Provider work consumes policy and does not fork it. |
 | Schema roots | PID/research-activity/standards module indexes, validation and shared fixtures | One schema integration owner; codec leaves use dedicated fixtures. |
-| Planning contract | planning values, parser/projections, `.wiki` source semantics, Plan Network edge vocabulary | Freeze PWB-02/03 values and projections before UI consumers; claim exact model/parser roots. |
+| Planning contract | `acorn_schema::planning` values, parser/projections, `.wiki` source semantics, Plan Network edge vocabulary | Values and projections are implemented and frozen; changes to `crates/acorn-schema/src/planning/` must update WASM and UI consumers together. |
 | CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 serializes renderer changes; preserve current callers and machine-readable stdout. |
 | CLI contract | `src/cli/`, `main.rs`, dispatch roots and generated help | Command leaves avoid syntax registration until the CLI owner integrates once. |
 | Export dispatch | export command root, templates, shared snapshots and assets | PowerPoint leaves may prepare; context/renderer integration is serialized. |
@@ -43,7 +43,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (external contract documentation) |
-| PWB-01 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning product contract |
+| PWB-04 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | acorn-wasm public bindings |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | GAT-00 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | Workspace graph |

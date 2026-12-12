@@ -16,11 +16,91 @@ use acorn_core::prelude::alloc::{format, String};
 use acorn_core::validation::ValidationError;
 use alloc::collections::BTreeSet;
 use bon::Builder;
+use derive_more::Display;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_trim::{option_string_trim, string_trim};
 use serde_with::skip_serializing_none;
+use strum::EnumIter;
 
+/// Operating-system platform shared by portable artifacts (MCP Bundle manifests) and plan `os:` tags.
+///
+/// Serialized names follow Node.js `process.platform` (`darwin`, `win32`) so MCP Bundle manifests stay unchanged;
+/// distribution and tablet variants extend the set for plan labels. [`Display`](core::fmt::Display) renders the human name.
+/// ### Example
+/// ```rust
+/// use acorn_schema::infrastructure::Platform;
+///
+/// assert_eq!(Platform::try_from("os:macos"), Ok(Platform::Darwin));
+/// assert_eq!(Platform::try_from("RHEL"), Ok(Platform::RedHat));
+/// assert_eq!(Platform::Darwin.tag(), "os:darwin");
+/// assert_eq!(Platform::Darwin.to_string(), "macOS");
+/// assert!(Platform::try_from("priority:high").is_err());
+/// ```
+#[derive(Clone, Copy, Debug, Deserialize, Display, EnumIter, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Platform {
+    /// IBM AIX.
+    #[display("AIX")]
+    Aix,
+    /// Android.
+    #[display("Android")]
+    Android,
+    /// Apple macOS.
+    #[display("macOS")]
+    Darwin,
+    /// Debian.
+    #[display("Debian")]
+    Debian,
+    /// DragonFly BSD.
+    #[display("DragonFly BSD")]
+    DragonFly,
+    /// Fedora.
+    #[display("Fedora")]
+    Fedora,
+    /// FreeBSD.
+    #[display("FreeBSD")]
+    FreeBsd,
+    /// Haiku.
+    #[display("Haiku")]
+    Haiku,
+    /// illumos.
+    #[display("illumos")]
+    Illumos,
+    /// Apple iOS.
+    #[display("iOS")]
+    Ios,
+    /// Apple iPadOS.
+    #[display("iPadOS")]
+    Ipados,
+    /// Linux.
+    #[display("Linux")]
+    Linux,
+    /// NetBSD.
+    #[display("NetBSD")]
+    NetBsd,
+    /// OpenBSD.
+    #[display("OpenBSD")]
+    OpenBsd,
+    /// Red Hat Enterprise Linux.
+    #[display("Red Hat")]
+    RedHat,
+    /// Redox.
+    #[display("Redox")]
+    Redox,
+    /// Oracle Solaris.
+    #[display("Solaris")]
+    Solaris,
+    /// Ubuntu.
+    #[display("Ubuntu")]
+    Ubuntu,
+    /// Windows; also the generic Windows target in MCP Bundle manifests.
+    #[display("Windows")]
+    Win32,
+    /// 64-bit Windows.
+    #[display("Windows (64-bit)")]
+    Win64,
+}
 /// Platforms and optional facility observed as one compute environment.
 #[skip_serializing_none]
 #[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
@@ -157,6 +237,50 @@ impl ComputePlatform {
             .duplicate_claims(&self.standards_claims)
             .invalid_recognition_scopes(&self.recognitions, RecognitionProgram::is_platform_recognition)
             .finish()
+    }
+}
+impl Platform {
+    /// Canonical `os:<name>` tag using the serialized name.
+    pub fn tag(self) -> String {
+        let name = serde_json::to_value(self)
+            .ok()
+            .and_then(|value| value.as_str().map(String::from))
+            .unwrap_or_default();
+        format!("os:{name}")
+    }
+}
+impl TryFrom<&str> for Platform {
+    type Error = String;
+    /// Resolve a serialized name, an `os:` or `platform:` tag, or a common alias such as `macos`, `windows`, or `rhel`.
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let lowered = value.trim().to_ascii_lowercase().replace([' ', '_'], "-");
+        let key = lowered
+            .strip_prefix("os:")
+            .or_else(|| lowered.strip_prefix("platform:"))
+            .unwrap_or(&lowered);
+        match key {
+            | "aix" => Ok(Self::Aix),
+            | "android" => Ok(Self::Android),
+            | "darwin" | "mac-os" | "macos" | "osx" => Ok(Self::Darwin),
+            | "debian" => Ok(Self::Debian),
+            | "dragonfly" | "dragonfly-bsd" => Ok(Self::DragonFly),
+            | "fedora" => Ok(Self::Fedora),
+            | "free-bsd" | "freebsd" => Ok(Self::FreeBsd),
+            | "haiku" => Ok(Self::Haiku),
+            | "illumos" => Ok(Self::Illumos),
+            | "ios" => Ok(Self::Ios),
+            | "ipados" => Ok(Self::Ipados),
+            | "linux" => Ok(Self::Linux),
+            | "netbsd" => Ok(Self::NetBsd),
+            | "openbsd" => Ok(Self::OpenBsd),
+            | "red-hat" | "redhat" | "rhel" => Ok(Self::RedHat),
+            | "redox" => Ok(Self::Redox),
+            | "solaris" => Ok(Self::Solaris),
+            | "ubuntu" => Ok(Self::Ubuntu),
+            | "win32" | "windows" => Ok(Self::Win32),
+            | "win64" => Ok(Self::Win64),
+            | _ => Err(format!("Unknown platform '{value}'")),
+        }
     }
 }
 impl ValidationReport {

@@ -1,5 +1,7 @@
 # Planning product contract
 
+Frozen by PWB-01 on 2026-12-11. The source-mode, `.wiki` recognition, edge vocabulary, priority and fallback rules below are implemented by `acorn_schema::planning`; UI phases consume them rather than re-deriving them.
+
 ## Information architecture
 
 ACORN navigation remains a single Workspace shell:

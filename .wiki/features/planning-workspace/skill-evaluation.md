@@ -1,5 +1,7 @@
 # ACORN skill development and Waza contract
 
+Frozen by PWB-01 on 2026-12-11 as the contract PWB-10A, PWB-11 and PWB-13 consume. Later changes must update those phases together.
+
 ## Goal
 
 Support rapid, evidence-based improvement of every ACORN-owned skill without making Waza part of the released browser or Desktop runtime. A skill change should have a fast offline check, deterministic artifact/state graders, and an explicit opt-in model-backed comparison path.

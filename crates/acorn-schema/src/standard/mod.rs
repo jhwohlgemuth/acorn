@@ -1,10 +1,10 @@
 //! Portable standards records and crosswalks.
 use crate::{
-    codec::CodecDiagnostic,
     util::constants::app::DCAT_NAMESPACE,
     validation::{rules, IntoValidationReport, Validate, ValidationReport},
 };
 use acorn_core::validation::ValidationError;
+use acorn_core::Diagnostic;
 use acorn_core::{
     prelude::alloc::{String, ToString, Vec},
     util::MimeType,
@@ -288,7 +288,7 @@ impl Standard {
         }
     }
     /// Strictly detect a supported metadata standard from an RDF graph.
-    pub fn detect_rdf(content: &str, format: &MimeType) -> Result<Option<Self>, Vec<CodecDiagnostic>> {
+    pub fn detect_rdf(content: &str, format: &MimeType) -> Result<Option<Self>, Vec<Diagnostic>> {
         rdf::decode(content, format).map(|document| {
             let terms = document
                 .descriptions

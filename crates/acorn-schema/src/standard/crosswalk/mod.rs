@@ -36,8 +36,8 @@
 //! # Schema Extractors & Builders
 //!
 //! Each schema provides implementations of [`SchemaExtractor`] and [`SchemaBuilder`] in its standard-specific module.
-use crate::codec::CodecDiagnostic;
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
+use acorn_core::Diagnostic;
 use core::fmt;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -295,8 +295,8 @@ impl fmt::Display for CrosswalkError {
         }
     }
 }
-impl From<CodecDiagnostic> for CrosswalkError {
-    fn from(error: CodecDiagnostic) -> Self {
+impl From<Diagnostic> for CrosswalkError {
+    fn from(error: Diagnostic) -> Self {
         Self::SerializeFailed(error.to_string())
     }
 }
@@ -305,8 +305,8 @@ impl From<String> for CrosswalkError {
         CrosswalkError::BuildFailed(err)
     }
 }
-impl From<Vec<CodecDiagnostic>> for CrosswalkError {
-    fn from(errors: Vec<CodecDiagnostic>) -> Self {
+impl From<Vec<Diagnostic>> for CrosswalkError {
+    fn from(errors: Vec<Diagnostic>) -> Self {
         Self::ParseFailed(errors.into_iter().map(|error| error.to_string()).collect::<Vec<_>>().join("\n"))
     }
 }

@@ -1,9 +1,10 @@
 //! Portable Dublin Core graph model and DCMI term registry.
-use crate::codec::{CodecDiagnostic, DocumentCodec};
+use crate::codec::DocumentCodec;
 use crate::validation::{report_of, rules, Validate, ValidationReport};
 use acorn_core::prelude::{format, vec, String, ToString, Vec};
 use acorn_core::util::{MimeType, ToProse};
 use acorn_core::validation::ValidationError;
+use acorn_core::Diagnostic;
 use acorn_macros::With;
 use alloc::collections::{BTreeMap, BTreeSet};
 use schemars::JsonSchema;
@@ -202,37 +203,33 @@ impl Validate for DublinCoreDescription {
 }
 impl DocumentCodec for DublinCoreDocument {
     const NAME: &'static str = "Dublin Core document";
-    fn decode(content: &str, format: &MimeType) -> Result<Self, Vec<CodecDiagnostic>> {
+    fn decode(content: &str, format: &MimeType) -> Result<Self, Vec<Diagnostic>> {
         let decoded = match format {
-            | MimeType::Json => serde_json::from_str(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())]),
+            | MimeType::Json => serde_json::from_str(content).map_err(|error| vec![Diagnostic::decode(error.to_string())]),
             | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle => super::rdf::decode(content, format),
-            | MimeType::Yaml => serde_norway::from_str(content).map_err(|error| vec![CodecDiagnostic::deserialize(error.to_string())]),
-            | _ => Err(vec![CodecDiagnostic::unsupported(format, Self::NAME)]),
+            | MimeType::Yaml => serde_norway::from_str(content).map_err(|error| vec![Diagnostic::decode(error.to_string())]),
+            | _ => Err(vec![Diagnostic::unsupported(format, Self::NAME)]),
         };
         decoded.and_then(|document: Self| {
             document.validate().map_or_else(
                 |report| {
                     Err(report
                         .iter()
-                        .map(|issue| CodecDiagnostic::deserialize(issue.error.to_string()).with_path(Some(issue.path.clone())))
+                        .map(|issue| Diagnostic::decode(issue.error.to_string()).with_path(Some(issue.path.clone())))
                         .collect())
                 },
                 |()| Ok(document.normalized()),
             )
         })
     }
-    fn encode(&self, format: &MimeType) -> Result<String, CodecDiagnostic> {
+    fn encode(&self, format: &MimeType) -> Result<String, Diagnostic> {
         self.validate()
-            .map_err(|report| CodecDiagnostic::serialize(report.to_string()))
+            .map_err(|report| Diagnostic::encode(report.to_string()))
             .and_then(|()| match format {
-                | MimeType::Json => {
-                    serde_json::to_string_pretty(&self.clone().normalized()).map_err(|error| CodecDiagnostic::serialize(error.to_string()))
-                }
+                | MimeType::Json => serde_json::to_string_pretty(&self.clone().normalized()).map_err(|error| Diagnostic::encode(error.to_string())),
                 | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle => super::rdf::encode(self, format),
-                | MimeType::Yaml => {
-                    serde_norway::to_string(&self.clone().normalized()).map_err(|error| CodecDiagnostic::serialize(error.to_string()))
-                }
-                | _ => Err(CodecDiagnostic::unsupported(format, Self::NAME)),
+                | MimeType::Yaml => serde_norway::to_string(&self.clone().normalized()).map_err(|error| Diagnostic::encode(error.to_string())),
+                | _ => Err(Diagnostic::unsupported(format, Self::NAME)),
             })
     }
 }

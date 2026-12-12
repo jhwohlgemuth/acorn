@@ -5,7 +5,7 @@ use acorn::io::{
         bundle::{BundleOptions, BundlePlan, BundleReport},
         ToolRegistry,
     },
-    InputOutput, Platform,
+    InputOutput, Platform, PlatformExt,
 };
 use acorn_host::terminal::Label;
 use acorn_schema::standard::modelkit::kitfile::Kitfile;
