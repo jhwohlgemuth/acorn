@@ -192,6 +192,10 @@ panic = "abort"
 strip = true
 lto = true
 
+[profile.dev]
+# Keep file and line numbers for backtraces; full debug info doubled target size and rebuild time.
+debug = "line-tables-only"
+
 [profile.dev.package]
 "*".opt-level = 2
 acorn-lib.opt-level = 1

@@ -8,6 +8,10 @@ xtask = "run --package xtask --"
 # Ask cc-rs to link the GNU C++ runtime statically, without bundling it into Rust rlibs.
 CXXSTDLIB_x86_64_pc_windows_gnu = "static:-bundle=stdc++"
 
+[target.x86_64-pc-windows-msvc]
+# The bundled rust-lld links noticeably faster than MSVC link.exe on incremental rebuilds.
+linker = "rust-lld"
+
 [target.x86_64-unknown-linux-musl]
 linker = "x86_64-linux-musl-gcc"
 

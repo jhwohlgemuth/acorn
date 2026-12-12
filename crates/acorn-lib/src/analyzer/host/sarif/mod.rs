@@ -174,7 +174,8 @@ impl From<&str> for ArtifactLocation {
             })
             .collect::<Vec<_>>()
             .join("/");
-        let is_qualified = !matches!(location.scheme(), Scheme::Unsupported);
+        let scheme = value.split_once(':').map_or(Scheme::Unsupported, |(prefix, _)| Scheme::from(prefix));
+        let is_qualified = !matches!(scheme, Scheme::Unsupported);
         let uri = match (is_qualified, is_drive, is_rooted) {
             | (true, _, _) => value.to_string(),
             | (false, true, _) => format!("file:///{encoded}"),
@@ -426,7 +427,7 @@ impl SarifLog {
                     runs: vec![Run { column_kind, results, tool }],
                     version: SARIF_VERSION,
                 }
-        })
+            })
     }
 }
 /// Serialize already-filtered checks as one pretty-printed SARIF 2.1.0 log.
