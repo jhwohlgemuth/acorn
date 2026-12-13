@@ -35,8 +35,8 @@ test("both themes retain readable normal, hover, selected and disabled text and 
 test("technology views embed unchanged attributed bytes with no external image requests", async () => {
     const svg = await readFile(new URL("technology.svg", assets), "utf8");
     const notice = await readFile(new URL("NOTICE.md", assets), "utf8");
-    const views = [...svg.matchAll(/<view id="([a-z]+)"[^>]+\/><image[^>]+href="data:image\/svg\+xml;base64,([^"]+)"/g)];
-    assert.equal(views.length, 4);
+    const views = [...svg.matchAll(/<view id="([a-z-]+)"[^>]+\/><image[^>]+href="data:image\/svg\+xml;base64,([^"]+)"/g)];
+    assert.equal(views.length, 5);
     for (const [, name, data] of views) {
         const bytes = Buffer.from(data, "base64");
         const digest = createHash("sha256").update(bytes).digest("hex");
@@ -104,7 +104,7 @@ test("tour and disclosure assets match their recorded source hashes", async () =
     assert.ok(notice.includes(await readFile(new URL("vendor/driver.LICENSE", assets), "utf8")), "the shipped notice retains Driver.js attribution");
     const marks = await readFile(new URL("agent-marks.svg", assets), "utf8");
     const embedded = [...marks.matchAll(/href="data:image\/svg\+xml;base64,([^"]+)"/g)];
-    assert.equal(embedded.length, 3);
+    assert.equal(embedded.length, 4);
     for (const [, data] of embedded) {
         const bytes = Buffer.from(data, "base64");
         assert.ok(notice.includes(createHash("sha256").update(bytes).digest("hex")));

@@ -62,6 +62,12 @@
     "impact": [
       "Create an illustrative notebook that makes comparisons across observations easy."
     ],
+    "capabilities": [
+      "Sketch the same horizon from one fixed spot",
+      "Note where and when each bright point shows up",
+      "Keep field notes in order and mark the gaps",
+      "Test each reading against the same sketches"
+    ],
     "research": {
       "focus": "Exploring the imagined themes of Jade Hare Observatory: Lunar Field Notes in a fictional research record. Locations and measurements remain imaginary.",
       "areas": [

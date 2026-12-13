@@ -145,9 +145,9 @@ try {
     await picker.getByRole("button", { name: "Regular expression" }).click();
     await page.waitForFunction(() => document.querySelector(".template-list")?.querySelectorAll("button").length === 1);
     await templateSearch.fill("PUBLICATION");
-    await picker.getByRole("button", { name: "Case sensitive" }).click();
+    await picker.getByRole("button", { name: "Match case" }).click();
     await picker.getByText(/No templates match/).waitFor();
-    await picker.getByRole("button", { name: "Case sensitive" }).click();
+    await picker.getByRole("button", { name: "Match case" }).click();
     await templateSearch.fill("");
     await picker.getByRole("button", { name: "Name Z to A" }).click();
     await page.waitForFunction(() => document.querySelector(".template-list button")?.dataset.templateId === "single-activity");

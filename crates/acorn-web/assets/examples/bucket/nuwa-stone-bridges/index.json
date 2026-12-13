@@ -56,7 +56,15 @@
       "Arrange illustrated stones into alternate bridge patterns and compare their spans."
     ],
     "impact": [
-      "Give readers a clear example of tracing a design decision to its source notes."
+      "Give readers a clear example of tracing a design decision to its source notes.",
+      "Illustrate how alternate designs can be compared without losing their origins.",
+      "Show readers why one bridge pattern was preferred over another."
+    ],
+    "capabilities": [
+      "Arrangement of illustrated stones into alternate bridge patterns",
+      "Span comparison across competing imaginary designs",
+      "Decision notes that trace each chosen pattern back to its source sketches",
+      "Repair sequencing that records which stones were replaced and when"
     ],
     "research": {
       "focus": "Exploring the imagined themes of Nüwa Stone Bridges: Repair Patterns in a fictional research record. Locations and measurements remain imaginary.",

@@ -1,3 +1,7 @@
+// crypto.randomUUID exists only on secure pages; plain-http LAN pages, such as a phone on the dev server, fall back to getRandomValues.
+function uniqueId(crypto) {
+    return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 export function createEditorPopouts(environment = window) {
     const { document, location } = environment;
     const popouts = new Map();
@@ -49,7 +53,7 @@ export function createEditorPopouts(environment = window) {
         const url = new URL(location.href);
         url.searchParams.set("acorn-editor", id);
         try { if (state) environment.sessionStorage.setItem("acorn.editor.handoff.v1", state); } catch {}
-        const popup = environment.open(url.href, `acorn-editor:${id}:${environment.crypto.randomUUID()}`);
+        const popup = environment.open(url.href, `acorn-editor:${id}:${uniqueId(environment.crypto)}`);
         try { environment.sessionStorage.removeItem("acorn.editor.handoff.v1"); } catch {}
         if (!popup) return;
         popouts.set(key(id), { popup, route: route(), url: url.href });

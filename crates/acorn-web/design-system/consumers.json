@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "contract": "contract.md",
+  "logicalPackageId": "acorn-workspace-design-system",
+  "maturity": "pre-1.0",
+  "supportedConsumers": [
+    {
+      "id": "vanilla-html-reference",
+      "kind": "static-html",
+      "support": "required-proof-consumer",
+      "fixture": "examples/html/",
+      "allowedInputs": [
+        "semantic-css",
+        "tokens-and-themes",
+        "assets",
+        "component-recipes",
+        "pattern-recipes",
+        "agent-guidance"
+      ],
+      "forbiddenImports": [
+        "acorn-application-source",
+        "acorn-private-state",
+        "network-assets"
+      ]
+    },
+    {
+      "id": "dioxus-reference",
+      "kind": "dioxus-application",
+      "support": "required-proof-consumer",
+      "fixture": "examples/dioxus/",
+      "allowedInputs": [
+        "semantic-css",
+        "tokens-and-themes",
+        "assets",
+        "component-recipes",
+        "pattern-recipes",
+        "agent-guidance"
+      ],
+      "forbiddenImports": [
+        "acorn-route-types",
+        "acorn-workspace-or-session-types",
+        "acorn-host-or-service-types",
+        "acorn-signal-contexts",
+        "network-assets"
+      ]
+    },
+    {
+      "id": "acorn-web",
+      "kind": "dioxus-application",
+      "support": "producer-and-conformance-surface",
+      "fixture": null,
+      "allowedInputs": [
+        "source-presentation-assets"
+      ],
+      "forbiddenImports": []
+    },
+    {
+      "id": "acorn-storybook",
+      "kind": "storybook-html-vite",
+      "support": "browsable-reference-only",
+      "fixture": "storybook/",
+      "allowedInputs": [
+        "production-css",
+        "catalog-html",
+        "synthetic-data",
+        "local-assets"
+      ],
+      "forbiddenImports": [
+        "acorn-private-state",
+        "acorn-host-authority"
+      ]
+    }
+  ],
+  "unsupportedGuarantees": [
+    "public-dioxus-component-crate",
+    "react-component-library",
+    "tailwind-or-shadcn-contract",
+    "acorn-routing-or-session-runtime",
+    "tauri-or-native-host-api",
+    "runtime-theme-installation",
+    "copied-html-application-behavior",
+    "pixel-parity-without-named-acceptance-evidence"
+  ],
+  "distributionFormats": [
+    {
+      "id": "static-directory",
+      "required": true,
+      "canonicalBytes": true
+    },
+    {
+      "id": "deterministic-archive",
+      "required": true,
+      "canonicalBytes": true
+    },
+    {
+      "id": "static-storybook",
+      "required": true,
+      "canonicalBytes": false
+    },
+    {
+      "id": "npm-wrapper",
+      "required": false,
+      "decisionPhase": "WDS-06"
+    },
+    {
+      "id": "oci-wrapper",
+      "required": false,
+      "decisionPhase": "WDS-06"
+    }
+  ]
+}

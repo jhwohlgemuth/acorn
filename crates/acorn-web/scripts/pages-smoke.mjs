@@ -806,14 +806,14 @@ try {
     await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
     assert.equal(new URL(page.url()).hash, "#readability", "Direct Review links retain their tab fragment");
     assert.equal(await page.locator('nav a[title="ASPECT"]').count(), 0, "ASPECT page is removed");
-    await page.locator('nav a[title="Software"]').click();
-    await page.getByRole("heading", { name: "Software", exact: true }).waitFor();
-    assert.deepEqual(await page.getByRole("tablist", { name: "Software view" }).getByRole("tab").allTextContents().then((tabs) => tabs.map((tab) => tab.trim())), ["Overview", "Quality", "Big-O"]);
+    await page.locator('nav a[title="Code"]').click();
+    await page.getByRole("heading", { name: "Code", exact: true }).waitFor();
+    assert.deepEqual(await page.getByRole("tablist", { name: "Code view" }).getByRole("tab").allTextContents().then((tabs) => tabs.map((tab) => tab.trim())), ["Overview", "Quality", "Big-O"]);
     await page.getByRole("tab", { name: "Overview", exact: true, selected: true }).waitFor();
     assert.equal(new URL(page.url()).pathname, `${prefix}/software`);
     await page.getByRole("tab", { name: "Big-O", exact: true }).click();
     await page.locator('#software-panel [data-tool="big-o"]').waitFor();
-    assert.equal(new URL(page.url()).hash, "#big-o", "Software tabs keep their fragment");
+    assert.equal(new URL(page.url()).hash, "#big-o", "Code tabs keep their fragment");
     await page.reload();
     await waitForServices(page);
     await page.getByRole("tab", { name: "Big-O", exact: true, selected: true }).waitFor();
@@ -920,7 +920,7 @@ try {
     await tourPage.locator("#appearance-settings > summary").click();
     await tourPage.waitForFunction(() => Boolean(window.acornDashboardLayout && window.acornChrome?.tour));
     await tourPage.getByRole("button", { name: "Clear saved settings" }).click();
-    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, and settings section states cleared.", { exact: true }).waitFor();
+    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
     assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
     await tourPage.locator('nav a[title="Home"]').click();
     await tourPage.getByRole("button", { name: "Take a tour" }).waitFor();
@@ -985,7 +985,7 @@ try {
     assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Failed removal retains the saved layout");
     await themePage.evaluate(() => window.__restoreRemoveItem());
     await themePage.getByRole("button", { name: "Clear saved settings" }).click();
-    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, and settings section states cleared.", { exact: true }).waitFor();
+    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), null);

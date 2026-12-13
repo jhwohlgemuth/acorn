@@ -5,9 +5,18 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
     let active = null;
     let scanQueued = false;
     let remembered = null;
-    const storageKey = 'acorn.graph.view.v1';
+    // Each diagram names its saved-view key with data-graph-storage; the research Graph uses the default.
+    const defaultStorageKey = 'acorn.graph.view.v1';
+    const storageKeys = [defaultStorageKey, 'acorn.planning.network.view.v1'];
+    // data-graph-layout="fixed" keeps server-rendered positions: no physics, and reset restores them.
+    const fixedLayout = nodes => ({
+        settled: true,
+        reheat() {},
+        reset() { for (const node of nodes) { node.x = node.initialX; node.y = node.initialY; } },
+        tick() {},
+    });
     const bounded = value => Number.isFinite(value) && Math.abs(value) <= 100000;
-    const readView = (signature, key, nodes) => {
+    const readView = (storageKey, signature, key, nodes) => {
         try {
             const raw = localStorage.getItem(storageKey);
             if (!raw || raw.length > 500000) return null;
@@ -28,20 +37,26 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
         remembered = { signature: view.signature, key: view.key, camera: { ...view.camera }, positions };
         return remembered;
     };
+    // Zero is a valid position; only a missing or malformed attribute falls back.
+    const coordinate = (value, fallback) => {
+        const number = Number.parseFloat(value ?? '');
+        return Number.isFinite(number) ? number : fallback;
+    };
     // Loop rather than spreading into Math.min/max, which overflows the call stack for large diagrams.
     const extent = nodes => nodes.reduce((box, { x, y }) => ({ left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
-    window.acornGraphView = { clear() { active?.stopSaving(); remembered = null; try { localStorage.removeItem(storageKey); return true; } catch { return false; } } };
+    window.acornGraphView = { clear() { active?.stopSaving(); remembered = null; try { storageKeys.forEach(storageKey => localStorage.removeItem(storageKey)); return true; } catch { return false; } } };
 
     function createGraph(svg, key, signature) {
+        const storageKey = svg.dataset.graphStorage || defaultStorageKey;
         const nodes = [...svg.querySelectorAll('.graph-node')].map((element, index) => {
             const circle = element.querySelector('circle');
-            const x = Number(circle?.getAttribute('cx')) || 400 + index;
-            const y = Number(circle?.getAttribute('cy')) || 400 + index;
+            const x = coordinate(circle?.getAttribute('cx'), 400 + index);
+            const y = coordinate(circle?.getAttribute('cy'), 400 + index);
             // Cache the parts each frame moves so drawing never queries the DOM per node.
             const parts = { circle, label: element.querySelector('.graph-node-label') };
             return { element, parts, id: element.dataset.nodeId, x, y, initialX: Number(element.dataset.originX), initialY: Number(element.dataset.originY), vx: 0, vy: 0 };
         });
-        const restored = remembered?.signature === signature ? remembered : readView(signature, key, nodes);
+        const restored = remembered?.signature === signature ? remembered : readView(storageKey, signature, key, nodes);
         if (restored) nodes.forEach(node => {
             const position = restored.positions.get(node.id);
             if (position) { node.x = position.x; node.y = position.y; }
@@ -53,7 +68,7 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             source: byId.get(element.dataset.source),
             target: byId.get(element.dataset.target),
         })).filter(edge => edge.source && edge.target);
-        const layout = createForceLayout(nodes, edges, { settled: restored?.key === key });
+        const layout = svg.dataset.graphLayout === 'fixed' ? fixedLayout(nodes) : createForceLayout(nodes, edges, { settled: restored?.key === key });
         const edgeById = new Map(edges.map(edge => [edge.id, edge]));
         const panel = svg.closest('.graph-layout').querySelector('.graph-side-panel');
         let hoveredId = null;
@@ -334,10 +349,12 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             }
             // Large diagrams spend most of a frame redrawing, so advance several physics steps per drawn
             // frame (within a small budget) to settle in fewer redraws; dragging stays one step per frame.
+            // Reduced motion shares the same frame budget but hides intermediate positions.
             const started = performance.now();
+            const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
             do layout.tick(pointer?.node);
-            while (nodes.length > 200 && !pointer?.node && !layout.settled && performance.now() - started < 8);
-            draw();
+            while ((reducedMotion || nodes.length > 200) && !pointer?.node && !layout.settled && performance.now() - started < 8);
+            if (!reducedMotion || pointer?.node || layout.settled) draw();
             frame = requestAnimationFrame(tick);
         };
         const touchPair = () => {
@@ -394,8 +411,14 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
         renderCamera();
         draw();
         updateSelection();
-        if (layout.settled) svg.dataset.layoutSettled = 'true';
-        else { svg.dataset.layoutSettled = 'false'; frame = requestAnimationFrame(tick); }
+        if (layout.settled) {
+            svg.dataset.layoutSettled = 'true';
+            if (initialFit) fit();
+            initialFit = false;
+        } else {
+            svg.dataset.layoutSettled = 'false';
+            frame = requestAnimationFrame(tick);
+        }
         return {
             svg,
             key,

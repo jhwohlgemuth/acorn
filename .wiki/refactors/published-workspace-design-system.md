@@ -3,7 +3,7 @@ type: Plan
 title: "Publish the ACORN workspace design system"
 description: "Turn the current web/Desktop design assets, Storybook, component inventory, and interaction contracts into a versioned package that other apps and agents can consume."
 created: "2026-12-09"
-updated: "2026-12-09"
+updated: "2026-12-12"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
@@ -13,9 +13,9 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-09
+# Currency review — 2026-12-12
 
-Scope: `crates/acorn-web/design-system/`, `components.json`, the isolated HTML/Vite Storybook, production `assets/app.css`, shared Dioxus controls, generated theme artwork, the published application at <https://www.jasonwohlgemuth.com/acorn>, its published Storybook at `https://www.jasonwohlgemuth.com/acorn/design/`, Pages publication target, and the current [modular theme plan](modular-app-themes/index.md). The repository already has a 151-story Storybook, 19 catalog families, five workflow-pattern families, five appearance choices, local assets, a machine-readable component index, and a `/acorn/design/` Pages build. These artifacts are publishable references, but not yet a stable consumer package or proof that the published site matches the current source.
+Scope: `crates/acorn-web/design-system/`, `components.json`, the isolated HTML/Vite Storybook, production `assets/app.css`, shared Dioxus controls, generated theme artwork, the published application at <https://www.jasonwohlgemuth.com/acorn>, its published Storybook at `https://www.jasonwohlgemuth.com/acorn/design/`, Pages publication target, and the current [modular theme plan](modular-app-themes/index.md). The repository already has a 157-story Storybook, 20 catalog families, five workflow-pattern families, five appearance choices, local assets, a machine-readable component index, and a `/acorn/design/` Pages build. These artifacts are publishable references, but not yet a stable consumer package or proof that the published site matches the current source.
 
 The current specimens are synthetic HTML using production CSS. They are not production Dioxus components, and the catalog/source locators do not form a complete implementation contract. Production controls still depend on shared application state, routing, host events, editor/map bridges, and context providers. Therefore the first published design system should package presentation and recipes, not promise a drop-in ACORN UI runtime.
 
@@ -55,6 +55,8 @@ A Dioxus adapter can be a later plan only if an owned consumer proves which comp
 
 # Current assessment
 
+- **Publication boundary frozen (WDS-01, 2026-12-12):** `crates/acorn-web/design-system/contract.md` defines the presentation/recipe boundary, independent semver and compatibility guarantees; `consumers.json` selects clean-room HTML and Dioxus proof consumers; `publication-audit.md` records the live `/acorn/` and `/acorn/design/` review, all 151 stories/25 Docs titles, private application dependencies, asset provenance, and 13 bounded gaps. A fresh isolated Storybook 10.6.9 build passed its full `/acorn/design` test: 151 stories, 53 mobile examples, five catalog themes, six Oakley preview themes, keyboard/dialog behavior, Docs, assets, and base paths. The seven static catalog/Oakley tests also passed. The first package does not promise reusable Dioxus components.
+- **Search field contract (2026-12-12):** every search, filter and find input uses the shared `SearchField` (`crates/acorn-web/src/search/ui.rs`) with the code editor Find toggles inside the input: Aa (match case), .* (regular expression) and underlined ab (whole word), backed by one `SearchOptions` value in `crates/acorn-web/src/search/mod.rs`. Toggles combine freely; a pressed toggle shows border and text in `--focus`. The editor replace row pairs one replace button with a `choice-bar` one/all slide, and its Replace input matches the Find input width. The editor toolbar Find button toggles the panel and reports it through `aria-pressed`; the panel has no close button, and Escape still closes it. The `search-fields` catalog family (`components.json`, `index.html`, `storybook/stories/search-fields.stories.js`) records default, pressed, compact, invalid-regex and editor find/replace specimens; a local isolated Storybook build passed `storybook/test.mjs` with 157 stories and the catalog test passed. The WDS-01 publication audit counts (151 stories, 19 families) describe the live site at audit time; WDS-04 must carry this family's state, ARIA and theme contract, and the published Storybook lags until the next Pages build.
 - **Viable now:** CSS/asset publication, static Storybook publication, component metadata, theme references, agent recipes, and downstream static consumption.
 - **Viable with medium difficulty:** extract semantic tokens and a stable package build while preserving the current CSS cascade.
 - **High difficulty:** produce framework-independent interactive components because Storybook specimens are reconstructed HTML rather than production Dioxus components.
@@ -84,22 +86,11 @@ A Dioxus adapter can be a later plan only if an owned consumer proves which comp
 
 # Execution phases
 
-## WDS-01 — Audit publication and freeze the contract
+## WDS-02 — Define schemas for tokens, themes, components, and agents
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-web/design-system/contract.md` (new), `crates/acorn-web/design-system/consumers.json` (new), `crates/acorn-web/design-system/publication-audit.md` (new), `.wiki/refactors/published-workspace-design-system.md`
-- Primary integration lock: design-system public contract
-- Outcome: Define the supported consumers, package boundary, versioning, compatibility policy, distribution formats, and guarantees. Review the published app and published Storybook alongside current production routes and Storybook source; inventory missing, stale, extra, broken, interactive, static-only, and native-only rows. Separate static presentation/recipes from production Dioxus behavior and select at least one non-ACORN HTML and one Dioxus consumer fixture.
-- Focused validation: Inspect the published app at root and deep routes, current source routes, `components.json`, every Storybook group/story, controls, Docs, interaction tests, accessibility findings, theme toolbar, published asset responses, and root/subpath links. Compare Storybook story coverage with production controls and route patterns, then record every required ACORN-private capability that remains outside the package. Preserve the reviewed publication revision/date, URL, build identifiers where available, evidence screenshots, and precise source locators.
-- Handoff: Freeze the artifact and consumer boundary plus a current published-app/Storybook gap report; make WDS-02 eligible. Publication audit defects become separately bounded repair phases rather than silently expanding the contract phase.
-
-## WDS-02 — Define schemas for tokens, themes, components, and agents
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: WDS-01
+- Prerequisites: frozen `contract.md`, `consumers.json`, and `publication-audit.md`
 - Exact write set: `crates/acorn-web/design-system/schema/tokens.schema.json` (new), `crates/acorn-web/design-system/schema/theme.schema.json` (new), `crates/acorn-web/design-system/schema/component.schema.json` (new), `crates/acorn-web/design-system/schema/agent-manifest.schema.json` (new), `crates/acorn-web/design-system/schema/tests.mjs` (new)
 - Primary integration lock: design-system schemas
 - Outcome: Establish versioned machine-readable contracts for semantic tokens, themes/variants, component states/semantics, page patterns, assets, licenses, responsive behavior, and agent-safe replication guidance.

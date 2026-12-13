@@ -52,3 +52,4 @@ body{background:#fff;color:#1b1b1b}
 .specimen .workspace[data-theme=retro] .oakley{--oakley-ink:#2c3618}
 .specimen .workspace[data-theme=retro] .sample-oakley-launcher{border-color:#2c3618}
 @media(max-width:390px){.catalog-header,.catalog-main{padding:12px}.catalog-grid{grid-template-columns:1fr}}
+.catalog-item>.search-control{flex:none}

@@ -1,16 +1,16 @@
 use crate::details::DiagnosticButton;
 use crate::geospatial_page::RorMapButton;
 use crate::script;
-use crate::search_ui::SearchField;
 use crate::syntax::{Code, CodeBlock, CopyButton};
 use crate::ui::{Icon, ResultTree, Route};
 use acorn_analysis::{CheckCategory, CheckSeverity};
 use acorn_core::big_o::{Exponent, Expression, LatexExpression, Term};
 use acorn_diff::unified_diff;
+use acorn_web::search::ui::SearchField;
 use acorn_web::{
     operations::Tool,
     presentation::{self, items, text, DiagnosticList, DiagnosticSort},
-    search::SearchPattern,
+    search::{SearchOptions, SearchPattern},
 };
 use alloc::collections::BTreeSet;
 use alloc::rc::Rc;
@@ -418,10 +418,9 @@ fn Fair(value: Rc<Value>, source: Option<Rc<String>>) -> Element {
     let sort = use_signal(DiagnosticSort::default);
     let descending = use_signal(|| false);
     let query = use_signal(String::new);
-    let regex = use_signal(|| false);
-    let case_sensitive = use_signal(|| false);
+    let search_options = use_signal(SearchOptions::default);
     let hidden = use_signal(default_hidden_severities);
-    let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
+    let pattern = SearchPattern::with_options(&query(), search_options());
     let findings = items(&value, "findings");
     let mut counts = CheckSeverity::iter()
         .map(|severity| {
@@ -468,7 +467,7 @@ fn Fair(value: Rc<Value>, source: Option<Rc<String>>) -> Element {
             summary { class: "diagnostic-group-summary", h3 { class: "diagnostic-group-title", Icon { name: category_icon } "FAIR findings" span { class: "badge", "{findings.len()}" } } }
             if findings.len() > 1 { details { class: "result-settings",
                 summary { Icon { name: "settings" } "Settings" }
-                div { class: "result-controls", ResultSearch { query, regex, case_sensitive, label: "Filter FAIR findings", error: pattern.as_ref().err().cloned() } SeverityFilters { hidden, counts, label: "Show FAIR findings by severity" } }
+                div { class: "result-controls", ResultSearch { query, options: search_options, label: "Filter FAIR findings", error: pattern.as_ref().err().cloned() } SeverityFilters { hidden, counts, label: "Show FAIR findings by severity" } }
                 DiagnosticSortControls { sort, descending, list: DiagnosticList::Fair }
             } }
             if findings.len() > 1 { p { class: if visible.len() == findings.len() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {visible.len()} of {findings.len()} findings" } }
@@ -623,8 +622,8 @@ fn Readability(value: Value) -> Element {
     }
 }
 #[component]
-fn ResultSearch(query: Signal<String>, regex: Signal<bool>, case_sensitive: Signal<bool>, label: &'static str, error: Option<String>) -> Element {
-    rsx! { SearchField { label, visible_label: Some("Filter"), placeholder: "Search results", query, regex, case_sensitive, error, compact: true } }
+fn ResultSearch(query: Signal<String>, options: Signal<SearchOptions>, label: &'static str, error: Option<String>) -> Element {
+    rsx! { SearchField { label, visible_label: Some("Filter"), placeholder: "Search results", query, options, error, compact: true } }
 }
 #[component]
 pub(crate) fn ResultView(
@@ -638,9 +637,8 @@ pub(crate) fn ResultView(
     let sort = use_signal(|| DiagnosticSort::Original);
     let descending = use_signal(|| false);
     let query = use_signal(String::new);
-    let regex = use_signal(|| false);
-    let case_sensitive = use_signal(|| false);
-    let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
+    let search_options = use_signal(SearchOptions::default);
+    let pattern = SearchPattern::with_options(&query(), search_options());
     let mut raw = use_signal(|| false);
     // Shared once per result so diagnostic rows hold pointers instead of copies of the source and result.
     let shared = use_memo(use_reactive((&value, &source), |(value, source)| (Rc::new(value), source.map(Rc::new))));
@@ -669,7 +667,7 @@ pub(crate) fn ResultView(
                 summary { class: "diagnostic-group-summary", h3 { class: "diagnostic-group-title", Icon { name: crosswalk_icon } "{crosswalk_label}" span { class: "badge", "{warnings.len()}" } } }
                 if warnings.len() > 1 { details { class: "result-settings",
                     summary { Icon { name: "settings" } "Settings" }
-                    div { class: "result-controls", ResultSearch { query, regex, case_sensitive, label: "Filter crosswalk warnings", error: pattern.as_ref().err().cloned() } }
+                    div { class: "result-controls", ResultSearch { query, options: search_options, label: "Filter crosswalk warnings", error: pattern.as_ref().err().cloned() } }
                     DiagnosticSortControls { sort, descending, list: DiagnosticList::Crosswalk }
                 } }
                 if warnings.len() > 1 { p { class: if query().trim().is_empty() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {visible_warnings.len()} of {warnings.len()} warnings" } }
@@ -750,10 +748,9 @@ fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Eleme
     let sort = use_signal(DiagnosticSort::default);
     let descending = use_signal(|| false);
     let query = use_signal(String::new);
-    let regex = use_signal(|| false);
-    let case_sensitive = use_signal(|| false);
+    let search_options = use_signal(SearchOptions::default);
     let hidden = use_signal(default_hidden_severities);
-    let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
+    let pattern = SearchPattern::with_options(&query(), search_options());
     let diagnostics = items(&value, "diagnostics");
     let mut counts = CheckSeverity::iter()
         .map(|severity| {
@@ -818,7 +815,7 @@ fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Eleme
         }
         if diagnostics.len() > 1 { details { class: "result-settings",
             summary { Icon { name: "settings" } "Settings" }
-            div { class: "result-controls", ResultSearch { query, regex, case_sensitive, label: "Filter diagnostics", error: pattern.as_ref().err().cloned() } SeverityFilters { hidden, counts, label: "Show diagnostics by severity" } }
+            div { class: "result-controls", ResultSearch { query, options: search_options, label: "Filter diagnostics", error: pattern.as_ref().err().cloned() } SeverityFilters { hidden, counts, label: "Show diagnostics by severity" } }
             DiagnosticSortControls { sort, descending, list: DiagnosticList::Validation }
         } }
         if diagnostics.len() > 1 { p { class: if visible_count == diagnostics.len() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {displayed.len()} of {diagnostics.len()} diagnostics" } }

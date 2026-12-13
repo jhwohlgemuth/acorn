@@ -53,6 +53,12 @@ try {
     await loaderPage.waitForTimeout(150);
     const uswdsPalette = await loaderPalette();
     assert.ok(uswdsPalette.light > 0 && uswdsPalette.dark === 0, `USWDS SVG renders light strokes under a dark system setting: ${JSON.stringify(uswdsPalette)}`);
+    await loaderPage.emulateMedia({ colorScheme: 'light' });
+    await loaderPage.goto(origin + prefix + '/?preview-loader=1&theme=grid');
+    assert.match(await loaderPage.locator('#boot img').getAttribute('src'), /#theme-dark$/, 'Grid loader uses the dark SVG palette');
+    await loaderPage.waitForTimeout(150);
+    const gridPalette = await loaderPalette();
+    assert.ok(gridPalette.dark > 0 && gridPalette.light === 0, `Grid SVG renders dark strokes under a light system setting: ${JSON.stringify(gridPalette)}`);
     await loaderPage.close();
     const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: "reduce", acceptDownloads: true });
     const errors = [];
@@ -530,10 +536,10 @@ try {
     await page.getByRole("searchbox", { name: "Search entities" }).fill("materials.*science");
     await page.getByRole('button', { name: 'Regular expression' }).click();
     assert.ok(await page.locator(".graph-item button").count() > 0);
-    await page.getByRole('button', { name: 'Case sensitive' }).click();
+    await page.getByRole('button', { name: 'Match case' }).click();
     await page.getByRole("searchbox", { name: "Search entities" }).fill("MATERIALS-SCIENCE");
     assert.equal(await page.locator(".graph-item button").count(), 0);
-    await page.getByRole('button', { name: 'Case sensitive' }).click();
+    await page.getByRole('button', { name: 'Match case' }).click();
     await page.getByRole("searchbox", { name: "Search entities" }).fill("materials-science");
     assert.ok(await page.locator(".graph-item button").count() > 0);
     await page.locator(".graph-item button").first().click();

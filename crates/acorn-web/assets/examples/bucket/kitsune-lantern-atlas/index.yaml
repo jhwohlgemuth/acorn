@@ -32,6 +32,12 @@ sections:
   - Trace fictional lantern routes through a storybook forest.
   impact:
   - Show how clear markers support a journey.
+  - Help readers compare routes recorded by different observers.
+  - Demonstrate how consistent names keep one trail from being confused with another.
+  capabilities:
+  - Lantern signal mapping through a shifting storybook forest
+  - Route comparison across observers who use different names and times
+  - Landmark notes that stay readable in mist and moonlight
   research:
     focus: Exploring the imagined themes of kitsune lantern atlas in a research record.
     areas:

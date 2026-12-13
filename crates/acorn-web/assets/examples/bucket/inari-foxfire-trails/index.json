@@ -65,7 +65,15 @@
       "Mark each lantern position on a storybook route and keep the source sketches beside the map."
     ],
     "impact": [
-      "Offer a clear atlas for comparing paths, signals, and uncertain turns."
+      "Offer a clear atlas for comparing paths, signals, and uncertain turns.",
+      "Help readers tell a steady lantern apart from a passing flicker.",
+      "Show how a route map and its source sketches can be read side by side."
+    ],
+    "capabilities": [
+      "Storybook route mapping with numbered lantern waypoints",
+      "Side-by-side comparison of maps and the sketches they came from",
+      "Consistent naming for paths, turns, and signals across observers",
+      "Annotated uncertainty markers for ambiguous or disputed turns"
     ],
     "research": {
       "focus": "Exploring the imagined themes of Inari Foxfire Trails: Signal Atlas in a fictional research record. Locations and measurements remain imaginary.",

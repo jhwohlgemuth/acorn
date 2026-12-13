@@ -72,13 +72,11 @@ pub(crate) fn CodeEditor(
                 button { r#type: "button", class: "copy-code editor-icon-action", "aria-label": "Fold all", title: "Fold all regions (Ctrl+Alt+[)", onclick: move |_| { script::fold_editor(id); }, Icon { name: "fold" } }
                 button { r#type: "button", class: "copy-code editor-icon-action", "aria-label": "Expand all", title: "Expand all regions (Ctrl+Alt+])", onclick: move |_| { script::expand_editor(id); }, Icon { name: "expand" } }
                 button { r#type: "button", class: "copy-code editor-icon-action editor-wrap-toggle", "aria-label": "Wrap lines", "aria-pressed": "true", title: "Disable word wrap", onclick: move |_| { script::toggle_editor_wrap(id); }, Icon { name: "wrap" } }
-                button { r#type: "button", class: "copy-code editor-icon-action", "aria-label": "Find", title: "Find in editor (Ctrl+F)", onclick: move |_| { script::open_editor_find(id); }, Icon { name: "search" } }
+                button { r#type: "button", class: "copy-code editor-icon-action editor-find-toggle", "aria-label": "Find", "aria-pressed": "false", title: "Find in editor (Ctrl+F)", onclick: move |_| { script::toggle_editor_find(id); }, Icon { name: "search" } }
                 div { class: "editor-font-size", role: "group", "aria-label": "Editor font size",
                     button { r#type: "button", class: "copy-code", "data-size": "small", "aria-label": "Small", title: "Small font size", "aria-pressed": "true", onclick: move |_| { script::set_editor_font_size(id, "small"); }, Icon { name: "font-small" } }
                     button { r#type: "button", class: "copy-code", "data-size": "big", "aria-label": "Big", title: "Big font size", "aria-pressed": "false", onclick: move |_| { script::set_editor_font_size(id, "big"); }, Icon { name: "font-big" } }
                 }
-                CopyButton { text: value.clone(), icon_only: true }
-                button { r#type: "button", class: "copy-code editor-icon-action", "aria-label": "Open code editor in new tab", title: "Open code editor in new tab", onclick: move |_| { script::open_editor_in_new_tab(id, popout_state.clone()); }, Icon { name: "external" } }
                 span { class: "editor-toolbar-spacer", "aria-hidden": "true" }
                 if let Some(message) = run_error { span { class: "editor-run-error", title: "{message}", "{message}" } }
                 div { class: "editor-issue-nav", role: "group", "aria-label": "Issue navigation", hidden: true,
@@ -93,9 +91,13 @@ pub(crate) fn CodeEditor(
                     button { r#type: "button", class: "primary editor-run-action", disabled: run_disabled, "aria-keyshortcuts": "Control+R", title: "Run (Ctrl+R)", onclick: move |_| { script::run_editor_tool(); }, Icon { name: "play" } "Run" }
                     if save_action { button { r#type: "button", class: "editor-save-action", disabled: save_disabled, "aria-keyshortcuts": "Control+S Meta+S", title: "Save to workspace (Ctrl+S)", onclick: move |_| { script::save_editor_tool(); }, Icon { name: "save" } "Save" } }
                 } }
-                if fullscreen { span { class: "editor-fullscreen-group",
-                    button { r#type: "button", class: "copy-code editor-fullscreen-toggle editor-icon-action", "aria-label": "Full screen", title: "Full screen (Esc to exit)", onclick: move |_| { script::toggle_editor_fullscreen(id); }, span { class: "enter-fullscreen-icon", Icon { name: "maximize" } } span { class: "exit-fullscreen-icon", Icon { name: "minimize" } } span { class: "enter-fullscreen-label", "Full screen" } span { class: "exit-fullscreen-label", "Exit full screen" } }
-                } }
+                span { class: "editor-window-group",
+                    CopyButton { text: value.clone(), icon_only: true }
+                    if fullscreen { span { class: "editor-fullscreen-group",
+                        button { r#type: "button", class: "copy-code editor-fullscreen-toggle editor-icon-action", "aria-label": "Full screen", title: "Full screen (Esc to exit)", onclick: move |_| { script::toggle_editor_fullscreen(id); }, span { class: "enter-fullscreen-icon", Icon { name: "maximize" } } span { class: "exit-fullscreen-icon", Icon { name: "minimize" } } }
+                    } }
+                    button { r#type: "button", class: "copy-code editor-icon-action", "aria-label": "Open code editor in new tab", title: "Open code editor in new tab", onclick: move |_| { script::open_editor_in_new_tab(id, popout_state.clone()); }, Icon { name: "external" } }
+                }
             }
             div { class: "editor-surface" }
             textarea { id, "aria-label": label, rows: "{rows}", readonly, spellcheck: "false", autocapitalize: "off", autocomplete: "off", value, oninput: move |event| {

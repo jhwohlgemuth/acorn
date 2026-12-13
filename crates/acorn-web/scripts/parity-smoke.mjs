@@ -95,10 +95,10 @@ try {
         if (await page.locator("#nav-toggle").isVisible() && await page.locator("#nav-toggle").getAttribute("aria-expanded") !== "true") await page.locator("#nav-toggle").click();
         const reviewTab = { "Research Activity": "Metadata", "Metadata standard": "Metadata", "FAIR assessment": "FAIR assessment", "Readability": "Readability" }[name];
         const softwareTab = { "Big-O comparison": "Big-O" }[name];
-        const title = reviewTab ? "Review" : softwareTab ? "Software" : name;
+        const title = reviewTab ? "Review" : softwareTab ? "Code" : name;
         await page.locator(`nav a[title="${title}"]`).click();
         if (reviewTab) await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: reviewTab, exact: true }).click();
-        if (softwareTab) await page.getByRole("tablist", { name: "Software view" }).getByRole("tab", { name: softwareTab, exact: true }).click();
+        if (softwareTab) await page.getByRole("tablist", { name: "Code view" }).getByRole("tab", { name: softwareTab, exact: true }).click();
         if (name === "Settings" && await page.locator("#appearance-settings").getAttribute("open") === null) {
             await page.locator("#appearance-settings > summary").click();
         }
@@ -290,7 +290,7 @@ try {
         await page.locator("#theme-toggle").click();
         await shot("home-light");
         checks.push("Component baseline covers loaded Portfolio, drawer, mobile and both ACORN color modes");
-        const pages = ["Home", "Portfolio", "Research Activity", "Metadata standard", "FAIR assessment", "Readability", "Format metadata", "Convert", "Compare", "Big-O comparison", "Discover identifiers", "Inspect identifier", "Geospatial", "Graph", "Settings", "Install", "ACORN Skill", "About"];
+        const pages = ["Home", "Portfolio", "Research Activity", "Metadata standard", "FAIR assessment", "Readability", "Format metadata", "Convert", "Compare", "Big-O comparison", "Discover identifiers", "Inspect identifier", "Geospatial", "Graph", "Planning", "Settings", "Install", "ACORN Skill", "About"];
         const gridTheme = await page.locator('[data-theme-choice="gridcn"]').count() ? "gridcn" : "grid";
         for (const theme of ["dark", "light", "uswds", gridTheme]) {
             await page.evaluate((choice) => window.acornChrome.theme.choose(choice), theme);
@@ -1018,6 +1018,9 @@ try {
     const homeSprite = await homeIcon.locator("use").getAttribute("href");
     assert.match(homeSprite, /#home$/);
     assert.ok((await page.request.get(new URL(homeSprite.split("#")[0], page.url()).href)).ok(), "bundled USWDS icon sprite loads");
+    const planningIcon = page.locator("#workspace-navigation").getByRole("link", { name: "Planning", exact: true }).locator(".usa-icon use");
+    await planningIcon.waitFor({ state: "visible" });
+    assert.match(await planningIcon.getAttribute("href"), /#topic$/);
     await page.evaluate(() => window.acornChrome.notifications.dismiss());
     await page.locator(".notifications button").evaluateAll((buttons) => buttons.forEach((button) => button.click()));
     await nav("Home");
@@ -1343,6 +1346,35 @@ try {
     await drawer.waitFor({ state: "hidden" });
     assert.match(await page.locator(".sidebar-session").getAttribute("title"), /Selected: folder\/readme\.txt/);
     assert.equal(await page.locator("#content").inputValue(), "Local folder text");
+    const pageGutters = (selector) => page.locator(selector).evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return [left, right];
+    });
+    const reviewGutters = await pageGutters(".review-page");
+    await nav("Planning");
+    await page.getByRole("tab", { name: "Overview", exact: true, selected: true }).waitFor();
+    assert.deepEqual(await pageGutters(".planning-page"), reviewGutters, "Planning aligns with both edges of Review");
+    const emptyPlanning = page.locator(".planning-page .page-empty");
+    for (const tab of ["Phase Tracker", "Graph", "Overview"]) {
+        await page.getByRole("tab", { name: tab, exact: true }).click();
+        await page.getByRole("tab", { name: tab, exact: true, selected: true }).waitFor();
+        await emptyPlanning.locator(":scope > .nav-icon").waitFor();
+        await emptyPlanning.getByRole("heading", { name: "No planning wiki loaded", exact: true }).waitFor();
+        assert.equal(await emptyPlanning.evaluate((card) => getComputedStyle(card).textAlign), "center");
+        if (tab !== "Overview") {
+            await emptyPlanning.getByRole("link", { name: /sample data in Overview/ }).click();
+            await page.getByRole("tab", { name: "Overview", exact: true, selected: true }).waitFor();
+        }
+    }
+    await emptyPlanning.getByRole("button", { name: "Load sample OKF planning wiki data", exact: true }).click();
+    await page.getByRole("button", { name: "Add sample data", exact: true }).click();
+    await page.locator(".planning-top").first().waitFor();
+    assert.equal(await page.locator(".planning-top").count(), 3);
+    assert.match(await page.locator(".planning-sample-notice").textContent(), /Sample data/);
+    assert.match(await page.locator(".planning-plans li").first().textContent(), /#1\s*Priority\s*Plan\s*Field notebook sync/);
+    await page.getByRole("button", { name: "Remove sample planning data" }).click();
+    await page.getByRole("button", { name: "Load sample OKF planning wiki data", exact: true }).waitFor();
+    checks.push("Planning Overview confirms, loads and removes the bundled sample beside loaded files");
     await mkdir(resolve(temporary, "planning/project/.wiki/_assets"), { recursive: true });
     await mkdir(resolve(temporary, "planning/project/data"), { recursive: true });
     await mkdir(resolve(temporary, "planning/project/.wiki-backup"), { recursive: true });
@@ -1366,6 +1398,14 @@ try {
     await wiki.click();
     await page.getByRole("button", { name: "flow.pikchr", exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "brief.pdf", exact: true }).isDisabled(), true);
+    await nav("Planning");
+    const smokePlan = page.locator(".planning-plans li").filter({ hasText: "Smoke plan" });
+    await smokePlan.waitFor();
+    assert.match(await smokePlan.textContent(), /Project with planning wiki/);
+    await smokePlan.getByRole("button").click();
+    await page.getByRole("region", { name: "Selected plan" }).waitFor();
+    assert.match(page.url(), /\/planning\?ptab=overview&pplan=/);
+    checks.push("Planning Overview lists a loaded project wiki with its source mode and deep-links the selected plan");
     await nav("Home");
     await choose("Files", [
         { name: "large.txt", mimeType: "text/plain", buffer: Buffer.alloc(16 * 1024 * 1024 + 1) },
@@ -1408,11 +1448,14 @@ try {
     await nav("Settings");
     await page.locator("#browser-storage[open]").waitFor();
     await page.getByRole("button", { name: "Delete all data", exact: true }).click();
-    await nav("Portfolio");
-    await page.getByRole("heading", { name: "No research activities loaded" }).waitFor();
+    await nav("Graph");
+    const emptyPage = page.locator("main .page-empty");
+    await emptyPage.getByRole("heading", { name: "No validated research activities loaded" }).waitFor();
+    await emptyPage.getByRole("link", { name: /Open Portfolio/ }).click();
+    await emptyPage.getByRole("heading", { name: "No research activities loaded" }).waitFor();
     await page.locator(".sidebar-session").getByText("0 activities · 0 files", { exact: true }).waitFor();
     checks.push("Deleting app data removes loaded files and validated records");
-    await nav("Home");
+    await emptyPage.getByRole("link", { name: /Open Home/ }).click();
     await page.locator(".banner-mark").waitFor({ state: "visible" });
     assert.deepEqual(
         await page.locator(".banner-mark .banner-text").evaluateAll((paths) => paths.map((path) => getComputedStyle(path).fill)),
@@ -1677,6 +1720,10 @@ try {
         const winner = complexityBoundary.locator(`.complexity-expression[data-side="${dominance}"]`);
         const winnerBox = await winner.boundingBox();
         assert.ok(Math.abs(pointerX - (winnerBox.x + winnerBox.width / 2)) < 10, `${dominance} pointer targets its value box`);
+        const wideViewport = complexityBoundary.viewportSize();
+        await complexityBoundary.setViewportSize({ width: 600, height: wideViewport.height });
+        assert.equal(await verdict.evaluate(element => getComputedStyle(element, "::after").content), "none", `${dominance} pointer is hidden when the expressions stack`);
+        await complexityBoundary.setViewportSize(wideViewport);
         for (const side of ["left", "right"]) {
             const box = complexityBoundary.locator(`.complexity-expression[data-side="${side}"]`);
             const copy = box.getByRole("button", { name: `Copy ${side} expression` });

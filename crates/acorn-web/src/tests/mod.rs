@@ -581,7 +581,7 @@ mod research_graph_tests {
     }
 }
 mod search_tests {
-    use acorn_web::search::SearchPattern;
+    use acorn_web::search::{SearchOptions, SearchPattern};
 
     #[test]
     fn test_invalid_regex_reports_error() {
@@ -597,6 +597,28 @@ mod search_tests {
         let regex = SearchPattern::new("Gold.*banner", true, true).expect("regex query");
         assert!(regex.matches("Gold project banner"));
         assert!(!regex.matches("gold project banner"));
+    }
+    #[test]
+    fn test_options_combine_case_regex_and_whole_word() {
+        let options = |case_sensitive, regex| SearchOptions {
+            case_sensitive,
+            regex,
+            whole_word: true,
+        };
+        let literal = SearchPattern::with_options("gold", options(false, false)).expect("literal query");
+        assert!(literal.matches("Gold banner"));
+        assert!(literal.matches("old-gold"));
+        assert!(!literal.matches("golden banner"));
+        assert!(!literal.matches("gold_banner"));
+        assert!(literal.matches_terms("banner of GOLD"));
+        let sensitive = SearchPattern::with_options("Gold", options(true, false)).expect("literal query");
+        assert!(!sensitive.matches("gold banner"));
+        let regex = SearchPattern::with_options("Gold|Silver", options(true, true)).expect("regex query");
+        assert!(regex.matches("Silver banner"));
+        assert!(!regex.matches("Goldilocks"));
+        assert!(!regex.matches("silver banner"));
+        let everything = SearchPattern::with_options("", options(false, true)).expect("empty regex");
+        assert!(everything.matches(""));
     }
 }
 mod session_tests {
@@ -1225,13 +1247,23 @@ fn test_icon_name_parses_existing_names() {
     assert_eq!("bot".parse::<IconName>(), Ok(IconName::Bot));
     assert!(!IconName::Bot.legacy_artwork().is_empty());
     assert_eq!("filecheck".parse::<IconName>(), Ok(IconName::FileCheck));
+    for (name, icon, symbol) in [
+        ("chevron-down", IconName::ChevronDown, "expand_more"),
+        ("chevron-up", IconName::ChevronUp, "expand_less"),
+    ] {
+        assert_eq!(name.parse::<IconName>(), Ok(icon));
+        assert!(!icon.legacy_artwork().is_empty());
+        assert_eq!(icon.uswds_symbol(), Some(symbol));
+    }
     assert_eq!("folder-open".parse::<IconName>(), Ok(IconName::FolderOpen));
     assert_eq!("font-big".parse::<IconName>(), Ok(IconName::FontBig));
+    assert_eq!("planning".parse::<IconName>(), Ok(IconName::Planning));
     assert_eq!("sort-title".parse::<IconName>(), Ok(IconName::SortTitle));
     assert_eq!("x".parse::<IconName>(), Ok(IconName::X));
     assert!("missing".parse::<IconName>().is_err());
     assert!(!IconName::FileCheck.legacy_artwork().is_empty());
     assert_eq!(IconName::FileCheck.uswds_symbol(), Some("verified"));
+    assert_eq!(IconName::Planning.uswds_symbol(), Some("topic"));
 }
 #[test]
 fn test_index_ignores_invalid_and_replaced_records() {

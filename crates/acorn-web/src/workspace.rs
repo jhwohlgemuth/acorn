@@ -2,17 +2,18 @@ use crate::dashboard::{ChartSegment, DashboardTile, DonutTile, GridCell, MetricT
 use crate::details::{self, Detail};
 use crate::results::PidBadge;
 use crate::script;
-use crate::search_ui::SearchField;
-use crate::ui::{execute, validate_files, ChoiceField, FileInput, Icon, Route, TemplatePicker, UrlFileInput};
+use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, TemplatePicker, UrlFileInput};
+use crate::view_memory;
 use crate::window_sync;
 use acorn_core::util::MimeType;
 use acorn_schema::planning::{Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
+use acorn_web::search::ui::SearchField;
 use acorn_web::{
     operations::{Request, Tool},
     presentation::{items, text},
     research_index::{CatalogSort, Project, ResearchIndex},
-    search::SearchPattern,
+    search::{SearchOptions, SearchPattern},
     session::{self, Selection, SuppliedFile, Workspace, WorkspaceBucket},
 };
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -365,8 +366,7 @@ pub(crate) fn LoadedFiles(
     let route = use_route::<Route>();
     let tool = selected_tool.or_else(|| route_tool(&route));
     let query = use_signal(String::new);
-    let regex = use_signal(|| false);
-    let case_sensitive = use_signal(|| false);
+    let search_options = use_signal(SearchOptions::default);
     let mut available_only = use_signal(|| false);
     let mut selected_kinds = use_signal(|| {
         FILE_KIND_FILTERS
@@ -379,7 +379,7 @@ pub(crate) fn LoadedFiles(
     let snapshot = workspace();
     let modes = folder_modes(&snapshot, &sources());
     let planning = planning_summary(&sources());
-    let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
+    let pattern = SearchPattern::with_options(&query(), search_options());
     let selected = selected_kinds();
     let counts = FILE_KIND_FILTERS
         .iter()
@@ -407,7 +407,7 @@ pub(crate) fn LoadedFiles(
         if let (Some(tool), Some(onload), Some(ontemplate)) = (tool, onload, ontemplate) { FileInput { onload, limit: tool.limit(), tool, ontemplate, initial_url: initial_url.clone() } }
         if !snapshot.files.is_empty() {
             div { class: "loaded-files-controls result-controls",
-                SearchField { label: "Find a file", placeholder: "Search paths…", query, regex, case_sensitive, error: pattern.as_ref().err().cloned() }
+                SearchField { label: "Find a file", placeholder: "Search paths…", query, options: search_options, error: pattern.as_ref().err().cloned() }
                 div { class: "result-filters", role: "group", "aria-label": "Show files",
                     span { class: "muted", "Show" }
                     button { r#type: "button", "aria-pressed": all_selected,
@@ -766,20 +766,18 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let drawer = use_context::<Signal<Option<Detail>>>();
     let mut search = use_signal(String::new);
-    let regex = use_signal(|| false);
-    let case_sensitive = use_signal(|| false);
+    let search_options = use_signal(SearchOptions::default);
     let mut status = use_signal(String::new);
     let mut tags = use_signal(BTreeSet::<String>::new);
     let tag_query = use_signal(String::new);
-    let tag_regex = use_signal(|| false);
-    let tag_case_sensitive = use_signal(|| false);
+    let tag_search_options = use_signal(SearchOptions::default);
     let mut tag_show = use_signal(|| "all");
-    let mut tag_sort = use_signal(|| "name");
-    let mut tag_descending = use_signal(|| false);
-    let mut tag_match_all = use_signal(|| false);
-    let mut sort = use_signal(|| "title");
-    let mut descending = use_signal(|| false);
-    let mut layout = use_signal(|| "list");
+    let mut tag_sort = use_signal(|| view_memory::remembered_portfolio("tagSort", &["name", "count"], "name"));
+    let mut tag_descending = use_signal(|| view_memory::remembered_portfolio("tagDescending", &["false", "true"], "false") == "true");
+    let mut tag_match_all = use_signal(|| view_memory::remembered_portfolio("tagMatchAll", &["false", "true"], "false") == "true");
+    let mut sort = use_signal(|| view_memory::remembered_portfolio("sort", &["relevance", "status", "title", "type"], "title"));
+    let mut descending = use_signal(|| view_memory::remembered_portfolio("descending", &["false", "true"], "false") == "true");
+    let mut layout = use_signal(|| view_memory::remembered_portfolio("layout", &["cards", "list"], "list"));
     let mut batch = use_signal(|| None::<&'static str>);
     let mut batch_message = use_signal(String::new);
     let mut discovered = use_signal(Vec::<(String, Value)>::new);
@@ -789,6 +787,19 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let mut dragged_tile = use_signal(|| None::<String>);
     let mut drop_tile = use_signal(|| None::<String>);
     let mut drop_cell = use_signal(|| None::<GridCell>);
+    use_effect(move || {
+        let settings = [
+            ("descending", if descending() { "true" } else { "false" }),
+            ("layout", layout()),
+            ("sort", sort()),
+            ("tagDescending", if tag_descending() { "true" } else { "false" }),
+            ("tagMatchAll", if tag_match_all() { "true" } else { "false" }),
+            ("tagSort", tag_sort()),
+        ];
+        settings
+            .into_iter()
+            .for_each(|(setting, value)| view_memory::remember_portfolio(setting, value));
+    });
     use_future(move || async move {
         let restored = script::load_dashboard_layout().await;
         if let Ok(Some(saved)) = restored {
@@ -820,7 +831,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let statuses = session::distribution(listed.iter().map(|(_, value, _)| session::activity_status(value)));
     let status_choices = core::iter::once(String::new()).chain(statuses.keys().cloned()).collect::<Vec<_>>();
     let tag_counts = session::distribution(listed.iter().flat_map(|(_, value, _)| activity_keywords(value)));
-    let tag_pattern = SearchPattern::new(&tag_query(), tag_regex(), tag_case_sensitive());
+    let tag_pattern = SearchPattern::with_options(&tag_query(), tag_search_options());
     let selected_tag_count = tag_counts.keys().filter(|tag| tags.read().contains(*tag)).count();
     let tag_show_counts = [
         ("all", "All", tag_counts.len()),
@@ -835,7 +846,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         tag_descending(),
         tag_pattern.as_ref().ok(),
     );
-    let pattern = SearchPattern::new(&search(), regex(), case_sensitive());
+    let pattern = SearchPattern::with_options(&search(), search_options());
     let matches = pattern
         .as_ref()
         .map(|pattern| {
@@ -921,7 +932,10 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     rsx! {
         p { class: "lede", if dashboard_only { "Dashboard for {activities.len()} validated {record_noun} in this session" } else { "Research activities in this session · {activities.len()} validated {record_noun}" } }
         if snapshot.files.is_empty() && !dashboard_only {
-            div { class: "card empty", Icon { name: "portfolio" } h2 { "No research activities loaded" } p { "Open local content or try the bundled sample from Home." } Link { to: Route::Home {}, "Open Home →" } }
+            EmptyPage { icon: "portfolio", title: "No research activities loaded",
+                p { "Open local content or try the bundled sample from Home." }
+                Link { to: Route::Home {}, "Open Home →" }
+            }
         } else {
             if !dashboard_only {
             LoadedFiles { summary: format!("{} loaded files · {} stored bytes", snapshot.files.len(), snapshot.bytes()) }
@@ -1000,7 +1014,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             }
             if dirty_count > 0 { p { class: "status activity-dirty-status", role: "status", "{dirty_count} edited {dirty_noun} not validated. Validate in Review or here to refresh Portfolio results." } }
             if listed.is_empty() { p { class: "status invalid", "No validated activities yet. Validate the loaded JSON files, or inspect a file in Review." } }
-            SearchField { label: "Search activities", placeholder: "Search titles, people, organizations, identifiers or files…", query: search, regex, case_sensitive, error: pattern.as_ref().err().cloned() }
+            SearchField { label: "Search activities", placeholder: "Search titles, people, organizations, identifiers or files…", query: search, options: search_options, error: pattern.as_ref().err().cloned() }
             div { class: "options status-filter",
                 ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
             }
@@ -1015,7 +1029,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                     details { class: "result-settings tag-filter-settings",
                         summary { Icon { name: "settings" } "Settings" }
                         div { class: "result-controls",
-                            SearchField { label: "Filter tags", visible_label: Some("Filter"), placeholder: "Filter keywords", query: tag_query, regex: tag_regex, case_sensitive: tag_case_sensitive, error: tag_pattern.as_ref().err().cloned(), compact: true }
+                            SearchField { label: "Filter tags", visible_label: Some("Filter"), placeholder: "Filter keywords", query: tag_query, options: tag_search_options, error: tag_pattern.as_ref().err().cloned(), compact: true }
                             div { class: "tag-filter-settings-row",
                                 div { class: "result-filters", role: "group", "aria-label": "Show tags",
                                     span { class: "muted", "Show" }
@@ -1212,7 +1226,7 @@ async fn reset_tile_layout() -> bool {
 fn route_tool(route: &Route) -> Option<Tool> {
     match route {
         | Route::Page { page } => Tool::iter().find(|tool| tool.slug() == page),
-        | Route::Home {} | Route::Graph { .. } => None,
+        | Route::Home {} | Route::Graph { .. } | Route::Planning { .. } => None,
     }
 }
 async fn save_tile_layout(layout: &TileLayout) -> bool {

@@ -49,6 +49,13 @@ How can a fictional village prepare for sudden storms?
 
 ## Impact
 - Demonstrate a resilient response to changing weather.
+- Help a fictional village rehearse its plans before the next storm.
+- Show how simple models make wind and rain patterns easier to discuss.
+
+## Capabilities
+- Weaving imagined wind and rain observations into a simple storm model
+- Scenario sketches for sudden storms of different strengths
+- Plain-language summaries that connect each model to a village decision
 
 ## Focus
 Exploring the imagined themes of susanoo storm loom in a research record.

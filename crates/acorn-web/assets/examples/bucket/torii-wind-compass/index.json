@@ -53,7 +53,14 @@
       "Compare seasonal wind sketches and annotate each turn in a common fieldbook."
     ],
     "impact": [
-      "Illustrate a repeatable way to explain changing routes."
+      "Illustrate a repeatable way to explain changing routes.",
+      "Give readers a common fieldbook format for recording seasonal winds.",
+      "Show how annotated turns make a changing route easier to follow."
+    ],
+    "capabilities": [
+      "Seasonal wind sketching along imaginary shrine routes",
+      "Turn-by-turn annotation in a shared, consistently ordered fieldbook",
+      "Season-to-season comparison of how routes bend and shift"
     ],
     "research": {
       "focus": "Exploring the imagined themes of Torii Wind Compass: Seasonal Routes in a fictional research record. Locations and measurements remain imaginary.",

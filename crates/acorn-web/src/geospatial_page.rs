@@ -1,12 +1,12 @@
 use crate::details::{self, Detail};
 use crate::script;
-use crate::search_ui::SearchField;
 use crate::ui::{Icon, Route};
 use acorn_core::util::suffix;
+use acorn_web::search::ui::SearchField;
 use acorn_web::{
     geospatial::{self, LocationIndex, Marker, MARKER_LIMIT},
     research_index::ResearchIndex,
-    search::SearchPattern,
+    search::{SearchOptions, SearchPattern},
     session::Workspace,
 };
 use alloc::collections::BTreeSet;
@@ -32,8 +32,7 @@ pub(crate) fn Geospatial() -> Element {
     let drawer = use_context::<Signal<Option<Detail>>>();
     let index = use_context::<Signal<LocationIndexCache>>();
     let mut search = use_signal(String::new);
-    let regex = use_signal(|| false);
-    let case_sensitive = use_signal(|| false);
+    let search_options = use_signal(SearchOptions::default);
     let mut country = use_signal(String::new);
     let mut project = use_signal(String::new);
     let mut selected = use_signal(|| pins().selected);
@@ -104,7 +103,7 @@ pub(crate) fn Geospatial() -> Element {
         .iter()
         .filter_map(|marker| marker.location.as_ref().map(|location| location.country.clone()))
         .collect::<BTreeSet<_>>();
-    let pattern = SearchPattern::new(&search(), regex(), case_sensitive());
+    let pattern = SearchPattern::with_options(&search(), search_options());
     let mut filtered = all
         .iter()
         .filter(|marker| {
@@ -166,7 +165,7 @@ pub(crate) fn Geospatial() -> Element {
         }
         div { class: "options",
             label { class: "field", "Project" select { value: active_project, onchange: move |event| project.set(event.value()), option { value: "", "All projects" } for item in &catalog.projects { option { value: "{item.id}", "{item.title}" } } } }
-            SearchField { label: "Search organizations", placeholder: "Search name or ROR identifier…", query: search, regex, case_sensitive, error: pattern.as_ref().err().cloned() }
+            SearchField { label: "Search organizations", placeholder: "Search name or ROR identifier…", query: search, options: search_options, error: pattern.as_ref().err().cloned() }
             label { class: "field", "Country" select { value: country(), onchange: move |event| country.set(event.value()), option { value: "", "All countries" } for name in countries { option { value: "{name}", "{name}" } } } }
         }
         h2 { class: "section-heading", Icon { name: "globe" } "Organization locations" }

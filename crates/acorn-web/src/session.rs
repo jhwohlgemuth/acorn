@@ -506,6 +506,36 @@ impl Workspace {
             ))
         }
     }
+    /// Add folder-relative files beneath a new top-level folder, keeping loaded sources, selection and validation results.
+    pub fn with_folder(&self, folder: &str, files: Vec<SuppliedFile>) -> Result<Self, String> {
+        let base = self.namespaced();
+        let scope = format!("{folder}/");
+        let taken = base.buckets.contains_key(folder) || base.files.iter().any(|file| file.path.starts_with(&scope));
+        let combined = base
+            .files
+            .iter()
+            .cloned()
+            .chain(files.into_iter().map(|file| SuppliedFile {
+                path: format!("{scope}{}", file.path),
+                content: file.content,
+            }))
+            .collect::<Vec<_>>();
+        let checked = Self::default().replace(Selection {
+            files: combined.clone(),
+            skipped: 0,
+        });
+        let fits = checked.files.len() == combined.len();
+        match (taken, fits) {
+            | (false, true) => Ok(Self {
+                files: checked.files,
+                ..base
+            }),
+            | (true, _) => Err(format!("A folder named {folder} is already loaded. Existing sources are unchanged.")),
+            | (false, false) => Err(format!(
+                "The folder exceeds the workspace path limit or {LIMITS_LABEL}. Existing sources are unchanged."
+            )),
+        }
+    }
     /// Add a local source under a fresh namespace without replacing loaded repository files.
     pub fn with_local_file(&self, file: SuppliedFile) -> Result<Self, String> {
         let base = self.namespaced();
@@ -592,6 +622,36 @@ impl Workspace {
             });
         }
         next
+    }
+    /// Remove one top-level folder while retaining other files, buckets and validation results; selection moves only when it was removed.
+    pub fn without_folder(&self, folder: &str) -> Self {
+        let scope = format!("{folder}/");
+        let files = self
+            .files
+            .iter()
+            .filter(|file| !file.path.starts_with(&scope))
+            .cloned()
+            .collect::<Vec<_>>();
+        let removed = self.selected.as_ref().is_some_and(|path| path.starts_with(&scope));
+        let selected = if removed {
+            files
+                .iter()
+                .find(|file| !MimeType::from(file.path.as_str()).is_image())
+                .map(|file| file.path.clone())
+        } else {
+            self.selected.clone()
+        };
+        Self {
+            validations: self
+                .validations
+                .iter()
+                .filter(|(path, _)| !path.starts_with(&scope))
+                .map(|(path, value)| (path.clone(), value.clone()))
+                .collect(),
+            files,
+            selected,
+            ..self.clone()
+        }
     }
 }
 impl WorkspaceBucket {

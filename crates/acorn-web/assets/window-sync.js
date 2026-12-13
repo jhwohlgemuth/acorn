@@ -1,5 +1,9 @@
+// crypto.randomUUID exists only on secure pages; plain-http LAN pages, such as a phone on the dev server, fall back to getRandomValues.
+function uniqueId(crypto) {
+    return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 export function createWindowSync(environment) {
-    const sender = environment.crypto.randomUUID();
+    const sender = uniqueId(environment.crypto);
     const channel = (topic) => new environment.BroadcastChannel(topic);
     return {
         publish(topic, payload) {
@@ -15,7 +19,7 @@ export function createWindowSync(environment) {
             return () => connection.close();
         },
         notifyStorage(key) {
-            try { environment.localStorage.setItem(key, environment.crypto.randomUUID()); } catch {}
+            try { environment.localStorage.setItem(key, uniqueId(environment.crypto)); } catch {}
         },
         subscribeStorage(key, listener) {
             const changed = event => {

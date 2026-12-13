@@ -3,15 +3,16 @@ use crate::desktop_chat::{self, OakleyHidden};
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::host::LocalFormats;
 use crate::icon::IconName;
+use crate::planning::Planning;
 use crate::research_graph::ResearchGraphPage;
 use crate::results::ResultView;
 use crate::sample;
 use crate::script;
-use crate::search_ui::SearchField;
 use crate::skill::{Install, Skill};
 use crate::syntax::{Code, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::url_intent::{Intent, UrlEntry};
+use crate::view_memory;
 use crate::window_sync::{self, ToolSignals};
 use crate::workspace::{file_format, LoadedFiles, Loader, Portfolio};
 use acorn_analysis::readability::ReadabilityType;
@@ -19,7 +20,8 @@ use acorn_core::util::MimeType;
 use acorn_schema::{pid::PID, standard::Standard};
 use acorn_web::operations::{self, Mode, Request, Tool};
 use acorn_web::presentation;
-use acorn_web::search::SearchPattern;
+use acorn_web::search::ui::SearchField;
+use acorn_web::search::{SearchOptions, SearchPattern};
 use acorn_web::session::{Selection, SuppliedFile, Workspace, FILE_LIMIT, TOTAL_LIMIT};
 use acorn_web::templates;
 use alloc::collections::BTreeMap;
@@ -29,7 +31,7 @@ use dioxus::prelude::*;
 use serde_json::Value;
 use strum::{EnumIs, IntoEnumIterator};
 
-const APP_NAME: &str = "ACORN Research Intelligence";
+pub(crate) const APP_NAME: &str = "ACORN Research Intelligence";
 /// Grid banner artwork, inlined so it can load its composed pixel acorn and leaf; its own styles stop the scan sweep under reduced motion.
 const BANNER_GRID: &str = include_str!("../assets/generated/themes/grid/banner.svg");
 /// Shared banner artwork, inlined so each theme can recolor its letters.
@@ -49,6 +51,8 @@ const FORMAT_CHOICES: [(MimeType, &str, &str); 11] = [
 ];
 const FORMAT_WIDTHS: [usize; 11] = [42, 46, 60, 44, 44, 37, 35, 32, 37, 34, 35];
 const RAD_TITLE: &str = "Research Activity Data";
+/// Key of the Review page in saved tab settings.
+const REVIEW_PAGE: &str = "review";
 const REVIEW_TOOLS: [Tool; 3] = [Tool::Standard, Tool::Fair, Tool::Readability];
 const STANDARD_CHOICES: [(Standard, &str, &str); 12] = [
     (Standard::CitationFileFormat, "CFF", "Citation File Format"),
@@ -85,6 +89,8 @@ pub(crate) enum Route {
         gsel: String,
         gsig: String,
     },
+    #[route("/planning?:ptab&:pplan&:pphase")]
+    Planning { ptab: String, pplan: String, pphase: String },
     #[route("/:page")]
     Page { page: String },
 }
@@ -193,7 +199,7 @@ impl WindowType {
         }
         match route {
             | Route::Page { page } if page == "dashboard" => Self::Dashboard,
-            | Route::Home {} | Route::Graph { .. } | Route::Page { .. } => Self::Workspace,
+            | Route::Home {} | Route::Graph { .. } | Route::Page { .. } | Route::Planning { .. } => Self::Workspace,
         }
     }
 }
@@ -228,6 +234,7 @@ pub(crate) fn ChoiceField(
     width: usize,
     widths: Vec<usize>,
     #[props(default)] disabled: bool,
+    #[props(default)] icons: Vec<&'static str>,
     onchange: EventHandler<String>,
 ) -> Element {
     let widths: Vec<_> = (0..choices.len()).map(|index| widths.get(index).copied().unwrap_or(width)).collect();
@@ -250,9 +257,11 @@ pub(crate) fn ChoiceField(
                 }
                 div { class: "choice-scroll", "data-choice-group": label,
                     div { class: if label == "Format" { "choice-bar format-choice-bar" } else { "choice-bar" }, style: "--choice-columns:{columns};--choice-count:{count};--choice-index:{selected};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
-                        for (option, abbreviation, title) in choices {
-                            button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(),
-                                onclick: move |_| { onchange.call(option.clone()); script::scroll_choice_into_view(label); }, "{abbreviation}" }
+                        for (index, (option, abbreviation, title)) in choices.into_iter().enumerate() {
+                            button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(), "aria-label": icons.get(index).map(|_| abbreviation.clone()),
+                                onclick: move |_| { onchange.call(option.clone()); script::scroll_choice_into_view(label); },
+                                if let Some(icon) = icons.get(index).copied() { Icon { name: icon } } else { "{abbreviation}" }
+                            }
                         }
                     }
                 }
@@ -481,6 +490,17 @@ pub(crate) fn editor_source_file(workspace: &Workspace, source: Option<&Supplied
             .find(|file| file.path == source.path && file.content == source.content)
             .cloned()
     })
+}
+/// Centered page message with an icon, heading and actions for loading data.
+#[component]
+pub(crate) fn EmptyPage(icon: &'static str, title: &'static str, children: Element) -> Element {
+    rsx! {
+        div { class: "card empty page-empty",
+            Icon { name: icon }
+            h2 { "{title}" }
+            {children}
+        }
+    }
 }
 /// The single dispatch seam for browser operations: the operation worker when available, otherwise in-thread.
 pub(crate) async fn execute(tool: Tool, request: Request) -> Result<Value, String> {
@@ -849,7 +869,7 @@ fn InfoPage(page: String) -> Element {
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
                                 let cleared = script::clear_appearance().await.unwrap_or(false);
                                 settings_message.set(if cleared {
-                                    "Saved appearance, sidebar, tour, dashboard, graph, and settings section states cleared."
+                                    "Saved appearance, sidebar, tour, dashboard, graph, Portfolio view, settings section, and tab states cleared."
                                 } else {
                                     "Some saved settings could not be cleared. Check browser storage and retry."
                                 }.into());
@@ -949,8 +969,8 @@ fn InfoPage(page: String) -> Element {
                     }
                 },
                 "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/research-enablement/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "ACORN Skill" } p { "ACORN Research Intelligence provides local research tools. The matching skill explains their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "Explore the ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop development builds add native file dialogs and opt-in agent assistance." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
-                    for (id, name, url) in [("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
-                        a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20" } "{name}" }
+                    for (id, name, url) in [("claude", "Claude", "https://claude.com/product/overview"), ("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
+                        a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20", "data-mark": id } "{name}" }
                     }
                 } } p { class: "muted", "Developed at Oak Ridge National Laboratory · Open-source research tools" } },
                 _ => rsx! { div { class: "card missing-page-card",
@@ -961,6 +981,7 @@ fn InfoPage(page: String) -> Element {
         }
     }
 }
+/// Review tab named by the URL fragment, else the last saved Review tab.
 fn initial_review_tab() -> Tool {
     let current = js_sys::Reflect::get(&js_sys::global(), &"location".into())
         .ok()
@@ -971,7 +992,25 @@ fn initial_review_tab() -> Tool {
         .ok()
         .and_then(|hash| hash.as_string())
         .unwrap_or_default();
-    Tool::from(if current.is_empty() { &initial } else { current.trim_start_matches('#') })
+    let requested = if current.is_empty() {
+        initial
+    } else {
+        current.trim_start_matches('#').to_owned()
+    };
+    let fragment = if requested.is_empty() {
+        view_memory::remembered(REVIEW_PAGE).unwrap_or_default()
+    } else {
+        requested
+    };
+    Tool::from(fragment.as_str())
+}
+/// URL fragment of a Review tab; empty for the default Metadata Standard tab.
+fn review_fragment(tool: Tool) -> &'static str {
+    match tool {
+        | Tool::Fair => "fair",
+        | Tool::Readability => "readability",
+        | Tool::Activity | Tool::Standard | Tool::Crosswalk | Tool::Diff | Tool::Discover | Tool::Format | Tool::Inspect | Tool::BigO => "",
+    }
 }
 #[component]
 fn Page(page: String) -> Element {
@@ -1188,6 +1227,7 @@ fn Shell() -> Element {
         | Route::Home {} => "home".to_owned(),
         | Route::Graph { .. } => "graph".to_owned(),
         | Route::Page { page } => page,
+        | Route::Planning { .. } => "planning".to_owned(),
     };
     let review_active = matches!(current.as_str(), "review" | "metadata" | "research-activity" | "metadata-standard")
         || Tool::iter().any(|tool| tool.is_review() && current == tool.slug());
@@ -1238,6 +1278,7 @@ fn Shell() -> Element {
                         p { class: "nav-heading", "WORKSPACE" }
                         Link { to: Route::Home {}, class: if current == "home" { "nav-item active" } else { "nav-item" }, title: "Home", "aria-label": "Home", "aria-current": if current == "home" { "page" } else { "false" }, Icon { name: "home" } span { class: "nav-label", "Home" } }
                         Link { to: Route::Page { page: "portfolio".into() }, class: if current == "portfolio" { "nav-item active" } else { "nav-item" }, title: "Portfolio", "aria-label": "Portfolio", "aria-current": if current == "portfolio" { "page" } else { "false" }, Icon { name: "portfolio" } span { class: "nav-label", "Portfolio" } }
+                        Link { to: Route::Page { page: "planning".into() }, class: if current == "planning" { "nav-item active" } else { "nav-item" }, title: "Planning", "aria-label": "Planning", "aria-current": if current == "planning" { "page" } else { "false" }, Icon { name: "planning" } span { class: "nav-label", "Planning" } }
                         Link { to: Route::Page { page: "review".into() }, class: if review_active { "nav-item active" } else { "nav-item" }, title: "Review", "aria-label": "Review", "aria-current": if review_active { "page" } else { "false" }, Icon { name: "filecheck" } span { class: "nav-label", "Review" } }
                         for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Diff, "Compare"), (Tool::Crosswalk, "Convert")] {
                             Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{label}" } }
@@ -1250,7 +1291,7 @@ fn Shell() -> Element {
                         for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph")] {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                         }
-                        Link { to: Route::Page { page: "software".into() }, class: if software_active { "nav-item active" } else { "nav-item" }, title: "Software", "aria-label": "Software", "aria-current": if software_active { "page" } else { "false" }, Icon { name: "code" } span { class: "nav-label", "Software" } }
+                        Link { to: Route::Page { page: "software".into() }, class: if software_active { "nav-item active" } else { "nav-item" }, title: "Code", "aria-label": "Code", "aria-current": if software_active { "page" } else { "false" }, Icon { name: "code" } span { class: "nav-label", "Code" } }
                         span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
                         p { class: "nav-heading", "APPLICATION" }
                         for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => desktop_chat::available(), "install" => !desktop_chat::available(), _ => true }) {
@@ -1343,7 +1384,8 @@ fn Technology() -> Element {
                 ("tauri", "Tauri", "Native desktop shell · development", "https://tauri.app/"),
             ] {
                 a { class: "technology-card", href: url, target: "_blank", rel: "noopener noreferrer",
-                    img { src: format!("{}#{id}", asset!("/assets/technology.svg")), alt: "", width: "32", height: "32" }
+                    img { class: "technology-mark", src: format!("{}#{id}", asset!("/assets/technology.svg")), alt: "", width: "32", height: "32", "data-mark": id }
+                    if id == "dioxus" { img { class: "technology-mark", src: format!("{}#dioxus-dark", asset!("/assets/technology.svg")), alt: "", width: "32", height: "32", "data-mark": "dioxus-dark" } }
                     span { strong { "{name}" } small { "{purpose}" } }
                 }
             }
@@ -1371,11 +1413,10 @@ fn template_format_choices() -> Vec<(String, String, &'static str)> {
 #[component]
 pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Element {
     let template_query = use_signal(String::new);
-    let template_regex = use_signal(|| false);
-    let template_case_sensitive = use_signal(|| false);
+    let template_search_options = use_signal(SearchOptions::default);
     let mut template_format = use_signal(|| MimeType::Json);
     let mut template_descending = use_signal(|| false);
-    let pattern = SearchPattern::new(&template_query(), template_regex(), template_case_sensitive());
+    let pattern = SearchPattern::with_options(&template_query(), template_search_options());
     let mut visible_templates = pattern
         .as_ref()
         .map(|pattern| {
@@ -1405,7 +1446,7 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
     }
     rsx! { div { class: "template-picker", role: "region", "aria-label": "Project templates",
         div { class: "template-picker-controls",
-            SearchField { label: "Search templates", visible_label: Some("Search"), placeholder: "Search templates…", query: template_query, regex: template_regex, case_sensitive: template_case_sensitive, error: pattern.as_ref().err().cloned(), compact: true }
+            SearchField { label: "Search templates", visible_label: Some("Search"), placeholder: "Search templates…", query: template_query, options: template_search_options, error: pattern.as_ref().err().cloned(), compact: true }
             ChoiceField { label: "Format", value: template_format().file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| template_format.set(MimeType::from(value.as_str())) }
             div { class: "template-sort", role: "group", "aria-label": "Sort templates",
                 span { "Sort" }
@@ -1498,6 +1539,12 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
     let url_entry = use_context::<Signal<Option<UrlEntry>>>();
     let sync_review_url = review && initial_tool == Tool::Standard;
     let mut selected_tool = use_signal(|| if sync_review_url { initial_review_tab() } else { initial_tool });
+    use_hook(move || {
+        let restored = review_fragment(*selected_tool.peek());
+        if sync_review_url && !restored.is_empty() {
+            script::set_review_fragment(restored);
+        }
+    });
     let is_editor_popout = editor_popout();
     let mut results_expanded = use_signal(|| !is_editor_popout);
     use_future(move || async move {
@@ -1819,7 +1866,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     if let Some(mode) = REVIEW_TOOLS.into_iter().find(|mode| mode.slug() == name) {
                         selected_tool.set(mode);
                         if sync_review_url {
-                            let fragment = match mode { Tool::Fair => "fair", Tool::Readability => "readability", Tool::Activity | Tool::Standard | Tool::Crosswalk | Tool::Diff | Tool::Discover | Tool::Format | Tool::Inspect | Tool::BigO => "" };
+                            let fragment = review_fragment(mode);
+                            view_memory::remember(REVIEW_PAGE, fragment);
                             script::set_review_fragment(fragment);
                         }
                     }
@@ -2088,7 +2136,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     div { class: "results-header",
                         h2 { id: "result-heading", class: "section-heading", tabindex: "-1", "Results" }
                         if is_editor_popout { button { r#type: "button", class: "collapse results-toggle", "aria-controls": "tool-result-content", "aria-expanded": results_expanded(), "aria-label": if results_expanded() { "Hide results" } else { "Show results" }, title: if results_expanded() { "Hide results" } else { "Show results" }, onclick: move |_| results_expanded.toggle(),
-                            if results_expanded() { Icon { name: "panel-open" } } else { Icon { name: "panel" } }
+                            span { class: "results-toggle-side", if results_expanded() { Icon { name: "panel-open" } } else { Icon { name: "panel" } } }
+                            span { class: "results-toggle-below", if results_expanded() { Icon { name: "chevron-down" } } else { Icon { name: "chevron-up" } } }
                         } }
                     }
                     div { id: "tool-result-content", class: "result-content", hidden: is_editor_popout && !results_expanded(),

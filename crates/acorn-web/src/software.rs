@@ -2,11 +2,14 @@
 use crate::script;
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{editor_popout, Icon, ToolWorkspace};
+use crate::view_memory;
 use acorn_web::operations::Tool;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
 
-/// One tab of the Software page.
+/// Key of the Code page in saved tab settings.
+const PAGE: &str = "code";
+/// One tab of the Code page.
 #[derive(Clone, Copy, Debug, Default, EnumIter, PartialEq)]
 pub(crate) enum SoftwareTab {
     /// Big-O comparison tool.
@@ -81,15 +84,16 @@ pub(crate) fn Software(page: String) -> Element {
         rsx! { ToolWorkspace { initial_tool: Tool::BigO, review: false } }
     } else {
         rsx! {
-            document::Title { "Software · ACORN Research Intelligence" }
+            document::Title { "Code · ACORN Research Intelligence" }
             section { class: "page tool-page software-page", "data-page": "software",
-                h1 { class: "page-title", Icon { name: "code" } "Software" }
+                h1 { class: "page-title", Icon { name: "code" } "Code" }
                 p { class: "lede", "Summarize software, review its quality, or compare algorithmic complexity." }
-                Tabs { label: "Software view", prefix: "software", class: "review-modes software-modes", panels: TabPanels::Shared("software-panel".into()), selected: tab.name(),
+                Tabs { label: "Code view", prefix: "software", class: "review-modes software-modes", panels: TabPanels::Shared("software-panel".into()), selected: tab.name(),
                     items,
                     onselect: move |name: String| {
                         let next = SoftwareTab::from(name.as_str());
                         selected.set(next);
+                        view_memory::remember(PAGE, next.name());
                         script::show_software_url(next.fragment());
                     } }
                 div { id: "software-panel", role: "tabpanel", "aria-labelledby": crate::tabs::tab_id("software", tab.name()), {panel} }
@@ -97,7 +101,7 @@ pub(crate) fn Software(page: String) -> Element {
         }
     }
 }
-/// Tab named by the URL fragment captured before routing, or by the current fragment.
+/// Tab named by the URL fragment captured before routing or the current fragment, else the last saved tab.
 fn initial_tab() -> SoftwareTab {
     let global = js_sys::global();
     let read = |target: &wasm_bindgen::JsValue, key: &str| js_sys::Reflect::get(target, &key.into()).ok().and_then(|value| value.as_string());
@@ -105,6 +109,10 @@ fn initial_tab() -> SoftwareTab {
     let current = js_sys::Reflect::get(&global, &"location".into())
         .ok()
         .and_then(|location| read(&location, "hash"));
-    let fragment = captured.or(current).unwrap_or_default();
+    let fragment = captured
+        .or(current)
+        .filter(|fragment| !fragment.trim_start_matches('#').is_empty())
+        .or_else(|| view_memory::remembered(PAGE))
+        .unwrap_or_default();
     SoftwareTab::from(fragment.as_str())
 }

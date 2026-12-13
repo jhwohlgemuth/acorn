@@ -9,6 +9,8 @@ pub(crate) enum IconName {
     Building,
     Chart,
     Check,
+    ChevronDown,
+    ChevronUp,
     Code,
     Compass,
     Copy,
@@ -74,6 +76,8 @@ impl IconName {
             | Self::Building => r#"<path d="M3 21h18M5 21V5l7-3 7 3v16M9 8h1m4 0h1M9 12h1m4 0h1M9 16h1m4 0h1M11 21v-4h2v4"/>"#,
             | Self::Chart => r#"<path d="M4 3v17h17M7 16l4-3 4-5 5-4" fill="none" stroke="currentColor" stroke-width="1.6" />"#,
             | Self::Check => r#"<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>"#,
+            | Self::ChevronDown => r#"<path class="s" d="m6 9 6 6 6-6" />"#,
+            | Self::ChevronUp => r#"<path class="s" d="m6 15 6-6 6 6" />"#,
             | Self::Code => r#"<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/>"#,
             | Self::Compass => {
                 r#"<circle class="s" cx="12" cy="12" r="9" />
@@ -187,6 +191,8 @@ impl IconName {
             | Self::Building | Self::GraphOrganization => Some("account_balance"),
             | Self::Chart => Some("insights"),
             | Self::Check => Some("check_circle"),
+            | Self::ChevronDown => Some("expand_more"),
+            | Self::ChevronUp => Some("expand_less"),
             | Self::Code => Some("code"),
             | Self::Compass => Some("near_me"),
             | Self::Copy => Some("content_copy"),
@@ -214,6 +220,7 @@ impl IconName {
             | Self::Panel => Some("first_page"),
             | Self::PanelOpen => Some("last_page"),
             | Self::Pause => Some("pause"),
+            | Self::Planning => Some("topic"),
             | Self::Play => Some("play_arrow"),
             | Self::Portfolio => Some("grid_view"),
             | Self::Reset => Some("autorenew"),
@@ -230,7 +237,7 @@ impl IconName {
             | Self::X => Some("close"),
             | Self::ZoomIn => Some("zoom_in"),
             | Self::ZoomOut => Some("zoom_out"),
-            | Self::Bot | Self::Planning | Self::Save | Self::Unknown => None,
+            | Self::Bot | Self::Save | Self::Unknown => None,
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Accessible browser view over the portable RAD graph projection.
+use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap};
 use crate::script;
-use crate::search_ui::SearchField;
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{self, Icon, NumberStepper, Route};
 use acorn_schema::{
@@ -10,9 +10,10 @@ use acorn_schema::{
         ResearchActivity,
     },
 };
+use acorn_web::search::ui::SearchField;
 use acorn_web::{
     graph_analysis::{self, GraphAnalysis, GraphAnalysisRequest, GraphMetrics, GraphParameters},
-    search::SearchPattern,
+    search::{SearchOptions, SearchPattern},
     session::Workspace,
 };
 use alloc::{
@@ -132,17 +133,6 @@ pub(crate) fn diagram<'a>(nodes: &[&'a GraphNode], edges: &[&'a GraphEdge], sele
             .collect();
         (shown_nodes, shown_edges)
     }
-}
-fn edge_ends((x1, y1): (f64, f64), (x2, y2): (f64, f64)) -> (f64, f64, f64, f64) {
-    let dx = x2 - x1;
-    let dy = y2 - y1;
-    let length = (dx * dx + dy * dy).sqrt().max(1.0);
-    (
-        x1 + dx * 16.0 / length,
-        y1 + dy * 16.0 / length,
-        x2 - dx * 19.0 / length,
-        y2 - dy * 19.0 / length,
-    )
 }
 pub(crate) fn entity_href(node: &GraphNode, graph: &ResearchGraph) -> Option<String> {
     if matches!(node.kind, GraphNodeKind::Identifier | GraphNodeKind::Reference) {
@@ -312,19 +302,16 @@ pub(crate) fn ResearchGraphPage() -> Element {
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
     let query = use_signal(String::new);
-    let regex = use_signal(|| false);
-    let case_sensitive = use_signal(|| false);
+    let search_options = use_signal(SearchOptions::default);
     let mut node_kind = use_signal(String::new);
     let mut edge_kind = use_signal(String::new);
     let mut sort = use_signal(|| "label".to_owned());
     let mut entity_query = use_signal(String::new);
-    let entity_regex = use_signal(|| false);
-    let entity_case_sensitive = use_signal(|| false);
+    let entity_search_options = use_signal(SearchOptions::default);
     let mut entity_filter = use_signal(String::new);
     let mut entity_descending = use_signal(|| false);
     let mut relationship_query = use_signal(String::new);
-    let relationship_regex = use_signal(|| false);
-    let relationship_case_sensitive = use_signal(|| false);
+    let relationship_search_options = use_signal(SearchOptions::default);
     let mut relationship_filter = use_signal(String::new);
     let mut relationship_sort = use_signal(|| "original".to_owned());
     let mut relationship_descending = use_signal(|| false);
@@ -461,7 +448,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
         .and_then(|graph| graph.nodes.iter().position(|node| Some(node.id.as_str()) == selected_id))
         .map(|index| index.to_string())
         .unwrap_or_default();
-    let pattern = SearchPattern::new(&query(), regex(), case_sensitive());
+    let pattern = SearchPattern::with_options(&query(), search_options());
     let (nodes, edges) = graph.map_or_else(
         || (Vec::new(), Vec::new()),
         |graph| {
@@ -477,7 +464,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
         },
     );
     let sort_by_kind = sort() == "kind";
-    let entity_pattern = SearchPattern::new(&entity_query(), entity_regex(), entity_case_sensitive());
+    let entity_pattern = SearchPattern::with_options(&entity_query(), entity_search_options());
     let mut listed_nodes: Vec<_> = nodes
         .iter()
         .copied()
@@ -507,7 +494,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
     if entity_descending() {
         listed_nodes.reverse();
     }
-    let relationship_pattern = SearchPattern::new(&relationship_query(), relationship_regex(), relationship_case_sensitive());
+    let relationship_pattern = SearchPattern::with_options(&relationship_query(), relationship_search_options());
     let labels: BTreeMap<&str, &str> = graph.map_or_else(BTreeMap::new, |graph| {
         graph.nodes.iter().map(|node| (node.id.as_str(), node.label.as_str())).collect()
     });
@@ -555,14 +542,17 @@ pub(crate) fn ResearchGraphPage() -> Element {
         if let Err(error) = &graph_result {
             p { class: "graph-message error", role: "alert", "The graph could not be built: {error}" }
         } else if graph.is_some_and(|graph| graph.nodes.is_empty()) {
-            div { class: "card empty", Icon { name: "graph" } h2 { "No validated research activities loaded" } p { "Add RAD files from Portfolio to explore their connections." } Link { to: Route::Page { page: "portfolio".into() }, "Open Portfolio →" } }
+            ui::EmptyPage { icon: "graph", title: "No validated research activities loaded",
+                p { "Add RAD files from Portfolio to explore their connections." }
+                Link { to: Route::Page { page: "portfolio".into() }, "Open Portfolio →" }
+            }
         } else {
             div { class: if panel_expanded() { "graph-layout" } else { "graph-layout panel-collapsed" },
             div { class: "graph-canvas-column",
             details { class: "tool-settings graph-settings",
                 summary { Icon { name: "settings" } "Settings" }
                 div { class: "options",
-                    SearchField { label: "Search entities", visible_label: Some("Search"), placeholder: "Search names, identifiers, and keywords", query, regex, case_sensitive, error: pattern.as_ref().err().cloned(), compact: true }
+                    SearchField { label: "Search entities", visible_label: Some("Search"), placeholder: "Search names, identifiers, and keywords", query, options: search_options, error: pattern.as_ref().err().cloned(), compact: true }
                     label { class: "field", span { "Entity type" } select { "aria-label": "Entity type", value: "{node_kind}", onchange: {
                         let graph_signature = graph_signature.clone();
                         let selected_ordinal = selected_ordinal.clone();
@@ -633,16 +623,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                             }
                         }
                     }
-                    div { class: "graph-view-controls skip-check-choices", role: "group", "aria-label": "Graph view controls",
-                        button { "aria-label": "Zoom in", title: "Zoom in", "data-graph-action": "zoom-in", Icon { name: "zoom-in" } }
-                        button { "aria-label": "Zoom out", title: "Zoom out", "data-graph-action": "zoom-out", Icon { name: "zoom-out" } }
-                        button { "aria-label": "Fit graph", title: "Fit graph", "data-graph-action": "fit", Icon { name: "fit" } }
-                        button { "aria-label": "Reset graph layout and view", title: "Reset graph layout and view", "data-graph-action": "reset", Icon { name: "reset" } }
-                        button { "aria-label": "Fullscreen graph", title: "Fullscreen graph", "data-graph-action": "fullscreen",
-                            span { class: "graph-fullscreen-enter", Icon { name: "maximize" } }
-                            span { class: "graph-fullscreen-exit", Icon { name: "minimize" } }
-                        }
-                    }
+                    GraphControls {}
                     button { class: "graph-export-control", "aria-label": "Download Turtle", title: "Download Turtle", disabled: export_graph.is_none(), onclick: move |_| {
                         if let Some(graph) = &export_graph { script::download_result(&graph.to_turtle(), "acorn-research-graph.ttl", "text/turtle;charset=utf-8"); }
                     }, Icon { name: "download" } }
@@ -661,9 +642,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     } else {
                         p { class: "graph-parameters graph-analysis-note", role: "status", "{analysis_note}" }
                     }
-                    button { class: "graph-minimap", "aria-label": "Fit graph from minimap", "data-graph-action": "fit", title: "Graph overview. Select to fit the graph.",
-                        svg { class: "graph-minimap-svg", view_box: "0 0 144 96", "aria-hidden": "true" }
-                    }
+                    GraphMinimap {}
                 }
             }
             }
@@ -753,7 +732,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     details { class: "result-settings graph-tab-settings",
                         summary { Icon { name: "settings" } "Settings" }
                         div { class: "result-controls",
-                            SearchField { label: "Search listed entities", visible_label: Some("Search"), placeholder: "Search entities and keywords", query: entity_query, regex: entity_regex, case_sensitive: entity_case_sensitive, error: entity_pattern.as_ref().err().cloned(), compact: true }
+                            SearchField { label: "Search listed entities", visible_label: Some("Search"), placeholder: "Search entities and keywords", query: entity_query, options: entity_search_options, error: entity_pattern.as_ref().err().cloned(), compact: true }
                             div { class: "result-filters", role: "group", "aria-label": "Filter listed entities",
                                 for (value, label) in NODE_KINDS {
                                     button { r#type: "button", "aria-pressed": entity_filter() == value,
@@ -793,7 +772,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                 details { class: "result-settings graph-tab-settings",
                     summary { Icon { name: "settings" } "Settings" }
                     div { class: "result-controls",
-                        SearchField { label: "Search listed relationships", visible_label: Some("Search"), placeholder: "Search links, entities, and sources", query: relationship_query, regex: relationship_regex, case_sensitive: relationship_case_sensitive, error: relationship_pattern.as_ref().err().cloned(), compact: true }
+                        SearchField { label: "Search listed relationships", visible_label: Some("Search"), placeholder: "Search links, entities, and sources", query: relationship_query, options: relationship_search_options, error: relationship_pattern.as_ref().err().cloned(), compact: true }
                         div { class: "result-filters", role: "group", "aria-label": "Filter listed relationships",
                             for (value, label) in EDGE_KINDS {
                                 button { r#type: "button", "aria-pressed": relationship_filter() == value,
@@ -837,12 +816,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
     }
 }
 fn signature(graph: &ResearchGraph) -> String {
-    let value = graph
-        .nodes
-        .iter()
-        .flat_map(|node| node.id.bytes().chain([0]))
-        .fold(0xcbf29ce484222325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    format!("{value:016x}")
+    graph_view::signature(graph.nodes.iter().map(|node| node.id.as_str()))
 }
 pub(crate) fn visible<'a>(
     graph: &'a ResearchGraph,
@@ -855,17 +829,13 @@ pub(crate) fn visible<'a>(
 ) -> (Vec<&'a GraphNode>, Vec<&'a GraphEdge>) {
     let matches_edge = |edge: &GraphEdge| edge_kind.is_empty() || edge.kind.as_ref() == edge_kind;
     let neighbors: BTreeSet<&str> = focus.map_or_else(BTreeSet::new, |id| {
-        let mut reachable = BTreeSet::from([id]);
-        for _ in 0..radius {
-            let adjacent: BTreeSet<_> = graph
-                .edges
-                .iter()
-                .filter(|edge| matches_edge(edge) && (reachable.contains(edge.source.as_str()) || reachable.contains(edge.target.as_str())))
-                .flat_map(|edge| [edge.source.as_str(), edge.target.as_str()])
-                .collect();
-            reachable.extend(adjacent);
-        }
-        reachable
+        let links: Vec<(&str, &str)> = graph
+            .edges
+            .iter()
+            .filter(|edge| matches_edge(edge))
+            .map(|edge| (edge.source.as_str(), edge.target.as_str()))
+            .collect();
+        graph_view::neighborhood(&links, id, radius)
     });
     let nodes: Vec<_> = graph
         .nodes

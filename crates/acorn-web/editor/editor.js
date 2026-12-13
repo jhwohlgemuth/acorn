@@ -8,7 +8,7 @@ import { bracketMatching, foldable, foldAll, foldEffect, foldGutter, foldKeymap,
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { turtle } from "@codemirror/legacy-modes/mode/turtle";
 import { Compartment, EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
-import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
+import { closeSearchPanel, openSearchPanel, search, searchKeymap, searchPanelOpen } from "@codemirror/search";
 import { Decoration, drawSelection, EditorView, GutterMarker, highlightActiveLine, highlightActiveLineGutter, hoverTooltip, keymap, lineNumberMarkers, lineNumbers } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { createEditorPopouts } from "./popout.js";
@@ -120,6 +120,90 @@ const diagnosticHover = hoverTooltip((view, pos) => {
         ?? diagnostics.discoveries.find(({ from, to }) => from <= pos && pos <= to);
     return issue ? { pos: issue.from, end: issue.to, above: true, create: () => diagnosticTooltip(issue) } : null;
 }, { hideOnChange: true, hideOn: transaction => transaction.effects.some(effect => effect.is(setDiagnosticMarks)) });
+const searchOptionGlyphs = { case: "Aa", re: ".*", word: "ab" };
+function nestSearchOptions(panel) {
+    const field = panel.querySelector("input[name=search]");
+    const wrapper = document.createElement("div");
+    const options = document.createElement("span");
+    wrapper.className = "cm-search-field";
+    options.className = "cm-search-options";
+    field.replaceWith(wrapper);
+    wrapper.append(field, options);
+    [...panel.querySelectorAll("label")].filter(label => label.querySelector("input[type=checkbox]")).forEach((label) => {
+        const checkbox = label.querySelector("input[type=checkbox]");
+        const text = [...label.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join("").trim();
+        const name = document.createElement("span");
+        const glyph = document.createElement("span");
+        label.childNodes.forEach(node => node.nodeType === Node.TEXT_NODE && node.remove());
+        name.className = "cm-search-option-name";
+        name.textContent = text;
+        glyph.className = "cm-search-option-glyph";
+        glyph.setAttribute("aria-hidden", "true");
+        glyph.textContent = searchOptionGlyphs[checkbox.name] ?? text;
+        label.className = "cm-search-option";
+        label.dataset.option = checkbox.name;
+        label.title = text.charAt(0).toUpperCase() + text.slice(1);
+        label.append(name, glyph);
+        options.append(label);
+    });
+    panel.querySelectorAll("br, button[name=close]").forEach(node => node.remove());
+    [["prev", "Prev", "Previous match (Shift+Enter)", "M7 1 1 5l6 4z"], ["next", "Next", "Next match (Enter)", "M3 1l6 4-6 4z"]].forEach(([name, word, title, path]) => {
+        const button = panel.querySelector(`button[name=${name}]`);
+        const glyph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        const text = document.createElement("span");
+        glyph.setAttribute("viewBox", "0 0 10 10");
+        glyph.setAttribute("aria-hidden", "true");
+        glyph.classList.add("cm-search-step-glyph");
+        shape.setAttribute("d", path);
+        glyph.append(shape);
+        text.textContent = word;
+        button.classList.add("cm-search-step");
+        button.title = title;
+        button.setAttribute("aria-label", title.replace(/ \(.*\)$/, ""));
+        button.replaceChildren(...(name === "prev" ? [glyph, text] : [text, glyph]));
+    });
+    panel.querySelector("button[name=next]").before(panel.querySelector("button[name=prev]"));
+    [panel.querySelector("button[name=replace]")].filter(Boolean).forEach(one => combineReplaceButtons(panel, one, panel.querySelector("button[name=replaceAll]")));
+    panel.dataset.optionsNested = "true";
+}
+function combineReplaceButtons(panel, one, all) {
+    const action = document.createElement("div");
+    const scope = document.createElement("div");
+    const run = document.createElement("button");
+    const choose = (value) => {
+        action.dataset.scope = value;
+        scope.querySelectorAll("button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.scope === value)));
+        run.title = value === "all" ? "Replace every match" : "Replace the current match";
+    };
+    action.className = "cm-replace-action";
+    scope.className = "cm-replace-scope choice-bar";
+    scope.setAttribute("role", "group");
+    scope.setAttribute("aria-label", "Replace scope");
+    ["one", "all"].forEach((value) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.scope = value;
+        button.textContent = value;
+        button.setAttribute("aria-label", `Replace ${value}`);
+        button.addEventListener("click", () => choose(value));
+        scope.append(button);
+    });
+    run.type = "button";
+    run.className = "cm-button";
+    run.name = "replaceSelected";
+    run.textContent = one.textContent;
+    run.addEventListener("click", () => (action.dataset.scope === "all" ? all : one).click());
+    one.hidden = true;
+    all.hidden = true;
+    action.append(run, scope);
+    all.after(action);
+    choose("one");
+}
+const searchFieldOptions = EditorView.updateListener.of((update) => {
+    update.view.dom.querySelectorAll(".cm-search:not([data-options-nested])").forEach(nestSearchOptions);
+    update.view.dom.closest(".code-editor")?.querySelector(".editor-find-toggle")?.setAttribute("aria-pressed", String(searchPanelOpen(update.state)));
+});
 function sourcePosition(doc, lineNumber, characterNumber) {
     if (!Number.isInteger(lineNumber) || lineNumber < 1 || lineNumber > doc.lines || !Number.isInteger(characterNumber) || characterNumber < 1) return null;
     const line = doc.line(lineNumber);
@@ -176,7 +260,7 @@ function installEditors() {
         let wrapped = true;
         const extensions = [
             EditorState.readOnly.of(input.readOnly), EditorView.editable.of(!input.readOnly),
-            lineNumbers(), foldGutter(), history(), drawSelection(), diagnosticMarks, diagnosticHover, bracketMatching(), indentOnInput(), search(),
+            lineNumbers(), foldGutter(), history(), drawSelection(), diagnosticMarks, diagnosticHover, bracketMatching(), indentOnInput(), search({ top: true }), searchFieldOptions,
             highlightActiveLine(), highlightActiveLineGutter(),
             syntaxHighlighting(classHighlighter),
             keymap.of([...searchKeymap, ...foldKeymap.map(binding => binding.run === foldAll ? { ...binding, run: foldDocument } : binding), ...defaultKeymap, ...historyKeymap]),
@@ -405,6 +489,10 @@ function installEditors() {
         fold(id) { const editor = find(id); if (editor) { foldDocument(editor.view); editor.view.focus(); } },
         expand(id) { const editor = find(id); if (editor) { unfoldAll(editor.view); editor.view.focus(); } },
         openFind(id) { const editor = find(id); if (editor) openSearchPanel(editor.view); },
+        toggleFind(id) {
+            const view = find(id)?.view;
+            if (view) (searchPanelOpen(view.state) ? closeSearchPanel : openSearchPanel)(view);
+        },
         setFontSize(id, size) {
             const host = document.getElementById(id)?.closest(".code-editor");
             if (!host || !["small", "big"].includes(size)) return;

@@ -72,3 +72,15 @@ test("direct messages are origin checked and storage listeners match their key",
     assert.deepEqual(messages, [[{ type: "opened" }, source.location.origin], "accepted"]);
     assert.equal(peer.stored.size, 0);
 });
+test("insecure pages without randomUUID still sync with random identifiers", () => {
+    const insecure = () => ({ ...environment("http://192.168.0.2:8080"), crypto: { getRandomValues: array => array.fill(++nextId) } });
+    const left = createWindowSync(insecure());
+    const right = createWindowSync(insecure());
+    const received = [];
+    right.subscribe("topic", payload => received.push(payload));
+    left.publish("topic", "hello");
+    const source = insecure();
+    createWindowSync(source).notifyStorage("workspace");
+    assert.deepEqual(received, ["hello"]);
+    assert.match(source.stored.get("workspace"), /^[0-9a-f]{32}$/);
+});

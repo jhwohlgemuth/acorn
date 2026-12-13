@@ -5,6 +5,7 @@ use crate::{
     syntax::CodeBlock,
     tabs::{TabItem, TabPanels, Tabs},
     ui::{prepare_template, Icon, Route, TemplatePrompt},
+    view_memory,
     workspace::LoadedFiles,
 };
 use acorn_core::util::MimeType;
@@ -42,14 +43,23 @@ const DESKTOP_TABS: [(&str, &str, &str); 4] = [
     ("automation", "Automation", "code"),
 ];
 
+/// Last saved tab of `page` when it names one of `tabs`, else the first tab.
+fn saved_tab(page: &str, tabs: &[(&'static str, &'static str, &'static str)]) -> &'static str {
+    let saved = view_memory::remembered(page);
+    let first = tabs.first().map(|(name, _, _)| *name).unwrap_or_default();
+    tabs.iter()
+        .map(|(name, _, _)| *name)
+        .find(|name| saved.as_deref() == Some(*name))
+        .unwrap_or(first)
+}
 #[component]
 pub(crate) fn Bots() -> Element {
-    let mut tab = use_signal(|| "status");
+    let mut tab = use_signal(|| saved_tab("bots", &BOT_TABS));
     rsx! {
         if desktop_chat::available() {
             Tabs { label: "Bot section", prefix: "bot", class: "review-modes", panels: TabPanels::PerTab("bot-panel".into()), selected: tab().to_owned(),
                 items: BOT_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
-                onselect: move |name: String| { if let Some((next, _, _)) = BOT_TABS.iter().find(|(value, _, _)| *value == name) { tab.set(*next); } } }
+                onselect: move |name: String| { if let Some((next, _, _)) = BOT_TABS.iter().find(|(value, _, _)| *value == name) { view_memory::remember("bots", next); tab.set(*next); } } }
             div { class: "card desktop-settings",
                 div { id: "bot-panel-status", role: "tabpanel", "aria-labelledby": "bot-tab-status", hidden: tab() != "status",
                     crate::bot::Bot {}
@@ -123,7 +133,7 @@ pub(crate) fn Exports() -> Element {
 }
 #[component]
 pub(crate) fn Host() -> Element {
-    let mut tab = use_signal(|| "files");
+    let mut tab = use_signal(|| saved_tab("desktop", &DESKTOP_TABS));
     let mut busy = use_signal(|| false);
     let mut status = use_signal(String::new);
     let mut error = use_signal(String::new);
@@ -132,7 +142,7 @@ pub(crate) fn Host() -> Element {
             if desktop_chat::available() {
                 Tabs { label: "Desktop section", prefix: "desktop", class: "review-modes", panels: TabPanels::PerTab("desktop-panel".into()), selected: tab().to_owned(),
                     items: DESKTOP_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
-                    onselect: move |name: String| { if let Some((next, _, _)) = DESKTOP_TABS.iter().find(|(value, _, _)| *value == name) { tab.set(*next); } } }
+                    onselect: move |name: String| { if let Some((next, _, _)) = DESKTOP_TABS.iter().find(|(value, _, _)| *value == name) { view_memory::remember("desktop", next); tab.set(*next); } } }
             }
         div { class: "card desktop-settings",
             if desktop_chat::available() {

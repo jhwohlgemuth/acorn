@@ -90,21 +90,22 @@ try {
             await search.waitFor();
             const input = search.locator("input");
             const regex = search.getByRole("button", { name: "Regular expression", exact: true });
-            const sensitive = search.getByRole("button", { name: "Case sensitive", exact: true });
+            const sensitive = search.getByRole("button", { name: "Match case", exact: true });
+            const word = search.getByRole("button", { name: "Whole word", exact: true });
             await regex.click();
             assert.equal(await regex.getAttribute("aria-pressed"), "true");
             await sensitive.click();
-            assert.equal(await regex.getAttribute("aria-pressed"), "false");
+            assert.equal(await regex.getAttribute("aria-pressed"), "true");
             assert.equal(await sensitive.getAttribute("aria-pressed"), "true");
             const inputBounds = await input.boundingBox();
-            for (const button of [regex, sensitive]) {
+            for (const button of [sensitive, regex, word]) {
                 const bounds = await button.boundingBox();
                 assert.ok(bounds.x >= inputBounds.x && bounds.x + bounds.width <= inputBounds.x + inputBounds.width);
                 assert.ok(bounds.y >= inputBounds.y && bounds.y + bounds.height <= inputBounds.y + inputBounds.height);
             }
-            await regex.focus();
+            await sensitive.focus();
             await page.keyboard.press("Tab");
-            assert.equal(await sensitive.evaluate((node) => getComputedStyle(node).outlineWidth), "3px");
+            assert.equal(await regex.evaluate((node) => getComputedStyle(node).outlineWidth), "3px");
             await page.screenshot({ path: resolve(output, `${engine}-search.png`) });
             await visit("/geospatial");
             await page.locator(".cesium-widget canvas").waitFor();

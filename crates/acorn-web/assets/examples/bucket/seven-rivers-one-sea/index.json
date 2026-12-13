@@ -56,7 +56,15 @@
       "Draw each tributary separately, then overlay the paths on a shared map."
     ],
     "impact": [
-      "Show how many observations can be gathered into one coherent atlas."
+      "Show how many observations can be gathered into one coherent atlas.",
+      "Demonstrate how separate tributary sketches combine into one shared map.",
+      "Help readers see where observers agree and where their paths diverge.",
+      "Provide an example of merging many small records without losing detail."
+    ],
+    "capabilities": [
+      "Draw each river on its own, then on one shared map",
+      "Lay separate notes over one map where the rivers meet",
+      "Match up paths that observers gave different names"
     ],
     "research": {
       "focus": "Exploring the imagined themes of Seven Rivers One Sea: Confluence Atlas in a fictional research record. Locations and measurements remain imaginary.",

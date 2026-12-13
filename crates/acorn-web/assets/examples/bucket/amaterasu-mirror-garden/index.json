@@ -55,7 +55,14 @@
       "Map fictional glints and shadows across a painted terrain. Keep the sketches in a stable sequence. Track each change in an annotated fieldbook."
     ],
     "impact": [
-      "Create an illustrative atlas of changing light. The resulting example helps readers inspect gradual change and understand how evidence is organized."
+      "Create an illustrative atlas of changing light. The resulting example helps readers inspect gradual change and understand how evidence is organized.",
+      "Give readers a shared vocabulary for describing glints, glare, and shadow.",
+      "Model how a single annotated fieldbook keeps a long sequence of sketches in order."
+    ],
+    "capabilities": [
+      "Painted terrain mapping with consistent light and shadow annotations",
+      "Sequenced sketch archives that preserve the order of every observation",
+      "Fieldbook indexing that links each change back to its source illustration"
     ],
     "research": {
       "focus": "Exploring the imagined themes of amaterasu mirror garden in a research record. The setting and measurements are fictional. Locations remain imaginary.",

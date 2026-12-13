@@ -489,9 +489,6 @@ pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>
 pub(crate) fn open_details() {
     EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); requestAnimationFrame(() => window.acornDetails.open())"));
 }
-pub(crate) fn open_editor_find(id: &'static str) {
-    EventName::from(["open", "editor", "find"]).fire(js!("window.acornEditors?.openFind({id})"));
-}
 pub(crate) fn open_editor_in_new_tab(id: &'static str, state: Option<String>) {
     EventName::from(["open", "editor", "in", "new", "tab"]).fire(js!("window.acornEditors?.openInNewTab({id}, {state})"));
 }
@@ -733,6 +730,9 @@ pub(crate) fn sync_page_navigation() {
 }
 pub(crate) fn sync_popout_input(id: &'static str, value: &str) {
     EventName::from(["sync", "popout", "input"]).fire(js!("window.acornEditors?.syncPopoutInput({id}, {value})"));
+}
+pub(crate) fn toggle_editor_find(id: &'static str) {
+    EventName::from(["toggle", "editor", "find"]).fire(js!("window.acornEditors?.toggleFind({id})"));
 }
 pub(crate) fn toggle_editor_fullscreen(id: &'static str) {
     EventName::from(["toggle", "editor", "fullscreen"]).fire(js!("window.acornEditors?.toggleFullscreen({id})"));

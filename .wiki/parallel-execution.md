@@ -43,7 +43,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | --- | --- | --- |
 | ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (external contract documentation) |
-| PWB-06 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | shared workspace page and route |
+| PWB-09 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning search surface |
 | DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | GAT-00 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | Workspace graph |
@@ -79,7 +79,7 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | CPL-01 | [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | Copilot CLI protocol qualification |
 | ORN-01 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | knowledge graph public contract |
 | AEN-01 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | enrichment capability contract |
-| WDS-01 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | design-system public contract |
+| WDS-02 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | design-system schemas |
 
 ## Acceptance and external systems
 

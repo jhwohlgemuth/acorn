@@ -13,6 +13,7 @@ The USWDS theme uses the `dist/img/sprite.svg` symbols from [`@uswds/uswds` 3.14
 | rust | [rust.svg](https://github.com/gilbarbara/logos/blob/main/logos/rust.svg) | `1c61e79af0f7589027ff3aaf9376c442591933be498aa01ca4041566da1db4dd` |
 | webassembly | [webassembly.svg](https://github.com/gilbarbara/logos/blob/main/logos/webassembly.svg) | `4ac4a82037f2e43f114aa3b26c3b1e4c8bb2a19470bb2d9922f2a1778335024a` |
 | dioxus | [abw-dioxus.svg](https://github.com/DioxusLabs/brand/blob/main/logos/dioxus_color.svg) | `99af01c35b1b72e59fb02c8dd1d3367249f324e532c0f5d7e3a67dce480f1958` |
+| dioxus-dark | [dioxus_inverted.svg](https://github.com/DioxusLabs/brand/blob/main/logos/dioxus_inverted.svg) | `18db6c969e38fdcc36d057a861eecce69ec1641dff8dee3805a2dad573200056` |
 | tauri | [abw-tauri.svg](https://github.com/tauri-apps/create-tauri-app/blob/dev/templates/_assets_/tauri.svg) | `e5d2738bbaa5543c4684001a558dc53165da9b636144827b28db1dcfacf81aa8` |
 
 Rust and WebAssembly: repository-held SVG Logos artwork, CC0-1.0, as recorded in `docs/src/_assets/logos/README.md`. Marks remain the property of their respective owners.
@@ -96,6 +97,7 @@ The agent sprite embeds unchanged source SVG bytes; the Codex SVG element is ext
 
 | Mark | Source | SHA-256 |
 |---|---|---|
+| claude | [claude](https://github.com/simple-icons/simple-icons/blob/7a6199a2ac7d20b529f863b6aceb20d2c6529207/icons/claude.svg) (Simple Icons, CC0-1.0) | `2d6fda79eb18ddccca35b799eeb3cece0dfabc22520ce3b10abd25668df9fa93` |
 | codex | [codex](https://github.com/openai/codex/blob/main/codex-rs/login/src/assets/error.html) | `22d8bc9abb60a4851b3363547c2cb9f7e8c547f01526c7e34eb6c9aad203bdb2` |
 | copilot | [copilot](https://github.com/primer/octicons/blob/main/icons/copilot-24.svg) | `eeafb3c2f333e04ccf7d031ae215f7adafaed4c6352556b0bf79496e048bcdd7` |
 | microsoft | [microsoft](https://code.ornl.gov/research-enablement/acorn/-/blob/main/docs/src/_assets/logos/README.md) | `0a70bb4ba26d5cf9bbd377a82c7a14c845cda823032547505f7f8baa9921740a` |

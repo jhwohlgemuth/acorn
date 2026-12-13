@@ -347,7 +347,8 @@ try {
     const readonlyHost = page.locator(".code-editor").filter({ has: page.locator("#after") });
     assert.ok(await readonlyHost.locator(".cm-search input[aria-label='Find']").isVisible(), "read-only previews can be searched");
     assert.equal(await readonlyHost.locator(".cm-search input[aria-label='Replace']").count(), 0, "read-only previews do not offer replacement");
-    await readonlyHost.locator(".cm-search button[name='close']").click();
+    await page.evaluate(() => window.acornEditors.toggleFind("after"));
+    await readonlyHost.locator(".cm-search").waitFor({ state: "detached" });
     await page.evaluate(() => window.acornEditors.fold("after"));
     assert.ok(await page.locator("#after-editor .cm-foldPlaceholder").count() > 0);
     assert.equal(await page.locator("#content-editor .cm-foldPlaceholder").count(), 0, "editors fold independently");

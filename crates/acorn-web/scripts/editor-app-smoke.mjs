@@ -127,16 +127,27 @@ try {
         const button = document.querySelector(".code-editor:has(#content) .editor-font-size button[data-size='big']");
         return button?.getAttribute("aria-pressed") === "true" && new DOMMatrix(getComputedStyle(button).transform).m42 >= 1.9;
     });
-    await editor.getByRole("button", { name: "Find" }).click();
+    const findToggle = editor.getByRole("button", { name: "Find" });
+    assert.equal(await findToggle.getAttribute("aria-pressed"), "false", "Find starts closed");
+    await findToggle.click();
     const search = editor.locator(".cm-search");
     await search.locator("input[aria-label='Find']").waitFor();
+    assert.equal(await findToggle.getAttribute("aria-pressed"), "true", "the Find button shows the open panel");
+    assert.equal(await search.locator("button[name='close']").count(), 0, "the Find button, not a close button, closes the panel");
     assert.ok(await search.evaluate(node => node.scrollWidth <= node.clientWidth), "search controls fit within the editor");
-    for (const label of await search.locator("label").all()) {
-        assert.ok((await label.innerText()).trim(), "search checkboxes have visible labels");
-        assert.ok((await label.boundingBox()).x + (await label.boundingBox()).width <= (await search.boundingBox()).x + (await search.boundingBox()).width, "search label stays within the panel");
+    const findField = search.locator(".cm-search-field");
+    assert.deepEqual(await findField.locator(".cm-search-option input[type=checkbox]").evaluateAll(inputs => inputs.map(input => input.name)), ["case", "re", "word"], "match case, regexp and by word sit inside the Find field");
+    for (const option of await findField.locator(".cm-search-option").all()) {
+        assert.ok((await option.getAttribute("title")).trim(), "search options have a title");
+        assert.ok((await option.locator("input").evaluate(input => input.labels[0].textContent)).trim(), "search options keep an accessible name");
+        const box = await option.boundingBox();
+        const field = await findField.boundingBox();
+        assert.ok(box.x >= field.x && box.x + box.width <= field.x + field.width && box.y >= field.y && box.y + box.height <= field.y + field.height, "search option stays inside the Find field");
     }
     assert.ok((await search.locator("button[name='next']").boundingBox()).height <= 32, "search buttons match compact controls");
-    await editor.locator(".cm-search button[name='close']").click();
+    await findToggle.click();
+    await search.waitFor({ state: "detached" });
+    assert.equal(await findToggle.getAttribute("aria-pressed"), "false", "the Find button closes the panel");
     await page.getByRole("button", { name: "Use example" }).click();
     const reviewExample = await page.locator("#content").inputValue();
     const normalRunColor = await page.locator("#tool-run").evaluate(node => getComputedStyle(node).backgroundColor);
@@ -149,9 +160,10 @@ try {
     assert.ok((await fullscreenRun.boundingBox()).height < normalRunHeight, "full-screen Run is shorter than the normal action");
     assert.ok((await fullscreenRun.boundingBox()).width >= 96, "full-screen Run has a wider target");
     assert.equal(await editor.locator(".editor-run-group").evaluate(node => getComputedStyle(node).borderLeftWidth), "0px", "Run divider is hidden without issue controls");
-    assert.equal(await editor.locator(".editor-fullscreen-group").evaluate(node => getComputedStyle(node).borderLeftWidth), "1px", "divider separates Run and Exit full screen");
+    assert.equal(await editor.locator(".editor-window-group").evaluate(node => getComputedStyle(node).borderLeftWidth), "1px", "divider separates Run from the copy, full-screen and new-tab group");
+    assert.deepEqual(await editor.locator(".editor-window-group").evaluate(node => [...node.querySelectorAll("button")].map(button => button.getAttribute("aria-label"))), ["Copy code", "Full screen", "Open code editor in new tab"], "copy, full screen and new tab sit together in order");
     assert.ok((await fullscreenRun.boundingBox()).x < (await exitFullscreen.boundingBox()).x, "Run sits left of Exit full screen");
-    assert.ok(await exitFullscreen.evaluate(node => node.scrollWidth <= node.clientWidth), "Exit full screen shows its full label");
+    assert.equal((await exitFullscreen.innerText()).trim(), "", "Exit full screen is an icon-only button");
     await page.keyboard.press("Control+r");
     await page.locator(".results .empty").waitFor({ state: "hidden" });
     await exitFullscreen.focus();
@@ -252,12 +264,13 @@ try {
     await mobileEditor.getByRole("button", { name: "Find" }).tap();
     await mobileEditor.locator(".cm-search input[aria-label='Find']").waitFor();
     assert.ok(await mobileEditor.locator(".cm-search").evaluate(node => node.scrollWidth <= node.clientWidth), "mobile search stays within the editor");
-    assert.ok((await mobileEditor.locator(".cm-search button[name='replaceAll']").boundingBox()).y + (await mobileEditor.locator(".cm-search button[name='replaceAll']").boundingBox()).height <= (await mobileEditor.boundingBox()).y + (await mobileEditor.boundingBox()).height, "mobile search shows Replace all without clipping");
-    await mobileEditor.locator(".cm-search button[name='close']").tap();
+    assert.ok((await mobileEditor.locator(".cm-search .cm-replace-action").boundingBox()).y + (await mobileEditor.locator(".cm-search .cm-replace-action").boundingBox()).height <= (await mobileEditor.boundingBox()).y + (await mobileEditor.boundingBox()).height, "mobile search shows Replace all without clipping");
+    await mobileEditor.getByRole("button", { name: "Find" }).tap();
+    await mobileEditor.locator(".cm-search").waitFor({ state: "detached" });
     await mobileEditor.getByRole("button", { name: "Full screen", exact: true }).tap();
     assert.ok((await mobileEditor.boundingBox()).height <= 844, "mobile full screen fits the viewport");
     assert.ok((await mobileEditor.locator(".editor-run-action").boundingBox()).height >= 44, "mobile full-screen Run has a touch target");
-    assert.ok(await mobileEditor.getByRole("button", { name: "Exit full screen" }).evaluate(node => node.scrollWidth <= node.clientWidth), "mobile Exit full screen label is not clipped");
+    assert.ok(await mobileEditor.getByRole("button", { name: "Exit full screen" }).evaluate(node => node.scrollWidth <= node.clientWidth), "mobile Exit full screen icon is not clipped");
     await mobile.locator("#content-editor").press("ControlOrMeta+A");
     await mobile.keyboard.press("Backspace");
     await mobileEditor.locator(".editor-run-action").tap();
