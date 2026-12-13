@@ -166,7 +166,7 @@ try {
     }), true, "validation results are visible beside the editor without scrolling");
     assert.ok(await editor.locator(".code-editor:has(#content)").evaluate(node => node.getBoundingClientRect().bottom <= innerHeight + 1), "the editor fits the window height");
     const expandedEditorWidth = await editor.locator(".tool-input-column").evaluate(node => node.getBoundingClientRect().width);
-    const expandedResultsIcon = await editor.locator(".results-toggle .legacy-icon").innerHTML();
+    const expandedResultsIcon = await editor.locator(".results-toggle-side .legacy-icon").innerHTML();
     assert.ok(expandedResultsIcon.includes("m4-12 3 4-3 4"), "the expanded results use the panel-open icon");
     await editor.locator('.cm-content').first().focus();
     await editor.keyboard.press('Control+Shift+\\');
@@ -178,13 +178,13 @@ try {
     await editor.getByRole("button", { name: "Hide results" }).click();
     await waitForResultsPanel(editor, true);
     assert.equal(await editor.locator("#tool-result-content").isVisible(), false, "hiding results hides their content");
-    assert.ok((await editor.locator(".results-toggle .legacy-icon").innerHTML()).includes("M14 8l-3 4 3 4"), "the collapsed results use the panel icon");
+    assert.ok((await editor.locator(".results-toggle-side .legacy-icon").innerHTML()).includes("M14 8l-3 4 3 4"), "the collapsed results use the panel icon");
     assert.ok(await editor.locator(".tool-input-column").evaluate(node => node.getBoundingClientRect().width) > expandedEditorWidth, "hiding results gives the editor more width");
     assert.ok(await editor.locator(".results").evaluate(node => node.getBoundingClientRect().width <= 48), "the hidden results use a narrow reopen control");
     await editor.getByRole("button", { name: "Show results" }).press("Enter");
     await waitForResultsPanel(editor, false);
     assert.equal(await editor.locator("#tool-result-content").isVisible(), true, "keyboard activation restores the results");
-    assert.equal(await editor.locator(".results-toggle .legacy-icon").innerHTML(), expandedResultsIcon, "the results toggle restores its expanded icon");
+    assert.equal(await editor.locator(".results-toggle-side .legacy-icon").innerHTML(), expandedResultsIcon, "the results toggle restores its expanded icon");
     await editor.setViewportSize({ width: 390, height: 844 });
     await waitForResultsPanel(editor, false);
     assert.ok(await editor.locator(".code-editor:has(#content)").isVisible(), "the editor remains visible at a narrow width");
