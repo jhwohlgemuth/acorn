@@ -518,7 +518,7 @@ try {
     await waitForServices(page);
     assert.equal(new URL(page.url()).pathname, `${prefix}/review`);
     assert.deepEqual(await page.locator("#workspace-navigation nav > .nav-heading").allTextContents(), ["WORKSPACE", "ANALYZE", "APPLICATION"]);
-    assert.deepEqual(await page.locator("#workspace-navigation nav > a.nav-item .nav-label").evaluateAll((labels) => labels.slice(0, 8).map((label) => label.textContent)), ["Home", "Portfolio", "Review", "Format", "Discover", "Inspect", "Compare", "Convert"]);
+    assert.deepEqual(await page.locator("#workspace-navigation nav > a.nav-item .nav-label").evaluateAll((labels) => labels.slice(0, 9).map((label) => label.textContent)), ["Home", "Portfolio", "Planning", "Review", "Format", "Discover", "Inspect", "Compare", "Convert"]);
     const editorLicense = await page.locator('link[title="CodeMirror dependency licenses"]').first().getAttribute("href");
     assert.ok(editorLicense, "The bundled editor exposes its dependency licenses");
     const licenseResponse = await page.request.get(new URL(editorLicense, page.url()).href);
@@ -582,6 +582,8 @@ try {
     assert.equal(await page.locator("#content").inputValue(), retainedDiscoverInput, "Discover input survives tool navigation");
     assert.equal(await page.locator(".results").textContent(), retainedDiscoverResult, "Discover results survive tool navigation");
     await page.locator('nav a[title="Review"]').click();
+    await page.getByRole("tab", { name: "Metadata", exact: true }).click();
+    await page.waitForFunction(() => location.hash === "");
     await page.getByRole("tab", { name: "FAIR assessment", exact: true }).click();
     await page.waitForFunction(() => location.hash === "#fair");
     await page.reload();
@@ -589,11 +591,13 @@ try {
     await page.getByRole("tab", { name: "FAIR assessment", exact: true, selected: true }).waitFor();
     await page.getByRole("tab", { name: "Readability", exact: true }).click();
     await page.waitForFunction(() => location.hash === "#readability");
+    await page.goBack();
+    await page.getByRole("tab", { name: "FAIR assessment", exact: true, selected: true }).waitFor();
+    await page.getByRole("tab", { name: "Readability", exact: true }).click();
+    await page.waitForFunction(() => location.hash === "#readability");
     await page.reload();
     await waitForServices(page);
     await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
-    await page.goBack();
-    await page.getByRole("tab", { name: "FAIR assessment", exact: true, selected: true }).waitFor();
     await page.getByRole("tab", { name: "Metadata", exact: true }).click();
     await page.waitForFunction(() => location.hash === "");
     await page.getByRole("button", { name: /Use example/ }).click();
