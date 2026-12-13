@@ -43,7 +43,8 @@ try {
     await searchPanel.getByRole("button", { name: "replace", exact: true }).click();
     await searchPanel.getByRole("button", { name: "replace", exact: true }).click();
     assert.ok((await page.locator("#content").inputValue()).includes("ACORN edited"), "replacement updates the source input");
-    await searchPanel.getByRole("button", { name: "close" }).click();
+    await searchPanel.getByRole("textbox", { name: "Find" }).press("Escape");
+    await searchPanel.waitFor({ state: "detached" });
     await editor.press("ControlOrMeta+z");
     assert.equal(await page.locator("#content").inputValue(), original, "replacement remains undoable");
     await page.evaluate(() => window.acornEditors.setFontSize("content", "big"));
