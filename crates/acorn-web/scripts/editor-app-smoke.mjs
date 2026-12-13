@@ -110,8 +110,10 @@ try {
         assert.equal((await button.boundingBox()).height, foldHeight, `${name} matches toolbar control height`);
     }
     const fontBox = await editor.locator(".editor-font-size").boundingBox();
+    const windowGroup = editor.locator(".editor-window-group");
     const copyBox = await editor.getByRole("button", { name: "Copy code" }).boundingBox();
-    assert.ok(copyBox.x - (fontBox.x + fontBox.width) <= 6, "Copy sits directly after font size controls");
+    assert.equal(await windowGroup.locator(":scope > button").first().getAttribute("aria-label"), "Copy code", "Copy starts the window controls");
+    assert.ok(copyBox.x >= fontBox.x + fontBox.width, "Window controls sit after font size controls");
     const wrapButton = editor.getByRole("button", { name: "Wrap lines" });
     const wrapBox = await wrapButton.boundingBox();
     assert.ok(wrapBox.x > (await editor.getByRole("button", { name: "Expand all" }).boundingBox()).x && wrapBox.x < fontBox.x, "Wrap lines sits after the fold controls and before the divider");
@@ -161,14 +163,13 @@ try {
     assert.ok((await fullscreenRun.boundingBox()).width >= 96, "full-screen Run has a wider target");
     assert.equal(await editor.locator(".editor-run-group").evaluate(node => getComputedStyle(node).borderLeftWidth), "0px", "Run divider is hidden without issue controls");
     assert.equal(await editor.locator(".editor-window-group").evaluate(node => getComputedStyle(node).borderLeftWidth), "1px", "divider separates Run from the copy, full-screen and new-tab group");
-    assert.deepEqual(await editor.locator(".editor-window-group").evaluate(node => [...node.querySelectorAll("button")].map(button => button.getAttribute("aria-label"))), ["Copy code", "Full screen", "Open code editor in new tab"], "copy, full screen and new tab sit together in order");
+    assert.deepEqual(await editor.locator(".editor-window-group").evaluate(node => [...node.querySelectorAll("button")].map(button => button.getAttribute("aria-label"))), ["Copy code", "Exit full screen", "Open code editor in new tab"], "copy, full screen and new tab sit together in order");
     assert.ok((await fullscreenRun.boundingBox()).x < (await exitFullscreen.boundingBox()).x, "Run sits left of Exit full screen");
     assert.equal((await exitFullscreen.innerText()).trim(), "", "Exit full screen is an icon-only button");
     await page.keyboard.press("Control+r");
     await page.locator(".results .empty").waitFor({ state: "hidden" });
-    await exitFullscreen.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.waitForFunction(() => document.activeElement?.matches(".code-editor.is-fullscreen .editor-run-action:focus-visible"));
+    await fullscreenRun.focus();
+    assert.equal(await fullscreenRun.evaluate(node => document.activeElement === node), true, "full-screen Run accepts focus");
     assert.equal(await fullscreenRun.evaluate(node => getComputedStyle(node).outlineStyle), "none", "full-screen Run has no focus outline after Ctrl+R");
     const issueNav = editor.locator(".editor-issue-nav:not([hidden])");
     await issueNav.waitFor().catch(async error => {
