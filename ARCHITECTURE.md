@@ -105,7 +105,15 @@ Within the portable crates, vocabulary matching consumes vocabulary types and FA
 
 `acorn-host` owns feature-gated native filesystem, configuration, HTTP, download, source, and terminal adapters. Source reads use one policy-aware implementation for paths, file URIs, and HTTP(S); `acorn-lib::io::Source` retains only application selection and materialization metadata. Plain and styled terminal labels share one textual definition so presentation features cannot change their wording.
 
+### Extraction, artifact selection and interactive authentication
+
+The optional `acorn-lib/scrape` feature enables the HTML parser independently of transport and inference. Selector contracts and normalization live in `io::gather`. SQLite artifact selection resolves a current activity or an immutable revision to typed data with source-specific provenance. Renderer dispatch and portable manifests remain separate work.
+
+The host auth feature exposes a browser interaction description before launch. After confirmation the presenter calls `prepare`, opens the challenge URL and calls `complete`. The host bounds the loopback listener and exchange, checks state and PKCE, verifies identity and nonce, and keeps grants in memory. The presenter owns browser launch and cancellation. Live tenant access, terminal prompts and protected persistence require separate integration.
+
 ### `acorn-wasm`
+
+Browser operations call serializable Rust functions directly. The JavaScript exports adapt those results at the binding boundary. The worker and in-thread fallback share the Rust path.
 
 `acorn-wasm` is the JavaScript adapter for portable ACORN behavior. Its initial API parses and validates supplied Research Activity JSON and calculates readability checks over supplied text. It owns `wasm-bindgen` DTO conversion and package generation without enabling native host services. Browser HTTP, storage, document, process, and persistence adapters remain deferred until concrete service workflows prove narrow consumer-owned ports.
 
@@ -140,6 +148,8 @@ The host boundary clears inherited environment variables, retains only scoped pl
 no generic process or caller-path operation crosses the webview boundary.
 
 ### `acorn-web`
+
+Planning projects the loaded workspace into read-only Overview, Phase Tracker, Graph and Search tabs. Routes identify the selected plan and phase. The page retains search settings locally. The versioned schemas in `crates/acorn-web/design-system/schema/` describe foundations, themes, component recipes and agent guidance. The legacy catalog is a distinct input shape and still needs recipe migration before publication.
 
 `Workspace` retains repository buckets under stable path namespaces, with pinned provenance and requested refs. Its atomic add/refresh/remove transitions enforce aggregate bounds and retain unaffected validation/selection. The index qualifies project/activity and relationship identities by source; media and source links resolve against the owning bucket. Existing single-source snapshots remain readable and migrate during composition. `Workspace::planning` recomputes the `.wiki` portfolio from those immutable files on demand, naming each repository bucket by its prefix with a credential-free source identity, so plans never merge across buckets and relate only to research under their `.wiki` parent; `acorn-wasm` exposes the same bounded parse to JavaScript as `planPortfolio`. `.wiki` folders are the only place PDF and Pikchr planning assets are accepted. Local CZML belongs exclusively to the React/Resium viewer lifecycle, separate from persisted RAD and its organization markers.
 

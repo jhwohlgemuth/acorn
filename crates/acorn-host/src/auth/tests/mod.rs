@@ -4,8 +4,8 @@ use super::{
     entra::{Cloud, Profile},
 };
 
-mod device;
-mod identity;
+pub(super) mod device;
+pub(super) mod identity;
 
 #[test]
 fn test_entra_profile_canonicalizes_uuid_case_for_issuer_and_client() {

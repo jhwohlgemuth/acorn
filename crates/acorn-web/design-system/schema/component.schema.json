@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:acorn-workspace-design-system:schema:component:1",
+  "title": "ACORN Workspace Design System component and pattern recipes",
+  "description": "Schema version 1.0.0. Accepts exactly one of two document shapes, selected by schemaVersion: (a) the legacy static catalog (components.json, integer schemaVersion 1), accepted for drift checks but NOT a publishable recipe set because it omits responsive constraints, tokens, assets, accessibility notes, and nonportable behavior; (b) a recipe set (string schemaVersion 1.0.0) whose component and pattern records satisfy the publication contract. Recipes describe static DOM, ARIA, state, keyboard, responsive, token, and asset requirements; source locators are informational, and nothing here implies a reusable Dioxus or runtime component. Unique IDs, focus-state presence, and cross-document references are enforced by design-system/schema/tests.mjs.",
+  "oneOf": [
+    { "$ref": "#/$defs/legacyCatalog" },
+    { "$ref": "#/$defs/recipeSet" }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relativePath": {
+      "description": "Package- or repository-relative local path; see tokens.schema.json.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$"
+    },
+    "stability": {
+      "enum": ["stable", "experimental", "deprecated"]
+    },
+    "category": {
+      "enum": ["foundation", "control", "feedback", "container", "data", "navigation", "overlay", "workspace", "agent"]
+    },
+    "sourceLocator": {
+      "description": "Informational pointer to the producing ACORN source (Dioxus, CSS, script, or Storybook). It is drift-check evidence, not a consumer import path.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": { "enum": ["css", "dioxus", "script", "storybook", "catalog", "artwork", "license"] },
+        "path": { "$ref": "#/$defs/relativePath" },
+        "selector": { "$ref": "#/$defs/text" },
+        "symbol": { "$ref": "#/$defs/text" },
+        "line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "legacyCatalog": {
+      "description": "The pre-contract static catalog shape (design-system/components.json, schemaVersion 1).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "baselineRevision", "themes", "components"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "baselineRevision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$"
+        },
+        "themes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/legacyComponent" }
+        }
+      }
+    },
+    "legacyComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "source", "selector", "states", "role", "keyboard", "anchor"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "category": { "$ref": "#/$defs/category" },
+        "source": {
+          "description": "Informational path:line locator; may be stale (see publication-audit.md).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*:[1-9][0-9]*$"
+        },
+        "selector": { "$ref": "#/$defs/text" },
+        "states": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "role": { "$ref": "#/$defs/text" },
+        "keyboard": { "$ref": "#/$defs/text" },
+        "anchor": {
+          "type": "string",
+          "pattern": "^#[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        }
+      }
+    },
+    "recipeSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "components", "patterns"],
+      "properties": {
+        "schemaVersion": {
+          "description": "Version of this schema the document conforms to.",
+          "const": "1.0.0"
+        },
+        "kind": { "const": "acorn-design-components" },
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/component" }
+        },
+        "patterns": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pattern" }
+        }
+      }
+    },
+    "semantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "accessibleName", "elements"],
+      "properties": {
+        "role": {
+          "description": "Semantic role, native or ARIA.",
+          "$ref": "#/$defs/text"
+        },
+        "accessibleName": {
+          "description": "How the accessible name is provided.",
+          "$ref": "#/$defs/text"
+        },
+        "elements": {
+          "description": "Recommended HTML elements or ARIA patterns.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "communication"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "communication": {
+          "description": "How the state is exposed without relying on color alone (text, ARIA attribute, shape, or native state).",
+          "$ref": "#/$defs/text"
+        },
+        "selector": { "$ref": "#/$defs/text" }
+      }
+    },
+    "keyInteraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["keys", "action"],
+      "properties": {
+        "keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "action": { "$ref": "#/$defs/text" }
+      }
+    },
+    "keyboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["focusable", "focusOwner", "interactions"],
+      "properties": {
+        "focusable": {
+          "description": "True when the component receives focus; a focusable component must declare a 'focus' state.",
+          "type": "boolean"
+        },
+        "focusOwner": {
+          "description": "Who supplies focus behavior: the native control, the consumer, or nobody.",
+          "enum": ["native", "consumer", "none"]
+        },
+        "interactions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/keyInteraction" }
+        }
+      }
+    },
+    "responsive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["constraints", "zoom", "forcedColors", "reducedMotion"],
+      "properties": {
+        "constraints": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "minInlineSize": {
+          "description": "Smallest supported inline size in CSS pixels.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "zoom": { "$ref": "#/$defs/text" },
+        "forcedColors": { "$ref": "#/$defs/text" },
+        "reducedMotion": { "$ref": "#/$defs/text" }
+      }
+    },
+    "behavior": {
+      "description": "Behavior ownership. nonportable is required (possibly empty) so omissions are explicit.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["native", "consumer", "nonportable"],
+      "properties": {
+        "native": {
+          "description": "Static behavior the browser control supplies.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "consumer": {
+          "description": "Behavior a consumer must implement.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "nonportable": {
+          "description": "ACORN-specific behavior intentionally not provided by the package.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["html"],
+      "properties": {
+        "html": {
+          "description": "Package-relative static HTML recipe.",
+          "$ref": "#/$defs/relativePath"
+        },
+        "story": {
+          "description": "Storybook story ID used as a browsable reference only.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "summary", "selectors", "semantics", "states", "keyboard", "responsive", "tokens", "assets", "accessibility", "behavior", "source", "stability"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "category": { "$ref": "#/$defs/category" },
+        "summary": { "$ref": "#/$defs/text" },
+        "selectors": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "semantics": { "$ref": "#/$defs/semantics" },
+        "states": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/state" }
+        },
+        "keyboard": { "$ref": "#/$defs/keyboard" },
+        "responsive": { "$ref": "#/$defs/responsive" },
+        "tokens": {
+          "description": "IDs of foundation tokens the component requires.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "assets": {
+          "description": "IDs of foundation assets the component requires.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "accessibility": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "behavior": { "$ref": "#/$defs/behavior" },
+        "source": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/sourceLocator" }
+        },
+        "recipe": { "$ref": "#/$defs/recipe" },
+        "stability": { "$ref": "#/$defs/stability" }
+      }
+    },
+    "pattern": {
+      "description": "A page or workflow composition of component recipes using synthetic data only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "summary", "components", "structure", "responsive", "accessibility", "behavior", "syntheticData", "stability"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "summary": { "$ref": "#/$defs/text" },
+        "components": {
+          "description": "IDs of component recipes in the same document.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "structure": {
+          "description": "Ordered landmark and region structure.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "responsive": { "$ref": "#/$defs/responsive" },
+        "accessibility": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "behavior": { "$ref": "#/$defs/behavior" },
+        "syntheticData": {
+          "description": "Patterns never depend on ACORN application data.",
+          "const": true
+        },
+        "source": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sourceLocator" }
+        },
+        "recipe": { "$ref": "#/$defs/recipe" },
+        "stability": { "$ref": "#/$defs/stability" }
+      }
+    }
+  }
+}

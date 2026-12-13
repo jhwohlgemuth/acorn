@@ -4,7 +4,7 @@ type: Plan
 title: Browser workspace runtime performance
 description: Shrink the ROR and WASM payloads, and measure build, observer and caching changes for the deployed acorn-web app.
 created: "2026-11-14"
-updated: "2026-12-01"
+updated: "2026-12-13"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-wasm, acorn-schema]
@@ -14,9 +14,9 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-01
+# Currency review — 2026-12-13
 
-Scope: `crates/acorn-wasm/src/lib.rs`, `crates/acorn-web/assets/{worker,effects}.js`, `ROR build script`, `browser performance documentation`; overlapping history through `b8579271` and the existing uncommitted tree. Worker execution and prior focused render fixes are present. Bindings, ROR payload, observers and build/cache budgets still require their named changes and measurements. Project-map budget tests alone do not close BWP-03–08. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+`acorn-web/src/operations.rs` uses the serializable Rust operations in `acorn-wasm`. Their JavaScript exports remain available. The implementation passed focused native, real WASM and WebMCP checks. Isolated release measurements remain open.
 
 # Outcome
 
@@ -29,7 +29,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 - **Landed in the same pass, not remaining work:** PID parsers use precompiled anchored regexes (`RE_*_EXACT` in [constants](../../crates/acorn-schema/src/util/constants/mod.rs), `regex_captures` in [acorn-core](../../crates/acorn-core/src/util/alloc/mod.rs)). On the bundled discovery example, native `find_all` fell from 84 ms to 10 ms; at the 16 KiB editor limit it fell from 556 ms to 11 ms. Discovery de-duplicates with sets, Discover rows no longer run one highlight `eval` each, diagnostic rows share `Rc` source/result values, raw JSON renders only when opened, the ROR index lives in app context and is read without cloning, `ToolWorkspace` reads signals instead of cloning `Request`/`Workspace`, the result-size guard is allocation-free, `index.html` shows a loading shell, the release build preloads the WASM, and the Pages smoke enforces a 3 s Discover budget at the editor limit; release builds measured 67 ms, and 77 ms with the busy-state frame yield, in Chromium.
 - **Measured against the deployed site:** on November 14, 2026, Chromium ran the same Discover input five times, each on a fresh page, against `www.jasonwohlgemuth.com/acorn/` (old build) and the local release build. Both returned 36 identifiers. Medians: bundled example 258 → 117 ms (2.2×); 16 KiB editor limit 780 → 71 ms (11×). The example run is the first operation after load and includes one-time regex compilation. Load times (2.75 s live versus 76 ms on loopback) mix network, CDN and Cloudflare Rocket Loader effects, so they are not a code speedup. The live site's CodeMirror editor sometimes failed to mount after navigation, and one asset returned 404.
 - **Operation worker landed (BWP-01/02):** a module worker ([worker.js](../../crates/acorn-web/assets/worker.js)) imports the same release loader and WASM; [main.rs](../../crates/acorn-web/src/main.rs) launches Dioxus only when `document` exists, so the release still ships one payload. The `runOperation` export wraps `operations::handle`. `execute` in [ui.rs](../../crates/acorn-web/src/ui.rs) sends each request through `window.acornOperations` in [effects.js](../../crates/acorn-web/assets/effects.js) and falls back in-thread when the worker cannot load. Home sample loading and Portfolio validation use the same path. WebMCP still calls the page's bindings. The release Pages smoke at `/acorn` recorded 5 worker-served operations, 63 ms for 16 KiB discovery and a longest main-thread frame gap of 17 ms; node tests cover fallback, load failure and trap restart. Against the deployed in-thread build (`dc5d79c7`), five fresh-page runs gave a first operation of 122 → 212 ms (the worker's WASM instance is still starting) and 71 → 89 ms at 16 KiB (median message overhead). The worker's second WASM instance roughly doubles memory while it runs.
-- [operations.rs](../../crates/acorn-web/src/operations.rs) calls the `#[wasm_bindgen]` exports in [acorn-wasm](../../crates/acorn-wasm/src/lib.rs), which serialize to `JsValue` before `serde_wasm_bindgen` converts back to `serde_json::Value`; this now happens inside the worker.
+- Browser operations now call Rust-native serializable `acorn-wasm` functions and build `serde_json::Value` directly. The unchanged `#[wasm_bindgen]` exports remain the JavaScript boundary. On December 13, 2026, 54 native WASM tests, 17 real-WASM browser tests and 58 WebMCP/browser-asset tests passed. After removal of the unused browser dependency on `serde-wasm-bindgen`, the release build produced one 11,122,365-byte WASM payload with ten exports. The Pages smoke passed. Concurrent UI changes prevent attribution. No speedup is claimed.
 - Release payloads at `75cc88ec` (raw / gzip -9 / brotli): WASM 6,786,150 / 2,300,331 / 1,592,431; `ror-locations.json` 22,282,929 / 4,880,305 / 2,624,487; `map.js` 4,998,435 / 1,325,894 / 1,027,597; `editor.js` 572,076 / 198,279 / 167,353. The shared release profile uses `opt-level = "z"`, `overflow-checks = true`, LTO and one codegen unit; `web-release` inherits it. [Dioxus.toml](../../crates/acorn-web/Dioxus.toml) sets no `wasm_opt` level.
 - [geospatial_page.rs](../../crates/acorn-web/src/geospatial_page.rs) fetches the full registry, `JSON.parse`s it in JS, and returns it through `document::eval(...).join::<LocationIndex>()`, which serializes it again for Rust deserialization. Only referenced RORs are used.
 - [syntax.js](../../crates/acorn-web/assets/syntax.js) observes `document.documentElement` with `subtree: true` and calls `querySelectorAll(".code-viewport")` on every DOM mutation outside line-number gutters.
@@ -42,7 +42,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 
 # Dependencies and boundaries
 
-BWP-03 is independent and reduces per-operation work in the worker and fallback. BWP-04 replaces the ROR dataset format and serializes with [ABW-18](../features/acorn-browser-workspace/index.md#abw-18--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an ABW-18 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-06 owns only `syntax.js` and its tests. BWP-08 adds a service worker and serializes static-asset assembly with ABW-18/35 and FBQ-04.
+Run BWP-03 before changing build inputs or payloads. Serialize measurements and edits to the browser README. BWP-04 replaces the ROR dataset format and serializes with [ABW-18](../features/acorn-browser-workspace/index.md#abw-18--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an ABW-18 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-06 owns only `syntax.js` and its tests. BWP-08 adds a service worker and serializes static-asset assembly with ABW-18/35 and FBQ-04.
 
 WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
 
@@ -54,16 +54,16 @@ WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any 
 
 # Execution phases
 
-## BWP-03 — Return results without the JsValue round trip
+## BWP-03 — Measure the Rust operation path on bundled examples
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none; serialize `crates/acorn-wasm/src/lib.rs` with WME owners
-- Exact write set: `crates/acorn-wasm/src/lib.rs`, `crates/acorn-wasm/src/tests.rs`, `crates/acorn-web/src/operations.rs`
-- Primary integration lock: acorn-wasm public bindings
-- Outcome: acorn-wasm exposes Rust functions returning serializable results that both its `#[wasm_bindgen]` exports and acorn-web call, so acorn-web builds `serde_json::Value` directly. The JS export signatures are unchanged.
-- Focused validation: `cargo nextest run -p acorn-wasm`, `make web-test-wasm`, `make test-webmcp`.
-- Handoff: Record the measured Validate time change on the bundled examples.
+- Prerequisites: completed direct Rust bindings and a fixed browser source snapshot. Reserve the release build directory exclusively.
+- Exact write set: `crates/acorn-web/README.md`
+- Primary integration lock: browser release measurements
+- Outcome: The browser performance owner compares two isolated builds that differ only in the binding change. Record revisions, toolchain, input bytes, browser, sample count and warm-up policy.
+- Focused validation: Compare raw, gzip and Brotli WASM sizes and median Discover and Validate times on the same bundled examples. Check equal outputs, ten exports and worker use. Retain the native, real WASM and WebMCP results with the measurements.
+- Handoff: Publish the paired Validate delta and any regressions before pruning this ID. Do not infer a saving from unrelated builds.
 
 ## BWP-04 — Ship a compact ROR location index
 

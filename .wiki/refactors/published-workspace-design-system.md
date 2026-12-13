@@ -3,7 +3,7 @@ type: Plan
 title: "Publish the ACORN workspace design system"
 description: "Turn the current web/Desktop design assets, Storybook, component inventory, and interaction contracts into a versioned package that other apps and agents can consume."
 created: "2026-12-09"
-updated: "2026-12-12"
+updated: "2026-12-13"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
@@ -13,7 +13,7 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-12
+# Currency review — 2026-12-13
 
 Scope: `crates/acorn-web/design-system/`, `components.json`, the isolated HTML/Vite Storybook, production `assets/app.css`, shared Dioxus controls, generated theme artwork, the published application at <https://www.jasonwohlgemuth.com/acorn>, its published Storybook at `https://www.jasonwohlgemuth.com/acorn/design/`, Pages publication target, and the current [modular theme plan](modular-app-themes/index.md). The repository already has a 157-story Storybook, 20 catalog families, five workflow-pattern families, five appearance choices, local assets, a machine-readable component index, and a `/acorn/design/` Pages build. These artifacts are publishable references, but not yet a stable consumer package or proof that the published site matches the current source.
 
@@ -56,6 +56,7 @@ A Dioxus adapter can be a later plan only if an owned consumer proves which comp
 # Current assessment
 
 - **Publication boundary frozen (WDS-01, 2026-12-12):** `crates/acorn-web/design-system/contract.md` defines the presentation/recipe boundary, independent semver and compatibility guarantees; `consumers.json` selects clean-room HTML and Dioxus proof consumers; `publication-audit.md` records the live `/acorn/` and `/acorn/design/` review, all 151 stories/25 Docs titles, private application dependencies, asset provenance, and 13 bounded gaps. A fresh isolated Storybook 10.6.9 build passed its full `/acorn/design` test: 151 stories, 53 mobile examples, five catalog themes, six Oakley preview themes, keyboard/dialog behavior, Docs, assets, and base paths. The seven static catalog/Oakley tests also passed. The first package does not promise reusable Dioxus components.
+- **Schemas frozen (WDS-02, 2026-12-13):** `crates/acorn-web/design-system/schema/` holds `tokens.schema.json` (foundations: tokens, assets, licenses), `theme.schema.json` (themes, variants, nonportable behavior), `component.schema.json` (a `oneOf` of the current legacy catalog and the publishable recipe set with states, semantics, keyboard, responsive, accessibility, behavior and patterns) and `agent-manifest.schema.json` (recommended structure, required accessible behavior, optional effects, prohibited claims). All are JSON Schema 2020-12 with URN `$id`s, `schemaVersion` `1.0.0`, closed objects, and confined local relative paths. `schema/tests.mjs` has a dependency-free validator plus cross-document checks (duplicate IDs, unresolved references, focusable components need a `focus` state, schema versions). `node --test design-system/schema/tests.mjs` passed 10 tests and the catalog test passed 3. The current `components.json` validates only as the legacy catalog; it must be regenerated as a recipe set (audit gaps A01, A04 and A06) before publication. The cross-document checks are not exported, so WDS-03 must lift them into its build or the drift gate. The December 13 integration rerun passed all ten schema checks, seven design-system tests and the local Storybook Pages suite. Published distribution compatibility remains unverified.
 - **Search field contract (2026-12-12):** every search, filter and find input uses the shared `SearchField` (`crates/acorn-web/src/search/ui.rs`) with the code editor Find toggles inside the input: Aa (match case), .* (regular expression) and underlined ab (whole word), backed by one `SearchOptions` value in `crates/acorn-web/src/search/mod.rs`. Toggles combine freely; a pressed toggle shows border and text in `--focus`. The editor replace row pairs one replace button with a `choice-bar` one/all slide, and its Replace input matches the Find input width. The editor toolbar Find button toggles the panel and reports it through `aria-pressed`; the panel has no close button, and Escape still closes it. The `search-fields` catalog family (`components.json`, `index.html`, `storybook/stories/search-fields.stories.js`) records default, pressed, compact, invalid-regex and editor find/replace specimens; a local isolated Storybook build passed `storybook/test.mjs` with 157 stories and the catalog test passed. The WDS-01 publication audit counts (151 stories, 19 families) describe the live site at audit time; WDS-04 must carry this family's state, ARIA and theme contract, and the published Storybook lags until the next Pages build.
 - **Viable now:** CSS/asset publication, static Storybook publication, component metadata, theme references, agent recipes, and downstream static consumption.
 - **Viable with medium difficulty:** extract semantic tokens and a stable package build while preserving the current CSS cascade.
@@ -86,22 +87,11 @@ A Dioxus adapter can be a later plan only if an owned consumer proves which comp
 
 # Execution phases
 
-## WDS-02 — Define schemas for tokens, themes, components, and agents
+## WDS-03 — Inventory and package canonical foundations
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: frozen `contract.md`, `consumers.json`, and `publication-audit.md`
-- Exact write set: `crates/acorn-web/design-system/schema/tokens.schema.json` (new), `crates/acorn-web/design-system/schema/theme.schema.json` (new), `crates/acorn-web/design-system/schema/component.schema.json` (new), `crates/acorn-web/design-system/schema/agent-manifest.schema.json` (new), `crates/acorn-web/design-system/schema/tests.mjs` (new)
-- Primary integration lock: design-system schemas
-- Outcome: Establish versioned machine-readable contracts for semantic tokens, themes/variants, component states/semantics, page patterns, assets, licenses, responsive behavior, and agent-safe replication guidance.
-- Focused validation: Current catalog and one synthetic downstream package validate; required, unknown-field, asset confinement, duplicate ID, missing state, and version cases fail deterministically.
-- Handoff: Freeze schema versions and make WDS-03 eligible.
-
-## WDS-03 — Inventory and package canonical foundations
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: WDS-02
+- Prerequisites: frozen schemas in `crates/acorn-web/design-system/schema/`
 - Exact write set: `crates/acorn-web/design-system/tokens/` (new), `crates/acorn-web/design-system/themes/` (new), `crates/acorn-web/design-system/assets/` (new), `crates/acorn-web/design-system/licenses/` (new), `crates/acorn-web/design-system/build.mjs` (new), `crates/acorn-web/assets/app.css`, this plan
 - Primary integration lock: design-system foundation artifacts
 - Outcome: Emit canonical semantic CSS variables, theme descriptors, icon/brand/Oakley assets, typography/spacing/radius/motion values, and license metadata from the reviewed current workspace. Preserve exact current rendering; generation/packaging does not migrate production themes.

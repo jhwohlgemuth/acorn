@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:acorn-workspace-design-system:schema:theme:1",
+  "title": "ACORN Workspace Design System themes and variants",
+  "description": "Schema version 1.0.0. A theme set names the explicit distributable visual themes, the token overrides each applies, its variants (for example Grid accents), its assets, and its accessibility and nonportable behavior. System preference is a consumer policy, not a theme. Token, asset, and default-theme references are resolved by design-system/schema/tests.mjs against the foundations document. MTH's generated theme registry must map onto this shape without a consumer rewrite.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "attribute", "defaultTheme", "themes"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Version of this schema the document conforms to.",
+      "const": "1.0.0"
+    },
+    "kind": {
+      "const": "acorn-design-themes"
+    },
+    "attribute": {
+      "description": "Data attribute that selects a theme on the workspace root, for example data-theme.",
+      "$ref": "#/$defs/dataAttribute"
+    },
+    "defaultTheme": {
+      "description": "ID of the theme whose values the foundations tokens record.",
+      "$ref": "#/$defs/id"
+    },
+    "themes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/theme" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relativePath": {
+      "description": "Package-relative local path; see tokens.schema.json.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$"
+    },
+    "cssValue": {
+      "type": "string",
+      "pattern": "^(?![\\s\\S]*(?:url\\(|@import|[A-Za-z][A-Za-z0-9+.-]*://))[^\\n\\r]+$"
+    },
+    "dataAttribute": {
+      "type": "string",
+      "pattern": "^data-[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "stability": {
+      "enum": ["stable", "experimental", "deprecated"]
+    },
+    "sourceLocator": {
+      "description": "Informational pointer to the producing ACORN source; not a consumer API.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": { "enum": ["css", "dioxus", "script", "storybook", "catalog", "artwork", "license"] },
+        "path": { "$ref": "#/$defs/relativePath" },
+        "selector": { "$ref": "#/$defs/text" },
+        "symbol": { "$ref": "#/$defs/text" },
+        "line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "tokenOverride": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "value"],
+      "properties": {
+        "token": { "$ref": "#/$defs/id" },
+        "value": { "$ref": "#/$defs/cssValue" }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "attribute", "value", "tokens"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "attribute": { "$ref": "#/$defs/dataAttribute" },
+        "value": { "$ref": "#/$defs/id" },
+        "tokens": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/tokenOverride" }
+        }
+      }
+    },
+    "accessibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contrast", "forcedColors", "reducedMotion"],
+      "properties": {
+        "contrast": { "$ref": "#/$defs/text" },
+        "forcedColors": { "$ref": "#/$defs/text" },
+        "reducedMotion": { "$ref": "#/$defs/text" },
+        "acceptanceOwner": {
+          "description": "Plan or artifact that owns visual and accessibility acceptance for this theme (for example the USWDS or modular theme plan).",
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "summary", "colorScheme", "selector", "tokens", "variants", "assets", "accessibility", "nonportable", "stability"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "summary": { "$ref": "#/$defs/text" },
+        "colorScheme": { "enum": ["light", "dark"] },
+        "selector": {
+          "description": "CSS selector that activates the theme, for example .workspace[data-theme=grid].",
+          "$ref": "#/$defs/text"
+        },
+        "tokens": {
+          "description": "Overrides of foundation tokens. The default theme may leave this empty.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/tokenOverride" }
+        },
+        "variants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/variant" }
+        },
+        "assets": {
+          "description": "IDs of foundation assets the theme swaps in (brand icons, banners, icon sets).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "accessibility": { "$ref": "#/$defs/accessibility" },
+        "nonportable": {
+          "description": "ACORN behavior tied to this theme that the package does not provide, for example persistence, URL overrides, or cross-window sync. Required, possibly empty, so omissions are explicit.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "stability": { "$ref": "#/$defs/stability" },
+        "source": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sourceLocator" }
+        }
+      }
+    }
+  }
+}

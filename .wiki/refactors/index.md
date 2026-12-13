@@ -4,16 +4,16 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 ## Implementation and design
 
-- [Browser workspace runtime performance](browser-performance.md) — Binding, ROR, observer and build/cache/size work remains after accepted worker/render improvements.
+- [Browser workspace runtime performance](browser-performance.md) — BWP-03 needs paired release measurements only. Observer, ROR, build and cache work remain.
 - [Centralize Rust subprocess construction through cmd! and args!](command-macro-convergence.md) — Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory.
 - [Complete structured research-activity enrichment](core/research-activity-enrichment-integration.md) — Typed contributor/date/funding merge policy and provider/consumer integration remain.
 - [Harden container creation on remote Docker hosts](core/remote-create-container-targets.md) — Whole-attempt runner/GPU/container preflight and rollback remain; desktop bot staging is a narrower accepted contract.
 - [Bound and extend portable diff operations](acorn-diff-resource-and-api-hardening.md) — Typed resource/output limits and richer diff/patch APIs remain; existing tests do not prove missing limits.
 - [Complete the shared API client contract](api/shared-client-contract.md) — Provider inventory/shared client contract and bounded migrations remain.
 - [Establish the CLI composition boundary](core/cli-composition-boundary.md) — Parser/startup/request/dispatch/exit composition remains coupled; desktop DTOs do not close it.
-- [Resolve workspace dependency audit findings](workspace-dependency-audit.md) — AUD-01 ready: cached scan has 52 unignored entries; refresh database, map reachability and bound remediation.
+- [Resolve workspace dependency audit findings](workspace-dependency-audit.md) — triaged 2026-12-13: 57 unignored entries; AUD-03 (stale ignores) ready; AUD-02 (compatible lockfile updates, 35 entries) ready; major upgrades follow.
 - [Modular web and desktop themes with complete Retro settings coverage](modular-app-themes/index.md) — Rebaseline current production, extract all five appearances into generated packages, and preserve route/control visuals across browser and native hosts.
-- [Publish the ACORN workspace design system](published-workspace-design-system.md) — Package production-derived tokens, themes, assets, component/pattern recipes, Storybook and agent guidance for downstream apps.
+- [Publish the ACORN workspace design system](published-workspace-design-system.md) — The schemas are frozen. WDS-03 can package production-derived tokens, themes, assets, component/pattern recipes, Storybook and agent guidance for downstream apps.
 - [Review and harden the ZON codec](zon-codec-hardening.md) — Grammar/escaping consolidation, conformance/property tests and measured parser decisions remain.
 - [Coordinate incremental builds and reload development](blaze-development-pilot/index.md) — Isolated Blaze qualification/measurements and daemon/function reload pilots remain; Cargo stays authoritative.
 - [Isolate GitLab CI test and reporting runners](ci-runner-pools.md) — RUN-01 needs runner administration and capacity; config/token/build-volume isolation unverified.

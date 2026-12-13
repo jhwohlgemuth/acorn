@@ -4,7 +4,7 @@ okf_version: "0.1"
 
 # Parallel execution guide
 
-Reviewed 2026-12-01 with the [portfolio](index.md#portfolio-review) and [dependency network](plan-network.md). This is scheduling guidance, not an instruction to spawn agents or an active ownership register. No worker holds a lock merely because its files are dirty or its manual acceptance is pending. Claim one named phase's exact write set before editing, preserving existing changes.
+Reviewed 2026-12-01 with the [portfolio](index.md#portfolio-review) and [dependency network](plan-network.md); URL-01, COV-01 and SEP-01 rows were reconciled on 2026-12-13. This is scheduling guidance, not an instruction to spawn agents or an active ownership register. No worker holds a lock merely because its files are dirty or its manual acceptance is pending. Claim one named phase's exact write set before editing, preserving existing changes.
 
 ## Orthogonality test
 
@@ -32,36 +32,44 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Ask capability routing | `io/mcp/tools/`, Needle startup/catalog, inference dispatch | Caller-owned registry injection has landed; RTR owns binding/context contracts next. Serialize native registration and adapter integration; do not edit these roots concurrently with Needle or CLI inference work. |
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
 | CI/build | `Makefile`, `.gitlab-ci.yml`, reusable job templates | One owner wires targets/jobs after tool-specific leaves are ready. |
-| Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `evals/skills/`, skill CI | PWB-10 freezes package compatibility before Waza consumers; browser, Desktop and release integration share one catalog owner. |
+| Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `evals/skills/`, skill CI | PWB-11 freezes package compatibility before Waza consumers; browser, Desktop and release integration share one catalog owner. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-01 is the owner's next priority. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-02 and ACK-04 are the owner's next priority and can run in parallel. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+
+The December 13 inventory has 45 ready phases and no active implementation locks. Reserve `app.css` for one of PWB-10 and WDS-03 at a time. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes. PWB-15 requires exclusive access to the service JSON contract.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| ACK-01 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | assistant service and provider contract |
-| RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (external contract documentation) |
-| PWB-09 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning search surface |
-| DBA-02 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database artifact API |
+| ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
+| ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
+| RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
+| PWB-10 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning document and asset surface |
+| PWB-15 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | acorn-service JSON contract |
+| DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
+| DBA-04 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | artifact manifest schema |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
-| GAT-00 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | Workspace graph |
+| GAT-02 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | gather extraction service |
 | SEP-01 | [Add full-page group separators to a combined activity report](features/grouped-report-separators.md) | API/config roots |
 | MOD-03 | [Model acquisition and metadata hardening](features/model-acquisition-hardening.md) | model acquisition API |
 | SPD-24 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host credential cache lifecycle |
-| SPD-04 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host OAuth authentication |
+| SPD-07 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Graph file transfer |
+| SPD-13 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | CLI interactive controls |
+| URL-01 | [Remove TEST ONLY from Sponsor Highlights storage URLs](features/powerapps-jsonl-intake/storage-url-migration/index.md) | Power Platform pilot environment (read-only) |
 | HIL-01 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | documentation generation |
 | HIL-08 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | ASPECT authoring contract |
 | DIF-02 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
-| BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | acorn-wasm public bindings |
+| BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser release measurements |
 | BWP-06 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser syntax assets |
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
-| AUD-01 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | Workspace graph |
+| AUD-02 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | Workspace graph |
+| AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
 | ZON-01 | [Review and harden the ZON codec](refactors/zon-codec-hardening.md) | ZON codec |
 | COV-01 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | CLI test support |
 | COVT-01 | [Speed up the local test and coverage loop](testing/coverage-throughput.md) | CI/build (`Makefile`) |
@@ -79,11 +87,11 @@ Each row names its plan-defined primary lock; secondary shared files still requi
 | CPL-01 | [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | Copilot CLI protocol qualification |
 | ORN-01 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | knowledge graph public contract |
 | AEN-01 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | enrichment capability contract |
-| WDS-02 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | design-system schemas |
+| WDS-03 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | design-system foundation artifacts |
 
 ## Acceptance and external systems
 
-ABW's implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in ABW's matrix. ACK-01 can consume the implemented host contracts before broad acceptance. TPL, GPH and USW retain their specific unobserved acceptance rows. ABW-97 is a host-session blocker, not an ongoing product-code lock.
+ABW's implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in ABW's matrix. ACK phases can consume the implemented host contracts before broad acceptance. TPL, GPH and USW retain their specific unobserved acceptance rows. ABW-97 is a host-session blocker, not an ongoing product-code lock.
 
 Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACD macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 
@@ -117,7 +125,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [PowerApp and Power Automate highlight intake portfolio](features/powerapps-jsonl-intake/index.md) | Coordination only | Child phases own locks |
 | [Scheduled GitLab and SharePoint sync release](features/powerapps-jsonl-intake/scheduled-sync/index.md) | SGS-01 (blocked) | Power Platform deployment |
 | [Shared Power Platform intake deployment](features/powerapps-jsonl-intake/shared-deployment/index.md) | PA-12 (blocked) | Power Platform shared deployment |
-| [Remove TEST ONLY from Sponsor Highlights storage URLs](features/powerapps-jsonl-intake/storage-url-migration/index.md) | URL-01 (ready) | Power Platform pilot environment (read-only) |
 | [Power Automate Teams workflow bot](features/powerautomate-teams-bot/index.md) | PAB-02 (planned) | Teams conversation adapter |
 | [Mint persistent names for research activities](features/rad-activity-identifiers.md) | AID-02 (blocked) | acorn-schema RAD public API |
 | [Headless CI SharePoint JSONL download](features/sharepoint-headless-ci-download/index.md) | HCI-01 (blocked) | isolated CI federation provisioning. |

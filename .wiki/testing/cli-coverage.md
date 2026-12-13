@@ -4,7 +4,7 @@ type: Plan
 title: Close high-value CLI coverage gaps
 description: Add deterministic coverage for link, serve, SWHID, and stable binary error boundaries while consolidating crate-local test support.
 created: "2026-10-03"
-updated: "2026-12-01"
+updated: "2026-12-13"
 difficulty: medium
 impact: medium
 package: [acorn-cli]
@@ -17,6 +17,8 @@ phase_budget_hours: 5
 # Currency review — 2026-12-01
 
 Scope: `CLI link/serve/SWHID commands`, `crate-local tests and shared test support`, `registry integration tests`; overlapping history through `b8579271` and the existing uncommitted tree. Substantial command and registry coverage now exists, including desktop-facing host tests. It does not close the plan-specific direct link/serve/SWHID and shared tracing-support matrix. Remove stale global call-site counts; re-inventory named behaviors in COV-01 before adding tests. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
+Maintenance 2026-12-13: COV-01 named the nonexistent `crates/acorn-cli/src/test.rs`. Shared support is the `crates/acorn-cli/src/test/` module, and the duplicated `SharedWriter` tracing writers live in the download, format and import test modules, so its write set now names those files.
 
 # Goal
 
@@ -71,7 +73,7 @@ Leaf command tests may proceed while avoiding shared CLI parser/help files. Test
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-cli/src/test.rs`
+- Exact write set: `crates/acorn-cli/src/test/util.rs`, `crates/acorn-cli/src/commands/download/tests/mod.rs`, `crates/acorn-cli/src/commands/format/tests/mod.rs`, `crates/acorn-cli/src/commands/import/tests/mod.rs`
 - Primary integration lock: CLI test support
 - Outcome: Add one result-preserving tracing capture helper and remove only duplicated writers.
 - Focused validation: Run the migrated focused tests and verify errors/results survive capture.

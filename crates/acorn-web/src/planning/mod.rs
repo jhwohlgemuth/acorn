@@ -1,20 +1,25 @@
 //! Planning page: read-only `.wiki` portfolio views recomputed from the loaded workspace.
 //!
 //! The route is `/planning?ptab=<tab>&pplan=<plan id>&pphase=<phase id>`. Tab names are stable URL values; an unknown or
-//! missing tab falls back to the leftmost tab, [`TabType::Overview`].
+//! missing tab falls back to the leftmost tab, [`TabType::Overview`]. Search state lives on the page, not in the URL, so
+//! following a result to Overview or the Phase Tracker and back keeps the query.
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{EmptyPage, Icon, Route, APP_NAME};
 use crate::view_memory;
+use acorn_web::search::SearchOptions;
 use dioxus::prelude::*;
 pub(crate) use network::PlanNetwork;
 pub(crate) use overview::Overview;
 pub(crate) use phases::Phases;
+use search::Filters;
+pub(crate) use search::Search;
 use strum::{EnumIter, IntoEnumIterator};
 
 pub(crate) mod network;
 pub(crate) mod overview;
 pub(crate) mod phases;
 pub(crate) mod sample;
+pub(crate) mod search;
 
 /// Key of the Planning page in saved tab settings.
 const PAGE: &str = "planning";
@@ -28,6 +33,8 @@ pub(crate) enum TabType {
     Network,
     /// Phase Tracker cards and columns.
     Phases,
+    /// Full-text and regular expression search.
+    Search,
 }
 impl From<&str> for TabType {
     /// Parse a `ptab` URL value, falling back to [`TabType::Overview`].
@@ -37,13 +44,14 @@ impl From<&str> for TabType {
 }
 impl TabType {
     /// Tabs in display order.
-    pub(crate) const ORDER: [Self; 3] = [Self::Overview, Self::Phases, Self::Network];
+    pub(crate) const ORDER: [Self; 4] = [Self::Overview, Self::Phases, Self::Network, Self::Search];
     /// Decorative icon.
     fn icon(self) -> &'static str {
         match self {
             | Self::Network => "graph",
             | Self::Overview => "portfolio",
             | Self::Phases => "list",
+            | Self::Search => "search",
         }
     }
     /// Visible tab label.
@@ -52,6 +60,7 @@ impl TabType {
             | Self::Network => "Graph",
             | Self::Overview => "Overview",
             | Self::Phases => "Phase Tracker",
+            | Self::Search => "Search",
         }
     }
     /// Stable `ptab` URL value and element ID suffix.
@@ -60,6 +69,7 @@ impl TabType {
             | Self::Network => "network",
             | Self::Overview => "overview",
             | Self::Phases => "phases",
+            | Self::Search => "search",
         }
     }
     /// Planning tabs in display order.
@@ -105,6 +115,9 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
     let tab = TabType::from(requested.as_str());
     let selected = tab.name();
     let plan = pplan.clone();
+    let query = use_signal(String::new);
+    let options = use_signal(SearchOptions::default);
+    let filters = use_signal(Filters::default);
     rsx! {
         document::Title { "Planning · {APP_NAME}" }
         section { class: "page tool-page planning-page", "data-page": "planning",
@@ -118,6 +131,7 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
                     | TabType::Network => rsx! { PlanNetwork { selected: pplan } },
                     | TabType::Overview => rsx! { Overview { selected: pplan } },
                     | TabType::Phases => rsx! { Phases { plan: pplan, phase: pphase } },
+                    | TabType::Search => rsx! { Search { query, options, filters } },
                 }
             }
         }

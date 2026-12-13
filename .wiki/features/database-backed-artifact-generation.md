@@ -3,7 +3,7 @@ type: Plan
 title: "Database-backed artifact generation"
 description: "Generate reproducible RAD, update, standards, document, and presentation artifacts from a selected canonical database snapshot."
 created: "2026-09-07"
-updated: "2026-12-01"
+updated: "2026-12-13"
 difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]
@@ -13,9 +13,9 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-01
+# Currency review — 2026-12-13
 
-Scope: `crates/acorn-lib/src/io/database/artifact.rs`, `database/logbook.rs`, `crates/acorn-host/src/command/report.rs`, `GitLab package tests`; overlapping history through `b8579271` and the existing uncommitted tree. ArtifactSource validates file/current/revision selection but does not yet resolve SQLite revisions into renderer inputs. Combined desktop reports and GitLab publication do not supply that resolver. DBA-02 remains ready, followed by the existing renderer/provenance chain. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+`crates/acorn-lib/src/io/database/artifact.rs` resolves SQLite current activity and immutable revision selections to typed data with provenance. Seeded tests cover both selectors. DuckDB parity and the reproducibility manifest can proceed independently. Renderer and CLI dispatch remain open.
 
 # Goal
 
@@ -25,13 +25,13 @@ Let users create the same supported artifacts from ACORN's maintained research a
 
 - `crates/acorn-lib/src/io/database/logbook.rs` provides typed retrieval of current `ResearchActivity` data, linked logbook entries, and immutable revisions.
 - Existing `InputOutput`, crosswalk, logbook-update, PDF, PowerPoint, and template paths already transform supplied typed data; most renderers do not need database awareness.
-- `crates/acorn-lib/src/io/database/artifact.rs` now defines a validated source selector for one file, current canonical activity ID, or immutable revision ID. Focused selector tests passed with `cargo test -p acorn-lib --features analysis artifact_source` on November 11, 2026 (3 passed). No backend resolution or renderer dispatch is attached yet.
+- `crates/acorn-lib/src/io/database/artifact.rs` now defines a validated source selector for one file, current canonical activity ID, or immutable revision ID. Focused selector tests passed with `cargo test -p acorn-lib --features analysis artifact_source` on November 11, 2026 (3 passed). The December 13 SQLite tests extend that evidence to backend resolution.
 - Export entry points currently begin with a source file or in-memory activity. There is no database-source artifact manifest or end-to-end database export test. The existing GitLab `ReportManifest` lives in `crates/acorn-lib/src/io/api/gitlab/package.rs`; it already records source commit, project, window, entry IDs, package version, checksum and CI provenance, but not database revision identity, ACORN version or rendering options.
 
 # Project code boundaries
 
 - **Update:** focused export service and command files in `crates/acorn-lib/src/io/` and `crates/acorn-cli/src/commands/export/`, CLI arguments/help during a single integration window, inbound ACORN MCP operation inputs, the existing GitLab report manifest and package tests, and dedicated export tests.
-- **Create:** a database artifact-source selector and reproducibility manifest leaf in `crates/acorn-lib/src/io/`; database-export fixtures under `tests/fixtures/database/export/`.
+- **Create:** a reproducibility manifest leaf in `crates/acorn-lib/src/io/`; database-export fixtures under `tests/fixtures/database/export/`.
 - **Delete:** duplicate file/database renderer dispatch only after both sources feed one typed rendering pipeline.
 
 # Dependencies
@@ -63,22 +63,11 @@ The implemented canonical database contract supplies typed lookup, revision iden
 
 # Execution phases
 
-## DBA-02 — Resolve SQLite current and historical sources
+## DBA-03 — Prove DuckDB selector parity
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: The accepted `ArtifactSource` selector contract in `crates/acorn-lib/src/io/database/artifact.rs`.
-- Exact write set: `crates/acorn-lib/src/io/database/artifact.rs`
-- Primary integration lock: database artifact API
-- Outcome: Resolve a portable activity ID or revision ID to typed activity data and exact provenance.
-- Focused validation: Seed SQLite and compare current and historical resolutions.
-- Handoff: Remove DBA-02 and preserve backend-neutral fixtures for DBA-03.
-
-## DBA-03 — Prove DuckDB selector parity
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DBA-02
+- Prerequisites: implemented SQLite selection and provenance contract
 - Exact write set: `crates/acorn-lib/src/io/database/artifact.rs`, `tests/fixtures/database/export/manifest.json`
 - Primary integration lock: database fixtures
 - Outcome: Produce the same typed selection and provenance through DuckDB.
@@ -87,9 +76,9 @@ The implemented canonical database contract supplies typed lookup, revision iden
 
 ## DBA-04 — Extend the reproducibility manifest
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: DBA-02
+- Prerequisites: implemented SQLite selection and provenance contract
 - Exact write set: `crates/acorn-lib/src/io/api/gitlab/package.rs`, `crates/acorn-lib/src/io/api/gitlab/tests/package.rs`
 - Primary integration lock: artifact manifest schema
 - Outcome: Extend the existing report manifest with backward-compatible database activity/revision identity, rendering options, ACORN version and stable input digest while reusing its window and checksum semantics. Define how database artifacts represent currently required GitLab-specific provenance without fabricating a commit or CI identity.

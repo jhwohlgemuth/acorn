@@ -22,7 +22,7 @@ use std::{io, sync::Mutex};
 use tokio::sync::watch;
 
 #[derive(Clone)]
-struct FakeHttp {
+pub(in crate::auth) struct FakeHttp {
     calls: Arc<AtomicUsize>,
     responses: Arc<Mutex<VecDeque<HttpResponse>>>,
 }
@@ -41,13 +41,13 @@ impl<'a> AsyncHttpClient<'a> for FakeHttp {
     }
 }
 impl FakeHttp {
-    fn new(responses: impl IntoIterator<Item = HttpResponse>) -> Self {
+    pub(in crate::auth) fn new(responses: impl IntoIterator<Item = HttpResponse>) -> Self {
         Self {
             calls: Arc::new(AtomicUsize::new(0)),
             responses: Arc::new(Mutex::new(responses.into_iter().collect())),
         }
     }
-    fn calls(&self) -> usize {
+    pub(in crate::auth) fn calls(&self) -> usize {
         self.calls.load(Ordering::SeqCst)
     }
 }
@@ -70,7 +70,7 @@ fn profile_and_request() -> (Profile, TokenRequest) {
     .expect("profile");
     (profile, TokenRequest { account: None, resource })
 }
-fn response(status: u16, body: &str) -> HttpResponse {
+pub(in crate::auth) fn response(status: u16, body: &str) -> HttpResponse {
     http::Response::builder()
         .status(status)
         .header("content-type", "application/json")

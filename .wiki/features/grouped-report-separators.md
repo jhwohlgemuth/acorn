@@ -3,7 +3,7 @@ type: Plan
 title: "Add full-page group separators to a combined activity report"
 description: "Generate one ordered, multi-project PDF with full-page group dividers while preserving individual project reports."
 created: "2026-10-19"
-updated: "2026-12-01"
+updated: "2026-12-13"
 difficulty: medium
 impact: medium
 package: [acorn-lib, acorn-cli]
@@ -15,7 +15,9 @@ phase_budget_hours: 5
 
 # Currency review — 2026-12-01
 
-Scope: `crates/acorn-lib/src/io/config/application.rs`, `crates/acorn-cli/src/commands/export/html.rs`, `report tests and fixtures`, `updates.css`; overlapping history through `b8579271` and the existing uncommitted tree. Combined PDF/report generation exists, but ordered reportCollection group configuration and full-page group separators are not wired. Retain SEP configuration, rendering and fixture acceptance; multi-project desktop exports do not close those gaps. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Scope: `crates/acorn-lib/src/io/config/application/mod.rs`, `crates/acorn-cli/src/commands/export/html.rs`, `report tests and fixtures`, `updates.css`; overlapping history through `b8579271` and the existing uncommitted tree. Combined PDF/report generation exists, but ordered reportCollection group configuration and full-page group separators are not wired. Retain SEP configuration, rendering and fixture acceptance; multi-project desktop exports do not close those gaps. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
+Maintenance 2026-12-13: the configuration module is now the `application/` folder. `ApplicationOptions` lives in `application/mod.rs` and is re-exported from `io/config/mod.rs`, so SEP-01 names both; `options.reportCollection` is still absent.
 
 # Goal
 
@@ -50,7 +52,7 @@ Run focused config and report tests, render all fixture PDF pages to images, ins
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-lib/src/io/config/application.rs`, `crates/acorn-lib/src/io/config/tests/mod.rs`, `tests/fixtures/report/config.json`
+- Exact write set: `crates/acorn-lib/src/io/config/application/mod.rs`, `crates/acorn-lib/src/io/config/mod.rs`, `crates/acorn-lib/src/io/config/tests/mod.rs`, `tests/fixtures/report/config.json`
 - Primary integration lock: API/config roots
 - Outcome: Accept and validate optional `options.reportCollection` groups with display titles and unique, known project IDs; retain their declared order.
 - Focused validation: Config deserialization and validation tests for valid order, unknown IDs, duplicates, and empty groups.

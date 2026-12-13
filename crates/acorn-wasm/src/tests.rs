@@ -252,6 +252,16 @@ fn test_diff_content_supports_unified_and_json_patch_modes() {
     assert!(diff("{}", "{}", "unknown").is_err());
 }
 #[test]
+fn test_direct_rust_results_serialize_without_javascript() {
+    let discovery = serde_json::to_value(discover_identifiers("doi:10.1000/182")).expect("serialize native discovery result");
+    assert_eq!(discovery.get("count"), Some(&serde_json::json!(1)));
+    assert_eq!(discovery.pointer("/identifiers/0/kind"), Some(&serde_json::json!("doi")));
+    let validation = validate_metadata_with_options(VALID_RESEARCH_ACTIVITY, "research-activity-data", "json", "off", &[], "fres", None)
+        .and_then(|result| serde_json::to_value(result).map_err(|error| error.to_string()))
+        .expect("serialize native validation result");
+    assert_eq!(validation.get("valid"), Some(&serde_json::json!(true)));
+}
+#[test]
 fn test_discover_identifiers_accepts_escaped_slashes() {
     let result = discover_identifiers(r#""https:\/\/doi.org\/10.15760\/etd.6294""#);
     assert_eq!(result.count, 1);

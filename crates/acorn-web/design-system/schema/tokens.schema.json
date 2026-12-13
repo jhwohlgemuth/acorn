@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:acorn-workspace-design-system:schema:tokens:1",
+  "title": "ACORN Workspace Design System foundations: semantic tokens, assets, and licenses",
+  "description": "Schema version 1.0.0. A foundations document lists the semantic CSS custom properties, the locally bundled assets, and the license records that every asset points to. All paths are package-relative local paths: no absolute paths, no '.' or '..' segments, no backslashes, and no URL schemes, so the package has no runtime network dependency. Cross-document rules that JSON Schema cannot express (unique IDs, resolvable references) are enforced by design-system/schema/tests.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "tokens", "assets", "licenses"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Version of this schema the document conforms to.",
+      "const": "1.0.0"
+    },
+    "kind": {
+      "const": "acorn-design-foundations"
+    },
+    "tokens": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/token" }
+    },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/asset" }
+    },
+    "licenses": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/license" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "Stable kebab-case identifier. Renaming or removing a public ID is a breaking change under contract.md.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relativePath": {
+      "description": "Package-relative local path using '/' separators. Every segment starts with a letter, digit, or underscore, which rejects absolute paths, drive letters, URL schemes, empty segments, and '.' or '..' traversal.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$"
+    },
+    "cssValue": {
+      "description": "A single-line CSS value. url(), @import, and scheme-qualified references are rejected; assets are referenced through asset records instead.",
+      "type": "string",
+      "pattern": "^(?![\\s\\S]*(?:url\\(|@import|[A-Za-z][A-Za-z0-9+.-]*://))[^\\n\\r]+$"
+    },
+    "stability": {
+      "enum": ["stable", "experimental", "deprecated"]
+    },
+    "sourceLocator": {
+      "description": "Informational pointer to the producing ACORN source. It is evidence for drift checks, not a consumer import path or a runtime API.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path"],
+      "properties": {
+        "kind": { "enum": ["css", "dioxus", "script", "storybook", "catalog", "artwork", "license"] },
+        "path": { "$ref": "#/$defs/relativePath" },
+        "selector": { "$ref": "#/$defs/text" },
+        "symbol": { "$ref": "#/$defs/text" },
+        "line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "token": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "cssVariable", "type", "category", "value", "description", "stability"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "cssVariable": {
+          "description": "The public custom property, for example --canvas.",
+          "type": "string",
+          "pattern": "^--[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "type": {
+          "enum": ["color", "dimension", "font-family", "font-size", "font-weight", "line-height", "duration", "easing", "shadow", "number", "keyword"]
+        },
+        "category": {
+          "enum": ["surface", "text", "border", "interactive", "status", "syntax", "typography", "spacing", "radius", "shadow", "motion", "layout", "theme-accent"]
+        },
+        "value": {
+          "description": "Default value under the package's default theme. Themes override it by token ID.",
+          "$ref": "#/$defs/cssValue"
+        },
+        "description": {
+          "description": "Semantic meaning. Changing it incompatibly is a breaking change.",
+          "$ref": "#/$defs/text"
+        },
+        "stability": { "$ref": "#/$defs/stability" },
+        "source": { "$ref": "#/$defs/sourceLocator" }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "path", "mediaType", "license", "provenance", "sha256"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["icon", "brand", "illustration", "avatar", "banner", "font", "image"] },
+        "path": { "$ref": "#/$defs/relativePath" },
+        "mediaType": {
+          "enum": ["image/svg+xml", "image/png", "image/webp", "image/avif", "image/x-icon", "font/woff2", "font/woff"]
+        },
+        "license": {
+          "description": "ID of a license record in the same document.",
+          "$ref": "#/$defs/id"
+        },
+        "provenance": {
+          "description": "Where the asset came from (project, upstream version, or ACORN-authored source).",
+          "$ref": "#/$defs/text"
+        },
+        "trademark": {
+          "description": "True when the asset is a third-party mark; its use identifies the project and implies no endorsement.",
+          "type": "boolean"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "alt": {
+          "description": "Recommended text alternative when the asset conveys meaning; omit for decoration.",
+          "$ref": "#/$defs/text"
+        },
+        "source": { "$ref": "#/$defs/sourceLocator" }
+      }
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "spdx", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/text" },
+        "spdx": {
+          "description": "SPDX license expression, or LicenseRef-<name> for custom terms.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*$"
+        },
+        "path": {
+          "description": "Package-relative path to the bundled license or notice text.",
+          "$ref": "#/$defs/relativePath"
+        },
+        "attribution": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

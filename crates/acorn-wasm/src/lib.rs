@@ -293,11 +293,24 @@ extern "C" {
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase", tag = "mode")]
-enum ContentDiffResult {
+/// Serializable result of a portable content comparison.
+pub enum ContentDiffResult {
+    /// RFC 6902 operations for two JSON values.
     #[serde(rename = "json-patch")]
-    JsonPatch { changed: bool, operations: JsonPatch },
+    JsonPatch {
+        /// Whether any operation is required.
+        changed: bool,
+        /// Ordered RFC 6902 operations.
+        operations: JsonPatch,
+    },
+    /// Unified text diff for two strings.
     #[serde(rename = "unified")]
-    Unified { changed: bool, diff: String },
+    Unified {
+        /// Whether the strings differ.
+        changed: bool,
+        /// Unified text diff.
+        diff: String,
+    },
 }
 #[derive(Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -327,7 +340,8 @@ struct BigOValidationOutput {
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CrosswalkResult {
+/// Serializable result of a portable metadata crosswalk.
+pub struct CrosswalkResult {
     content: String,
     format: String,
     input_format: String,
@@ -361,13 +375,15 @@ struct DiscoveredIdentifier {
     normalized: String,
 }
 #[derive(Serialize)]
-struct FairAssessmentResult {
+/// Serializable result of a portable FAIR assessment.
+pub struct FairAssessmentResult {
     findings: Vec<FairDetails>,
     profile: FairProfile,
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct FormatMetadataResult {
+/// Serializable result of portable metadata formatting.
+pub struct FormatMetadataResult {
     changed: bool,
     content: String,
     format: String,
@@ -375,7 +391,8 @@ struct FormatMetadataResult {
     vocabulary_fuzzy: VocabularyFuzzyMode,
 }
 #[derive(Serialize)]
-struct IdentifierDiscoveryResult {
+/// Serializable result of bounded persistent-identifier discovery.
+pub struct IdentifierDiscoveryResult {
     ambiguous: Vec<AmbiguousIdentifier>,
     count: usize,
     identifiers: Vec<DiscoveredIdentifier>,
@@ -383,7 +400,8 @@ struct IdentifierDiscoveryResult {
 }
 #[derive(Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct IdentifierInspectionResult {
+/// Serializable result of persistent-identifier inspection.
+pub struct IdentifierInspectionResult {
     candidates: Vec<PID>,
     kind: Option<PID>,
     normalized: Option<String>,
@@ -403,13 +421,15 @@ struct ReadabilityCheck {
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ReadabilityResult {
+/// Serializable result of portable readability analysis.
+pub struct ReadabilityResult {
     checks: Vec<ReadabilityCheck>,
     summary: Vec<Vec<String>>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ValidationResult {
+/// Serializable result of portable metadata validation.
+pub struct ValidationResult {
     diagnostics: Vec<Diagnostic>,
     valid: bool,
     value: Option<ResearchActivity>,
@@ -481,7 +501,8 @@ impl IdentifierInspectionResult {
         }
     }
 }
-fn analyze_readability(text: &str, metric: &str, uri: Option<String>, threshold: Option<f64>) -> Result<ReadabilityResult, String> {
+/// Analyze supplied text and return a Rust-native serializable result.
+pub fn analyze_readability(text: &str, metric: &str, uri: Option<String>, threshold: Option<f64>) -> Result<ReadabilityResult, String> {
     parse_metric(metric).and_then(|metric| {
         AcornService
             .check_readability(CheckReadabilityRequest {
@@ -521,7 +542,8 @@ fn analyze_readability(text: &str, metric: &str, uri: Option<String>, threshold:
             })
     })
 }
-fn assess_fair(json: &str, standard: &str, resource: Option<&str>) -> Result<FairAssessmentResult, String> {
+/// Assess supplied metadata and return a Rust-native serializable result.
+pub fn assess_fair(json: &str, standard: &str, resource: Option<&str>) -> Result<FairAssessmentResult, String> {
     assess_fair_with_skip(json, standard, resource, &[])
 }
 /// Assess supplied JSON metadata against ACORN's 41 portable RDA FAIR indicators.
@@ -539,7 +561,8 @@ pub fn assess_fair_metadata_with_skip(json: &str, standard: &str, skip: &[FairPr
         .and_then(|result| serialize_json_compatible(&result))
         .map(JsValue::unchecked_into)
 }
-fn assess_fair_with_skip(json: &str, standard: &str, resource: Option<&str>, skip: &[FairPrinciple]) -> Result<FairAssessmentResult, String> {
+/// Assess selected FAIR principles and return a Rust-native serializable result.
+pub fn assess_fair_with_skip(json: &str, standard: &str, resource: Option<&str>, skip: &[FairPrinciple]) -> Result<FairAssessmentResult, String> {
     parse_standard(standard).and_then(|standard| {
         serde_json::from_str::<Value>(json)
             .map_err(|_| "FAIR assessment requires valid JSON metadata".to_string())
@@ -581,8 +604,19 @@ pub fn compare_big_o(input: JsBigOComparisonInput) -> Result<JsBigOComparisonOut
         .and_then(|output| serialize_json_compatible(&output))
         .map(JsValue::unchecked_into)
 }
-fn compare_big_o_input(input: ComparisonInput) -> Result<ComparisonOutput, String> {
+/// Compare one native Big-O request without crossing the JavaScript boundary.
+pub fn compare_big_o_input(input: ComparisonInput) -> Result<ComparisonOutput, String> {
     compare_notation(input).map_err(|why| why.to_string())
+}
+/// Compare bounded native Big-O requests without crossing the JavaScript boundary.
+pub fn compare_big_o_inputs(inputs: Vec<ComparisonInput>) -> Result<Vec<ComparisonOutput>, String> {
+    ensure_big_o_input_limit(inputs.len()).and_then(|()| {
+        inputs
+            .into_iter()
+            .enumerate()
+            .map(|(index, input)| compare_big_o_input(input).map_err(|why| format!("comparison at index {index}: {why}")))
+            .collect()
+    })
 }
 /// Compare a bounded list of Big-O expression pairs.
 ///
@@ -593,17 +627,12 @@ fn compare_big_o_input(input: ComparisonInput) -> Result<ComparisonOutput, Strin
 pub fn compare_big_o_list(input: JsBigOComparisonInputList) -> Result<JsBigOComparisonOutputList, JsValue> {
     ensure_big_o_list_input(input.into())
         .and_then(|input| serde_wasm_bindgen::from_value::<Vec<ComparisonInput>>(input).map_err(|why| JsValue::from_str(&why.to_string())))
-        .and_then(|inputs| {
-            inputs
-                .into_iter()
-                .enumerate()
-                .map(|(index, input)| compare_big_o_input(input).map_err(|why| JsValue::from_str(&format!("comparison at index {index}: {why}"))))
-                .collect::<Result<Vec<_>, _>>()
-        })
+        .and_then(|inputs| compare_big_o_inputs(inputs).map_err(|why| JsValue::from_str(&why)))
         .and_then(|outputs| serialize_json_compatible(&outputs))
         .map(JsValue::unchecked_into)
 }
-fn crosswalk(
+/// Crosswalk metadata to JSON and return a Rust-native serializable result.
+pub fn crosswalk(
     content: &str,
     format: &str,
     source: &str,
@@ -613,7 +642,8 @@ fn crosswalk(
 ) -> Result<CrosswalkResult, String> {
     crosswalk_as(content, format, source, target, "json", contact_json, local_identifier)
 }
-fn crosswalk_as(
+/// Crosswalk metadata to the selected syntax and return a Rust-native serializable result.
+pub fn crosswalk_as(
     content: &str,
     format: &str,
     source: &str,
@@ -852,7 +882,8 @@ pub fn crosswalk_metadata_as(
     .and_then(|result| serialize_json_compatible(&result))
     .map(JsValue::unchecked_into)
 }
-fn diff(before: &str, after: &str, mode: &str) -> Result<ContentDiffResult, String> {
+/// Compare supplied content and return a Rust-native serializable result.
+pub fn diff(before: &str, after: &str, mode: &str) -> Result<ContentDiffResult, String> {
     match mode {
         | "json-patch" => serde_json::from_str::<Value>(before)
             .map_err(|_| "Before content must be valid JSON for JSON Patch mode".to_string())
@@ -882,7 +913,8 @@ pub fn diff_content(before: &str, after: &str, mode: &str) -> Result<JsContentDi
         .and_then(|result| serialize_json_compatible(&result))
         .map(JsValue::unchecked_into)
 }
-fn discover_identifiers(text: &str) -> IdentifierDiscoveryResult {
+/// Discover identifiers and return a Rust-native serializable result.
+pub fn discover_identifiers(text: &str) -> IdentifierDiscoveryResult {
     const RESULT_LIMIT: usize = 100;
     let identifiers = Identifier::find_all(text)
         .into_iter()
@@ -926,9 +958,12 @@ fn ensure_big_o_list_input(input: JsValue) -> Result<JsValue, JsValue> {
         .map(|()| input)
 }
 fn ensure_big_o_list_limit(length: usize) -> Result<(), JsValue> {
+    ensure_big_o_input_limit(length).map_err(|why| JsValue::from_str(&why))
+}
+fn ensure_big_o_input_limit(length: usize) -> Result<(), String> {
     (length <= BIG_O_LIST_LIMIT)
         .then_some(())
-        .ok_or_else(|| JsValue::from_str(&format!("Big-O lists may contain at most {BIG_O_LIST_LIMIT} items")))
+        .ok_or_else(|| format!("Big-O lists may contain at most {BIG_O_LIST_LIMIT} items"))
 }
 /// Normalize bounded in-memory CFF, DataCite, Dublin Core, Invenio, or RAD metadata using the selected syntax and vocabulary policy.
 #[wasm_bindgen(js_name = formatMetadata)]
@@ -938,7 +973,8 @@ pub fn format_metadata(content: &str, standard: &str, format: &str, fuzzy: Optio
         .and_then(|result| serialize(&result))
         .map(JsFormatMetadataResult::from)
 }
-fn format_metadata_input(content: &str, standard: &str, format: &str, fuzzy: Option<&str>) -> Result<FormatMetadataResult, String> {
+/// Format supplied metadata and return a Rust-native serializable result.
+pub fn format_metadata_input(content: &str, standard: &str, format: &str, fuzzy: Option<&str>) -> Result<FormatMetadataResult, String> {
     let mime = MimeType::from(format);
     let syntax = (mime.metadata_format_key() == format).then_some(mime);
     let parsed_standard = parse_standard(standard).ok().filter(|parsed| parsed.to_string() == standard);
@@ -1019,7 +1055,8 @@ fn format_portable_record<T: DocumentCodec>(
                 })
         })
 }
-fn inspect_identifier(value: &str, kind: Option<&str>) -> Result<IdentifierInspectionResult, String> {
+/// Inspect one identifier and return a Rust-native serializable result.
+pub fn inspect_identifier(value: &str, kind: Option<&str>) -> Result<IdentifierInspectionResult, String> {
     match kind.map(parse_identifier_kind).transpose() {
         | Err(why) => Err(why),
         | Ok(Some(kind)) => Ok(Identifier {
@@ -1232,14 +1269,28 @@ pub fn validate_metadata_standard_with_options(
     metric: &str,
     threshold: Option<f64>,
 ) -> Result<JsValidationResult, JsValue> {
+    validate_metadata_with_options(content, standard, format, fuzzy, skip, metric, threshold)
+        .map_err(|why| JsValue::from_str(&why))
+        .and_then(|result| serialize(&result))
+        .map(JsValue::unchecked_into)
+}
+/// Validate metadata with native Research Activity options and return a serializable result.
+pub fn validate_metadata_with_options(
+    content: &str,
+    standard: &str,
+    format: &str,
+    fuzzy: &str,
+    skip: &[CheckCategory],
+    metric: &str,
+    threshold: Option<f64>,
+) -> Result<ValidationResult, String> {
     if standard != "research-activity-data" {
-        validate_metadata_standard_with_skip(content, standard, format, skip)
+        validate_metadata_with_skip(content, standard, format, skip)
     } else {
         parse_format(format)
             .and_then(|format| parse_vocabulary_fuzzy(Some(fuzzy)).map(|fuzzy| (format, fuzzy)))
             .and_then(|(format, fuzzy)| parse_activity_metric(metric, skip).map(|metric| (format, fuzzy, metric)))
-            .map_err(|why| JsValue::from_str(&why))
-            .and_then(|(format, fuzzy, metric)| {
+            .map(|(format, fuzzy, metric)| {
                 let response = AcornService.validate_research_activity_with_readability(
                     ValidateResearchActivityRequest {
                         content: content.to_string(),
@@ -1251,7 +1302,7 @@ pub fn validate_metadata_standard_with_options(
                     metric,
                     threshold,
                 );
-                let result = response
+                response
                     .map(|response| ValidationResult {
                         diagnostics: response.diagnostics.into_iter().map(Diagnostic::from).collect(),
                         valid: response.valid,
@@ -1263,8 +1314,7 @@ pub fn validate_metadata_standard_with_options(
                         valid: false,
                         value: None,
                         vocabulary_fuzzy: None,
-                    });
-                serialize(&result).map(JsValue::unchecked_into)
+                    })
             })
     }
 }
@@ -1324,11 +1374,22 @@ pub fn validate_research_activity_with_readability(
     metric: &str,
     threshold: Option<f64>,
 ) -> Result<JsValidationResult, JsValue> {
-    parse_vocabulary_fuzzy(fuzzy.as_deref())
-        .and_then(|mode| parse_activity_metric(metric, skip).map(|metric| (mode, metric)))
+    validate_research_activity_with_readability_result(json, fuzzy.as_deref(), skip, metric, threshold)
         .map_err(|why| JsValue::from_str(&why))
-        .and_then(|(mode, metric)| serialize(&validate_json_with_readability(json, mode, skip, metric, threshold)))
+        .and_then(|result| serialize(&result))
         .map(JsValue::unchecked_into)
+}
+/// Validate Research Activity JSON with native readability options and return a serializable result.
+pub fn validate_research_activity_with_readability_result(
+    json: &str,
+    fuzzy: Option<&str>,
+    skip: &[CheckCategory],
+    metric: &str,
+    threshold: Option<f64>,
+) -> Result<ValidationResult, String> {
+    parse_vocabulary_fuzzy(fuzzy)
+        .and_then(|mode| parse_activity_metric(metric, skip).map(|metric| (mode, metric)))
+        .map(|(mode, metric)| validate_json_with_readability(json, mode, skip, metric, threshold))
 }
 /// Validate Research Activity JSON while omitting selected check categories.
 pub fn validate_research_activity_with_skip(json: &str, fuzzy: Option<String>, skip: &[CheckCategory]) -> Result<JsValidationResult, JsValue> {

@@ -7,16 +7,13 @@ use acorn_core::util::MimeType;
 use acorn_schema::standard::Standard;
 #[cfg(target_arch = "wasm32")]
 use acorn_wasm::{
-    assess_fair_metadata_with_skip, check_readability_with_threshold, compare_big_o, compare_big_o_list, crosswalk_metadata_as, diff_content,
-    discover_persistent_identifiers, format_metadata, inspect_persistent_identifier, validate_metadata_standard_with_options,
-    validate_research_activity_with_readability,
+    analyze_readability, assess_fair_with_skip, compare_big_o_input, compare_big_o_inputs, crosswalk_as, diff, discover_identifiers,
+    format_metadata_input, inspect_identifier, validate_metadata_with_options, validate_research_activity_with_readability_result,
 };
 use core::fmt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use strum::EnumIter;
-#[cfg(target_arch = "wasm32")]
-use wasm_bindgen::{JsCast, JsValue};
 
 #[cfg(any(target_arch = "wasm32", test))]
 const BIG_O_PAIR_LIMIT: usize = 64;
@@ -451,16 +448,15 @@ pub fn handle(message: &str) -> String {
 /// Execute against the same portable bindings exported for WebMCP.
 #[cfg(target_arch = "wasm32")]
 pub fn run(tool: Tool, request: &Request) -> Result<Value, String> {
-    let optional = |s: &str| (!s.is_empty()).then(|| s.to_owned());
     request.validate(tool).and_then(|()| {
-        let value: Result<JsValue, JsValue> = match tool {
+        let value = match tool {
             | Tool::Activity => {
                 let skip = skipped_categories(&request.skip);
                 let threshold = request.activity_max.trim().parse::<f64>().ok();
-                validate_research_activity_with_readability(&request.input, Some(request.fuzzy.clone()), &skip, &request.activity_metric, threshold)
-                    .map(Into::into)
+                validate_research_activity_with_readability_result(&request.input, Some(&request.fuzzy), &skip, &request.activity_metric, threshold)
+                    .and_then(serialize_result)
             }
-            | Tool::Standard => validate_metadata_standard_with_options(
+            | Tool::Standard => validate_metadata_with_options(
                 &request.input,
                 &request.standard,
                 &request.format,
@@ -469,17 +465,17 @@ pub fn run(tool: Tool, request: &Request) -> Result<Value, String> {
                 &request.activity_metric,
                 request.activity_max.trim().parse::<f64>().ok(),
             )
-            .map(Into::into),
-            | Tool::Crosswalk => crosswalk_metadata_as(
+            .and_then(serialize_result),
+            | Tool::Crosswalk => crosswalk_as(
                 &request.input,
                 &request.format,
                 &request.standard,
                 &request.target,
                 &request.output_format,
-                optional(&request.contact),
-                optional(&request.local_identifier),
+                (!request.contact.is_empty()).then_some(request.contact.as_str()),
+                (!request.local_identifier.is_empty()).then_some(request.local_identifier.as_str()),
             )
-            .map(Into::into),
+            .and_then(serialize_result),
             | Tool::Fair => {
                 let skip = request
                     .skip
@@ -492,70 +488,77 @@ pub fn run(tool: Tool, request: &Request) -> Result<Value, String> {
                         | _ => None,
                     })
                     .collect::<Vec<_>>();
-                assess_fair_metadata_with_skip(&request.input, &request.standard, &skip).map(Into::into)
+                assess_fair_with_skip(&request.input, &request.standard, None, &skip).and_then(serialize_result)
             }
             | Tool::Readability => {
-                check_readability_with_threshold(&request.input, &request.metric, request.threshold.trim().parse::<f64>().ok()).map(Into::into)
+                analyze_readability(&request.input, &request.metric, None, request.threshold.trim().parse::<f64>().ok()).and_then(serialize_result)
             }
-            | Tool::Diff => diff_content(&request.input, &request.after, &request.mode.to_string()).map(Into::into),
-            | Tool::Discover => discover_persistent_identifiers(&request.input).map(Into::into),
-            | Tool::Format => format_metadata(&request.input, &request.standard, &request.format, Some(request.fuzzy.clone())).map(Into::into),
-            | Tool::Inspect => inspect_persistent_identifier(&request.input, optional(&request.kind)).map(Into::into),
+            | Tool::Diff => diff(&request.input, &request.after, &request.mode.to_string()).and_then(serialize_result),
+            | Tool::Discover => serialize_result(discover_identifiers(&request.input)),
+            | Tool::Format => {
+                format_metadata_input(&request.input, &request.standard, &request.format, Some(&request.fuzzy)).and_then(serialize_result)
+            }
+            | Tool::Inspect => {
+                inspect_identifier(&request.input, (!request.kind.is_empty()).then_some(request.kind.as_str())).and_then(serialize_result)
+            }
             | Tool::BigO => serde_json::from_str::<Value>(&request.assumptions)
-                .map_err(|e| JsValue::from_str(&e.to_string()))
+                .map_err(|error| error.to_string())
                 .and_then(|assumptions| {
-                    let input = if request.mode == Mode::Discover {
-                        discover_big_o_pairs(&request.input).map(|pairs| {
-                            serde_json::json!(pairs
-                                .into_iter()
-                                .map(|(left, right)| serde_json::json!({"left":left,"right":right,"assumptions":assumptions}))
-                                .collect::<Vec<_>>())
-                        })
-                    } else {
-                        Ok(serde_json::json!({"left":request.input,"right":request.after,"assumptions":assumptions}))
-                    };
-                    input.map_err(|error| JsValue::from_str(&error.to_string())).and_then(|input| {
-                        input
-                            .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
-                            .map_err(|e| JsValue::from_str(&e.to_string()))
-                    })
-                })
-                .and_then(|input| {
                     if request.mode == Mode::Discover {
-                        compare_big_o_list(input.unchecked_into()).map(Into::into)
+                        discover_big_o_pairs(&request.input)
+                            .map_err(|error| error.to_string())
+                            .map(|pairs| {
+                                pairs
+                                    .into_iter()
+                                    .map(|(left, right)| serde_json::json!({"left":left,"right":right,"assumptions":assumptions}))
+                                    .collect::<Vec<_>>()
+                            })
+                            .and_then(|inputs| {
+                                inputs
+                                    .into_iter()
+                                    .map(serde_json::from_value)
+                                    .collect::<Result<Vec<_>, _>>()
+                                    .map_err(|error| error.to_string())
+                            })
+                            .and_then(compare_big_o_inputs)
+                            .and_then(serialize_result)
                     } else {
-                        compare_big_o(input.unchecked_into()).map(Into::into)
+                        serde_json::from_value(serde_json::json!({"left":request.input,"right":request.after,"assumptions":assumptions}))
+                            .map_err(|error| error.to_string())
+                            .and_then(compare_big_o_input)
+                            .and_then(serialize_result)
                     }
                 }),
         };
-        value
-            .map_err(|e| e.as_string().unwrap_or_else(|| "The operation could not process this input.".into()))
-            .and_then(|v| serde_wasm_bindgen::from_value::<Value>(v).map_err(|e| e.to_string()))
-            .and_then(|mut v| {
-                if tool == Tool::BigO && request.mode == Mode::Discover {
-                    v = serde_json::json!({"comparisons":v});
+        value.and_then(|mut v| {
+            if tool == Tool::BigO && request.mode == Mode::Discover {
+                v = serde_json::json!({"comparisons":v});
+            }
+            if matches!(tool, Tool::Activity | Tool::Fair) || (tool == Tool::Standard && request.standard == "research-activity-data") {
+                let skipped = request
+                    .skip
+                    .iter()
+                    .filter(|item| match tool {
+                        | Tool::Activity | Tool::Standard => CheckCategory::is_supported_skip_name(item),
+                        | Tool::Fair => matches!(item.as_str(), "findable" | "accessible" | "interoperable" | "reusable"),
+                        | _ => false,
+                    })
+                    .collect::<Vec<_>>();
+                if let Some(object) = v.as_object_mut() {
+                    object.insert("skippedChecks".into(), serde_json::json!(skipped));
                 }
-                if matches!(tool, Tool::Activity | Tool::Fair) || (tool == Tool::Standard && request.standard == "research-activity-data") {
-                    let skipped = request
-                        .skip
-                        .iter()
-                        .filter(|item| match tool {
-                            | Tool::Activity | Tool::Standard => CheckCategory::is_supported_skip_name(item),
-                            | Tool::Fair => matches!(item.as_str(), "findable" | "accessible" | "interoperable" | "reusable"),
-                            | _ => false,
-                        })
-                        .collect::<Vec<_>>();
-                    if let Some(object) = v.as_object_mut() {
-                        object.insert("skippedChecks".into(), serde_json::json!(skipped));
-                    }
-                }
-                if fits(&v, RESULT_LIMIT) {
-                    Ok(v)
-                } else {
-                    Err("Result exceeds the 256 KiB display limit. Use a smaller input.".into())
-                }
-            })
+            }
+            if fits(&v, RESULT_LIMIT) {
+                Ok(v)
+            } else {
+                Err("Result exceeds the 256 KiB display limit. Use a smaller input.".into())
+            }
+        })
     })
+}
+#[cfg(target_arch = "wasm32")]
+fn serialize_result<T: Serialize>(result: T) -> Result<Value, String> {
+    serde_json::to_value(result).map_err(|error| error.to_string())
 }
 /// Native builds test presentation contracts; computation runs in the browser.
 #[cfg(not(target_arch = "wasm32"))]

@@ -4,7 +4,7 @@ type: Plan
 title: Deterministic and assisted gather extraction
 description: Add bounded CSS extraction to gather, then an explicitly selected typed inference fallback for unresolved required fields.
 created: "2026-10-03"
-updated: "2026-12-01"
+updated: "2026-12-13"
 difficulty: high
 impact: high
 package: [workspace, acorn-lib, acorn-cli, acorn-tui]
@@ -14,9 +14,9 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-01
+# Currency review — 2026-12-13
 
-Scope: `crates/acorn-lib/src/io/gather/extraction.rs`, `crates/acorn-lib/tests/gather_extraction.rs`, `tests/fixtures/gather/`, `Cargo manifests`; overlapping history through `b8579271` and the existing uncommitted tree. Typed selector requests and pure normalization exist; the HTML/CSS parser and bounded transport/composition remain. A dirty manifest is not an active ownership lock: GAT-00 may claim Workspace graph for dependency/MSRV/license qualification now, without waiting for ABW manual acceptance. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+The workspace manifests and lockfile isolate `scraper` behind `acorn-lib/scrape`. The selector and normalization contract remains in `io/gather/extraction.rs`. GAT-02 can implement DOM extraction without a manifest change.
 
 # Goal
 
@@ -30,7 +30,7 @@ Both modes feed the existing validated candidate boundary. Deterministic values 
 # Current evidence
 
 - November 28 GAT-01 and the pure normalization portion of GAT-02 are implemented in `io/gather/extraction.rs`. Immutable mappings validate destination fields, split the first `=`, preserve CSS, separate attribute selection, and reject duplicate destinations. Supplied match normalization preserves first-match provenance, collapses Unicode whitespace, drops empties, deduplicates, rejects ambiguous scalars, and reports missing required values. `tests/gather_extraction.rs` exercises the same source without enabling host analysis. CSS compilation, DOM extraction, fetching and CLI/TUI integration remain unimplemented.
-- GAT-00 is a newly identified prerequisite: the current library has no direct HTML/CSS parser dependency and no independent scraping/inference capability features. The ABW implementation lock is released; claim Workspace graph before editing manifests/lockfile. The phase write sets below supersede the obsolete `src/scrape`/`src/inference` paths.
+- On 2026-12-13 Rust 1.98 checks passed for default, no-default and scrape-only configurations. The parser fixture verifies document order, nested text and attributes. `scraper` 0.29.0 (ISC, defaults off) and `ego-tree` 0.11.1 are the two added packages. The license gate still reports unrelated packages. Workspace graph is released.
 
 - The existing gather command accepts files, directories, URLs, and text and performs identifier discovery; it does not yet expose the new HTML field-mapping contract.
 - ACORN has shared HTTP and offline policy. The global `--threads` setting controls Rayon CPU work and is not a network-concurrency contract.
@@ -41,7 +41,7 @@ Both modes feed the existing validated candidate boundary. Deterministic values 
 # Project code boundaries
 
 - **Update:** focused gather and discovery modules, shared HTTP-policy integration, CLI/TUI gather composition, workspace and `acorn-lib` feature wiring, documentation, and generated help when syntax changes.
-- **Create:** `crates/acorn-lib/src/io/gather/{mod,extraction,fetch,inference}.rs`, with dedicated fixtures under `tests/fixtures/gather/`. Register the module in `io/mod.rs`; feature/dependency wiring belongs to GAT-00. The selector contract has a lightweight integration test at `crates/acorn-lib/tests/gather_extraction.rs`.
+- **Extend:** `crates/acorn-lib/src/io/gather/{mod,extraction,fetch,inference}.rs`, with dedicated fixtures under `tests/fixtures/gather/`. Keep DOM values local to synchronous extraction. The selector contract has a lightweight integration test at `crates/acorn-lib/tests/gather_extraction.rs`.
 - **Delete:** TUI-local loading, HTTP, and persistence paths after parity tests prove it consumes the shared pipeline. Do not delete deterministic values when inference is enabled.
 
 # Dependencies
@@ -102,23 +102,11 @@ Each step must pass before the next begins. The inference slice cannot weaken a 
 
 # Execution phases
 
-## GAT-00 — Wire optional extraction dependencies
+## GAT-02 — Implement pure deterministic extraction
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: claim the Workspace graph lock; verify dependency/MSRV/license compatibility before adoption.
-- Exact write set: `Cargo.toml`, `Cargo.lock`, `crates/acorn-lib/Cargo.toml`, `crates/acorn-lib/src/io/gather/mod.rs`
-- Primary integration lock: Workspace graph
-- Outcome: Add an optional HTML/CSS parser behind an independent scraping capability, retaining selector contracts using existing dependencies under analysis and excluding parser dependencies from default/portable builds. Reconcile downstream CLI feature activation in a separate bounded phase if needed.
-- Parser candidate: `scraper` 0.29.0 exposes `Html::parse_document`, `Selector::parse`, ordered element selection, attributes and descendant text in its [primary documentation](https://docs.rs/scraper/0.29.0/scraper/). Its [feature documentation](https://docs.rs/crate/scraper/0.29.0/features) shows default `errors` and CLI `main`; disable defaults for a library-only dependency. These APIs/features were inspected November 28; compilation, MSRV and license acceptance remain unverified. Keep the DOM local to synchronous extraction and return owned values before async/TUI composition.
-- Focused validation: Feature-tree checks, parser smoke, default/no-default and WASM compilation, dependency/license checks.
-- Handoff: Release the manifest lock and make GAT-02 ready against the accepted selector contract.
-
-## GAT-02 — Implement pure deterministic extraction
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: GAT-00; accepted selector and normalization contract
+- Prerequisites: Optional `scrape` feature and accepted selector and normalization contract
 - Exact write set: `crates/acorn-lib/src/io/gather/extraction.rs`, `tests/fixtures/gather/extraction.html`
 - Primary integration lock: gather extraction service
 - Outcome: Compile every CSS selector before I/O; extract descendant text or attributes from supplied HTML and feed the existing normalization/provenance contract. No transport or inference. The pure normalization portion is implemented; this phase retains DOM extraction and fixture acceptance.

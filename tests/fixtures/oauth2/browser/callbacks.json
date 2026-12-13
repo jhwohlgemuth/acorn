@@ -1,0 +1,57 @@
+[
+  {
+    "name": "valid callback",
+    "target": "/oauth/callback?code=accepted-code&state=expected-state",
+    "expected": "ok"
+  },
+  {
+    "name": "wrong state",
+    "target": "/oauth/callback?code=accepted-code&state=wrong-state",
+    "expected": "error"
+  },
+  {
+    "name": "provider denial",
+    "target": "/oauth/callback?error=access_denied&error_description=secret-provider-detail&state=expected-state",
+    "expected": "denied"
+  },
+  {
+    "name": "provider error",
+    "target": "/oauth/callback?error=server_error&error_description=secret-provider-detail&state=expected-state",
+    "expected": "error"
+  },
+  {
+    "name": "duplicate code",
+    "target": "/oauth/callback?code=first&code=second&state=expected-state",
+    "expected": "error"
+  },
+  {
+    "name": "duplicate state",
+    "target": "/oauth/callback?code=accepted-code&state=expected-state&state=expected-state",
+    "expected": "error"
+  },
+  {
+    "name": "wrong callback path",
+    "target": "/other?code=accepted-code&state=expected-state",
+    "expected": "error"
+  },
+  {
+    "name": "missing code",
+    "target": "/oauth/callback?state=expected-state",
+    "expected": "error"
+  },
+  {
+    "name": "normalized path",
+    "target": "/oauth/../oauth/callback?code=accepted-code&state=expected-state",
+    "expected": "error"
+  },
+  {
+    "name": "denial with invalid state",
+    "target": "/oauth/callback?error=access_denied&state=wrong",
+    "expected": "error"
+  },
+  {
+    "name": "mixed response",
+    "target": "/oauth/callback?code=accepted-code&error=access_denied&state=expected-state",
+    "expected": "error"
+  }
+]

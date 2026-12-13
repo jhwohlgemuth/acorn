@@ -12,9 +12,9 @@ use openidconnect::{
 };
 use std::io;
 
-pub(super) const PRIVATE_KEY: &str = include_str!("../../../../../tests/fixtures/oauth2/identity/test-rsa.pem");
+pub(in crate::auth) const PRIVATE_KEY: &str = include_str!("../../../../../tests/fixtures/oauth2/identity/test-rsa.pem");
 
-pub(super) fn signed_token(
+pub(in crate::auth) fn signed_token(
     issuer: &IssuerUrl,
     client_id: &str,
     expires: Duration,

@@ -3,7 +3,7 @@ type: Plan
 title: "SharePoint JSONL download for ACORN intake"
 description: "Add browser and device OAuth authorization, cross-platform protected credential caching with testing reset commands, and Graph file capture for SharePoint intake."
 created: "2026-10-26"
-updated: "2026-12-01"
+updated: "2026-12-13"
 difficulty: high
 impact: high
 package: [acorn-cli, acorn-host, acorn-lib]
@@ -13,9 +13,9 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-01
+# Currency review — 2026-12-13
 
-Scope: `crates/acorn-host/src/auth/ and tests`, `crates/acorn-lib/src/io/api/sharepoint/resolve.rs`, `CLI intake/source.rs`, `SharePoint command docs`; overlapping history through `b8579271` and the existing uncommitted tree. ACRE profiles, device flow, account verification and configured-document resolution exist. Browser authorization is a stub and the remaining protected-cache, capture/intake and native handoff phases are still required. Desktop PAT/endpoint storage does not supply OAuth cache or tenant-consent acceptance. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+`crates/acorn-host/src/auth/oauth2.rs` supports caller-confirmed browser challenges, bounded loopback callbacks, PKCE, verified identity and refresh in memory. On 2026-12-13 the host auth suite passed 23 tests with synthetic providers and local callbacks. Device grant and configured-document resolution are present. Tenant consent, UI, native persistence, Graph capture and intake remain outstanding.
 
 # Goal
 
@@ -240,7 +240,7 @@ All interactive controls and instructions use stderr/the interactive terminal; s
 
 # Execution order and release gates
 
-The contract, synthetic fixtures, feature-gated seams, ACRE auth profiles, verified identity adapter and fixture-tested device grant are landed. SPD-01 remains blocked on an approved public-client registration and delegated Graph read consent; this does not block synthetic implementation. SPD-24 next implements cache coordination. The native cache leaves then share that contract; neither Windows nor Linux implementation needs the macOS leaf to finish. The browser grant remains a separate implementation. SPD-20/21 compose explicit cache clearing and auth commands after those leaves; native and device live acceptance remain external gates.
+The contract, synthetic fixtures, feature-gated seams, ACRE auth profiles, verified identity adapter and fixture-tested device grant are landed. SPD-01 remains blocked on an approved public-client registration and delegated Graph read consent; this does not block synthetic implementation. SPD-24 next implements cache coordination. The native cache leaves then share that contract; neither Windows nor Linux implementation needs the macOS leaf to finish. The fixture-tested browser grant enables SPD-07 and SPD-13 independently. SPD-20/21 compose explicit cache clearing and auth commands after those leaves; native and device live acceptance remain external gates.
 
 The full cross-platform CLI download release and SPD retirement require all three native cache acceptances, real SharePoint handoff and a successful approved device-grant test. The earlier SPD-26 handoff requires the shared implementation, SPD-10, SPD-22 and any one of SPD-16, SPD-17 or SPD-18. That gate unlocks HCI independently of SPD-11/12 and the remaining native acceptance phases; it does not claim those platforms are accepted. The platform providing SPD evidence need not match the later Linux CI runner, whose headless workload behavior is separately verified by HCI-06. These gates do not block the existing browser-download/manual-report workflow; the accepted PA-22 evidence independently proves standard participant access and the recorded isolated producer acceptance covers completeness/failure behavior; PA-25 operational installation is also accepted. A tenant denial is recorded accurately, never counted as successful device authorization; it does not prohibit merging fixture-tested work or demonstrating an accepted browser path with its limitations labeled. Neither path may change operational Power Platform components. No full-workspace test result or live OAuth acceptance is claimed by this planning review.
 
@@ -269,17 +269,6 @@ New files below are proposed ownership boundaries, not files claimed to exist. E
 - Outcome: A cache-aware token acquisition service using injected grant/refresh and store interfaces: preferred/required/disabled policy, identity namespacing, minimal non-secret identity index, refresh rotation, per-identity coordination and generation tombstones shared by all stores/grants. Restore and use `keyring-core` 1.0.1 in the shared store interface. No native backend or grant protocol implementation in this phase. Define late-completion behavior for blocking store calls and safe metadata writes with protected paths.
 - Focused validation: Fake-store tests for concurrent refreshes, cancellation, lock timeout/recovery, stale generation, shared profile aliases, no plaintext fallback, disabled read/write behavior, malformed metadata, path redirection and bounded index enumeration; `make check-dependencies`.
 - Handoff: Stable cache lifecycle for SPD-05/14/15; SPD-20 later composes explicit clear and binds both grant paths. Any additional locking dependency returns to the manifest owner.
-
-## SPD-04 — Implement reusable interactive OAuth sign-in
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: The ACRE configuration and identity verifier are landed; fixture implementation does not require live sign-in.
-- Exact write set: `crates/acorn-host/src/auth/oauth2.rs`; `tests/fixtures/oauth2/browser/`.
-- Primary integration lock: Host OAuth authentication
-- Outcome: Provider-configured browser sign-in, reusable refresh-token exchange and in-memory token acquisition with state/PKCE/redirect validation, bounded listener lifetime, cancellation and explicit noninteractive failure. Entra authority/cloud/tenant policy is a separate profile; callers provide resource/scopes, never SharePoint-specific auth logic. Return a typed interaction-needed event before launching a browser; resume only after caller confirmation, and propagate cancellation without embedding terminal controls.
-- Focused validation: Mock two issuers and resource/scope requests, wrong state, callback errors, timeout/cancel, wrong tenant/audience configuration, OIDC ID-token misuse and redaction; live approved sign-in when available.
-- Handoff: Reusable memory-only authentication usable without a persistent cache or SharePoint dependency.
 
 ## SPD-05 — Implement the macOS Keychain adapter
 
@@ -316,9 +305,9 @@ New files below are proposed ownership boundaries, not files claimed to exist. E
 
 ## SPD-07 — Capture bounded content with revision proof
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: SPD-04 and the accepted configured-document resolver; use the frozen transfer contract.
+- Prerequisites: Implemented browser grant and the accepted configured-document resolver; use the frozen transfer contract.
 - Exact write set: `crates/acorn-lib/src/io/api/graph/drive.rs`; `tests/fixtures/microsoft-graph/`.
 - Primary integration lock: Graph file transfer
 - Outcome: Format-independent exact bytes and consistent revision evidence by drive/item identity using existing HTTP policy and an injected resource-scoped token capability. Refresh/retry/redirect handling stays bounded and cannot leak credentials; a changing export fails safely after the configured retry budget.
@@ -338,9 +327,9 @@ New files below are proposed ownership boundaries, not files claimed to exist. E
 
 ## SPD-13 — Reuse Confirm for OAuth and add a titled sign-in panel
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: SPD-04 host interaction events and an exclusive shared terminal-controls window; use the frozen interaction contract.
+- Prerequisites: Implemented host interaction events and an exclusive shared terminal-controls window; use the frozen interaction contract.
 - Exact write set: `crates/acorn-cli/src/io/mod.rs`, `crates/acorn-cli/src/io/auth.rs` (new presenter), `crates/acorn-cli/src/io/interactive/mod.rs`, `crates/acorn-cli/src/io/interactive/tests.rs`, `tests/fixtures/oauth2/presentation/` (new synthetic fixtures).
 - Primary integration lock: CLI interactive controls
 - Outcome: Reuse Confirm/Spin through a tested selectable output stream and a provider-neutral OAuth presenter. Show profile/resource context, ask before interactive sign-in, and render an optional user code in the titled panel with accessible fallbacks. Existing commands retain their current behavior. Provide grant-specific Confirm text and the device-code panel through typed events from the landed device grant; the presenter never requests extra permissions.
@@ -351,7 +340,7 @@ New files below are proposed ownership boundaries, not files claimed to exist. E
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: SPD-24 shared coordination contract, SPD-05/14/15 adapters and SPD-04 browser grant; the device grant is landed.
+- Prerequisites: SPD-24 shared coordination contract, SPD-05/14/15 adapters. Browser and device grants are available.
 - Exact write set: `crates/acorn-host/src/auth/cache/manage.rs`, `crates/acorn-host/src/auth/cache/mod.rs`, `crates/acorn-host/src/auth/cache/coordination.rs`, `crates/acorn-host/src/auth/oauth2.rs`, `crates/acorn-host/src/auth/device.rs`; `tests/fixtures/oauth2/cache/manage/`.
 - Primary integration lock: Host credential cache lifecycle
 - Outcome: Compose both real grants and native adapters with the SPD-24 acquisition service, then add bounded local inspection, deterministic scoped deletion plans, dry-run support and generation-aware removal that prevents in-flight sign-in/refresh from restoring cleared entries. Extend both grant paths to honor the generation boundary; no remote revocation or whole-vault operations.

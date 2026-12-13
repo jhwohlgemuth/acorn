@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:acorn:assistant-bridge:v1",
+  "title": "Oakley assistant bridge, version 1",
+  "description": "Wire contract between browser Oakley and the ACORN assistant service. See contract.md for the byte limits and rules a schema cannot express.",
+  "$defs": {
+    "Fingerprint": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "Index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 49
+    },
+    "Provider": {
+      "enum": ["fixture", "openai-compatible"]
+    },
+    "Model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "Provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "model"],
+      "properties": {
+        "provider": { "$ref": "#/$defs/Provider" },
+        "model": { "$ref": "#/$defs/Model" }
+      }
+    },
+    "SessionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "maxProperties": 0,
+      "examples": [{}]
+    },
+    "SessionReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session", "expires_in", "service"],
+      "properties": {
+        "session": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" },
+        "expires_in": { "type": "integer", "minimum": 60, "maximum": 1800 },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provider", "model", "data_handling"],
+          "properties": {
+            "provider": { "$ref": "#/$defs/Provider" },
+            "model": { "$ref": "#/$defs/Model" },
+            "data_handling": { "type": "string", "minLength": 1, "maxLength": 512 }
+          }
+        }
+      },
+      "examples": [
+        {
+          "session": "q3V8n2xYk0bR7tL1mP4sW9cD6fH5jG8aZ2eU0iO3yTw",
+          "expires_in": 1800,
+          "service": {
+            "provider": "fixture",
+            "model": "fixture-1",
+            "data_handling": "Deterministic test replies. Nothing leaves the service and nothing is stored."
+          }
+        }
+      ]
+    },
+    "Turn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "text"],
+      "properties": {
+        "role": { "enum": ["user", "assistant"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 16384 }
+      },
+      "if": { "properties": { "role": { "const": "user" } } },
+      "then": { "properties": { "text": { "maxLength": 8192 } } }
+    },
+    "Diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "kind", "severity", "code", "path", "message"],
+      "properties": {
+        "category": { "enum": ["schema", "link", "prose", "quality", "compute", "fair", "readability", "crosswalk"] },
+        "kind": { "enum": ["parse", "validation"] },
+        "severity": { "enum": ["error", "warning", "info", "suggestion"] },
+        "code": { "type": ["string", "null"], "maxLength": 128 },
+        "path": { "type": ["string", "null"], "maxLength": 512 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1024 }
+      }
+    },
+    "Validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["valid", "diagnostic_count", "truncated", "diagnostics"],
+      "properties": {
+        "valid": { "type": "boolean" },
+        "diagnostic_count": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "diagnostics": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Diagnostic" } }
+      }
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "format", "content", "fingerprint"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "format": { "enum": ["json", "jsonc", "yaml", "markdown", "zon", "other"] },
+        "content": { "type": "string", "maxLength": 122880 },
+        "fingerprint": { "$ref": "#/$defs/Fingerprint" },
+        "validation": { "$ref": "#/$defs/Validation" }
+      }
+    },
+    "ChatRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message", "turns"],
+      "properties": {
+        "message": { "type": "string", "minLength": 1, "maxLength": 8192, "pattern": "\\S" },
+        "turns": { "type": "array", "maxItems": 18, "items": { "$ref": "#/$defs/Turn" } },
+        "source": { "$ref": "#/$defs/Source" }
+      },
+      "examples": [
+        {
+          "message": "fixture:general What does a research activity record describe?",
+          "turns": []
+        },
+        {
+          "message": "fixture:finding Why is this file invalid?",
+          "turns": [
+            { "role": "user", "text": "fixture:general Hello" },
+            { "role": "assistant", "text": "Fixture general reply." }
+          ],
+          "source": {
+            "label": "activities/a.json",
+            "format": "json",
+            "content": "{\"title\": 1}",
+            "fingerprint": "sha256:3ada00bfed3a9aad4a1de0a885392a2e53c37169f4b03690d3f6dcff97b42470",
+            "validation": {
+              "valid": false,
+              "diagnostic_count": 1,
+              "truncated": false,
+              "diagnostics": [
+                {
+                  "category": "schema",
+                  "kind": "validation",
+                  "severity": "error",
+                  "code": "type",
+                  "path": "title",
+                  "message": "1 is not of type \"string\""
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["diagnostic"],
+      "properties": {
+        "diagnostic": { "$ref": "#/$defs/Index" }
+      }
+    },
+    "FindingCard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "diagnostic"],
+      "properties": {
+        "kind": { "const": "finding" },
+        "diagnostic": { "$ref": "#/$defs/Index" }
+      }
+    },
+    "Edit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expected", "replacement"],
+      "properties": {
+        "expected": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "replacement": { "type": "string", "maxLength": 4096 }
+      }
+    },
+    "ProposalCard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "summary", "fingerprint", "edits"],
+      "properties": {
+        "kind": { "const": "proposal" },
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "fingerprint": { "$ref": "#/$defs/Fingerprint" },
+        "diagnostic": { "$ref": "#/$defs/Index" },
+        "edits": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/Edit" } }
+      }
+    },
+    "Card": {
+      "oneOf": [
+        { "$ref": "#/$defs/FindingCard" },
+        { "$ref": "#/$defs/ProposalCard" }
+      ]
+    },
+    "ChatReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "provenance", "grounding", "references", "cards"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 16384 },
+        "provenance": { "$ref": "#/$defs/Provenance" },
+        "grounding": { "enum": ["diagnostic", "general", "unsupported"] },
+        "references": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/Reference" } },
+        "cards": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/Card" } }
+      },
+      "if": { "properties": { "grounding": { "const": "diagnostic" } } },
+      "then": { "properties": { "references": { "minItems": 1 } } },
+      "examples": [
+        {
+          "text": "Fixture general reply.",
+          "provenance": { "provider": "fixture", "model": "fixture-1" },
+          "grounding": "general",
+          "references": [],
+          "cards": []
+        },
+        {
+          "text": "Fixture finding reply about diagnostic 0.",
+          "provenance": { "provider": "fixture", "model": "fixture-1" },
+          "grounding": "diagnostic",
+          "references": [{ "diagnostic": 0 }],
+          "cards": [{ "kind": "finding", "diagnostic": 0 }]
+        },
+        {
+          "text": "Fixture proposal reply.",
+          "provenance": { "provider": "fixture", "model": "fixture-1" },
+          "grounding": "diagnostic",
+          "references": [{ "diagnostic": 0 }],
+          "cards": [
+            {
+              "kind": "proposal",
+              "id": "fixture-title-string",
+              "summary": "Make the title a string.",
+              "fingerprint": "sha256:3ada00bfed3a9aad4a1de0a885392a2e53c37169f4b03690d3f6dcff97b42470",
+              "diagnostic": 0,
+              "edits": [{ "expected": "\"title\": 1", "replacement": "\"title\": \"1\"" }]
+            }
+          ]
+        },
+        {
+          "text": "Fixture cannot answer this request.",
+          "provenance": { "provider": "fixture", "model": "fixture-1" },
+          "grounding": "unsupported",
+          "references": [],
+          "cards": []
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "enum": [
+            "unauthenticated",
+            "origin_forbidden",
+            "not_found",
+            "method_not_allowed",
+            "payload_too_large",
+            "unsupported_media_type",
+            "invalid_request",
+            "busy",
+            "rate_limited",
+            "provider_failed",
+            "timeout"
+          ]
+        },
+        "retry_after": { "type": "integer", "minimum": 1, "maximum": 3600 }
+      },
+      "if": { "properties": { "error": { "enum": ["busy", "rate_limited"] } } },
+      "then": { "required": ["error", "retry_after"] },
+      "else": { "not": { "required": ["retry_after"] } },
+      "examples": [
+        { "error": "unauthenticated" },
+        { "error": "busy", "retry_after": 5 },
+        { "error": "provider_failed" },
+        { "error": "timeout" }
+      ]
+    }
+  }
+}

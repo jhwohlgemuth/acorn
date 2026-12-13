@@ -3,10 +3,12 @@ use crate::planning::overview::{
     arrange, next_phase, provenance, queue, related_research, source_mode, status_label, Arrangement, Diagnostics, PlanSort, Row,
 };
 use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card, Details, Gap, PhaseSort};
+use crate::planning::search::{file_types, search, snippet, Corpus, Field, Filters as SearchFilters, Hit, Problem, MATCH_LIMIT, QUERY_LIMIT};
 use crate::planning::{sample, TabType};
 use crate::research_graph::{DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::tabs::active_name;
 use crate::ui::Route;
+use acorn_core::util::MimeType;
 use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, SourceMode, Status};
 use acorn_web::search::SearchOptions;
@@ -44,6 +46,16 @@ fn file(path: &str, content: &str) -> SuppliedFile {
         content: content.into(),
     }
 }
+fn found(workspace: &Workspace, query: &str, options: SearchOptions, filters: &SearchFilters) -> Vec<(Field, String, Option<usize>, Option<String>)> {
+    let planning = workspace.planning();
+    let corpus = Corpus::new(workspace);
+    let results = search(&planning.portfolio, &corpus, query, options, filters).unwrap();
+    results
+        .hits
+        .iter()
+        .map(|hit| (hit.field, hit.path.to_string(), hit.line, hit.phase.map(|phase| phase.id.to_string())))
+        .collect()
+}
 fn ids(rows: &[Row<'_>]) -> Vec<String> {
     rows.iter().map(|row| row.plan.title().to_string()).collect()
 }
@@ -55,6 +67,25 @@ fn sampled() -> Workspace {
 }
 fn phase_ids(cards: &[Card<'_>]) -> Vec<String> {
     cards.iter().map(|card| card.phase.id.to_string()).collect()
+}
+fn regex() -> SearchOptions {
+    SearchOptions {
+        regex: true,
+        ..SearchOptions::default()
+    }
+}
+fn searchable() -> Workspace {
+    let plan = "---\ntype: Plan\ntitle: Überprüfung café\npackage: [maps, maps]\ntags: [os:linux]\n---\n\n# Goal\n\nSearch the café ledger.\n\n# Execution phases\n\n## CAF-01 — Index entries\n\n- Status: ready\n\n```text\n# not a heading\n```\n";
+    let mut files = vec![
+        file("project/.wiki/cafe/index.md", plan),
+        file("project/.wiki/cafe/notes.md", "# Notes\n\nLedger columns are stable.\n"),
+        file("project/.wiki/cafe/flow.pikchr", "box \"flow\""),
+    ];
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    Workspace {
+        files,
+        ..Workspace::default()
+    }
 }
 fn titles(workspace: &Workspace, path: &str) -> Vec<String> {
     let planning = workspace.planning();
@@ -742,10 +773,205 @@ fn test_planning_route_round_trips_tab_and_plan_identifiers() {
     assert!(matches!(Route::from_str("/planning"), Ok(Route::Planning { .. })));
 }
 #[test]
+fn test_planning_search_blank_empty_and_malformed_portfolios_find_nothing() {
+    let empty = Workspace::default();
+    assert!(found(&empty, "plan", SearchOptions::default(), &SearchFilters::default()).is_empty());
+    assert!(found(&workspace(), "  ", SearchOptions::default(), &SearchFilters::default()).is_empty());
+    assert!(found(&workspace(), "", regex(), &SearchFilters::default()).is_empty());
+    let malformed = Workspace {
+        files: vec![file(".wiki/bad.md", "---\ntype: Plan\ntitle: [unclosed\n---\n# Body")],
+        ..Workspace::default()
+    };
+    let planning = malformed.planning();
+    assert!(search(
+        &planning.portfolio,
+        &Corpus::new(&malformed),
+        "Body",
+        SearchOptions::default(),
+        &SearchFilters::default()
+    )
+    .is_ok());
+}
+#[test]
+fn test_planning_search_bounds_queries_results_and_snippets() {
+    let lines = (0..MATCH_LIMIT + 10).map(|index| format!("row {index}")).collect::<Vec<_>>().join("\n");
+    let workspace = Workspace {
+        files: vec![
+            file("p/.wiki/big/index.md", "---\ntype: Plan\ntitle: Big\n---\n# Goal\n"),
+            file("p/.wiki/big/rows.md", &lines),
+        ],
+        ..Workspace::default()
+    };
+    let planning = workspace.planning();
+    let corpus = Corpus::new(&workspace);
+    let results = search(&planning.portfolio, &corpus, "row", SearchOptions::default(), &SearchFilters::default()).unwrap();
+    assert!(results.more);
+    assert_eq!((results.hits.len(), results.plans()), (MATCH_LIMIT, 1));
+    let long = "q".repeat(QUERY_LIMIT + 1);
+    assert_eq!(
+        search(&planning.portfolio, &corpus, &long, SearchOptions::default(), &SearchFilters::default()),
+        Err(Problem::TooLong)
+    );
+    let marker = regex::Regex::new("needle").ok();
+    let clipped = snippet(&format!("{}needle{}", "é".repeat(100), "ü".repeat(100)), marker.as_ref());
+    assert_eq!(clipped.matched, "needle");
+    assert!(clipped.before.starts_with('…') && clipped.after.ends_with('…'));
+    assert_eq!((clipped.before.chars().count(), clipped.after.chars().count()), (49, 49));
+    assert_eq!(snippet("plain text", None).after, "plain text");
+}
+#[test]
+fn test_planning_search_case_regex_whole_word_and_duplicate_terms() {
+    let options = |case_sensitive, regex, whole_word| SearchOptions {
+        case_sensitive,
+        regex,
+        whole_word,
+    };
+    let fields = |query: &str, options: SearchOptions| found(&workspace(), query, options, &SearchFilters::default());
+    assert!(fields("alpha PLAN", options(false, false, false)).iter().any(|hit| hit.0 == Field::Title));
+    assert!(!fields("alpha PLAN", options(true, false, false)).iter().any(|hit| hit.0 == Field::Title));
+    assert_eq!(fields("plan plan", SearchOptions::default()), fields("plan", SearchOptions::default()));
+    assert!(fields("Alph", options(false, false, true)).is_empty());
+    let phases = fields(r"ALP-0[12] —", regex());
+    assert!(!phases.is_empty() && phases.iter().all(|hit| hit.0 == Field::Phase && hit.3.is_some()));
+    let planning = workspace().planning();
+    let corpus = Corpus::new(&workspace());
+    let invalid = search(&planning.portfolio, &corpus, "(", regex(), &SearchFilters::default());
+    assert!(matches!(invalid, Err(Problem::Regex(_))));
+}
+#[test]
+fn test_planning_search_covers_documents_tags_packages_assets_and_unicode() {
+    let workspace = searchable();
+    let all = SearchFilters::default();
+    let hits = |query: &str| found(&workspace, query, SearchOptions::default(), &all);
+    assert_eq!(hits("CAFÉ").first().map(|hit| hit.0), Some(Field::Title));
+    assert_eq!(hits("os:linux").iter().map(|hit| hit.0).collect::<Vec<_>>(), [Field::Tag]);
+    assert_eq!(hits("maps").iter().filter(|hit| hit.0 == Field::Package).count(), 1);
+    assert_eq!(hits("stable"), [(Field::Document, "project/.wiki/cafe/notes.md".into(), Some(3), None)]);
+    assert!(hits("flow").contains(&(Field::Asset, "project/.wiki/cafe/flow.pikchr".into(), None, None)));
+    assert!(hits("not a heading").iter().all(|hit| hit.0 == Field::Phase));
+    assert!(hits("Goal").contains(&(Field::Heading, "project/.wiki/cafe/index.md".into(), Some(8), None)));
+    assert_eq!(file_types(&workspace.planning().portfolio), [MimeType::Markdown, MimeType::Pikchr]);
+}
+#[test]
+fn test_planning_search_filters_by_source_file_type_and_path() {
+    let workspace = searchable();
+    let hits = |filters: SearchFilters| found(&workspace, "e", SearchOptions::default(), &filters);
+    let assets = hits(SearchFilters {
+        field: Some(Field::Asset),
+        ..SearchFilters::default()
+    });
+    assert_eq!(assets.len(), 1);
+    let pikchr = hits(SearchFilters {
+        file_type: Some(MimeType::Pikchr),
+        ..SearchFilters::default()
+    });
+    assert_eq!(pikchr, assets);
+    let notes = hits(SearchFilters {
+        path: "NOTES.md".into(),
+        ..SearchFilters::default()
+    });
+    assert!(!notes.is_empty() && notes.iter().all(|hit| hit.1.ends_with("notes.md")));
+}
+#[test]
+fn test_planning_search_keeps_bucket_identity_and_stable_order() {
+    let plan = "---\ntype: Plan\ntitle: Twin\n---\n# Goal\n\nShared words.\n";
+    let workspace = Workspace {
+        files: vec![file("bucket-1/.wiki/twin.md", plan), file("bucket-2/.wiki/twin.md", plan)],
+        buckets: BTreeMap::from([
+            ("bucket-1".into(), bucket("github", "org/one")),
+            ("bucket-2".into(), bucket("gitlab", "group/two")),
+        ]),
+        ..Workspace::default()
+    };
+    let planning = workspace.planning();
+    let corpus = Corpus::new(&workspace);
+    let run = || {
+        search(
+            &planning.portfolio,
+            &corpus,
+            "shared",
+            SearchOptions::default(),
+            &SearchFilters::default(),
+        )
+        .unwrap()
+    };
+    let results = run();
+    assert_eq!(results, run());
+    let plans = results.hits.iter().map(|hit| hit.plan.id.to_string()).collect::<BTreeSet<_>>();
+    assert_eq!((results.hits.len(), plans.len()), (2, 2));
+    let twins = found(&workspace, "twin", SearchOptions::default(), &SearchFilters::default());
+    assert_eq!(
+        twins.iter().map(|hit| hit.0).collect::<Vec<_>>(),
+        [Field::Title, Field::Path, Field::Title, Field::Path]
+    );
+}
+#[test]
+fn test_planning_search_links_phases_to_the_tracker_and_plans_to_overview() {
+    let planning = workspace().planning();
+    let corpus = Corpus::new(&workspace());
+    let results = search(
+        &planning.portfolio,
+        &corpus,
+        "Remaining: 2 hours",
+        SearchOptions::default(),
+        &SearchFilters::default(),
+    )
+    .unwrap();
+    let hit: &Hit<'_> = results.hits.first().unwrap();
+    assert_eq!(
+        (hit.field, hit.phase.map(|phase| phase.id.to_string())),
+        (Field::Phase, Some("ALP-01".into()))
+    );
+    assert_eq!(hit.location(), "alpha/.wiki/alpha.md:32");
+    assert_eq!(
+        hit.route(),
+        Route::Planning {
+            ptab: TabType::Phases.name().into(),
+            pplan: hit.plan.id.to_string(),
+            pphase: "ALP-01".into()
+        }
+    );
+    let goal = search(
+        &planning.portfolio,
+        &corpus,
+        "Exercise phase parsing",
+        SearchOptions::default(),
+        &SearchFilters::default(),
+    )
+    .unwrap();
+    let section = goal.hits.first().unwrap();
+    assert_eq!((section.field, section.phase), (Field::Section, None));
+    assert_eq!(
+        section.route(),
+        Route::Planning {
+            ptab: TabType::Overview.name().into(),
+            pplan: section.plan.id.to_string(),
+            pphase: String::new()
+        }
+    );
+    assert!(Route::from_str(&section.route().to_string()).is_ok());
+}
+#[test]
+fn test_planning_search_list_phases_end_at_their_last_item_line() {
+    let plan = "---\ntype: Plan\ntitle: Ledger\n---\n\n# Execution phases\n\n1. Draft the ledger\n   with continued detail\n2. Publish the ledger\nClosing remark outside the list.\n";
+    let workspace = Workspace {
+        files: vec![file("project/.wiki/ledger.md", plan)],
+        ..Workspace::default()
+    };
+    let all = SearchFilters::default();
+    let hits = |query: &str| found(&workspace, query, SearchOptions::default(), &all);
+    assert!(hits("continued detail").iter().all(|hit| hit.0 == Field::Phase && hit.3.is_some()));
+    assert!(hits("Publish").iter().any(|hit| hit.0 == Field::Phase && hit.2 == Some(10)));
+    assert_eq!(
+        hits("Closing remark"),
+        [(Field::Section, "project/.wiki/ledger.md".into(), Some(11), None)]
+    );
+}
+#[test]
 fn test_planning_tabs_default_to_the_leftmost_overview() {
     let items = TabType::tabs();
     let names: Vec<&str> = items.iter().map(|item| item.name.as_str()).collect();
-    assert_eq!(names, ["overview", "phases", "network"]);
+    assert_eq!(names, ["overview", "phases", "network", "search"]);
     assert_eq!(active_name(&items, ""), TabType::Overview.name());
     assert_eq!(active_name(&items, "unknown"), TabType::Overview.name());
     assert_eq!(TabType::from(""), TabType::Overview);

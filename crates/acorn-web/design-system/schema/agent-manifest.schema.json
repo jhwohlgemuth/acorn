@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:acorn-workspace-design-system:schema:agent-manifest:1",
+  "title": "ACORN Workspace Design System agent replication manifest",
+  "description": "Schema version 1.0.0. Machine-readable guidance for agents that replicate ACORN presentation in a downstream consumer. Guidance is split into four mandatory categories: recommended structure, required accessible behavior, optional visual effects, and prohibited claims or effects. The manifest is package data: it grants no execution authority and names no network endpoint. Rule-ID uniqueness and target resolution (component, pattern, theme, token, asset, and component#state references) are enforced by design-system/schema/tests.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "package", "contract", "schemas", "consumers", "inputs", "guidance"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Version of this schema the document conforms to.",
+      "const": "1.0.0"
+    },
+    "kind": {
+      "const": "acorn-design-agent-manifest"
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "const": "acorn-workspace-design-system" },
+        "version": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "contract": {
+      "description": "Package-relative path to the publication contract the manifest follows.",
+      "$ref": "#/$defs/relativePath"
+    },
+    "schemas": {
+      "description": "Schema versions the package's documents conform to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens", "theme", "component", "agentManifest"],
+      "properties": {
+        "tokens": { "$ref": "#/$defs/semver" },
+        "theme": { "$ref": "#/$defs/semver" },
+        "component": { "$ref": "#/$defs/semver" },
+        "agentManifest": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "consumers": {
+      "description": "Consumer IDs from consumers.json that this guidance targets.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["vanilla-html-reference", "dioxus-reference"] }
+    },
+    "inputs": {
+      "description": "Package files an agent may read. Only local package-relative paths.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/input" }
+    },
+    "guidance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recommendedStructure", "requiredAccessibleBehavior", "optionalVisualEffects", "prohibited"],
+      "properties": {
+        "recommendedStructure": {
+          "description": "Structure an agent should follow; deviations are allowed when semantics are preserved.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/rule" }
+        },
+        "requiredAccessibleBehavior": {
+          "description": "Behavior a replication must implement; omitting it breaks the contract.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/rule" }
+        },
+        "optionalVisualEffects": {
+          "description": "Polish an agent may omit; each effect names its reduced-motion and forced-colors fallback.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/effect" }
+        },
+        "prohibited": {
+          "description": "Claims or effects an agent must not make or produce.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/prohibition" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$"
+    },
+    "relativePath": {
+      "description": "Package-relative local path; see tokens.schema.json.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*$"
+    },
+    "target": {
+      "description": "What a rule applies to: '*' for the whole package, or <kind>:<id>, optionally with #<state-id> for a component state.",
+      "type": "string",
+      "pattern": "^(?:\\*|(?:component|pattern|theme|token|asset):[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:#[a-z][a-z0-9]*(?:-[a-z0-9]+)*)?)$"
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/target" }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["foundations", "themes", "components", "semantic-css", "recipes", "assets", "licenses", "contract", "prose"] },
+        "path": { "$ref": "#/$defs/relativePath" }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "statement", "appliesTo"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "statement": { "$ref": "#/$defs/text" },
+        "appliesTo": { "$ref": "#/$defs/targets" },
+        "rationale": { "$ref": "#/$defs/text" }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "statement", "appliesTo", "reducedMotion", "forcedColors"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "statement": { "$ref": "#/$defs/text" },
+        "appliesTo": { "$ref": "#/$defs/targets" },
+        "reducedMotion": {
+          "description": "Fallback under prefers-reduced-motion: reduce.",
+          "$ref": "#/$defs/text"
+        },
+        "forcedColors": {
+          "description": "Fallback under forced-colors: active.",
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "prohibition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "statement", "appliesTo"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["claim", "effect"] },
+        "statement": { "$ref": "#/$defs/text" },
+        "appliesTo": { "$ref": "#/$defs/targets" },
+        "rationale": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

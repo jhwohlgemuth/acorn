@@ -1,10 +1,35 @@
+## Integration review — 2026-12-13
+
+- Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.
+- GAT-00, DBA-02, SPD-04, PWB-06 through PWB-09 and WDS-01/02 have code and fixture evidence. Browser authentication remains memory-only. Tenant consent and native cache acceptance remain external.
+- BWP-03 has direct Rust operations, 17 passing real WASM tests and ten release exports. Paired bundled Discover/Validate timings and raw, gzip and Brotli measurements remain open. Keep the comparison independent of other browser edits.
+- Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
+- Start ACK-02 and ACK-04 first. The [ready inventory](.wiki/parallel-execution.md#ready-phase-inventory) lists 45 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
+
+## Implementation — Conversational RAD assistance (ACK)
+
+- Plan: `.wiki/features/assisted-rad-workspace.md`; active phase: none; ACK-01 and ACK-01A complete and pruned; ACK-02 and ACK-04 ready (independent locks).
+- Decisions: `crates/acorn-web/assistant/transport-decision.md` (service boundary) and `crates/acorn-web/assistant/contract.md` with `bridge.schema.json` (version 1 wire contract), all dated 2026-12-13. The contract budgets the 160 KiB body as message 8 KiB, turns 24 KiB and source 120 KiB; fingerprints are `sha256:` plus lowercase hex of the content bytes; replies cite diagnostics by index; proposals stay explanation-only until ACK-06.
+- Baseline: `0492bffc` plus pre-existing uncommitted tree. These phases wrote only the assistant docs, one paragraph in `crates/acorn-web/README.md`, and `.wiki` plan/index/lock/network entries. Concurrent `.wiki` edits by other work were left untouched.
+- Verified state: the ACK-01 Chromium sketch passed the auth, CORS, fixture and cancellation checks, and found that ACK-04 must return a readable 413. A scratch validator using the workspace `jsonschema` 0.57.0 crate (offline) accepted 12/12 schema examples, rejected 26/26 invalid cases and accepted 3/3 boundary cases. The current release bundle and web sources contain no provider key, provider variable name or assistant path. No live provider was called; a public HTTPS Pages page calling a loopback service is still unobserved (ACK-03).
+- Budget: ACK-01 about 1.5 h; ACK-01A about 1.5 h.
+- Next action: run ACK-04 (service under `crates/acorn-web/assistant/server/`) or ACK-02 (Oakley consent in `src/assistant.rs`); they do not share files.
+
+## Implementation — Workspace dependency audit (AUD)
+
+- AUD-01 is complete and pruned. No active phase. AUD-02 and AUD-03 are ready after release of the Workspace graph lock.
+- Baseline: `0492bffc` plus the uncommitted tree, including a concurrent `scraper` lockfile addition with no advisories. AUD-01 changed only the plan and `.wiki` index/lock/network entries; no manifest, lockfile or Makefile edit.
+- Verified state: advisory database refreshed to commit `9af89d8d` (2026-12-11); `cargo audit --json` (0.22.1) reports 58 vulnerability entries, 57 not ignored, across 23 packages. `cargo update --dry-run -p` reaches patched versions for 35 entries. `cargo tree -i` paths for all 25 package versions, with default and all features, plus a `wasm32-unknown-unknown` check are recorded in the plan. 16 of 19 Makefile ignores match nothing.
+- Budget: AUD-01 about 2 active hours.
+- Next action is to claim Workspace graph for AUD-02. Preserve the optional parser changes. AUD-03 owns CI/build.
+
 ## Implementation — Planning workspace (PWB)
-- Plan: `.wiki/features/planning-workspace/index.md`; active phase: none; state: PWB-01–08 complete; PWB-09 ready; PWB-15 planned.
+- No active phase. PWB-01 through PWB-09 are complete. PWB-10 and PWB-15 are ready.
 - Authorized scope and decisions: "Execute next phase of PWB" (2026-12-11) → PWB-06; "Start PWB-07" (2026-12-12) → PWB-07; "Start PWB-08" (2026-12-12) → PWB-08, with "reuse as much code as possible, refactor existing code to be more reusable". Phase deep links use `pphase`; phase fields are parsed in `acorn-web`. Plan Network reuses `graph.js` and shared chrome in `graph_view.rs` rather than a second pan/zoom. Write-set amendments: PWB-06 `session.rs`, `workspace.rs`; PWB-07 `ui.rs`, `planning/overview.rs`, sample `.wiki` files; PWB-08 `graph_view.rs` (new), `research_graph.rs`, `main.rs`, `assets/graph.js`, `planning/phases.rs`.
-- Baseline and local work: `3dcc01a0`; uncommitted PWB-06–08: `crates/acorn-web/src/planning/{mod,overview,phases,network,sample}.rs`, `src/graph_view.rs`, `assets/examples/planning/.wiki/`, `main.rs`, `ui.rs`, `session.rs`, `workspace.rs`, `research_graph.rs`, `assets/{app.css,graph.js}`, `src/tests/planning.rs`, `scripts/parity-smoke.mjs`, `.wiki` reconciliation.
+- Baseline and local work: `3dcc01a0`; PWB-06–08 in `a7b0b742`: `crates/acorn-web/src/planning/{mod,overview,phases,network,sample}.rs`, `src/graph_view.rs`, `assets/examples/planning/.wiki/`, `main.rs`, `ui.rs`, `session.rs`, `workspace.rs`, `research_graph.rs`, `assets/{app.css,graph.js}`, `src/tests/planning.rs`, `scripts/parity-smoke.mjs`, `.wiki` reconciliation.
 - Verified state: `cargo nextest run -p acorn-web` 197 passed; Clippy no warnings; wasm32 check passed; fmt clean; `graph-force.test.mjs` passed; planning wiki validator passed. In-app browser checks on the dev build covered Overview, the Phase Tracker and Plan Network (layers, force, selection, list keys, neighborhoods) and the research Graph page, with no console errors other than dev hot-reload sockets. The `parity-smoke.mjs` Planning steps have not run and have no Plan Network step. `make lint`/`make test` not run.
-- Remaining work: PWB-09 onward; PWB-15.
-- Next action: claim the `planning search surface` lock and start PWB-09 with `crates/acorn-web/src/planning/search.rs`, adding a `search` tab to `planning::tabs()`.
+- Search uses the fourth tab and retains the query across plan and phase navigation. Detail and safe document rendering remain open.
+- Next action is PWB-10 under the planning document and asset lock or PWB-15 under the service JSON contract.
 
 ## Implementation — TOML document support (TOM)
 - Plan: `.wiki/features/toml-document-support.md`; active phase: none; state: TOM-01 to TOM-06 and TOM-08 complete and pruned (TOM-01 committed as `0a783bd6`, TOM-02 and TOM-03 as `506fd444`, TOM-04 to TOM-06 as `221edd3c`; TOM-08 uncommitted on `11d0307d`); TOM-09 and the new TOM-11 (browser workspace TOML entries) ready; TOM-07 owner-deferred; TOM-10 blocked on a cargo-fuzz host.
@@ -25,14 +50,14 @@
 - Next action: record the owner's namespace and stability choices in the plan's Open decisions, then unblock AID-02.
 
 ## Implementation — Gather extraction
-- Plan: [.wiki/features/gather-extraction.md](.wiki/features/gather-extraction.md); active phase: none; state: blocked at GAT-00 workspace manifest ownership. GAT-01 is accepted; GAT-02 has implemented pure normalization but still needs CSS/HTML extraction.
+- [Gather extraction](.wiki/features/gather-extraction.md) has no active phase. GAT-00 and GAT-01 are complete. GAT-02 has normalization and needs CSS/HTML extraction.
 - Authorized scope: Execute as much GAT unattended as possible alongside ABW. Preserve ABW/model-acquisition edits. No dependency changes while ABW owns the workspace manifest lock.
 - Baseline: `234909f1` plus existing dirty ABW, model-acquisition, release/build and wiki changes. This work adds `crates/acorn-lib/src/io/gather/{mod,extraction}.rs`, its registration in `io/mod.rs`, and `crates/acorn-lib/tests/gather_extraction.rs`; only GAT-specific wiki summaries and this checkpoint were reconciled.
 - Implemented: Immutable `FIELD=CSS` requests for text-valued title/subtitle/section fields; separate attribute and requiredness policies; duplicate-field rejection; source-labelled match values with first-match indexes, Unicode whitespace normalization, stable deduplication, scalar ambiguity errors, and missing-required detection. Supplied values remain unvalidated candidates; no HTML parser, transport, inference or CLI behavior is claimed.
 - Verified on the uncommitted tree: `cargo test -p acorn-lib --test gather_extraction --locked` (8 passed); `cargo check -p acorn-lib --features analysis --locked`; `cargo clippy -p acorn-lib --features analysis --lib --locked -- -D warnings`; `cargo check -p acorn-lib --no-default-features --features wasm --target wasm32-unknown-unknown --locked`; changed-file rustfmt; planning wiki validation; `git diff --check`. Test compilation emitted macOS sandbox xcrun/linker cache warnings but exited successfully. `cargo clippy -p acorn-lib --test gather_extraction --locked -- -D warnings` also passed after fixing the alloc import and test indexing.
-- Blockers: Optional HTML/CSS parser and feature wiring require the ABW-owned manifest lock. No existing GAT shared module or direct parser dependency existed, so the plan now has GAT-00 and corrected `io/gather` paths. Remaining phases depend on DOM extraction; no independent eligible implementation remains. Shared architecture documentation and final workspace gates must be reconciled with ABW at integration.
+- The optional parser passed feature and MSRV checks on December 13. Workspace graph is released.
 - Budget: Approximately 15 active minutes across the contract and normalization slice; each remains below the five-hour ceiling.
-- Next action: After ABW explicitly releases the manifest lock, verify `scraper` 0.29.0 MSRV/license and optional feature wiring in GAT-00, then compile selectors and extract fixture HTML through the existing normalization API in GAT-02. Primary parser API/feature sources are linked in the plan. Continue GAT-03 onward only after deterministic extraction acceptance.
+- Next action is GAT-02. Compile selectors and exercise fixture HTML through the existing normalization API before transport work.
 
 ## Implementation — Shared intake and approval experience
 
@@ -99,7 +124,7 @@
 - Authorized scope: Complete RON-05/06 without changing unrelated Power Platform wiki work or broadening RON to RAD and export formats.
 - Verified state: `.acorn.ron` has lowest default configuration precedence; explicit RON loads, writes, previews, and codec operations use the private adapter. Check recognizes canonical and explicit custom RON and stdin with `--format ron --standard acre`. Canonical ACRE formatting selects `.acorn.ron` in directories, preserves omitted fields and ordered `auth.profiles`, removes comments, and leaves invalid input unchanged. The RON library suite passed 11 tests and the CLI formatter suite passed 18. Final `make test` passed 3,032 tests with 18 skipped; read-only all-features Clippy, `cargo fmt --check`, `make check-portable` including WASM tests, and `mdbook build docs` passed. `make audit` passed dependency-usage analysis but failed on 38 advisory findings in the unchanged workspace lockfile; this repository-wide gate is separate from the RON implementation. The earlier analysis-feature `io::config` run had one intake-validation failure on an empty branch; that test was not rerun in the final matrix.
 - Remaining work: None for RON. The workspace dependency audit remains open separately.
-- Next action: Complete AUD-01 triage under the Workspace graph lock, then remediate the findings in bounded dependency groups.
+- Next action: AUD-01 triage completed 2026-12-13 (see the dependency audit section); continue with AUD-02.
 
 ## Implementation — PA-40A reviewer usability and report fidelity
 
@@ -119,9 +144,9 @@
 - Authorized scope: Separate service/RPC, SharePoint provider, and database artifact API locks. No operational SharePoint tenant, Power Platform, renderer, CLI, or workspace-graph changes.
 - Baseline and local work: Started from `75cc88ec`; the three code write sets and their plan files changed. Shared portfolio index, dependency network, and parallel guide were reconciled after the separate handoffs. Concurrent PA-40A edits in its acceptance record and this file are unrelated and preserved.
 - Verified state: ACD-07 added injected server registry, bearer token, and shutdown with standalone serving retained; `cargo test -p acorn-server` passed 14 tests, focused Clippy and rustdoc passed. SPD-06 resolves bounded Graph site/drive/item metadata with revision evidence; six mock-server tests passed under `--features auth`, with focused Clippy and rustfmt check. DBA-01 added a validated file/current-activity/revision selector; three tests passed under `--features analysis`, with rustfmt check. No live tenant, native host, or database artifact rendering acceptance is claimed.
-- Remaining work: ACD-03 daemon history, SPD-04 browser authorization and SPD-24 cache coordination, and DBA-02 SQLite resolution remain ready on their stated locks. SPD-07 waits for SPD-04. ACD-03 and SPD-24 serialize on workspace graph changes.
+- The browser grant and SQLite resolver are complete. SPD-07, SPD-13, SPD-24, DBA-03 and DBA-04 are ready under their plan locks.
 - Final integration: `cargo clippy --workspace --no-deps --all-features --all-targets -- -D warnings` passed after a bounded SPD test-lint repair; `cargo fmt --all -- --check` passed; `make test` passed 3,040 tests with 18 skipped (nextest flagged one leaky test without failing the run). The planning wiki validator and `git diff --check` passed before the final evidence update.
-- Next action: Start ACD-03, SPD-04, or DBA-02 under their separate locks; serialize ACD-03 with SPD-24 and PID-06 workspace-graph phases.
+- Serialize ACD-03 with SPD-24 and PID-06 workspace graph changes. Follow the current ACK priority.
 - Review repair: `DocumentPath::from_source` now rejects requests outside an explicit source scope restriction; seven table cases cover equal/subset and unrestricted acceptance plus broader/disjoint/empty rejection. Resolver production code and its mock handler no longer use question-mark propagation or early returns; explicit server token validation uses a result expression. Seven resolver tests and 14 server tests passed, along with each package's all-target Clippy and changed-file formatting. The shared wiki validator passed. The later workspace Clippy and `make test` attempts were blocked by missing variant documentation in concurrently developed `crates/acorn-web/src/operations.rs`; the earlier full-suite pass above predates these review repairs and browser additions.
 
 ## Implementation — acornd history, runners, scheduler, and control
@@ -229,7 +254,7 @@
 - Remaining work: BWP-03 and BWP-06 are ready; see the plan.
 - Budget: about 2.5 active hours across BWP-01/02 (estimate).
 - Blockers / failed approaches: none. Known trade-off: first operation waits for the worker's WASM instance (about 90 ms) and each operation adds about 20 ms of message overhead.
-- Next action: BWP-03 — expose Rust-returning acorn-wasm functions so the worker skips the JsValue round trip.
+- Next action is BWP-03 paired measurements on the same bundled examples. The worker already uses Rust-returning operations.
 
 ## Implementation — Browser workspace persistence and repository tokens (ABW-39/41/38/40 accepted)
 

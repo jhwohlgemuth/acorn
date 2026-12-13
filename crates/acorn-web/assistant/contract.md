@@ -1,0 +1,153 @@
+# Oakley assistant contract
+
+Status: frozen on 2026-12-13 as version 1. This is the wire contract between browser Oakley and the ACORN assistant service chosen in the [transport decision](transport-decision.md). [`bridge.schema.json`](bridge.schema.json) is its machine-readable form; when the two disagree, fix whichever is wrong in the same change. A breaking change needs a new path prefix (`/v2/`).
+
+## Rules that apply everywhere
+
+- **Encoding:** every body is UTF-8 JSON with `Content-Type: application/json`. Objects reject unknown fields. Byte limits below count UTF-8 bytes of the JSON serialization; the schema's `maxLength` values count characters and are only a coarse first check.
+- **Untrusted text:** every string a model or the service operator produces (`text`, `summary`, `data_handling`, `expected`, `replacement`) is display data. Dioxus renders it through text interpolation, never `dangerous_inner_html`, and never treats it as a command, path, URL or instruction.
+- **No authority fields:** no request or reply field names a tool, a command, a file to open, a URL to fetch or HTML to render. Cards point at data the browser already holds; they cannot run anything.
+- **No transcript storage:** the service keeps nothing between requests except the in-memory session. The browser resends a bounded history every turn.
+- **Request options:** the browser always sends `credentials: "omit"`, `redirect: "error"`, `cache: "no-store"` and `referrerPolicy: "no-referrer"`.
+
+## Connect: `POST /v1/sessions`
+
+Header `Authorization: Bearer <access>`, where the access bearer is 32–4096 printable ASCII characters. Body: `{}`.
+
+Reply `201`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `session` | 43 base64url characters | Opaque 256-bit session bearer. Page memory only. |
+| `expires_in` | integer, 60–1800 | Seconds until expiry if idle. |
+| `service.provider` | `"fixture"` or `"openai-compatible"` | Configured provider kind. |
+| `service.model` | 1–256 characters, no control characters | Configured model name. |
+| `service.data_handling` | 1–512 characters | Operator's statement of where messages go and how long the provider keeps them. Shown before consent. |
+
+Connecting sends no message and no file. Oakley shows `service` to the user before asking for consent.
+
+## Ask: `POST /v1/chat`
+
+Header `Authorization: Bearer <session>`. The whole body is at most 160 KiB (163,840 bytes).
+
+| Field | Type | Limit |
+| --- | --- | --- |
+| `message` | string, at least one non-whitespace character | 8,192 characters and 8 KiB serialized |
+| `turns` | array of `{role, text}` | At most 18 entries and 24 KiB serialized. `role` is `"user"` (text ≤ 8,192 characters) or `"assistant"` (text ≤ 16,384 characters). The browser drops the oldest turns until the array fits. |
+| `source` | optional object, described below | 120 KiB serialized |
+
+Without `source`, only the message and turns leave the browser.
+
+### `source`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `label` | 1–256 characters | The workspace path, shown to the model as a name only. The service never opens it. |
+| `format` | `"json"`, `"jsonc"`, `"yaml"`, `"markdown"`, `"zon"` or `"other"` | Document format. `"other"` means explanation only: no fix proposals. |
+| `content` | string | Exact text of the selected file as held in the workspace. |
+| `fingerprint` | `sha256:` followed by 64 lowercase hex digits | SHA-256 of the UTF-8 bytes of `content`. |
+| `validation` | optional object | The browser's validation result for this file, projected below. Absent when the file has not been validated or the result is stale. |
+
+`validation` holds `valid` (boolean), `diagnostic_count` (integer), `truncated` (boolean) and `diagnostics`: at most 50 entries, in the browser's order. Each diagnostic is projected from the WASM validation result as:
+
+| Field | Type |
+| --- | --- |
+| `category` | `"schema"`, `"link"`, `"prose"`, `"quality"`, `"compute"`, `"fair"`, `"readability"` or `"crosswalk"` |
+| `kind` | `"parse"` or `"validation"` |
+| `severity` | `"error"`, `"warning"`, `"info"` or `"suggestion"` |
+| `code` | string ≤ 128 characters, or `null` |
+| `path` | string ≤ 512 characters, or `null` |
+| `message` | string ≤ 1,024 characters |
+
+The WASM result's free-form `params` is not sent. When more than 50 diagnostics exist, or the serialized `source` would pass 120 KiB, the browser keeps the first entries that fit and sets `truncated` to `true`; `diagnostic_count` stays the real total. If `content` alone does not fit, the browser refuses to send and tells the user, as the Desktop panel does today.
+
+### Reply `200`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `text` | 1–16,384 characters | The answer. Untrusted display text. |
+| `provenance` | `{provider, model}` | Must equal the session's `service.provider` and `service.model`. If not, the browser discards the reply, clears consent and reports that the service changed. |
+| `grounding` | `"diagnostic"`, `"general"` or `"unsupported"` | `"diagnostic"`: the answer is about the sent findings and has at least one reference. `"general"`: general knowledge, labeled as such. `"unsupported"`: a request the assistant does not handle. |
+| `references` | array, at most 16 | `{diagnostic: n}`, where `n` indexes the request's `source.validation.diagnostics`. |
+| `cards` | array, at most 8 | Display cards, described below. |
+
+The browser rejects the whole reply if any index is out of range for what it sent, or if it sent no `source`. It renders a referenced finding from its own copy of the diagnostic, never from text in the reply.
+
+### Cards
+
+A **finding card** is `{kind: "finding", diagnostic: n}`. The browser draws it from its own diagnostic `n`.
+
+A **proposal card** suggests a change but cannot apply it:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `kind` | `"proposal"` | |
+| `id` | 1–64 characters of `A–Z a–z 0–9 _ -` | Unique within the reply. |
+| `summary` | 1–512 characters | Untrusted description. |
+| `fingerprint` | `sha256:` + 64 hex | The source fingerprint the proposal was made against. |
+| `diagnostic` | optional index | The finding it addresses. |
+| `edits` | 1–8 entries of `{expected, replacement}` | Each string at most 4,096 characters. `expected` must occur in the source. |
+
+A proposal whose fingerprint differs from the one the browser sent, whose `format` was `"other"`, or that arrives before the browser supports reviewed fixes is shown as explanation text only, with no Accept button. Accept and Decline belong to Dioxus; applying an accepted edit goes through the existing fix approval and planning path described in the [inference trust boundary](../../../ARCHITECTURE.md#inference-trust-boundary).
+
+## Errors
+
+Every error reply has the body `{error: <code>}`, plus `retry_after` (seconds, 1–3600) on `429`. No provider error text is forwarded.
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 401 | `unauthenticated` | Missing, wrong or expired bearer; an access bearer used on `/v1/chat`. |
+| 403 | `origin_forbidden` | `Origin` is not on the allowlist. A browser cannot read this body; it sees a network error. |
+| 404 | `not_found` | Unknown path. |
+| 405 | `method_not_allowed` | A method other than `POST` (or `OPTIONS` for preflight). |
+| 413 | `payload_too_large` | `Content-Length` over 160 KiB, answered before reading the body. |
+| 415 | `unsupported_media_type` | Not `application/json`. |
+| 422 | `invalid_request` | Bad JSON, unknown field, or a limit in this contract broken. |
+| 429 | `busy` | A request is already running for this session. |
+| 429 | `rate_limited` | Per-session or per-access-bearer rate limit reached. |
+| 502 | `provider_failed` | The model provider failed or returned something the service could not turn into a valid reply. |
+| 504 | `timeout` | The 60-second service deadline passed. |
+
+## Cancellation
+
+Cancel aborts the browser `fetch`. There is no cancel request or cancel reply on the wire. The service treats the closed connection as cancellation, aborts its provider call and releases the session's `busy` slot. The browser shows "Cancelled", adds no assistant turn, and keeps the user's message in the composer so it can be sent again.
+
+## Consent
+
+Consent is a record the browser keeps in memory:
+
+`{origin, provider, model, source: null | {label, fingerprint}}`
+
+Send is enabled only while the current values match the record the user confirmed. Consent is always needed, even without a file, because the message itself leaves the browser. Each of these clears consent:
+
+1. The service origin changes.
+2. A new session is created, even if provider and model are the same.
+3. A reply's `provenance` differs from the session's `service`.
+4. Sharing is turned on or off.
+5. The selected file changes, is edited (its fingerprint changes) or is cleared.
+6. The conversation is cleared.
+
+Rules 1, 2, 5 and 6 also clear the conversation. When a shared file changes mid-conversation, earlier turns may quote the old content, so the browser starts a new conversation rather than mix two versions.
+
+### Examples
+
+| Situation | Consent | Conversation |
+| --- | --- | --- |
+| User confirms with `a.json` shared, then asks two questions | Kept | Kept |
+| User edits `a.json` and saves; the fingerprint changes | Cleared | Cleared |
+| User turns sharing off to ask a general question | Cleared | Kept |
+| Session expires; Oakley reconnects to the same service | Cleared | Cleared |
+| Operator switches the model while a session is open; the next reply names the new model | Cleared, reply discarded | Kept |
+
+## Fixture provider
+
+The `fixture` provider answers without network access, deterministically from the request:
+
+- A message starting with `fixture:general` returns `grounding: "general"`.
+- A message starting with `fixture:finding` with a `source` that has diagnostics returns `grounding: "diagnostic"`, a reference to diagnostic `0` and a finding card for it.
+- A message starting with `fixture:proposal` returns a proposal card made against the sent fingerprint.
+- `fixture:slow` waits 5 seconds before a general reply, so tests can cancel it.
+- `fixture:provider-error` returns `502 provider_failed`; `fixture:timeout` waits past the deadline and returns `504 timeout`.
+- Any other message returns `grounding: "unsupported"`.
+
+The schema's `examples` are the reference replies for these cases.

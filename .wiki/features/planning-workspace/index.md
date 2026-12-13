@@ -4,7 +4,7 @@ type: Plan
 title: Integrate planning portfolios into the ACORN Browser Workspace
 description: Migrate the useful OKF Plan Browser capability into ACORN web/Desktop as a native Planning page, a multi-skill catalog, and a Waza-backed skill development workflow.
 created: "2026-12-10"
-updated: "2026-12-12"
+updated: "2026-12-13"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-wasm, acorn-web, acorn-desktop, acorn-cli]
@@ -38,6 +38,12 @@ PWB-04 and PWB-05 are complete. Durable evidence is code, rustdoc and tests:
 - **Tree semantics:** loaded-tree folders named exactly `.wiki` render the new `planning` icon, a bordered **Planning wiki** text badge, an accent border and an explanatory title; lookalikes such as `.wiki-backup` do not. When any wiki is loaded, project folders carry a **Project with planning wiki**, **Standalone planning wiki** or **Project without planning wiki** badge and `data-source-mode`; the tree header lists wiki and mode counts, and each repository bucket lists its planning-wiki count. Forced-colors mode keeps badges and the border in `CanvasText`.
 - **Assets:** `.pdf` and `.pikchr` files are accepted only beneath a `.wiki` directory, in the local picker/drop path (`effects.js`), both remote loaders (`remote.js`, including GitLab GraphQL binary batches) and Rust `valid_path`, which composes `WorkspacePath::from(path)` safety, format and planning-asset checks. PDFs are stored as verified `data:application/pdf;base64,` URLs (`%PDF-` header, canonical base64, 16 MiB file limit); Pikchr stays UTF-8 text. `SuppliedFile::stored_size` verifies raster and PDF data URLs through `MimeType::signature`, which now recognizes PDF. `MimeType::is_media` (images and PDFs) excludes them from editor content, text tools and tree selection until PWB-10 adds a viewer.
 - **Validation:** `cargo nextest run --package acorn-web --package acorn-wasm` passed 220 tests; Clippy for both crates added no warnings; both passed `cargo check --target wasm32-unknown-unknown`; `remote.test.mjs` passed 36 tests (GitHub and GitLab `.wiki` asset acceptance and rejection); oxlint passed on the changed scripts. Browser check (2026-12-11, uncommitted tree on `7fd29f15`, `make web-build` release output, Playwright Chromium, dark theme): a local folder holding a project wiki, a standalone wiki and a no-wiki project loaded 6 files with the `.wiki-backup` PDF skipped; the header read "2 planning wikis · 1 project with planning wiki · 1 project without planning wiki · 1 standalone planning wiki"; Enter toggled folder disclosures; the `.wiki` folder showed the icon, badge and a 3px accent; the PDF leaf was disabled; no page errors. Forced-colors and 200% zoom renders were inspected. The full `parity-smoke.mjs` run stopped at an unrelated earlier step (line 257, Review diagnostics dialog `.diagnostic-location`), so its new `.wiki` step has not run there; light/USWDS/Retro themes, screen readers and remote GitHub/GitLab browser loads were not observed.
+
+# Planning Search — 2026-12-13
+
+`crates/acorn-web/src/planning/search.rs` adds the fourth **Search** tab (`ptab=search`). It matches with the shared `SearchField`/`SearchPattern` toggles (match case, regex, whole word) over titles, descriptions, entrypoint and document paths, repositories, tags and packages (deduplicated), headings, section lines, phase headings and bodies (each line is attributed to the phase that owns it, including fenced lines), adjacent document lines read from bounded `.wiki` Markdown, and asset paths. Filters (source, file extension, path substring) apply before limits. Results are frozen in authoritative queue order; within a plan the order is front matter in `Field` order, entrypoint lines, documents, then assets. Collection stops at 5,000 matches (`more`), 200 are drawn, queries over 256 characters are refused (`Problem::TooLong`), and invalid regexes are `Problem::Regex`. Snippets keep 48 characters of context around the first highlighted occurrence and are char-boundary safe. Deep links: phase matches go to `ptab=phases&pplan&pphase`, and every other match goes to `ptab=overview&pplan`. Plan identity keeps buckets apart. Documents with no readable text are reported as a warning. Query and filter state lives in the Planning page, not the URL. Validation (2026-12-13, uncommitted on `a7b0b742`): `cargo nextest run -p acorn-web` passed 207 tests, including 7 new search tests. `cargo clippy -p acorn-web --no-deps --all-targets` reported no warnings. rustfmt and stylelint were clean on the changed files. An in-app browser check on the `make web-dev` build covered the sample wiki (literal, regex, invalid regex, phase deep link and back with the query kept), 375px mobile, and Grid and light themes. No console errors appeared beyond one stale module load during a hot rebuild. That development run did not cover the release build, forced colors or screen readers.
+
+The December 13 integration run at `0492bffc` plus working changes passed 207 web tests and 54 WASM adapter tests. A separate release Chromium check loaded the sample, verified the Overview counts and eight phase controls, opened Graph and followed a Search result to FNS-01. The query survived the return to Search. The 375-pixel forced-colors check found no horizontal overflow. The Pages suite passed. Broader parity stopped before Planning at the Checks drawer location action. Both cross-engine runs stopped at a duplicate load-status match. Retain those gaps and observed assistive-technology acceptance for PWB-14.
 
 # Planning navigation
 
@@ -188,22 +194,11 @@ Capabilities ACORN must add or generalize:
 
 # Execution phases
 
-## PWB-09 — Add Planning Search
+## PWB-10 — Add safe plan detail, Markdown, and `.wiki` assets
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: implemented Planning shell (`planning::tabs`, `planning::overview`)
-- Exact write set: `crates/acorn-web/src/planning/search.rs` (new), `crates/acorn-web/src/planning/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/planning.rs`
-- Primary integration lock: planning search surface
-- Outcome: Add case/regex full-text search across plan fields, headings, phases, sections, adjacent documents, tags, packages, repositories and asset paths. Show source-specific snippets, extension/type filters, result counts, regex errors, no-result and large-result states, and stable plan/phase deep links.
-- Focused validation: Regex failure, huge query/result, Unicode, duplicate term, multi-bucket identity, empty/malformed portfolio, snippets and path filters, keyboard/mobile controls, focused web tests
-- Handoff: Freeze result ordering, deep-link payload and warning semantics for the detail surface.
-
-## PWB-10 — Add safe plan detail, Markdown, and `.wiki` assets
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWB-09; consumes the implemented `.wiki` root and PDF/Pikchr asset ingestion
+- Prerequisites: implemented Planning Search; consumes the implemented `.wiki` root and PDF/Pikchr asset ingestion
 - Exact write set: `crates/acorn-web/src/planning/detail.rs` (new), `crates/acorn-web/src/planning/mod.rs`, `crates/acorn-web/src/details.rs` only for shared drawer registration if required, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/planning.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`
 - Primary integration lock: planning document and asset surface
 - Outcome: Add an accessible plan drawer/detail, typed Markdown renderer, internal plan/phase/adjacent-document links, safe external links, raw-source fallback, image/PDF/Pikchr assets, parse warnings, linked/Epic children, and copyable source-specific agent commands. The viewer remains read-only.
@@ -269,7 +264,7 @@ Capabilities ACORN must add or generalize:
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: PWB-09 through PWB-13, including PWB-10A/PWB-10B, with the implemented Plan Network; ABW browser/native acceptance availability for observed rows
+- Prerequisites: PWB-10 through PWB-13, including PWB-10A/PWB-10B, with the implemented Plan Network; ABW browser/native acceptance availability for observed rows
 - Exact write set: `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `README.md`, `ARCHITECTURE.md`, `docs/src/` focused workspace/skill pages, `crates/acorn-web/design-system/components.json`, `.wiki/features/planning-workspace/`, `.wiki/features/index.md`, `.wiki/features/acorn-browser-workspace/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: planning workspace release gate
 - Outcome: Fold OKF planning-browser capability, source lineage, local-first model, supported GitHub/GitLab/local sources, Planning page, Skills tabs, Waza workflow, privacy, release limits, and AI disclosure into one ACORN About/project overview. Update architecture and acceptance records, run serialized gates and representative local/browser/Desktop/package sessions, verify the current public ACORN site/package build where authorized, and retire this plan only after durable docs/tests/release evidence replace it.
@@ -278,7 +273,7 @@ Capabilities ACORN must add or generalize:
 
 ## PWB-15 — Converge service and analysis diagnostics on the shared core type
 
-- Status: planned
+- Status: ready
 - Budget: 4 active hours maximum
 - Prerequisites: none; `acorn_core::Diagnostic` and `acorn_core::Severity` exist and already replace `CodecDiagnostic` and planning diagnostics
 - Exact write set: `crates/acorn-service/src/model.rs`, `crates/acorn-service/src/service.rs`, `crates/acorn-service/src/tests/`, `crates/acorn-analysis/src/` check severity types, `crates/acorn-server/src/grpc/mod.rs`, `crates/acorn-wasm/src/tests.rs`, `ARCHITECTURE.md`
@@ -291,7 +286,7 @@ Capabilities ACORN must add or generalize:
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: PWB-09 through PWB-14, so the review covers the finished Planning page; starts only after no other phase is editing `crates/acorn-web/src/planning/`
+- Prerequisites: PWB-10 through PWB-14, so the review covers the finished Planning page; starts only after no other phase is editing `crates/acorn-web/src/planning/`
 - Exact write set: `crates/acorn-web/src/planning/` (`mod.rs`, `overview.rs`, `phases.rs`, `network.rs`, `sample.rs` and any module earlier phases add), `crates/acorn-web/src/tests/planning.rs`, `ARCHITECTURE.md` only if module boundaries change
 - Primary integration lock: Planning web modules
 - Outcome: Review every Planning Rust module against `AGENTS.md`, the guidelines, sort and rust-review skills: no `?` or early returns in new code, one-line conditions, sorted declarations, complete `///` docs, and typed values instead of string state, as `TabType` now does for the tab names. Refactor duplicated `Route::Planning` construction, string-typed selections, oversized `rsx!` bodies and modules whose size hides their structure, without changing routes, `ptab`/`pplan`/`pphase` values, saved tab settings, rendered markup contracts or behavior.

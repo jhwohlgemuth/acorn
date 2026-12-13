@@ -3,7 +3,7 @@ type: Plan
 title: Conversational RAD assistance and reviewed fixes
 description: Extend the existing Dioxus Oakley panel with opt-in browser chat, grounded findings, and reviewed fix proposals across browser and desktop without a second frontend.
 created: "2026-11-13"
-updated: "2026-12-05"
+updated: "2026-12-13"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop, acorn-wasm, acorn-lib]
@@ -16,6 +16,12 @@ phase_budget_hours: 5
 # Currency review - 2026-12-05
 
 Scope: clean `.wiki` at `33b972bd`; current `crates/acorn-web/src/desktop_chat.rs`, `src/script/mod.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-host/src/command/agent/mod.rs`, browser WebMCP registry, ABW acceptance phases, and current web README. Other browser files have concurrent uncommitted changes; this revision does not edit them. The shared Dioxus Oakley panel already opens in both runtimes, reviews selected context, and offers Desktop ACP, endpoint and one-shot Needle routes. Browser Send and consent are disabled because submission invokes Tauri. Desktop reviewed-copy facilities exist separately. The assistant-specific browser backend, grounded conversational findings and integrated review flow remain unimplemented. The December 1 portfolio-wide review remains current for this month; this is a focused plan review.
+
+# Transport decision - 2026-12-13
+
+The [browser chat service boundary](../../crates/acorn-web/assistant/transport-decision.md) is decided. Browser Oakley talks to a separately deployed, dependency-free Node 22 TypeScript service in `crates/acorn-web/assistant/`. The user enters the service origin. A per-deployment access bearer is exchanged for an in-memory session bearer. The service holds an exact origin allowlist, the model credentials and a single `fixture` or `openai-compatible` Chat Completions provider. Cancellation aborts the connection. A browser sketch exercised CORS, authentication, fixture replies and cancellation at `0492bffc`. The sketch also found that ACK-04 must return a readable 413 by checking `Content-Length` before reading the body. Calling a loopback service from the public HTTPS Pages origin is still unobserved; ACK-03 must check it.
+
+The [assistant contract](../../crates/acorn-web/assistant/contract.md) and its [JSON Schema](../../crates/acorn-web/assistant/bridge.schema.json) were frozen as version 1 on 2026-12-13. They define the session and chat DTOs, byte budgets, the SHA-256 source fingerprint, diagnostic references by index, finding and proposal cards, error codes, cancellation by abort, consent-reset rules and fixture message prefixes. A scratch validator built on the workspace `jsonschema` 0.57.0 crate accepted all 12 schema examples, rejected 26 invalid cases and accepted 3 boundary cases. The current release bundle contains no provider key, provider variable name or assistant path, and browser Send stays disabled.
 
 # Goal
 
@@ -35,7 +41,7 @@ CopilotKit, A2UI and a React assistant island are outside this MVP plan. They ma
 # Product and architecture contract
 
 1. **One shared UI:** Dioxus owns the Oakley launcher, conversation, selected context, consent, findings, fix review, focus and save/download actions. Its existing panel grows incrementally; no React dependency or second frontend is required.
-2. **Provider-neutral transport:** Browser chat calls a separately deployed, authenticated HTTPS service (or explicitly configured loopback development service), which holds model credentials and calls a configured hosted or local OpenAI-compatible model endpoint. Keep a small bounded request/reply contract rather than exposing a general model proxy. Desktop retains its existing native ACP and endpoint paths. Provider choice and deployment origin are recorded before enabling the browser transport. A static Pages build alone cannot host the service.
+2. **Provider-neutral transport:** Browser chat calls a separately deployed, authenticated HTTPS service (or explicitly configured loopback development service), which holds model credentials and calls a configured hosted or local OpenAI-compatible model endpoint, as specified in the [transport decision](../../crates/acorn-web/assistant/transport-decision.md). Keep a small bounded request/reply contract rather than exposing a general model proxy. Desktop retains its existing native ACP and endpoint paths. The operator configures the provider and allowed origins for each deployment. A static Pages build alone cannot host the service.
 3. **Consent and context:** Sending a question without selected content does not transmit a file. Sharing a selected source requires an explicit preview and consent tied to its fingerprint and destination; replacement or clear revokes it. Bound message, selected content, history and output. No chat request, model asset, background upload or persistent transcript on page load.
 4. **Grounded answers:** Use bounded read-only portable checks on the selected source. A reply about a finding references actual diagnostic evidence; unsupported requests and general knowledge are labeled. Document text and model output remain untrusted display data. No model-generated command, file path or tool invocation gains native authority.
 5. **Reviewed fixes:** ACORN validates proposal shape, target, provenance and source fingerprint and supplies a nonexecuting preview and diff. Dioxus owns Accept/Decline. Accepted edits change only a draft, revalidate, and require explicit browser download or user-mediated Desktop save with stale-source rejection. Unsupported fix kinds are explanation-only.
@@ -44,39 +50,17 @@ CopilotKit, A2UI and a React assistant island are outside this MVP plan. They ma
 
 # Dependencies and acceptance
 
-ACK-01 defines the browser service and MVP contract; ACK-01A freezes its DTO and consent boundary. ACK-04 establishes a fixture-tested service before ACK-03 enables browser Send. ACK-02 prepares source-bound Dioxus consent; ACK-03 connects browser requests; ACK-03B wires real Oakley states; ACK-03A adds deterministic finding display; ACK-05 grounds answers. This completes the **functional, grounded chat milestone**. ACK-06/07/08 add reviewed fixes; ACK-06 consumes the typed fix-action boundary implemented on 2026-12-07 ([inference trust boundary](../../ARCHITECTURE.md#inference-trust-boundary)). ACK-09 and ACK-10 accept browser and Desktop respectively; ACK-11 publishes and retires the full plan. ABW-12/17 observed acceptance is needed for claimed native save, and ABW-13/14/15 for claimed packaged hosts. The desktop release does not wait for this optional assistant. Shared `acorn-web` and native files remain serialized with concurrent work.
+The transport decision and the frozen assistant contract fix the browser service boundary and its DTO and consent rules. ACK-04 establishes a fixture-tested service before ACK-03 enables browser Send. ACK-02 prepares source-bound Dioxus consent; ACK-03 connects browser requests; ACK-03B wires real Oakley states; ACK-03A adds deterministic finding display; ACK-05 grounds answers. This completes the **functional, grounded chat milestone**. ACK-06/07/08 add reviewed fixes; ACK-06 consumes the typed fix-action boundary implemented on 2026-12-07 ([inference trust boundary](../../ARCHITECTURE.md#inference-trust-boundary)). ACK-09 and ACK-10 accept browser and Desktop respectively; ACK-11 publishes and retires the full plan. ABW-12/17 observed acceptance is needed for claimed native save, and ABW-13/14/15 for claimed packaged hosts. The desktop release does not wait for this optional assistant. Shared `acorn-web` and native files remain serialized with concurrent work.
 
 The chat milestone requires a selected-file browser conversation at root and `/acorn/`, grounded diagnostic references, source-bound consent, a working fixture service, an optional live-provider smoke outside CI, unavailable and cancellation states, no model key or unsolicited request in the browser bundle, Desktop ACP/endpoint regression, and unchanged WebMCP/manual behavior. Full-plan acceptance additionally requires a declined fix with zero source mutation; an accepted fix with diff, stale-source check, revalidation and explicit download/save; rejection of malformed, oversized and out-of-scope proposals; offline Desktop launch; keyboard and screen-reader review; and observed host evidence for every claimed platform. CI uses deterministic fixture replies, not live provider credentials.
 
 # Execution phases
 
-## ACK-01 - Choose the browser chat service boundary
+## ACK-02 - Bind selected source and consent to Oakley
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: implemented shared Dioxus panel; claim assistant contract ownership
-- Exact write set: `crates/acorn-web/assistant/transport-decision.md` (new), `.wiki/features/assisted-rad-workspace.md`
-- Primary integration lock: assistant service and provider contract
-- Outcome: Compare a minimal authenticated TypeScript service with direct browser-to-loopback use for the first supported deployment; select the service host, authentication/session mechanism, model-provider configuration, cancellation and fixture transport. Record where credentials live, how a static Pages build discovers the endpoint, and what is unsupported. No provider key or agent mutation is added.
-- Focused validation: Review current Oakley/Desktop endpoint code and deployed origin constraints; exercise a fixture request/response and CORS/auth sketch against the chosen boundary without changing the shared UI.
-- Handoff: Record the selected deployment and precise DTO requirements; make ACK-01A eligible.
-
-## ACK-01A - Freeze the shared request, consent and display contract
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ACK-01
-- Exact write set: `crates/acorn-web/assistant/contract.md` (new), `crates/acorn-web/assistant/bridge.schema.json` (new), `crates/acorn-web/README.md`, `.wiki/features/assisted-rad-workspace.md`
-- Primary integration lock: assistant DTO and consent contract
-- Outcome: Specify bounded question/reply, selected-source fingerprint, diagnostic reference, cancellation and error DTOs, transcript limits, provider identity, and consent reset. Define a deterministic finding/proposal display shape with no executable UI payload.
-- Focused validation: Schema fixture checks and source-change consent examples; inspect the browser bundle contract for absence of secrets and automatic requests.
-- Handoff: Commit the contract; make ACK-02 and ACK-04 eligible.
-
-## ACK-02 - Bind selected source and consent to Oakley
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ACK-01A
+- Prerequisites: claim the shared Dioxus selection and consent lock; follow the [assistant contract's consent rules](../../crates/acorn-web/assistant/contract.md#consent)
 - Exact write set: `crates/acorn-web/src/assistant.rs` (new), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/tests/assistant.rs` (new), `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: shared Dioxus selection and consent
 - Outcome: Extend the existing context preview with a bounded selected-file projection and destination-bound consent that clears on file replacement/clear, endpoint change and conversation reset. Keep browser requests disabled until ACK-03.
@@ -85,13 +69,13 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 
 ## ACK-04 - Provide an authenticated browser chat service
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: ACK-01A and a selected service origin/authentication mechanism
+- Prerequisites: claim the browser service lock; implement the [assistant contract](../../crates/acorn-web/assistant/contract.md) and the service, authentication and provider configuration selected in the transport decision
 - Exact write set: `crates/acorn-web/assistant/server/` (new), `crates/acorn-web/assistant/package.json` (new), `crates/acorn-web/assistant/package-lock.json` (new), `crates/acorn-web/assistant/README.md` (new), `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: browser service authentication and provider boundary
 - Outcome: Implement the chosen minimal service with server-held credentials, session ownership, provider allowlist, bounded turns/bytes/timeouts/rate, redacted logs and deterministic fixture provider. Support a configured hosted or local compatible endpoint without accepting arbitrary caller URLs. No ACORN write tool.
-- Focused validation: fixture HTTP tests for unauthenticated and cross-session access, provider refusal, bounds, cancellation and exact CORS; inspect logs for content and credential leakage.
+- Focused validation: fixture HTTP tests for unauthenticated and cross-session access, provider refusal, bounds (including a 413 the browser can read), cancellation and exact CORS; inspect logs for content and credential leakage.
 - Handoff: Record deployment settings and observed fixture routing; make ACK-03 eligible after ACK-02.
 
 ## ACK-03 - Connect browser Send and Cancel to the service
