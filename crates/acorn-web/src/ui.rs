@@ -8,7 +8,7 @@ use crate::research_graph::ResearchGraphPage;
 use crate::results::ResultView;
 use crate::sample;
 use crate::script;
-use crate::skill::{Install, Skill};
+use crate::skill::{Install, SkillPanel, Skills};
 use crate::syntax::{Code, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::url_intent::{Intent, UrlEntry};
@@ -732,7 +732,7 @@ fn InfoPage(page: String) -> Element {
         | "host" => "Desktop",
         | "bot" => "Bot",
         | "export" => "Export",
-        | "skill" => "ACORN Skill",
+        | "skill" | "skills" => "Skills",
         | "settings" => "Settings",
         | "about" => "About ACORN Research Intelligence",
         | _ => "Page not found",
@@ -761,7 +761,7 @@ fn InfoPage(page: String) -> Element {
     };
     rsx! {
         document::Title { "{document_title}" }
-        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
+        section { class: if page == "export" { "page tool-page" } else { "page info-page" }, "data-page": "{page}", h1 { class: "page-title", title: RAD_TITLE, Icon { name: match page.as_str() { "portfolio" | "dashboard" => "portfolio", "graph" => "graph", "geospatial" => "globe", "install" | "export" => "download", "skill" | "skills" => "book", "settings" => "settings", "bot" => "bot", _ => "info" } }
             "{title}"
         }
             match page.as_str() {
@@ -773,7 +773,7 @@ fn InfoPage(page: String) -> Element {
                 "bot" => rsx! { crate::host::Bots {} },
                 "export" => rsx! { crate::host::Exports {} },
                 "install" => rsx! { Install {} },
-                "skill" => rsx! { Skill { compact: false } },
+                "skill" | "skills" => rsx! { Skills { initial: "acorn" } },
                 "settings" => rsx! { p { class: "lede", "Appearance and your local session." }
                     details { class: "card settings-section", id: "appearance-settings", summary { class: "settings-section-summary", h2 { Icon { name: "eye" } "Appearance" } }
                         div { class: "theme-selector-grid", role: "group", "aria-label": "Themes",
@@ -936,11 +936,11 @@ fn InfoPage(page: String) -> Element {
                             if let Ok(counts) = script::clear_remote_history_counts().await { recent_inputs.set(counts); }
                         }, "Clear recent bucket inputs" } }
                     }
-                    details { class: "card settings-section", id: "release-settings", summary { class: "settings-section-summary", h2 { Icon { name: "download" } "Release" } } p { title: RAD_TITLE, "{APP_NAME} · v{VERSION}" } Skill { compact: true }
-                        div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }
+                    details { class: "card settings-section", id: "release-settings", summary { class: "settings-section-summary", h2 { Icon { name: "download" } "Release" } } p { title: RAD_TITLE, "{APP_NAME} · v{VERSION}" } SkillPanel { id: "acorn", compact: true }
+                        div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }
                     }
                 },
-                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/research-enablement/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "ACORN Skill" } p { "ACORN Research Intelligence provides local research tools. The matching skill explains their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skill".into() }, "Explore the ACORN Skill →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop development builds add native file dialogs and opt-in agent assistance." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
+                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { "ACORN Research Intelligence provides local research tools. The matching ACORN, Planning and Praxis skills explain their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop development builds add native file dialogs and opt-in agent assistance." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
                     for (id, name, url) in [("claude", "Claude", "https://claude.com/product/overview"), ("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
                         a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20", "data-mark": id } "{name}" }
                     }
@@ -1228,6 +1228,7 @@ fn Shell() -> Element {
     let current = match route {
         | Route::Home {} => "home".to_owned(),
         | Route::Graph { .. } => "graph".to_owned(),
+        | Route::Page { page } if page == "skill" => "skills".to_owned(),
         | Route::Page { page } => page,
         | Route::Planning { .. } => "planning".to_owned(),
     };
@@ -1297,14 +1298,14 @@ fn Shell() -> Element {
                         Link { to: Route::Page { page: "software".into() }, class: if software_active { "nav-item active" } else { "nav-item" }, title: "Code", "aria-label": "Code", "aria-current": if software_active { "page" } else { "false" }, Icon { name: "code" } span { class: "nav-label", "Code" } }
                         span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
                         p { class: "nav-heading", "APPLICATION" }
-                        for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skill", "ACORN Skill", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => desktop_chat::available(), "install" => !desktop_chat::available(), _ => true }) {
+                        for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skills", "Skills", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => desktop_chat::available(), "install" => !desktop_chat::available(), _ => true }) {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                         }
                     }
                     div { class: "sidebar-bottom",
 
                         if desktop_chat::available() {
-                            a { id: "app-version", class: "version-badge", href: "https://code.ornl.gov/research-enablement/acorn/-/releases/v{VERSION}", target: "_blank", rel: "noopener noreferrer", title: "{APP_NAME} {VERSION} release notes", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
+                            a { id: "app-version", class: "version-badge", href: "https://code.ornl.gov/metascience/acorn/-/releases/v{VERSION}", target: "_blank", rel: "noopener noreferrer", title: "{APP_NAME} {VERSION} release notes", span { class: "version-label", "Version" } " " span { class: "version-value", "{VERSION}" } }
                         }
                         a { id: "webmcp-status", href: "https://mcpservers.org/learn/what-is-webmcp", target: "_blank", rel: "noopener noreferrer", "data-adapter": asset!("/assets/generated/webmcp.js"), span { class: "webmcp-label", "WebMCP" } " " span { class: "webmcp-state", span { class: "webmcp-icon", "aria-hidden": "true" } span { class: "webmcp-reason", "initializing" } } }
                     }

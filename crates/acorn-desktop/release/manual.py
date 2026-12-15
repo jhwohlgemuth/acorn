@@ -38,7 +38,7 @@ def package(profile):
     versions = {name: run(companions / name, "--version", capture=True) for name in ["acorn", "acornd"]}
     if any(value.split()[-1] != version for value in versions.values()):
         raise ValueError("Packaged companion version mismatch")
-    inventory, frontend_hash = frontend_evidence(ROOT / "target/dx/acorn-web/release/web/public", ROOT / "target/acorn-skill/acorn-skill.zip")
+    inventory, frontend_hash = frontend_evidence(ROOT / "target/dx/acorn-web/release/web/public", ROOT / "target/acorn-skill/acorn-skill.zip", ROOT / "target/skills/catalog.json")
     revision = run("git", "rev-parse", "HEAD", capture=True)
     dirty = bool(run("git", "status", "--porcelain", "--untracked-files=normal", capture=True))
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -61,7 +61,8 @@ def package(profile):
         "base_revision": revision, "companion_sha256": digest(companions / "acorn"),
         "daemon_sha256": digest(companions / "acornd"), "frontend_sha256": frontend_hash,
         "native_sha256": digest(executable), "profile": profile, "signature": "ad-hoc", "signed_and_notarized": False,
-        "skill_sha256": digest(ROOT / "target/acorn-skill/acorn-skill.zip"), "version": version,
+        "skill_sha256": digest(ROOT / "target/acorn-skill/acorn-skill.zip"),
+        "skills_sha256": digest(ROOT / "target/skills/catalog.json"), "version": version,
         "working_tree_dirty": dirty,
     }, indent=2, sort_keys=True) + "\n")
     (output / "INSTALL.txt").write_text(

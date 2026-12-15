@@ -404,24 +404,34 @@ pub(crate) async fn run_local(
     }
 }
 #[tauri::command]
-pub(crate) async fn save_skill_archive(version: String, sha256: String) -> Result<bool, String> {
-    let archive = include_bytes!(concat!(env!("OUT_DIR"), "/acorn-skill/acorn-skill.zip"));
-    let manifest = serde_json::from_str::<Value>(include_str!(concat!(env!("OUT_DIR"), "/acorn-skill/manifest.json")));
+pub(crate) async fn save_skill_archive(skill: String, version: String, sha256: String) -> Result<bool, String> {
+    let archive: &'static [u8] = match skill.as_str() {
+        | "acorn" => include_bytes!(concat!(env!("OUT_DIR"), "/skills/acorn/acorn-skill.zip")),
+        | "planning" => include_bytes!(concat!(env!("OUT_DIR"), "/skills/planning/planning-skill.zip")),
+        | "praxis" => include_bytes!(concat!(env!("OUT_DIR"), "/skills/praxis/praxis-skill.zip")),
+        | _ => &[],
+    };
+    let catalog = serde_json::from_str::<Value>(include_str!(concat!(env!("OUT_DIR"), "/skills/catalog.json")));
     let digest = ring::digest::digest(&ring::digest::SHA256, archive)
         .as_ref()
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>();
-    let matched = manifest.is_ok_and(|manifest| {
-        manifest.get("schemaVersion").and_then(Value::as_u64) == Some(1)
-            && manifest.get("appVersion").and_then(Value::as_str) == Some(version.as_str())
-            && manifest.get("archive").and_then(|archive| archive.get("sha256")).and_then(Value::as_str) == Some(digest.as_str())
+    let matched = catalog.is_ok_and(|catalog| {
+        let entries = catalog.get("skills").and_then(Value::as_array).cloned().unwrap_or_default();
+        catalog.get("schemaVersion").and_then(Value::as_u64) == Some(1)
+            && catalog.get("appVersion").and_then(Value::as_str) == Some(version.as_str())
+            && entries.iter().any(|entry| {
+                entry.get("id").and_then(Value::as_str) == Some(skill.as_str())
+                    && entry.get("archive").and_then(|archive| archive.get("sha256")).and_then(Value::as_str) == Some(digest.as_str())
+            })
     });
-    if version != env!("CARGO_PKG_VERSION") || sha256 != digest || !matched || archive.len() > 8 * 1024 * 1024 {
+    let invalid = archive.is_empty() || archive.len() > 8 * 1024 * 1024;
+    if version != env!("CARGO_PKG_VERSION") || sha256 != digest || !matched || invalid {
         Err("The bundled Skill archive does not match this app".into())
     } else {
         let archive_destination = rfd::AsyncFileDialog::new()
-            .set_file_name(format!("acorn-skill-{version}.zip"))
+            .set_file_name(format!("{skill}-skill-{version}.zip"))
             .add_filter("Skill archive", &["zip"])
             .save_file()
             .await;

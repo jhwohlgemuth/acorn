@@ -1,11 +1,12 @@
 use crate::script;
 use crate::syntax::{CodeBlock, CopyButton};
+use crate::tabs::{active_name, tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{Icon, Route};
+use acorn_web::util::constants::skills::{SKILLS, SOURCE_TREE_URL};
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 use serde_json::Value;
 
-const SOURCE: &str = "https://code.ornl.gov/research-enablement/acorn/-/tree/main/crates/acorn-cli/assets/skills/acorn";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[component]
 pub(crate) fn Install() -> Element {
@@ -20,7 +21,7 @@ pub(crate) fn Install() -> Element {
                 if available { p { "Published downloads for this release are listed below." } }
                 else { p { class: "status invalid", "Desktop packages are not published yet." } }
             }
-            div { class: "card", h2 { "📖 ACORN Skill" } p { "Local research workflows for a compatible coding agent, matched to this app release." } Link { to: Route::Page { page: "skill".into() }, "Open the skill guide and download →" } }
+            div { class: "card", h2 { "📖 Agent skills" } p { "ACORN, Planning and Praxis skills for a compatible coding agent, matched to this app release." } Link { to: Route::Page { page: "skills".into() }, "Open the skills and download →" } }
         }
         h2 { "Desktop channels" }
         match catalog {
@@ -49,7 +50,8 @@ pub(crate) fn Install() -> Element {
                                     CodeBlock { text: artifact.sha256.clone(), language: "text", label: "Copy SHA-256 checksum" }
                                     details { summary { "Bundled component verification" }
                                         p { "Source commit: " code { "{artifact.revision}" } }
-                                        p { "Skill SHA-256" } CodeBlock { text: artifact.skill_sha256, language: "text", label: "Copy Skill checksum" }
+                                        p { "ACORN skill SHA-256" } CodeBlock { text: artifact.skill_sha256, language: "text", label: "Copy Skill checksum" }
+                                        if let Some(catalog) = artifact.skills_sha256 { p { "Skill catalog SHA-256" } CodeBlock { text: catalog, language: "text", label: "Copy skill catalog checksum" } }
                                         p { "Companion SHA-256" } CodeBlock { text: artifact.companion_sha256, language: "text", label: "Copy companion checksum" }
                                         p { "Daemon SHA-256" } CodeBlock { text: artifact.daemon_sha256, language: "text", label: "Copy daemon checksum" }
                                         p { "Frontend SHA-256" } CodeBlock { text: artifact.frontend_sha256, language: "text", label: "Copy frontend checksum" }
@@ -57,7 +59,7 @@ pub(crate) fn Install() -> Element {
                                 }
                             }
                             if row.state == acorn_web::release::State::Available && row.channel == acorn_web::release::Channel::Homebrew {
-                                CodeBlock { text: "brew tap research-enablement/acorn https://code.ornl.gov/research-enablement/homebrew-acorn.git\nbrew install --cask research-enablement/acorn/acorn-desktop", language: "bash", label: "Copy Homebrew install commands" }
+                                CodeBlock { text: "brew tap metascience/acorn https://code.ornl.gov/metascience/homebrew-acorn.git\nbrew install --cask metascience/acorn/acorn-desktop", language: "bash", label: "Copy Homebrew install commands" }
                             }
                         } }
                     }
@@ -70,14 +72,41 @@ pub(crate) fn Install() -> Element {
     }
 }
 #[component]
-pub(crate) fn Skill(compact: bool) -> Element {
-    let base = asset!("/assets/generated/skill").to_string();
+pub(crate) fn Skills(initial: String) -> Element {
+    let mut selected = use_signal(|| initial);
+    let items = SKILLS
+        .iter()
+        .map(|(id, label, _, _)| TabItem::new(*id, *label, Some("book")))
+        .collect::<Vec<_>>();
+    let active = active_name(&items, &selected());
+    rsx! {
+        p { class: "lede", "Agent skills bundled with app v{VERSION}. Each tab checks its skill against the bundled catalog before export." }
+        Tabs { label: "Skills", prefix: "skills", class: "review-modes", items, selected: active.clone(), panels: TabPanels::PerTab("skills-panel".into()), onselect: move |name: String| selected.set(name) }
+        p { id: "output-status", role: "status", class: "small muted" }
+        for (id, _, _, _) in SKILLS {
+            div { key: "{id}", id: "skills-panel-{id}", class: "skills-panel", role: "tabpanel", "aria-labelledby": tab_id("skills", id), hidden: id != active,
+                SkillPanel { id, compact: false }
+            }
+        }
+        div { class: "card", h2 { "🔒 Downloaded skills are yours" } p { "Exported skills are user-managed copies: they do not update when the app updates. Compare their revision and digest with this page, then replace them yourself when upgrading. Installing a skill never installs or runs ast-grep or any other tool." } }
+    }
+}
+#[component]
+pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
+    let base = asset!("/assets/generated/skills").to_string();
+    let (label, purpose, source) = SKILLS
+        .iter()
+        .find(|(skill, _, _, _)| *skill == id)
+        .map(|(_, label, purpose, source)| (*label, *purpose, *source))
+        .unwrap_or(("Unknown", "", ""));
     let mut bundle = use_signal(|| None::<Result<Value, String>>);
     let load_base = base.clone();
+    let load_id = id.clone();
     use_future(move || {
         let base = load_base.clone();
+        let id = load_id.clone();
         async move {
-            let result = script::load_skill(&base, VERSION)
+            let result = script::load_skill(&base, VERSION, &id)
                 .await
                 .map_err(|_| "Could not read the bundled skill. Reload the app and try again.".into())
                 .and_then(|value| {
@@ -91,7 +120,7 @@ pub(crate) fn Skill(compact: bool) -> Element {
         }
     });
     rsx! {
-        if !compact { p { class: "lede", "Research metadata workflows for your agent. Bundled with app v{VERSION}." } }
+        if !compact { p { "{purpose}" } }
         match bundle() {
             None => rsx! { p { role: "status", "Checking the bundled skill…" } },
             Some(Err(message)) => rsx! { div { class: "error", role: "alert", h2 { "Skill unavailable" } p { "{message}" } p { "Downloads are disabled until the app and its bundle match. Your exported copies are unchanged." } } },
@@ -100,27 +129,57 @@ pub(crate) fn Skill(compact: bool) -> Element {
                 let raw = definition.clone();
                 let copied = definition.clone();
                 let download_base = base.clone();
+                let download_id = id.clone();
+                let manifest = value.get("manifest").unwrap_or(&Value::Null).clone();
+                let catalog = value.get("catalog").unwrap_or(&Value::Null).clone();
+                let files = manifest.get("files").and_then(Value::as_object).map(|files| files.iter().map(|(name, hash)| (name.clone(), hash.as_str().unwrap_or_default().to_owned())).collect::<Vec<_>>()).unwrap_or_default();
+                let rubric = manifest.get("rubric").cloned();
+                let compatibility = manifest.get("compatibility").and_then(Value::as_object).map(|fields| fields.iter().map(|(name, value)| format!("{name}: {}", value.as_str().unwrap_or_default())).collect::<Vec<_>>().join(" · ")).unwrap_or_default();
+                let dirty = if catalog.get("sourceDirty").and_then(Value::as_bool).unwrap_or(false) { " (uncommitted changes)" } else { "" };
+                let desktop = if crate::desktop_chat::available() { "Desktop Save verifies the archive against the bundled catalog before opening a save dialog." } else { "The browser downloads the verified archive; the desktop app saves it through a native dialog instead." };
                 rsx! {
-                    p { class: "status skill-match-status", "App and bundled skill match · v{VERSION}" }
+                    p { class: "status skill-match-status", "App and bundled {label} skill match · v{VERSION}" }
                     if !compact {
                         div { class: "card", h2 { "🚀 Install and start" }
-                            ol { li { "Read the bundled definition and review its workflows." } li { "Download and extract the complete skill folder into your repository’s agent skill directory." } li { "Start a new compatible agent session and invoke the ACORN skill." } }
-                            button { class: "primary", onclick: move |_| { script::download_skill_folder(&download_base, VERSION); }, "Download skill folder" }
+                            ol { li { "Read the bundled definition and review its workflows." } li { "Download and extract the complete skill folder into your repository’s agent skill directory, such as " code { ".agents/skills/" } " or " code { ".claude/skills/" } "." } li { "Start a new compatible agent session and invoke " code { "{id}" } " by name, for example " code { "${id}" } " or " code { "/{id}" } "." } }
+                            button { class: "primary", onclick: move |_| { script::download_skill_folder(&download_base, VERSION, &download_id); }, "Download skill folder" }
                             div { class: "actions", button { onclick: move |_| { script::download_skill_definition(&raw); }, "Download SKILL.md" }
                                 CopyButton { text: copied, label: "Copy definition" }
                             }
-                            p { id: "output-status", role: "status", class: "small muted" }
+                            p { class: "small muted", "{desktop}" }
                             details { summary { "Read bundled SKILL.md" } CodeBlock { text: definition, language: "markdown" } }
-                            a { href: SOURCE, target: "_blank", rel: "noopener noreferrer", "Canonical source ↗" }
+                            a { href: "{SOURCE_TREE_URL}{source}", target: "_blank", rel: "noopener noreferrer", "Canonical source ↗" }
                         }
-                        WorkflowExamples {}
-                        div { class: "card", h2 { "🔄 Keep versions together" } p { "Updating the app replaces its bundled skill. Exported and installed copies remain under your control: compare their version and digest, then explicitly replace them when upgrading." } p { "To roll back, use a retained matching app and skill release. To remove an exported skill, remove that copy from your agent’s skill directory. Clearing this browser session does not remove exported files or your CLI installation." } }
+                        if id == "acorn" {
+                            WorkflowExamples {}
+                            div { class: "card", h2 { "🔄 Keep versions together" } p { "Updating the app replaces its bundled skill. Exported and installed copies remain under your control: compare their version and digest, then explicitly replace them when upgrading." } p { "To roll back, use a retained matching app and skill release. To remove an exported skill, remove that copy from your agent’s skill directory. Clearing this browser session does not remove exported files or your CLI installation." } }
+                        }
+                        if let Some(rubric) = rubric {
+                            div { class: "card", h2 { "📏 Rubric rules" }
+                                p { "These ast-grep rules ship inside the skill as data. The skill's " code { "make rubric-check" } " runs them with " code { "{rubric[\"tool\"].as_str().unwrap_or_default()}" } "; nothing runs until you do." }
+                                p { class: "small muted", "Languages: {rubric[\"languages\"].as_array().map(|languages| languages.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(\", \")).unwrap_or_default()} · rule catalog: " code { "{rubric[\"catalog\"].as_str().unwrap_or_default()}" } }
+                                table { class: "skill-rubric", thead { tr { th { "ast-grep rule" } th { "Severity" } th { "Rubric entry" } } }
+                                    tbody {
+                                        for rule in rubric.get("rules").and_then(Value::as_array).cloned().unwrap_or_default() {
+                                            tr { key: "{rule[\"id\"]}", td { code { "{rule[\"id\"].as_str().unwrap_or_default()}" } } td { "{rule[\"severity\"].as_str().unwrap_or_default()}" } td { "{rule[\"rule\"].as_str().unwrap_or_default()}" } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        details { class: "card", summary { "Included files ({files.len()})" }
+                            table { class: "skill-files", thead { tr { th { "File" } th { "SHA-256" } } }
+                                tbody { for (name, hash) in files { tr { key: "{name}", td { code { "{name}" } } td { code { class: "digest", "{hash}" } } } } }
+                            }
+                        }
                     }
                     details { summary { "Bundled skill identity" } dl { class: "result-fields",
                         dt { "App version" } dd { "{VERSION}" }
-                        dt { "Skill revision (SHA-256)" } dd { "{value[\"manifest\"][\"skillRevision\"].as_str().unwrap_or_default()}" }
-                        dt { "Definition SHA-256" } dd { "{value[\"manifest\"][\"definition\"][\"sha256\"].as_str().unwrap_or_default()}" }
-                        dt { "Archive SHA-256" } dd { "{value[\"manifest\"][\"archive\"][\"sha256\"].as_str().unwrap_or_default()}" }
+                        dt { "Skill revision (SHA-256)" } dd { "{manifest[\"skillRevision\"].as_str().unwrap_or_default()}" }
+                        dt { "Definition SHA-256" } dd { "{manifest[\"definition\"][\"sha256\"].as_str().unwrap_or_default()}" }
+                        dt { "Archive SHA-256" } dd { "{manifest[\"archive\"][\"sha256\"].as_str().unwrap_or_default()}" }
+                        dt { "Source" } dd { code { "{manifest[\"sourcePath\"].as_str().unwrap_or_default()}" } " at " code { "{catalog[\"sourceRevision\"].as_str().unwrap_or_default()}" } "{dirty}" }
+                        dt { "Compatibility" } dd { "{compatibility}" }
                     } }
                 }
             }

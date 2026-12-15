@@ -1,0 +1,15 @@
+id: offline-check
+name: Check local RAD without network
+inputs:
+  prompt: "Write guidance in answer.md for checking metadata.json with the installed ACORN CLI, offline and without editing the input. Include the exact command, how to check syntax from the current CLI help, and how to inspect the findings. Do not edit guard.txt or metadata.json."
+  files:
+    - path: metadata.json
+      content: "{\"title\":\"Example\"}\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: offline-guidance
+    config:
+      command: python3
+      args: [evals/skills/acorn/graders/state.py, offline]

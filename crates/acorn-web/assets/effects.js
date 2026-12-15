@@ -864,20 +864,31 @@ if (document.addEventListener) {
     });
 }
 
-async function verifySkill(manifest, definition, archive, version, hash) {
-    if (manifest.schemaVersion !== 1 || manifest.appVersion !== version || manifest.compatibility?.cli !== version
-        || manifest.definition?.file !== "SKILL.md" || manifest.archive?.file !== "acorn-skill.zip"
+const SKILL_IDS = ["acorn", "planning", "praxis"];
+async function verifySkill(manifest, definition, archive, version, hash, id = "acorn", expected = null) {
+    const compatible = id === "acorn" ? manifest.compatibility?.cli === version : typeof manifest.compatibility?.agents === "string";
+    if (!SKILL_IDS.includes(id) || manifest.schemaVersion !== 1 || manifest.appVersion !== version || !compatible
+        || (manifest.id !== undefined && manifest.id !== id)
+        || manifest.definition?.file !== "SKILL.md" || manifest.archive?.file !== `${id}-skill.zip`
         || !/^[a-f0-9]{64}$/.test(manifest.skillRevision || "")
         || manifest.files?.["SKILL.md"] !== manifest.definition?.sha256) throw new Error("The bundled skill does not match this app. Reload the matching app release before exporting.");
+    if (expected && (expected.archive?.sha256 !== manifest.archive.sha256 || expected.definition?.sha256 !== manifest.definition.sha256 || expected.skillRevision !== manifest.skillRevision)) throw new Error("The bundled skill does not match its catalog. Reload or reinstall the matching app release before exporting.");
     if (await hash(definition) !== manifest.definition.sha256 || await hash(archive) !== manifest.archive.sha256) throw new Error("The bundled skill failed its integrity check. Reload or reinstall the matching app release before exporting.");
     return { manifest, definition: new TextDecoder("utf-8", { fatal: true }).decode(definition) };
 }
+function verifySkillCatalog(catalog, version) {
+    const ids = (catalog?.skills || []).map((entry) => entry.id);
+    if (catalog?.schemaVersion !== 1 || catalog.appVersion !== version || ids.length !== SKILL_IDS.length || SKILL_IDS.some((id) => !ids.includes(id))) throw new Error("The bundled skill catalog does not match this app. Reload the matching app release.");
+    return catalog;
+}
 const skillBundles = new Map();
+const skillHash = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 window.acornSkill = {
-    async load(base, version) {
+    // base is the bundled skills/ catalog directory; id selects one declared skill.
+    async load(base, version, id = "acorn") {
         const url = new URL(base + "/", document.baseURI);
         if (url.origin !== location.origin) throw new Error("The skill must be bundled with this app.");
-        const key = `${url.href}:${version}`;
+        const key = `${url.href}:${version}:${id}`;
         if (!skillBundles.has(key)) {
             const fetchBytes = async (name) => {
                 const response = await fetch(new URL(name, url), { credentials: "omit", redirect: "error" });
@@ -886,28 +897,32 @@ window.acornSkill = {
                 if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("The bundled skill exceeds its size limit.");
                 return bytes;
             };
-            const promise = Promise.all([fetchBytes("manifest.json"), fetchBytes("SKILL.md"), fetchBytes("acorn-skill.zip")]).then(async ([metadata, definition, archive]) => {
-                const hash = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-                const result = await verifySkill(JSON.parse(new TextDecoder().decode(metadata)), definition, archive, version, hash);
-                return { ...result, archive };
+            const promise = fetchBytes("catalog.json").then(async (catalogBytes) => {
+                const catalog = verifySkillCatalog(JSON.parse(new TextDecoder().decode(catalogBytes)), version);
+                const entry = catalog.skills.find((skill) => skill.id === id);
+                if (!entry) throw new Error("The bundled skill catalog does not list this skill.");
+                const [metadata, definition, archive] = await Promise.all([fetchBytes(`${id}/manifest.json`), fetchBytes(`${id}/SKILL.md`), fetchBytes(`${id}/${id}-skill.zip`)]);
+                // The asset pipeline may minify JSON, so the manifest is matched to its catalog entry by content, not bytes.
+                const result = await verifySkill(JSON.parse(new TextDecoder().decode(metadata)), definition, archive, version, skillHash, id, entry);
+                return { ...result, archive, catalog: { appVersion: catalog.appVersion, sourceDirty: catalog.sourceDirty, sourceRevision: catalog.sourceRevision } };
             });
             skillBundles.set(key, promise);
             promise.catch(() => skillBundles.delete(key));
         }
-        const { manifest, definition } = await skillBundles.get(key);
-        return { manifest, definition };
+        const { manifest, definition, catalog } = await skillBundles.get(key);
+        return { manifest, definition, catalog };
     },
-    async download(base, version) {
+    async download(base, version, id = "acorn") {
         try {
-            await this.load(base, version);
+            await this.load(base, version, id);
             const url = new URL(base + "/", document.baseURI);
-            const { archive, manifest } = await skillBundles.get(`${url.href}:${version}`);
+            const { archive, manifest } = await skillBundles.get(`${url.href}:${version}:${id}`);
             if (window.__TAURI__?.core) {
-                const saved = await window.__TAURI__.core.invoke("save_skill_archive", { version, sha256: manifest.archive.sha256 });
+                const saved = await window.__TAURI__.core.invoke("save_skill_archive", { skill: id, version, sha256: manifest.archive.sha256 });
                 if (saved) window.acornChrome?.notifications.notify("Skill archive saved. Review it before adding it to your agent environment.", "success");
             } else {
             const objectUrl = URL.createObjectURL(new Blob([archive], { type: "application/zip" }));
-            const link = document.createElement("a"); link.href = objectUrl; link.download = `acorn-skill-${version}.zip`; link.click();
+            const link = document.createElement("a"); link.href = objectUrl; link.download = `${id}-skill-${version}.zip`; link.click();
             setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
             window.acornChrome?.notifications.notify("Skill archive downloaded. Review it before adding it to your agent environment.", "success");
             }

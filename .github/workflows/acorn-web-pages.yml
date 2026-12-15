@@ -20,7 +20,10 @@ on:
       - crates/acorn-web/**
       - docs/src/_assets/**
       - rust-toolchain.toml
+      - .agents/skills/planning/**
+      - .agents/skills/praxis/**
       - scripts/package-acorn-skill.py
+      - scripts/package-skills.py
       - tests/fixtures/**
       - xtask/**
   workflow_dispatch:

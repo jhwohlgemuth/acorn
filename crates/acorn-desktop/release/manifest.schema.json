@@ -27,10 +27,10 @@
       "const": "https://www.jasonwohlgemuth.com/acorn"
     },
     "project": {
-      "const": "https://code.ornl.gov/research-enablement/acorn"
+      "const": "https://code.ornl.gov/metascience/acorn"
     },
     "homebrew_tap": {
-      "const": "https://code.ornl.gov/research-enablement/homebrew-acorn.git"
+      "const": "https://code.ornl.gov/metascience/homebrew-acorn.git"
     },
     "channels": {
       "type": "array",
@@ -89,12 +89,18 @@
         },
         "skill_sha256": {
           "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the bundled ACORN acorn-skill.zip compatibility alias."
+        },
+        "skills_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the bundled skills/catalog.json, which hashes every bundled skill. Optional for releases before the catalog."
         },
         "url": {
           "type": "string",
           "pattern": "^https://www\\.jasonwohlgemuth\\.com/acorn/releases/v[0-9]+\\.[0-9]+\\.[0-9]+/acorn-desktop-[^/?#]+$",
-          "description": "Immutable GitLab generic-package URL in research-enablement/acorn; manifest.rs enforces exact version and filename."
+          "description": "Immutable GitLab generic-package URL in metascience/acorn; manifest.rs enforces exact version and filename."
         },
         "version": {
           "type": "string",

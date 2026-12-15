@@ -428,6 +428,28 @@ rubric-check: ## Report Praxis ast-grep findings on Rust lines changed against R
 rubric-test: ## Run Praxis ast-grep rule tests, fixture expectations and catalog linkage.
 	@python3 .agents/skills/praxis/scripts/rubric.py test
 
+WAZA ?= waza
+SKILL ?=
+WAZA_MODEL ?=
+
+skills-check: ## Check every declared skill and Waza spec without model calls.
+	@python3 scripts/skills-eval.py check --waza $(WAZA)
+
+skill-check: ## Check one skill: make skill-check SKILL=praxis.
+	@python3 scripts/skills-eval.py check --skill $(SKILL) --waza $(WAZA)
+
+skills-test: ## Run offline graders, mock harness and rule suite for every skill.
+	@python3 scripts/skills-eval.py test --waza $(WAZA)
+
+skill-test: ## Run one skill's offline suite: make skill-test SKILL=planning.
+	@python3 scripts/skills-eval.py test --skill $(SKILL) --waza $(WAZA)
+
+skills-dev: ## Open the interactive Waza loop for SKILL.
+	@python3 scripts/skills-eval.py dev --skill $(SKILL) --waza $(WAZA)
+
+skill-test-real: ## Opt-in model runs: SKILL=name WAZA_MODEL=model-id.
+	@python3 scripts/skills-eval.py real --skill $(SKILL) --model $(WAZA_MODEL) --waza $(WAZA)
+
 rust-clean: ## Remove Rust toolchain Docker images from the local registry.
 	@docker rmi -f $(REGISTRY)/acorn/rust:$(VERSION)
 	@docker rmi -f $(RUST_IMAGE_AMD64)
@@ -555,8 +577,8 @@ web-build: web-cli web-map web-prepare ## Build the release browser and verify i
 	@python3 crates/acorn-web/scripts/clean-output.py
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" python3 crates/acorn-web/scripts/rust.py "$(DIOXUS)" build --package acorn-web --platform web --release --profile web-release --debug-symbols false --base-path "$(WEB_BASE_PATH)" --locked
 	@node crates/acorn-web/scripts/preload-wasm.mjs $(WEB_PUBLIC)
-	@python3 scripts/package-acorn-skill.py --output $(WEB_PUBLIC)/acorn-skill
-	@python3 scripts/package-acorn-skill.py --output $(WEB_PUBLIC)/acorn-skill --check
+	@python3 scripts/package-skills.py --output $(WEB_PUBLIC)/skills
+	@python3 scripts/package-skills.py --output $(WEB_PUBLIC)/skills --check
 	@node crates/acorn-web/scripts/check-package.mjs $(WEB_PUBLIC)
 
 desktop-companion: ## Stage the version-matched fixed native companion.
@@ -579,7 +601,7 @@ desktop-bot-test: ## Check Bot observation with loopback SSE and fixture credent
 	@node crates/acorn-web/scripts/bot-smoke.mjs "$(WEB_PUBLIC)" webkit
 
 desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and WebKit against WEB_PUBLIC.
-	@python3 scripts/package-acorn-skill.py --output "$(WEB_PUBLIC)/acorn-skill"
+	@python3 scripts/package-skills.py --output "$(WEB_PUBLIC)/skills"
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" chromium
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" webkit
 
@@ -617,10 +639,10 @@ desktop-preview-cask-check: desktop-preview-cask ## Check the generated cask wit
 	@brew style "$(DESKTOP_RELEASE_DIR)/acorn-desktop-preview.rb"
 
 desktop-preview-brew-check: ## Add the published preview tap, load the cask and verify its download without installing the app.
-	@brew tap research-enablement/acorn https://code.ornl.gov/research-enablement/homebrew-acorn.git
-	@git -C "$$(brew --repository research-enablement/acorn)" pull --ff-only
-	@brew info --json=v2 --cask research-enablement/acorn/acorn-desktop-preview
-	@brew fetch --cask research-enablement/acorn/acorn-desktop-preview
+	@brew tap metascience/acorn https://code.ornl.gov/metascience/homebrew-acorn.git
+	@git -C "$$(brew --repository metascience/acorn)" pull --ff-only
+	@brew info --json=v2 --cask metascience/acorn/acorn-desktop-preview
+	@brew fetch --cask metascience/acorn/acorn-desktop-preview
 
 desktop-publish-preview-cask: ## Publish only the preview cask to the existing ACORN tap; requires glab login.
 	@test -n "$(DESKTOP_RELEASE_DIR)"
@@ -722,8 +744,9 @@ web-setup: ## Install the pinned Dioxus CLI locally and the WASM target.
 	@rustup target add wasm32-unknown-unknown
 	@python3 crates/acorn-web/scripts/rust.py cargo install dioxus-cli --version 0.7.10 --locked --root target/tools/dioxus
 
-web-skill: ## Stage and verify the canonical release-matched skill bundle.
-	@python3 scripts/package-acorn-skill.py
+web-skill: ## Stage and verify the release-matched skill catalog and the acorn-skill compatibility alias.
+	@python3 scripts/package-skills.py
+	@python3 scripts/package-skills.py --check
 	@python3 scripts/package-acorn-skill.py --check
 
 web-stop: ## Stop this checkout's web-dev and browser preview processes.
@@ -735,6 +758,7 @@ web-bucket-test: ## Test repository refresh provenance, selections and bounded r
 
 web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMCP.
 	@python3 -m unittest discover -s scripts/tests -p 'test_package_acorn_skill.py'
+	@python3 -m unittest discover -s scripts/tests -p 'test_package_skills.py'
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_dev.py'
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_doctor.py'
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_stop.py'

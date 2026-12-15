@@ -1160,7 +1160,7 @@ fn test_vale_materialization_preserves_ini_order_and_names() {
 async fn test_vale_offline_package_url_uses_fallback() {
     assert_eq!(
         vale_package_url(true).await,
-        "https://code.ornl.gov/research-enablement/vale-package/-/archive/v0.0.1/vale-package-v0.0.1.zip"
+        "https://code.ornl.gov/metascience/vale-package/-/archive/v0.0.1/vale-package-v0.0.1.zip"
     );
 }
 #[tokio::test]
@@ -1176,7 +1176,7 @@ async fn test_vale_offline_save_writes_normalized_configuration() {
     let output = read_to_string(&path).unwrap();
     remove_file(path).unwrap();
     assert_eq!(config.packages.iter().filter(|package| package.as_str() == "Google").count(), 1);
-    assert!(output.contains("https://code.ornl.gov/research-enablement/vale-package/-/archive/v0.0.1/vale-package-v0.0.1.zip"));
+    assert!(output.contains("https://code.ornl.gov/metascience/vale-package/-/archive/v0.0.1/vale-package-v0.0.1.zip"));
 }
 #[test]
 fn test_vale_output_item_location_matches_prose_display_format() {

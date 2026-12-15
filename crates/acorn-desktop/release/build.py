@@ -15,7 +15,7 @@ try:
 except ModuleNotFoundError:
     import tomli as tomllib
 
-REGISTRY = "https://code.ornl.gov/api/v4/projects/research-enablement%2Facorn/packages/generic/acorn-desktop"
+REGISTRY = "https://code.ornl.gov/api/v4/projects/metascience%2Facorn/packages/generic/acorn-desktop"
 ROOT = Path(__file__).resolve().parents[3]
 
 def run(*arguments, cwd=ROOT, capture=False):
@@ -32,7 +32,7 @@ def digest(path, allow_empty=False):
             value.update(chunk)
     return value.hexdigest()
 
-def frontend_evidence(directory, skill):
+def frontend_evidence(directory, skill, catalog=None):
     if any(path.is_symlink() for path in directory.rglob("*")):
         raise ValueError("Frontend must not contain symbolic links")
     if not (directory / "index.html").is_file():
@@ -41,6 +41,8 @@ def frontend_evidence(directory, skill):
              for path in sorted(directory.rglob("*")) if path.is_file()]
     if digest(directory / "acorn-skill/acorn-skill.zip") != digest(skill):
         raise ValueError("Frontend and canonical Skill archives differ")
+    if catalog is not None and digest(directory / "skills/catalog.json") != digest(catalog):
+        raise ValueError("Frontend and canonical skill catalogs differ")
     content = (json.dumps(files, sort_keys=True, separators=(",", ":")) + "\n").encode()
     return content, hashlib.sha256(content).hexdigest()
 
@@ -189,7 +191,8 @@ def build(root):
     run(sys.executable, root / "crates/acorn-desktop/stage-companion.py", "--profile", "release", *signing, cwd=root)
     frontend = root / "target/dx/acorn-web/release/web/public"
     skill = root / "target/acorn-skill/acorn-skill.zip"
-    inventory, frontend_hash = frontend_evidence(frontend, skill)
+    catalog = root / "target/skills/catalog.json"
+    inventory, frontend_hash = frontend_evidence(frontend, skill, catalog)
     # Direct Cargo build avoids Tauri's development companion staging hook.
     run(*rust, "cargo", "build", "--release", "--locked", "-p", "acorn-desktop", "--features", "custom-protocol", cwd=root)
     run(*rust, "cargo", "tauri", "bundle", "--bundles", "app" if system == "macos" else "deb,appimage",
@@ -199,7 +202,7 @@ def build(root):
             artifacts = macos_artifact(root, Path(temporary), output, version, architecture, identity, profile)
         else:
             artifacts = linux_artifacts(root, Path(temporary), output, version, architecture)
-    after, _ = frontend_evidence(frontend, skill)
+    after, _ = frontend_evidence(frontend, skill, catalog)
     if after != inventory or provenance(root, version) != revision:
         raise ValueError("Release inputs changed during the build")
     rows = [{"channel": channel, "artifact": {
@@ -211,6 +214,7 @@ def build(root):
         "sha256": digest(path),
         "signed_and_notarized": system == "macos",
         "skill_sha256": digest(skill),
+        "skills_sha256": digest(catalog),
         "url": f"{REGISTRY}/{version}/{path.name}",
         "version": version,
     }} for channel, path in artifacts]

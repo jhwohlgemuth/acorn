@@ -2,7 +2,7 @@
 
 Rubric version: **1** (2026-12-14). Bump the version when a rule ID, enforcement or severity changes; never reuse a retired ID.
 
-Each rule has one stable `PRX-*` ID. **Enforced by** names the tool that checks it: `ast-grep:<id>` is a rule in [`rubric/`](../rubric/) (run with `make rubric-check`), `rustc`/`clippy` are workspace lints, and `prose` means it is judgment, checked only in review. The ast-grep rules cannot infer authorship or intent: `error` findings fail only on changed lines, and full scans compare against the per-rule [legacy baseline](../baseline.json).
+Each rule has one stable `PRX-*` ID. **Enforced by** names the tool that checks it: `ast-grep:<id>` is a rule in `rubric/` (run with `make rubric-check`), `rustc`/`clippy` are workspace lints, and `prose` means it is judgment, checked only in review. The ast-grep rules cannot infer authorship or intent: `error` findings fail only on changed lines, and full scans compare against the per-rule legacy baseline (`baseline.json`).
 
 Severity is the ast-grep severity. `hint` rules are report-only candidates; they never fail a check.
 

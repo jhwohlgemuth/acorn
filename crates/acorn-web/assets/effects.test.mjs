@@ -430,6 +430,17 @@ test("skill exports reject mismatched, corrupt and incomplete bundles", async ()
     await assert.rejects(context.verifySkill(manifest, definition, new Uint8Array([1]), "1.0", hash), /integrity/);
     await assert.rejects(context.verifySkill({ ...manifest, files: {} }, definition, archive, "1.0", hash), /does not match/);
     await assert.rejects(context.verifySkill({ ...manifest, schemaVersion: 2 }, definition, archive, "1.0", hash), /does not match/);
+    const planning = { ...manifest, id: "planning", compatibility: { agents: "Agent Skills specification" }, archive: { file: "planning-skill.zip", sha256: hash(archive) } };
+    assert.equal((await context.verifySkill(planning, definition, archive, "1.0", hash, "planning")).manifest.id, "planning");
+    await assert.rejects(context.verifySkill(planning, definition, archive, "1.0", hash, "praxis"), /does not match/);
+    await assert.rejects(context.verifySkill(planning, definition, archive, "1.0", hash, "unknown"), /does not match/);
+    const entry = { archive: planning.archive, definition: planning.definition, skillRevision: planning.skillRevision };
+    assert.ok(await context.verifySkill(planning, definition, archive, "1.0", hash, "planning", entry));
+    await assert.rejects(context.verifySkill(planning, definition, archive, "1.0", hash, "planning", { ...entry, skillRevision: "b".repeat(64) }), /catalog/);
+    const catalog = { schemaVersion: 1, appVersion: "1.0", skills: [{ id: "acorn" }, { id: "planning" }, { id: "praxis" }] };
+    assert.equal(context.verifySkillCatalog(catalog, "1.0"), catalog);
+    assert.throws(() => context.verifySkillCatalog(catalog, "2.0"), /catalog/);
+    assert.throws(() => context.verifySkillCatalog({ ...catalog, skills: catalog.skills.slice(1) }, "1.0"), /catalog/);
 });
 test("syntax themes persist independently of appearance and reset to automatic", async () => {
     const context = await effectContext();

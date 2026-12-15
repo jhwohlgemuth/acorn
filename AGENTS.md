@@ -10,7 +10,7 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 | `.wiki` plans are created, reviewed, updated, executed, pruned, or retired | **Required:** [planning](./.agents/skills/planning/SKILL.md) |
 | Any Rust is written, changed or reviewed; declaration order; ACORN recipes (schema fields, CLI commands, analyzers, export, tests, debugging, unwrap fixes, eserde, logging, feature flags); ast-grep rules | **Required:** [praxis](./.agents/skills/praxis/SKILL.md), loading only the reference it routes to |
 
-`praxis` is the single code-oriented skill. Its Rust and review references adapt parts of [BeautifulRust](https://github.com/morganlinton/BeautifulRust/tree/main/skills) under its [MIT license](./.agents/skills/BeautifulRust-LICENSE); the former `rust-best-practices` and `rust-review` skills were removed and `sort` became its sorting reference (`/praxis sort`). Do not apply BeautifulRust's suggested lint configuration. Rule IDs (`PRX-*`) are in its [rule catalog](./.agents/skills/praxis/references/rubric.md).
+`praxis` is the single code-oriented skill. Its Rust and review references adapt parts of [BeautifulRust](https://github.com/morganlinton/BeautifulRust/tree/main/skills) under its [MIT license](./.agents/skills/praxis/BeautifulRust-LICENSE); the former `rust-best-practices` and `rust-review` skills were removed and `sort` became its sorting reference (`/praxis sort`). Do not apply BeautifulRust's suggested lint configuration. Rule IDs (`PRX-*`) are in its [rule catalog](./.agents/skills/praxis/references/rubric.md).
 
 ## Context discipline
 

@@ -76,4 +76,4 @@ make rubric-baseline   # full scan; fails when any rule's count rises above base
 make rubric-test       # rule unit tests, fixture expectations and rule-to-catalog linkage
 ```
 
-Configuration is [sgconfig.yml](sgconfig.yml), rules are in [rubric/](rubric/), shared matchers in [utils/](utils/), and rule tests in [tests/](tests/). Every rule's `note` names its `PRX-*` ID. To suppress a deliberate exception, put `// ast-grep-ignore: <rule-id>` on the line above and say why in the same comment.
+Configuration is `sgconfig.yml`, rules are in `rubric/`, shared matchers in `utils/`, and rule tests in `tests/`. Every rule's `note` names its `PRX-*` ID. To suppress a deliberate exception, put `// ast-grep-ignore: <rule-id>` on the line above and say why in the same comment.

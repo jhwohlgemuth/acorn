@@ -33,7 +33,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Ask capability routing | `io/mcp/tools/`, Needle startup/catalog, inference dispatch | Caller-owned registry injection has landed; RTR owns binding/context contracts next. Serialize native registration and adapter integration; do not edit these roots concurrently with Needle or CLI inference work. |
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
 | CI/build | `Makefile`, `.gitlab-ci.yml`, reusable job templates | One owner wires targets/jobs after tool-specific leaves are ready. |
-| Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `evals/skills/`, skill CI | PWB-11 freezes package compatibility before Waza consumers; browser, Desktop and release integration share one catalog owner. |
+| Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `evals/skills/`, skill CI | The PWB-11 catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
 ## Ready phase inventory
@@ -47,7 +47,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
-| PWB-11 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | skill bundle catalog and release identity |
+| PWB-13 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | skill evaluation and CI |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DBA-04 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | artifact manifest schema |

@@ -11,6 +11,7 @@ __pycache__
 /extract
 /output
 target/
+/results/skills/
 /tmp
 /config.toml
 /builds

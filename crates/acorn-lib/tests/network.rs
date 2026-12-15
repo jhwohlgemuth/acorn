@@ -45,7 +45,7 @@ async fn test_repository_github() {
 async fn test_repository_gitlab() {
     let repository = Repository::GitLab {
         id: Some(18243_u64),
-        location: Box::new(Location::Simple("https://code.ornl.gov/research-enablement/vale-package".to_string())),
+        location: Box::new(Location::Simple("https://code.ornl.gov/metascience/vale-package".to_string())),
     };
     let release = repository.latest_release().await;
     assert!(release.is_some());

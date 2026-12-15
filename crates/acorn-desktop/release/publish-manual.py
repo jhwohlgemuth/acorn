@@ -8,7 +8,7 @@ import tempfile
 
 from build import digest
 
-PROJECT = "projects/research-enablement%2Facorn"
+PROJECT = "projects/metascience%2Facorn"
 HOST = "code.ornl.gov"
 
 

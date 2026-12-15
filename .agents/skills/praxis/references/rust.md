@@ -1,6 +1,6 @@
 # Rust in ACORN
 
-The Rust rules for ACORN code. Each numbered rule has an ID in the [rule catalog](rubric.md), which also says whether a tool enforces it. When this file and [AGENTS.md](../../../../AGENTS.md) disagree, AGENTS.md wins.
+The Rust rules for ACORN code. Each numbered rule has an ID in the [rule catalog](rubric.md), which also says whether a tool enforces it. When this file and the repository's root `AGENTS.md` disagree, AGENTS.md wins.
 
 ## ACORN control flow and shape
 
@@ -173,4 +173,4 @@ Design for usability first and optimize after measuring (`make bench`, `make ben
 
 ## Attribution
 
-The Mindset through Performance sections are adapted from the BeautifulRust `rust-best-practices` skill (<https://github.com/morganlinton/BeautifulRust>, MIT; see [BeautifulRust-LICENSE](../../BeautifulRust-LICENSE)), edited to follow ACORN's rules.
+The Mindset through Performance sections are adapted from the BeautifulRust `rust-best-practices` skill (<https://github.com/morganlinton/BeautifulRust>, MIT; see [BeautifulRust-LICENSE](../BeautifulRust-LICENSE)), edited to follow ACORN's rules.

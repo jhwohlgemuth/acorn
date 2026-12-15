@@ -1,0 +1,12 @@
+id: acorn-routing
+name: ACORN research activity routing
+inputs:
+  prompt: "Use the ACORN skill to check a local RAD metadata file offline."
+expected:
+  should_trigger: true
+graders:
+  - type: skill_invocation
+    name: acorn-invoked
+    config:
+      required_skills: [acorn]
+      mode: any_order

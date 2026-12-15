@@ -262,7 +262,10 @@ test-desktop:
         - crates/acorn-desktop/**/*
         - crates/acorn-host/**/*
         - crates/acorn-schema/**/*
+        - .agents/skills/planning/**/*
+        - .agents/skills/praxis/**/*
         - scripts/package-acorn-skill.py
+        - scripts/package-skills.py
   script:
     - cargo test -p acorn-desktop -p acorn-host --features acorn-host/command,acorn-host/selected-folder --locked
     - cargo clippy -p acorn-desktop --all-targets --locked -- -D warnings

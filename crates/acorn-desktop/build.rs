@@ -72,7 +72,10 @@ fn prepare_native() -> Result<(), Box<dyn core::error::Error>> {
 }
 fn stage_skill() -> Result<(), Box<dyn core::error::Error>> {
     println!("cargo:rerun-if-changed=../../scripts/package-acorn-skill.py");
+    println!("cargo:rerun-if-changed=../../scripts/package-skills.py");
     println!("cargo:rerun-if-changed=../acorn-cli/assets/skills/acorn");
+    println!("cargo:rerun-if-changed=../../.agents/skills/planning");
+    println!("cargo:rerun-if-changed=../../.agents/skills/praxis");
     println!("cargo:rerun-if-changed=../../Cargo.toml");
     for name in ["HEAD", "refs", "packed-refs", "index"] {
         if let Ok(output) = Command::new("git").args(["rev-parse", "--git-path", name]).output() {
@@ -82,25 +85,31 @@ fn stage_skill() -> Result<(), Box<dyn core::error::Error>> {
         }
     }
     Command::new("python3")
-        .arg("../../scripts/package-acorn-skill.py")
+        .arg("../../scripts/package-skills.py")
         .status()
         .and_then(|status| {
             status
                 .success()
                 .then_some(())
-                .ok_or_else(|| io::Error::other("could not prepare the bundled ACORN skill"))
+                .ok_or_else(|| io::Error::other("could not prepare the bundled skill catalog"))
         })
         .and_then(|()| {
             env::var_os("OUT_DIR")
                 .map(PathBuf::from)
-                .map(|output| output.join("acorn-skill"))
                 .ok_or_else(|| io::Error::other("Cargo did not provide OUT_DIR"))
         })
-        .and_then(|output| fs::create_dir_all(&output).map(|()| output))
         .and_then(|output| {
-            ["acorn-skill.zip", "manifest.json"]
+            let catalog = output.join("skills");
+            ["acorn", "planning", "praxis"]
                 .into_iter()
-                .try_for_each(|file| fs::copy(format!("../../target/acorn-skill/{file}"), output.join(file)).map(|_| ()))
+                .try_for_each(|skill| {
+                    fs::create_dir_all(catalog.join(skill)).and_then(|()| {
+                        [format!("{skill}/{skill}-skill.zip"), format!("{skill}/manifest.json")]
+                            .into_iter()
+                            .try_for_each(|file| fs::copy(format!("../../target/skills/{file}"), catalog.join(&file)).map(|_| ()))
+                    })
+                })
+                .and_then(|()| fs::copy("../../target/skills/catalog.json", catalog.join("catalog.json")).map(|_| ()))
         })
         .map_err(|why| Box::new(why) as Box<dyn core::error::Error>)
 }

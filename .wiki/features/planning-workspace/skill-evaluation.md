@@ -56,7 +56,7 @@ results/
       routing/
 ```
 
-Names are illustrative. PWB-11 freezes the exact tracked/generated split and ignores volatile model result payloads unless an explicit sanitized result is part of review evidence. The declared matrix includes `acorn`, `planning`, and `praxis`; the later ast-grep rule package is validated beside Praxis but is not itself presented as another skill.
+Names are illustrative. PWB-11 froze the packaged split (`scripts/package-skills.py`: tracked and untracked, non-ignored skill files) and PWB-13 freezes the eval tracked/generated split and ignores volatile model result payloads unless an explicit sanitized result is part of review evidence. The declared matrix includes `acorn`, `planning`, and `praxis`; the later ast-grep rule package is validated beside Praxis but is not itself presented as another skill.
 
 ## Waza workflow
 

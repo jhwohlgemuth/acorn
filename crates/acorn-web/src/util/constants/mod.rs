@@ -1,6 +1,8 @@
 //! Constants shared across the browser workspace.
 /// Planning workspace constants.
 pub mod planning;
+/// Bundled agent skill constants.
+pub mod skills;
 
 /// Folder names skipped when loading folders unless Settings changes them: version control, dependencies and build output.
 pub const DEFAULT_SKIPPED_FOLDERS: &str = ".git, node_modules, target";

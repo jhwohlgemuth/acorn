@@ -21,12 +21,26 @@ fn test_pending_catalog_and_verified_artifact() {
     assert!(parse(include_str!("../manifest.json"), "1.2.3").is_ok());
     assert!(parse(&published().to_string(), "1.2.3").is_ok());
     assert!(parse(&published().to_string(), "2.0.0").is_err());
+    let mut catalog = published();
+    catalog
+        .get_mut("channels")
+        .unwrap()
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find_map(|row| row.get_mut("artifacts").unwrap().as_array_mut().unwrap().first_mut())
+        .unwrap()
+        .as_object_mut()
+        .unwrap()
+        .insert("skills_sha256".into(), json!("9".repeat(64)));
+    assert!(parse(&catalog.to_string(), "1.2.3").is_ok());
 }
 #[test]
 fn test_rejects_missing_digests_mutable_urls_and_unsigned_macos() {
     for (field, replacement) in [
         ("daemon_sha256", json!("")),
         ("skill_sha256", json!("")),
+        ("skills_sha256", json!("not-a-digest")),
         ("url", json!(format!("{ORIGIN}/latest.dmg"))),
         ("signed_and_notarized", json!(false)),
         ("architecture", json!("x86_64")),

@@ -1,0 +1,15 @@
+id: mock-wiring
+name: ACORN fixture copied to isolated workspace
+inputs:
+  prompt: "Harness fixture-copy check only."
+  files:
+    - path: harness/fixture.txt
+      content: "acorn-waza-fixture\n"
+graders:
+  - type: file
+    name: fixture-present
+    config:
+      must_exist: [harness/fixture.txt]
+      content_patterns:
+        - path: harness/fixture.txt
+          must_match: ["^acorn-waza-fixture\\n?$"]

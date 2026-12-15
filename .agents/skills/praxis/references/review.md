@@ -49,4 +49,4 @@ Strict for library crates.
 
 ## Attribution
 
-Adapted from the BeautifulRust `rust-review` skill (<https://github.com/morganlinton/BeautifulRust>, MIT; see [BeautifulRust-LICENSE](../../BeautifulRust-LICENSE)), edited to follow ACORN's rules.
+Adapted from the BeautifulRust `rust-review` skill (<https://github.com/morganlinton/BeautifulRust>, MIT; see [BeautifulRust-LICENSE](../BeautifulRust-LICENSE)), edited to follow ACORN's rules.

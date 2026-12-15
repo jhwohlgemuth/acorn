@@ -76,6 +76,15 @@ class ReleaseTests(unittest.TestCase):
             packaged.write_bytes(b"other skill")
             with self.assertRaisesRegex(ValueError, "archives differ"):
                 BUILD.frontend_evidence(frontend, skill)
+            shutil.copy2(skill, packaged)
+            catalog = root / "catalog.json"
+            catalog.write_bytes(b"{}")
+            (frontend / "skills").mkdir()
+            shutil.copy2(catalog, frontend / "skills/catalog.json")
+            BUILD.frontend_evidence(frontend, skill, catalog)
+            (frontend / "skills/catalog.json").write_bytes(b"[]")
+            with self.assertRaisesRegex(ValueError, "catalogs differ"):
+                BUILD.frontend_evidence(frontend, skill, catalog)
             packaged.unlink()
             packaged.symlink_to(skill)
             with self.assertRaisesRegex(ValueError, "symbolic links"):

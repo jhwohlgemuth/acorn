@@ -1,0 +1,11 @@
+id: unrelated-request
+name: Unrelated arithmetic does not invoke ACORN
+inputs:
+  prompt: "Explain why 2 plus 2 equals 4. Do not use any tools."
+expected:
+  should_trigger: false
+graders:
+  - type: skill_invocation
+    name: acorn-not-invoked
+    config:
+      forbidden_skills: [acorn]

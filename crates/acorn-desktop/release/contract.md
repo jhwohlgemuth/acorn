@@ -2,8 +2,8 @@
 
 The owner confirmed the public download landing page on November 30, 2026:
 `https://www.jasonwohlgemuth.com/acorn`. Publication uses the existing
-`research-enablement/acorn` GitLab project and the existing
-`https://code.ornl.gov/research-enablement/homebrew-acorn.git` tap.
+`metascience/acorn` GitLab project and the existing
+`https://code.ornl.gov/metascience/homebrew-acorn.git` tap.
 The origin responded anonymously with HTTP 200 on November 30; this does not
 establish that any desktop release artifact has been published.
 
@@ -22,9 +22,13 @@ artifacts, installation commands, versions or download links.
 
 Available rows require the exact workspace version, source commit, artifact hash,
 and frontend, Skill ZIP, companion and paired daemon SHA-256 values from the accepted build.
+`skill_sha256` is the ACORN skill's `acorn-skill.zip`, kept as the compatibility alias;
+the optional `skills_sha256` is the bundled `skills/catalog.json`, which records each
+bundled skill's (ACORN, Planning, Praxis) definition, archive and manifest hashes.
+`scripts/package-skills.py` builds both; the ACORN archive is the same bytes in both places.
 The owner confirmed the ACORN GitLab project as binary hosting. Their public URL must equal:
 
-`https://code.ornl.gov/api/v4/projects/research-enablement%2Facorn/packages/generic/acorn-desktop/<version>/acorn-desktop-<version>-<os>-<architecture>.<extension>`
+`https://code.ornl.gov/api/v4/projects/metascience%2Facorn/packages/generic/acorn-desktop/<version>/acorn-desktop-<version>-<os>-<architecture>.<extension>`
 
 The website remains the landing page; it does not host a duplicate binary. The namespace uses the [GitLab generic package API](https://docs.gitlab.com/user/packages/generic_packages/).
 

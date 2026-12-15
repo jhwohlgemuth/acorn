@@ -68,6 +68,18 @@ PWB-10A and PWB-10B are complete. Durable evidence is the skill, its rules and t
 - **Measured baseline (2026-12-14, uncommitted on `8f7591a9`, `crates/`):** `one-line-conditions` 1,919; `err-arm-last` 191; `no-question-mark` 127; `no-println` 110; `no-early-return` 101; `prefer-impl-method` 88; `no-wrapper-fn` 69; `no-bare-unwrap` 44; `test-module-last` 2; `exit-code-literal` 1; `no-unsafe` 0. Rules without a test-file ignore (`one-line-conditions`, `err-arm-last`, `test-module-last`, `no-unsafe`) include test files.
 - **Validation:** `make rubric-test` passed 11 rule unit tests, the fixture expectations and the catalog linkage, both through the pinned `npx` default and an installed binary; a full scan took under a second; `make rubric-check` reported 0 findings on this change's Rust lines and failed, as intended, on a probe file containing `?`. The GitHub workflow has not run, and the Waza readiness and skill activation matrix are PWB-13's.
 
+# Skill catalog and Skills page — 2026-12-14
+
+PWB-11 and PWB-12 are complete. Durable evidence is the packager, its consumers and their tests:
+
+- **Catalog:** `scripts/package-skills.py` declares three skills: ACORN (`crates/acorn-cli/assets/skills/acorn`), Planning (`.agents/skills/planning`) and Praxis (`.agents/skills/praxis`). It packages each from its tracked and untracked, non-ignored files and stages `target/skills/` with `catalog.json` (schema 1: app version, source revision, dirty flag, and per skill its ID, description, source path, revision, compatibility, file count and the SHA-256 of its `SKILL.md`, `<id>-skill.zip` and `manifest.json`). Each skill also gets a raw definition, a deterministic archive (stored entries prefixed `<id>/`, fixed timestamps) and a manifest with every file's hash. The Praxis manifest adds a `rubric` block: tool `@ast-grep/cli 0.51.4`, languages, and each rule's ID, severity and `PRX-*` entry. A skill fails to package if its `SKILL.md` `name` differs from its declared ID, if it has no description, if a Markdown link outside a code fence points at a missing or out-of-bundle file, or if it contains a symlink, hidden file or private key. Duplicate IDs and stale staging (`--check`) fail too.
+- **Compatibility alias:** the same run stages the frozen `target/acorn-skill/` layout (legacy manifest schema plus `acorn-skill.zip`). Its archive is byte-identical to the catalog's `acorn/acorn-skill.zip`. `scripts/package-acorn-skill.py` remains as a thin entry point to that alias. Release `skill_sha256` still hashes `acorn-skill.zip`; the new optional `skills_sha256` (manifest, schema and release contract) hashes `skills/catalog.json`, which `build.py` and `manual.py` record and check against the frontend copy.
+- **Praxis became self-contained:** `BeautifulRust-LICENSE` moved into `.agents/skills/praxis/`, and links that left the bundle (root `AGENTS.md`) or pointed at directories became plain text.
+- **Consumers:** the web build stages `assets/generated/skills/` (the old `generated/skill/` copy was removed); `make web-build` and `desktop-ui-test` stage `skills/` and the `acorn-skill/` alias into the public folder; the Desktop build embeds the catalog and the three archives. GitLab and GitHub Pages path filters include the Planning and Praxis skill folders.
+- **Skills page:** the sidebar entry and page are now **Skills** (`/skills`); `/skill` still opens it and highlights the same entry. ACORN, Planning and Praxis tabs use the shared keyboard tab list. Each tab loads `catalog.json`, matches the skill manifest's archive hash, definition hash and revision to its catalog entry (by content, because the web asset pipeline minifies JSON), then hashes the served definition and archive, and only then shows the match status, install steps, folder and `SKILL.md` download, copy, raw `SKILL.md`, canonical source link, file manifest with hashes, and identity (revision, definition, archive, source revision and dirty state, compatibility). ACORN keeps its workflow examples; Praxis lists its rubric rules. The page states that exported skills are user-managed and that nothing installs or runs ast-grep. Settings shows the compact ACORN status.
+- **Desktop Save:** `save_skill_archive` now takes an explicit `skill` ID, selects that embedded archive, and saves `<id>-skill-<version>.zip` only when the app version, the requested hash, the archive's own hash and the embedded catalog entry all agree.
+- **Validation (2026-12-14):** packager unit tests (9 catalog, 7 alias) pass; `package-skills.py --check` and `package-acorn-skill.py --check` pass; `node --test effects.test.mjs` passes 32 tests, including catalog and per-skill verification; release manifest tests pass in `acorn-web` and `xtask`; Clippy is clean for `acorn-web` and `acorn-desktop`; `make rubric-check` reports no findings on changed lines. `test_build.py`'s `test_staging_signs_release_bytes_before_hashing` fails on Windows before and after this change (it copies a staged companion that the test does not create there). The desktop smoke test (`desktop-chat-smoke.mjs`, updated for the Praxis tab and the `skill` argument) needs a release web build and was not run. In the `make web-dev` browser, `/skill` and `/skills` open Skills with the sidebar entry active; all three tabs verify against the catalog (ACORN 1 file, Planning 11, Praxis 39 with 11 rubric rows); End-key navigation selects Praxis; the browser download produced `praxis-skill-0.8.1.zip`. Native Save was not exercised in the desktop app.
+
 # Planning navigation
 
 Search and detail views should reuse the existing `/planning` links. The `ptab` parameter selects Overview, Phase Tracker or Plan Network, `pplan` identifies the plan and `pphase` identifies a phase within it.
@@ -217,33 +229,11 @@ Capabilities ACORN must add or generalize:
 
 # Execution phases
 
-## PWB-11 — Generalize the deterministic skill bundle catalog
+## PWB-13 — Establish Waza iteration for every ACORN-owned skill
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none remaining (the canonical Praxis skill and its rule set are in place)
-- Exact write set: `scripts/package-acorn-skill.py` and/or `scripts/package-skills.py` (one frozen compatibility path), `crates/acorn-web/build.rs`, `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/release/manifest.rs`, associated manifest tests, targeted release contract/docs
-- Primary integration lock: skill bundle catalog and release identity
-- Outcome: Package ACORN from its current source, Planning from `.agents/skills/planning`, and Praxis from `.agents/skills/praxis` into one deterministic catalog with per-skill raw definitions, archives, file hashes, source revisions, compatibility and manifests. Preserve the existing `acorn-skill.zip` artifact and singular ACORN release hash through an explicit compatibility alias. No UI or native dialog change belongs in this phase.
-- Focused validation: Deterministic clean/dirty builds, missing/extra/duplicate skill, symlink and invalid path, broken Markdown reference, stale staging, archive/catalog mismatch, release hash/manifest update, and no copied Planning source
-- Handoff: Freeze the catalog schema and compatibility behavior for browser/Desktop consumers and make each declared skill selectable without adding product runtime dependencies.
-
-## PWB-12 — Add the Skills page and native multi-skill Save
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWB-11 catalog
-- Exact write set: `crates/acorn-web/src/skill.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/src/main.rs`, `crates/acorn-web/src/tests/` focused files, `crates/acorn-web/scripts/desktop-chat-smoke.mjs`
-- Primary integration lock: shared Skills page and native archive Save
-- Outcome: Rename navigation/page to **Skills**, add **ACORN**, **Planning**, and **Praxis** tabs, preserve `/skill` as a compatibility route, load the PWB-11 catalog, expose per-skill raw/archive/download/integrity details, and generalize Desktop Save to an explicit bundled-skill ID after verifying the selected archive and catalog hash.
-- Focused validation: All three tabs, app/skill revision and file-hash mismatch states, raw/archive download, native Save/cancel/failure, old route, keyboard tab semantics, responsive layout, and current ACORN compatibility artifact
-- Handoff: Record stable route and catalog API behavior; make Skills a consumer of the frozen package contract.
-
-## PWB-13 — Establish Waza iteration for every ACORN-owned skill
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWB-11 catalog declaration; frozen [evaluation contract](skill-evaluation.md)
+- Prerequisites: none remaining (the skill catalog in `scripts/package-skills.py` declares every skill; frozen [evaluation contract](skill-evaluation.md))
 - Exact write set: `.waza.yaml` (new), `evals/skills/` (new), `Makefile`, `.github/workflows/skills.yml` (new), `CONTRIBUTING.md`, `crates/acorn-web/README.md`, selected skill folders and their new eval specs/tests only
 - Primary integration lock: skill evaluation and CI
 - Outcome: Discover a declared skill/eval matrix from repository data; port Planning's current Waza tasks/graders and add ACORN plus Praxis coverage, including cases for consolidated Rust/ACORN guidance and deterministic-rule candidates; provide pinned `waza` offline check/spec/preflight, mock wiring, grader unit tests, changed-skill, full scheduled, interactive `skills-dev SKILL=…`, and opt-in baseline-vs-skill model-backed targets. Results preserve pass/fail, model/run metadata, task version and artifact receipts without credentials.
@@ -254,20 +244,9 @@ Capabilities ACORN must add or generalize:
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: PWB-11 through PWB-13, with the implemented Plan Network; ABW browser/native acceptance availability for observed rows
+- Prerequisites: PWB-13, with the implemented Plan Network; ABW browser/native acceptance availability for observed rows
 - Exact write set: `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `README.md`, `ARCHITECTURE.md`, `docs/src/` focused workspace/skill pages, `crates/acorn-web/design-system/components.json`, `.wiki/features/planning-workspace/`, `.wiki/features/index.md`, `.wiki/features/acorn-browser-workspace/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: planning workspace release gate
 - Outcome: Fold OKF planning-browser capability, source lineage, local-first model, supported GitHub/GitLab/local sources, Planning page, Skills tabs, Waza workflow, privacy, release limits, and AI disclosure into one ACORN About/project overview. Update architecture and acceptance records, run serialized gates and representative local/browser/Desktop/package sessions, verify the current public ACORN site/package build where authorized, and retire this plan only after durable docs/tests/release evidence replace it.
 - Focused validation: Overview/Phase Tracker/Plan Network/Search/local and remote multi-bucket/browser/Desktop flows; Home sample with project and standalone wikis, Settings controls, top-three emphasis, `.wiki` folder icon/accent/accessibility; ACORN/Planning/Praxis Skills downloads/native Save; ast-grep rule suite and skill-rule linkage; Waza offline suite; generated skill drift; `make lint`; `make test`; `make check-wasm`; `git diff --check`; planning validator; current documentation build/link and skill packaging checks
 - Handoff: Record all accepted, unsupported, and deferred rows. Delete completed plan phases and retire all wiki references after the code, tests, catalog, About page, architecture, and acceptance evidence are durable.
-
-## PWB-16 — Review and refactor the Planning Rust modules
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: PWB-11 through PWB-14, so the review covers the finished Planning page; starts only after no other phase is editing `crates/acorn-web/src/planning/`
-- Exact write set: `crates/acorn-web/src/planning/` (`mod.rs`, `overview.rs`, `phases.rs`, `network.rs`, `sample.rs` and any module earlier phases add), `crates/acorn-web/src/tests/planning.rs`, `ARCHITECTURE.md` only if module boundaries change
-- Primary integration lock: Planning web modules
-- Outcome: Review every Planning Rust module against `AGENTS.md`, the guidelines skill and `praxis` (its rust, sort and review references and `make rubric-check`): no `?` or early returns in new code, one-line conditions, sorted declarations, complete `///` docs, and typed values instead of string state, as `TabType` now does for the tab names. Refactor duplicated `Route::Planning` construction, string-typed selections, oversized `rsx!` bodies and modules whose size hides their structure, without changing routes, `ptab`/`pplan`/`pphase` values, saved tab settings, rendered markup contracts or behavior.
-- Focused validation: `cargo nextest run --package acorn-web planning`; `cargo clippy -p acorn-web --all-targets --no-deps`; rustfmt on changed files; the Planning sections of `scripts/parity-smoke.mjs` and the Plan Network checks in `scripts/graph-smoke.mjs` pass unchanged.
-- Handoff: Record any deliberate remaining exception in the owning module's docs and leave the Planning modules ready for this plan's retirement.

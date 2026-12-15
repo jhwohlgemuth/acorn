@@ -167,7 +167,7 @@ try {
   const launcher = page.getByRole("button", { name: "Chat with Oakley" });
   await launcher.waitFor();
   const version = await page.locator("#app-version .version-value").textContent();
-  assert.equal(await page.locator("a#app-version").getAttribute("href"), `https://code.ornl.gov/research-enablement/acorn/-/releases/v${version}`);
+  assert.equal(await page.locator("a#app-version").getAttribute("href"), `https://code.ornl.gov/metascience/acorn/-/releases/v${version}`);
   assert.equal(await page.locator(".page-toolbar").getByRole("button", {name: /^Open (file|folder)$/}).count(), 0);
   assert.equal(await page.locator(".sidebar").getByRole("link", {name: "Install", exact: true}).count(), 0);
   await page.getByRole("button", {name: "Open file or folder", exact: false}).click();
@@ -623,7 +623,7 @@ try {
   });
   await saveSkill.click();
   await page.waitForFunction(() => window.skillNotices.some(({message}) => message === "Saved selected file."));
-  const expectedSkill = await readFile(`${root}/acorn-skill/SKILL.md`, "utf8");
+  const expectedSkill = await readFile(`${root}/skills/acorn/SKILL.md`, "utf8");
   assert.deepEqual(await page.evaluate(() => window.desktopCalls.find(({name}) => name === "save_text").payload), {content: expectedSkill, filename: "SKILL.md"});
   await page.evaluate(() => {window.skillNotices = []; window.saveTextCancelled = true;});
   await saveSkill.click();
@@ -634,13 +634,13 @@ try {
   await page.waitForFunction(() => window.skillNotices.length === 1);
   assert.deepEqual(await page.evaluate(() => window.skillNotices), [{message: "Save unavailable. Copy the result instead.", kind: "warning"}]);
   assert.equal((await page.locator("body").textContent()).includes("synthetic-private-save-path"), false);
-  const skillManifest = JSON.parse(await readFile(`${root}/acorn-skill/manifest.json`, "utf8"));
+  const skillManifest = JSON.parse(await readFile(`${root}/skills/acorn/manifest.json`, "utf8"));
   const saveArchive = page.getByRole("button", {name: "Download skill folder", exact: true});
   await page.evaluate(() => {window.skillNotices = [];});
   await saveArchive.click();
   await page.waitForFunction(() => window.skillNotices.some(({message}) => message.startsWith("Skill archive saved.")));
   assert.deepEqual(await page.evaluate(() => window.desktopCalls.find(({name}) => name === "save_skill_archive").payload), {
-    version: skillManifest.appVersion, sha256: skillManifest.archive.sha256,
+    skill: "acorn", version: skillManifest.appVersion, sha256: skillManifest.archive.sha256,
   });
   await page.evaluate(() => {window.skillNotices = []; window.skillArchiveCancelled = true;});
   await saveArchive.click();
@@ -650,6 +650,18 @@ try {
   await saveArchive.click();
   await page.waitForFunction(() => window.skillNotices.length === 1);
   assert.deepEqual(await page.evaluate(() => window.skillNotices), [{message: "Could not export the bundled Skill archive. Reload the matching app and try again.", kind: "warning"}]);
+  await page.evaluate(() => {window.skillArchiveFailure = false; window.skillNotices = [];});
+  const praxisTab = page.getByRole("tab", {name: "Praxis", exact: true});
+  await page.getByRole("tab", {name: "ACORN", exact: true}).focus();
+  await page.keyboard.press("End");
+  assert.equal(await praxisTab.getAttribute("aria-selected"), "true");
+  await page.getByRole("heading", {name: "📏 Rubric rules"}).waitFor();
+  const praxisManifest = JSON.parse(await readFile(`${root}/skills/praxis/manifest.json`, "utf8"));
+  await saveArchive.click();
+  await page.waitForFunction(() => window.desktopCalls.some(({name, payload}) => name === "save_skill_archive" && payload.skill === "praxis"));
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.findLast(({name}) => name === "save_skill_archive").payload), {
+    skill: "praxis", version: praxisManifest.appVersion, sha256: praxisManifest.archive.sha256,
+  });
   const web = await browser.newPage();
   await web.goto(`http://127.0.0.1:${server.address().port}/host`);
   await web.getByRole("heading", { name: "Desktop features unavailable in this browser" }).waitFor();

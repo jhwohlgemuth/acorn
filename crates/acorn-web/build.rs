@@ -9,7 +9,10 @@ fn main() -> io::Result<()> {
         }
     }
     println!("cargo:rerun-if-changed=../../scripts/package-acorn-skill.py");
+    println!("cargo:rerun-if-changed=../../scripts/package-skills.py");
     println!("cargo:rerun-if-changed=../acorn-cli/assets/skills/acorn");
+    println!("cargo:rerun-if-changed=../../.agents/skills/planning");
+    println!("cargo:rerun-if-changed=../../.agents/skills/praxis");
     println!("cargo:rerun-if-changed=../../Cargo.toml");
     println!("cargo:rerun-if-changed=assets/generated/editor");
     for name in ["HEAD", "refs", "packed-refs", "index"] {
@@ -19,10 +22,12 @@ fn main() -> io::Result<()> {
             }
         }
     }
-    let status = Command::new("python3").arg("../../scripts/package-acorn-skill.py").status();
-    if !status.is_ok_and(|status| status.success()) {
-        return Err(io::Error::other("could not prepare the bundled ACORN skill"));
-    }
+    let status = Command::new("python3").arg("../../scripts/package-skills.py").status();
+    let prepared = if status.is_ok_and(|status| status.success()) {
+        Ok(())
+    } else {
+        Err(io::Error::other("could not prepare the bundled skill catalog"))
+    };
     let assets = [
         ("../../docs/src/_assets/acorn-pixel.svg", "assets/generated/acorn-pixel.svg"),
         ("../../docs/src/_assets/acorn.svg", "assets/generated/acorn.svg"),
@@ -90,21 +95,38 @@ fn main() -> io::Result<()> {
         ("../../docs/src/_assets/themes/uswds/flag.svg", "assets/generated/themes/uswds/flag.svg"),
         ("../acorn-wasm/web/webmcp.js", "assets/generated/webmcp.js"),
     ];
-    fs::create_dir_all("assets/generated/themes/dark")
+    prepared
+        .and_then(|()| fs::create_dir_all("assets/generated/themes/dark"))
         .and_then(|()| fs::create_dir_all("assets/generated/editor"))
         .and_then(|()| fs::create_dir_all("assets/generated/geospatial"))
         .and_then(|()| fs::create_dir_all("assets/generated/logos"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/grid"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/light"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/retro"))
-        .and_then(|()| fs::create_dir_all("assets/generated/skill"))
+        .and_then(|()| {
+            ["acorn", "planning", "praxis"]
+                .into_iter()
+                .try_for_each(|skill| fs::create_dir_all(format!("assets/generated/skills/{skill}")))
+        })
         .and_then(|()| fs::create_dir_all("assets/generated/themes/uswds"))
         .and_then(|()| {
-            ["manifest.json", "SKILL.md", "acorn-skill.zip"].into_iter().try_for_each(|file| {
-                let source = format!("../../target/acorn-skill/{file}");
-                let destination = format!("assets/generated/skill/{file}");
+            [
+                "catalog.json",
+                "acorn/SKILL.md",
+                "acorn/acorn-skill.zip",
+                "acorn/manifest.json",
+                "planning/SKILL.md",
+                "planning/planning-skill.zip",
+                "planning/manifest.json",
+                "praxis/SKILL.md",
+                "praxis/praxis-skill.zip",
+                "praxis/manifest.json",
+            ]
+            .into_iter()
+            .try_for_each(|file| {
+                let destination = format!("assets/generated/skills/{file}");
                 println!("cargo:rerun-if-changed={destination}");
-                fs::read(source).and_then(|bytes| {
+                fs::read(format!("../../target/skills/{file}")).and_then(|bytes| {
                     if fs::read(&destination).ok().as_ref() == Some(&bytes) {
                         Ok(())
                     } else {

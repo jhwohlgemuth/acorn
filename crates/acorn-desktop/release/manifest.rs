@@ -8,11 +8,11 @@ pub const ORIGIN: &str = "https://www.jasonwohlgemuth.com/acorn";
 /// GUI package identity; never replaces the CLI package or command.
 pub const PACKAGE: &str = "acorn-desktop";
 /// Existing ACORN publication project.
-pub const PROJECT: &str = "https://code.ornl.gov/research-enablement/acorn";
+pub const PROJECT: &str = "https://code.ornl.gov/metascience/acorn";
 /// Confirmed immutable desktop package namespace in the ACORN GitLab project.
-pub const REGISTRY: &str = "https://code.ornl.gov/api/v4/projects/research-enablement%2Facorn/packages/generic/acorn-desktop";
+pub const REGISTRY: &str = "https://code.ornl.gov/api/v4/projects/metascience%2Facorn/packages/generic/acorn-desktop";
 /// Existing ACORN Homebrew tap, shared with the separately packaged CLI.
-pub const TAP: &str = "https://code.ornl.gov/research-enablement/homebrew-acorn.git";
+pub const TAP: &str = "https://code.ornl.gov/metascience/homebrew-acorn.git";
 /// Desktop installation channel.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -59,8 +59,11 @@ pub struct Artifact {
     pub sha256: String,
     /// Required for an available macOS artifact.
     pub signed_and_notarized: bool,
-    /// SHA-256 of the bundled Skill archive.
+    /// SHA-256 of the bundled ACORN skill archive (`acorn-skill.zip`), kept as the compatibility alias.
     pub skill_sha256: String,
+    /// SHA-256 of the bundled skill catalog (`skills/catalog.json`), which hashes every bundled skill.
+    #[serde(default)]
+    pub skills_sha256: Option<String>,
     /// Absolute anonymous versioned asset URL.
     pub url: String,
     /// Exact application and component version.
@@ -196,7 +199,8 @@ fn validate(manifest: Manifest, version: &str) -> Result<Manifest, String> {
                         &artifact.companion_sha256,
                     ]
                     .into_iter()
-                    .all(|value| digest(value));
+                    .all(|value| digest(value))
+                        && artifact.skills_sha256.as_ref().is_none_or(|value| digest(value));
                     architecture
                         && unique
                         && hashes

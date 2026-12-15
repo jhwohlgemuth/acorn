@@ -9,7 +9,7 @@ import tempfile
 
 from build import digest
 
-PROJECT = "projects/research-enablement%2Fhomebrew-acorn"
+PROJECT = "projects/metascience%2Fhomebrew-acorn"
 FILE = "Casks/acorn-desktop-preview.rb"
 
 
@@ -22,7 +22,7 @@ def generate(directory, publish=False):
         raise ValueError("A published optimized manual package is required")
     if name != f"acorn-desktop-{identity[1]}-macos-aarch64-unsigned-release.zip" or digest(directory / name) != evidence["archive_sha256"]:
         raise ValueError("Archive changed since publication")
-    url = f"https://code.ornl.gov/api/v4/projects/research-enablement%2Facorn/packages/generic/acorn-desktop-manual/{directory.name}/{name}"
+    url = f"https://code.ornl.gov/api/v4/projects/metascience%2Facorn/packages/generic/acorn-desktop-manual/{directory.name}/{name}"
     if receipt.get("verification") != "authenticated and anonymous download SHA-256" or url not in receipt.get("urls", []):
         raise ValueError("Public download verification is required before cask generation")
     content = f'''cask "acorn-desktop-preview" do
@@ -70,8 +70,8 @@ end
         if base64.b64decode(json.loads(verified.stdout)["content"]).decode() != content:
             raise ValueError("Published cask differs from the generated content")
     print(f"Cask: {cask}")
-    print("brew tap research-enablement/acorn https://code.ornl.gov/research-enablement/homebrew-acorn.git")
-    print("brew install --cask research-enablement/acorn/acorn-desktop-preview")
+    print("brew tap metascience/acorn https://code.ornl.gov/metascience/homebrew-acorn.git")
+    print("brew install --cask metascience/acorn/acorn-desktop-preview")
 
 
 if __name__ == "__main__":

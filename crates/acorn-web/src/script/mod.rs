@@ -311,9 +311,9 @@ pub(crate) fn download_result(content: &str, filename: &str, mime: &str) {
 pub(crate) fn download_skill_definition(content: &str) {
     EventName::from(["download", "skill", "definition"]).fire(js!("window.acornDownload({content}, 'SKILL.md', 'text/plain;charset=utf-8')"));
 }
-pub(crate) fn download_skill_folder(base: &str, version: &str) {
-    let args = (base, version);
-    EventName::from(["download", "skill", "folder"]).fire(js!("const [base, version] = {args}; window.acornSkill.download(base, version)"));
+pub(crate) fn download_skill_folder(base: &str, version: &str, id: &str) {
+    let args = (base, version, id);
+    EventName::from(["download", "skill", "folder"]).fire(js!("const [base, version, id] = {args}; window.acornSkill.download(base, version, id)"));
 }
 pub(crate) fn download_workflow_prompt(prompt: &str, filename: &str) {
     let args = (prompt, filename, "text/plain;charset=utf-8");
@@ -458,8 +458,8 @@ pub(crate) async fn load_remote_bucket(
 pub(crate) async fn load_ror_index(url: &str, worker: &str, identifiers: &BTreeSet<String>) -> Result<LocationIndex, String> {
     query("load_ror_index", js_file!("load-ror-index.js", (url, worker, identifiers))).await
 }
-pub(crate) async fn load_skill(base: &str, version: &str) -> Result<serde_json::Value, String> {
-    let args = (base, version);
+pub(crate) async fn load_skill(base: &str, version: &str, id: &str) -> Result<serde_json::Value, String> {
+    let args = (base, version, id);
     query("load_skill", js_file!("load-skill.js", args)).await
 }
 pub(crate) async fn load_url_file(url: &str, limit: usize, workspace_file: bool) -> Result<serde_json::Value, String> {

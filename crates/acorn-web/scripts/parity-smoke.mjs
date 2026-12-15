@@ -292,7 +292,7 @@ try {
         await page.locator("#theme-toggle").click();
         await shot("home-light");
         checks.push("Component baseline covers loaded Portfolio, drawer, mobile and both ACORN color modes");
-        const pages = ["Home", "Portfolio", "Research Activity", "Metadata standard", "FAIR assessment", "Readability", "Format metadata", "Convert", "Compare", "Big-O comparison", "Discover identifiers", "Inspect identifier", "Geospatial", "Graph", "Planning", "Settings", "Install", "ACORN Skill", "About"];
+        const pages = ["Home", "Portfolio", "Research Activity", "Metadata standard", "FAIR assessment", "Readability", "Format metadata", "Convert", "Compare", "Big-O comparison", "Discover identifiers", "Inspect identifier", "Geospatial", "Graph", "Planning", "Settings", "Install", "Skills", "About"];
         const gridTheme = await page.locator('[data-theme-choice="gridcn"]').count() ? "gridcn" : "grid";
         for (const theme of ["dark", "light", "uswds", gridTheme]) {
             await page.evaluate((choice) => window.acornChrome.theme.choose(choice), theme);
@@ -1090,7 +1090,7 @@ try {
     assert.equal(await page.locator(".theme-static").isVisible(), false);
     checks.push("USWDS persists before paint, shows a flag label instead of the light/dark toggle, and uses a solid blue example action");
     checks.push("Explicit and system themes, live preference changes, session metrics and matching skill");
-    await nav("ACORN Skill");
+    await nav("Skills");
     await page.getByRole("button", { name: "Download skill folder", exact: true }).waitFor();
     const archiveEvent = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download skill folder", exact: true }).click();
@@ -1123,7 +1123,7 @@ try {
     await workflow.getByRole("link", { name: "Open related tool" }).click();
     await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
     await page.getByRole("tablist", { name: "Review type" }).getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
-    await nav("ACORN Skill");
+    await nav("Skills");
     await page.locator(".workflow-example").last().waitFor();
     assert.equal(await page.locator(".workflow-example").count(), 9);
     checks.push("Workflow categories toggle cards on and off; menus support Escape, prompt download and related tools");
@@ -1505,7 +1505,7 @@ try {
     checks.push("Light tour and 200% CSS zoom reflow");
     for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
         await page.setViewportSize(viewport);
-        for (const name of ["Home", "Portfolio", "Research Activity", "Compare", "Readability", "Geospatial", "ACORN Skill", "Install", "Settings", "About"]) {
+        for (const name of ["Home", "Portfolio", "Research Activity", "Compare", "Readability", "Geospatial", "Skills", "Install", "Settings", "About"]) {
             await nav(name); await noOverflow(`${name} ${viewport.width}x${viewport.height}`);
         }
         await shot(`about-${viewport.width}`);
