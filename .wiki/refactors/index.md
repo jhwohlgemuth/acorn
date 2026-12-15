@@ -4,6 +4,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 ## Implementation and design
 
+- [Use Maud for generated reports and document markup](maud-rendering/index.md) — Qualify one release, replace report HTML and CLI Percy composition, and migrate ASPECT SVG with escaping, XML and PDF parity; retain Dioxus and runtime templates.
 - [Browser workspace runtime performance](browser-performance.md) — BWP-03 needs paired release measurements only. Observer, ROR, build and cache work remain.
 - [Centralize Rust subprocess construction through cmd! and args!](command-macro-convergence.md) — Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory.
 - [Complete structured research-activity enrichment](core/research-activity-enrichment-integration.md) — Typed contributor/date/funding merge policy and provider/consumer integration remain.

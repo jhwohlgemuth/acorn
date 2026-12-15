@@ -14,6 +14,8 @@ mod geospatial_page;
 mod graph_view;
 mod host;
 mod icon;
+mod label;
+mod local_source;
 mod location;
 mod planning;
 mod research_graph;
@@ -209,6 +211,7 @@ fn app() -> Element {
         document::Link { rel: "license", title: "Devicon icon license", href: asset!("/assets/vendor/devicon.LICENSE") }
         document::Link { rel: "license", title: "Simple Icons license", href: asset!("/assets/vendor/simple-icons.LICENSE") }
         document::Link { rel: "license", title: "KaTeX license", href: asset!("/assets/vendor/katex.LICENSE") }
+        document::Link { rel: "license", title: "Pikchr license", href: asset!("/assets/vendor/pikchr/LICENSE") }
         document::Link { id: "app-stylesheet", rel: "stylesheet", href: asset!("/assets/app.css") }
         document::Script { src: asset!("/assets/url-state.js") }
         document::Script { r#type: "module", src: asset!("/assets/window-sync.js") }
@@ -221,6 +224,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/graph.js"), "data-layout": asset!("/assets/graph-force.js") }
         document::Script { src: asset!("/assets/syntax.js"), "data-prism": asset!("/assets/vendor/prism.js") }
         document::Script { src: asset!("/assets/complexity-math.js"), "data-katex": asset!("/assets/vendor/katex.min.js") }
+        document::Script { src: asset!("/assets/pikchr.js"), "data-pikchr": asset!("/assets/vendor/pikchr") }
         if restored() {
             if recovery_timed_out() {
                 div { class: "startup-recovery-warning error", role: "alert",

@@ -526,47 +526,186 @@ function createWorkspaceInput() {
     let subscriber;
     let generation = 0;
     let picker;
+    let pendingRefresh;
     const cancel = () => { generation += 1; picker?.remove(); picker = undefined; window.acornRemote?.cancel(); };
+    // A replacing load remembers its folders so Home can refresh them; a failed load keeps the old records.
     const deliver = async (work) => {
         window.acornRemote?.cancel();
         const request = ++generation;
         try {
-            const result = await work;
-            if (request === generation) subscriber?.(result);
+            const { records, result } = await work;
+            if (request === generation) {
+                if (result.files.length) await localSourceStore.replace(records);
+                subscriber?.(result);
+            }
         } catch { if (request === generation) subscriber?.({ files: [], skipped: 1 }); }
     };
+    // Choose a folder: a directory handle where the browser offers one, so it can be read again later; otherwise a
+    // one-time folder input. Resolves to null when the user cancels.
+    const chooseFolder = async (mode) => {
+        if (window.showDirectoryPicker) {
+            try {
+                const handle = await window.showDirectoryPicker({ id: `acorn-${mode}`, mode: "read" });
+                return { records: [{ root: handle.name, mode, handle }], result: await readWorkspaceHandles([handle], mode) };
+            } catch (error) {
+                if (error?.name === "AbortError") return null;
+                throw error;
+            }
+        }
+        const picked = await chooseFiles(mode);
+        const root = picked?.[0]?.path.split("/")[0];
+        return picked && { records: root ? [{ root, mode, handle: null }] : [], result: await readPicked(picked, mode) };
+    };
+    const chooseFiles = (mode) => new Promise((resolve) => {
+        const input = document.createElement("input");
+        input.type = "file"; input.multiple = true; input.accept = ".json,.yaml,.yml,.md,.txt,.svg,.png,.jpg,.jpeg,.webp,.pdf,.pikchr,.jsonl,.ndjson,.csv,.py,.sh,.diff,.patch,.html,.htm";
+        if (mode === "folder" || mode === "wiki") {
+            if (!("webkitdirectory" in input)) { window.acornChrome?.notifications.notify("Folder selection is unavailable in this browser. Choose files instead.", "warning"); resolve(null); return; }
+            input.webkitdirectory = true;
+        }
+        input.hidden = true; document.body.append(input); picker = input;
+        input.addEventListener("cancel", () => { input.remove(); if (picker === input) picker = undefined; resolve(null); }, { once: true });
+        input.addEventListener("change", () => {
+            const current = picker === input;
+            input.remove(); if (current) picker = undefined;
+            resolve(current ? Array.from(input.files || []).map((file) => ({ path: file.webkitRelativePath || file.name, file })) : null);
+        }, { once: true });
+        input.click();
+    });
     return {
         cancel,
         connect(callback) { cancel(); subscriber = callback; },
         disconnect() { cancel(); subscriber = undefined; },
-        pick(mode) {
-            cancel();
-            const input = document.createElement("input");
-            input.type = "file"; input.multiple = true; input.accept = ".json,.yaml,.yml,.md,.txt,.svg,.png,.jpg,.jpeg,.webp,.pdf,.pikchr";
-            if (mode === "folder") {
-                if (!("webkitdirectory" in input)) { window.acornChrome?.notifications.notify("Folder selection is unavailable in this browser. Choose files instead.", "warning"); return; }
-                input.webkitdirectory = true;
+        // Complete a refresh only after the combined Rust workspace accepts the selection.
+        async finishLocalRefresh(root, accepted) {
+            const pending = pendingRefresh;
+            pendingRefresh = undefined;
+            if (!pending || pending.root !== root) return { Err: "The folder refresh is no longer pending. The loaded folder is unchanged." };
+            if (!accepted) return { Ok: null };
+            try {
+                await localSourceStore.swap(root, pending.next);
+                return { Ok: null };
+            } catch (error) {
+                return { Err: `Could not remember ${root}: ${error?.message || error}. The loaded folder is unchanged.` };
             }
-            input.hidden = true; document.body.append(input); picker = input;
-            input.addEventListener("cancel", () => { input.remove(); if (picker === input) picker = undefined; }, { once: true });
-            input.addEventListener("change", () => {
-                if (picker !== input) return;
-                const all = Array.from(input.files || []);
-                const candidates = all.slice(0, workspaceLimits.entries).map((file) => ({ path: file.webkitRelativePath || file.name, file }));
-                input.remove(); if (picker === input) picker = undefined;
-                void deliver(readWorkspaceFiles(candidates, Math.max(0, all.length - workspaceLimits.entries)));
-            }, { once: true });
-            input.click();
         },
         drop(event) {
-            // Capture entry references synchronously while the drop's data store is readable.
-            const entries = Array.from(event.dataTransfer?.items || []).map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
+            // Capture entry and handle references synchronously while the drop's data store is readable.
+            const items = Array.from(event.dataTransfer?.items || []);
+            const handles = items.map((item) => item.getAsFileSystemHandle?.()).filter(Boolean);
+            const entries = items.map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
             const files = Array.from(event.dataTransfer?.files || []);
-            void deliver(entries.length ? readWorkspaceEntries(entries) : readWorkspaceFiles(files.slice(0, workspaceLimits.entries).map((file) => ({ path: file.name, file })), Math.max(0, files.length - workspaceLimits.entries)));
+            const remembered = (roots) => roots.filter((root) => root.isDirectory || root.kind === "directory").map((root) => ({ root: root.name, mode: "folder", handle: root.kind ? root : null }));
+            const work = handles.length
+                ? Promise.all(handles).then(async (roots) => ({ records: remembered(roots), result: await readWorkspaceHandles(roots, "folder") }))
+                : entries.length
+                    ? readWorkspaceEntries(entries).then((result) => ({ records: remembered(entries), result }))
+                    : readWorkspaceFiles(files.slice(0, workspaceLimits.entries).map((file) => ({ path: file.name, file })), Math.max(0, files.length - workspaceLimits.entries)).then((result) => ({ records: [], result }));
+            void deliver(work);
+        },
+        // Folders loaded from this device that can be refreshed; `live` folders re-read without a picker.
+        async localSources() {
+            return (await localSourceStore.list()).map(({ root, mode, handle }) => ({ root, mode, live: Boolean(handle) }));
+        },
+        pick(mode) {
+            cancel();
+            const request = generation;
+            void (async () => {
+                if (mode === "folder" || mode === "wiki") {
+                    const chosen = await chooseFolder(mode).catch(() => ({ records: [], result: { files: [], skipped: 1 } }));
+                    if (chosen && request === generation) void deliver(Promise.resolve(chosen));
+                } else {
+                    const picked = await chooseFiles(mode);
+                    if (picked && request === generation) void deliver(readPicked(picked, mode).then((result) => ({ records: [], result })));
+                }
+            })();
+        },
+        // Read a remembered folder again: from its handle after the browser grants read access, otherwise by asking
+        // the user to choose it again. The record follows the folder actually read.
+        async refreshLocal(root) {
+            try {
+                const record = (await localSourceStore.list()).find((item) => item.root === root);
+                if (!record) return { Err: `${root} was not loaded from this device in this browser. Load it again from Home.` };
+                let chosen = null;
+                if (record.handle) {
+                    const state = (await record.handle.queryPermission?.({ mode: "read" })) === "granted" ? "granted" : await record.handle.requestPermission?.({ mode: "read" });
+                    if (state !== "granted") return { Err: `Permission to read ${root} was not granted. The loaded folder is unchanged.` };
+                    chosen = { records: [record], result: await readWorkspaceHandles([record.handle], record.mode) };
+                } else chosen = await chooseFolder(record.mode);
+                if (!chosen) return { Err: "Refresh cancelled. The loaded folder is unchanged." };
+                const [next] = chosen.records;
+                if (next) pendingRefresh = { root, next };
+                return { Ok: { root: next?.root || root, selection: chosen.result } };
+            } catch (error) {
+                return { Err: `Could not read ${root}: ${error?.message || error}. The loaded folder is unchanged.` };
+            }
         },
     };
 }
+// Remembered local folders: root name, load mode and, where the browser supports it, a read-only directory handle.
+const localSourceStore = (() => {
+    const open = () => new Promise((resolve, reject) => {
+        const request = window.indexedDB.open("acorn.local-sources", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("sources", { keyPath: "root" });
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    const run = async (access, work) => {
+        const db = await open();
+        try {
+            return await new Promise((resolve, reject) => {
+                const transaction = db.transaction("sources", access);
+                const request = work(transaction.objectStore("sources"));
+                transaction.oncomplete = () => resolve(request?.result);
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
+            });
+        } finally { db.close(); }
+    };
+    return {
+        async list() { try { return (await run("readonly", (store) => store.getAll())) || []; } catch { return []; } },
+        async replace(records) { try { await run("readwrite", (store) => { store.clear(); records.forEach((record) => store.put(record)); }); } catch {} },
+        async swap(root, record) { await run("readwrite", (store) => { store.delete(root); store.put(record); }); },
+    };
+})();
+// Picked files with relative paths, filtered and capped as a load.
+function readPicked(picked, mode) {
+    const skippedFolders = workspaceSkippedFolders();
+    const kept = picked.filter(({ path }) => !inSkippedFolder(path, skippedFolders));
+    // Planning files go first so the entry and file caps drop other content before any plan.
+    const all = (mode === "wiki" ? wikiCandidates(kept) : kept).sort(byWorkspacePriority);
+    return readWorkspaceFiles(all.slice(0, workspaceLimits.entries), Math.max(0, all.length - workspaceLimits.entries));
+}
+// Walk directory handles like dropped entries, then read them as a folder or wiki load.
+async function readWorkspaceHandles(handles, mode) {
+    const skippedFolders = workspaceSkippedFolders();
+    const candidates = [];
+    let skipped = 0;
+    let visited = 0;
+    const visit = async (handle, prefix = "") => {
+        visited += 1;
+        const path = prefix + handle.name;
+        if (visited > workspaceLimits.entries || path.split("/").length > workspaceLimits.depth) { skipped += 1; return; }
+        try {
+            if (handle.kind === "file") candidates.push({ path, file: await handle.getFile() });
+            else {
+                const children = [];
+                for await (const child of handle.values()) children.push(child);
+                const ordered = children.filter((child) => !(child.kind === "directory" && skippedFolders.has(child.name)))
+                    .sort((a, b) => Number(b.name === ".wiki") - Number(a.name === ".wiki"));
+                for (const child of ordered) {
+                    if (visited >= workspaceLimits.entries) { skipped += 1; break; }
+                    await visit(child, path + "/");
+                }
+            }
+        } catch { skipped += 1; }
+    };
+    for (const handle of handles) await visit(handle);
+    const all = (mode === "wiki" ? wikiCandidates(candidates) : candidates).sort(byWorkspacePriority);
+    return readWorkspaceFiles(all.slice(0, workspaceLimits.entries), skipped + Math.max(0, all.length - workspaceLimits.entries));
+}
 async function readWorkspaceEntries(entries) {
+    const skippedFolders = workspaceSkippedFolders();
     const candidates = [];
     let skipped = 0;
     let visited = 0;
@@ -581,7 +720,10 @@ async function readWorkspaceEntries(entries) {
                 let children;
                 do {
                     children = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
-                    for (const child of children) {
+                    // Visit `.wiki` first and skip the folders named in Settings, such as version control, dependencies and build output.
+                    const ordered = children.filter((child) => !(child.isDirectory && skippedFolders.has(child.name)))
+                        .sort((a, b) => Number(b.name === ".wiki") - Number(a.name === ".wiki"));
+                    for (const child of ordered) {
                         if (visited >= workspaceLimits.entries) { skipped += 1; break; }
                         await visit(child, path + "/");
                     }
@@ -599,7 +741,7 @@ async function readWorkspaceFiles(candidates, skipped = 0) {
     const files = [];
     const paths = new Set();
     let bytes = 0;
-    for (const { path, file } of [...candidates].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) {
+    for (const { path, file } of [...candidates].sort(byWorkspacePriority)) {
         if (!validWorkspacePath(path) || paths.has(path) || files.length >= workspaceLimits.count || file.size > workspaceLimits.file || bytes + file.size > workspaceLimits.total) { skipped += 1; continue; }
         try {
             const buffer = await file.arrayBuffer();
@@ -614,6 +756,32 @@ async function readWorkspaceFiles(candidates, skipped = 0) {
     return { files, skipped };
 }
 
+// Folder names skipped while loading; Settings saves the list under `acorn.loader.v1`.
+const defaultSkippedFolders = [".git", "node_modules", "target"];
+function workspaceSkippedFolders() {
+    try {
+        const saved = JSON.parse(window.localStorage.getItem("acorn.loader.v1") || "{}")?.skippedFolders;
+        return new Set(typeof saved === "string" ? saved.split(/[,\n]/).map((name) => name.trim()).filter(Boolean) : defaultSkippedFolders);
+    } catch { return new Set(defaultSkippedFolders); }
+}
+function inSkippedFolder(path, skipped) {
+    return path.split("/").slice(0, -1).some((part) => skipped.has(part));
+}
+function inWiki(path) {
+    return path.split("/").slice(0, -1).includes(".wiki");
+}
+// `.wiki` files first, then path order.
+function byWorkspacePriority(a, b) {
+    return Number(inWiki(b.path)) - Number(inWiki(a.path)) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+}
+// Keep only files inside `.wiki` folders; a chosen folder without one is itself the wiki, as `<folder>/.wiki/…`.
+function wikiCandidates(candidates) {
+    const wiki = candidates.filter(({ path }) => inWiki(path));
+    return wiki.length ? wiki : candidates.map(({ path, file }) => {
+        const [root, ...rest] = path.split("/");
+        return { path: rest.length ? [root, ".wiki", ...rest].join("/") : `.wiki/${path}`, file };
+    });
+}
 function validWorkspacePath(path) {
     const parts = path.split("/");
     // oxlint-disable-next-line no-control-regex -- Reject control characters in workspace paths.
@@ -621,9 +789,10 @@ function validWorkspacePath(path) {
         && parts.every((part) => part && part !== "." && part !== "..")
         && (/\.(cff|json|jsonld|rdf|ttl|ya?ml|md|txt|svg|png|jpe?g|webp)$/i.test(path) || workspacePlanningAsset(path));
 }
-// PDF and Pikchr files are planning assets, accepted only inside a `.wiki` directory.
+// PDF, Pikchr and text-like files (JSON Lines, CSV, Python, shell, diffs and HTML, kept as text) are planning assets,
+// accepted only inside a `.wiki` directory.
 function workspacePlanningAsset(path) {
-    return /\.(pdf|pikchr)$/i.test(path) && path.split("/").slice(0, -1).includes(".wiki");
+    return /\.(pdf|pikchr|jsonl|ndjson|csv|py|sh|diff|patch|html?)$/i.test(path) && inWiki(path);
 }
 function workspaceAssetContent(path, buffer) {
     if (workspaceImageMime(path)) return workspaceImageContent(path, buffer);

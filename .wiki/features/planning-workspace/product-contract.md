@@ -31,19 +31,9 @@ There is no separate Priorities tab. Tab semantics reuse ACORN's existing shared
 
 ### Overview
 
-Overview combines a portfolio dashboard with the ordered plan list. When no project-with-wiki or standalone-wiki root is loaded, display a planning-specific empty state with a prominent **Load sample OKF planning wiki data** button. The action loads a bundled synthetic `.wiki` fixture, marks it clearly as sample data, and either creates a temporary/sample planning source in a blank Planning state or requires explicit review before changing a workspace that already contains unrelated research files. It must not fetch the network, store credentials, infer project/RAD relationships, or silently replace an existing project wiki. Provide a reset/remove-sample action and retain the normal local/GitHub/GitLab loading path.
+Overview shows loaded source modes, portfolio warnings, Settings and the ordered plan list. It has no metrics dashboard: phase and plan counts, distributions and effort totals are not repeated above the list. When no project-with-wiki or standalone-wiki root is loaded, every Planning tab shows the same empty state, which points to Home and offers no loader of its own.
 
-When plans are present, the dashboard begins with concise, accessible visualizations rather than a wall of counters. At minimum, show:
-
-- phase counts by `planned`, `ready`, `in-progress`, `waiting-on-validation`, and `blocked`;
-- plan/Epic counts and plan-status distribution;
-- ready, in-progress, blocked, and externally waiting work;
-- estimated active hours, including a visible count of unestimated phases;
-- repository/bucket and package coverage;
-- impact and difficulty distribution; and
-- a warning summary for malformed or unresolved planning evidence.
-
-Metrics and visualizations derive from the current filters. A label or summary table must expose the same meaning to nonvisual users; color never carries a status alone. Overview can add further measured views, such as OS-tag coverage or dependency/blocked-path summaries, but it must not duplicate source data that would drift from `.wiki` files.
+Home's **Try Sample Data** is the only sample entry point. It replaces the workspace with the bundled fictional research bucket, which carries two synthetic OKF planning wikis: a bucket-root `.wiki` whose plans link to the neighbouring sample project records, so Planning relates them to those projects (project with planning wiki), and `okf-sample-planning/.wiki`, a standalone wiki attached to no project. The sample never fetches the network or stores credentials, and loading other files replaces it through the normal local/GitHub/GitLab path.
 
 The list's default and reset rank is `.wiki/index.md`'s explicit executable-plan table/link order when ACORN can parse and resolve it. The page shows that priority source. If no reliable index order exists, use a documented deterministic fallback: active/blocked phase urgency, plan-level priority, impact, title, repository ID, then source path, and show a warning that fallback ordering is active.
 
@@ -73,6 +63,8 @@ Statuses are:
 - Blocked
 
 Show board and simple/list modes. Coordination Epics appear separately because they do not have executable phase estimates. Cards expose phase ID/title, plan, plan and phase statuses, source order, prerequisites, write set, primary lock, estimated work, and focused-validation summary. Selecting a card focuses its plan/phase anchor in the detail panel.
+
+Each board column is a native disclosure, open by default, so a status can be collapsed to its header and count; the open state is not persisted. In both card and list items the header reads priority, impact, then phase ID. A phase whose plan is one of its root's authoritative top three shows a flag in that rank's medal colour; the rank number appears only in its tooltip and text alternative. Status is already conveyed by the column and status text, so phase IDs do not repeat it in color. When more than one wiki root is loaded, each root receives a color from a fixed eight-color palette in queue order, phase IDs use their root's color, and a legend names each root beside its swatch. A single root leaves phase IDs neutral.
 
 The page does not allow drag/drop to change source status. Status is source truth in `.wiki` Markdown; the UI is read-only.
 

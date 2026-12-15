@@ -78,15 +78,15 @@ pub(crate) fn OakleyChat() -> Element {
         "Research assistant"
     };
     let avatar = if working {
-        include_str!("../design-system/oakley/svg/oakley-thinking.svg")
+        include_str!("../../design-system/oakley/svg/oakley-thinking.svg")
     } else {
-        include_str!("../design-system/oakley/svg/oakley-idle.svg")
+        include_str!("../../design-system/oakley/svg/oakley-idle.svg")
     };
     rsx! {
         button { id: "oakley-launcher", class: "oakley-preview oakley-launcher", "aria-label": "Chat with Oakley", "aria-expanded": open(), "aria-controls": "oakley-chat",
             onclick: move |_| { let next = !open(); open.set(next); news.set(false); script::focus_desktop_chat(next); },
             span { class: "oakley-chat-avatar", "aria-hidden": "true", dangerous_inner_html: avatar }
-            span { class: "oakley-avatar-pixel", "aria-hidden": "true", dangerous_inner_html: include_str!("../design-system/oakley/svg/pixel/oakley-pixel-idle.svg") }
+            span { class: "oakley-avatar-pixel", "aria-hidden": "true", dangerous_inner_html: include_str!("../../design-system/oakley/svg/pixel/oakley-pixel-idle.svg") }
             span { class: "oakley-preview-label", strong { "Oakley" } small { "{state}" } }
         }
         if open() {

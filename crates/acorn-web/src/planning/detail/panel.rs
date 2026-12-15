@@ -1,0 +1,314 @@
+//! Drawer components: the plan detail tabs and the button that opens them.
+use super::markdown::{anchors, markdown};
+use super::phase::{phase_facts, phase_links, phases_section, prose, segments, PhaseLinks, Segment};
+use super::render::{asset_view, view};
+use super::{commands, file, kind_name};
+use crate::details::{self, Detail, DetailTab};
+use crate::label::{Label, TagLabel};
+use crate::planning::overview::{provenance, related_research, source_mode, status, status_label, Diagnostics};
+use crate::script;
+use crate::syntax::CodeEditor;
+use crate::ui::Icon;
+use crate::workspace::ModeLabel;
+use acorn_schema::planning::{Kind, LinkKind, Plan, Portfolio};
+use acorn_web::session::Workspace;
+use alloc::collections::{BTreeMap, BTreeSet};
+use dioxus::prelude::*;
+
+/// A button that opens plan `id`'s details over the current tab, so selecting a plan never switches tabs.
+#[component]
+pub(crate) fn OpenPlanDetail(id: String, class: String, title: String, children: Element) -> Element {
+    let workspace = use_context::<Signal<Workspace>>();
+    let drawer = use_context::<Signal<Option<Detail>>>();
+    rsx! {
+        button { r#type: "button", class: "plan-markdown-link {class}", "aria-haspopup": "dialog", title,
+            onclick: move |_| {
+                let snapshot = workspace.peek();
+                let projection = snapshot.planning();
+                if let Some(found) = projection.portfolio.plans.iter().find(|plan| plan.id.as_str() == id) { details::open(drawer, Detail::plan(found, &snapshot)); }
+            },
+            {children}
+        }
+    }
+}
+/// Drawer content for the plan or Epic `id` in one of three tabs: [`DetailTab::Plan`] (facts and the rendered document),
+/// [`DetailTab::Source`] (Markdown source) or [`DetailTab::Related`] (plan relations and research).
+#[component]
+pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
+    let workspace = use_context::<Signal<Workspace>>();
+    let drawer = use_context::<Signal<Option<Detail>>>();
+    let planning = use_memo(move || workspace.read().planning());
+    let mut document = use_signal(String::new);
+    let mut shown_pdf = use_signal(BTreeSet::<String>::new);
+    let mut copied = use_signal(String::new);
+    let key = id.clone();
+    use_effect(use_reactive((&key,), move |(_key,)| {
+        document.set(String::new());
+        shown_pdf.set(BTreeSet::new());
+        copied.set(String::new());
+    }));
+    let snapshot = workspace();
+    let projection = planning();
+    let portfolio = &projection.portfolio;
+    let chosen = portfolio.plans.iter().find(|plan| plan.id.as_str() == id);
+    rsx! {
+        if let Some(plan) = chosen {
+            {
+                let open_plan = move |target: String| {
+                    let snapshot = workspace.peek();
+                    let projection = snapshot.planning();
+                    if let Some(next) = projection.portfolio.plans.iter().find(|plan| plan.id.as_str() == target) { details::open(drawer, Detail::plan(next, &snapshot)); }
+                };
+                let current = if plan.documents.contains(&document()) { document() } else { plan.path.clone() };
+                let entry = file(&snapshot, plan, &current);
+                let selector = rsx! {
+                    if !plan.documents.is_empty() {
+                        label { class: "field plan-detail-document-select", span { class: "visually-hidden", "Document" }
+                            select { value: current.clone(), onchange: move |event| document.set(event.value()),
+                                option { value: plan.path.clone(), "{plan.path}" }
+                                for path in plan.documents.iter() { option { value: path.clone(), "{path}" } }
+                            }
+                        }
+                    }
+                };
+                match tab {
+                    | DetailTab::Source => rsx! {
+                        div { class: "plan-detail plan-detail-source-view",
+                            div { class: "plan-detail-document-heading",
+                                h3 { class: "details-section-title", Icon { name: "code" } "Markdown source" }
+                                {selector}
+                            }
+                            match entry {
+                                // Keyed so switching plan or document mounts a fresh editor with the new text.
+                                Some(entry) => rsx! {
+                                    div { key: "{plan.id}/{current}", class: "plan-detail-editor", "data-entry": current == plan.path, onmounted: move |_| script::reveal_plan_phase_source("plan-source"),
+                                        CodeEditor { id: "plan-source", hide_popout: true, label: "Markdown source of {current}", value: entry.content.clone(), language: "markdown", rows: 24, readonly: true, oninput: |_| {} }
+                                    }
+                                },
+                                None => rsx! { p { class: "small muted", role: "status", "The text of {current} is not loaded, usually because it is over the 2 MiB planning document limit." } },
+                            }
+                        }
+                    },
+                    | DetailTab::Related => {
+                        let relations = relations(plan, portfolio);
+                        let related = related_research(&snapshot, &projection, plan);
+                        let linked = relations.iter().any(|(_, targets)| !targets.is_empty());
+                        rsx! {
+                            div { class: "plan-detail",
+                                h3 { class: "details-section-title", Icon { name: "planning" } "Plan relations" }
+                                if !linked { p { class: "small muted", "No plans link to or from this plan." } }
+                                for (label, targets) in relations.into_iter().filter(|(_, targets)| !targets.is_empty()) {
+                                    section { class: "plan-detail-relation-group", key: "{label}",
+                                        h4 { Icon { name: relation_icon(label) } "{label}" span { class: "graph-count-badge", "{targets.len()}" } }
+                                        ul { class: "plan-detail-relation-list",
+                                            for (target, title) in targets {
+                                                li { key: "{target}", button { r#type: "button", class: "plan-markdown-link", title: "Open {target}", onclick: { let target = target.clone(); move |_| open_plan(target.clone()) }, "{title}" } code { "{target}" } }
+                                            }
+                                        }
+                                    }
+                                }
+                                h3 { class: "details-section-title", Icon { name: "book" } "Related research" }
+                                if related.is_empty() { p { class: "small muted", "No research activities under this plan's own project." } }
+                                else { ul { class: "details-entities", for path in related { li { key: "{path}", code { "{path}" } } } } }
+                            }
+                        }
+                    }
+                    | _ => {
+                        let origin = file(&snapshot, plan, &plan.path).and_then(|entry| snapshot.source_for(&entry.path)).filter(|_| plan.bucket.is_some()).map(|(source, _)| format!("{}/{} at {}", source.host, source.project, source.revision.chars().take(12).collect::<String>())).unwrap_or_default();
+                        let nodes = entry.map(|entry| markdown(&entry.content, &current, plan, portfolio)).unwrap_or_default();
+                        let headings = anchors(&nodes);
+                        let front = plan.frontmatter.clone();
+                        let badges = [
+                            status(plan).map(|value| (format!("{value}"), status_label(value).to_owned())),
+                            front.impact.map(|value| (String::new(), format!("{value} impact"))),
+                            front.difficulty.map(|value| (String::new(), format!("{value} difficulty"))),
+                        ];
+                        let dates = [front.created.clone().map(|value| format!("Created {value}")), front.updated.clone().map(|value| format!("Updated {value}"))].into_iter().flatten().collect::<Vec<_>>();
+                        let remaining = (plan.kind != Kind::Epic && plan.estimate.estimated > 0).then(|| format!("{} h remaining", plan.estimate.hours));
+                        let tags = front.tags.clone().unwrap_or_default();
+                        let packages = front.package.clone().unwrap_or_default();
+                        let mode = source_mode(&portfolio.sources, plan).map(|mode| ModeLabel(mode).to_string()).unwrap_or_default();
+                        let warnings = Diagnostics::new(portfolio).for_plan(plan).iter().map(|diagnostic| (diagnostic.line, diagnostic.message.clone())).collect::<Vec<_>>();
+                        let prompts = commands(plan, &origin);
+                        let phase_links = phase_links(&nodes, plan);
+                        let section = phases_section(&nodes, &phase_links);
+                        // The document's phases heading is the jump target; without one, the first phase heading is.
+                        let jump = section.as_ref().map(|(_, anchor)| format!("plan-anchor-{anchor}"));
+                        let after = section.map(|(index, _)| index);
+                        rsx! {
+                            div { class: "plan-detail",
+                                if let Some(jump) = jump {
+                                    button { r#type: "button", class: "plan-markdown-link plan-detail-jump", onclick: move |_| script::focus_element(&jump), "Jump to phases" Icon { name: "chevron-down" } }
+                                }
+                                if !front.description.is_empty() {
+                                    blockquote { class: "plan-detail-summary", span { class: "plan-detail-summary-label", Icon { name: "info" } "Summary" } "{front.description}" }
+                                }
+                                div { class: "plan-detail-meta",
+                                    div { class: "plan-detail-badges",
+                                        span { class: "planning-kind", "data-kind": "{plan.kind}", "{kind_name(plan.kind)}" }
+                                        for (state, label) in badges.into_iter().flatten() {
+                                            if state.is_empty() { span { class: "plan-detail-badge", "{label}" } }
+                                            else { span { class: "catalog-activity-status", "data-status": "{state}", "{label}" } }
+                                        }
+                                        if let Some(remaining) = remaining { span { class: "plan-detail-meta-note", "{remaining}" } }
+                                    }
+                                    if !dates.is_empty() { p { class: "plan-detail-dates", for date in dates { span { "{date}" } } } }
+                                    if !packages.is_empty() {
+                                        div { class: "plan-detail-meta-row", span { class: "plan-detail-meta-label", Icon { name: "database" } "Packages" }
+                                            ul { class: "plan-detail-chips", for package in packages { li { key: "{package}", code { "{package}" } } } }
+                                        }
+                                    }
+                                    if !tags.is_empty() {
+                                        div { class: "plan-detail-meta-row", span { class: "plan-detail-meta-label", Icon { name: "flag" } "Tags" }
+                                            ul { class: "plan-detail-chips plan-detail-tags", for tag in tags { li { key: "{tag}", class: "tag-chip", "data-os": Label::key(&tag), TagLabel { tag: tag.clone(), hash: true } } } }
+                                        }
+                                    }
+                                    div { class: "plan-detail-meta-row", span { class: "plan-detail-meta-label", Icon { name: "folder-open" } "Source" }
+                                        p { class: "plan-detail-origin",
+                                            span { "{provenance(plan)}" }
+                                            if !mode.is_empty() { span { "{mode}" } }
+                                        }
+                                    }
+                                }
+                                if !warnings.is_empty() {
+                                    details { class: "plan-detail-more",
+                                        summary { Icon { name: "alert" } "Parse warnings · {warnings.len()}" }
+                                        ul { class: "planning-warnings", for (line, message) in warnings { li { Icon { name: "alert" } if let Some(line) = line { "Line {line}: " } "{message}" } } }
+                                    }
+                                }
+                                if !prompts.is_empty() {
+                                    details { class: "plan-detail-more",
+                                        summary { Icon { name: "bot" } "Agent commands · {prompts.len()}" }
+                                        ul { class: "plan-detail-commands",
+                                            for (label, prompt, done, icon) in prompts.into_iter().map(|(label, prompt)| { let done = copied.read().as_str() == label; (label, prompt, done, if done { "check" } else { "copy" }) }) {
+                                                li { key: "{label}",
+                                                    span { class: "plan-detail-command-label", "{label}" }
+                                                    code { "{prompt}" }
+                                                    button { r#type: "button", class: "copy-code editor-icon-action plan-detail-command-copy", "aria-label": "Copy {label} command", title: if done { "Copied" } else { "Copy command" }, onclick: { let prompt = prompt.clone(); move |_| { script::copy_text(&prompt); copied.set(label.to_owned()); } },
+                                                        Icon { name: icon }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                div { class: "plan-detail-document-heading",
+                                    h3 { class: "details-section-title", Icon { name: "file" } "Document" }
+                                    {selector}
+                                }
+                                match entry {
+                                    Some(_) => rsx! { div { class: "plan-markdown",
+                                        {segments(&nodes, &phase_links).into_iter().map(|segment| match segment {
+                                            | Segment::Node(index) => rsx! {
+                                                {nodes.get(index).map(|node| view(node, &headings, plan, &snapshot, open_plan, document))}
+                                                if after == Some(index) { PhaseLinks { links: phase_links.clone(), plan: plan.id.to_string() } }
+                                            },
+                                            | Segment::Phase { link, start, end } => {
+                                                let phase = phase_links.get(link).cloned();
+                                                let status = phase.as_ref().map(|phase| phase.status.clone()).unwrap_or_default();
+                                                let label = phase.as_ref().map(|phase| phase.status_label).unwrap_or_default();
+                                                let facts = phase.as_ref().and_then(|link| plan.phases.iter().find(|phase| phase.id.as_str() == link.id)).map(phase_facts).unwrap_or_default();
+                                                rsx! {
+                                                    if after == Some(start) && start == 0 { PhaseLinks { links: phase_links.clone(), plan: plan.id.to_string() } }
+                                                    section { class: "plan-phase-section", "data-status": "{status}", "data-phase": phase.as_ref().map(|link| link.id.clone()).unwrap_or_default(), "data-line": phase.as_ref().and_then(|link| plan.phases.iter().find(|item| item.id.as_str() == link.id)).map(|item| item.line.to_string()).unwrap_or_default(),
+                                                        div { class: "plan-phase-head",
+                                                            {nodes.get(start).map(|node| view(node, &headings, plan, &snapshot, open_plan, document))}
+                                                            span { class: "catalog-activity-status plan-phase-status", "data-status": "{status}", "{label}" }
+                                                        }
+                                                        div { class: "plan-phase-body",
+                                                            if !facts.is_empty() {
+                                                                dl { class: "plan-phase-facts",
+                                                                    for fact in facts {
+                                                                        div { key: "{fact.label}",
+                                                                            dt { Icon { name: fact.icon } "{fact.label}" }
+                                                                            dd {
+                                                                                if fact.code { ul { class: "plan-detail-chips", for value in fact.values { li { key: "{value}", code { "{value}" } } } } }
+                                                                                else { for value in fact.values { span { "{value}" } } }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                            for node in prose(nodes.get(start.saturating_add(1)..end).unwrap_or_default()) { {view(&node, &headings, plan, &snapshot, open_plan, document)} }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        })}
+                                    } },
+                                    None => rsx! { p { class: "small muted", role: "status", "The text of {current} is not loaded, usually because it is over the 2 MiB planning document limit." } },
+                                }
+                                if !plan.assets.is_empty() {
+                                    h3 { class: "details-section-title", Icon { name: "folder-open" } "Assets" }
+                                    ul { class: "plan-detail-assets",
+                                        for (index, asset) in plan.assets.iter().enumerate() {
+                                            li { key: "{asset.path}", id: "plan-asset-{index}", tabindex: "-1",
+                                                strong { code { "{asset.path}" } }
+                                                {asset_view(&asset.kind, &asset.path, file(&snapshot, plan, &asset.path), file(&snapshot, plan, &asset.path).and_then(|stored| snapshot.image_file(&stored.path)), shown_pdf)}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            p { role: "status", class: "status", "This plan is no longer in the loaded workspace." }
+        }
+    }
+}
+/// Plans this plan links to and plans that link to it, grouped by relationship, with titles.
+/// Icon for a relation group label.
+fn relation_icon(label: &str) -> &'static str {
+    match label {
+        | "Child plans" | "Coordinated by" => "planning",
+        | "Depends on" | "Needed by" => "graph",
+        | _ => "link",
+    }
+}
+fn relations(plan: &Plan, portfolio: &Portfolio) -> Vec<(&'static str, Vec<(String, String)>)> {
+    let title = |id: &str| {
+        portfolio
+            .plans
+            .iter()
+            .find(|other| other.id.as_str() == id)
+            .map(|other| other.title().to_string())
+            .unwrap_or_else(|| id.to_owned())
+    };
+    let outgoing = |kind: LinkKind| {
+        portfolio
+            .edges
+            .iter()
+            .filter(|edge| edge.source == plan.id && edge.kind == kind)
+            .map(|edge| (edge.target.to_string(), title(edge.target.as_str())))
+            .collect::<Vec<_>>()
+    };
+    let incoming = |kinds: &[LinkKind]| {
+        portfolio
+            .edges
+            .iter()
+            .filter(|edge| edge.target == plan.id && kinds.contains(&edge.kind))
+            .map(|edge| (edge.source.to_string(), title(edge.source.as_str())))
+            .collect::<BTreeMap<_, _>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    vec![
+        ("Child plans", outgoing(LinkKind::EpicChild)),
+        ("Depends on", outgoing(LinkKind::Dependency)),
+        (
+            "References",
+            outgoing(LinkKind::Reference)
+                .into_iter()
+                .chain(outgoing(LinkKind::PhaseReference))
+                .collect::<BTreeMap<_, _>>()
+                .into_iter()
+                .collect(),
+        ),
+        ("Coordinated by", incoming(&[LinkKind::EpicChild])),
+        ("Needed by", incoming(&[LinkKind::Dependency])),
+        ("Referenced by", incoming(&[LinkKind::PhaseReference, LinkKind::Reference])),
+    ]
+}

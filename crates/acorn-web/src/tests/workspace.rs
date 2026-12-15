@@ -1,12 +1,13 @@
 use crate::workspace::{
-    activity_keywords, batch_files, file_format, file_loadable, folder_modes, planning_folder, planning_summary, tag_colors, top_topics,
-    tree_children, visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
+    activity_keywords, batch_files, file_format, file_loadable, folder_modes, planning_folder, planning_summary, skipped_folder_names, tag_colors,
+    top_topics, tree_children, visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
 };
 use acorn_schema::planning::SourceMode;
 use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
 use acorn_web::session::{SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
+use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::{BTreeMap, BTreeSet};
 use serde_json::json;
 
@@ -179,6 +180,19 @@ fn test_planning_summary_counts_wikis_and_source_modes() {
     assert_eq!(planning_summary(&[]), None);
     assert_eq!(ModeLabel(SourceMode::StandaloneWiki).to_string(), "Standalone planning wiki");
     assert_eq!(SourceMode::StandaloneWiki.to_string(), "standalone-wiki");
+}
+#[test]
+fn test_skipped_folder_names_trim_dedupe_and_reject_paths() {
+    assert_eq!(skipped_folder_names(DEFAULT_SKIPPED_FOLDERS), [".git", "node_modules", "target"]);
+    assert_eq!(
+        skipped_folder_names(" dist,\n.git, dist , ,a/b, ..,c\\d,build"),
+        ["dist", ".git", "build"]
+    );
+    assert_eq!(
+        skipped_folder_names(&(0..40).map(|index| format!("f{index}")).collect::<Vec<_>>().join(",")).len(),
+        32
+    );
+    assert!(skipped_folder_names("").is_empty());
 }
 #[test]
 fn test_tag_colors_repeat_after_palette_and_ignore_project_order() {

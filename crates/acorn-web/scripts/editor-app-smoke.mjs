@@ -94,8 +94,9 @@ try {
     const toolbar = editor.locator(".editor-toolbar");
     assert.ok(await toolbar.evaluate(node => node.scrollWidth <= node.clientWidth), "normal editor toolbar fits on one line");
     const fontButtons = editor.locator(".editor-font-size button");
-    assert.equal(await fontButtons.count(), 2);
-    assert.equal(await fontButtons.locator("svg").count(), 2, "font size buttons use icons");
+    assert.equal(await fontButtons.count(), 3);
+    assert.equal(await fontButtons.locator("svg").count(), 3, "font size buttons use icons");
+    assert.ok(await editor.getByRole("button", { name: "Reset font size" }).isDisabled(), "reset starts disabled at the default size");
     const foldHeight = (await editor.getByRole("button", { name: "Fold all" }).boundingBox()).height;
     const foldBox = await editor.getByRole("button", { name: "Fold all" }).boundingBox();
     await page.mouse.move(foldBox.x + foldBox.width / 2, foldBox.y + foldBox.height / 2);
@@ -105,7 +106,7 @@ try {
         return button && new DOMMatrix(getComputedStyle(button).transform).m42 >= 0.9;
     });
     await page.mouse.up();
-    for (const name of ["Small", "Big"]) {
+    for (const name of ["Decrease font size", "Increase font size", "Reset font size"]) {
         const button = editor.getByRole("button", { name, exact: true });
         assert.equal((await button.boundingBox()).height, foldHeight, `${name} matches toolbar control height`);
     }
@@ -123,12 +124,11 @@ try {
     assert.equal(await editor.locator(".cm-content.cm-lineWrapping").count(), 0, "Wrap lines turns wrapping off");
     await wrapButton.click();
     assert.equal(await editor.locator(".cm-content.cm-lineWrapping").count(), 1, "Wrap lines turns wrapping back on");
-    await editor.getByRole("button", { name: "Big" }).click();
-    assert.equal(await editor.evaluate(node => getComputedStyle(node).fontSize), "16px");
-    await page.waitForFunction(() => {
-        const button = document.querySelector(".code-editor:has(#content) .editor-font-size button[data-size='big']");
-        return button?.getAttribute("aria-pressed") === "true" && new DOMMatrix(getComputedStyle(button).transform).m42 >= 1.9;
-    });
+    await editor.getByRole("button", { name: "Increase font size" }).click();
+    assert.equal(await editor.evaluate(node => getComputedStyle(node).fontSize), "15px");
+    assert.ok(await editor.getByRole("button", { name: "Reset font size" }).isEnabled(), "reset is available after a size change");
+    await editor.getByRole("button", { name: "Reset font size" }).click();
+    assert.equal(await editor.evaluate(node => getComputedStyle(node).fontSize), "13px", "reset restores the default size");
     const findToggle = editor.getByRole("button", { name: "Find" });
     assert.equal(await findToggle.getAttribute("aria-pressed"), "false", "Find starts closed");
     await findToggle.click();
@@ -250,13 +250,13 @@ try {
     await mobile.locator(".code-editor.cm-ready").first().waitFor();
     const mobileEditor = mobile.locator(".code-editor:has(#content)");
     assert.equal(await mobileEditor.evaluate(node => getComputedStyle(node).fontSize), "16px");
-    assert.ok((await mobileEditor.getByRole("button", { name: "Big" }).boundingBox()).width >= 44, "mobile font control has a touch target");
+    assert.ok((await mobileEditor.getByRole("button", { name: "Increase font size" }).boundingBox()).width >= 44, "mobile font control has a touch target");
     await mobile.locator("#content-editor").tap();
     await mobile.keyboard.insertText('{"touch":true}');
     await mobile.waitForFunction(() => document.getElementById("content")?.value === '{"touch":true}');
-    await mobileEditor.getByRole("button", { name: "Big" }).tap();
-    assert.equal(await mobileEditor.evaluate(node => getComputedStyle(node).fontSize), "20px");
-    assert.ok(await mobileEditor.locator(".editor-toolbar").evaluate(node => getComputedStyle(node).flexWrap === "nowrap" && getComputedStyle(node).overflowX === "auto"), "mobile toolbar stays on a swipeable row");
+    await mobileEditor.getByRole("button", { name: "Increase font size" }).tap();
+    assert.equal(await mobileEditor.evaluate(node => getComputedStyle(node).fontSize), "18px");
+    assert.ok(await mobileEditor.locator(".editor-toolbar > .editor-tools").evaluate(node => getComputedStyle(node).flexWrap === "nowrap" && getComputedStyle(node).overflowX === "auto"), "mobile editor tools stay on a swipeable row");
     const mobileWrap = mobileEditor.getByRole("button", { name: "Wrap lines" });
     await mobileWrap.tap();
     assert.equal(await mobileWrap.getAttribute("aria-pressed"), "false", "mobile wrap control turns wrapping off");

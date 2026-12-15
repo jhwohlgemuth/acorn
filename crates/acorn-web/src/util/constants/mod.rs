@@ -1,0 +1,10 @@
+//! Constants shared across the browser workspace.
+/// Planning workspace constants.
+pub mod planning;
+
+/// Folder names skipped when loading folders unless Settings changes them: version control, dependencies and build output.
+pub const DEFAULT_SKIPPED_FOLDERS: &str = ".git, node_modules, target";
+/// URL schemes that may open outside the app.
+pub const SAFE_SCHEMES: [&str; 3] = ["http", "https", "mailto"];
+/// Most folder names kept in the skip list.
+pub const SKIPPED_FOLDER_LIMIT: usize = 32;

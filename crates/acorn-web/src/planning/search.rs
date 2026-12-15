@@ -4,6 +4,7 @@
 //! Results follow the authoritative plan queue; within a plan they follow front matter in [`Field`] order, the entrypoint
 //! Markdown in line order, each adjacent document and then each asset. The first [`MATCH_LIMIT`] matches are therefore
 //! stable for the same files, query and filters. Plan matches link to Overview and phase matches to the Phase Tracker.
+use super::detail::OpenPlanDetail;
 use super::overview::{provenance, queue};
 use super::{noun, TabType};
 use crate::ui::{Icon, Route};
@@ -71,8 +72,8 @@ pub(crate) struct Corpus(BTreeMap<(Option<String>, String), String>);
 pub(crate) struct Filters {
     /// Keep only matches from this source.
     pub(crate) field: Option<Field>,
-    /// Keep only files of this type, as [`MimeType`] reads their extension.
-    pub(crate) file_type: Option<MimeType>,
+    /// Keep only files of these types, as [`MimeType`] reads their extension; `None` keeps every type and an empty list keeps none.
+    pub(crate) file_types: Option<Vec<MimeType>>,
     /// Keep only files whose bucket-relative path contains this text, ignoring case.
     pub(crate) path: String,
 }
@@ -175,9 +176,9 @@ impl Filters {
     fn keeps(&self, unit: &Unit<'_>) -> bool {
         let field = self.field.is_none_or(|wanted| unit.field == wanted);
         let kind = self
-            .file_type
+            .file_types
             .as_ref()
-            .is_none_or(|wanted| file_type(&unit.path).as_ref() == Some(wanted));
+            .is_none_or(|wanted| file_type(&unit.path).is_some_and(|kind| wanted.contains(&kind)));
         let path = unit.path.to_lowercase().contains(self.path.trim().to_lowercase().as_str());
         field && kind && path
     }
@@ -219,102 +220,6 @@ impl<'a> Unit<'a> {
         }
     }
 }
-/// Distinct types of every searchable file, ordered by canonical file type, for the file type filter.
-pub(crate) fn file_types(portfolio: &Portfolio) -> Vec<MimeType> {
-    portfolio
-        .plans
-        .iter()
-        .flat_map(|plan| {
-            [plan.path.as_str()]
-                .into_iter()
-                .chain(plan.documents.iter().map(String::as_str))
-                .chain(plan.assets.iter().map(|asset| asset.path.as_str()))
-                .filter_map(file_type)
-                .collect::<Vec<_>>()
-        })
-        .map(|kind| (kind.file_type(), kind))
-        .collect::<BTreeMap<_, _>>()
-        .into_values()
-        .collect()
-}
-/// Search the portfolio; a blank query finds nothing and an invalid or overlong query is a [`Problem`].
-pub(crate) fn search<'a>(
-    portfolio: &'a Portfolio,
-    corpus: &'a Corpus,
-    query: &str,
-    options: SearchOptions,
-    filters: &Filters,
-) -> Result<Results<'a>, Problem> {
-    let too_long = query.chars().count() > QUERY_LIMIT;
-    let compiled = match too_long {
-        | true => Err(Problem::TooLong),
-        | false => SearchPattern::with_options(query, options).map_err(Problem::Regex),
-    };
-    compiled.map(|pattern| {
-        let blank = query.trim().is_empty();
-        let marker = highlighter(query, options);
-        let collected = queue(portfolio)
-            .into_iter()
-            .filter(|_| !blank)
-            .flat_map(|row| units(row.plan, corpus))
-            .filter(|unit| filters.keeps(unit) && pattern.matches_terms(&unit.text))
-            .take(MATCH_LIMIT.saturating_add(1))
-            .map(|unit| Hit {
-                snippet: snippet(&unit.text, marker.as_ref()),
-                field: unit.field,
-                line: unit.line,
-                path: unit.path,
-                phase: unit.phase,
-                plan: unit.plan,
-            })
-            .collect::<Vec<_>>();
-        let more = collected.len() > MATCH_LIMIT;
-        Results {
-            hits: collected.into_iter().take(MATCH_LIMIT).collect(),
-            more,
-            skipped: if blank { Vec::new() } else { unsearched(portfolio, corpus) },
-        }
-    })
-}
-/// Bounded context around the first occurrence `marker` finds, else the start of the text.
-pub(crate) fn snippet(text: &str, marker: Option<&Regex>) -> Snippet {
-    let trimmed = text.trim();
-    let (start, end) = marker
-        .and_then(|regex| regex.find(trimmed))
-        .map_or((0, 0), |found| (found.start(), found.end()));
-    let head = trimmed.get(..start).unwrap_or_default();
-    let found = trimmed.get(start..end).unwrap_or_default();
-    let tail = trimmed.get(end..).unwrap_or_default();
-    let skipped = head.chars().count().saturating_sub(CONTEXT);
-    let width = if found.is_empty() { CONTEXT.saturating_mul(2) } else { CONTEXT };
-    let clip = |value: &str, limit: usize| {
-        let kept = value.chars().take(limit).collect::<String>();
-        if value.chars().nth(limit).is_some() {
-            format!("{kept}…")
-        } else {
-            kept
-        }
-    };
-    Snippet {
-        after: clip(tail, width),
-        before: format!("{}{}", if skipped > 0 { "…" } else { "" }, head.chars().skip(skipped).collect::<String>()),
-        matched: clip(found, MATCH_WIDTH),
-    }
-}
-/// Bucket-relative paths of adjacent documents in queue order that have no readable text.
-pub(crate) fn unsearched(portfolio: &Portfolio, corpus: &Corpus) -> Vec<String> {
-    queue(portfolio)
-        .into_iter()
-        .flat_map(|row| {
-            row.plan
-                .documents
-                .iter()
-                .map(|document| format!("{}/{document}", row.plan.root))
-                .filter(|path| corpus.text(row.plan, path).is_none())
-                .collect::<Vec<_>>()
-        })
-        .collect()
-}
 /// Adjacent documents: their path, then each line.
 fn documents<'a>(plan: &'a Plan, corpus: &'a Corpus) -> Vec<Unit<'a>> {
     plan.documents
@@ -345,6 +250,68 @@ fn fenced(body: &str) -> Vec<(usize, bool, &str)> {
 /// File type of a path's extension; extensionless paths have none.
 fn file_type(path: &str) -> Option<MimeType> {
     Some(MimeType::from(path)).filter(|kind| !kind.is_unknown())
+}
+/// Icon for a file type's family: documents, code and data formats, tables, images, diagrams, models or archives.
+fn file_type_icon(kind: &MimeType) -> &'static str {
+    match kind {
+        | MimeType::Cff
+        | MimeType::Json
+        | MimeType::Jsonc
+        | MimeType::JsonLines
+        | MimeType::LdJson
+        | MimeType::RdfXml
+        | MimeType::Rhai
+        | MimeType::Ron
+        | MimeType::Rust
+        | MimeType::Sbom
+        | MimeType::Toml
+        | MimeType::Turtle
+        | MimeType::Yaml
+        | MimeType::Zon => "code",
+        | MimeType::Csv | MimeType::Excel | MimeType::Ods | MimeType::Parquet => "chart",
+        | MimeType::Gguf | MimeType::ModelCard | MimeType::Onnx | MimeType::Pytorch | MimeType::Safetensors => "bot",
+        | MimeType::Gzip | MimeType::SevenZip | MimeType::Tar | MimeType::Zip | MimeType::Zstd => "folder-open",
+        | MimeType::Jpeg | MimeType::Png | MimeType::Svg | MimeType::Webp => "image",
+        | MimeType::Epub | MimeType::Markdown | MimeType::Pdf | MimeType::Text => "book",
+        | MimeType::Pikchr => "graph",
+        | _ => "file",
+    }
+}
+/// Vendored brand mark for a file type, where `docs/src/_assets/logos` has one.
+fn file_type_logo(kind: &MimeType) -> Option<Asset> {
+    match kind {
+        | MimeType::Json | MimeType::Jsonc | MimeType::JsonLines => Some(asset!("/assets/generated/logos/json.svg")),
+        | MimeType::LdJson => Some(asset!("/assets/generated/logos/json-ld.svg")),
+        | MimeType::Gzip | MimeType::SevenZip | MimeType::Tar | MimeType::Zip | MimeType::Zstd => Some(asset!("/assets/generated/logos/archive.svg")),
+        | MimeType::Markdown => Some(asset!("/assets/generated/logos/markdown.svg")),
+        | MimeType::Pdf => Some(asset!("/assets/generated/logos/adobe.svg")),
+        | MimeType::Pytorch => Some(asset!("/assets/generated/logos/pytorch.svg")),
+        | MimeType::Rust => Some(asset!("/assets/generated/logos/rust.svg")),
+        | MimeType::Safetensors => Some(asset!("/assets/generated/logos/hugging-face.svg")),
+        | MimeType::Svg => Some(asset!("/assets/generated/logos/svg.svg")),
+        | MimeType::Toml => Some(asset!("/assets/generated/logos/toml.svg")),
+        | MimeType::Yaml => Some(asset!("/assets/generated/logos/yaml.svg")),
+        | MimeType::Zon => Some(asset!("/assets/generated/logos/zig.svg")),
+        | _ => None,
+    }
+}
+/// Distinct types of every searchable file, ordered by canonical file type, for the file type filter.
+pub(crate) fn file_types(portfolio: &Portfolio) -> Vec<MimeType> {
+    portfolio
+        .plans
+        .iter()
+        .flat_map(|plan| {
+            [plan.path.as_str()]
+                .into_iter()
+                .chain(plan.documents.iter().map(String::as_str))
+                .chain(plan.assets.iter().map(|asset| asset.path.as_str()))
+                .filter_map(file_type)
+                .collect::<Vec<_>>()
+        })
+        .map(|kind| (kind.file_type(), kind))
+        .collect::<BTreeMap<_, _>>()
+        .into_values()
+        .collect()
 }
 /// Front matter values that apply to the whole plan.
 fn front<'a>(plan: &'a Plan, path: &Rc<str>) -> Vec<Unit<'a>> {
@@ -435,19 +402,44 @@ fn owner<'a>(plan: &'a Plan, lines: &[&str], first: usize, line: usize) -> Optio
             line <= phase.line.saturating_add(span)
         })
 }
-/// Every searchable unit of one plan in result order.
-fn units<'a>(plan: &'a Plan, corpus: &'a Corpus) -> Vec<Unit<'a>> {
-    let entry: Rc<str> = Rc::from(format!("{}/{}", plan.root, plan.path));
-    let assets = plan.assets.iter().map(|asset| {
-        let path: Rc<str> = Rc::from(format!("{}/{}", plan.root, asset.path));
-        Unit::new(plan, Field::Asset, &path, None, None, Cow::Owned(path.to_string()))
-    });
-    front(plan, &entry)
-        .into_iter()
-        .chain(markdown(plan, &entry))
-        .chain(documents(plan, corpus))
-        .chain(assets)
-        .collect()
+/// Search the portfolio; a blank query finds nothing and an invalid or overlong query is a [`Problem`].
+pub(crate) fn search<'a>(
+    portfolio: &'a Portfolio,
+    corpus: &'a Corpus,
+    query: &str,
+    options: SearchOptions,
+    filters: &Filters,
+) -> Result<Results<'a>, Problem> {
+    let too_long = query.chars().count() > QUERY_LIMIT;
+    let compiled = match too_long {
+        | true => Err(Problem::TooLong),
+        | false => SearchPattern::with_options(query, options).map_err(Problem::Regex),
+    };
+    compiled.map(|pattern| {
+        let blank = query.trim().is_empty();
+        let marker = highlighter(query, options);
+        let collected = queue(portfolio)
+            .into_iter()
+            .filter(|_| !blank)
+            .flat_map(|row| units(row.plan, corpus))
+            .filter(|unit| filters.keeps(unit) && pattern.matches_terms(&unit.text))
+            .take(MATCH_LIMIT.saturating_add(1))
+            .map(|unit| Hit {
+                snippet: snippet(&unit.text, marker.as_ref()),
+                field: unit.field,
+                line: unit.line,
+                path: unit.path,
+                phase: unit.phase,
+                plan: unit.plan,
+            })
+            .collect::<Vec<_>>();
+        let more = collected.len() > MATCH_LIMIT;
+        Results {
+            hits: collected.into_iter().take(MATCH_LIMIT).collect(),
+            more,
+            skipped: if blank { Vec::new() } else { unsearched(portfolio, corpus) },
+        }
+    })
 }
 /// Search tab; the query, toggles and filters live in the Planning page so result links keep them.
 #[component]
@@ -469,33 +461,62 @@ pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filt
         | Err(Problem::Regex(error)) => Some(error.clone()),
     };
     let blank = text.trim().is_empty();
+    let pristine = text.is_empty() && options() == SearchOptions::default() && chosen == Filters::default();
     let kinds = file_types(portfolio);
-    let names: Vec<String> = kinds.iter().map(MimeType::file_type).collect();
+    let pressed = |kind: &MimeType| chosen.file_types.as_ref().is_none_or(|wanted| wanted.contains(kind));
+    let toggles: Vec<(String, &'static str, Option<Asset>, bool, MimeType)> = kinds
+        .iter()
+        .map(|kind| (kind.file_type(), file_type_icon(kind), file_type_logo(kind), pressed(kind), kind.clone()))
+        .collect();
+    let every_type = chosen.file_types.is_none();
+    let all_kinds = kinds.clone();
     let plan_count = portfolio.plans.len();
     rsx! {
         if portfolio.plans.is_empty() {
             super::EmptyPlanning { icon: "search" }
         } else {
-            div { class: "planning-search", role: "search", "aria-label": "Planning search",
-                SearchField { label: "Search planning", placeholder: "Titles, phases, sections, documents, tags, packages or paths…", query, options, error: regex_error }
-                div { class: "planning-search-filters",
-                    label { class: "field", span { "Source" }
-                        select { value: chosen.field.map(Field::name).unwrap_or_default(), onchange: move |event| { let value = event.value(); filters.with_mut(|current| current.field = Field::iter().find(|field| field.name() == value)); },
-                            option { value: "", "All sources" }
-                            for field in Field::iter() { option { value: field.name(), "{field.label()}" } }
+            details { class: "tool-settings planning-settings planning-search-settings", open: true,
+                summary { Icon { name: "settings" } "Settings" }
+                div { class: "planning-search", role: "search", "aria-label": "Planning search",
+                    SearchField { label: "Search planning", placeholder: "Titles, phases, sections, documents, tags, packages or paths…", query, options, error: regex_error }
+                    div { class: "planning-search-filters",
+                        label { class: "field", span { "Source" }
+                            select { value: chosen.field.map(Field::name).unwrap_or_default(), onchange: move |event| { let value = event.value(); filters.with_mut(|current| current.field = Field::iter().find(|field| field.name() == value)); },
+                                option { value: "", "All sources" }
+                                for field in Field::iter() { option { value: field.name(), "{field.label()}" } }
+                            }
+                        }
+                        div { class: "field planning-file-types",
+                            span { id: "planning-file-type-label", "File type" }
+                            div { class: "file-type-bar", role: "group", "aria-labelledby": "planning-file-type-label",
+                                button { r#type: "button", class: "file-type-toggle", title: if every_type { "Clear every file type" } else { "Select every file type" }, "aria-pressed": "{every_type}",
+                                    onclick: move |_| filters.with_mut(|current| current.file_types = every_type.then(Vec::new)),
+                                    Icon { name: "file" } "All"
+                                }
+                                for (name, icon, logo, pressed, kind) in toggles {
+                                    button { key: "{name}", r#type: "button", class: "file-type-toggle", "data-file-type": "{name}", title: if pressed { "Leave out .{name} files" } else { "Include .{name} files" }, "aria-pressed": "{pressed}",
+                                        onclick: {
+                                            let all_kinds = all_kinds.clone();
+                                            move |_| filters.with_mut(|current| current.file_types = toggled(current.file_types.take(), &kind, &all_kinds))
+                                        },
+                                        match logo {
+                                            | Some(logo) => rsx! { img { class: "file-type-logo", src: logo, alt: "", width: "16", height: "16" } },
+                                            | None => rsx! { Icon { name: icon } },
+                                        }
+                                        ".{name}"
+                                    }
+                                }
+                            }
+                        }
+                        label { class: "field", span { "Path contains" }
+                            input { r#type: "text", value: chosen.path.clone(), placeholder: "project/.wiki/…", spellcheck: "false", oninput: move |event| { let value = event.value(); filters.with_mut(|current| current.path = value); } }
                         }
                     }
-                    label { class: "field", span { "File type" }
-                        select { value: chosen.file_type.as_ref().map(MimeType::file_type).unwrap_or_default(), onchange: move |event| { let value = event.value(); let kind = kinds.iter().find(|kind| kind.file_type() == value).cloned(); filters.with_mut(|current| current.file_type = kind); },
-                            option { value: "", "All file types" }
-                            for name in names { option { value: "{name}", ".{name}" } }
+                    div { class: "planning-search-reset",
+                        button { r#type: "button", disabled: pristine, title: if pristine { "Nothing to reset" } else { "Clear the query, search options and filters" },
+                            onclick: move |_| { query.set(String::new()); options.set(SearchOptions::default()); filters.set(Filters::default()); },
+                            Icon { name: "reset" } "Reset"
                         }
-                    }
-                    label { class: "field", span { "Path contains" }
-                        input { r#type: "text", value: chosen.path.clone(), placeholder: "project/.wiki/…", spellcheck: "false", oninput: move |event| { let value = event.value(); filters.with_mut(|current| current.path = value); } }
-                    }
-                    div { class: "actions",
-                        button { r#type: "button", onclick: move |_| { query.set(String::new()); options.set(SearchOptions::default()); filters.set(Filters::default()); }, "Reset" }
                     }
                 }
             }
@@ -524,7 +545,7 @@ pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filt
                                     li { key: "{index}-{hit.plan.id}-{hit.location()}-{hit.field.name()}", class: "planning-search-hit", "data-field": hit.field.name(),
                                         div { class: "planning-search-head",
                                             span { class: "planning-kind", "{hit.field.label()}" }
-                                            Link { class: "planning-search-plan", to: Route::Planning { ptab: TabType::Overview.name().into(), pplan: hit.plan.id.to_string(), pphase: String::new() }, "{hit.plan.title()}" }
+                                            OpenPlanDetail { id: hit.plan.id.to_string(), class: "planning-search-plan", title: "Open plan details", "{hit.plan.title()}" }
                                             if let Some(phase) = hit.phase { Link { class: "planning-search-phase", to: hit.route(), "{phase.id} — {phase.title}" } }
                                         }
                                         p { class: "planning-search-snippet",
@@ -544,4 +565,68 @@ pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filt
             }
         }
     }
+}
+/// Bounded context around the first occurrence `marker` finds, else the start of the text.
+pub(crate) fn snippet(text: &str, marker: Option<&Regex>) -> Snippet {
+    let trimmed = text.trim();
+    let (start, end) = marker
+        .and_then(|regex| regex.find(trimmed))
+        .map_or((0, 0), |found| (found.start(), found.end()));
+    let head = trimmed.get(..start).unwrap_or_default();
+    let found = trimmed.get(start..end).unwrap_or_default();
+    let tail = trimmed.get(end..).unwrap_or_default();
+    let skipped = head.chars().count().saturating_sub(CONTEXT);
+    let width = if found.is_empty() { CONTEXT.saturating_mul(2) } else { CONTEXT };
+    let clip = |value: &str, limit: usize| {
+        let kept = value.chars().take(limit).collect::<String>();
+        if value.chars().nth(limit).is_some() {
+            format!("{kept}…")
+        } else {
+            kept
+        }
+    };
+    Snippet {
+        after: clip(tail, width),
+        before: format!("{}{}", if skipped > 0 { "…" } else { "" }, head.chars().skip(skipped).collect::<String>()),
+        matched: clip(found, MATCH_WIDTH),
+    }
+}
+/// Every searchable unit of one plan in result order.
+/// Selection after flipping one file type, kept in `all` order; selecting every type returns `None`, which keeps every file.
+pub(crate) fn toggled(current: Option<Vec<MimeType>>, kind: &MimeType, all: &[MimeType]) -> Option<Vec<MimeType>> {
+    let selected = current.unwrap_or_else(|| all.to_vec());
+    let included = !selected.contains(kind);
+    let next: Vec<MimeType> = all
+        .iter()
+        .filter(|candidate| if *candidate == kind { included } else { selected.contains(candidate) })
+        .cloned()
+        .collect();
+    (next.len() != all.len()).then_some(next)
+}
+fn units<'a>(plan: &'a Plan, corpus: &'a Corpus) -> Vec<Unit<'a>> {
+    let entry: Rc<str> = Rc::from(format!("{}/{}", plan.root, plan.path));
+    let assets = plan.assets.iter().map(|asset| {
+        let path: Rc<str> = Rc::from(format!("{}/{}", plan.root, asset.path));
+        Unit::new(plan, Field::Asset, &path, None, None, Cow::Owned(path.to_string()))
+    });
+    front(plan, &entry)
+        .into_iter()
+        .chain(markdown(plan, &entry))
+        .chain(documents(plan, corpus))
+        .chain(assets)
+        .collect()
+}
+/// Bucket-relative paths of adjacent documents in queue order that have no readable text.
+pub(crate) fn unsearched(portfolio: &Portfolio, corpus: &Corpus) -> Vec<String> {
+    queue(portfolio)
+        .into_iter()
+        .flat_map(|row| {
+            row.plan
+                .documents
+                .iter()
+                .map(|document| format!("{}/{document}", row.plan.root))
+                .filter(|path| corpus.text(row.plan, path).is_none())
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }

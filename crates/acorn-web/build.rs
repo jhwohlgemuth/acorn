@@ -28,8 +28,20 @@ fn main() -> io::Result<()> {
         ("../../docs/src/_assets/acorn.svg", "assets/generated/acorn.svg"),
         ("../../docs/src/_assets/banner.svg", "assets/generated/banner.svg"),
         ("../../docs/src/_assets/leaf.svg", "assets/generated/leaf.svg"),
+        ("../../docs/src/_assets/logos/adobe.svg", "assets/generated/logos/adobe.svg"),
+        ("../../docs/src/_assets/logos/archive.svg", "assets/generated/logos/archive.svg"),
         ("../../docs/src/_assets/logos/github.svg", "assets/generated/github.svg"),
         ("../../docs/src/_assets/logos/gitlab.svg", "assets/generated/gitlab.svg"),
+        ("../../docs/src/_assets/logos/hugging-face.svg", "assets/generated/logos/hugging-face.svg"),
+        ("../../docs/src/_assets/logos/json-ld.svg", "assets/generated/logos/json-ld.svg"),
+        ("../../docs/src/_assets/logos/json.svg", "assets/generated/logos/json.svg"),
+        ("../../docs/src/_assets/logos/markdown.svg", "assets/generated/logos/markdown.svg"),
+        ("../../docs/src/_assets/logos/pytorch.svg", "assets/generated/logos/pytorch.svg"),
+        ("../../docs/src/_assets/logos/rust.svg", "assets/generated/logos/rust.svg"),
+        ("../../docs/src/_assets/logos/svg.svg", "assets/generated/logos/svg.svg"),
+        ("../../docs/src/_assets/logos/toml.svg", "assets/generated/logos/toml.svg"),
+        ("../../docs/src/_assets/logos/yaml.svg", "assets/generated/logos/yaml.svg"),
+        ("../../docs/src/_assets/logos/zig.svg", "assets/generated/logos/zig.svg"),
         (
             "../../docs/src/_assets/themes/dark/app-icon.svg",
             "assets/generated/themes/dark/app-icon.svg",
@@ -81,6 +93,7 @@ fn main() -> io::Result<()> {
     fs::create_dir_all("assets/generated/themes/dark")
         .and_then(|()| fs::create_dir_all("assets/generated/editor"))
         .and_then(|()| fs::create_dir_all("assets/generated/geospatial"))
+        .and_then(|()| fs::create_dir_all("assets/generated/logos"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/grid"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/light"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/retro"))

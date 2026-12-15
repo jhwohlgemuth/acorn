@@ -252,3 +252,41 @@ fn test_refresh_and_removal_keep_sibling_validation_and_selection() {
     assert_eq!(empty.selected, None);
     assert_eq!(empty.clone().restored(), Some(empty));
 }
+#[test]
+fn test_refreshed_folder_replaces_only_that_folder() {
+    let file = |path: &str, content: &str| SuppliedFile {
+        path: path.into(),
+        content: content.into(),
+    };
+    let local = Workspace::default().replace(Selection {
+        files: vec![
+            file("repo/.wiki/plan.md", "old"),
+            file("repo/stale.md", "gone"),
+            file("notes/a.md", "kept"),
+        ],
+        skipped: 0,
+    });
+    let base = local.with_bucket(selection("remote"), bucket("github", "main")).unwrap();
+    let fresh = Selection {
+        files: vec![file("repo/.wiki/plan.md", "new")],
+        skipped: 2,
+    };
+    let next = base.with_refreshed_folder("repo", fresh).unwrap();
+    let paths = next
+        .files
+        .iter()
+        .map(|file| (file.path.clone(), file.content.to_string()))
+        .collect::<Vec<_>>();
+    let has = |path: &str, content: &str| paths.iter().any(|(left, right)| left == path && right == content);
+    assert!(has("repo/.wiki/plan.md", "new"));
+    assert!(has("notes/a.md", "kept"));
+    assert!(!paths.iter().any(|(path, _)| path == "repo/stale.md"));
+    assert_eq!(next.buckets.len(), 1);
+    assert!(paths.iter().any(|(_, content)| content == "remote"));
+    assert_eq!(next.skipped, 2);
+    let empty = Selection {
+        files: Vec::new(),
+        skipped: 1,
+    };
+    assert!(base.with_refreshed_folder("repo", empty).is_err());
+}

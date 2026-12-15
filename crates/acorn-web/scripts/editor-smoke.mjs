@@ -47,10 +47,15 @@ try {
     await searchPanel.waitFor({ state: "detached" });
     await editor.press("ControlOrMeta+z");
     assert.equal(await page.locator("#content").inputValue(), original, "replacement remains undoable");
-    await page.evaluate(() => window.acornEditors.setFontSize("content", "big"));
-    assert.equal(await page.locator(".code-editor").evaluate(node => getComputedStyle(node).fontSize), "16px", "big font size changes the editor");
-    await page.evaluate(() => window.acornEditors.setFontSize("content", "small"));
-    assert.equal(await page.locator(".code-editor").evaluate(node => getComputedStyle(node).fontSize), "13px", "small font size restores the readable default");
+    const fontSize = () => page.locator(".code-editor").evaluate(node => getComputedStyle(node).fontSize);
+    await page.evaluate(() => window.acornEditors.changeFontSize("content", 1));
+    assert.equal(await fontSize(), "15px", "increasing the font size steps the editor up");
+    await page.evaluate(() => { for (let step = 0; step < 10; step++) window.acornEditors.changeFontSize("content", 1); });
+    assert.equal(await fontSize(), "25px", "font size stops at its largest step");
+    await page.evaluate(() => { for (let step = 0; step < 10; step++) window.acornEditors.changeFontSize("content", -1); });
+    assert.equal(await fontSize(), "9px", "font size stops at its smallest step");
+    await page.evaluate(() => window.acornEditors.changeFontSize("content", 0));
+    assert.equal(await fontSize(), "13px", "reset restores the readable default");
     async function resizeEditor(delta) {
         const surface = page.locator(".editor-surface").first();
         const before = await surface.boundingBox();
@@ -389,11 +394,11 @@ try {
         sizes.className = "editor-font-size";
         sizes.setAttribute("role", "group");
         sizes.setAttribute("aria-label", "Editor font size");
-        for (const size of ["small", "big"]) {
+        for (const [change, label] of [[-1, "decrease"], [1, "increase"], [0, "reset"]]) {
             const button = document.createElement("button");
-            button.dataset.size = size;
-            button.textContent = size === "small" ? "Small" : "Big";
-            button.onclick = () => window.acornEditors.setFontSize("content", size);
+            button.dataset.fontChange = label;
+            button.textContent = label;
+            button.onclick = () => window.acornEditors.changeFontSize("content", change);
             sizes.append(button);
         }
         toolbar.prepend(find, sizes);
@@ -414,8 +419,8 @@ try {
     await mobile.keyboard.insertText('{"touch":true}');
     await mobile.waitForFunction(() => document.getElementById("content")?.value === '{"touch":true}');
     assert.equal(await mobile.locator("#content").inputValue(), '{"touch":true}', "touch editing updates the source input");
-    await mobile.getByRole("button", { name: "Big" }).tap();
-    assert.equal(await mobile.locator(".code-editor").evaluate(node => getComputedStyle(node).fontSize), "20px", "touch font control changes size");
+    await mobile.getByRole("button", { name: "increase" }).tap();
+    assert.equal(await mobile.locator(".code-editor").evaluate(node => getComputedStyle(node).fontSize), "18px", "touch font control changes size");
     await mobile.getByRole("button", { name: "Find" }).tap();
     assert.ok(await mobile.locator(".cm-search input[aria-label='Find']").isVisible(), "touch opens editor search");
     assert.ok(await mobile.locator(".code-editor").evaluate(node => node.scrollWidth <= node.clientWidth), "narrow editor controls do not overflow horizontally");

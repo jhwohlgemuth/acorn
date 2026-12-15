@@ -3,6 +3,7 @@ use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap};
 use crate::script;
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{self, Icon, NumberStepper, Route};
+use acorn_core::graph_analysis::{self, GraphAnalysis, GraphAnalysisRequest, GraphMetrics, GraphParameters};
 use acorn_schema::{
     pid::{Arxiv, Handle, Identifier, PersistentIdentifier, PersistentIdentifierParse, DOI, ISNI, PID, RRID, SWHID},
     standard::rads::{
@@ -12,7 +13,6 @@ use acorn_schema::{
 };
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
-    graph_analysis::{self, GraphAnalysis, GraphAnalysisRequest, GraphMetrics, GraphParameters},
     search::{SearchOptions, SearchPattern},
     session::Workspace,
 };
@@ -54,21 +54,6 @@ pub(crate) struct MetricSpectrum {
     pub(crate) max: f64,
     pub(crate) position: f64,
 }
-/// Measure the graph on the operation worker, falling back to this thread when no worker is available.
-pub(crate) async fn analyze_off_thread(request: GraphAnalysisRequest) -> Result<GraphAnalysis, String> {
-    let message = serde_json::to_string(&request).unwrap_or_default();
-    let reply = if request.within_budget() { ui::dispatch(message).await } else { None };
-    match reply {
-        | Some(result) => {
-            result.and_then(|value| serde_json::from_value(value).map_err(|_| "The graph analysis returned an unreadable result.".to_owned()))
-        }
-        | None => {
-            // Let the pending state paint before a synchronous analysis holds the main thread.
-            let _ = script::yield_main_thread().await;
-            graph_analysis::analyze(&request)
-        }
-    }
-}
 /// Undirected analysis input: relationship endpoints as indices into the graph's node order.
 pub(crate) fn analysis_request(graph: &ResearchGraph) -> GraphAnalysisRequest {
     let indices: BTreeMap<&str, usize> = graph.nodes.iter().enumerate().map(|(index, node)| (node.id.as_str(), index)).collect();
@@ -91,6 +76,21 @@ pub(crate) fn analysis_view(graph: &ResearchGraph, analysis: GraphAnalysis) -> R
         })
     } else {
         Err("The graph analysis does not match the loaded graph.".into())
+    }
+}
+/// Measure the graph on the operation worker, falling back to this thread when no worker is available.
+pub(crate) async fn analyze_off_thread(request: GraphAnalysisRequest) -> Result<GraphAnalysis, String> {
+    let message = serde_json::to_string(&request).unwrap_or_default();
+    let reply = if request.within_budget() { ui::dispatch(message).await } else { None };
+    match reply {
+        | Some(result) => {
+            result.and_then(|value| serde_json::from_value(value).map_err(|_| "The graph analysis returned an unreadable result.".to_owned()))
+        }
+        | None => {
+            // Let the pending state paint before a synchronous analysis holds the main thread.
+            let _ = script::yield_main_thread().await;
+            graph_analysis::analyze(&request)
+        }
     }
 }
 /// Select a bounded connected overview while keeping the full filtered lists intact.
@@ -168,8 +168,9 @@ fn focus_radius_limit(graph: Option<&ResearchGraph>, parameters: Option<GraphPar
         |parameters| parameters.diameter.max(1),
     )
 }
+/// One score with a bar placing it between the smallest and largest score of its kind.
 #[component]
-fn GraphMetricCard(label: &'static str, metric: &'static str, score: f64, spectrum: MetricSpectrum) -> Element {
+pub(crate) fn GraphMetricCard(label: &'static str, metric: &'static str, score: f64, spectrum: MetricSpectrum) -> Element {
     let value = format!("{score:.2}");
     let minimum = format!("{:.2}", spectrum.min);
     let maximum = format!("{:.2}", spectrum.max);
@@ -188,6 +189,27 @@ fn GraphMetricCard(label: &'static str, metric: &'static str, score: f64, spectr
                     span { "Largest {maximum}" }
                 }
             }
+        }
+    }
+}
+/// Whole-graph measures overlaid on a diagram canvas, or `note` while they are unavailable.
+#[component]
+pub(crate) fn GraphParametersPanel(parameters: Option<GraphParameters>, sampled: bool, note: String) -> Element {
+    rsx! {
+        if let Some(parameters) = parameters {
+            div { class: "graph-parameters", "aria-label": "Graph parameters",
+                strong { "Graph parameters" }
+                dl {
+                    div { dt { "Longest path" } dd { if sampled { "at least {parameters.diameter} hops" } else { "{parameters.diameter} hops" } } }
+                    div { dt { "Average shortest path" } dd { "{parameters.average_shortest_path:.2}" } }
+                    div { dt { "Graph clustering" } dd { "{parameters.average_clustering:.2}" } }
+                    div { dt { "Components" } dd { "{parameters.components}" } }
+                    div { dt { "Density" } dd { "{parameters.density:.2}" } }
+                }
+                if sampled { p { class: "graph-analysis-note", "Sampled estimates" } }
+            }
+        } else {
+            p { class: "graph-parameters graph-analysis-note", role: "status", "{note}" }
         }
     }
 }
@@ -627,21 +649,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     button { class: "graph-export-control", "aria-label": "Download Turtle", title: "Download Turtle", disabled: export_graph.is_none(), onclick: move |_| {
                         if let Some(graph) = &export_graph { script::download_result(&graph.to_turtle(), "acorn-research-graph.ttl", "text/turtle;charset=utf-8"); }
                     }, Icon { name: "download" } }
-                    if let Some(parameters) = parameters {
-                        div { class: "graph-parameters", "aria-label": "Graph parameters",
-                            strong { "Graph parameters" }
-                            dl {
-                                div { dt { "Longest path" } dd { if sampled.is_some() { "at least {parameters.diameter} hops" } else { "{parameters.diameter} hops" } } }
-                                div { dt { "Average shortest path" } dd { "{parameters.average_shortest_path:.2}" } }
-                                div { dt { "Graph clustering" } dd { "{parameters.average_clustering:.2}" } }
-                                div { dt { "Components" } dd { "{parameters.components}" } }
-                                div { dt { "Density" } dd { "{parameters.density:.2}" } }
-                            }
-                            if sampled.is_some() { p { class: "graph-analysis-note", "Sampled estimates" } }
-                        }
-                    } else {
-                        p { class: "graph-parameters graph-analysis-note", role: "status", "{analysis_note}" }
-                    }
+                    GraphParametersPanel { parameters, sampled: sampled.is_some(), note: analysis_note.clone() }
                     GraphMinimap {}
                 }
             }

@@ -23,6 +23,11 @@ no NSSD record text or imagery is bundled. Project cards show illustrations for
 validated JSON records, with a placeholder for Jade River Crossing's missing
 image; the other files remain available in the file tree.
 
+The same sample adds two synthetic OKF planning wikis. `bucket/.wiki/` belongs
+to the bucket, so Planning treats it as a project wiki and its plans link to the
+neighbouring project records. `planning/.wiki/` loads as the separate folder
+`okf-sample-planning/`, a standalone wiki attached to no project.
+
 The inspection example uses a qualified Software Heritage content identifier with
 origin, revision anchor, path and line range. Big-O compares composite growth
 expressions. Validation tool examples are

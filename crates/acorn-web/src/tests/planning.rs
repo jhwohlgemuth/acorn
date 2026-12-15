@@ -1,29 +1,34 @@
-use crate::planning::network::{blocked, cycles, describe, kind_label, layers, network, Filters, Grouping, Network};
-use crate::planning::overview::{
-    arrange, next_phase, provenance, queue, related_research, source_mode, status_label, Arrangement, Diagnostics, PlanSort, Row,
-};
+use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
+use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
+use crate::planning::detail::render::fence_language;
+use crate::planning::detail::{commands, file as plan_file};
+use crate::planning::network::{analysis, blocked, cycles, describe, kind_label, network, Filters, Network};
+use crate::planning::overview::{arrange, groups, provenance, queue, related_research, source_mode, Arrangement, Diagnostics, PlanSort, Row};
 use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card, Details, Gap, PhaseSort};
-use crate::planning::search::{file_types, search, snippet, Corpus, Field, Filters as SearchFilters, Hit, Problem, MATCH_LIMIT, QUERY_LIMIT};
+use crate::planning::search::{
+    file_types, search, snippet, toggled, Corpus, Field, Filters as SearchFilters, Hit, Problem, MATCH_LIMIT, QUERY_LIMIT,
+};
 use crate::planning::{sample, TabType};
 use crate::research_graph::{DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::tabs::active_name;
 use crate::ui::Route;
 use acorn_core::util::MimeType;
 use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
-use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, SourceMode, Status};
+use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, SourceMode, Status, WikiKey};
 use acorn_web::search::SearchOptions;
 use acorn_web::session::{
     valid_path, FileMode, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspacePath, WorkspaceSource, FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT,
 };
+use acorn_web::util::constants::planning::WIKI_COLORS;
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::str::FromStr;
 use serde_json::json;
-use strum::IntoEnumIterator;
 
 const ALPHA: &str = include_str!("../../../../tests/fixtures/planning/project-with-wiki/.wiki/alpha.md");
+const BETA: &str = include_str!("../../../../tests/fixtures/planning/project-with-wiki/.wiki/beta/index.md");
+const BETA_NOTES: &str = include_str!("../../../../tests/fixtures/planning/project-with-wiki/.wiki/beta/notes.md");
 const INDEX: &str = include_str!("../../../../tests/fixtures/planning/project-with-wiki/.wiki/index.md");
 const SOLO: &str = include_str!("../../../../tests/fixtures/planning/standalone-wiki/.wiki/solo.md");
-
 fn bucket(kind: &str, project: &str) -> WorkspaceBucket {
     WorkspaceBucket {
         source: WorkspaceSource {
@@ -46,6 +51,20 @@ fn file(path: &str, content: &str) -> SuppliedFile {
         content: content.into(),
     }
 }
+/// A project wiki holding the Beta folder plan, its notes and assets, and the Alpha plan it links to.
+fn folder_plan() -> Workspace {
+    Workspace {
+        files: vec![
+            file("p/.wiki/alpha.md", ALPHA),
+            file("p/.wiki/beta/_assets/diagram.pikchr", "box \"Plan\""),
+            file("p/.wiki/beta/_assets/flow.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
+            file("p/.wiki/beta/index.md", BETA),
+            file("p/.wiki/beta/notes.md", BETA_NOTES),
+            file("p/activities/x.json", "{}"),
+        ],
+        ..Workspace::default()
+    }
+}
 fn found(workspace: &Workspace, query: &str, options: SearchOptions, filters: &SearchFilters) -> Vec<(Field, String, Option<usize>, Option<String>)> {
     let planning = workspace.planning();
     let corpus = Corpus::new(workspace);
@@ -59,20 +78,40 @@ fn found(workspace: &Workspace, query: &str, options: SearchOptions, filters: &S
 fn ids(rows: &[Row<'_>]) -> Vec<String> {
     rows.iter().map(|row| row.plan.title().to_string()).collect()
 }
-fn plan<'a>(planning: &'a acorn_web::session::Planning, title: &str) -> &'a Plan {
-    planning.portfolio.plans.iter().find(|plan| plan.title() == title).unwrap()
-}
-fn sampled() -> Workspace {
-    sample::load(&Workspace::default()).unwrap()
+/// Markdown files beneath `dir` as workspace files relative to `root`, plus their contents.
+fn markdown_under(root: &std::path::Path, dir: &std::path::Path) -> (Vec<SuppliedFile>, Vec<String>) {
+    let mut pending = vec![dir.to_path_buf()];
+    let mut files = Vec::new();
+    while let Some(next) = pending.pop() {
+        for path in std::fs::read_dir(&next).unwrap().map(|entry| entry.unwrap().path()) {
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.extension().is_some_and(|extension| extension == "md") {
+                let relative = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                files.push(file(&format!("acorn/{relative}"), &std::fs::read_to_string(&path).unwrap()));
+            }
+        }
+    }
+    let documents = files.iter().map(|supplied| supplied.content.to_string()).collect();
+    (files, documents)
 }
 fn phase_ids(cards: &[Card<'_>]) -> Vec<String> {
     cards.iter().map(|card| card.phase.id.to_string()).collect()
+}
+fn plan<'a>(planning: &'a acorn_web::session::Planning, title: &str) -> &'a Plan {
+    planning.portfolio.plans.iter().find(|plan| plan.title() == title).unwrap()
 }
 fn regex() -> SearchOptions {
     SearchOptions {
         regex: true,
         ..SearchOptions::default()
     }
+}
+fn sampled() -> Workspace {
+    Workspace::default().replace(Selection {
+        files: sample::files(),
+        skipped: 0,
+    })
 }
 fn searchable() -> Workspace {
     let plan = "---\ntype: Plan\ntitle: Überprüfung café\npackage: [maps, maps]\ntags: [os:linux]\n---\n\n# Goal\n\nSearch the café ledger.\n\n# Execution phases\n\n## CAF-01 — Index entries\n\n- Status: ready\n\n```text\n# not a heading\n```\n";
@@ -132,6 +171,39 @@ fn workspace() -> Workspace {
     }
 }
 
+#[test]
+fn test_home_sample_attaches_bucket_wiki_and_keeps_planning_sample_standalone() {
+    let workspace = Workspace::default().replace(Selection {
+        files: crate::sample::files(),
+        skipped: 0,
+    });
+    assert!(crate::sample::is_loaded(&workspace));
+    let planning = workspace.planning();
+    let sources = &planning.portfolio.sources;
+    let lunar = plan(&planning, "Lunar observation ledger");
+    let notebook = plan(&planning, "Field notebook sync");
+    assert_eq!(source_mode(sources, lunar), Some(SourceMode::ProjectWithWiki));
+    assert_eq!(source_mode(sources, notebook), Some(SourceMode::StandaloneWiki));
+    assert!(sources.iter().all(|source| source.mode != SourceMode::ProjectWithoutWiki));
+    let related = workspace.related_plans(&planning, "jade-hare-observatory/index.json");
+    let titles: BTreeSet<&str> = related.iter().map(|plan| plan.title()).collect();
+    assert!(titles.contains("Lunar observation ledger") && !titles.contains("Field notebook sync"));
+    let bucket_plans = planning.portfolio.plans.iter().filter(|plan| plan.root == ".wiki").collect::<Vec<_>>();
+    assert_eq!(bucket_plans.len(), 4);
+    let projects = bucket_plans
+        .iter()
+        .flat_map(|plan| plan.links.iter())
+        .filter_map(|link| match &link.target {
+            | LinkTarget::Project { path } => Some(path.clone()),
+            | _ => None,
+        })
+        .collect::<BTreeSet<_>>();
+    assert!(projects.len() >= 9, "bucket plans reference the adjacent sample projects");
+    assert!(
+        projects.iter().all(|path| workspace.files.iter().any(|file| file.path == *path)),
+        "{projects:?}"
+    );
+}
 #[test]
 fn test_overview_arrangement_sorts_and_filters_without_reassigning_top_priority() {
     let planning = sampled().planning();
@@ -259,9 +331,28 @@ fn test_overview_diagnostics_keep_source_and_reporting_order() {
     assert_eq!(diagnostics.general, [&other, &pathless]);
 }
 #[test]
+fn test_overview_groups_keep_arranged_order_within_each_wiki() {
+    let workspace = Workspace::default().replace(Selection {
+        files: crate::sample::files(),
+        skipped: 0,
+    });
+    let planning = workspace.planning();
+    let rows = queue(&planning.portfolio);
+    let grouped = groups(&rows);
+    let roots = grouped.iter().map(|(key, _)| key.root.clone()).collect::<BTreeSet<_>>();
+    assert_eq!(roots, BTreeSet::from([".wiki".to_string(), format!("{}/.wiki", sample::FOLDER)]));
+    assert_eq!(grouped.iter().map(|(_, members)| members.len()).sum::<usize>(), rows.len());
+    for (key, members) in &grouped {
+        let root = &key.root;
+        assert!(members.iter().all(|row| row.plan.root == *root));
+        let positions = members.iter().map(|row| row.position).collect::<Vec<_>>();
+        assert!(positions.windows(2).all(|pair| pair.first() < pair.last()), "{root}: {positions:?}");
+    }
+}
+#[test]
 fn test_overview_next_phase_prefers_the_most_urgent_status() {
     let planning = sampled().planning();
-    let next = |title: &str| next_phase(plan(&planning, title)).map(|phase| phase.id.to_string());
+    let next = |title: &str| plan(&planning, title).next_phase().map(|phase| phase.id.to_string());
     assert_eq!(next("Field notebook sync").as_deref(), Some("FNS-01"));
     assert_eq!(next("Sensor archive retention").as_deref(), Some("SAR-01"));
     assert_eq!(next("Accessible catalog search").as_deref(), Some("CAT-01"));
@@ -327,6 +418,24 @@ fn test_overview_source_labels_keep_repositories_and_modes_apart() {
         provenance(plan(&sampled().planning(), "Field notebook sync")),
         "Local · okf-sample-planning/.wiki"
     );
+}
+#[test]
+fn test_overview_tags_filter_with_any_or_every_selected_tag() {
+    let planning = sampled().planning();
+    let rows = queue(&planning.portfolio);
+    let arranged = |tags: &[&str], match_all: bool| {
+        let arrangement = Arrangement {
+            match_all,
+            tags: tags.iter().map(|tag| (*tag).to_owned()).collect(),
+            ..Arrangement::default()
+        };
+        ids(&arrange(&rows, &arrangement).unwrap())
+    };
+    assert_eq!(arranged(&[], false).len(), rows.len());
+    assert_eq!(arranged(&["coordination"], false), ["Spring release coordination"]);
+    assert_eq!(arranged(&["coordination", "os:linux"], false).len(), 3);
+    assert_eq!(arranged(&["feature", "os:linux"], true), ["Field notebook sync"]);
+    assert!(arranged(&["coordination", "os:linux"], true).is_empty());
 }
 #[test]
 fn test_phase_tracker_cards_follow_the_queue_and_skip_epics() {
@@ -400,7 +509,6 @@ fn test_phase_tracker_follows_source_changes() {
         .find(|(status, _)| *status == Status::Ready)
         .map(|(_, members)| phase_ids(&members));
     assert_eq!(ready.unwrap(), ["FNS-02", "FNS-03", "SAR-01"]);
-    assert!(!sample::is_loaded(&edited));
 }
 #[test]
 fn test_phase_tracker_shows_status_mismatch_and_inherited_status() {
@@ -435,6 +543,242 @@ fn test_phase_tracker_sorts_and_reverses_with_stable_ties() {
     assert!(phase_ids(&phases::arrange(&all, PhaseSort::Source, false)).starts_with(&["A11Y-01".to_string(), "CAT-01".to_string()]));
 }
 #[test]
+fn test_plan_detail_commands_name_the_next_phase_and_its_source() {
+    let workspace = folder_plan();
+    let planning = workspace.planning();
+    let beta = plan(&planning, "Beta folder plan");
+    let prompts = commands(beta, "github.com/org/p at abc123");
+    let (label, prompt) = prompts.first().unwrap();
+    assert_eq!(*label, "Execute next phase");
+    assert!(
+        prompt.contains("BET-01 of p/.wiki/beta/index.md in github.com/org/p at abc123"),
+        "{prompt}"
+    );
+    assert!(commands(beta, "").iter().all(|(_, prompt)| !prompt.contains(" in ")));
+}
+#[test]
+fn test_plan_detail_fence_language_names_the_highlighter_grammar() {
+    assert_eq!(fence_language("rust,ignore"), "rust");
+    assert_eq!(fence_language("Shell"), "bash");
+    assert_eq!(fence_language("yml {title=x}"), "yaml");
+    assert_eq!(fence_language(""), "text");
+    assert_eq!(fence_language("json"), "json");
+    assert_eq!(fence_language("Pikchr {title=flow}"), "pikchr");
+    assert_eq!(fence_language("py"), "python");
+    assert_eq!(fence_language("tsx"), "javascript");
+}
+#[test]
+fn test_plan_detail_file_finds_wiki_files_inside_their_bucket() {
+    let workspace = workspace();
+    let planning = workspace.planning();
+    let alpha = planning.portfolio.plans.iter().find(|plan| plan.path == "alpha.md").unwrap();
+    assert_eq!(
+        plan_file(&workspace, alpha, "alpha.md").map(|found| found.path.as_str()),
+        Some("bucket-1/alpha/.wiki/alpha.md")
+    );
+    assert!(plan_file(&workspace, alpha, "missing.md").is_none());
+}
+#[test]
+fn test_plan_detail_links_resolve_inside_the_wiki_and_block_unsafe_targets() {
+    let workspace = folder_plan();
+    let planning = workspace.planning();
+    let portfolio = &planning.portfolio;
+    let beta = plan(&planning, "Beta folder plan");
+    let alpha = plan(&planning, "Alpha plan").id.to_string();
+    let at = |href: &str, document: &str| resolve(href, document, beta, portfolio);
+    assert_eq!(at("notes.md#context", "beta/index.md"), Href::Document("beta/notes.md".into()));
+    assert_eq!(
+        at("_assets/diagram.pikchr", "beta/index.md"),
+        Href::Asset("beta/_assets/diagram.pikchr".into())
+    );
+    assert_eq!(at("../alpha.md", "beta/notes.md"), Href::Plan(alpha));
+    assert_eq!(at("index.md", "beta/notes.md"), Href::Plan(beta.id.to_string()));
+    assert_eq!(at("../missing.md", "beta/notes.md"), Href::Missing("../missing.md".into()));
+    assert_eq!(
+        at("../../activities/x.json", "beta/notes.md"),
+        Href::Project("p/activities/x.json".into())
+    );
+    assert_eq!(at("../../../../escape.md", "beta/notes.md"), Href::Unsafe("../../../../escape.md".into()));
+    assert_eq!(at("#context", "beta/notes.md"), Href::Anchor("context".into()));
+    assert_eq!(
+        at("https://example.org/a", "beta/notes.md"),
+        Href::External("https://example.org/a".into())
+    );
+    assert_eq!(
+        at("mailto:team@example.org", "beta/notes.md"),
+        Href::External("mailto:team@example.org".into())
+    );
+    for blocked in [
+        "javascript:alert(1)",
+        "JavaScript:alert(1)",
+        "data:text/html,x",
+        "//evil.example/x",
+        "",
+        "a\u{7}b",
+    ] {
+        assert!(matches!(at(blocked, "beta/notes.md"), Href::Unsafe(_)), "{blocked:?}");
+    }
+}
+#[test]
+fn test_plan_detail_markdown_keeps_html_as_text_and_skips_front_matter() {
+    let workspace = folder_plan();
+    let planning = workspace.planning();
+    let beta = plan(&planning, "Beta folder plan");
+    let nodes = markdown(
+        "---\ntitle: Hidden\n---\n\n# Goal\n\n<script>alert(1)</script>\n\nText <b>bold</b>\n",
+        "beta/notes.md",
+        beta,
+        &planning.portfolio,
+    );
+    assert!(matches!(nodes.first(), Some(Node::Heading(1, anchor, _)) if anchor == "goal"));
+    assert!(nodes.iter().any(|node| matches!(node, Node::Html(html) if html.contains("<script>"))));
+    assert!(!format!("{nodes:?}").contains("Hidden"));
+}
+#[test]
+fn test_plan_detail_markdown_renders_tables_tasks_and_unique_anchors() {
+    let workspace = folder_plan();
+    let planning = workspace.planning();
+    let beta = plan(&planning, "Beta folder plan");
+    let nodes = markdown(
+        "# Goal\n\n# Goal\n\n## Hello, World!\n\n| A | B |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |\n\n- [x] done\n",
+        "beta/notes.md",
+        beta,
+        &planning.portfolio,
+    );
+    assert_eq!(anchors(&nodes).into_iter().collect::<Vec<_>>(), ["goal", "goal-1", "hello-world"]);
+    let table = nodes.iter().find_map(|node| match node {
+        | Node::Table(head, rows) => Some((head.len(), rows.len())),
+        | _ => None,
+    });
+    assert_eq!(table, Some((2, 2)));
+    assert!(format!("{nodes:?}").contains("Task(true)"));
+}
+#[test]
+fn test_plan_detail_phase_facts_read_parsed_fields_and_prose_drops_them() {
+    let workspace = folder_plan();
+    let planning = workspace.planning();
+    let beta = plan(&planning, "Beta folder plan");
+    let first = beta.phases.first().unwrap();
+    let facts = phase_facts(first);
+    assert!(facts.iter().all(|fact| !fact.values.is_empty()));
+    let labels = facts.iter().map(|fact| fact.label).collect::<Vec<_>>();
+    let order = [
+        "Budget",
+        "Remaining",
+        "Write set",
+        "Lock",
+        "Prerequisites",
+        "Validation",
+        "Handoff",
+        "Related phases",
+    ];
+    let positions = labels
+        .iter()
+        .map(|label| order.iter().position(|known| known == label))
+        .collect::<Vec<_>>();
+    assert!(positions.iter().all(Option::is_some) && positions.is_sorted());
+    let nodes = markdown(
+        "- Status: ready\n- Budget: 2 active hours\n- Exact write set: `a.rs`, `b.rs`\n- Keep the parser pure.\n\nStatus: blocked\n\nFree prose.\n",
+        "beta/index.md",
+        beta,
+        &planning.portfolio,
+    );
+    let kept = prose(&nodes);
+    assert_eq!(kept.len(), 2);
+    assert!(matches!(kept.first(), Some(Node::List(_, items)) if items.len() == 1));
+    assert!(matches!(kept.get(1), Some(Node::Paragraph(_))));
+}
+#[test]
+fn test_plan_detail_phase_links_follow_plan_order_under_the_phases_heading() {
+    let workspace = folder_plan();
+    let planning = workspace.planning();
+    let beta = plan(&planning, "Beta folder plan");
+    let nodes = markdown(BETA, "beta/index.md", beta, &planning.portfolio);
+    let links = phase_links(&nodes, beta);
+    assert_eq!(
+        links.iter().map(|link| (link.id.as_str(), link.anchor.as_str())).collect::<Vec<_>>(),
+        [("BET-01", "bet-01--prepare-inputs"), ("BET-02", "bet-02--validate-outputs")]
+    );
+    let (index, anchor) = phases_section(&nodes, &links).unwrap();
+    assert_eq!(anchor, "execution-phases");
+    assert!(matches!(nodes.get(index), Some(Node::Heading(1, heading, _)) if heading == "execution-phases"));
+    assert!(phases_section(&nodes, &[]).is_none());
+}
+#[test]
+fn test_plan_detail_segments_group_each_phase_with_its_content() {
+    let workspace = folder_plan();
+    let planning = workspace.planning();
+    let beta = plan(&planning, "Beta folder plan");
+    let nodes = markdown(BETA, "beta/index.md", beta, &planning.portfolio);
+    let links = phase_links(&nodes, beta);
+    let pieces = segments(&nodes, &links);
+    let phases = pieces
+        .iter()
+        .filter_map(|piece| match piece {
+            | Segment::Phase { link, start, end } => Some((*link, *start, *end)),
+            | Segment::Node(_) => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(phases.iter().map(|(link, _, _)| *link).collect::<Vec<_>>(), [0, 1]);
+    assert!(phases
+        .iter()
+        .all(|(_, start, end)| start < end && matches!(nodes.get(*start), Some(Node::Heading(..)))));
+    let covered = pieces
+        .iter()
+        .map(|piece| match piece {
+            | Segment::Phase { start, end, .. } => end - start,
+            | Segment::Node(_) => 1,
+        })
+        .sum::<usize>();
+    assert_eq!(covered, nodes.len());
+    assert!(segments(&nodes, &[]).iter().all(|piece| matches!(piece, Segment::Node(_))));
+}
+#[test]
+fn test_plan_detail_status_icon_marks_every_active_status() {
+    assert_eq!(status_icon("blocked"), Some("alert"));
+    assert_eq!(status_icon("in-progress"), Some("play"));
+    assert_eq!(status_icon("ready"), Some("check"));
+    assert_eq!(status_icon("waiting-on-validation"), Some("pause"));
+    assert_eq!(status_icon("planned"), None);
+}
+#[test]
+fn test_plan_detail_text_assets_resolve_with_escaped_source() {
+    let mut workspace = folder_plan();
+    let source = "<script>alert(1)</script>\n";
+    workspace.files.push(file("p/.wiki/beta/_assets/run.py", source));
+    let planning = workspace.planning();
+    let beta = plan(&planning, "Beta folder plan");
+    assert!(beta.assets.iter().any(|asset| asset.path == "beta/_assets/run.py"));
+    assert_eq!(
+        resolve("_assets/run.py", "beta/index.md", beta, &planning.portfolio),
+        Href::Asset("beta/_assets/run.py".into())
+    );
+    assert_eq!(
+        plan_file(&workspace, beta, "beta/_assets/run.py").map(|file| file.content.as_ref()),
+        Some(source)
+    );
+}
+#[test]
+fn test_plan_network_analysis_scores_every_plan_over_all_relationships() {
+    let workspace = wiki(&[
+        ("hub", "ready", &["a", "b", "c"]),
+        ("a", "ready", &[]),
+        ("b", "ready", &[]),
+        ("c", "ready", &[]),
+        ("alone", "ready", &[]),
+    ]);
+    let planning = workspace.planning();
+    let portfolio = &planning.portfolio;
+    let measured = analysis(portfolio).unwrap();
+    let id = |title: &str| plan(&planning, title).id.to_string();
+    let degree = |title: &str| measured.metrics.get(&id(title)).unwrap().degree;
+    assert_eq!(measured.metrics.len(), portfolio.plans.len());
+    assert_eq!(measured.parameters.components, 2);
+    assert!(degree("hub") > degree("a"));
+    assert!((degree("alone") - 0.0).abs() < f64::EPSILON);
+    assert!(measured.metrics.get(&id("hub")).unwrap().betweenness > 0.0);
+}
+#[test]
 fn test_plan_network_blocked_paths_follow_dependencies() {
     let workspace = wiki(&[
         ("a", "ready", &["b"]),
@@ -450,7 +794,7 @@ fn test_plan_network_blocked_paths_follow_dependencies() {
         .map(|id| portfolio.plans.iter().find(|plan| plan.id.as_str() == id).unwrap().title())
         .collect();
     assert_eq!(names, BTreeSet::from(["a", "b", "c", "d"]));
-    let drawn_network = network(portfolio, &Filters::default(), "", Grouping::Layers);
+    let drawn_network = network(portfolio, &Filters::default(), "");
     assert!(drawn_network.lines.iter().all(|line| line.blocked));
     let index = drawn_network.nodes.iter().position(|node| node.plan.title() == "a").unwrap();
     assert!(describe(&drawn_network, index).contains("on a blocked path"));
@@ -470,23 +814,21 @@ fn test_plan_network_caps_nodes_and_edges() {
         .collect();
     let workspace = wiki(&plans);
     let planning = workspace.planning();
-    let drawn_network = network(&planning.portfolio, &Filters::default(), "", Grouping::Layers);
+    let drawn_network = network(&planning.portfolio, &Filters::default(), "");
     assert_eq!(drawn_network.nodes.len(), DIAGRAM_NODE_LIMIT);
     assert_eq!(drawn_network.hidden_nodes, 100);
     assert_eq!(drawn_network.lines.len(), DIAGRAM_EDGE_LIMIT);
     assert_eq!(drawn_network.hidden_edges, 3 * DIAGRAM_NODE_LIMIT - 6 - DIAGRAM_EDGE_LIMIT);
 }
 #[test]
-fn test_plan_network_cycles_are_marked_and_layers_stay_finite() {
+fn test_plan_network_cycles_are_marked() {
     let workspace = wiki(&[("x", "ready", &["y"]), ("y", "ready", &["x"]), ("z", "ready", &["x"])]);
     let planning = workspace.planning();
     let portfolio = &planning.portfolio;
     let title = |id: &str| portfolio.plans.iter().find(|plan| plan.id.as_str() == id).unwrap().title().to_string();
     let cyclic: Vec<String> = cycles(portfolio).into_iter().map(title).collect();
     assert_eq!(cyclic, ["x", "y"]);
-    let depths: BTreeMap<String, usize> = layers(portfolio).into_iter().map(|(id, depth)| (title(id), depth)).collect();
-    assert_eq!(depths, BTreeMap::from([("x".into(), 0), ("y".into(), 0), ("z".into(), 1)]));
-    let drawn_network = network(portfolio, &Filters::default(), "", Grouping::Layers);
+    let drawn_network = network(portfolio, &Filters::default(), "");
     assert_eq!(drawn_network.lines.len(), 3);
     assert!(drawn_network.nodes.iter().filter(|node| node.cycle).count() == 2);
 }
@@ -501,33 +843,13 @@ fn test_plan_network_duplicate_missing_and_external_links_draw_once_or_not_at_al
         ..Workspace::default()
     };
     let planning = workspace.planning();
-    let drawn_network = network(&planning.portfolio, &Filters::default(), "", Grouping::Layers);
+    let drawn_network = network(&planning.portfolio, &Filters::default(), "");
     assert_eq!(drawn(&drawn_network), ["a", "b"]);
     assert_eq!(drawn_network.lines.len(), 1);
     assert_eq!(drawn_network.lines.first().unwrap().kinds, [LinkKind::Dependency, LinkKind::Reference]);
     let a = plan(&planning, "a");
     assert!(a.links.iter().any(|link| matches!(link.target, LinkTarget::External { .. })));
     assert!(a.links.iter().any(|link| matches!(link.target, LinkTarget::Unresolved)));
-}
-#[test]
-fn test_plan_network_groupings_are_deterministic_and_distinct() {
-    let workspace = sampled();
-    let planning = workspace.planning();
-    let portfolio = &planning.portfolio;
-    Grouping::iter().for_each(|grouping| {
-        let first = network(portfolio, &Filters::default(), "", grouping);
-        assert_eq!(first, network(portfolio, &Filters::default(), "", grouping));
-        let points: BTreeSet<(i64, i64)> = first.nodes.iter().map(|node| (node.x as i64, node.y as i64)).collect();
-        assert_eq!(points.len(), first.nodes.len(), "{grouping:?} overlaps plans");
-    });
-    let by_status = network(portfolio, &Filters::default(), "", Grouping::Status);
-    let labels: Vec<&str> = by_status.columns.iter().map(|(label, _)| label.as_str()).collect();
-    let ordered: Vec<&str> = Status::iter().map(status_label).filter(|label| labels.contains(label)).collect();
-    assert_eq!(labels, ordered);
-    assert!(labels.len() >= 3);
-    let by_platform = network(portfolio, &Filters::default(), "", Grouping::Platform);
-    assert_eq!(by_platform.columns.last().map(|(label, _)| label.as_str()), Some("No OS label"));
-    assert!(by_platform.columns.iter().any(|(label, _)| label == "Windows"));
 }
 #[test]
 fn test_plan_network_kinds_filter_and_label_each_relationship() {
@@ -538,7 +860,7 @@ fn test_plan_network_kinds_filter_and_label_each_relationship() {
         kinds: BTreeSet::from([LinkKind::EpicChild]),
         ..Filters::default()
     };
-    let drawn_network = network(portfolio, &epic_only, "", Grouping::Layers);
+    let drawn_network = network(portfolio, &epic_only, "");
     assert_eq!(drawn_network.lines.len(), 3);
     assert!(drawn_network
         .lines
@@ -564,7 +886,7 @@ fn test_plan_network_neighborhoods_limit_hops_around_the_selection() {
     let b = plan(&planning, "b").id.to_string();
     let around = |hops: Option<usize>, selected: &str| {
         let filters = Filters { hops, ..Filters::default() };
-        drawn(&network(portfolio, &filters, selected, Grouping::Layers))
+        drawn(&network(portfolio, &filters, selected))
     };
     assert_eq!(around(Some(0), &b), ["b"]);
     assert_eq!(around(Some(1), &b), ["a", "b", "c"]);
@@ -576,7 +898,7 @@ fn test_plan_network_neighborhoods_limit_hops_around_the_selection() {
 fn test_plan_network_never_links_across_projects_or_to_research() {
     let workspace = workspace();
     let planning = workspace.planning();
-    let drawn_network = network(&planning.portfolio, &Filters::default(), "", Grouping::Repository);
+    let drawn_network = network(&planning.portfolio, &Filters::default(), "");
     assert!(drawn_network.lines.iter().all(|line| {
         let (source, target) = (
             drawn_network.nodes.get(line.source).unwrap().plan,
@@ -585,8 +907,51 @@ fn test_plan_network_never_links_across_projects_or_to_research() {
         source.root == target.root && source.bucket == target.bucket
     }));
     assert_eq!(drawn_network.nodes.len(), planning.portfolio.plans.len());
-    let columns: BTreeSet<&str> = drawn_network.nodes.iter().map(|node| node.column.as_str()).collect();
-    assert_eq!(columns.len(), 2);
+}
+#[test]
+fn test_plan_network_phase_codes_use_letter_prefixes() {
+    let plan = |name: &str, phases: &str| {
+        file(&format!("project/.wiki/{name}.md"), &format!("---\ntype: Plan\ntitle: {name}\nstatus: ready\nexecution: phased\nphase_budget_hours: 5\n---\n\n# Goal\n\nWork.\n\n# Execution phases\n\n{phases}"))
+    };
+    let workspace = Workspace {
+        files: vec![
+            plan(
+                "mixed",
+                "## LUN-01 — One\n\nStatus: ready\n\n## LUN-02 — Two\n\nStatus: ready\n\n## OBS-01 — Three\n\nStatus: ready\n",
+            ),
+            plan("numbered", "## Phase 1 — One\n\nStatus: ready\n"),
+            plan("single", "## PWB-10A — One\n\nStatus: ready\n"),
+        ],
+        ..Workspace::default()
+    };
+    let planning = workspace.planning();
+    let code = |title: &str| {
+        planning
+            .portfolio
+            .plans
+            .iter()
+            .find(|plan| plan.title() == title)
+            .and_then(Plan::phase_code)
+    };
+    assert_eq!(code("mixed").as_deref(), Some("LUN/OBS"));
+    assert_eq!(code("numbered"), None);
+    assert_eq!(code("single").as_deref(), Some("PWB"));
+}
+#[test]
+fn test_plan_network_seeds_a_distinct_centred_ring_deterministically() {
+    let workspace = sampled();
+    let planning = workspace.planning();
+    let portfolio = &planning.portfolio;
+    let first = network(portfolio, &Filters::default(), "");
+    assert_eq!(first, network(portfolio, &Filters::default(), ""));
+    let points: BTreeSet<(i64, i64)> = first.nodes.iter().map(|node| (node.x as i64, node.y as i64)).collect();
+    assert_eq!(points.len(), first.nodes.len());
+    let count = first.nodes.len() as f64;
+    let (x, y) = first
+        .nodes
+        .iter()
+        .fold((0.0, 0.0), |(x, y), node| (x + node.x / count, y + node.y / count));
+    assert!((x - 400.0).abs() < 1.0 && (y - 400.0).abs() < 1.0);
 }
 #[test]
 fn test_planning_assets_are_accepted_only_inside_wiki_folders() {
@@ -641,6 +1006,23 @@ fn test_planning_files_read_only_bounded_wiki_markdown() {
     assert!(files.len() <= FILE_COUNT && files.iter().map(|file| file.size).sum::<u64>() <= TOTAL_LIMIT as u64);
 }
 #[test]
+fn test_planning_folder_and_sources_skip_plan_text() {
+    let workspace = workspace();
+    let sources = workspace.planning_sources();
+    assert_eq!(sources, workspace.planning().portfolio.sources);
+    let folders: Vec<Option<String>> = sources.iter().map(|source| workspace.planning_folder(source)).collect();
+    assert_eq!(
+        folders,
+        [None, Some("bucket-1/alpha".into()), Some("bucket-1/beta".into()), Some("bucket-2".into())]
+    );
+}
+#[test]
+fn test_planning_input_metadata_mode_copies_no_text() {
+    let files = workspace().planning_input(FileMode::Metadata);
+    assert!(files.iter().all(|file| file.text.is_none()));
+    assert_eq!(files.len(), workspace().files.len());
+}
+#[test]
 fn test_planning_is_deterministic_and_recomputed_from_files() {
     let workspace = workspace();
     assert_eq!(workspace.planning(), workspace.planning());
@@ -650,12 +1032,6 @@ fn test_planning_is_deterministic_and_recomputed_from_files() {
     };
     assert!(without.planning().portfolio.plans.is_empty());
     assert!(Workspace::default().planning().portfolio.sources.is_empty());
-}
-#[test]
-fn test_planning_input_metadata_mode_copies_no_text() {
-    let files = workspace().planning_input(FileMode::Metadata);
-    assert!(files.iter().all(|file| file.text.is_none()));
-    assert_eq!(files.len(), workspace().files.len());
 }
 #[test]
 fn test_planning_keeps_bucket_provenance_and_source_modes() {
@@ -710,40 +1086,6 @@ fn test_planning_location_maps_buckets_legacy_and_local_paths() {
     };
     let (named, path) = legacy.planning_location(".wiki/solo.md");
     assert_eq!((named.map(|value| value.name), path.as_str()), (Some("bucket-1".into()), ".wiki/solo.md"));
-}
-#[test]
-fn test_planning_folder_and_sources_skip_plan_text() {
-    let workspace = workspace();
-    let sources = workspace.planning_sources();
-    assert_eq!(sources, workspace.planning().portfolio.sources);
-    let folders: Vec<Option<String>> = sources.iter().map(|source| workspace.planning_folder(source)).collect();
-    assert_eq!(
-        folders,
-        [None, Some("bucket-1/alpha".into()), Some("bucket-1/beta".into()), Some("bucket-2".into())]
-    );
-}
-#[test]
-fn test_planning_source_identity_comes_from_workspace_source() {
-    let github = bucket("github", "org/alpha").source;
-    let gitlab = bucket("gitlab", "group/plans").source;
-    let other = WorkspaceSource {
-        kind: "forgejo".into(),
-        ..gitlab.clone()
-    };
-    assert_eq!(BucketSourceKind::from(&github), BucketSourceKind::GitHub);
-    assert_eq!(BucketSourceKind::from(&other), BucketSourceKind::Git);
-    assert_eq!(github.locator(), "https://github.com/org/alpha");
-    assert_eq!(gitlab.locator(), "https://gitlab.example.org/group/plans");
-    let identity = BucketSourceIdentity::from(&gitlab);
-    assert_eq!(
-        (identity.kind(), identity.locator()),
-        (BucketSourceKind::GitLab, "https://gitlab.example.org/group/plans")
-    );
-    let named = github.bucket("bucket-1");
-    assert_eq!(
-        (named.name.as_str(), named.source.map(|source| source.kind())),
-        ("bucket-1", Some(BucketSourceKind::GitHub))
-    );
 }
 #[test]
 fn test_planning_reports_malformed_and_oversized_sources() {
@@ -853,6 +1195,14 @@ fn test_planning_search_covers_documents_tags_packages_assets_and_unicode() {
     assert_eq!(file_types(&workspace.planning().portfolio), [MimeType::Markdown, MimeType::Pikchr]);
 }
 #[test]
+fn test_planning_search_file_type_toggles_flip_one_type_and_collapse_to_every_type() {
+    let all = [MimeType::Markdown, MimeType::Pikchr, MimeType::Svg];
+    let without_pikchr = toggled(None, &MimeType::Pikchr, &all);
+    assert_eq!(without_pikchr, Some(vec![MimeType::Markdown, MimeType::Svg]));
+    assert_eq!(toggled(Some(Vec::new()), &MimeType::Svg, &all), Some(vec![MimeType::Svg]));
+    assert_eq!(toggled(without_pikchr, &MimeType::Pikchr, &all), None);
+}
+#[test]
 fn test_planning_search_filters_by_source_file_type_and_path() {
     let workspace = searchable();
     let hits = |filters: SearchFilters| found(&workspace, "e", SearchOptions::default(), &filters);
@@ -862,10 +1212,15 @@ fn test_planning_search_filters_by_source_file_type_and_path() {
     });
     assert_eq!(assets.len(), 1);
     let pikchr = hits(SearchFilters {
-        file_type: Some(MimeType::Pikchr),
+        file_types: Some(vec![MimeType::Pikchr]),
         ..SearchFilters::default()
     });
     assert_eq!(pikchr, assets);
+    let none = hits(SearchFilters {
+        file_types: Some(Vec::new()),
+        ..SearchFilters::default()
+    });
+    assert!(none.is_empty());
     let notes = hits(SearchFilters {
         path: "NOTES.md".into(),
         ..SearchFilters::default()
@@ -968,6 +1323,29 @@ fn test_planning_search_list_phases_end_at_their_last_item_line() {
     );
 }
 #[test]
+fn test_planning_source_identity_comes_from_workspace_source() {
+    let github = bucket("github", "org/alpha").source;
+    let gitlab = bucket("gitlab", "group/plans").source;
+    let other = WorkspaceSource {
+        kind: "forgejo".into(),
+        ..gitlab.clone()
+    };
+    assert_eq!(BucketSourceKind::from(&github), BucketSourceKind::GitHub);
+    assert_eq!(BucketSourceKind::from(&other), BucketSourceKind::Git);
+    assert_eq!(github.locator(), "https://github.com/org/alpha");
+    assert_eq!(gitlab.locator(), "https://gitlab.example.org/group/plans");
+    let identity = BucketSourceIdentity::from(&gitlab);
+    assert_eq!(
+        (identity.kind(), identity.locator()),
+        (BucketSourceKind::GitLab, "https://gitlab.example.org/group/plans")
+    );
+    let named = github.bucket("bucket-1");
+    assert_eq!(
+        (named.name.as_str(), named.source.map(|source| source.kind())),
+        ("bucket-1", Some(BucketSourceKind::GitHub))
+    );
+}
+#[test]
 fn test_planning_tabs_default_to_the_leftmost_overview() {
     let items = TabType::tabs();
     let names: Vec<&str> = items.iter().map(|item| item.name.as_str()).collect();
@@ -979,34 +1357,28 @@ fn test_planning_tabs_default_to_the_leftmost_overview() {
     assert!(TabType::ORDER.iter().all(|tab| TabType::from(tab.name()) == *tab));
 }
 #[test]
-fn test_sample_is_synthetic_bounded_wiki_data() {
-    let files = sample::files();
-    assert!(files.iter().all(|file| file.path.starts_with(".wiki/") && !file.content.contains("://")));
-    assert!(files.iter().map(|file| file.content.len()).sum::<usize>() < 16 * 1024);
+fn test_repository_wiki_loads_every_plan_and_epic() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (files, documents) = markdown_under(&root, &root.join(".wiki"));
+    let declared = |pattern: &str| {
+        documents
+            .iter()
+            .filter(|content| content.lines().any(|line| line.trim() == pattern))
+            .count()
+    };
+    let workspace = Workspace::default().replace(Selection { files, skipped: 0 });
+    let planning = workspace.planning();
+    let epics = planning.portfolio.plans.iter().filter(|plan| plan.kind == Kind::Epic).count();
+    assert_eq!(planning.portfolio.plans.len(), declared("type: Plan"));
+    assert_eq!(epics, declared("execution: coordination"));
+    assert!(epics >= 5);
 }
 #[test]
-fn test_sample_loads_beside_existing_files_and_removes_only_itself() {
-    let mut existing = Workspace::default().replace(Selection {
-        files: vec![file("research/index.json", "{}")],
-        skipped: 0,
-    });
-    existing
-        .validations
-        .insert("research/index.json".into(), json!({"valid": true, "value": {}}));
-    assert!(!sample::is_loaded(&existing));
-    let loaded = sample::load(&existing).unwrap();
-    assert!(sample::is_loaded(&loaded));
-    assert_eq!(loaded.files.len(), existing.files.len() + sample::files().len());
-    assert_eq!((&loaded.selected, &loaded.validations), (&existing.selected, &existing.validations));
-    assert!(loaded.related_plans(&loaded.planning(), "research/index.json").is_empty());
-    assert!(sample::load(&loaded).is_err());
-    let removed = sample::remove(&loaded);
-    assert_eq!(removed, existing);
-    let chosen = Workspace {
-        selected: Some(format!("{}/.wiki/index.md", sample::FOLDER)),
-        ..loaded
-    };
-    assert_eq!(sample::remove(&chosen).selected.as_deref(), Some("research/index.json"));
+fn test_sample_is_synthetic_bounded_wiki_data() {
+    let files = sample::files();
+    let prefix = format!("{}/.wiki/", sample::FOLDER);
+    assert!(files.iter().all(|file| file.path.starts_with(&prefix) && !file.content.contains("://")));
+    assert!(files.iter().map(|file| file.content.len()).sum::<usize>() < 16 * 1024);
 }
 #[test]
 fn test_supplied_file_stored_size_verifies_data_urls() {
@@ -1019,6 +1391,35 @@ fn test_supplied_file_stored_size_verifies_data_urls() {
     assert_eq!(size("notes.md", &"x".repeat(FILE_LIMIT + 1)), None);
 }
 #[test]
+fn test_wiki_colors_follow_queue_order_and_stay_neutral_for_one_wiki() {
+    let single = sampled().planning();
+    let only = single.portfolio.wikis();
+    assert_eq!(
+        only,
+        [WikiKey {
+            bucket: None,
+            root: format!("{}/.wiki", sample::FOLDER)
+        }]
+    );
+    assert!(single.portfolio.plans.iter().all(|plan| plan.wiki_color(&only, WIKI_COLORS).is_none()));
+    let both = Workspace::default()
+        .replace(Selection {
+            files: crate::sample::files(),
+            skipped: 0,
+        })
+        .planning();
+    let roots = both.portfolio.wikis();
+    let names = roots.iter().map(|key| key.root.clone()).collect::<BTreeSet<_>>();
+    assert_eq!(names, BTreeSet::from([".wiki".to_string(), format!("{}/.wiki", sample::FOLDER)]));
+    let first = queue(&both.portfolio).first().map(|row| row.plan.root.clone());
+    assert_eq!(roots.first().map(|key| key.root.clone()), first);
+    assert!(both
+        .portfolio
+        .plans
+        .iter()
+        .all(|plan| plan.wiki_color(&roots, WIKI_COLORS) == roots.iter().position(|key| key.root == plan.root)));
+}
+#[test]
 fn test_workspace_path_composes_safety_format_and_planning_rules() {
     let path = WorkspacePath::from("project/.wiki/_assets/flow.pikchr");
     assert_eq!(path.parts, ["project", ".wiki", "_assets", "flow.pikchr"]);
@@ -1028,4 +1429,15 @@ fn test_workspace_path_composes_safety_format_and_planning_rules() {
     assert!(!WorkspacePath::from("README").has_extension());
     assert!(!WorkspacePath::from(".wiki.pdf").is_planning_asset());
     assert!(WorkspacePath::from("a/b.json").is_supported());
+    for path in [
+        "repo/.wiki/intake/samples.jsonl",
+        "repo/.wiki/_assets/load.py",
+        ".wiki/run.SH",
+        ".wiki/page.html",
+        ".wiki/fix.diff",
+    ] {
+        assert!(WorkspacePath::from(path).is_valid(), "{path}");
+    }
+    assert!(!WorkspacePath::from("repo/scripts/load.py").is_valid());
+    assert!(!WorkspacePath::from(".wiki/bundle.zip").is_valid());
 }

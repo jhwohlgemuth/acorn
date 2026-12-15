@@ -6,6 +6,12 @@
       "runtimeExecutable": "make",
       "runtimeArgs": ["web-dev"],
       "port": 8080
+    },
+    {
+      "name": "storybook",
+      "runtimeExecutable": "make",
+      "runtimeArgs": ["storybook"],
+      "port": 6006
     }
   ]
 }

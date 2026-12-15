@@ -7,6 +7,8 @@ pub mod big_o;
 #[cfg(feature = "alloc")]
 pub mod diagnostic;
 pub mod error;
+#[cfg(feature = "alloc")]
+pub mod graph_analysis;
 mod location;
 pub mod options;
 pub mod prelude;

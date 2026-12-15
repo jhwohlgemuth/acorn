@@ -1035,6 +1035,30 @@ impl MimeType {
             | _ => None,
         }
     }
+    /// Prism grammar that highlights this type, or `None` when the highlighter should detect the language itself.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::MimeType;
+    ///
+    /// assert_eq!(MimeType::from("notes.md").highlight_language(), Some("markdown"));
+    /// assert_eq!(MimeType::from("deploy.SH").highlight_language(), Some("bash"));
+    /// assert_eq!(MimeType::from("cover.png").highlight_language(), None);
+    /// ```
+    pub fn highlight_language(&self) -> Option<&'static str> {
+        match self {
+            | Self::Json | Self::JsonLines | Self::Sbom => Some("json"),
+            | Self::Markdown => Some("markdown"),
+            | Self::Vendor(extension) => match extension.as_str() {
+                | "diff" | "patch" => Some("diff"),
+                | "htm" | "html" => Some("markup"),
+                | "py" => Some("python"),
+                | "sh" => Some("bash"),
+                | _ => None,
+            },
+            | Self::Yaml => Some("yaml"),
+            | _ => None,
+        }
+    }
     /// Resolve a textual MIME type from a path, falling back to content inference.
     #[cfg(feature = "std")]
     pub fn from_path_or_content(path: &Path, content: &str) -> Self {
@@ -1133,17 +1157,36 @@ impl MimeType {
             || media_type.is_zon()
             || path.file_name().is_some_and(|name| name == "Kitfile")
     }
-    /// Whether this MIME type is a viewable document asset: a workspace image, a PDF, or a Pikchr diagram.
+    /// Whether this MIME type is a text format shown as source rather than parsed: CSV, a diff or patch, HTML, JSON
+    /// Lines, Python or shell.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::MimeType;
+    ///
+    /// assert!(MimeType::from("_assets/rows.CSV").is_text_asset());
+    /// assert!(MimeType::from("fix.patch").is_text_asset());
+    /// assert!(!MimeType::from("notes.md").is_text_asset());
+    /// ```
+    pub fn is_text_asset(&self) -> bool {
+        match self {
+            | Self::Csv | Self::JsonLines => true,
+            | Self::Vendor(extension) => matches!(extension.as_str(), "diff" | "htm" | "html" | "patch" | "py" | "sh"),
+            | _ => false,
+        }
+    }
+    /// Whether this MIME type is a viewable document asset: a workspace image, a PDF, a Pikchr diagram, or a
+    /// [text asset](MimeType::is_text_asset).
     /// ### Example
     /// ```rust
     /// use acorn_core::util::MimeType;
     ///
     /// assert!(MimeType::from("_assets/flow.pikchr").is_viewable_asset());
     /// assert!(MimeType::from("brief.PDF").is_viewable_asset());
+    /// assert!(MimeType::from("rows.csv").is_viewable_asset());
     /// assert!(!MimeType::from("notes.md").is_viewable_asset());
     /// ```
     pub fn is_viewable_asset(&self) -> bool {
-        self.is_image() || self.is_pdf() || self.is_pikchr()
+        self.is_image() || self.is_pdf() || self.is_pikchr() || self.is_text_asset()
     }
     /// Return the short format key used by metadata operations.
     pub fn metadata_format_key(&self) -> &str {

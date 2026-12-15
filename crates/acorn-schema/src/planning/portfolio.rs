@@ -2,9 +2,10 @@
 use super::document::{Document, Origin};
 use super::path::{bucket_parent, normalize_path, wiki_folder, wiki_root};
 use super::projection::ranking;
-use super::{DiagnosticCode, Edges, Id, Kind, Link, LinkTarget, Plan, Portfolio, Source, SourceMode, WorkspaceFile};
+use super::{DiagnosticCode, Edges, Id, Kind, Link, LinkKind, LinkTarget, Plan, Portfolio, RankedPlan, Source, SourceMode, WikiKey, WorkspaceFile};
 use crate::bucket::Bucket;
 use crate::util::constants::app::{MAX_PLANNING_DOCUMENT_BYTES, MAX_PLANNING_FILES, MAX_PLANNING_TOTAL_BYTES, PLANNING_SKIP_DIRECTORIES};
+use acorn_core::graph_analysis::{analyze, GraphAnalysis, GraphAnalysisRequest};
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
 use acorn_core::util::MimeType;
 use acorn_core::{Diagnostic, Severity};
@@ -92,6 +93,62 @@ impl Portfolio {
             plans,
             sources,
         }
+    }
+    /// Centrality and clustering over every relationship, ignoring direction; [`metrics`](GraphAnalysis::metrics) follow [`plans`](Portfolio::plans) order.
+    pub fn analysis(&self) -> Result<GraphAnalysis, String> {
+        let request = GraphAnalysisRequest {
+            edges: self.edge_positions(),
+            nodes: self.plans.len(),
+        };
+        analyze(&request)
+    }
+    /// Every relationship as a pair of positions in [`plans`](Portfolio::plans), source first; edges naming a plan that is not loaded are left out.
+    pub fn edge_positions(&self) -> Vec<(usize, usize)> {
+        let index = self
+            .plans
+            .iter()
+            .enumerate()
+            .map(|(position, plan)| (plan.id.as_str(), position))
+            .collect::<BTreeMap<_, _>>();
+        self.edges
+            .iter()
+            .filter_map(|edge| index.get(edge.source.as_str()).copied().zip(index.get(edge.target.as_str()).copied()))
+            .collect()
+    }
+    /// Executable plans an Epic links to as children, in link order; empty for a plan that is not an Epic.
+    pub fn epic_children(&self, epic: &Plan) -> Vec<&Plan> {
+        self.edges
+            .iter()
+            .filter(|edge| edge.kind == LinkKind::EpicChild && edge.source == epic.id)
+            .filter_map(|edge| self.plans.iter().find(|plan| plan.id == edge.target))
+            .collect()
+    }
+    /// Plans in authoritative order: each root's ranking, then any plan no ranking names, with the ranking entry when there is one.
+    pub fn queue(&self) -> Vec<(&Plan, Option<&RankedPlan>)> {
+        let plans = self.plans.iter().map(|plan| (plan.id.as_str(), plan)).collect::<BTreeMap<_, _>>();
+        let ranked_ids = self.ranking.iter().map(|rank| rank.plan.as_str()).collect::<BTreeSet<_>>();
+        let ranked = self
+            .ranking
+            .iter()
+            .filter_map(|rank| plans.get(rank.plan.as_str()).map(|&plan| (plan, Some(rank))));
+        let unranked = self
+            .plans
+            .iter()
+            .filter(|plan| !ranked_ids.contains(plan.id.as_str()))
+            .map(|plan| (plan, None));
+        ranked.chain(unranked).collect()
+    }
+    /// Distinct wikis in [queue](Portfolio::queue) order; a wiki's position is its palette slot in every Planning view.
+    pub fn wikis(&self) -> Vec<WikiKey> {
+        self.queue()
+            .into_iter()
+            .map(|(plan, _)| plan.wiki_key())
+            .fold(Vec::new(), |mut keys, key| {
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+                keys
+            })
     }
 }
 fn accepted(files: &[WorkspaceFile]) -> (Vec<Entry<'_>>, Vec<Diagnostic>) {

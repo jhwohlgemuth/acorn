@@ -1,8 +1,8 @@
 //! Bounded presentation requests dispatched to the existing WASM bindings.
-use crate::graph_analysis::{self, GraphAnalysisRequest};
 #[cfg(target_arch = "wasm32")]
 use acorn_analysis::{CheckCategory, FairPrinciple};
 use acorn_core::big_o::MAX_INPUT_BYTES as BIG_O_EXPRESSION_LIMIT;
+use acorn_core::graph_analysis::{self, GraphAnalysisRequest};
 use acorn_core::util::MimeType;
 use acorn_schema::standard::Standard;
 #[cfg(target_arch = "wasm32")]
@@ -556,21 +556,20 @@ pub fn run(tool: Tool, request: &Request) -> Result<Value, String> {
         })
     })
 }
-#[cfg(target_arch = "wasm32")]
-fn serialize_result<T: Serialize>(result: T) -> Result<Value, String> {
-    serde_json::to_value(result).map_err(|error| error.to_string())
-}
 /// Native builds test presentation contracts; computation runs in the browser.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(_tool: Tool, _request: &Request) -> Result<Value, String> {
     Err("Open ACORN Research Intelligence to run this operation.".into())
 }
-
 /// Worker entry point over the same validation, dispatch and display limits as [`run`].
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(js_name = runOperation)]
 pub fn run_operation(message: &str) -> String {
     handle(message)
+}
+#[cfg(target_arch = "wasm32")]
+fn serialize_result<T: Serialize>(result: T) -> Result<Value, String> {
+    serde_json::to_value(result).map_err(|error| error.to_string())
 }
 #[cfg(target_arch = "wasm32")]
 fn skipped_categories(skip: &[String]) -> Vec<CheckCategory> {
@@ -599,6 +598,7 @@ fn supports_format_pair(standard: &str, format: &str) -> bool {
     });
     canonical && supported
 }
+
 #[cfg(test)]
 #[path = "tests/operations.rs"]
 mod tests;

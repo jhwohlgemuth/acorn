@@ -50,5 +50,6 @@
         "**/target/**": true
     },
     "rust-analyzer.cargo.targetDir": true,
-    "kiroAgent.configureMCP": "Disabled"
+    "kiroAgent.configureMCP": "Disabled",
+    "python-envs.defaultEnvManager": "ms-python.python:venv"
 }

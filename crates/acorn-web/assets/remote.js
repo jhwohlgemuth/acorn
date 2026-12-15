@@ -90,7 +90,7 @@ function createRemoteLoader() {
             credentials.set(context.kind, context.host, cleaned);
             return context.host;
         },
-        async load(input, branch, onProgress = () => {}) {
+        async load(input, branch, onProgress = () => {}, scope = "bucket") {
             window.acornWorkspace.cancel();
             const controller = new AbortController();
             active = controller;
@@ -100,7 +100,8 @@ function createRemoteLoader() {
             arm();
             let token = "";
             try {
-                const source = parseRemoteBucket(input, branch);
+                const parsed = parseRemoteBucket(input, branch);
+                const source = scope === "wiki" ? wikiBucketSource(parsed) : parsed;
                 history.remember(input, branch);
                 const host = source.credentialHost;
                 token = credentials.read(source.kind, host)?.token || "";
@@ -434,6 +435,12 @@ function parseRemoteBucket(input, branch = "") {
     const path = tail.slice(consumed).join("/");
     if (route.length && !tail.length) throw new Error("The URL is missing its branch or revision.");
     return { kind: github ? "github" : "gitlab", credentialHost: github ? "github.com" : url.host.toLowerCase(), origin: github ? "https://api.github.com" : url.origin, project, ref, path, file: ["blob", "raw"].includes(route[0]) };
+}
+// Wiki scope loads only the `.wiki` folder at the target, so the bucket records it as its path and a refresh keeps the scope.
+function wikiBucketSource(source) {
+    if (source.file) throw new Error("Wiki only needs a repository or folder URL, not a file URL.");
+    const parts = source.path.split("/").filter(Boolean);
+    return parts.at(-1) === ".wiki" ? source : { ...source, path: [...parts, ".wiki"].join("/") };
 }
 async function readRemoteBytes(response, maximum) {
     if (!response.ok) throw new Error(response.status === 429 || response.status === 403 ? "Access denied or API rate limit reached. Try later or choose a smaller public folder." : response.status === 404 ? "Repository, branch or path not found. If it is private, save a repository token." : `Repository request failed (${response.status}).`);

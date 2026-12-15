@@ -87,6 +87,26 @@ fn walk(base: &Path, directory: &Path, bucket: &str, prefix: &str) -> Vec<Worksp
         })
         .collect()
 }
+
+#[test]
+fn test_analysis_scores_every_plan_in_plan_order() {
+    let portfolio = Portfolio::new(&fixtures(&["project-with-wiki"]));
+    let measured = portfolio.analysis().expect("small portfolio");
+    assert_eq!(measured.metrics.len(), portfolio.plans.len());
+    let alpha = portfolio
+        .plans
+        .iter()
+        .position(|plan| plan.id.as_str().ends_with("alpha.md"))
+        .expect("alpha plan");
+    let linked = portfolio
+        .edge_positions()
+        .iter()
+        .filter(|(source, target)| *source == alpha || *target == alpha)
+        .count();
+    assert!(linked > 0);
+    assert!(measured.metrics.iter().all(|metric| (0.0..=1.0).contains(&metric.degree)));
+    assert!(measured.metrics.get(alpha).is_some_and(|metric| metric.degree > 0.0));
+}
 #[test]
 fn test_bom_and_crlf_are_normalized() {
     let text = "\u{feff}---\r\ntype: Plan\r\ntitle: Windows plan\r\nstatus: ready\r\n---\r\n\r\n# Execution phases\r\n\r\n## WIN-01 — Normalize\r\n\r\n- Status: blocked\r\n- Budget: 2 hours\r\n";
@@ -175,6 +195,26 @@ fn test_duplicate_phases_and_status_mismatch() {
     );
 }
 #[test]
+fn test_edge_positions_index_loaded_plans_and_skip_missing_ends() {
+    let mut portfolio = Portfolio::new(&fixtures(&["project-with-wiki"]));
+    let position = |id: &Id| portfolio.plans.iter().position(|plan| plan.id == *id);
+    let expected: Vec<(usize, usize)> = portfolio
+        .edges
+        .iter()
+        .filter_map(|edge| position(&edge.source).zip(position(&edge.target)))
+        .collect();
+    assert_eq!(portfolio.edge_positions(), expected);
+    assert_eq!(expected.len(), portfolio.edges.iter().count());
+    let removed = portfolio.plans.remove(0).id;
+    let kept = portfolio
+        .edges
+        .iter()
+        .filter(|edge| edge.source != removed && edge.target != removed)
+        .count();
+    assert_eq!(portfolio.edge_positions().len(), kept);
+    assert!(kept < portfolio.edges.iter().count());
+}
+#[test]
 fn test_edges_cover_every_kind_without_crossing_roots() {
     let portfolio = Portfolio::new(&fixtures(&["project-with-wiki", "mixed-collection", "standalone-wiki"]));
     let edges: Vec<(Id, Id, LinkKind)> = portfolio
@@ -201,6 +241,19 @@ fn test_enums_reject_unknown_values() {
     assert!(serde_json::from_str::<Execution>("\"serial\"").is_err());
     assert!(serde_json::from_str::<Impact>("\"huge\"").is_err());
     assert!(serde_json::from_str::<Priority>("\"urgent\"").is_err());
+}
+#[test]
+fn test_epic_children_follow_epic_links_only() {
+    let portfolio = Portfolio::new(&fixtures(&["project-with-wiki"]));
+    let id = |path: &str| id("project-with-wiki", path);
+    let plan = |path: &str| portfolio.plans.iter().find(|plan| plan.id == id(path)).expect("fixture plan");
+    let children = portfolio
+        .epic_children(plan("epic.md"))
+        .into_iter()
+        .map(|child| child.id.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(children, vec![id("alpha.md"), id("gamma.md")]);
+    assert!(portfolio.epic_children(plan("alpha.md")).is_empty());
 }
 #[test]
 fn test_estimates_prefer_remaining_then_budget_then_default() {
@@ -809,6 +862,19 @@ fn test_viewable_assets() {
     assert!(!MimeType::from("Makefile").is_viewable_asset());
 }
 #[test]
+fn test_wiki_key_label_prefixes_the_bucket() {
+    let local = WikiKey {
+        bucket: None,
+        root: ".wiki".into(),
+    };
+    let bucketed = WikiKey {
+        bucket: Some("lab".into()),
+        root: "project/.wiki".into(),
+    };
+    assert_eq!(local.label(), ".wiki");
+    assert_eq!(bucketed.label(), "lab: project/.wiki");
+}
+#[test]
 fn test_wiki_root_requires_exact_component() {
     assert_eq!(wiki_root(".wiki/plan.md"), Some(".wiki".to_string()));
     assert_eq!(wiki_root("project/.wiki/beta/index.md"), Some("project/.wiki".to_string()));
@@ -817,4 +883,27 @@ fn test_wiki_root_requires_exact_component() {
     assert_eq!(wiki_root("project/wiki/plan.md"), None);
     assert_eq!(wiki_root("project/.WIKI/plan.md"), None);
     assert_eq!(wiki_root("project/.wiki"), None);
+}
+#[test]
+fn test_wiki_text_assets_resolve_as_assets_and_reject_missing_files() {
+    let mut files = fixture("project-with-wiki");
+    let source = files.iter_mut().find(|entry| entry.path.ends_with("beta/index.md")).unwrap();
+    let content = source.text.as_mut().unwrap();
+    content.push_str("\n[Rows](_assets/rows.CSV) [Absent](_assets/absent.py)\n");
+    source.size = content.len() as u64;
+    files.push(file("project-with-wiki", ".wiki/beta/_assets/rows.CSV", "a,b\n1,2\n"));
+    let portfolio = Portfolio::new(&files);
+    let beta = by_path(&portfolio, "project-with-wiki", "beta/index.md");
+    assert!(MimeType::from("rows.CSV").is_text_asset());
+    assert!(!MimeType::from("rows.md").is_text_asset());
+    assert!(beta.assets.iter().any(|asset| asset.path == "beta/_assets/rows.CSV"));
+    assert!(beta
+        .links
+        .iter()
+        .any(|link| matches!(&link.target, LinkTarget::Asset { path } if path == "beta/_assets/rows.CSV")));
+    assert!(beta
+        .links
+        .iter()
+        .any(|link| link.href == "_assets/absent.py" && matches!(link.target, LinkTarget::Unresolved)));
+    assert!(codes(&portfolio, ".wiki/beta/index.md").contains(&code(DiagnosticCode::MissingAsset)));
 }

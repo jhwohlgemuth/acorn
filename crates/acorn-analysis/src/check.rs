@@ -13,7 +13,7 @@ use acorn_core::util::MimeType;
 use acorn_core::validation::ValidationError as PortableValidationError;
 use acorn_core::{
     prelude::{format, vec, Box, String, ToString, Vec},
-    Noul,
+    Noul, Severity,
 };
 use acorn_macros::With;
 #[cfg(feature = "analysis")]
@@ -735,6 +735,16 @@ impl From<FairDetails> for CheckSeverity {
             | FairState::Indeterminate => Self::Suggestion,
             | FairState::NotApplicable | FairState::Supported => Self::Info,
             | FairState::Unsupported => Self::Warning,
+        }
+    }
+}
+/// Lossless: every portable [`Severity`] has a check level; [`CheckSeverity::Suggestion`] has no portable counterpart.
+impl From<Severity> for CheckSeverity {
+    fn from(value: Severity) -> Self {
+        match value {
+            | Severity::Error => CheckSeverity::Error,
+            | Severity::Info => CheckSeverity::Info,
+            | Severity::Warning => CheckSeverity::Warning,
         }
     }
 }

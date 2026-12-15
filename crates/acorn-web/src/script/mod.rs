@@ -14,6 +14,7 @@
 // This module is the sole owner of browser evaluation; all callers use named scripts.
 #![allow(clippy::disallowed_methods)]
 use crate::dashboard::TileLayout;
+use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
 use acorn_web::geospatial::LocationIndex;
@@ -29,11 +30,6 @@ mod lint;
 /// Diagnostic name for a browser script event.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct EventName(String);
-impl<const N: usize> From<[&str; N]> for EventName {
-    fn from(parts: [&str; N]) -> Self {
-        Self(parts.join("_"))
-    }
-}
 impl AsRef<str> for EventName {
     fn as_ref(&self) -> &str {
         &self.0
@@ -43,6 +39,11 @@ impl EventName {
     /// Run the named browser script and log failures against this event.
     pub(crate) fn fire(self, source: Result<String, serde_json::Error>) {
         fire(self, source);
+    }
+}
+impl<const N: usize> From<[&str; N]> for EventName {
+    fn from(parts: [&str; N]) -> Self {
+        Self(parts.join("_"))
     }
 }
 pub(crate) async fn ask_desktop(request: &serde_json::Value) -> Result<serde_json::Value, String> {
@@ -73,6 +74,9 @@ pub(crate) fn cancel_remote_file_load() {
 }
 pub(crate) fn cancel_remote_load() {
     EventName::from(["cancel", "remote", "load"]).fire(js!("window.acornRemote?.cancel()"));
+}
+pub(crate) fn change_editor_font_size(id: &'static str, change: i8) {
+    EventName::from(["change", "editor", "font", "size"]).fire(js!("window.acornEditors?.changeFontSize({id}, {change})"));
 }
 pub(crate) fn choose_grid_accent(accent: &str) {
     EventName::from(["choose", "grid", "accent"]).fire(js!("window.acornChrome?.theme.chooseAccent({accent})"));
@@ -323,6 +327,15 @@ pub(crate) fn download_workspace(content: &str) {
 pub(crate) fn expand_editor(id: &'static str) {
     EventName::from(["expand", "editor"]).fire(js!("window.acornEditors?.expand({id})"));
 }
+/// Commit or discard the browser's staged folder handle after checking the combined workspace.
+pub(crate) async fn finish_local_refresh(root: &str, accepted: bool) -> Result<(), String> {
+    query::<Result<(), String>>(
+        "finish_local_refresh",
+        js!("return await window.acornWorkspace.finishLocalRefresh({root}, {accepted});"),
+    )
+    .await
+    .and_then(core::convert::identity)
+}
 pub(crate) fn fire(name: EventName, source: Result<String, serde_json::Error>) {
     match source {
         | Ok(source) => {
@@ -375,6 +388,11 @@ pub(crate) fn focus_nav_link() {
 pub(crate) fn focus_nav_toggle() {
     EventName::from(["focus", "nav", "toggle"]).fire(js!("document.getElementById('nav-toggle')?.focus()"));
 }
+/// Once the plan drawer opens, show its Plan tab, scroll the phase `id` section to the top and focus its heading; `line`
+/// is the phase heading's line in the plan source, revealed if the Source tab is opened next.
+pub(crate) fn focus_plan_phase(id: &str, line: usize) {
+    EventName::from(["focus", "plan", "phase"]).fire(js!("window.acornDetails?.focusPhase({id}, {line})"));
+}
 pub(crate) fn focus_template_create() {
     EventName::from(["focus", "template", "create"]).fire(js!(
         "requestAnimationFrame(() => document.querySelector('.template-prompt .template-create')?.focus())"
@@ -416,8 +434,13 @@ pub(crate) async fn highlight(text: &str, language: &str) -> Result<String, Stri
 pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
     query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
 }
-pub(crate) async fn load_remote_bucket(url: &str, reference: &str, mut progress: impl FnMut(serde_json::Value)) -> Result<serde_json::Value, String> {
-    let args = (url, reference);
+pub(crate) async fn load_remote_bucket(
+    url: &str,
+    reference: &str,
+    scope: &str,
+    mut progress: impl FnMut(serde_json::Value),
+) -> Result<serde_json::Value, String> {
+    let args = (url, reference, scope);
     let mut channel = bound_channel("load_remote_bucket", js_file!("load-remote-bucket.js", args));
     loop {
         match channel.recv::<serde_json::Value>().await {
@@ -442,6 +465,12 @@ pub(crate) async fn load_skill(base: &str, version: &str) -> Result<serde_json::
 pub(crate) async fn load_url_file(url: &str, limit: usize, workspace_file: bool) -> Result<serde_json::Value, String> {
     let args = (url, limit, workspace_file);
     query("load_url_file", js_file!("load-url-file.js", args)).await
+}
+/// Folders loaded from this device that the browser remembers, for Home's refresh controls.
+pub(crate) async fn local_sources() -> Vec<LocalSource> {
+    query::<Vec<LocalSource>>("local_sources", js!("if (!window.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); return await window.acornWorkspace.localSources();"))
+        .await
+        .unwrap_or_default()
 }
 pub(crate) fn map_channel(module: &str, css: &str) -> document::Eval {
     let args = (module, css);
@@ -486,8 +515,10 @@ pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>
     .await
     .and_then(core::convert::identity)
 }
+/// Open the details drawer once its script is ready. A timeout rather than an animation frame defers the call past
+/// the current render, because browsers pause animation frames in background tabs and the drawer would stay shut.
 pub(crate) fn open_details() {
-    EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); requestAnimationFrame(() => window.acornDetails.open())"));
+    EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); setTimeout(() => window.acornDetails.open(), 0)"));
 }
 pub(crate) fn open_editor_in_new_tab(id: &'static str, state: Option<String>) {
     EventName::from(["open", "editor", "in", "new", "tab"]).fire(js!("window.acornEditors?.openInNewTab({id}, {state})"));
@@ -506,11 +537,25 @@ pub(crate) fn open_oakley_settings() {
 pub(crate) fn operation_channel() -> document::Eval {
     bound_channel("operation_channel", js!("const message = await dioxus.recv(); return await (window.acornOperations?.run(message) ?? { unavailable: 'The operation client is unavailable.' });"))
 }
+/// Window scroll offset, read synchronously so it survives a following route push.
+pub(crate) fn page_scroll() -> (f64, f64) {
+    let read = |name: &str| {
+        js_sys::Reflect::get(&js_sys::global(), &name.into())
+            .ok()
+            .and_then(|value| value.as_f64())
+            .unwrap_or_default()
+    };
+    (read("scrollX"), read("scrollY"))
+}
 pub(crate) fn pick_workspace_file() {
     EventName::from(["pick", "workspace", "file"]).fire(js!("window.acornWorkspace.pick('file')"));
 }
 pub(crate) fn pick_workspace_folder() {
     EventName::from(["pick", "workspace", "folder"]).fire(js!("window.acornWorkspace.pick('folder')"));
+}
+/// Pick a folder and keep only its `.wiki` files; a folder without one is loaded as a standalone wiki.
+pub(crate) fn pick_workspace_wiki() {
+    EventName::from(["pick", "workspace", "wiki"]).fire(js!("window.acornWorkspace.pick('wiki')"));
 }
 pub(crate) async fn prepare_desktop_bag_export() -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>(
@@ -540,14 +585,17 @@ pub(crate) fn query<T: DeserializeOwned>(name: &'static str, source: Result<Stri
 pub(crate) async fn read_remote_history() -> Result<BucketHistory, String> {
     query("read_remote_history", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.history.read();")).await
 }
-pub(crate) async fn repository_credential_context(url: &str) -> Result<serde_json::Value, String> {
-    query("repository_credential_context", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.credentialContext({url});")).await
-}
 pub(crate) async fn read_remote_history_counts() -> Result<(usize, usize), String> {
     query("read_remote_history_counts", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); const history = window.acornRemote.history.read(); return [history.repositories.length, history.refs.length];")).await
 }
 pub(crate) async fn read_storage_status() -> Result<serde_json::Value, String> {
     query("read_storage_status", js!("if (!window.acornWorkspaceStorage) await new Promise(resolve => window.addEventListener('acorn-workspace-storage-ready', resolve, {once:true})); return await window.acornWorkspaceStorage.status()")).await
+}
+/// Read a remembered local folder again; the browser may ask for read permission or for the folder to be chosen again.
+pub(crate) async fn refresh_local_source(root: &str) -> Result<RefreshedFolder, String> {
+    query::<Result<RefreshedFolder, String>>("refresh_local_source", js!("return await window.acornWorkspace.refreshLocal({root});"))
+        .await
+        .and_then(core::convert::identity)
 }
 pub(crate) async fn refresh_storage_status() -> Result<serde_json::Value, String> {
     query("refresh_storage_status", js!("return await window.acornWorkspaceStorage.status()")).await
@@ -557,6 +605,9 @@ pub(crate) async fn reload_dashboard_layout() -> Result<Option<TileLayout>, Stri
 }
 pub(crate) fn remember_details_focus() {
     EventName::from(["remember", "details", "focus"]).fire(js!("window.acornDetails?.rememberFocus()"));
+}
+pub(crate) async fn repository_credential_context(url: &str) -> Result<serde_json::Value, String> {
+    query("repository_credential_context", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.credentialContext({url});")).await
 }
 pub(crate) fn request_editor_state(topic: &str, after: u64) {
     EventName::from(["request", "editor", "state"]).fire(js!(
@@ -573,11 +624,21 @@ pub(crate) async fn reset_dashboard_layout() -> Result<bool, String> {
 pub(crate) async fn restore_saved_workspace() -> Result<serde_json::Value, String> {
     query("restore_saved_workspace", js!("return await window.acornWorkspaceStorage.restore()")).await
 }
+/// Return the window to `(x, y)` after the router's navigation scroll to the top.
+pub(crate) fn restore_scroll(x: f64, y: f64) {
+    EventName::from(["restore", "scroll"]).fire(js!(
+        "const keep = () => window.scrollTo({x}, {y}); keep(); requestAnimationFrame(() => { keep(); requestAnimationFrame(keep); });"
+    ));
+}
 pub(crate) async fn restore_workspace_snapshot() -> Result<serde_json::Value, String> {
     query("restore_workspace_snapshot", js_file!("restore-workspace-snapshot.js", ())).await
 }
 pub(crate) fn reveal_diagnostic(line: u64, character: u64, end_line: u64, end_character: u64) {
     EventName::from(["reveal", "diagnostic"]).fire(js_file!("reveal-diagnostic.js", (line, character, end_line, end_character)));
+}
+/// Select the line of the phase last navigated to in the plan source editor `id`, when it shows the plan's own file.
+pub(crate) fn reveal_plan_phase_source(id: &str) {
+    EventName::from(["reveal", "plan", "phase", "source"]).fire(js!("window.acornDetails?.revealPhaseSource({id})"));
 }
 pub(crate) async fn review_desktop_candidate(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>(
@@ -672,9 +733,6 @@ pub(crate) async fn select_desktop_automation() -> Result<Option<serde_json::Val
     )
     .await
     .and_then(core::convert::identity)
-}
-pub(crate) fn set_editor_font_size(id: &'static str, size: &'static str) {
-    EventName::from(["set", "editor", "font", "size"]).fire(js!("window.acornEditors?.setFontSize({id}, {size})"));
 }
 pub(crate) fn set_graph_url(kind: &str, edge: &str, selection: &str, signature: &str) {
     let args = (kind, edge, selection, signature);

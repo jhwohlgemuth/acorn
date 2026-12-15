@@ -14,7 +14,7 @@ use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::url_intent::{Intent, UrlEntry};
 use crate::view_memory;
 use crate::window_sync::{self, ToolSignals};
-use crate::workspace::{file_format, LoadedFiles, Loader, Portfolio};
+use crate::workspace::{file_format, skipped_folder_names, LoadedFiles, Loader, Portfolio};
 use acorn_analysis::readability::ReadabilityType;
 use acorn_core::util::MimeType;
 use acorn_schema::{pid::PID, standard::Standard};
@@ -24,6 +24,7 @@ use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
 use acorn_web::session::{Selection, SuppliedFile, Workspace, FILE_LIMIT, TOTAL_LIMIT};
 use acorn_web::templates;
+use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::BTreeMap;
 use core::iter::once;
 use dioxus::html::FileData;
@@ -32,8 +33,14 @@ use serde_json::Value;
 use strum::{EnumIs, IntoEnumIterator};
 
 pub(crate) const APP_NAME: &str = "ACORN Research Intelligence";
+#[used]
+static BANNER_ACORN: Asset = asset!("/assets/generated/acorn.svg", AssetOptions::builder().with_hash_suffix(false));
+#[used]
+static BANNER_ACORN_PIXEL: Asset = asset!("/assets/generated/acorn-pixel.svg", AssetOptions::builder().with_hash_suffix(false));
 /// Grid banner artwork, inlined so it can load its composed pixel acorn and leaf; its own styles stop the scan sweep under reduced motion.
 const BANNER_GRID: &str = include_str!("../assets/generated/themes/grid/banner.svg");
+#[used]
+static BANNER_LEAF: Asset = asset!("/assets/generated/leaf.svg", AssetOptions::builder().with_hash_suffix(false));
 /// Shared banner artwork, inlined so each theme can recolor its letters.
 const BANNER_MARK: &str = include_str!("../assets/generated/banner.svg");
 const FORMAT_CHOICES: [(MimeType, &str, &str); 11] = [
@@ -68,15 +75,9 @@ const STANDARD_CHOICES: [(Standard, &str, &str); 12] = [
     (Standard::ResearchActivityData, "RADS", "Research Activity Data"),
     (Standard::Text, "TXT", "Plain text"),
 ];
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-#[used]
-static BANNER_ACORN: Asset = asset!("/assets/generated/acorn.svg", AssetOptions::builder().with_hash_suffix(false));
-#[used]
-static BANNER_ACORN_PIXEL: Asset = asset!("/assets/generated/acorn-pixel.svg", AssetOptions::builder().with_hash_suffix(false));
-#[used]
-static BANNER_LEAF: Asset = asset!("/assets/generated/leaf.svg", AssetOptions::builder().with_hash_suffix(false));
 #[used]
 static USWDS_FLAG: Asset = asset!("/assets/generated/themes/uswds/flag.svg", AssetOptions::builder().with_hash_suffix(false));
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Clone, Debug, PartialEq, Routable)]
 pub(crate) enum Route {
     #[layout(Shell)]
@@ -275,36 +276,6 @@ pub(crate) fn ChoiceField(
         }
     }
 }
-/// Render an editable number with touch-sized increment and decrement controls.
-#[component]
-pub(crate) fn NumberStepper(
-    label: &'static str,
-    value: String,
-    fallback: f64,
-    #[props(default)] min: Option<f64>,
-    #[props(default)] max: Option<f64>,
-    #[props(default)] disabled: bool,
-    #[props(default)] step: Option<&'static str>,
-    onchange: EventHandler<String>,
-) -> Element {
-    let current = value.parse::<f64>().unwrap_or(fallback);
-    let lower = min.unwrap_or(f64::NEG_INFINITY);
-    let upper = max.unwrap_or(f64::INFINITY);
-    let min_value = min.map(|n| n.to_string());
-    let max_value = max.map(|n| n.to_string());
-    rsx! {
-        input { class: "number-plain", r#type: "number", step: step.unwrap_or("1"), min: min_value.clone(), max: max_value.clone(), disabled, value: value.clone(), placeholder: "{fallback}", "aria-label": "{label}", oninput: move |event| onchange.call(event.value()) }
-        div { class: "integer-stepper",
-            button { r#type: "button", "aria-label": "Decrease {label}", disabled: disabled || current <= lower, onclick: move |_| onchange.call((current - 1.0).max(lower).to_string()),
-                svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", path { d: "m15 6-6 6 6 6" } }
-            }
-            input { r#type: "number", step: step.unwrap_or("1"), min: min_value, max: max_value, disabled, value, placeholder: "{fallback}", "aria-label": "{label}", oninput: move |event| onchange.call(event.value()) }
-            button { r#type: "button", "aria-label": "Increase {label}", disabled: disabled || current >= upper, onclick: move |_| onchange.call((current + 1.0).min(upper).to_string()),
-                svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", path { d: "m9 6 6 6-6 6" } }
-            }
-        }
-    }
-}
 fn conversion_overview(request: &Request, result: Option<&Value>) -> Option<(String, String, String)> {
     let resolved = |selected: &str, key: &str| {
         if selected == "auto" {
@@ -445,6 +416,19 @@ pub(crate) fn default_request_for(tool: Tool) -> Request {
         default
     }
 }
+/// Send one serialized message to the operation worker; `None` when no worker can run it, so the caller runs in-thread.
+pub(crate) async fn dispatch(message: String) -> Option<Result<Value, String>> {
+    let channel = script::operation_channel();
+    let reply = match channel.send(message) {
+        | Ok(()) => channel.join::<Value>().await.unwrap_or(Value::Null),
+        | Err(_) => Value::Null,
+    };
+    match (reply.get("reply").and_then(Value::as_str), reply.get("error").and_then(Value::as_str)) {
+        | (Some(text), _) => Some(operations::decode(text)),
+        | (None, Some(message)) => Some(Err(message.to_owned())),
+        | (None, None) => None,
+    }
+}
 pub(crate) fn editor_popout() -> bool {
     let initial = js_sys::Reflect::get(&js_sys::global(), &"acornInitialEditorId".into())
         .ok()
@@ -464,19 +448,6 @@ pub(crate) fn editor_popout() -> bool {
         .split('&')
         .any(|parameter| parameter.strip_prefix("acorn-editor=").is_some_and(|id| !id.is_empty()));
     initial || name || has_search_param
-}
-/// Send one serialized message to the operation worker; `None` when no worker can run it, so the caller runs in-thread.
-pub(crate) async fn dispatch(message: String) -> Option<Result<Value, String>> {
-    let channel = script::operation_channel();
-    let reply = match channel.send(message) {
-        | Ok(()) => channel.join::<Value>().await.unwrap_or(Value::Null),
-        | Err(_) => Value::Null,
-    };
-    match (reply.get("reply").and_then(Value::as_str), reply.get("error").and_then(Value::as_str)) {
-        | (Some(text), _) => Some(operations::decode(text)),
-        | (None, Some(message)) => Some(Err(message.to_owned())),
-        | (None, None) => None,
-    }
 }
 fn editor_save_allowed(workspace: &Workspace, file: &SuppliedFile, input: &str, limit: usize) -> bool {
     input.len() <= limit.min(FILE_LIMIT) && workspace.bytes().saturating_sub(file.content.len()).saturating_add(input.len()) <= TOTAL_LIMIT
@@ -889,6 +860,7 @@ fn InfoPage(page: String) -> Element {
                     }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }
                         dl { class: "result-fields", dt { "Loaded now" } dd { "{workspace.read().files.len()} files · {workspace.read().activities().len()} validated activities" } if let Some(source_summary) = source_summary { dt { "Bucket source" } dd { "{source_summary}" } } }
+                        SkippedFoldersField {}
                         p { class: "small muted", "Download includes the workspace currently open in this tab. It cannot include saved files that browser storage could not recover." }
                         div { class: "actions",
                             button { disabled: workspace.read().files.is_empty(), onclick: move |_| {
@@ -1004,12 +976,34 @@ fn initial_review_tab() -> Tool {
     };
     Tool::from(fragment.as_str())
 }
-/// URL fragment of a Review tab; empty for the default Metadata Standard tab.
-fn review_fragment(tool: Tool) -> &'static str {
-    match tool {
-        | Tool::Fair => "fair",
-        | Tool::Readability => "readability",
-        | Tool::Activity | Tool::Standard | Tool::Crosswalk | Tool::Diff | Tool::Discover | Tool::Format | Tool::Inspect | Tool::BigO => "",
+/// Render an editable number with touch-sized increment and decrement controls.
+#[component]
+pub(crate) fn NumberStepper(
+    label: &'static str,
+    value: String,
+    fallback: f64,
+    #[props(default)] min: Option<f64>,
+    #[props(default)] max: Option<f64>,
+    #[props(default)] disabled: bool,
+    #[props(default)] step: Option<&'static str>,
+    onchange: EventHandler<String>,
+) -> Element {
+    let current = value.parse::<f64>().unwrap_or(fallback);
+    let lower = min.unwrap_or(f64::NEG_INFINITY);
+    let upper = max.unwrap_or(f64::INFINITY);
+    let min_value = min.map(|n| n.to_string());
+    let max_value = max.map(|n| n.to_string());
+    rsx! {
+        input { class: "number-plain", r#type: "number", step: step.unwrap_or("1"), min: min_value.clone(), max: max_value.clone(), disabled, value: value.clone(), placeholder: "{fallback}", "aria-label": "{label}", oninput: move |event| onchange.call(event.value()) }
+        div { class: "integer-stepper",
+            button { r#type: "button", "aria-label": "Decrease {label}", disabled: disabled || current <= lower, onclick: move |_| onchange.call((current - 1.0).max(lower).to_string()),
+                svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", path { d: "m15 6-6 6 6 6" } }
+            }
+            input { r#type: "number", step: step.unwrap_or("1"), min: min_value, max: max_value, disabled, value, placeholder: "{fallback}", "aria-label": "{label}", oninput: move |event| onchange.call(event.value()) }
+            button { r#type: "button", "aria-label": "Increase {label}", disabled: disabled || current >= upper, onclick: move |_| onchange.call((current + 1.0).min(upper).to_string()),
+                svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true", path { d: "m9 6 6 6-6 6" } }
+            }
+        }
     }
 }
 #[component]
@@ -1169,6 +1163,14 @@ pub(crate) fn ResultTree(value: Value, depth: usize) -> Element {
         | other => rsx! { span { "{other}" } },
     }
 }
+/// URL fragment of a Review tab; empty for the default Metadata Standard tab.
+fn review_fragment(tool: Tool) -> &'static str {
+    match tool {
+        | Tool::Fair => "fair",
+        | Tool::Readability => "readability",
+        | Tool::Activity | Tool::Standard | Tool::Crosswalk | Tool::Diff | Tool::Discover | Tool::Format | Tool::Inspect | Tool::BigO => "",
+    }
+}
 fn sample_activity_path(workspace: &Workspace) -> Option<String> {
     workspace
         .activities()
@@ -1254,7 +1256,8 @@ fn Shell() -> Element {
             document::Link { rel: "stylesheet", href: asset!("/assets/vendor/driver.css") }
             div { class: format!("workspace {} {}", if collapsed() { "compact" } else { "" }, if drawer() { "drawer-open" } else { "" }), onkeydown: move |event| { if event.key() == Key::Escape && drawer() { drawer.set(false); script::focus_nav_toggle(); } }, "data-theme": initial_theme, "data-grid-accent": initial_grid_accent, "data-syntax-theme": initial_syntax_theme,
                 a { class: "skip", href: "#content-main", "Skip to content" }
-                header { class: "mobile-bar", span { AppName {} } button { id: "nav-toggle", onclick: move |_| { drawer.toggle(); if drawer() { script::focus_nav_link(); } }, "aria-expanded": drawer(), "aria-controls": "workspace-navigation", "aria-label": "Toggle navigation", Icon { name: match drawer() { true => "panel", false => "panel-open" } } } }
+                header { class: "mobile-bar", button { id: "nav-toggle", onclick: move |_| { drawer.toggle(); if drawer() { script::focus_nav_link(); } }, "aria-expanded": drawer(), "aria-controls": "workspace-navigation", "aria-label": "Toggle navigation", Icon { name: "menu" } } span { AppName {} } }
+                if drawer() { div { class: "drawer-backdrop", "aria-hidden": "true", onclick: move |_| { drawer.set(false); script::focus_nav_toggle(); } } }
                 aside { id: "workspace-navigation", class: "sidebar", "aria-label": "Workspace navigation",
                     div { class: "nav-controls",
                         Link { to: Route::Home {}, class: "sidebar-brand", title: "ACORN home", "aria-label": "ACORN home", onclick: move |_| { if drawer() { drawer.set(false); } },
@@ -1338,6 +1341,28 @@ fn SidebarSession(onopen: EventHandler<()>) -> Element {
         Link { to: Route::Page { page: "portfolio".into() }, class: "sidebar-session", title: summary.clone(), "aria-label": summary, onclick: move |_| onopen.call(()),
             span { class: "session-stats session-detail", "{validated} {activity_label} · {files} {file_label}" }
             span { class: "session-count", "{validated} · {files}" }
+        }
+    }
+}
+/// Folder names skipped when a folder loads, saved for the loader script; a blank entry restores the defaults.
+#[component]
+fn SkippedFoldersField() -> Element {
+    let mut value = use_signal(|| view_memory::remembered_skipped_folders().join(", "));
+    let mut save = move |input: String| {
+        let blank = input.trim().is_empty();
+        let names = skipped_folder_names(if blank { DEFAULT_SKIPPED_FOLDERS } else { &input });
+        view_memory::remember_skipped_folders(&names);
+        value.set(names.join(", "));
+    };
+    rsx! {
+        div { class: "skipped-folders-field",
+            label { class: "field", span { "Skip folders when loading" }
+                input { r#type: "text", value: value(), spellcheck: false, autocomplete: "off", placeholder: DEFAULT_SKIPPED_FOLDERS, "aria-describedby": "skipped-folders-help", onchange: move |event| save(event.value()) }
+            }
+            p { id: "skipped-folders-help", class: "small muted", "Comma-separated folder names. Opening or dropping a folder ignores every folder with one of these names, so large trees do not crowd out research data or .wiki plans." }
+            div { class: "actions",
+                button { r#type: "button", disabled: value() == DEFAULT_SKIPPED_FOLDERS, onclick: move |_| save(String::new()), "Restore defaults" }
+            }
         }
     }
 }

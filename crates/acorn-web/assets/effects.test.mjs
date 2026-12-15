@@ -136,6 +136,49 @@ test("folder drops exhaust directory batches and preserve sorted relative paths"
     assert.equal(reads, 3);
     assert.deepEqual(Array.from(result.files, (file) => file.path), ["root/a.json", "root/z.json"]);
 });
+test("folder handles read again as a folder or wiki load and skip ignored folders", async () => {
+    const context = await effectContext({ window: { localStorage: { getItem: () => null } } });
+    const file = (name) => ({ kind: "file", name, getFile: async () => new Blob(["{}"]) });
+    const folder = (name, children) => ({ kind: "directory", name, async *values() { yield* children; } });
+    const root = folder("repo", [file("b.json"), folder("node_modules", [file("x.json")]), folder(".wiki", [file("plan.md")])]);
+    const all = await context.readWorkspaceHandles([root], "folder");
+    assert.deepEqual(Array.from(all.files, (item) => item.path), ["repo/.wiki/plan.md", "repo/b.json"]);
+    const wiki = await context.readWorkspaceHandles([root], "wiki");
+    assert.deepEqual(Array.from(wiki.files, (item) => item.path), ["repo/.wiki/plan.md"]);
+});
+test("folder refresh remembers a new handle only after the workspace accepts it", async () => {
+    const stored = new Map([["old", { root: "old", mode: "folder", handle: null }]]);
+    const database = {
+        close() {},
+        transaction() {
+            const transaction = {
+                objectStore() {
+                    return {
+                        getAll() { return { result: [...stored.values()] }; },
+                        delete(root) { stored.delete(root); },
+                        put(record) { stored.set(record.root, record); },
+                    };
+                },
+            };
+            queueMicrotask(() => transaction.oncomplete());
+            return transaction;
+        },
+    };
+    const handle = { kind: "directory", name: "replacement", async *values() { yield { kind: "file", name: "plan.md", getFile: async () => new Blob(["# Plan"]) }; } };
+    const context = await effectContext({ window: {
+        indexedDB: { open() { const request = { result: database }; queueMicrotask(() => request.onsuccess()); return request; } },
+        localStorage: { getItem: () => null },
+        showDirectoryPicker: async () => handle,
+    } });
+    const input = context.window.acornWorkspace;
+    assert.equal((await input.refreshLocal("old")).Ok.root, "replacement");
+    assert.deepEqual([...stored.keys()], ["old"]);
+    assert.equal((await input.finishLocalRefresh("old", false)).Ok, null);
+    assert.deepEqual([...stored.keys()], ["old"]);
+    assert.equal((await input.refreshLocal("old")).Ok.root, "replacement");
+    assert.equal((await input.finishLocalRefresh("old", true)).Ok, null);
+    assert.deepEqual([...stored.keys()], ["replacement"]);
+});
 test("format-specific downloads preserve bytes and revoke object URLs", async () => {
     const blobs = [];
     const timers = [];
@@ -589,6 +632,8 @@ test("workspace accepts Format metadata source extensions", async () => {
     const context = await effectContext();
     for (const path of ["CITATION.cff", "record.jsonld", "record.rdf", "record.ttl"]) assert.equal(context.window.acornWorkspace.validPath(path), true, path);
     assert.equal(context.window.acornWorkspace.validPath("record.exe"), false);
+    for (const path of ["repo/.wiki/samples.jsonl", "repo/.wiki/_assets/load.py", ".wiki/run.sh", ".wiki/page.html", ".wiki/fix.diff", ".wiki/table.csv"]) assert.equal(context.window.acornWorkspace.validPath(path), true, path);
+    for (const path of ["repo/scripts/load.py", "page.html", ".wiki/bundle.zip"]) assert.equal(context.window.acornWorkspace.validPath(path), false, path);
 });
 test("workspace input enforces UTF-8, size, path, duplicate and partial-success boundaries", async () => {
     const context = await effectContext();

@@ -15,6 +15,7 @@ use search::Filters;
 pub(crate) use search::Search;
 use strum::{EnumIter, IntoEnumIterator};
 
+pub(crate) mod detail;
 pub(crate) mod network;
 pub(crate) mod overview;
 pub(crate) mod phases;
@@ -80,26 +81,21 @@ impl TabType {
             .collect()
     }
 }
+/// Shared empty state; the bundled sample loads from Home.
+#[component]
+fn EmptyPlanning(icon: &'static str) -> Element {
+    rsx! {
+        EmptyPage { icon, title: "No planning wiki loaded",
+            p { "Open a project with a " code { ".wiki" } " folder from " Link { to: Route::Home {}, "Home" } ", or choose Try Sample Data there." }
+        }
+    }
+}
 /// `one` when `count` is one, otherwise `many`.
 pub(crate) fn noun(count: usize, one: &'static str, many: &'static str) -> &'static str {
     if count == 1 {
         one
     } else {
         many
-    }
-}
-/// Shared empty state. Overview supplies the sample controls, and the other tabs link to them.
-#[component]
-fn EmptyPlanning(icon: &'static str, children: Option<Element>) -> Element {
-    rsx! {
-        EmptyPage { icon, title: "No planning wiki loaded",
-            p { "Open a project with a " code { ".wiki" } " folder from " Link { to: Route::Home {}, "Home" } " or try the bundled sample." }
-            if let Some(actions) = children {
-                {actions}
-            } else {
-                Link { to: Route::Planning { ptab: TabType::Overview.name().into(), pplan: String::new(), pphase: String::new() }, "Find sample data in Overview →" }
-            }
-        }
     }
 }
 /// Planning page; `ptab` selects a tab (else the last saved tab), `pplan` a plan and `pphase` one of its phases, all from the URL.

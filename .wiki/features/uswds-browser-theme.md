@@ -3,7 +3,7 @@ type: Plan
 title: Add an optional USWDS theme to the ACORN browser workspace
 description: Add a selectable, persistent USWDS-inspired browser appearance grounded in official design tokens and component guidance, with accessible states across the existing workspace.
 created: "2026-11-23"
-updated: "2026-12-01"
+updated: "2026-12-13"
 difficulty: high
 impact: medium
 package: [acorn-web]

@@ -9,6 +9,7 @@ use acorn_core::prelude::alloc::{format, String, Vec};
 use acorn_core::time::Hours;
 use acorn_core::util::MimeType;
 use acorn_core::Diagnostic;
+use alloc::collections::BTreeSet;
 use derive_more::Display;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -239,6 +240,14 @@ pub struct StatusCount {
     /// Status.
     pub status: Status,
 }
+/// Bucket name and wiki-relative root that identify one loaded wiki.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct WikiKey {
+    /// Bucket that supplied the wiki, if any.
+    pub bucket: Option<String>,
+    /// Wiki-relative root.
+    pub root: String,
+}
 /// One workspace file offered to the parser.
 #[skip_serializing_none]
 #[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
@@ -267,8 +276,58 @@ impl Id {
     }
 }
 impl Plan {
+    /// Most urgent remaining phase, earliest in source order among equals.
+    pub fn next_phase(&self) -> Option<&Phase> {
+        self.phases.iter().min_by_key(|phase| u8::from(phase.status))
+    }
+    /// Letter prefixes of the phase identifiers, such as `LUN` for `LUN-01`, joined with `/` when phases use several.
+    pub fn phase_code(&self) -> Option<String> {
+        let prefixes = self
+            .phases
+            .iter()
+            .filter_map(|phase| phase.id.as_str().split_once('-').map(|(prefix, _)| prefix))
+            .filter(|prefix| !prefix.is_empty() && prefix.chars().all(|letter| letter.is_ascii_alphabetic()))
+            .fold(Vec::<&str>::new(), |mut found, prefix| {
+                if !found.contains(&prefix) {
+                    found.push(prefix);
+                }
+                found
+            });
+        (!prefixes.is_empty()).then(|| prefixes.join("/"))
+    }
+    /// Front matter tags; empty when the plan declares none.
+    pub fn tags(&self) -> BTreeSet<&str> {
+        self.frontmatter.tags.iter().flatten().map(String::as_str).collect()
+    }
     /// Front matter title, or [`UNTITLED_PLAN`] when none is usable.
     pub fn title(&self) -> &str {
         self.frontmatter.title.as_deref().unwrap_or(UNTITLED_PLAN)
+    }
+    /// Palette slot for the plan's wiki among `wikis`, cycling through `palette` colours; none when fewer than two wikis
+    /// are loaded, so a single wiki stays neutral.
+    pub fn wiki_color(&self, wikis: &[WikiKey], palette: usize) -> Option<usize> {
+        let key = self.wiki_key();
+        let colored = wikis.len() > 1;
+        wikis
+            .iter()
+            .position(|wiki| *wiki == key)
+            .filter(|_| colored)
+            .and_then(|index| index.checked_rem(palette))
+    }
+    /// Bucket name and wiki root that identify the wiki the plan belongs to.
+    pub fn wiki_key(&self) -> WikiKey {
+        WikiKey {
+            bucket: self.bucket.as_ref().map(|bucket| bucket.name.clone()),
+            root: self.root.clone(),
+        }
+    }
+}
+impl WikiKey {
+    /// Visible wiki name: its root, prefixed by the bucket when there is one.
+    pub fn label(&self) -> String {
+        match &self.bucket {
+            | Some(name) => format!("{name}: {}", self.root),
+            | None => self.root.clone(),
+        }
     }
 }

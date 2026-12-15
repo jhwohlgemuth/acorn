@@ -1,0 +1,184 @@
+//! Drawing Markdown nodes, in-drawer links and plan assets.
+use super::file;
+use super::markdown::{Href, Node};
+use crate::script;
+use crate::syntax::CodeBlock;
+use crate::ui::Icon;
+use acorn_core::util::MimeType;
+use acorn_schema::planning::Plan;
+use acorn_web::session::{SuppliedFile, Workspace};
+use alloc::collections::BTreeSet;
+use dioxus::prelude::*;
+
+/// Characters of a text asset shown inline before the rest is clipped.
+const SOURCE_PREVIEW_LIMIT: usize = 20_000;
+/// One asset: images and Pikchr diagrams inline, PDFs on request, other text assets as clipped source.
+pub(super) fn asset_view(
+    kind: &MimeType,
+    path: &str,
+    stored: Option<&SuppliedFile>,
+    image: Option<String>,
+    mut shown: Signal<BTreeSet<String>>,
+) -> Element {
+    let key = path.to_owned();
+    let open = shown.read().contains(path);
+    let preview = stored
+        .map(|stored| stored.content.chars().take(SOURCE_PREVIEW_LIMIT).collect::<String>())
+        .unwrap_or_default();
+    let clipped = stored.is_some_and(|stored| stored.content.chars().count() > SOURCE_PREVIEW_LIMIT);
+    rsx! {
+        match (kind, stored) {
+            (_, None) => rsx! { p { class: "small muted", "Not loaded in this workspace." } },
+            (MimeType::Pdf, Some(stored)) => rsx! {
+                div { class: "actions",
+                    button { r#type: "button", class: "copy-code", "aria-expanded": open, onclick: move |_| { let mut next = shown(); if !next.remove(&key) { next.insert(key.clone()); } shown.set(next); }, Icon { name: "file" } if open { "Hide PDF" } else { "Show PDF" } }
+                    a { class: "copy-code", href: "{stored.content}", download: path.rsplit('/').next().unwrap_or("document.pdf"), Icon { name: "download" } "Download" }
+                }
+                if open { object { class: "plan-detail-pdf", data: "{stored.content}", r#type: "application/pdf", "aria-label": "PDF {path}", p { class: "small muted", "This browser cannot show the PDF inline; use Download." } } }
+            },
+            (MimeType::Pikchr, Some(stored)) => rsx! { PikchrDiagram { source: stored.content.to_string(), label: path.to_owned() } },
+            (_, Some(_)) if kind.is_text_asset() => rsx! {
+                pre { class: "plan-detail-source", tabindex: "0", code { "{preview}" } }
+                if clipped { p { class: "small muted", "Showing the first {SOURCE_PREVIEW_LIMIT} characters." } }
+            },
+            (_, Some(_)) => match image {
+                Some(src) => rsx! { img { class: "plan-detail-image", src, alt: "{path}", loading: "lazy" } },
+                None => rsx! { p { class: "small muted", "No preview for this asset type." } },
+            },
+        }
+    }
+}
+/// Highlighter language for a fenced block's info string: its first word, lowercased and mapped onto a bundled Prism
+/// grammar (TypeScript reads as JavaScript), or plain text when absent.
+pub(crate) fn fence_language(info: &str) -> String {
+    let word = info.split([',', ' ', '{', '\t']).next().unwrap_or_default().trim().to_lowercase();
+    match word.as_str() {
+        | "" => "text".to_owned(),
+        | "console" | "sh" | "shell" | "zsh" => "bash".to_owned(),
+        | "js" | "jsx" | "ts" | "tsx" | "typescript" => "javascript".to_owned(),
+        | "py" | "python3" => "python".to_owned(),
+        | "rs" => "rust".to_owned(),
+        | "yml" => "yaml".to_owned(),
+        | _ => word,
+    }
+}
+/// Draw a resolved link; unknown or unsafe targets stay as text.
+fn link(
+    href: &Href,
+    label: Vec<Element>,
+    headings: &BTreeSet<String>,
+    plan: &Plan,
+    open_plan: impl Fn(String) + Copy + 'static,
+    mut document: Signal<String>,
+) -> Element {
+    match href {
+        | Href::Anchor(anchor) if headings.contains(anchor) => {
+            let id = format!("plan-anchor-{anchor}");
+            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Go to this section", onclick: move |_| script::focus_element(&id), {label.into_iter()} } }
+        }
+        | Href::Anchor(anchor) => {
+            rsx! { span { class: "plan-markdown-missing", title: "No section #{anchor} in this document", {label.into_iter()} } }
+        }
+        | Href::Asset(path) => {
+            let index = plan.assets.iter().position(|asset| &asset.path == path).unwrap_or_default();
+            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Go to this asset", onclick: move |_| script::focus_element(&format!("plan-asset-{index}")), {label.into_iter()} } }
+        }
+        | Href::Document(path) => {
+            let path = path.clone();
+            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Open {path}", onclick: move |_| { document.set(path.clone()); script::scroll_details_to_top(); }, {label.into_iter()} } }
+        }
+        | Href::External(url) => rsx! { a { href: "{url}", target: "_blank", rel: "noopener noreferrer", title: "{url}", {label.into_iter()} " ↗" } },
+        | Href::Missing(target) => rsx! { span { class: "plan-markdown-missing", title: "{target} is not in the loaded wiki", {label.into_iter()} } },
+        | Href::Plan(id) => {
+            let id = id.clone();
+            rsx! { button { r#type: "button", class: "plan-markdown-link", title: "Open plan details", onclick: move |_| open_plan(id.clone()), {label.into_iter()} } }
+        }
+        | Href::Project(path) => rsx! { span { class: "plan-markdown-project", title: "{path} is outside the wiki", {label.into_iter()} } },
+        | Href::Unsafe(target) => rsx! { span { class: "plan-markdown-missing", title: "Link blocked: {target}", {label.into_iter()} } },
+    }
+}
+/// A Pikchr diagram, drawn in the browser by `assets/pikchr.js` from `source`. The source stays one disclosure away,
+/// and is shown open when the diagram cannot be drawn.
+#[component]
+pub(crate) fn PikchrDiagram(source: String, label: String) -> Element {
+    rsx! {
+        figure { class: "plan-detail-pikchr", "data-pikchr-state": "pending",
+            div { class: "plan-detail-pikchr-canvas", role: "img", "aria-label": "Pikchr diagram {label}" }
+            p { class: "plan-detail-pikchr-error small", role: "status", "aria-live": "polite" }
+            details { class: "plan-detail-pikchr-source",
+                summary { "Diagram source" }
+                pre { class: "plan-detail-source", tabindex: "0", code { "{source}" } }
+            }
+        }
+    }
+}
+/// Draw one Markdown node; links open plans and documents inside the drawer.
+pub(super) fn view(
+    node: &Node,
+    headings: &BTreeSet<String>,
+    plan: &Plan,
+    workspace: &Workspace,
+    open_plan: impl Fn(String) + Copy + 'static,
+    document: Signal<String>,
+) -> Element {
+    let children = |nodes: &[Node]| {
+        nodes
+            .iter()
+            .map(|node| view(node, headings, plan, workspace, open_plan, document))
+            .collect::<Vec<_>>()
+            .into_iter()
+    };
+    match node {
+        | Node::Break => rsx! { br {} },
+        | Node::Code(text) => rsx! { code { "{text}" } },
+        | Node::CodeBlock(language, text) if fence_language(language) == "pikchr" => {
+            rsx! { PikchrDiagram { source: text.clone(), label: "in this document" } }
+        }
+        | Node::CodeBlock(language, text) => rsx! { CodeBlock { text: text.clone(), language: fence_language(language) } },
+        | Node::Emphasis(nodes) => rsx! { em { {children(nodes)} } },
+        | Node::Heading(level, anchor, nodes) => {
+            let id = format!("plan-anchor-{anchor}");
+            match level {
+                | 1 => rsx! { h3 { id, tabindex: "-1", {children(nodes)} } },
+                | 2 => rsx! { h4 { id, tabindex: "-1", {children(nodes)} } },
+                | 3 => rsx! { h5 { id, tabindex: "-1", {children(nodes)} } },
+                | _ => rsx! { h6 { id, tabindex: "-1", {children(nodes)} } },
+            }
+        }
+        | Node::Html(html) => rsx! { code { class: "plan-markdown-html", title: "Raw HTML is shown as text", "{html}" } },
+        | Node::Image(href, alt) => {
+            let source = match href {
+                | Href::Asset(path) => file(workspace, plan, path).and_then(|stored| workspace.image_file(&stored.path)),
+                | _ => None,
+            };
+            match (source, href) {
+                | (Some(src), _) => rsx! { img { class: "plan-detail-image", src, alt: "{alt}", loading: "lazy" } },
+                | (None, Href::External(url)) => {
+                    rsx! { a { href: "{url}", target: "_blank", rel: "noopener noreferrer", title: "Remote images are not loaded; opens in a new tab", "{alt} ↗" } }
+                }
+                | (None, _) => rsx! { span { class: "plan-markdown-missing", title: "Image not found in the loaded wiki", "{alt}" } },
+            }
+        }
+        | Node::Item(nodes) => rsx! { li { {children(nodes)} } },
+        | Node::Link(href, nodes) => link(href, children(nodes).collect(), headings, plan, open_plan, document),
+        | Node::List(Some(start), nodes) => rsx! { ol { start: "{start}", {children(nodes)} } },
+        | Node::List(None, nodes) => rsx! { ul { {children(nodes)} } },
+        | Node::Paragraph(nodes) => rsx! { p { {children(nodes)} } },
+        | Node::Quote(nodes) => rsx! { blockquote { {children(nodes)} } },
+        | Node::Rule => rsx! { hr {} },
+        | Node::Strike(nodes) => rsx! { s { {children(nodes)} } },
+        | Node::Strong(nodes) => rsx! { strong { {children(nodes)} } },
+        | Node::Table(head, rows) => rsx! {
+            div { class: "plan-markdown-table", tabindex: "0",
+                table {
+                    thead { tr { for cell in head.iter() { th { {children(cell)} } } } }
+                    tbody { for row in rows.iter() { tr { for cell in row.iter() { td { {children(cell)} } } } } }
+                }
+            }
+        },
+        | Node::Task(checked) => {
+            rsx! { input { r#type: "checkbox", checked: *checked, disabled: true, "aria-label": if *checked { "Done" } else { "Not done" } } }
+        }
+        | Node::Text(text) => rsx! { "{text}" },
+    }
+}

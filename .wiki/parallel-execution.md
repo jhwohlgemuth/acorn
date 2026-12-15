@@ -14,6 +14,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 | Lock | Files or boundary | Rule |
 |---|---|---|
+| report HTML composition | Shared logbook HTML, its public string/trait boundary and focused adapter tests | MUD-03 owns typed report composition; serialize shared renderer edits with SEP-02 and DBA export integration. The plan's exact write sets, rather than a blanket report freeze, determine overlap. |
 | Workspace graph | root/crate manifests and `Cargo.lock` | One owner for dependency, feature, package, or profile changes. |
 | Library roots | crate `lib.rs`, shared `mod.rs`, `acorn-lib`/`acorn-core` roots | Leaf modules do not self-register during a concurrent batch. |
 | Analyzer/check contract | analyzer result/category types, check orchestration, shared snapshots | Policy and analysis leaves use a frozen result contract; one owner integrates categories and summaries. |
@@ -39,16 +40,16 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-02 and ACK-04 are the owner's next priority and can run in parallel. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 13 inventory has 45 ready phases and no active implementation locks. Reserve `app.css` for one of PWB-10 and WDS-03 at a time. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes. PWB-15 requires exclusive access to the service JSON contract.
+The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with AUD-02. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
-| PWB-10 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | planning document and asset surface |
-| PWB-15 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | acorn-service JSON contract |
+| PWB-10A | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | ACORN development skill contract |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
+| MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DBA-04 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | artifact manifest schema |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | GAT-02 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | gather extraction service |

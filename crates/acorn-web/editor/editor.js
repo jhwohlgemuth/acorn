@@ -204,6 +204,11 @@ const searchFieldOptions = EditorView.updateListener.of((update) => {
     update.view.dom.querySelectorAll(".cm-search:not([data-options-nested])").forEach(nestSearchOptions);
     update.view.dom.closest(".code-editor")?.querySelector(".editor-find-toggle")?.setAttribute("aria-pressed", String(searchPanelOpen(update.state)));
 });
+// Full screen, and every editor on a phone, shows the issue bar with its first issue selected; the CSS draws that bar at max-width 600px.
+const FONT_STEPS = { max: 6, min: -2 };
+function showsIssueBar(host) {
+    return Boolean(host?.classList.contains("is-fullscreen") || matchMedia("(max-width: 600px)").matches);
+}
 function sourcePosition(doc, lineNumber, characterNumber) {
     if (!Number.isInteger(lineNumber) || lineNumber < 1 || lineNumber > doc.lines || !Number.isInteger(characterNumber) || characterNumber < 1) return null;
     const line = doc.line(lineNumber);
@@ -233,7 +238,7 @@ function installEditors() {
         const controls = host.querySelector(".editor-issue-nav");
         if (!controls) return;
         const count = editor.issueLocations.length;
-        const displayedIndex = count && editor.issueIndex < 0 && host.classList.contains("is-fullscreen") ? 0 : editor.issueIndex;
+        const displayedIndex = count && editor.issueIndex < 0 && showsIssueBar(host) ? 0 : editor.issueIndex;
         controls.hidden = count === 0;
         const position = controls.querySelector(".editor-issue-position");
         const label = `${displayedIndex + 1} of ${count}`;
@@ -458,7 +463,7 @@ function installEditors() {
             const controls = editor.view.dom.closest(".code-editor")?.querySelector(".editor-issue-nav");
             const activeControl = controls?.contains(document.activeElement) ? document.activeElement : null;
             const count = editor.issueLocations.length;
-            const displayedIndex = editor.issueIndex < 0 && controls?.closest(".is-fullscreen") ? 0 : editor.issueIndex;
+            const displayedIndex = editor.issueIndex < 0 && showsIssueBar(controls?.closest(".code-editor")) ? 0 : editor.issueIndex;
             const index = displayedIndex < 0 ? (direction < 0 ? count - 1 : 0) : (displayedIndex + direction + count) % count;
             const issue = editor.issueLocations[index];
             window.acornEditors.reveal(id, issue.line, issue.character, issue.endLine, issue.endCharacter, true);
@@ -493,11 +498,17 @@ function installEditors() {
             const view = find(id)?.view;
             if (view) (searchPanelOpen(view.state) ? closeSearchPanel : openSearchPanel)(view);
         },
-        setFontSize(id, size) {
+        // Steps the size by `change` (-1 or 1) within FONT_STEPS, or returns to the default when `change` is 0.
+        changeFontSize(id, change) {
             const host = document.getElementById(id)?.closest(".code-editor");
-            if (!host || !["small", "big"].includes(size)) return;
-            host.dataset.fontSize = size;
-            host.querySelectorAll(".editor-font-size button").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.size === size)));
+            if (!host || ![-1, 0, 1].includes(change)) return;
+            const current = Number(host.dataset.fontStep) || 0;
+            const step = change === 0 ? 0 : Math.min(FONT_STEPS.max, Math.max(FONT_STEPS.min, current + change));
+            if (step === 0) delete host.dataset.fontStep;
+            else host.dataset.fontStep = String(step);
+            host.style.setProperty("--editor-font-step", String(step));
+            const limits = { decrease: step <= FONT_STEPS.min, increase: step >= FONT_STEPS.max, reset: step === 0 };
+            host.querySelectorAll(".editor-font-size button").forEach(button => { button.disabled = Boolean(limits[button.dataset.fontChange]); });
             find(id)?.view.requestMeasure();
         },
         toggleWrap(id) { find(id)?.toggleWrap(); },

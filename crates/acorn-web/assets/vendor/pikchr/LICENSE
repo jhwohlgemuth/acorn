@@ -1,0 +1,18 @@
+Pikchr WebAssembly build, vendored from the Fossil repository:
+  https://fossil-scm.org/home/raw/extsrc/pikchr.wasm?ci=trunk
+  https://fossil-scm.org/home/raw/extsrc/pikchr.js?ci=trunk
+Downloaded 2026-12-14. pikchr.wasm is pikchr.c compiled with Emscripten; pikchr.js is the
+Emscripten-generated loader for it (Emscripten runtime: MIT or University of Illinois/NCSA licence).
+
+Pikchr (https://pikchr.org) is released under the zero-clause BSD licence (SPDX: 0BSD):
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

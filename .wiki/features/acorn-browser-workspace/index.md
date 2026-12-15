@@ -3,7 +3,7 @@ type: Plan
 title: Rust browser and Tauri desktop workspace for ACORN tools
 description: Prioritize desktop and web capability and UX; consolidate testing and acceptance at the end, defer Needle indefinitely, and retain the deferred Windows track.
 created: "2026-11-07"
-updated: "2026-12-10"
+updated: "2026-12-13"
 difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]

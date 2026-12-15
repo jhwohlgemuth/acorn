@@ -41,6 +41,8 @@ protoc-bin-vendored = { workspace = true }
 tonic-prost-build = { workspace = true }
 
 [dev-dependencies]
+# Runtime tests post JSON-RPC bodies with `RequestBuilder::json`.
+reqwest = { version = "0.13.2", features = ["json"], default-features = false }
 tempfile = "3"
 tower = { workspace = true, features = ["util"] }
 

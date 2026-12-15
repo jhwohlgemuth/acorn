@@ -6,6 +6,10 @@
 //! (Brandes–Pich pivots for betweenness, Eppstein–Wang for closeness), so the work stays bounded
 //! however many entities are loaded. Degree, clustering, density and components are always exact.
 //! Scores use undirected connections; repeated links count once and self-links are ignored.
+use alloc::format;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 /// Most entities plus relationships [`analyze`] accepts, bounding memory rather than time.
@@ -434,5 +438,4 @@ fn wide(value: usize) -> u64 {
 }
 
 #[cfg(test)]
-#[path = "tests/graph_analysis.rs"]
 mod tests;

@@ -1,9 +1,13 @@
+use crate::location::annotate;
 use crate::media::ImageCarousel;
+use crate::planning;
 use crate::results::ResultView;
 use crate::script;
 use crate::syntax::{CodeBlock, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{Icon, Route};
+use acorn_core::util::MimeType;
+use acorn_schema::planning::Plan;
 use acorn_web::research_index::{Project, ResearchIndex};
 use acorn_web::{
     geospatial::Marker,
@@ -12,28 +16,45 @@ use acorn_web::{
     session::{self, SuppliedFile, Workspace},
 };
 use alloc::rc::Rc;
+use bon::Builder;
 use dioxus::prelude::*;
 use serde_json::Value;
 
-const DETAIL_TABS: [(&str, &str, &str); 3] = [
-    ("overview", "Preview", "filecheck"),
-    ("source", "Source", "code"),
-    ("checks", "Checks", "check"),
-];
-#[derive(Clone, PartialEq)]
+/// One details drawer tab; [`DetailTab::name`] is the stable element ID suffix.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum DetailTab {
+    /// Validation results for a file or organization.
+    Checks,
+    /// Plan facts and the rendered plan document.
+    Plan,
+    /// File, finding, project or organization overview; the default tab.
+    #[default]
+    Preview,
+    /// Plan relations and related research.
+    Related,
+    /// Read-only source text.
+    Source,
+}
+#[derive(Builder, Clone, PartialEq)]
+#[builder(start_fn = init, on(String, into))]
 pub(crate) struct Detail {
     title: String,
     subtitle: String,
+    #[builder(default)]
     source: String,
+    #[builder(default)]
     filename: String,
     language: String,
     path: Option<String>,
     value: Option<Value>,
     checks: Option<Value>,
+    #[builder(default = Tool::Activity)]
     tool: Tool,
     finding: Option<Value>,
     marker: Option<Marker>,
     project: Option<Project>,
+    /// Plan or Epic identifier, drawn by [`crate::planning::detail::PlanDetail`].
+    plan: Option<String>,
 }
 impl Detail {
     pub(crate) fn file(file: &SuppliedFile, workspace: &Workspace) -> Self {
@@ -44,9 +65,9 @@ impl Detail {
             .and_then(|value| value.get("title").and_then(Value::as_str))
             .unwrap_or(&file.path)
             .to_owned();
-        Self {
-            title,
-            subtitle: workspace.source_for(&file.path).map_or_else(
+        Self::init()
+            .title(title)
+            .subtitle(workspace.source_for(&file.path).map_or_else(
                 || file.path.clone(),
                 |(source, relative)| {
                     format!(
@@ -57,48 +78,48 @@ impl Detail {
                         source.revision.chars().take(12).collect::<String>()
                     )
                 },
-            ),
-            source: if image { String::new() } else { file.content.to_string() },
-            filename: file.path.rsplit('/').next().unwrap_or("source.txt").into(),
-            language: match file.path.rsplit('.').next() {
-                | Some("json") => "json",
-                | Some("yaml" | "yml") => "yaml",
-                | Some("md") => "markdown",
-                | _ => "auto",
-            }
-            .into(),
-            path: Some(file.path.clone()),
-            value,
-            checks: workspace
-                .validations
-                .get(&file.path)
-                .filter(|checks| checks["stale"] != true)
-                .cloned()
-                .map(|mut checks| {
-                    crate::location::annotate(&mut checks, &file.content, "json");
-                    checks
-                }),
-            tool: Tool::Activity,
-            finding: None,
-            marker: None,
-            project: None,
-        }
+            ))
+            .maybe_source((!image).then(|| file.content.to_string()))
+            .filename(file.path.rsplit('/').next().unwrap_or("source.txt"))
+            .language(MimeType::from(file.path.as_str()).highlight_language().unwrap_or("auto"))
+            .path(file.path.clone())
+            .maybe_value(value)
+            .maybe_checks(
+                workspace
+                    .validations
+                    .get(&file.path)
+                    .filter(|checks| checks["stale"] != true)
+                    .cloned()
+                    .map(|mut checks| {
+                        annotate(&mut checks, &file.content, "json");
+                        checks
+                    }),
+            )
+            .build()
     }
     pub(crate) fn organization(marker: &Marker) -> Self {
-        Self {
-            title: marker.name.clone(),
-            subtitle: "Organization · local ROR registry".into(),
-            source: serde_json::to_string_pretty(marker).unwrap_or_default(),
-            filename: "organization.json".into(),
-            language: "json".into(),
-            path: None,
-            value: None,
-            checks: None,
-            tool: Tool::Activity,
-            finding: None,
-            marker: Some(marker.clone()),
-            project: None,
-        }
+        Self::init()
+            .title(marker.name.clone())
+            .subtitle("Organization · local ROR registry")
+            .source(serde_json::to_string_pretty(marker).unwrap_or_default())
+            .filename("organization.json")
+            .language("json")
+            .marker(marker.clone())
+            .build()
+    }
+    /// Plan or Epic identifier when this entry shows one.
+    pub(crate) fn plan_id(&self) -> Option<&str> {
+        self.plan.as_deref()
+    }
+    /// Drawer entry for a plan or Epic; its body is drawn from the live planning projection.
+    pub(crate) fn plan(plan: &Plan, workspace: &Workspace) -> Self {
+        Self::init()
+            .title(plan.title().to_string())
+            .subtitle(format!("{} · {}/{}", planning::detail::kind_name(plan.kind), plan.root, plan.path))
+            .language("markdown")
+            .maybe_path(planning::detail::file(workspace, plan, &plan.path).map(|file| file.path.clone()))
+            .plan(plan.id.to_string())
+            .build()
     }
 }
 impl From<&Project> for Detail {
@@ -108,19 +129,46 @@ impl From<&Project> for Detail {
 }
 impl From<Project> for Detail {
     fn from(project: Project) -> Self {
-        Self {
-            title: project.title.clone(),
-            subtitle: format!("Project · {}", project.id),
-            source: String::new(),
-            filename: String::new(),
-            language: "json".into(),
-            path: None,
-            value: None,
-            checks: None,
-            tool: Tool::Activity,
-            finding: None,
-            marker: None,
-            project: Some(project),
+        Self::init()
+            .title(project.title.clone())
+            .subtitle(format!("Project · {}", project.id))
+            .language("json")
+            .project(project)
+            .build()
+    }
+}
+impl DetailTab {
+    /// Tabs of a file, finding or organization entry, in display order.
+    const FILE: [Self; 3] = [Self::Preview, Self::Source, Self::Checks];
+    /// Tabs of a plan or Epic entry, in display order.
+    const PLAN: [Self; 3] = [Self::Plan, Self::Source, Self::Related];
+    /// Decorative icon.
+    fn icon(self) -> &'static str {
+        match self {
+            | Self::Checks => "check",
+            | Self::Plan => "planning",
+            | Self::Preview => "filecheck",
+            | Self::Related => "link",
+            | Self::Source => "code",
+        }
+    }
+    /// Visible tab label.
+    fn label(self) -> &'static str {
+        match self {
+            | Self::Checks => "Checks",
+            | Self::Plan => "Plan",
+            | Self::Preview => "Preview",
+            | Self::Related => "Related",
+            | Self::Source => "Source",
+        }
+    }
+    /// Stable element ID suffix; Plan and Preview share the leftmost `overview` slot.
+    fn name(self) -> &'static str {
+        match self {
+            | Self::Checks => "checks",
+            | Self::Plan | Self::Preview => "overview",
+            | Self::Related => "related",
+            | Self::Source => "source",
         }
     }
 }
@@ -211,7 +259,7 @@ fn ActivityOverview(value: Value) -> Element {
 #[component]
 pub(crate) fn DetailsDrawer() -> Element {
     let mut drawer = use_context::<Signal<Option<Detail>>>();
-    let mut tab = use_signal(|| "overview");
+    let mut tab = use_signal(DetailTab::default);
     let workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
     let nav = use_navigator();
@@ -222,8 +270,16 @@ pub(crate) fn DetailsDrawer() -> Element {
             drawer.set(None);
         }
     });
-    use_effect(use_reactive((&route,), move |(_route,)| {
-        if drawer.peek().is_some() {
+    use_effect(use_reactive((&route,), move |(route,)| {
+        let linked = match &route {
+            | Route::Planning { pplan, .. } => drawer
+                .peek()
+                .as_ref()
+                .and_then(|detail| detail.plan.as_ref())
+                .is_some_and(|plan| plan == pplan),
+            | _ => false,
+        };
+        if drawer.peek().is_some() && !linked {
             script::close_details(false);
             drawer.set(None);
         }
@@ -235,10 +291,19 @@ pub(crate) fn DetailsDrawer() -> Element {
         .and_then(|detail| detail.path.as_deref())
         .and_then(|path| snapshot.image_file(path));
     let image = image_src.is_some();
+    let standalone = detail.as_ref().is_some_and(|detail| detail.project.is_some() || detail.plan.is_some()) || image;
+    let planned = detail.as_ref().is_some_and(|detail| detail.plan.is_some());
+    let tabbed = !standalone || planned;
+    let tabs = if planned { DetailTab::PLAN } else { DetailTab::FILE };
     let visible = detail.is_some();
     use_effect(use_reactive((&detail,), move |(detail,)| {
         if detail.is_some() {
-            tab.set("overview");
+            tab.set(
+                detail
+                    .as_ref()
+                    .and_then(|detail| detail.plan.as_ref())
+                    .map_or(DetailTab::Preview, |_| DetailTab::Plan),
+            );
             script::scroll_details_to_top();
         }
     }));
@@ -252,7 +317,7 @@ pub(crate) fn DetailsDrawer() -> Element {
     let index = ResearchIndex::from(&snapshot);
     rsx! {
         dialog { id: "details-drawer", class: "details-drawer", "aria-labelledby": "details-title",
-            div { class: "details-resize", role: "separator", tabindex: "0", "aria-label": "Resize details drawer", "aria-orientation": "vertical", "aria-valuemin": "360", "aria-valuemax": "900", "aria-valuenow": "480", title: "Drag to resize · Left/Right arrows to adjust width" }
+            div { class: "details-resize", role: "separator", tabindex: "0", "aria-label": "Resize details drawer", "aria-orientation": "vertical", "aria-valuemin": "360", "aria-valuemax": "1200", "aria-valuenow": "640", title: "Drag to resize · Left/Right arrows to adjust width" }
             if let Some(detail) = detail {
                 header { class: "details-header",
                     div { class: "details-heading",
@@ -264,19 +329,20 @@ pub(crate) fn DetailsDrawer() -> Element {
                     }
                     button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, Icon { name: "x" } }
                 }
-                if detail.project.is_none() && !image { Tabs { label: "Details view", prefix: "details", class: "details-tabs", panels: TabPanels::Shared("details-panel".into()), selected: tab().to_owned(),
-                    items: DETAIL_TABS.iter().map(|(name, label, icon)| TabItem::new(*name, *label, Some(*icon))).collect::<Vec<_>>(),
-                    onselect: move |name: String| { if let Some((next, _, _)) = DETAIL_TABS.iter().find(|(value, _, _)| *value == name) { tab.set(*next); } } } }
-                div { id: "details-panel", class: "details-body", role: if detail.project.is_some() || image { "region" } else { "tabpanel" }, "aria-labelledby": if detail.project.is_some() || image { "details-title".to_string() } else { format!("details-tab-{tab}") }, tabindex: "0",
-                    match tab() {
-                        "source" => rsx! {
+                if tabbed { Tabs { label: "Details view", prefix: "details", class: "details-tabs", panels: TabPanels::Shared("details-panel".into()), selected: tab().name().to_owned(),
+                    items: tabs.iter().map(|item| TabItem::new(item.name(), item.label(), Some(item.icon()))).collect::<Vec<_>>(),
+                    onselect: move |name: String| { if let Some(next) = tabs.iter().find(|item| item.name() == name) { tab.set(*next); } } } }
+                div { id: "details-panel", class: "details-body", role: if tabbed { "tabpanel" } else { "region" }, "aria-labelledby": if tabbed { format!("details-tab-{}", tab().name()) } else { "details-title".to_string() }, tabindex: "0",
+                    if let Some(plan) = &detail.plan { planning::detail::PlanDetail { id: plan.clone(), tab: tab() } }
+                    else { match tab() {
+                        | DetailTab::Source => rsx! {
                             p { class: "small muted", "Read-only preview · {detail.source.len()} UTF-8 bytes" }
-                            CodeEditor { id: "drawer-source", label: "Source preview", value: detail.source.clone(), language: detail.language.clone(), rows: 24, readonly: true, diagnostics: detail.checks.as_ref().and_then(|checks| checks["diagnostics"].as_array().cloned()).unwrap_or_default(), oninput: |_| {} }
+                            CodeEditor { id: "drawer-source", label: "Source preview", hide_popout: true, value: detail.source.clone(), language: detail.language.clone(), rows: 24, readonly: true, diagnostics: detail.checks.as_ref().and_then(|checks| checks["diagnostics"].as_array().cloned()).unwrap_or_default(), oninput: |_| {} }
                             button { class: "copy-code details-download", onclick: { let content = detail.source.clone(); let filename = detail.filename.clone(); move |_| {
                                 script::download_result(&content, &filename, "text/plain;charset=utf-8");
                             } }, Icon { name: "download" } "Download source" }
                         },
-                        "checks" => rsx! {
+                        | DetailTab::Checks => rsx! {
                             if let Some(checks) = &detail.checks {
                                 ResultView { tool: detail.tool, value: checks.clone() }
                             } else if let Some(marker) = &detail.marker {
@@ -289,7 +355,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                                 }
                             } else { div { class: "details-empty", Icon { name: "check" } h3 { "No checks yet" } p { "Open this file in Review to validate it." } } }
                         },
-                        _ => rsx! {
+                        | _ => rsx! {
                             if let Some(finding) = &detail.finding { FindingOverview { finding: finding.clone(), value: detail.value.clone() } }
                             else if let Some(project) = &detail.project {
                                 ImageCarousel { slides: snapshot.project_slides(&project.paths), label: project.title.clone(), compact: false }
@@ -336,9 +402,9 @@ pub(crate) fn DetailsDrawer() -> Element {
                                 img { class: "details-standalone-image", src, alt: detail.title.clone() }
                             } else { div { class: "details-empty", Icon { name: "code" } h3 { "File preview" } p { "Open Source to read this file. Its original content is preserved." } } }
                         },
-                    }
+                    } }
                 }
-                if detail.marker.is_none() && detail.project.is_none() && !image {
+                if detail.marker.is_none() && !standalone {
                     footer { class: "details-footer", button { class: "primary", onclick: move |_| {
                         input.set(detail.source.clone());
                         if let Some(path) = &detail.path { let mut workspace = workspace; let mut next = workspace(); next.selected = Some(path.clone()); workspace.set(next); }
@@ -356,10 +422,8 @@ pub(crate) fn DiagnosticButton(finding: Value, source: Rc<String>, checks: Rc<Va
     let drawer = use_context::<Signal<Option<Detail>>>();
     rsx! { button { class: "inspect-diagnostic", r#type: "button", title: "Inspect this finding and its source", onclick: move |_| {
         let path = finding.get("path").and_then(Value::as_str).or_else(|| finding.get("field").and_then(Value::as_str)).unwrap_or("No field path");
-        open(drawer, Detail {
-            title: "Diagnostic details".into(), subtitle: path.into(), source: source.to_string(), filename: "input.txt".into(), language: "auto".into(),
-            path: None, value: serde_json::from_str(&source).ok(), checks: Some(Value::clone(&checks)), tool, finding: Some(finding.clone()), marker: None, project: None,
-        });
+        open(drawer, Detail::init().title("Diagnostic details").subtitle(path).source(source.to_string()).filename("input.txt").language("auto")
+            .maybe_value(serde_json::from_str(&source).ok()).checks(Value::clone(&checks)).tool(tool).finding(finding.clone()).build());
     }, Icon { name: "search" } "Inspect" } }
 }
 fn field_context<'a>(value: &'a Value, path: &str) -> Option<(Option<&'a Value>, &'a Value)> {

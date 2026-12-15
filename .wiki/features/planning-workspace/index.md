@@ -4,7 +4,7 @@ type: Plan
 title: Integrate planning portfolios into the ACORN Browser Workspace
 description: Migrate the useful OKF Plan Browser capability into ACORN web/Desktop as a native Planning page, a multi-skill catalog, and a Waza-backed skill development workflow.
 created: "2026-12-10"
-updated: "2026-12-13"
+updated: "2026-12-14"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-wasm, acorn-web, acorn-desktop, acorn-cli]
@@ -45,6 +45,18 @@ PWB-04 and PWB-05 are complete. Durable evidence is code, rustdoc and tests:
 
 The December 13 integration run at `0492bffc` plus working changes passed 207 web tests and 54 WASM adapter tests. A separate release Chromium check loaded the sample, verified the Overview counts and eight phase controls, opened Graph and followed a Search result to FNS-01. The query survived the return to Search. The 375-pixel forced-colors check found no horizontal overflow. The Pages suite passed. Broader parity stopped before Planning at the Checks drawer location action. Both cross-engine runs stopped at a duplicate load-status match. Retain those gaps and observed assistive-technology acceptance for PWB-14.
 
+# Plan detail — 2026-12-13
+
+`crates/acorn-web/src/planning/detail/` (`markdown`, `phase`, `panel` and `render` submodules) draws a plan or Epic inside the shared details drawer (`Detail::plan`, registered in `details.rs`). Selecting an Overview row, or opening a `ptab=overview&pplan=<id>` link, opens it; the route effect keeps the drawer open while its plan matches `pplan`. The old inline Overview summary card was removed. The drawer opens at 45% of the window with **Plan**, **Source** and **Related** tabs. Plan follows the OKF Plan Browser layout: **Jump to phases**, the description as a Summary callout, and one metadata card (kind, status, impact and difficulty badges, remaining hours, created and updated dates, package and tag chips, and the source). Source shows the selected document's Markdown in the read-only highlighted editor, filling the panel. Related lists child, dependency, reference and reverse relations as grouped plan links, then related research. Every plan title in Search, the Graph's Selected panel and Epic coordination opens the drawer over the current tab. Parse warnings and copyable agent commands (next phase and review, naming the bucket host, project and revision for repository plans) are collapsed. On Plan, the entrypoint or an adjacent document follows, with a row of phase links (ID, bordered in the status colour) under its phases heading that each focus that phase's heading. Each phase is a card whose header shows its title and status and whose body lists the parsed budget, remaining hours, write set, lock, prerequisites, validation, handoff and related phases before any remaining prose; then assets. OS tags such as `os:linux` show the platform logo and brand colour. The Phase Tracker card's plan button opens the same drawer without leaving the tab, and expanding a card keeps the window's scroll position.
+
+- **Markdown:** `pulldown-cmark` 0.13 (already in the lockfile; added to `acorn-web` without default features, so no HTML writer) produces events that `markdown` turns into a typed `Node` tree. Front matter is skipped. Raw HTML becomes a muted literal text node, so no author markup reaches the DOM. Tables, task lists, strikethrough and code blocks render; headings get unique GitHub-style anchors (`goal`, `goal-1`). A **Show source** toggle shows the raw Markdown; a document over the planning limit reports that its text is not loaded.
+- **Links:** `resolve` turns each destination into an `Href`. Entrypoint links reuse the parser's `LinkTarget`; adjacent documents resolve relative to their folder. Plans and Epics open in the drawer, adjacent documents replace the shown document, `#anchors` focus their heading and missing anchors stay text, assets focus their card, `http`/`https`/`mailto` open in a new tab with `noopener noreferrer`, files outside the wiki show their path, and other schemes, protocol-relative URLs, control characters and bucket escapes are inert text. In-drawer links are buttons, because router-handled `#` anchors closed the drawer.
+- **Assets:** raster images and SVG display through `Workspace::image_file` as `img` data URLs; PDFs load inline only after **Show PDF**, with a Download link; Pikchr shows its source, clipped at 20,000 characters, because no in-browser renderer exists.
+- **Drawer width:** the shared drawer now defaults to 60% of the window, as the OKF Plan Browser does, and can be dragged up to 90%.
+- **Write set:** the phase also changed `planning/overview.rs` (row opening, deep-link effect, summary removal), `crates/acorn-web/Cargo.toml` and `Cargo.lock` (direct `pulldown-cmark`), and `assets/details.js` (width). `parity-smoke.mjs` was not changed.
+- **Validation (2026-12-13, uncommitted on `02150d63`):** `cargo nextest run -p acorn-web` passed 220 tests, including 5 new plan-detail tests for link resolution and unsafe targets, HTML and front matter, tables, tasks and anchors, agent commands, and bucket file lookup. Clippy reported no warnings and `cargo fmt -p acorn-web --check` was clean. An in-app browser check on the `make web-dev` build at 1500×950 opened the drawer at 900px from a row click and from a deep link, followed an Epic child link and a phase link, toggled source, and returned focus to the row on Escape.
+- **Acceptance (PWB-10, 2026-12-14, uncommitted on `02150d63`):** `parity-smoke.mjs` now opens a plan's drawer from an Overview row, loads `tests/fixtures/planning/project-with-wiki` while the browser context is offline, follows the Epic → Alpha → Beta plan links, returns focus to the opening row on Escape, reopens Beta from its `pplan` deep link, focuses BET-02 from its phase link, follows the `notes` document link, checks the Source tab text, draws the inline SVG, shows the Pikchr source, toggles Show/Hide PDF and downloads `brief.pdf`, and asserts the drawer has no horizontal overflow at 375px with emulated forced colors and at 200% CSS zoom. The script also removes `showDirectoryPicker` in its context so folder loads use the file-input fallback Playwright can drive, and expands the now-collapsed `_assets` tree folder. Only that Planning section was run, in an extracted harness against the `make web-build` release output (Chromium, dark theme), and it passed; no product defect was found. The full script still stops at line 211, before Planning, because the sample's `11 activities · 40 files` count no longer matches the working tree's sample bucket. Playwright's forced-colors emulation switches the media query but does not repaint system colours, so true high-contrast rendering, screen readers and other engines remain PWB-14 acceptance. `cargo nextest run -p acorn-web planning` passed 68 tests; Clippy and `cargo fmt -p acorn-web --check` were clean.
+
 # Planning navigation
 
 Search and detail views should reuse the existing `/planning` links. The `ptab` parameter selects Overview, Phase Tracker or Plan Network, `pplan` identifies the plan and `pphase` identifies a phase within it.
@@ -55,7 +67,7 @@ Make ACORN Browser Workspace the single local-first web and Desktop home for res
 
 The Planning capability appears directly below **Portfolio** in the Workspace navigation. It is a page with four tabs, with **Overview** first and selected by default:
 
-1. **Overview** — portfolio dashboard metrics plus the ordered list of plans and Epics;
+1. **Overview** — Settings plus the ordered list of plans and Epics, without a metrics dashboard;
 2. **Phase Tracker** — board or list views of remaining executable phases;
 3. **Plan Network** — dependencies, phase references, child-plan links, references, and blocked paths;
 4. **Search** — full-text and regex search across plans, phases, documents, tags, packages, and `.wiki` assets.
@@ -72,7 +84,7 @@ Fold the useful OKF Plan Browser about material into ACORN's existing **About** 
 - Three distinct source modes: one or more project folders with `.wiki` roots, a standalone `.wiki` folder/collection, and one or more project folders with no `.wiki` roots. A project-wiki mode may associate its plans only with RAD/source files beneath the same adjacent project parent; standalone planning and no-wiki research collections never gain inferred cross-project plan relationships.
 - Multiple repositories in one ACORN workspace, with existing bucket provenance, branch/ref pinning, cancellation, retry, credential, and refresh behavior.
 - Portable plan/frontmatter/phase/link models and strict, diagnostic parser behavior implemented in ACORN crates.
-- Overview dashboard and prioritized plan list, Phase Tracker, Plan Network, Search, and accessible plan/document detail surfaces.
+- Overview prioritized plan list, Phase Tracker, Plan Network, Search, and accessible plan/document detail surfaces.
 - `.wiki` directories treated as a first-class workspace folder type, with a unique planning icon and distinct accent treatment in every file-tree presentation. Do not rely on color alone; expose a textual/accessible label such as “Planning wiki”.
 - Markdown plan body rendering, internal plan and phase navigation, safe external links, adjacent Markdown documents, and bounded image/PDF/Pikchr assets.
 - Browser and Desktop parity for read-only planning, local-folder selection, remote buckets, persistence, and plan detail.
@@ -130,7 +142,7 @@ Capabilities ACORN must add or generalize:
 
 # Important decisions
 
-- **Page terminology:** use **Overview** for the dashboard and plan list and **Plan Network** for the graph. “Priorities” is not a separate tab, and “Dependency Graph” is narrower and misleading because the graph also contains references, Epic-child links, and cross-phase edges.
+- **Page terminology:** use **Overview** for the plan list and **Plan Network** for the graph. “Priorities” is not a separate tab, and “Dependency Graph” is narrower and misleading because the graph also contains references, Epic-child links, and cross-phase edges.
 - **Priority authority:** when `.wiki/index.md` provides an ordered plan list, preserve that order as the primary queue. If unavailable or malformed, use a stable metadata fallback and display the corresponding warning rather than inventing hidden priority.
 - **Graph semantics:** plan Network edges distinguish `dependency`, `reference`, `phase-reference`, and `epic-child`. The UI can filter each type and computes connected/blocked paths without mutating source files.
 - **Read-only MVP:** plan/phase “execute” actions copy an agent command or open source; they do not change status, create commits, or invoke Waza from the product UI.
@@ -149,15 +161,15 @@ Capabilities ACORN must add or generalize:
 # Acceptance criteria
 
 - A workspace loaded from a local folder or GitHub/GitLab URL recognizes every exact `.wiki` path as a special planning folder in the loaded tree, with a unique icon, distinct non-color-only label/accent, and an accessible name.
-- With no planning roots loaded, Overview offers a clearly labeled sample-data action; the synthetic OKF planning fixture is marked as sample data, is offline/bundled, has an explicit remove/reset path, and cannot silently replace an existing research or project wiki workspace.
+- With no planning roots loaded, every Planning tab's empty state points to Home. Home's **Try Sample Data** is the only sample loader: it replaces the workspace with the fictional research bucket, the bucket-root `.wiki` whose plans link to neighbouring sample projects (project with planning wiki), and `okf-sample-planning/.wiki` (standalone). All sample content is offline, bundled and synthetic.
 - Plans from `project/.wiki` are associated only with RAD/research files below that same `project/` parent. A plan in one loaded project never auto-associates with a RAD file in another project, and loading a standalone `.wiki` or multiple folders without `.wiki` never fabricates a project-plan relationship.
 - The UI distinguishes project-with-wiki, standalone-wiki, and no-wiki project-collection modes, including mixed workspaces containing more than one mode.
 - A user can navigate from Portfolio to Planning, land on the leftmost Overview tab, select Overview/Phase Tracker/Plan Network/Search, and deep-link tab/plan/phase state without losing the existing research workspace.
 - `.wiki/index.md`, folder-plan `index.md` entrypoints, adjacent Markdown, frontmatter, phases, links, tags, OS labels, packages, and assets produce stable, deterministic projections.
-- Overview visualizes phase-status counts, plan/Epic and status distributions, ready/in-progress/blocked/waiting work, impact/difficulty, source coverage, warnings, and estimated effort with equivalent accessible text. When no planning roots are loaded, its empty state offers a prominent **Load sample OKF planning wiki data** button that loads only an explicitly bundled, synthetic planning fixture and never changes the persisted research workspace without consent.
+- Overview shows loaded source modes, portfolio warnings, Settings and the ranked plan list. It has no metrics tiles or distribution charts and no separate sample loader.
 - The Overview list defaults to the root portfolio's explicit queue; the familiar ACORN sort/filter/view/reset controls live in **Settings**. Alternate sorting never reassigns the persistent visual identity of the authoritative top three plans, and filters do not promote replacement top-priority plans.
 - When the explicit queue is unavailable, the documented stable fallback and warning are shown.
-- Phase Tracker exposes planned, ready, in-progress, waiting-on-validation, and blocked phases plus Epic coordination records; no completed phases are fabricated or retained from source order.
+- Phase Tracker exposes planned, ready, in-progress, and blocked phases plus Epic coordination records; no completed phases are fabricated or retained from source order. Board columns collapse and expand; phase headers read priority flag, impact, then phase ID; with more than one wiki root, phase IDs carry a per-wiki colour with a legend.
 - Plan Network exposes dependency/reference/Epic/phase edges, filters, keyboard node navigation, blocked-path emphasis, zoom/pan, reset, empty/error states, and a meaningful accessible text/list fallback.
 - Search covers titles, descriptions, headings, phase bodies/titles, tags, packages, repositories, adjacent documents, and asset paths; case, regex errors, no-result, and large-result states are testable.
 - Plan details resolve internal links, phase anchors, adjacent documents, Markdown code, images, PDF, and Pikchr safely; unsupported or missing links remain visible diagnostics rather than broken arbitrary navigation.
@@ -182,7 +194,7 @@ Capabilities ACORN must add or generalize:
 
 # Validation strategy
 
-- Start with fixtures copied or minimized from the OKF test/e2e corpus, then recast expected values through Rust types rather than retaining TypeScript helpers. Select or derive a bounded synthetic subset as the bundled empty-Overview sample and verify that no private/real `.wiki` content enters it.
+- Start with fixtures copied or minimized from the OKF test/e2e corpus, then recast expected values through Rust types rather than retaining TypeScript helpers. Select or derive a bounded synthetic subset for the Home sample and verify that no private/real `.wiki` content enters it.
 - Cover malformed YAML, unknown fields, malformed phase sections, mixed new/legacy phase syntax, coordination Epics, adjacent documents, `os:<name>` labels, Unicode headings, duplicate phase IDs, unresolved/ambiguous links, relative traversal, symlink-like paths, missing assets, and huge response/file limits.
 - Prove deterministic projections: parsing the same bytes yields the same plan/edge/search/priority arrays and hashes.
 - Pin one representative multi-repository `.wiki` fixture with a local root and simulated GitHub/GitLab snapshots.
@@ -194,25 +206,14 @@ Capabilities ACORN must add or generalize:
 
 # Execution phases
 
-## PWB-10 — Add safe plan detail, Markdown, and `.wiki` assets
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: implemented Planning Search; consumes the implemented `.wiki` root and PDF/Pikchr asset ingestion
-- Exact write set: `crates/acorn-web/src/planning/detail.rs` (new), `crates/acorn-web/src/planning/mod.rs`, `crates/acorn-web/src/details.rs` only for shared drawer registration if required, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/planning.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`
-- Primary integration lock: planning document and asset surface
-- Outcome: Add an accessible plan drawer/detail, typed Markdown renderer, internal plan/phase/adjacent-document links, safe external links, raw-source fallback, image/PDF/Pikchr assets, parse warnings, linked/Epic children, and copyable source-specific agent commands. The viewer remains read-only.
-- Focused validation: Malformed URL, traversal, duplicate/missing anchor, adjacent document, cross-bucket link, HTML/script rejection, image/PDF/Pikchr bounds/cancel, focus trap/return, copy command, forced-colors/zoom, offline local planning; `cargo test -p acorn-web`
-- Handoff: Freeze the read-only product workflow and content-safety fallbacks before skill/About integration.
-
 ## PWB-10A — Consolidate ACORN development guidance and define the future rule boundary
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: current ACORN skill inventory and always-on instruction review
 - Exact write set: `.agents/skills/acorn-dev/`, `.agents/skills/guidelines/`, `.agents/skills/rust-best-practices/`, `.agents/skills/rust-review/`, `.agents/skills/sort/`, `AGENTS.md`, `.github/copilot-instructions.md` if present, focused skill-contract tests/docs
 - Primary integration lock: ACORN development skill contract
-- Outcome: Make `acorn-dev` the canonical code-oriented ACORN skill. Consolidate the applicable no-unsafe/no-`?`/no-early-return, deterministic ordering, functional/surgical-change, Rust idiom/API/error/test rules, review criteria, ACORN recipe routing, code-location guidance, feature/host portability and trust-boundary conventions. Remove contradictory duplicate instructions by turning older skills into thin redirects or explicitly scoped compatibility references, and update AGENTS activation/routing. Define a versioned mapping from each deterministic guidance rule to a proposed ast-grep rule ID, severity, language, replacement/fix safety and focused fixture; natural-language judgment remains in the skill. Do not add an unqualified ast-grep dependency or claim rules run before their later implementation is accepted.
+- Outcome: Make `acorn-dev` the canonical code-oriented ACORN skill. Consolidate the applicable no-unsafe/no-`?`/no-early-return, deterministic ordering, functional/surgical-change, Rust idiom/API/error/test rules, review criteria, ACORN recipe routing, code-location guidance, feature/host portability and trust-boundary conventions. Remove contradictory duplicate instructions by turning older skills into thin redirects or explicitly scoped compatibility references, and update AGENTS activation/routing. Add the two design rules AGENTS.md does not yet state (prefer a trait or `impl` method over a free `fn` that operates on a local type; avoid thin wrapper functions), with their exceptions. Define a versioned mapping from each deterministic guidance rule, including every PWB-10B rule (no `?`, no early return, one-line `if` conditions, match arms and guards, `Err` arm last, prefer impl method, no wrapper fn), to a proposed ast-grep rule ID, severity, language, replacement/fix safety and focused fixture; natural-language judgment remains in the skill. Do not add an unqualified ast-grep dependency or claim rules run before their later implementation is accepted.
 - Focused validation: Skill discovery/activation matrix, link completeness, missing/duplicate/conflicting rule audit, representative schema/CLI/analyzer/export/fix tasks, code-review routing, no lost ACORN-specific rule, and Waza/packager dry-run readiness for the consolidated folder
 - Handoff: Freeze the canonical `acorn-dev` text and rule metadata contract, record any superseded skills, and make the Skills catalog and ast-grep implementation consume one authoritative development contract.
 
@@ -223,9 +224,15 @@ Capabilities ACORN must add or generalize:
 - Prerequisites: PWB-10A accepted rule metadata; one pinned ast-grep runtime and its license/security posture
 - Exact write set: `.agents/skills/acorn-dev/sgconfig.yml` (new), `.agents/skills/acorn-dev/rules/` (new), `.agents/skills/acorn-dev/tests/` (new), `tests/fixtures/acorn-dev-rules/` (new), `Makefile`, `.github/workflows/skills.yml`, `.agents/skills/acorn-dev/SKILL.md`
 - Primary integration lock: deterministic ACORN code rules
-- Outcome: Implement the first bounded ast-grep rules for stable structural ACORN constraints such as `unsafe`, bare `unwrap` outside tests, and selected deterministic fixture/module/output patterns. Represent `?` in new Rust and forbidden `return`/early-exit patterns as report-only or changed-lines candidates until a trustworthy new-code/allowlist baseline exists; do not pretend an AST rule can infer authorship or intent. Each rule links to the ACORN Dev source rule ID, severity and rationale, declares supported language/version, and includes positive, negative, ambiguity, multiline and safe-autofix cases. Unsafe or judgment-heavy rules remain report-only or prose-only. Package the rule set beside the skill without presenting it as another skill tab.
-- Focused validation: Run the pinned ast-grep parser/rule test runner on focused fixtures; verify no-crash/timeout, false-positive/false-negative examples, idempotent autofix, rule-skill ID linkage, an accepted full-repository or explicit legacy baseline for enabled rules, and no silent coverage claim for prose-only or changed-lines constraints
-- Handoff: Record enabled, report-only and deferred rules, measured repository findings, tool/version/checksum, and the exact command consumed by package, CI and Waza tooling.
+- Outcome: Implement the first bounded Rust ast-grep rules for stable structural ACORN constraints: `unsafe`, bare `unwrap` outside tests, selected deterministic fixture/module/output patterns, and the six control-flow and shape rules below. AST rules cannot infer authorship or intent, so existing code is covered by an explicit legacy baseline or changed-lines mode, never by an implied claim. Each rule links to its ACORN Dev source rule ID, severity and rationale, declares supported language/version, and includes positive, negative, ambiguity, multiline and, where offered, safe-autofix cases. Package the rule set beside the skill without presenting it as another skill tab. Tested draft YAML, a fixture and the measured repository baseline for the six rules are in [ast-grep-rules.md](ast-grep-rules.md); start from those files.
+  - **`no-question-mark`**: flag every `try_expression` (`?`) outside tests. Error on new or changed lines against the legacy baseline; no autofix, because the replacement depends on how each error is handled.
+  - **`no-early-return`**: flag `return` expressions in functions and closures that are not the body's tail expression, including returns inside `if`, `match`, loops and `let … else`. Error on new or changed lines against the baseline; no autofix.
+  - **`one-line-conditions`**: flag any of these that spans more than one line: an `if` condition (including `if let` chains and `else if`), a `while` condition, a `match` scrutinee, a match arm's pattern, a match arm's guard condition (`if …` after the pattern), or a match arm whose pattern, guard, `=>` and non-block expression body do not share one line. A block-bodied arm (`=> { … }`) is allowed, as the draft also allows `match`, `if`, loop, `unsafe` and `async` bodies, when its opening line stays on the arm's line. Fix by naming an intermediate value or moving the work into a block or method, so the line fits rustfmt's `max_width = 150` and `cargo fmt` never re-wraps it. Warning; no autofix.
+  - **`err-arm-last`**: flag a `match` where an `Err(…)` arm is followed by a non-`Err` arm. Several `Err` arms keep their relative order, so error precedence is unchanged. Warning; no autofix, because moving arms past a wildcard or guarded arm can change which arm matches.
+  - **`prefer-impl-method`**: report a free, non-test `fn` whose first parameter (`T`, `&T` or `&mut T`) names a struct or enum declared in the same file, as a candidate method or trait impl. Exclude trait-required free functions, `#[component]`, `#[wasm_bindgen]`, `#[tauri::command]`, `main` and test functions. Hint and report-only: it cannot see types declared in other files, and whether an inherent method or a trait fits is the skill's judgment.
+  - **`no-wrapper-fn`**: report a non-test `fn` whose body is a single call or method call, optionally followed by `.into()`, and no other statement, as a likely wrapper. Exclude trait impls, attribute-marked boundary functions (`#[component]`, `#[wasm_bindgen]`, `#[tauri::command]`), public items documented as a stable re-export, and `const fn` constructors. Hint and report-only; whether the wrapper names a meaningful boundary stays in the prose.
+- Focused validation: Run the pinned ast-grep parser/rule test runner on focused fixtures; verify no-crash/timeout, false-positive/false-negative examples (for the six rules above, at least a nested-closure return, a multiline `if let` chain, a wrapped guard, a rustfmt-wrapped arm body beside an allowed block arm, an `Err` arm before `_`, a same-file and cross-file first-parameter type, and an attribute-excluded wrapper), idempotent autofix where offered, rule-skill ID linkage, an accepted full-repository or explicit legacy baseline with per-rule finding counts for enabled rules, and no silent coverage claim for prose-only, report-only or changed-lines constraints
+- Handoff: Record enabled, report-only and deferred rules, measured repository findings per rule, tool/version/checksum, and the exact command consumed by package, CI and Waza tooling.
 
 ## PWB-11 — Generalize the deterministic skill bundle catalog
 
@@ -264,29 +271,18 @@ Capabilities ACORN must add or generalize:
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: PWB-10 through PWB-13, including PWB-10A/PWB-10B, with the implemented Plan Network; ABW browser/native acceptance availability for observed rows
+- Prerequisites: PWB-10A through PWB-13, with the implemented Plan Network; ABW browser/native acceptance availability for observed rows
 - Exact write set: `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `README.md`, `ARCHITECTURE.md`, `docs/src/` focused workspace/skill pages, `crates/acorn-web/design-system/components.json`, `.wiki/features/planning-workspace/`, `.wiki/features/index.md`, `.wiki/features/acorn-browser-workspace/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: planning workspace release gate
 - Outcome: Fold OKF planning-browser capability, source lineage, local-first model, supported GitHub/GitLab/local sources, Planning page, Skills tabs, Waza workflow, privacy, release limits, and AI disclosure into one ACORN About/project overview. Update architecture and acceptance records, run serialized gates and representative local/browser/Desktop/package sessions, verify the current public ACORN site/package build where authorized, and retire this plan only after durable docs/tests/release evidence replace it.
-- Focused validation: Overview/Phase Tracker/Plan Network/Search/local and remote multi-bucket/browser/Desktop flows; empty Overview sample-data load/remove, dashboard totals, Settings controls, top-three emphasis, `.wiki` folder icon/accent/accessibility; ACORN/Planning/ACORN Dev Skills downloads/native Save; ast-grep rule suite and skill-rule linkage; Waza offline suite; generated skill drift; `make lint`; `make test`; `make check-wasm`; `git diff --check`; planning validator; current documentation build/link and skill packaging checks
+- Focused validation: Overview/Phase Tracker/Plan Network/Search/local and remote multi-bucket/browser/Desktop flows; Home sample with project and standalone wikis, Settings controls, top-three emphasis, `.wiki` folder icon/accent/accessibility; ACORN/Planning/ACORN Dev Skills downloads/native Save; ast-grep rule suite and skill-rule linkage; Waza offline suite; generated skill drift; `make lint`; `make test`; `make check-wasm`; `git diff --check`; planning validator; current documentation build/link and skill packaging checks
 - Handoff: Record all accepted, unsupported, and deferred rows. Delete completed plan phases and retire all wiki references after the code, tests, catalog, About page, architecture, and acceptance evidence are durable.
-
-## PWB-15 — Converge service and analysis diagnostics on the shared core type
-
-- Status: ready
-- Budget: 4 active hours maximum
-- Prerequisites: none; `acorn_core::Diagnostic` and `acorn_core::Severity` exist and already replace `CodecDiagnostic` and planning diagnostics
-- Exact write set: `crates/acorn-service/src/model.rs`, `crates/acorn-service/src/service.rs`, `crates/acorn-service/src/tests/`, `crates/acorn-analysis/src/` check severity types, `crates/acorn-server/src/grpc/mod.rs`, `crates/acorn-wasm/src/tests.rs`, `ARCHITECTURE.md`
-- Primary integration lock: acorn-service JSON contract
-- Outcome: Decide whether `acorn_service::model::Diagnostic` (camelCase `category`/`code`/`message`/`path`/`severity`) can wrap or embed `acorn_core::Diagnostic` and whether `CheckSeverity` can become `acorn_core::Severity`, without changing serialized service, gRPC, SARIF or WASM output. Converge only where the wire contract is preserved; record any deliberate divergence. `FixDiagnostic`, `FixPreviewDiagnostic` and `ScriptSafeDiagnostic` in `acorn-lib` are in scope only for an equivalence review.
-- Focused validation: service, server and WASM JSON snapshot/round-trip tests unchanged; `cargo nextest run --package acorn-service --package acorn-server --package acorn-wasm`; SARIF export tests; `make check-wasm`
-- Handoff: Name the single diagnostic type each layer uses and the conversion points that remain.
 
 ## PWB-16 — Review and refactor the Planning Rust modules
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: PWB-10 through PWB-14, so the review covers the finished Planning page; starts only after no other phase is editing `crates/acorn-web/src/planning/`
+- Prerequisites: PWB-10A through PWB-14, so the review covers the finished Planning page; starts only after no other phase is editing `crates/acorn-web/src/planning/`
 - Exact write set: `crates/acorn-web/src/planning/` (`mod.rs`, `overview.rs`, `phases.rs`, `network.rs`, `sample.rs` and any module earlier phases add), `crates/acorn-web/src/tests/planning.rs`, `ARCHITECTURE.md` only if module boundaries change
 - Primary integration lock: Planning web modules
 - Outcome: Review every Planning Rust module against `AGENTS.md`, the guidelines, sort and rust-review skills: no `?` or early returns in new code, one-line conditions, sorted declarations, complete `///` docs, and typed values instead of string state, as `TabType` now does for the tab names. Refactor duplicated `Route::Planning` construction, string-typed selections, oversized `rsx!` bodies and modules whose size hides their structure, without changing routes, `ptab`/`pplan`/`pphase` values, saved tab settings, rendered markup contracts or behavior.

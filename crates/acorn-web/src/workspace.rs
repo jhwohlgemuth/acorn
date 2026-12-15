@@ -1,5 +1,6 @@
 use crate::dashboard::{ChartSegment, DashboardTile, DonutTile, GridCell, MetricTile, TileLayout, PORTFOLIO_TILES};
 use crate::details::{self, Detail};
+use crate::label::{Label, TagLabel};
 use crate::results::PidBadge;
 use crate::script;
 use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, TemplatePicker, UrlFileInput};
@@ -9,6 +10,7 @@ use acorn_core::util::MimeType;
 use acorn_schema::planning::{Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
 use acorn_web::search::ui::SearchField;
+use acorn_web::util::constants::SKIPPED_FOLDER_LIMIT;
 use acorn_web::{
     operations::{Request, Tool},
     presentation::{items, text},
@@ -458,6 +460,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     let mut remote_open = use_signal(|| false);
     let mut remote_url = use_signal(String::new);
     let mut remote_ref = use_signal(String::new);
+    let mut remote_scope = use_signal(|| "bucket");
     let mut remote_diagnostic = use_signal(|| Value::Null);
     let mut remote_error = use_signal(String::new);
     let mut remote_success = use_signal(String::new);
@@ -566,8 +569,11 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 div { class: "load-tile",
                     button { id: "home-source-trigger", class: "tile-action", "aria-expanded": choose(), "aria-controls": "loader-choices", onclick: move |_| { url_open.set(false); templates_open.set(false); choose.toggle(); }, span { class: "tile-icon folder-icon", "aria-hidden": "true", Icon { name: "folder-open" } } strong { "Open file or folder" } small { "Files, folders or URL" } }
                     if choose() { div { id: "loader-choices", class: "actions", "aria-label": "Choose content source",
-                        button { onclick: move |_| { choose.set(false); script::pick_workspace_file(); }, Icon { name: "file" } "Files" }
-                        button { onclick: move |_| { choose.set(false); script::pick_workspace_folder(); }, Icon { name: "folder-open" } "Folder" }
+                        div { class: "load-pick", role: "group", "aria-label": "Open from this device",
+                            button { onclick: move |_| { choose.set(false); script::pick_workspace_file(); }, Icon { name: "file" } "Files" }
+                            button { onclick: move |_| { choose.set(false); script::pick_workspace_folder(); }, Icon { name: "folder-open" } "Folder" }
+                        }
+                        button { title: "Load only the planning wiki from a folder", onclick: move |_| { choose.set(false); script::pick_workspace_wiki(); }, Icon { name: "planning" } "Wiki" }
                         button { onclick: move |_| { choose.set(false); url_open.set(true); script::focus_url_loader(); }, Icon { name: "link" } "URL" }
                     } }
                 }
@@ -598,7 +604,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 remote_progress.set(json!({"stage":"Connecting to repository…"}));
                 let before = workspace();
                 let requested_ref = remote_ref();
-                let result = script::load_remote_bucket(&remote_url(), &requested_ref, move |value| remote_progress.set(value)).await;
+                let result = script::load_remote_bucket(&remote_url(), &requested_ref, remote_scope(), move |value| remote_progress.set(value)).await;
                 match result {
                     Ok(value) => {
                         if let Ok(saved) = serde_json::from_value::<BucketHistory>(value.get("history").cloned().unwrap_or(Value::Null)) { history.set(saved); }
@@ -643,6 +649,10 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 remote_loading.set(false);
                 }
             },
+                div { class: "remote-scope",
+                    ChoiceField { label: "Load", value: remote_scope().to_owned(), disabled: remote_loading(), choices: vec![("bucket".to_owned(), "Bucket".to_owned(), "Projects and any planning wiki"), ("wiki".to_owned(), "Wiki only".to_owned(), "Only the .wiki folder at the target")], width: 96, widths: Vec::new(), onchange: move |value: String| remote_scope.set(if value == "wiki" { "wiki" } else { "bucket" }) }
+                    p { class: "small muted", if remote_scope() == "wiki" { "Loads only the .wiki folder at the repository or folder URL; projects stay out." } else { "Loads research projects and any .wiki planning folders at the target." } }
+                }
                 label { class: "field", "Repository or URL" input { r#type: "text", required: true, disabled: remote_loading(), value: remote_url(), oninput: move |event| remote_url.set(event.value()), list: "bucket-repositories", autocomplete: "off", placeholder: "owner/repo or https://gitlab.example.org/group/project", spellcheck: "false" } }
                 datalist { id: "bucket-repositories", for repository in &history.read().repositories { option { value: repository.clone() } } }
                 datalist { id: "bucket-refs", for reference in &history.read().refs { option { value: reference.clone() } } }
@@ -715,6 +725,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             }
             }
             if !message().is_empty() { LoadStatus { text: message(), tone: message_tone(), ondismiss: move |_| message.set(String::new()) } }
+            crate::local_source::LocalSources {}
             BucketSources { loading: remote_loading(), onrefresh: move |(url, reference): (String, String)| {
                 remote_url.set(url); remote_ref.set(reference); remote_open.set(true);
                 remote_success.set("Review the source and ref below, then choose Add / refresh bucket.".into());
@@ -769,12 +780,9 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let search_options = use_signal(SearchOptions::default);
     let mut status = use_signal(String::new);
     let mut tags = use_signal(BTreeSet::<String>::new);
-    let tag_query = use_signal(String::new);
-    let tag_search_options = use_signal(SearchOptions::default);
-    let mut tag_show = use_signal(|| "all");
-    let mut tag_sort = use_signal(|| view_memory::remembered_portfolio("tagSort", &["name", "count"], "name"));
-    let mut tag_descending = use_signal(|| view_memory::remembered_portfolio("tagDescending", &["false", "true"], "false") == "true");
-    let mut tag_match_all = use_signal(|| view_memory::remembered_portfolio("tagMatchAll", &["false", "true"], "false") == "true");
+    let tag_sort = use_signal(|| view_memory::remembered_portfolio("tagSort", &["name", "count"], "name"));
+    let tag_descending = use_signal(|| view_memory::remembered_portfolio("tagDescending", &["false", "true"], "false") == "true");
+    let tag_match_all = use_signal(|| view_memory::remembered_portfolio("tagMatchAll", &["false", "true"], "false") == "true");
     let mut sort = use_signal(|| view_memory::remembered_portfolio("sort", &["relevance", "status", "title", "type"], "title"));
     let mut descending = use_signal(|| view_memory::remembered_portfolio("descending", &["false", "true"], "false") == "true");
     let mut layout = use_signal(|| view_memory::remembered_portfolio("layout", &["cards", "list"], "list"));
@@ -831,21 +839,6 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let statuses = session::distribution(listed.iter().map(|(_, value, _)| session::activity_status(value)));
     let status_choices = core::iter::once(String::new()).chain(statuses.keys().cloned()).collect::<Vec<_>>();
     let tag_counts = session::distribution(listed.iter().flat_map(|(_, value, _)| activity_keywords(value)));
-    let tag_pattern = SearchPattern::with_options(&tag_query(), tag_search_options());
-    let selected_tag_count = tag_counts.keys().filter(|tag| tags.read().contains(*tag)).count();
-    let tag_show_counts = [
-        ("all", "All", tag_counts.len()),
-        ("selected", "Selected", selected_tag_count),
-        ("unselected", "Unselected", tag_counts.len().saturating_sub(selected_tag_count)),
-    ];
-    let shown_tags = listed_tags(
-        &tag_counts,
-        &tags.read(),
-        tag_show(),
-        tag_sort(),
-        tag_descending(),
-        tag_pattern.as_ref().ok(),
-    );
     let pattern = SearchPattern::with_options(&search(), search_options());
     let matches = pattern
         .as_ref()
@@ -1018,57 +1011,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             div { class: "options status-filter",
                 ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
             }
-            details { class: "card tag-filter", "data-active": !tags.read().is_empty(),
-                summary { class: "tag-filter-summary",
-                    span { class: "tag-filter-mark", "aria-hidden": "true", "#" }
-                    span { class: "tag-filter-title", "Tags" }
-                    span { class: "tag-filter-meta", if tags.read().is_empty() { "{tag_counts.len()} keywords" } else { "{tags.read().len()} of {tag_counts.len()} selected" } }
-                }
-                if tag_counts.is_empty() { p { class: "small muted", "No keywords in loaded activities" } }
-                else {
-                    details { class: "result-settings tag-filter-settings",
-                        summary { Icon { name: "settings" } "Settings" }
-                        div { class: "result-controls",
-                            SearchField { label: "Filter tags", visible_label: Some("Filter"), placeholder: "Filter keywords", query: tag_query, options: tag_search_options, error: tag_pattern.as_ref().err().cloned(), compact: true }
-                            div { class: "tag-filter-settings-row",
-                                div { class: "result-filters", role: "group", "aria-label": "Show tags",
-                                    span { class: "muted", "Show" }
-                                    for (value, label, count) in tag_show_counts {
-                                        button { r#type: "button", "aria-pressed": tag_show() == value, onclick: move |_| tag_show.set(value), "{label}" span { class: "filter-count", "{count}" } }
-                                    }
-                                }
-                                div { class: "result-sort", role: "group", "aria-label": "Sort tags",
-                                    span { class: "muted", "Sort" }
-                                    div { class: "vocabulary-choices tag-sort-key", role: "group", "aria-label": "Sort by", "data-selected": if tag_sort() == "count" { "on" } else { "off" },
-                                        button { r#type: "button", title: "Sort by name", "aria-pressed": tag_sort() == "name", onclick: move |_| tag_sort.set("name"), "Name" }
-                                        button { r#type: "button", title: "Sort by count", "aria-pressed": tag_sort() == "count", onclick: move |_| tag_sort.set("count"), "Count" }
-                                    }
-                                    div { class: "vocabulary-choices tag-sort-direction", role: "group", "aria-label": "Sort direction", "data-selected": if tag_descending() { "on" } else { "off" },
-                                        button { r#type: "button", title: "Ascending", "aria-pressed": !tag_descending(), onclick: move |_| tag_descending.set(false), "A–Z" }
-                                        button { r#type: "button", title: "Descending", "aria-pressed": tag_descending(), onclick: move |_| tag_descending.set(true), "Z–A" }
-                                    }
-                                    div { class: "vocabulary-choices tag-match-mode", role: "group", "aria-label": "Match selected tags", "data-selected": if tag_match_all() { "on" } else { "off" },
-                                        button { r#type: "button", title: "Show activities with any selected tag", "aria-pressed": !tag_match_all(), onclick: move |_| tag_match_all.set(false), "OR" }
-                                        button { r#type: "button", title: "Show activities with every selected tag", "aria-pressed": tag_match_all(), onclick: move |_| tag_match_all.set(true), "AND" }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    div { class: "tag-filter-toolbar",
-                        p { class: "small muted", if tag_match_all() { "Show activities with every selected tag." } else { "Show activities with any selected tag." } }
-                        button { r#type: "button", class: "tag-filter-clear", disabled: tags.read().is_empty(), onclick: move |_| tags.set(BTreeSet::new()), Icon { name: "x" } "Clear" }
-                    }
-                    if shown_tags.is_empty() { p { class: "small muted tag-filter-empty", "No tags match these settings." } }
-                    div { class: "tag-filter-list", role: "group", "aria-label": "Filter activities by tag",
-                        for (tag, count) in shown_tags {
-                            button { r#type: "button", key: "{tag}", class: "catalog-keyword tag-toggle", "data-tag-color": tag_colors.get(tag.as_str()).copied().unwrap_or_default().to_string(), "aria-pressed": tags.read().contains(&tag), onclick: { let tag = tag.clone(); move |_| tags.set(tags().symmetric_difference(&BTreeSet::from([tag.clone()])).cloned().collect()) },
-                                span { class: "tag-toggle-check", "aria-hidden": "true", "✓" } "{tag}" span { class: "tag-toggle-count", "{count}" }
-                            }
-                        }
-                    }
-                }
-            }
+            TagFilter { counts: tag_counts.clone(), colors: tag_colors.iter().map(|(tag, color)| ((*tag).to_owned(), *color)).collect::<BTreeMap<_, _>>(), tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "activities", unit: "keywords", placeholder: "Filter keywords", empty: "No keywords in loaded activities" }
             div { class: "catalog-toolbar", p { role: "status", "{filtered.len()} {activity_noun} in {project_count} {project_noun}" }
                 div { class: "actions catalog-view-controls",
                     div { class: "catalog-layout", role: "group", "aria-label": "Portfolio layout",
@@ -1232,6 +1175,22 @@ fn route_tool(route: &Route) -> Option<Tool> {
 async fn save_tile_layout(layout: &TileLayout) -> bool {
     script::save_dashboard_layout(layout).await.unwrap_or(false)
 }
+/// Comma- or newline-separated folder names, trimmed, deduplicated in order and limited to plain names.
+pub(crate) fn skipped_folder_names(input: &str) -> Vec<String> {
+    input
+        .split([',', '\n'])
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && name.len() <= 128 && *name != "." && *name != ".." && !name.contains(['/', '\\']))
+        .fold(Vec::<String>::new(), |mut names, name| {
+            if !names.iter().any(|known| known == name) {
+                names.push(name.to_owned());
+            }
+            names
+        })
+        .into_iter()
+        .take(SKIPPED_FOLDER_LIMIT)
+        .collect()
+}
 fn status_color(status: &str) -> &'static str {
     match status {
         | "active" => "var(--status-active)",
@@ -1262,6 +1221,98 @@ pub(crate) fn tag_colors(projects: &[Project]) -> BTreeMap<&str, usize> {
         .enumerate()
         .map(|(index, tag)| (tag, index % TAG_COLOR_COUNT))
         .collect()
+}
+/// Stable tag colour slots: tags in name order cycle through the shared tag palette.
+pub(crate) fn tag_palette<'a>(tags: impl IntoIterator<Item = &'a str>) -> BTreeMap<String, usize> {
+    tags.into_iter()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .enumerate()
+        .map(|(index, tag)| (tag.to_owned(), index % TAG_COLOR_COUNT))
+        .collect()
+}
+/// Collapsible tag picker shared by Portfolio and Planning; selection, match mode and sort belong to the caller, and the tag list's own filter and show mode stay local.
+#[component]
+pub(crate) fn TagFilter(
+    counts: BTreeMap<String, usize>,
+    colors: BTreeMap<String, usize>,
+    tags: Signal<BTreeSet<String>>,
+    match_all: Signal<bool>,
+    sort: Signal<&'static str>,
+    descending: Signal<bool>,
+    noun: &'static str,
+    unit: &'static str,
+    placeholder: &'static str,
+    empty: &'static str,
+) -> Element {
+    let mut tags = tags;
+    let mut match_all = match_all;
+    let mut sort = sort;
+    let mut descending = descending;
+    let tag_query = use_signal(String::new);
+    let tag_search_options = use_signal(SearchOptions::default);
+    let mut show = use_signal(|| "all");
+    let pattern = SearchPattern::with_options(&tag_query(), tag_search_options());
+    let selected = counts.keys().filter(|tag| tags.read().contains(*tag)).count();
+    let show_counts = [
+        ("all", "All", counts.len()),
+        ("selected", "Selected", selected),
+        ("unselected", "Unselected", counts.len().saturating_sub(selected)),
+    ];
+    let shown = listed_tags(&counts, &tags.read(), show(), sort(), descending(), pattern.as_ref().ok());
+    rsx! {
+        details { class: "card tag-filter", "data-active": !tags.read().is_empty(),
+            summary { class: "tag-filter-summary",
+                span { class: "tag-filter-mark", "aria-hidden": "true", "#" }
+                span { class: "tag-filter-title", "Tags" }
+                span { class: "tag-filter-meta", if tags.read().is_empty() { "{counts.len()} {unit}" } else { "{tags.read().len()} of {counts.len()} selected" } }
+            }
+            if counts.is_empty() { p { class: "small muted", "{empty}" } }
+            else {
+                details { class: "result-settings tag-filter-settings",
+                    summary { Icon { name: "settings" } "Settings" }
+                    div { class: "result-controls",
+                        SearchField { label: "Filter tags", visible_label: Some("Filter"), placeholder, query: tag_query, options: tag_search_options, error: pattern.as_ref().err().cloned(), compact: true }
+                        div { class: "tag-filter-settings-row",
+                            div { class: "result-filters", role: "group", "aria-label": "Show tags",
+                                span { class: "muted", "Show" }
+                                for (value, label, count) in show_counts {
+                                    button { r#type: "button", "aria-pressed": show() == value, onclick: move |_| show.set(value), "{label}" span { class: "filter-count", "{count}" } }
+                                }
+                            }
+                            div { class: "result-sort", role: "group", "aria-label": "Sort tags",
+                                span { class: "muted", "Sort" }
+                                div { class: "vocabulary-choices tag-sort-key", role: "group", "aria-label": "Sort by", "data-selected": if sort() == "count" { "on" } else { "off" },
+                                    button { r#type: "button", title: "Sort by name", "aria-pressed": sort() == "name", onclick: move |_| sort.set("name"), "Name" }
+                                    button { r#type: "button", title: "Sort by count", "aria-pressed": sort() == "count", onclick: move |_| sort.set("count"), "Count" }
+                                }
+                                div { class: "vocabulary-choices tag-sort-direction", role: "group", "aria-label": "Sort direction", "data-selected": if descending() { "on" } else { "off" },
+                                    button { r#type: "button", title: "Ascending", "aria-pressed": !descending(), onclick: move |_| descending.set(false), "A–Z" }
+                                    button { r#type: "button", title: "Descending", "aria-pressed": descending(), onclick: move |_| descending.set(true), "Z–A" }
+                                }
+                                div { class: "vocabulary-choices tag-match-mode", role: "group", "aria-label": "Match selected tags", "data-selected": if match_all() { "on" } else { "off" },
+                                    button { r#type: "button", title: "Show {noun} with any selected tag", "aria-pressed": !match_all(), onclick: move |_| match_all.set(false), "OR" }
+                                    button { r#type: "button", title: "Show {noun} with every selected tag", "aria-pressed": match_all(), onclick: move |_| match_all.set(true), "AND" }
+                                }
+                            }
+                        }
+                    }
+                }
+                div { class: "tag-filter-toolbar",
+                    p { class: "small muted", if match_all() { "Show {noun} with every selected tag." } else { "Show {noun} with any selected tag." } }
+                    button { r#type: "button", class: "tag-filter-clear", disabled: tags.read().is_empty(), onclick: move |_| tags.set(BTreeSet::new()), Icon { name: "x" } "Clear" }
+                }
+                if shown.is_empty() { p { class: "small muted tag-filter-empty", "No tags match these settings." } }
+                div { class: "tag-filter-list", role: "group", "aria-label": "Filter {noun} by tag",
+                    for (tag, count) in shown {
+                        button { r#type: "button", key: "{tag}", class: "catalog-keyword tag-toggle", "data-os": Label::key(&tag), "data-tag-color": colors.get(tag.as_str()).copied().unwrap_or_default().to_string(), "aria-pressed": tags.read().contains(&tag), onclick: { let tag = tag.clone(); move |_| tags.set(tags().symmetric_difference(&BTreeSet::from([tag.clone()])).cloned().collect()) },
+                            span { class: "tag-toggle-check", "aria-hidden": "true", "✓" } TagLabel { tag: tag.clone() } span { class: "tag-toggle-count", "{count}" }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 fn tile_label(id: &str) -> &'static str {
     PORTFOLIO_TILES.iter().find(|(tile, _)| *tile == id).map_or("Tile", |(_, label)| *label)

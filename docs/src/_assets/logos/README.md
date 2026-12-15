@@ -21,6 +21,16 @@ The schema tree uses these unmodified vector assets:
 - `doi.svg` by the DOI Foundation from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:DOI_logo.svg), used without modification. The simple text logo is public domain and may be subject to trademark restrictions.
 - `orcid.svg` by ORCID from the [ORCID iD icon graphics](https://orcid.figshare.com/articles/figure/ORCID_iD_icon_graphics/5008697), distributed under CC0 and used according to the [ORCID display guidelines](https://info.orcid.org/documentation/integration-guide/orcid-id-display-guidelines/).
 
+## File type logo sources
+
+The Planning Search file type filter also uses these unmodified SVG Logos marks, distributed under CC0-1.0:
+
+- `hugging-face.svg` from `logos/hugging-face-icon.svg`, for Safetensors files
+- `json-ld.svg` from `logos/json-ld.svg`
+- `svg.svg` from `logos/svg.svg`
+- `toml.svg` from `logos/toml.svg`
+- `zig.svg` from `logos/zig.svg`, for Zig Object Notation files
+
 The ACORN, JSON, YAML, and Markdown marks are reused from existing documentation assets; their provenance remains documented alongside those assets.
 
 The `metadata.svg` structured-record mark was created for the ACORN documentation.

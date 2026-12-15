@@ -24,6 +24,7 @@ pub(crate) enum IconName {
     #[strum(serialize = "filecheck")]
     FileCheck,
     Fit,
+    Flag,
     Fold,
     FolderOpen,
     FontBig,
@@ -34,10 +35,12 @@ pub(crate) enum IconName {
     GraphOrganization,
     Help,
     Home,
+    Image,
     Info,
     Link,
     List,
     Maximize,
+    Menu,
     Minimize,
     Panel,
     PanelOpen,
@@ -104,6 +107,7 @@ impl IconName {
       <path class="s" d="M14 2v6h6M9 15l2 2 4-4" />"#
             }
             | Self::Fit => r#"<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M9 12h6m-3-3v6"/>"#,
+            | Self::Flag => r#"<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1Zm0 7v-7"/>"#,
             | Self::Fold => r#"<path d="m8 3 4 4 4-4m-4-1v5m-4 14 4-4 4 4m-4 1v-5M4 12h16"/>"#,
             | Self::FolderOpen => {
                 r#"<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>"#
@@ -125,6 +129,9 @@ impl IconName {
       <path class="s" d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" />"#
             }
             | Self::Home => r#"<path class="s" d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" />"#,
+            | Self::Image => {
+                r#"<rect class="s" x="3" y="3" width="18" height="18" rx="2" /><circle class="s" cx="9" cy="9" r="2" /><path class="s" d="m21 15-5-5L5 21" />"#
+            }
             | Self::Info => {
                 r#"<circle class="s" cx="12" cy="12" r="9" />
       <path class="s" d="M12 11v5M12 8h.01" />"#
@@ -134,6 +141,7 @@ impl IconName {
             }
             | Self::List => r#"<path class="s" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />"#,
             | Self::Maximize => r#"<path class="s" d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />"#,
+            | Self::Menu => r#"<path class="s" d="M4 6h16M4 12h16M4 18h16" />"#,
             | Self::Minimize => r#"<path class="s" d="M3 8h5V3m13 5h-5V3M3 16h5v5m13-5h-5v5" />"#,
             | Self::Panel => {
                 r#"<rect class="s" x="3" y="4" width="18" height="16" rx="2" />
@@ -205,6 +213,7 @@ impl IconName {
             | Self::File => Some("file_present"),
             | Self::FileCheck => Some("verified"),
             | Self::Fit => Some("zoom_out_map"),
+            | Self::Flag => Some("flag"),
             | Self::Fold => Some("unfold_less"),
             | Self::FolderOpen => Some("folder_open"),
             | Self::FontBig | Self::FontSmall => Some("format_size"),
@@ -212,10 +221,12 @@ impl IconName {
             | Self::Graph => Some("share"),
             | Self::Help => Some("help_outline"),
             | Self::Home => Some("home"),
+            | Self::Image => Some("image"),
             | Self::Info => Some("info"),
             | Self::Link => Some("link"),
             | Self::List => Some("list"),
             | Self::Maximize => Some("fullscreen"),
+            | Self::Menu => Some("menu"),
             | Self::Minimize => Some("fullscreen_exit"),
             | Self::Panel => Some("first_page"),
             | Self::PanelOpen => Some("last_page"),

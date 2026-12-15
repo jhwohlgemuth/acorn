@@ -53,7 +53,7 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             const x = coordinate(circle?.getAttribute('cx'), 400 + index);
             const y = coordinate(circle?.getAttribute('cy'), 400 + index);
             // Cache the parts each frame moves so drawing never queries the DOM per node.
-            const parts = { circle, label: element.querySelector('.graph-node-label') };
+            const parts = { circle, code: element.querySelector('.graph-node-code'), label: element.querySelector('.graph-node-label') };
             return { element, parts, id: element.dataset.nodeId, x, y, initialX: Number(element.dataset.originX), initialY: Number(element.dataset.originY), vx: 0, vy: 0 };
         });
         const restored = remembered?.signature === signature ? remembered : readView(storageKey, signature, key, nodes);
@@ -179,6 +179,8 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             renderMinimap();
         };
         const placeLabel = node => {
+            node.parts.code?.setAttribute('x', node.x);
+            node.parts.code?.setAttribute('y', node.y);
             node.parts.label?.setAttribute('x', node.x);
             node.parts.label?.setAttribute('y', node.y + 30);
         };
@@ -326,10 +328,10 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             frame = 0;
             layout.reset();
             pointer = null;
-            initialFit = true;
+            // Reset restarts the layout but keeps the current zoom and pan; Fit graph frames it.
+            initialFit = false;
             svg.dataset.layoutSettled = 'false';
             draw();
-            fit();
             frame = requestAnimationFrame(tick);
         };
         const svgPoint = event => {
@@ -376,7 +378,7 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
         const fullscreenButton = controls.querySelector('[data-graph-action="fullscreen"]');
         const onControl = event => {
             const action = event.target.closest?.('[data-graph-action]')?.dataset.graphAction;
-            if (action && action !== 'reset' && action !== 'fullscreen') initialFit = false;
+            if (action && action !== 'fullscreen') initialFit = false;
             if (action === 'zoom-in') zoom(0.8);
             if (action === 'zoom-out') zoom(1.25);
             if (action === 'fit') fit();

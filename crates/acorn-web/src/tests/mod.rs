@@ -303,9 +303,9 @@ mod research_graph_tests {
         analysis_request, analysis_view, diagram, entity_href, keywords, metric_spectrum, pid_href, points, project, visible, DIAGRAM_EDGE_LIMIT,
         DIAGRAM_NODE_LIMIT,
     };
+    use acorn_core::graph_analysis::{analyze, GraphMetrics};
     use acorn_schema::standard::rads::graph::{GraphEdge, GraphEdgeKind, GraphNode, GraphNodeKind, ResearchGraph};
     use acorn_web::{
-        graph_analysis::{analyze, GraphMetrics},
         search::SearchPattern,
         session::{SuppliedFile, Workspace},
     };
@@ -1106,6 +1106,52 @@ mod ui_tests {
         assert!(editor_source_file(&workspace, Some(&source)).is_none());
     }
 }
+mod label;
+mod planning;
+mod software;
+mod tabs;
+mod url_intent_tests {
+    use crate::url_intent::*;
+
+    fn entry(code: &[&str], template: &[&str], url: &[&str]) -> UrlEntry {
+        UrlEntry {
+            href: "https://example.org/acorn/review#fair".into(),
+            parameters: Parameters {
+                code: code.iter().map(ToString::to_string).collect(),
+                template: template.iter().map(ToString::to_string).collect(),
+                url: url.iter().map(ToString::to_string).collect(),
+            },
+            malformed: false,
+        }
+    }
+
+    #[test]
+    fn test_url_intent_accepts_one_value() {
+        assert_eq!(entry(&["é + ?"], &[], &[]).intent(), Intent::Code("é + ?".into()));
+        assert_eq!(entry(&[], &["single-activity"], &[]).intent(), Intent::Template("single-activity".into()));
+        assert_eq!(
+            entry(&[], &[], &["https://example.org/a.json"]).intent(),
+            Intent::Url("https://example.org/a.json".into())
+        );
+    }
+    #[test]
+    fn test_url_intent_rejects_conflicts_and_bad_encoding() {
+        assert!(matches!(entry(&["a", "b"], &[], &[]).intent(), Intent::Invalid(_)));
+        assert!(matches!(entry(&["a"], &["single-activity"], &[]).intent(), Intent::Invalid(_)));
+        assert!(matches!(entry(&[""], &[], &[]).intent(), Intent::Invalid(_)));
+        assert!(matches!(entry(&[], &[], &["http://example.org/a.json"]).intent(), Intent::Invalid(_)));
+        let mut malformed = entry(&["a"], &[], &[]);
+        malformed.malformed = true;
+        assert!(matches!(malformed.intent(), Intent::Invalid(_)));
+    }
+    #[test]
+    fn test_url_intent_rejects_long_links() {
+        let mut too_long = entry(&["a"], &[], &[]);
+        too_long.href = "a".repeat(8 * 1024 + 1);
+        assert!(matches!(too_long.intent(), Intent::Invalid(_)));
+    }
+}
+mod workspace;
 mod workspace_tests {
     use crate::workspace::{listed_tags, matches_tags};
     use acorn_web::search::SearchPattern;
@@ -1196,51 +1242,6 @@ mod workspace_tests {
         ));
     }
 }
-mod planning;
-mod software;
-mod tabs;
-mod url_intent_tests {
-    use crate::url_intent::*;
-
-    fn entry(code: &[&str], template: &[&str], url: &[&str]) -> UrlEntry {
-        UrlEntry {
-            href: "https://example.org/acorn/review#fair".into(),
-            parameters: Parameters {
-                code: code.iter().map(ToString::to_string).collect(),
-                template: template.iter().map(ToString::to_string).collect(),
-                url: url.iter().map(ToString::to_string).collect(),
-            },
-            malformed: false,
-        }
-    }
-
-    #[test]
-    fn test_url_intent_accepts_one_value() {
-        assert_eq!(entry(&["é + ?"], &[], &[]).intent(), Intent::Code("é + ?".into()));
-        assert_eq!(entry(&[], &["single-activity"], &[]).intent(), Intent::Template("single-activity".into()));
-        assert_eq!(
-            entry(&[], &[], &["https://example.org/a.json"]).intent(),
-            Intent::Url("https://example.org/a.json".into())
-        );
-    }
-    #[test]
-    fn test_url_intent_rejects_conflicts_and_bad_encoding() {
-        assert!(matches!(entry(&["a", "b"], &[], &[]).intent(), Intent::Invalid(_)));
-        assert!(matches!(entry(&["a"], &["single-activity"], &[]).intent(), Intent::Invalid(_)));
-        assert!(matches!(entry(&[""], &[], &[]).intent(), Intent::Invalid(_)));
-        assert!(matches!(entry(&[], &[], &["http://example.org/a.json"]).intent(), Intent::Invalid(_)));
-        let mut malformed = entry(&["a"], &[], &[]);
-        malformed.malformed = true;
-        assert!(matches!(malformed.intent(), Intent::Invalid(_)));
-    }
-    #[test]
-    fn test_url_intent_rejects_long_links() {
-        let mut too_long = entry(&["a"], &[], &[]);
-        too_long.href = "a".repeat(8 * 1024 + 1);
-        assert!(matches!(too_long.intent(), Intent::Invalid(_)));
-    }
-}
-mod workspace;
 
 #[test]
 fn test_icon_name_parses_existing_names() {

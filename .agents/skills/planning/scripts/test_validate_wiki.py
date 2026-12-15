@@ -180,6 +180,11 @@ class ValidatorTests(unittest.TestCase):
     def test_valid_repository_passes(self) -> None:
         self.assertEqual(validate_repository(self._repository()), [])
 
+    def test_waiting_on_validation_phase_status_is_rejected(self) -> None:
+        waiting = PLAN.replace("Status: ready", "Status: waiting-on-validation")
+        errors = validate_repository(self._repository(waiting))
+        self.assertTrue(any("invalid phase status `waiting-on-validation`" in error for error in errors))
+
     def test_zero_budget_is_rejected(self) -> None:
         root = self._repository(PLAN.replace("5 active hours maximum", "0 active hours maximum"))
         self.assertTrue(any("budget must be positive" in error for error in validate_repository(root)))

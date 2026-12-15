@@ -1,5 +1,5 @@
-//! Bundled synthetic OKF planning wiki offered by the empty Planning Overview.
-use acorn_web::session::{SuppliedFile, Workspace};
+//! Bundled synthetic OKF planning wiki, loaded by the Home sample as a standalone wiki beside the sample bucket.
+use acorn_web::session::SuppliedFile;
 
 const FILES: [(&str, &str); 7] = [
     (
@@ -28,30 +28,15 @@ const FILES: [(&str, &str); 7] = [
         include_str!("../../assets/examples/planning/.wiki/sensor-archive/retention.md"),
     ),
 ];
-/// Top-level workspace folder that holds the sample, so it stays a standalone wiki beside any loaded project.
+/// Top-level workspace folder that holds the sample, so it stays a standalone wiki beside the sample projects.
 pub(crate) const FOLDER: &str = "okf-sample-planning";
-/// Sample files relative to [`FOLDER`].
+/// Sample files under [`FOLDER`], ready to load beside the sample bucket.
 pub(crate) fn files() -> Vec<SuppliedFile> {
     FILES
         .iter()
         .map(|(path, content)| SuppliedFile {
-            path: (*path).into(),
+            path: format!("{FOLDER}/{path}"),
             content: (*content).into(),
         })
         .collect()
-}
-/// Whether every unmodified sample file is loaded under [`FOLDER`].
-pub(crate) fn is_loaded(workspace: &Workspace) -> bool {
-    FILES.iter().all(|(path, content)| {
-        let full = format!("{FOLDER}/{path}");
-        workspace.files.iter().any(|file| file.path == full && &*file.content == *content)
-    })
-}
-/// Add the sample beside every loaded source; nothing loaded is replaced.
-pub(crate) fn load(workspace: &Workspace) -> Result<Workspace, String> {
-    workspace.with_folder(FOLDER, files())
-}
-/// Remove the sample folder and nothing else.
-pub(crate) fn remove(workspace: &Workspace) -> Workspace {
-    workspace.without_folder(FOLDER)
 }

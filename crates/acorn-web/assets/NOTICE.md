@@ -18,6 +18,22 @@ The USWDS theme uses the `dist/img/sprite.svg` symbols from [`@uswds/uswds` 3.14
 
 Rust and WebAssembly: repository-held SVG Logos artwork, CC0-1.0, as recorded in `docs/src/_assets/logos/README.md`. Marks remain the property of their respective owners.
 
+Planning Search's file type filter shows unchanged SVG Logos marks from `docs/src/_assets/logos/`, CC0-1.0, as recorded in that folder's README. Marks remain the property of their respective owners. SHA-256:
+
+| Logo | SHA-256 |
+| --- | --- |
+| adobe | `b1ceba029adbcbc69ae882cecbe9c7c1913b33474459c89651ea51a140a5989a` |
+| archive (ACORN original) | `c3e67903d524a38c6811a14a11ca865b23f298e4dce7d4cc509c70ce6939e449` |
+| hugging-face | `cfa7dfb1fad22385b6a080877cba2b583d0cbe9a3a85e0f8020b19479a7e3671` |
+| json | `bebdf8e48a4546d681ee8464dcc47a284ef670d1dbb9b467b146c7b5c157e365` |
+| json-ld | `c06f776009a0bec877e5396c8ae1bf190a957d82d52c6fa41cfeceb23b439309` |
+| markdown | `e27b842ed9b5c60e1366ed98379c36932dfd1f744b7cdff54a9839b3edd3b5e1` |
+| pytorch | `2cb5b5e36cbdea6ccb6cc0927be7901947175ae3aeefeaf3e8d04c8f414c14a2` |
+| svg | `3da4ec38c9a0396c50ef2e7f4acf0b6bf7f20f1fc1668c44d340d3fad29fa968` |
+| toml | `965c5bb3da6b9c7a5301d214f1b78c664f05e7d41bdb509a7df0a958ce8b4aef` |
+| yaml | `f7c5e980774ebfd05619a41647fc6f60080e3fa31672bee481d8c02306f1a7e9` |
+| zig | `1d0cdf1e74ce5d39c90a0bf8a2b0cff458b5949656a47a48599d98de696825dd` |
+
 The remote loader uses unchanged GitHub and GitLab SVG Logos artwork from `docs/src/_assets/logos/`, also CC0-1.0. GitHub SHA-256: `e17ceb5b00e9224388100dc9a6771ee639d45ece7e7953e891a971c3f3c549eb`; GitLab SHA-256: `4955556a4d42c2da82c51ebbdd5b11e8155ebfe635fb5bb9bcc4722020d2f239`.
 
 The Install page bundles these unchanged platform and package-manager marks. WinGet and Scoop share the Windows mark. The [Devicon MIT notice](https://github.com/devicons/devicon/blob/master/LICENSE) and [Simple Icons CC0 notice](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md) are bundled locally; individual logos remain subject to their owners' trademark rights and are used only to identify channels.
@@ -385,3 +401,7 @@ THE SOFTWARE.
 ## CodeMirror editable code
 
 CodeMirror 6, Lezer parsers and their dependencies are bundled locally from the exact versions in `crates/acorn-web/package-lock.json`. `scripts/build-editor.mjs` includes each bundled package's version and complete license in `assets/generated/editor/LICENSES.txt`, shipped as a separate license asset linked by the editor. All bundled editor dependencies use the MIT license.
+
+## Pikchr diagram renderer
+
+`vendor/pikchr/pikchr.wasm` and `vendor/pikchr/pikchr.js` are unchanged copies of `extsrc/pikchr.wasm` and `extsrc/pikchr.js` from the Fossil trunk (https://fossil-scm.org/home/raw/extsrc/pikchr.wasm?ci=trunk and https://fossil-scm.org/home/raw/extsrc/pikchr.js?ci=trunk), retrieved December 14, 2026. They are Pikchr compiled to WebAssembly with Emscripten, plus Emscripten's generated loader. The loader names a cache-busting `pikchr-v<n>.wasm`, so `pikchr.js` in `assets/` fetches `pikchr.wasm` itself and passes it as `wasmBinary`. SHA-256: `60ea982af992359ddfac4250083e932bb8fbb366fae0fbe72feea7490ffee7ef` (pikchr.wasm), `b28010da3e48a3cc4e4339fc16354cc434e136eaa221b879fbd7bf0feb7a415c` (pikchr.js). Pikchr is released under the zero-clause BSD license, reproduced in `vendor/pikchr/LICENSE`.

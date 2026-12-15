@@ -5,7 +5,7 @@ use super::{Check, CheckBatch, CheckCategory, CheckSeverity, CheckSummary, Findi
 use crate::StandardCrosswalk;
 use acorn_core::util::MimeType;
 use acorn_core::validation::ValidationError;
-use acorn_core::Noul;
+use acorn_core::{Noul, Severity};
 use acorn_schema::codec::DocumentCodec;
 use acorn_schema::standard::{dublin_core::DublinCoreDocument, Standard};
 use acorn_schema::validation::{Validate, ValidationReport};
@@ -83,6 +83,16 @@ fn test_check_capabilities_limit_oci_to_schema_and_quality() {
     assert!(Standard::Oci.supports_check(&CheckCategory::Quality));
     assert!(!Standard::Oci.supports_check(&CheckCategory::Link));
     assert!(!Standard::Oci.supports_check(&CheckCategory::Prose));
+}
+#[test]
+fn test_check_severity_from_portable_severity_keeps_every_level() {
+    let mapped: Vec<CheckSeverity> = [Severity::Error, Severity::Warning, Severity::Info]
+        .into_iter()
+        .map(CheckSeverity::from)
+        .collect();
+    assert_eq!(mapped, [CheckSeverity::Error, CheckSeverity::Warning, CheckSeverity::Info]);
+    let names: Vec<String> = mapped.iter().map(ToString::to_string).collect();
+    assert_eq!(names, ["error", "warning", "info"]);
 }
 #[test]
 fn test_check_summary_combine_is_associative() {

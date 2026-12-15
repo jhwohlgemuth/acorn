@@ -1,10 +1,15 @@
-//! Phase Tracker: remaining executable phases by status, read-only, with Epic coordination records.
+//! Phase Tracker: remaining executable phases by status, read-only, below a collapsible list of Epic coordination
+//! records.
+use super::detail::OpenPlanDetail;
 use super::overview::{queue, status, status_label};
 use super::{noun, TabType};
+use crate::details::{self, Detail};
+use crate::script;
 use crate::syntax::CopyButton;
 use crate::ui::{ChoiceField, Icon, Route, ToggleField};
 use acorn_core::time::Hours;
-use acorn_schema::planning::{Impact, Kind, Level, LinkKind, Phase, Plan, Portfolio, Status};
+use acorn_schema::planning::{Impact, Kind, Level, Phase, Plan, Portfolio, Status};
+use acorn_web::util::constants::planning::WIKI_COLORS;
 use core::cmp::Ordering;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
@@ -63,6 +68,8 @@ pub(crate) struct Card<'a> {
     pub(crate) plan: &'a Plan,
     /// Zero-based position of the plan in the authoritative queue.
     pub(crate) position: usize,
+    /// Plan's top-priority rank from the wiki index queue, when it earns one.
+    pub(crate) top: Option<usize>,
 }
 /// Execution fields written in a phase body, outside fenced code.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -141,8 +148,8 @@ impl PhaseSort {
             | Self::Impact => "Impact",
             | Self::Phase => "Phase",
             | Self::Plan => "Plan title",
-            | Self::Priority => "Priority queue",
-            | Self::Source => "Source path",
+            | Self::Priority => "Priority",
+            | Self::Source => "Source",
         }
     }
     fn name(self) -> &'static str {
@@ -179,53 +186,20 @@ pub(crate) fn cards(portfolio: &Portfolio) -> Vec<Card<'_>> {
                 phase,
                 plan: row.plan,
                 position: row.position,
+                top: row.top(),
             })
         })
         .collect()
+}
+/// Natural width of a sliding choice label, sized for the 16px narrow-screen font so long labels switch the control to chevron mode before they truncate.
+pub(crate) fn choice_width(label: &str) -> usize {
+    label.chars().count().saturating_mul(9).saturating_add(28)
 }
 /// Every status column in workflow order, including empty ones, each preserving the given card order.
 pub(crate) fn columns<'a>(cards: &[Card<'a>]) -> Vec<(Status, Vec<Card<'a>>)> {
     Status::iter()
         .map(|wanted| (wanted, cards.iter().filter(|card| card.phase.status == wanted).cloned().collect()))
         .collect()
-}
-/// Coordination Epics in queue order with the executable plans they link to.
-pub(crate) fn epics(portfolio: &Portfolio) -> Vec<(&Plan, Vec<&Plan>)> {
-    queue(portfolio)
-        .into_iter()
-        .filter(|row| row.plan.kind == Kind::Epic)
-        .map(|row| {
-            let children = portfolio
-                .edges
-                .iter()
-                .filter(|edge| edge.kind == LinkKind::EpicChild && edge.source == row.plan.id)
-                .filter_map(|edge| portfolio.plans.iter().find(|plan| plan.id == edge.target))
-                .collect();
-            (row.plan, children)
-        })
-        .collect()
-}
-/// Remaining hours: the phase's own remaining or budget, else the plan's default phase budget.
-pub(crate) fn estimate(plan: &Plan, phase: &Phase) -> Option<Hours> {
-    phase.remaining.or(phase.budget).or(plan.frontmatter.phase_budget)
-}
-/// Expected fields the phase does not declare.
-pub(crate) fn gaps(card: &Card<'_>) -> Vec<Gap> {
-    [
-        (estimate(card.plan, card.phase).is_none(), Gap::Estimate),
-        (card.details.lock.is_none(), Gap::Lock),
-        (card.details.write_set.is_none(), Gap::WriteSet),
-    ]
-    .into_iter()
-    .filter_map(|(missing, gap)| missing.then_some(gap))
-    .collect()
-}
-/// Declared and effective plan status when the phases contradict the declaration.
-pub(crate) fn mismatch(plan: &Plan) -> Option<(Status, Status)> {
-    plan.frontmatter
-        .status
-        .zip(plan.effective_status)
-        .filter(|(declared, effective)| declared != effective)
 }
 fn compare(sort: PhaseSort, left: &Card<'_>, right: &Card<'_>) -> Ordering {
     let impact = |card: &Card<'_>| u8::from(card.plan.frontmatter.impact.unwrap_or(Impact::NotAssessed));
@@ -245,7 +219,20 @@ fn compare(sort: PhaseSort, left: &Card<'_>, right: &Card<'_>) -> Ordering {
         | PhaseSort::Source => source(left).cmp(&source(right)),
     }
 }
-fn field(line: &str) -> Option<(String, String)> {
+/// Coordination Epics in queue order with the executable plans they link to.
+pub(crate) fn epics(portfolio: &Portfolio) -> Vec<(&Plan, Vec<&Plan>)> {
+    queue(portfolio)
+        .into_iter()
+        .filter(|row| row.plan.kind == Kind::Epic)
+        .map(|row| (row.plan, portfolio.epic_children(row.plan)))
+        .collect()
+}
+/// Remaining hours: the phase's own remaining or budget, else the plan's default phase budget.
+pub(crate) fn estimate(plan: &Plan, phase: &Phase) -> Option<Hours> {
+    phase.remaining.or(phase.budget).or(plan.frontmatter.phase_budget)
+}
+/// A `Key: value` line as a lowercase key and its value, ignoring list markers, emphasis and code ticks.
+pub(crate) fn field(line: &str) -> Option<(String, String)> {
     let cleaned = line
         .chars()
         .filter(|character| *character != '*' && *character != '`')
@@ -256,18 +243,16 @@ fn field(line: &str) -> Option<(String, String)> {
         .map(|(key, value)| (key.trim().to_ascii_lowercase(), value.trim().to_string()))
         .filter(|(key, value)| !key.is_empty() && !value.is_empty())
 }
-fn unfenced(body: &str) -> Vec<&str> {
-    body.lines()
-        .scan(false, |fenced, line| {
-            let marker = line.trim_start().starts_with("```") || line.trim_start().starts_with("~~~");
-            let inside = *fenced || marker;
-            if marker {
-                *fenced = !*fenced;
-            }
-            Some((inside, line))
-        })
-        .filter_map(|(inside, line)| (!inside).then_some(line))
-        .collect()
+/// Expected fields the phase does not declare.
+pub(crate) fn gaps(card: &Card<'_>) -> Vec<Gap> {
+    [
+        (estimate(card.plan, card.phase).is_none(), Gap::Estimate),
+        (card.details.lock.is_none(), Gap::Lock),
+        (card.details.write_set.is_none(), Gap::WriteSet),
+    ]
+    .into_iter()
+    .filter_map(|(missing, gap)| missing.then_some(gap))
+    .collect()
 }
 /// Readable impact name; unset impact reads as not assessed.
 fn impact_label(impact: Option<Impact>) -> &'static str {
@@ -281,7 +266,7 @@ fn impact_label(impact: Option<Impact>) -> &'static str {
 }
 /// Four-bar impact meter; `labeled` adds the visible impact name.
 #[component]
-fn ImpactMeter(impact: Option<Impact>, labeled: bool) -> Element {
+pub(crate) fn ImpactMeter(impact: Option<Impact>, labeled: bool) -> Element {
     let label = impact_label(impact);
     let level = 4_u8.saturating_sub(u8::from(impact.unwrap_or(Impact::NotAssessed)));
     rsx! {
@@ -291,17 +276,40 @@ fn ImpactMeter(impact: Option<Impact>, labeled: bool) -> Element {
         }
     }
 }
+/// Declared and effective plan status when the phases contradict the declaration.
+pub(crate) fn mismatch(plan: &Plan) -> Option<(Status, Status)> {
+    plan.frontmatter
+        .status
+        .zip(plan.effective_status)
+        .filter(|(declared, effective)| declared != effective)
+}
 #[component]
-fn PhaseCard(plan: Plan, phase: Phase, details: Details, gaps: Vec<Gap>, selected: bool, board: bool, compact: bool) -> Element {
+fn PhaseCard(
+    plan: Plan,
+    phase: Phase,
+    details: Details,
+    gaps: Vec<Gap>,
+    selected: bool,
+    board: bool,
+    compact: bool,
+    top: Option<usize>,
+    wiki: Option<usize>,
+) -> Element {
     let impact = plan.frontmatter.impact;
+    let priority = top.map(|rank| format!(" · Top priority #{rank}")).unwrap_or_default();
     let summary = format!(
-        "{} {} · {} · Impact: {}",
+        "{} {} · {} · Impact: {}{}",
         phase.id,
         phase.title,
         status_label(phase.status),
-        impact_label(impact)
+        impact_label(impact),
+        priority
     );
-    let overview_plan = plan.id.to_string();
+    let detail_plan = plan.clone();
+    let detail_phase = phase.id.to_string();
+    let detail_line = phase.line;
+    let workspace = use_context::<Signal<acorn_web::session::Workspace>>();
+    let drawer = use_context::<Signal<Option<Detail>>>();
     let reference = format!("{}/{}:{} {} {}", plan.root, plan.path, phase.line, phase.id, phase.title);
     let caution = gaps.iter().map(|gap| gap.label()).collect::<Vec<_>>().join(" · ");
     let nav = use_navigator();
@@ -319,13 +327,17 @@ fn PhaseCard(plan: Plan, phase: Phase, details: Details, gaps: Vec<Gap>, selecte
         ("Handoff", details.handoff.clone()),
     ];
     rsx! {
-        li { class: if selected { "planning-phase-card selected" } else { "planning-phase-card" }, "data-items": if compact { "list" } else { "card" }, id: "planning-phase-{plan_id}-{phase_id}", "data-status": "{phase.status}",
+        li { class: if selected { "planning-phase-card selected" } else { "planning-phase-card" }, "data-items": if compact { "list" } else { "card" }, id: "planning-phase-{plan_id}-{phase_id}", "data-status": "{phase.status}", "data-wiki": wiki.map(|index| index.to_string()),
             button { r#type: "button", class: "planning-phase-open", "aria-expanded": selected, onclick: move |_| {
                     let (pplan, pphase) = if selected { (String::new(), String::new()) } else { target.clone() };
+                    // The router scrolls to the top on every push; expanding a card keeps the reader's place.
+                    let (x, y) = script::page_scroll();
                     nav.push(Route::Planning { ptab: TabType::Phases.name().into(), pplan, pphase });
+                    script::restore_scroll(x, y);
                 },
                 if compact {
                     span { class: "planning-phase-head planning-phase-row", title: "{summary}",
+                        PriorityMark { top }
                         ImpactMeter { impact, labeled: false }
                         strong { "{phase.id}" }
                         span { class: "planning-phase-title", "{phase.title}" }
@@ -333,8 +345,9 @@ fn PhaseCard(plan: Plan, phase: Phase, details: Details, gaps: Vec<Gap>, selecte
                     }
                 } else {
                     span { class: "planning-phase-head",
+                        PriorityMark { top }
+                        ImpactMeter { impact, labeled: false }
                         strong { "{phase.id}" }
-                        ImpactMeter { impact, labeled: true }
                         span { class: "planning-phase-name", "{phase.title}" }
                         if !board { span { class: "catalog-activity-status", "data-status": "{phase.status}", "{status_label(phase.status)}" } }
                     }
@@ -366,13 +379,16 @@ fn PhaseCard(plan: Plan, phase: Phase, details: Details, gaps: Vec<Gap>, selecte
                         for (label, value) in facts.into_iter().filter_map(|(label, value)| value.map(|value| (label, value))) { dt { "{label}" } dd { "{value}" } }
                         dt { "Source" } dd { code { "{plan.root}/{plan.path}:{phase.line}" } }
                     }
-                    div { class: "planning-phase-actions",
-                        button { r#type: "button", class: "copy-code editor-icon-action", title: "Open plan in Overview", "aria-label": "Open plan in Overview",
-                            onclick: move |_| { nav.push(Route::Planning { ptab: TabType::Overview.name().into(), pplan: overview_plan.clone(), pphase: String::new() }); },
-                            Icon { name: "planning" }
-                        }
-                        CopyButton { text: reference.clone(), label: "Copy phase reference", icon_only: true }
+                }
+            }
+            // Card items keep their actions while collapsed; compact list rows show them only when expanded.
+            if selected || !compact {
+                div { class: "planning-phase-actions",
+                    button { r#type: "button", class: "copy-code editor-icon-action", title: "Open this phase in plan details", "aria-label": "Open this phase in plan details", "aria-haspopup": "dialog",
+                        onclick: move |event: MouseEvent| { event.stop_propagation(); details::open(drawer, Detail::plan(&detail_plan, &workspace.peek())); script::focus_plan_phase(&detail_phase, detail_line); },
+                        Icon { name: "planning" }
                     }
+                    CopyButton { text: reference.clone(), label: "Copy phase reference", icon_only: true }
                 }
             }
         }
@@ -395,8 +411,10 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let plan_count = portfolio.plans.iter().filter(|plan| plan.kind == Kind::Plan).count();
     let is_selected = |card: &Card<'_>| card.plan.id.as_str() == plan && card.phase.id.as_str() == phase;
     let known = phase.is_empty() || all.iter().any(is_selected);
+    let roots = portfolio.wikis();
+    let colored = roots.len() > 1;
     let card_view = |card: &Card<'_>, board: bool| {
-        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}-{card.phase.line}", plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: is_selected(card), board, compact: items() == ItemStyle::List } }
+        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}-{card.phase.line}", plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: is_selected(card), board, compact: items() == ItemStyle::List, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
     };
     rsx! {
         if portfolio.plans.is_empty() {
@@ -405,11 +423,8 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
             details { class: "tool-settings planning-phase-settings",
                 summary { Icon { name: "settings" } "Settings" }
                 div { class: "options",
-                    label { class: "field", span { "Sort phases" }
-                        select { "aria-label": "Sort phases", value: sort().name(), onchange: move |event| sort.set(PhaseSort::iter().find(|choice| choice.name() == event.value()).unwrap_or_default()),
-                            for choice in PhaseSort::iter() { option { value: choice.name(), "{choice.label()}" } }
-                        }
-                    }
+                    ChoiceField { label: "Sort phases", value: sort().name().to_owned(), choices: PhaseSort::iter().map(|choice| (choice.name().to_owned(), choice.label().to_owned(), choice.label())).collect::<Vec<_>>(), width: 96, widths: PhaseSort::iter().map(|choice| choice_width(choice.label())).collect::<Vec<_>>(),
+                        onchange: move |value: String| sort.set(PhaseSort::iter().find(|choice| choice.name() == value).unwrap_or_default()) }
                     div { class: "planning-phase-display",
                         ChoiceField { label: "Layout", value: layout().label(), choices: Layout::iter().map(|choice| (choice.label().to_owned(), choice.label().to_owned(), "")).collect::<Vec<_>>(), width: 56, widths: Vec::new(),
                             onchange: move |value: String| layout.set(Layout::iter().find(|choice| choice.label() == value).unwrap_or_default()) }
@@ -420,13 +435,40 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                 }
             }
             p { role: "status", class: "planning-count", "{all.len()} remaining {noun(all.len(), \"phase\", \"phases\")} in {plan_count} {noun(plan_count, \"plan\", \"plans\")}" }
+            if colored {
+                ul { class: "planning-wiki-legend", "aria-label": "Phase identifier colours by wiki",
+                    for (index, root) in roots.iter().enumerate() {
+                        li { key: "{index}", "data-wiki": "{index % WIKI_COLORS}", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{root.label()}" }
+                    }
+                }
+            }
             if !known { p { role: "status", class: "status", "The linked phase is not among the remaining phases." } }
+            details { class: "planning-group planning-epic-group planning-epics", open: true, "aria-label": "Epic coordination: {coordination.len()} {noun(coordination.len(), \"Epic\", \"Epics\")}",
+                summary { title: "Show or hide Epic coordination",
+                    h3 { span { class: "planning-group-name", "Epic coordination" } span { class: "planning-column-count", "{coordination.len()}" } }
+                }
+                if coordination.is_empty() { p { class: "small muted", "No coordination Epics." } }
+                ul {
+                    for (epic, children) in coordination.iter() {
+                        li { key: "{epic.id}", class: "planning-epic",
+                            ImpactMeter { impact: epic.frontmatter.impact, labeled: true }
+                            " "
+                            OpenPlanDetail { id: epic.id.to_string(), class: "", title: "Open Epic details", strong { "{epic.title()}" } }
+                            if let Some(value) = status(epic) { " · {status_label(value)}" }
+                            " · {children.len()} child {noun(children.len(), \"plan\", \"plans\")}"
+                            if !children.is_empty() { ul { for child in children { li { key: "{child.id}", "{child.title()}" if let Some(value) = status(child) { " · {status_label(value)}" } } } } }
+                        }
+                    }
+                }
+            }
             if all.is_empty() { p { class: "muted", "No remaining executable phases." } }
             else if layout() == Layout::Board {
                 div { class: "planning-board",
                     for (column, members) in columns(&ordered) {
-                        section { key: "{column}", class: "planning-column", "data-status": "{column}", "aria-label": "{status_label(column)}: {members.len()} {noun(members.len(), \"phase\", \"phases\")}",
-                            h3 { "{status_label(column)} " span { class: "planning-column-count", "{members.len()}" } }
+                        details { key: "{column}", class: "planning-column", open: true, "data-status": "{column}", "aria-label": "{status_label(column)}: {members.len()} {noun(members.len(), \"phase\", \"phases\")}",
+                            summary { title: "Show or hide {status_label(column)}",
+                                h3 { span { class: "planning-column-name", "{status_label(column)}" } span { class: "planning-column-count", "{members.len()}" } }
+                            }
                             if members.is_empty() { p { class: "small muted", "None" } }
                             ol { class: "planning-phase-cards", for card in members.iter() { {card_view(card, true)} } }
                         }
@@ -435,20 +477,32 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
             } else {
                 ol { class: "planning-phase-cards planning-phase-list-view", "aria-label": "Remaining phases", for card in ordered.iter() { {card_view(card, false)} } }
             }
-            section { class: "card planning-epics", "aria-label": "Epic coordination",
-                h3 { "Epic coordination" }
-                if coordination.is_empty() { p { class: "muted", "No coordination Epics." } }
-                ul {
-                    for (epic, children) in coordination {
-                        li { key: "{epic.id}",
-                            Link { to: Route::Planning { ptab: TabType::Overview.name().into(), pplan: epic.id.to_string(), pphase: String::new() }, strong { "{epic.title()}" } }
-                            if let Some(value) = status(epic) { " · {status_label(value)}" }
-                            " · {children.len()} child {noun(children.len(), \"plan\", \"plans\")}"
-                            if !children.is_empty() { ul { for child in children { li { key: "{child.id}", "{child.title()}" if let Some(value) = status(child) { " · {status_label(value)}" } } } } }
-                        }
-                    }
-                }
-            }
         }
     }
+}
+/// Medal-coloured flag for a phase whose plan holds a top-priority rank; nothing otherwise.
+#[component]
+fn PriorityMark(top: Option<usize>) -> Element {
+    match top {
+        | Some(rank) => rsx! {
+            span { class: "planning-priority", "data-top": "{rank}", title: "Top priority #{rank}",
+                Icon { name: "flag" }
+                span { class: "planning-caution-detail", "Top priority #{rank}" }
+            }
+        },
+        | None => rsx! {},
+    }
+}
+fn unfenced(body: &str) -> Vec<&str> {
+    body.lines()
+        .scan(false, |fenced, line| {
+            let marker = line.trim_start().starts_with("```") || line.trim_start().starts_with("~~~");
+            let inside = *fenced || marker;
+            if marker {
+                *fenced = !*fenced;
+            }
+            Some((inside, line))
+        })
+        .filter_map(|(inside, line)| (!inside).then_some(line))
+        .collect()
 }

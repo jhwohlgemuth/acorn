@@ -1,8 +1,16 @@
-//! Bundled fictional research bucket with an NSSD-style directory layout.
+//! Bundled fictional research bucket with an NSSD-style directory layout, its planning wiki, and a standalone sample wiki.
 use acorn_web::session::{SuppliedFile, Workspace};
 
-const FILES: [(&str, &str); 40] = [
+const FILES: [(&str, &str); 45] = [
     (".gitlab-ci.yml", include_str!("../assets/examples/bucket/.gitlab-ci.yml")),
+    (".wiki/bamboo-growth.md", include_str!("../assets/examples/bucket/.wiki/bamboo-growth.md")),
+    (".wiki/index.md", include_str!("../assets/examples/bucket/.wiki/index.md")),
+    (".wiki/lunar-ledger.md", include_str!("../assets/examples/bucket/.wiki/lunar-ledger.md")),
+    (
+        ".wiki/portfolio-refresh.md",
+        include_str!("../assets/examples/bucket/.wiki/portfolio-refresh.md"),
+    ),
+    (".wiki/route-atlas.md", include_str!("../assets/examples/bucket/.wiki/route-atlas.md")),
     (
         "amaterasu-mirror-garden/00.svg",
         include_str!("../assets/examples/bucket/amaterasu-mirror-garden/00.svg"),
@@ -158,6 +166,7 @@ const FILES: [(&str, &str); 40] = [
     ),
 ];
 
+/// Sample bucket files, including its project-attached `.wiki`, followed by the standalone planning wiki.
 pub(crate) fn files() -> Vec<SuppliedFile> {
     FILES
         .iter()
@@ -165,12 +174,15 @@ pub(crate) fn files() -> Vec<SuppliedFile> {
             path: (*path).into(),
             content: (*content).into(),
         })
+        .chain(crate::planning::sample::files())
         .collect()
 }
+/// Whether the workspace holds exactly the Home sample and nothing else.
 pub(crate) fn is_loaded(workspace: &Workspace) -> bool {
+    let expected = files();
     workspace.source.is_none()
-        && workspace.files.len() == FILES.len()
-        && workspace.files.iter().all(|file| FILES.iter().any(|(path, _)| file.path == *path))
+        && workspace.files.len() == expected.len()
+        && workspace.files.iter().all(|file| expected.iter().any(|sample| file.path == sample.path))
 }
 #[cfg(test)]
 mod tests {
@@ -185,6 +197,7 @@ mod tests {
     fn test_sample_has_fourteen_projects_with_multiple_identifiers() {
         let records = FILES
             .iter()
+            .filter(|(path, _)| !path.starts_with(".wiki/"))
             .filter(|(path, _)| path.ends_with("/index.json") || path.ends_with("/index.yaml") || path.ends_with("/index.md"))
             .collect::<Vec<_>>();
         assert_eq!(records.len(), 14);

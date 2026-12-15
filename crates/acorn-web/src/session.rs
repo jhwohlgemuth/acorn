@@ -16,10 +16,11 @@ use strum::IntoEnumIterator;
 pub const FILE_COUNT: usize = 10_000;
 /// Largest accepted individual file, in source bytes.
 pub const FILE_LIMIT: usize = 16 * 1024 * 1024;
-/// Total encoded content bytes accepted per session.
-pub const TOTAL_LIMIT: usize = 256 * 1024 * 1024;
+/// Text-like extensions accepted as planning assets inside a `.wiki` directory; their content is only ever shown as text.
 /// Human-readable workspace limits shared by loaders and error messages.
 pub const LIMITS_LABEL: &str = "16 MiB per file · 10,000 files · 256 MiB stored total";
+/// Total encoded content bytes accepted per session.
+pub const TOTAL_LIMIT: usize = 256 * 1024 * 1024;
 /// How much of each workspace file a planning projection reads.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FileMode {
@@ -623,6 +624,51 @@ impl Workspace {
         }
         next
     }
+    /// Replace one top-level local folder with a fresh selection, keeping other folders and repository buckets.
+    ///
+    /// The new files may sit under a different folder name when the user chose another folder.
+    /// Validation results under the old folder are dropped.
+    /// Nothing changes when the selection is empty or the combined workspace would exceed its limits.
+    pub fn with_refreshed_folder(&self, folder: &str, selection: Selection) -> Result<Self, String> {
+        let base = self.namespaced();
+        let scope = format!("{folder}/");
+        let fresh = Self::default().replace(selection);
+        let files = base
+            .files
+            .iter()
+            .filter(|file| !file.path.starts_with(&scope))
+            .cloned()
+            .chain(fresh.files.iter().cloned())
+            .collect::<Vec<_>>();
+        let checked = Self::default().replace(Selection {
+            files: files.clone(),
+            skipped: 0,
+        });
+        if fresh.files.is_empty() {
+            Err(format!(
+                "No readable files; {} entries skipped. The loaded folder is unchanged.",
+                fresh.skipped
+            ))
+        } else if checked.files.len() != files.len() {
+            Err(format!(
+                "Combined workspace exceeds its path limit or {LIMITS_LABEL}. The loaded folder is unchanged."
+            ))
+        } else {
+            let selected = base
+                .selected
+                .filter(|path| checked.files.iter().any(|file| &file.path == path))
+                .or(checked.selected.clone());
+            let validations = base.validations.into_iter().filter(|(path, _)| !path.starts_with(&scope)).collect();
+            Ok(Self {
+                buckets: base.buckets,
+                selected,
+                skipped: fresh.skipped,
+                source: None,
+                validations,
+                ..checked
+            })
+        }
+    }
     /// Remove one top-level folder while retaining other files, buckets and validation results; selection moves only when it was removed.
     pub fn without_folder(&self, folder: &str) -> Self {
         let scope = format!("{folder}/");
@@ -683,23 +729,14 @@ impl WorkspaceBucket {
         })
     }
 }
-impl<'a> From<&'a str> for WorkspacePath<'a> {
-    fn from(path: &'a str) -> Self {
-        Self {
-            mime: MimeType::from(path),
-            parts: path.split('/').collect(),
-            path,
-        }
-    }
-}
 impl WorkspacePath<'_> {
     /// Whether the final segment has an extension.
     pub fn has_extension(&self) -> bool {
         self.path.rsplit_once('.').is_some()
     }
-    /// Whether the path is a PDF or Pikchr planning asset inside a `.wiki` directory.
+    /// Whether the path is a PDF, Pikchr or text-like planning asset inside a `.wiki` directory.
     pub fn is_planning_asset(&self) -> bool {
-        matches!(self.mime, MimeType::Pdf | MimeType::Pikchr) && wiki_root(self.path).is_some()
+        (self.mime.is_text_asset() || matches!(self.mime, MimeType::Pdf | MimeType::Pikchr)) && wiki_root(self.path).is_some()
     }
     /// Whether the path has no separators, drive markers or control characters, and at most 20 segments, none empty, `.` or `..`.
     pub fn is_safe(&self) -> bool {
@@ -729,6 +766,15 @@ impl WorkspacePath<'_> {
     /// Whether the path is safe, has an extension, and is a supported format or a planning asset.
     pub fn is_valid(&self) -> bool {
         self.is_safe() && self.has_extension() && (self.is_supported() || self.is_planning_asset())
+    }
+}
+impl<'a> From<&'a str> for WorkspacePath<'a> {
+    fn from(path: &'a str) -> Self {
+        Self {
+            mime: MimeType::from(path),
+            parts: path.split('/').collect(),
+            path,
+        }
     }
 }
 impl WorkspaceSource {
@@ -879,7 +925,7 @@ fn metadata<'a>(value: &'a Value, field: &str) -> &'a Value {
 }
 /// Reject traversal, absolute paths, unsupported extensions and paths deeper than 20 segments.
 ///
-/// PDF and Pikchr planning assets are accepted only inside a `.wiki` directory.
+/// PDF, Pikchr and text-like planning assets ([`MimeType::is_text_asset`]) are accepted only inside a `.wiki` directory.
 pub fn valid_path(path: &str) -> bool {
     WorkspacePath::from(path).is_valid()
 }

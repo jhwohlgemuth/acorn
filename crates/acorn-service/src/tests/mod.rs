@@ -15,6 +15,20 @@ use futures::executor::block_on;
 const VALID_RESEARCH_ACTIVITY: &str = include_str!("../../../../tests/fixtures/data/valid_project/index.json");
 
 #[test]
+fn test_core_diagnostic_keeps_the_service_wire_shape() {
+    let located = acorn_core::Diagnostic::invalid_field("meta.title", "must not be empty")
+        .with_line(Some(4))
+        .with_source(Some("project.json".to_string()));
+    let value = serde_json::to_value(Diagnostic::from(located)).expect("diagnostic serializes");
+    assert_eq!(
+        value,
+        serde_json::json!({ "category": "schema", "code": "invalid-field", "message": "`meta.title` must not be empty", "path": "meta.title", "severity": "error" })
+    );
+    let unlocated = serde_json::to_value(Diagnostic::from(acorn_core::Diagnostic::decode("bad input"))).expect("diagnostic serializes");
+    assert_eq!(unlocated["path"], serde_json::Value::Null);
+    assert_eq!(unlocated.as_object().map(serde_json::Map::len), Some(5));
+}
+#[test]
 fn test_json_rpc_keeps_version_informational_and_registers_canonical_operations() {
     let registry = OperationRegistry::acorn(AcornService, "9.8.7", None).expect("operation registry");
     assert_eq!(

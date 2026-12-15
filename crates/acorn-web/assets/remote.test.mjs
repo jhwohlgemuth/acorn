@@ -612,3 +612,27 @@ test("workspace image URLs retain bytes while text-tool URLs reject binary input
     assert.equal(loaded.content, `data:image/png;base64,${png.toString("base64")}`);
     await assert.rejects(loader.load("https://example.org/cover.png", 262144), /UTF-8/);
 });
+test("wiki scope targets only the .wiki folder at the repository or folder", () => {
+    const at = (input) => context.wikiBucketSource(context.parseRemoteBucket(input)).path;
+    assert.equal(at("a/b"), ".wiki");
+    assert.equal(at("https://github.com/a/b/tree/main/projects/demo"), "projects/demo/.wiki");
+    assert.equal(at("https://gitlab.com/g/p/-/tree/main/.wiki"), ".wiki");
+    assert.throws(() => context.wikiBucketSource(context.parseRemoteBucket("https://github.com/a/b/blob/main/README.md")), /not a file URL/);
+});
+test("wiki scope downloads only files inside the target .wiki folder", async () => {
+    const source = context.wikiBucketSource(context.parseRemoteBucket("a/b"));
+    const blob = (text) => ({ encoding: "base64", content: Buffer.from(text).toString("base64") });
+    const tree = { tree: [
+        { path: ".wiki/plan.md", type: "blob", sha: "1".repeat(40), size: 10 },
+        { path: "project/index.json", type: "blob", sha: "2".repeat(40), size: 2 },
+        { path: "nested/.wiki/other.md", type: "blob", sha: "3".repeat(40), size: 10 },
+    ] };
+    const result = await context.loadRemoteBucket(source, new AbortController().signal, async (url) => {
+        if (url.includes("/git/blobs/")) return response(blob("# Plan"));
+        if (url.includes("/git/trees/")) return response(tree);
+        if (url.includes("/commits/")) return response({ sha });
+        return response({ default_branch: "main" });
+    });
+    assert.deepEqual(Array.from(result.files, (file) => file.path), [".wiki/plan.md"]);
+    assert.equal(result.source.path, ".wiki");
+});
