@@ -26,7 +26,10 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libssl-dev
+          # acorn-desktop (Tauri) links WebKitGTK, which brings glib, GTK 3, libsoup and JavaScriptCore.
+          sudo apt-get install -y pkg-config libssl-dev libwebkit2gtk-4.1-dev
+          # Tauri embeds the web build's output folder; the GitLab test jobs create it the same way.
+          mkdir -p target/dx/acorn-web/release/web/public
 
       # Matches the GitLab test job: `make lint` runs `buf lint` and fails without buf.
       - name: Install buf
