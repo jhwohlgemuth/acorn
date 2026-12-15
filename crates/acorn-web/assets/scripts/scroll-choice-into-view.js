@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
+// Several controls can share a label (one per tab panel), so each is laid out and observed.
 requestAnimationFrame(() => {
-    const bar = [...document.querySelectorAll('.choice-scroll')]
-        .find(element => element.dataset.choiceGroup === __acornArgs);
-    if (bar) {
+    const bars = [...document.querySelectorAll('.choice-scroll')]
+        .filter(element => element.dataset.choiceGroup === __acornArgs);
+    for (const bar of bars) {
         const control = bar.parentElement;
         const choices = bar.firstElementChild;
+        const pageSize = Number(control.dataset.choicePage) || 3;
         const updateArrows = () => {
             const maxScroll = bar.scrollWidth - bar.clientWidth;
             const [previous, next] = control.querySelectorAll('.choice-arrow');
@@ -19,7 +21,7 @@ requestAnimationFrame(() => {
                 choices.style.setProperty('--choice-offset', `${selected.offsetLeft - buttons[0].offsetLeft}px`);
                 choices.style.setProperty('--choice-width', `${selected.clientWidth}px`);
                 const firstVisible = control.dataset.overflow === 'true'
-                    ? buttons[Math.min(Math.floor(index / 3) * 3, Math.max(0, buttons.length - 3))]
+                    ? buttons[Math.min(Math.floor(index / pageSize) * pageSize, Math.max(0, buttons.length - pageSize))]
                     : selected;
                 bar.scrollLeft = control.dataset.overflow === 'true'
                     ? firstVisible.offsetLeft - buttons[0].offsetLeft
@@ -39,7 +41,9 @@ requestAnimationFrame(() => {
             const overflow = naturalWidth > control.parentElement.clientWidth + 1;
             control.dataset.overflow = String(overflow);
             if (overflow) {
-                choices.style.setProperty('--choice-page-width', `${(bar.clientWidth - 6) / 3}px`);
+                // Paged bars have no inline padding; leave a 1px gap after each option so the next page
+                // starts exactly at the visible edge instead of peeking in.
+                choices.style.setProperty('--choice-page-width', `${(bar.clientWidth - pageSize) / pageSize}px`);
             } else {
                 choices.style.removeProperty('--choice-page-width');
             }

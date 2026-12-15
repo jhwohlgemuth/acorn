@@ -18,7 +18,7 @@ spec = spec_from_loader(loader.name, loader)
 package_skills = module_from_spec(spec)
 loader.exec_module(package_skills)
 SKILLS = dict(package_skills.SKILLS)
-EVAL = ROOT / "evals/skills"
+EVAL = ROOT / "tests/skills"
 
 
 def run(*args, env=None):
@@ -27,10 +27,10 @@ def run(*args, env=None):
 
 def selected(paths):
     paths = set(paths)
-    shared = any(path == ".waza.yaml" or path.startswith(("scripts/skills-eval.py", "scripts/package-skills.py", "evals/skills/shared/")) for path in paths)
+    shared = any(path in {".gitlab-ci.yml", ".waza.yaml", "Makefile", ".github/workflows/skills.yml"} or path.startswith(("scripts/skills-eval.py", "scripts/package-skills.py", "tests/skills/shared/")) for path in paths)
     if shared:
         return sorted(SKILLS)
-    return sorted(skill for skill, source in SKILLS.items() if any(path.startswith((source + "/", f"evals/skills/{skill}/")) for path in paths))
+    return sorted(skill for skill, source in SKILLS.items() if any(path.startswith((source + "/", f"tests/skills/{skill}/")) for path in paths))
 
 
 def main():
@@ -51,23 +51,25 @@ def main():
     if args.action in {"check", "test"}:
         run(sys.executable, "scripts/package-skills.py")
         run(sys.executable, "scripts/package-skills.py", "--check")
+        if args.action == "test":
+            run(sys.executable, "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_skills_eval.py")
     for skill in skills:
         source = SKILLS[skill]
-        eval_root = f"evals/skills/{skill}"
+        eval_root = f"tests/skills/{skill}"
         if args.action in {"check", "test"}:
-            run(args.waza, "check", source)
-            run(args.waza, "spec", "verify", source, f"{eval_root}/eval.yaml", "--fail")
+            run(args.waza, "check", source, "--no-telemetry", "--no-update-check")
+            run(args.waza, "spec", "verify", source, f"{eval_root}/eval.yaml", "--fail", "--no-telemetry", "--no-update-check")
             for name in ("eval", "routing", "mock"):
-                run(args.waza, "preflight", f"{eval_root}/{name}.yaml")
+                run(args.waza, "preflight", f"{eval_root}/{name}.yaml", "--no-telemetry", "--no-update-check")
             if args.action == "test":
                 run(sys.executable, "-m", "unittest", "discover", "-s", f"{eval_root}/graders", "-p", "test_*.py")
                 with tempfile.TemporaryDirectory(prefix=f"waza-{skill}-") as output:
-                    run(args.waza, "run", f"{eval_root}/mock.yaml", "--output-dir", output)
+                    run(args.waza, "run", f"{eval_root}/mock.yaml", "--output-dir", output, "--no-telemetry", "--no-update-check")
                 if skill == "praxis":
                     run("make", "rubric-test")
             print(f"{skill}: {args.action} passed (mock proves harness wiring only)")
         elif args.action == "dev":
-            run(args.waza, "dev", f"{source}/SKILL.md")
+            run(args.waza, "dev", f"{source}/SKILL.md", "--no-telemetry", "--no-update-check")
         else:
             base = ROOT / "results/skills" / skill
             for name, flags, destination in (
@@ -75,7 +77,7 @@ def main():
                 ("eval", ["--no-skills"], "baseline"),
                 ("eval", [], "assisted"),
             ):
-                run(args.waza, "run", f"{eval_root}/{name}.yaml", "--model", args.model, "--no-cache", *flags, "--output-dir", str(base / destination))
+                run(args.waza, "run", f"{eval_root}/{name}.yaml", "--model", args.model, "--no-cache", *flags, "--output-dir", str(base / destination), "--no-telemetry", "--no-update-check")
             print(f"{skill}: inspect task results and sanitized receipts in {base}")
 
 

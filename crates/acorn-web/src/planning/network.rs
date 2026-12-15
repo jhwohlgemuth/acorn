@@ -1,4 +1,4 @@
-//! Plan Network: a deterministic, read-only diagram of plan relationships inside each `.wiki` root.
+//! Planning Graph: a deterministic, read-only diagram of plan relationships inside each `.wiki` root.
 //!
 //! Edges come only from the parsed portfolio, which never links plans across wiki roots or to research files.
 //! The diagram reuses the research graph's view script, controls and minimap through [`crate::graph_view`].
@@ -12,16 +12,12 @@ use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{Icon, NumberStepper, Route};
 use acorn_core::graph_analysis::GraphMetrics;
 use acorn_schema::planning::{Edge, Kind, LinkKind, LinkTarget, Plan, Portfolio, Status};
+use acorn_web::util::constants::graph::{CANVAS_CENTER, LABEL_LIMIT, ROW, SEED_RADIUS_MAX, SEED_RADIUS_MIN};
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
+use core::iter::once;
 use dioxus::prelude::*;
 use strum::IntoEnumIterator;
 
-/// Centre of the shared 800 by 800 graph canvas, where the Graph page also seeds its force layout.
-const CANVAS_CENTER: f64 = 400.0;
-const ROW: f64 = 84.0;
-/// Seed ring bounds, matching the Graph page's innermost and outermost entity rings.
-const SEED_RADIUS_MAX: f64 = 345.0;
-const SEED_RADIUS_MIN: f64 = 145.0;
 /// Which part of the portfolio is drawn.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Filters {
@@ -320,7 +316,7 @@ fn PlanAnalysis(analysis: Result<AnalysisView, String>, plan: String) -> Element
         }
     }
 }
-/// Plan Network tab; `selected` is the deep-linked plan identifier.
+/// Planning Graph tab; `selected` is the deep-linked plan identifier.
 #[component]
 pub(crate) fn PlanNetwork(selected: String) -> Element {
     let workspace = use_context::<Signal<acorn_web::session::Workspace>>();
@@ -347,7 +343,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
     let chosen = portfolio.plans.iter().find(|plan| plan.id.as_str() == selected);
     let selected_index = drawn.nodes.iter().position(|node| node.plan.id.as_str() == selected);
     let ids: Vec<String> = drawn.nodes.iter().map(|node| node.plan.id.to_string()).collect();
-    let signature = graph_view::signature(core::iter::once("force").chain(ids.iter().map(String::as_str)));
+    let signature = graph_view::signature(once("force").chain(ids.iter().map(String::as_str)));
     let relationships: Vec<(bool, LinkKind, String, String)> = chosen.map_or_else(Vec::new, |plan| {
         portfolio
             .edges
@@ -461,10 +457,11 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                             svg { class: "graph-svg planning-network-svg", view_box: "0 0 800 800", role: "img",
                                 "data-graph-storage": PLANNING_VIEW_STORAGE,
                                 "data-graph-layout": "force",
+                                "data-graph-spread": "1.2",
                                 "data-graph-signature": "{signature}",
                                 "data-focused": focused() && chosen.is_some(),
                                 "data-focus-radius": "{radius}",
-                                "aria-label": "Plan Network diagram. Drag plans or empty space to rearrange and pan, and scroll or use the view controls to zoom. Use the plan list for keyboard navigation.",
+                                "aria-label": "Planning graph diagram. Drag plans or empty space to rearrange and pan, and scroll or use the view controls to zoom. Use the plan list for keyboard navigation.",
                                 onclick: move |_| { nav.replace(Route::Planning { ptab: TabType::Network.name().into(), pplan: String::new(), pphase: String::new() }); },
                                 defs {
                                     marker { id: "graph-arrow", view_box: "0 0 10 10", ref_x: "9", ref_y: "5", marker_width: "5", marker_height: "5", orient: "auto", path { d: "M 0 0 L 10 5 L 0 10 z" } }
@@ -491,7 +488,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                                     {
                                         let id = node.plan.id.to_string();
                                         let state = status(node.plan).map(|value| value.to_string()).unwrap_or_default();
-                                        let label = node.plan.title().chars().take(32).collect::<String>();
+                                        let label = short_label(node.plan.title());
                                         let code = node.plan.phase_code();
                                         let description = describe(&drawn, position);
                                         rsx! {
@@ -521,7 +518,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                         }
                     }
                 }
-                div { class: "graph-legend planning-network-legend", role: "group", "aria-label": "Plan Network legend",
+                div { class: "graph-legend planning-network-legend", role: "group", "aria-label": "Planning graph legend",
                     strong { "Legend" }
                     for state in Status::iter() { span { key: "{state}", class: "graph-legend-item", span { class: "planning-node-swatch", "data-status": "{state}", "aria-hidden": "true" } "{status_label(state)}" } }
                     for kind in LinkKind::iter() { span { key: "{kind}", class: "graph-legend-item", "data-kind": "{kind}", span { class: "planning-edge-swatch", "aria-hidden": "true" } "{kind_label(kind)}" } }
@@ -529,12 +526,12 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                     span { class: "graph-legend-item", span { class: "planning-node-swatch", "data-kind": "epic", "aria-hidden": "true" } "Epic" }
                     span { class: "graph-legend-item", span { class: "planning-node-swatch", "data-cycle": "true", "aria-hidden": "true" } "Dependency cycle" }
                 }
-                section { class: "card graph-side-panel planning-network-side", "aria-label": "Plan Network details",
+                section { class: "card graph-side-panel planning-network-side", "aria-label": "Planning graph details",
                     div { class: "graph-panel-header",
-                        Tabs { label: "Plan Network details", prefix: "planning-network", class: "graph-tabs", panels: TabPanels::Shared("planning-network-tab-panel".into()), selected: tab(),
+                        Tabs { label: "Planning graph details", prefix: "planning-network", class: "graph-tabs", panels: TabPanels::Shared("planning-network-tab-panel".into()), selected: tab(),
                             items: [("selected", "Selected"), ("plans", "Plans"), ("relationships", "Relationships")].into_iter().map(|(name, label)| TabItem::new(name, label, None)).collect::<Vec<_>>(),
                             onselect: move |name: String| tab.set(name) }
-                        button { class: "collapse graph-panel-toggle", r#type: "button", "aria-label": "Toggle Plan Network details", "aria-controls": "planning-network-tab-panel", "aria-expanded": panel_expanded(), onclick: move |_| panel_expanded.toggle(), Icon { name: match panel_expanded() { true => "panel-open", false => "panel" } } }
+                        button { class: "collapse graph-panel-toggle", r#type: "button", "aria-label": "Toggle planning graph details", "aria-controls": "planning-network-tab-panel", "aria-expanded": panel_expanded(), onclick: move |_| panel_expanded.toggle(), Icon { name: match panel_expanded() { true => "panel-open", false => "panel" } } }
                     }
                     div { id: "planning-network-tab-panel", class: "graph-panel-body", role: "tabpanel", "aria-labelledby": tab_id("planning-network", &tab()),
                         if tab() == "plans" {
@@ -635,4 +632,13 @@ fn reach<'a>(graph: &BTreeMap<&'a str, Vec<&'a str>>, starts: impl IntoIterator<
         }
     }
     seen
+}
+/// Fit a title within [`LABEL_LIMIT`] characters, ending a cut title with an ellipsis.
+pub(crate) fn short_label(title: &str) -> String {
+    let long = title.chars().count() > LABEL_LIMIT;
+    if long {
+        title.chars().take(LABEL_LIMIT - 1).chain(once('…')).collect()
+    } else {
+        title.to_string()
+    }
 }

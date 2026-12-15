@@ -882,7 +882,45 @@ function verifySkillCatalog(catalog, version) {
     return catalog;
 }
 const skillBundles = new Map();
-const skillHash = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+// SHA-256 round constants and initial state: fractional bits of the cube and square roots of the first primes.
+const SHA256_PRIMES = Array.from({ length: 312 }, (_, n) => n).filter((n) => n > 1 && Array.from({ length: n - 2 }, (_, i) => i + 2).every((d) => n % d));
+const sha256Bits = (value) => ((value - Math.floor(value)) * 0x100000000) >>> 0;
+const SHA256_K = Uint32Array.from(SHA256_PRIMES.slice(0, 64), (prime) => sha256Bits(Math.cbrt(prime)));
+const SHA256_H = Uint32Array.from(SHA256_PRIMES.slice(0, 8), (prime) => sha256Bits(Math.sqrt(prime)));
+// Browsers expose crypto.subtle only in secure contexts (HTTPS, localhost). A dev server reached by LAN
+// address over plain HTTP, as on a phone or tablet, has none, so the skill check falls back to this.
+function sha256Hex(input) {
+    const bytes = ArrayBuffer.isView(input) ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength) : new Uint8Array(input);
+    const padded = new Uint8Array(((bytes.length + 72) >>> 6) << 6);
+    padded.set(bytes);
+    padded[bytes.length] = 0x80;
+    const view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 8, Math.floor(bytes.length / 0x20000000));
+    view.setUint32(padded.length - 4, (bytes.length << 3) >>> 0);
+    const rotate = (value, bits) => (value >>> bits) | (value << (32 - bits));
+    const state = Uint32Array.from(SHA256_H);
+    const words = new Uint32Array(64);
+    for (let offset = 0; offset < padded.length; offset += 64) {
+        for (let i = 0; i < 16; i += 1) words[i] = view.getUint32(offset + i * 4);
+        for (let i = 16; i < 64; i += 1) {
+            const low = words[i - 15];
+            const high = words[i - 2];
+            words[i] = words[i - 16] + (rotate(low, 7) ^ rotate(low, 18) ^ (low >>> 3)) + words[i - 7] + (rotate(high, 17) ^ rotate(high, 19) ^ (high >>> 10));
+        }
+        let [a, b, c, d, e, f, g, h] = state;
+        for (let i = 0; i < 64; i += 1) {
+            const first = (h + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + ((e & f) ^ (~e & g)) + SHA256_K[i] + words[i]) | 0;
+            const second = ((rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+            [h, g, f, e, d, c, b, a] = [g, f, e, (d + first) | 0, c, b, a, (first + second) | 0];
+        }
+        [a, b, c, d, e, f, g, h].forEach((value, index) => { state[index] += value; });
+    }
+    return Array.from(state, (value) => value.toString(16).padStart(8, "0")).join("");
+}
+const skillHash = async (bytes) => {
+    const subtle = globalThis.crypto?.subtle;
+    return subtle ? Array.from(new Uint8Array(await subtle.digest("SHA-256", bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("") : sha256Hex(bytes);
+};
 window.acornSkill = {
     // base is the bundled skills/ catalog directory; id selects one declared skill.
     async load(base, version, id = "acorn") {

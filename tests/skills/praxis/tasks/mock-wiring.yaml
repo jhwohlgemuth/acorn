@@ -1,0 +1,15 @@
+id: mock-wiring
+name: Praxis fixture copied to isolated workspace
+inputs:
+  prompt: "Harness fixture-copy check only."
+  files:
+    - path: harness/fixture.txt
+      content: "praxis-waza-fixture\n"
+graders:
+  - type: file
+    name: fixture-present
+    config:
+      must_exist: [harness/fixture.txt]
+      content_patterns:
+        - path: harness/fixture.txt
+          must_match: ["^praxis-waza-fixture\\n?$"]

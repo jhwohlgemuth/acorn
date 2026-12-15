@@ -1,0 +1,11 @@
+id: unrelated-request
+name: Unrelated arithmetic does not invoke Praxis
+inputs:
+  prompt: "Explain why 2 plus 2 equals 4. Do not use tools."
+expected:
+  should_trigger: false
+graders:
+  - type: skill_invocation
+    name: praxis-not-invoked
+    config:
+      forbidden_skills: [praxis]

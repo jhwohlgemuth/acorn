@@ -6,12 +6,33 @@ function highlightCode(Prism, text, language) {
     const selected = aliases[language] || language;
     // Structured grammars tokenize long string lines linearly, so formatted metadata with long prose fields stays highlighted.
     const structured = ["diff", "javascript", "json", "turtle", "yaml", "zig"].includes(selected);
-    // Bound synchronous grammar work, including Markdown's costly long-line matching.
-    const bounded = structured ? text.length > 131_072 : text.length > 16_384 || text.split(/[\r\n]/).some((line) => line.length > 512);
-    if (bounded) return escapeCode(text);
     const detected = selected === "auto" ? (/^\s*[[{]/.test(text) ? "json" : /^\s*</.test(text) ? "markup" : "markdown") : selected;
+    // Bound synchronous grammar work. Markdown's inline patterns can match across lines and grow
+    // super-linearly with block size, so Markdown is tokenized one bounded block at a time.
+    const bounded = text.length > (structured ? 131_072 : detected === "markdown" ? 32_768 : 16_384);
+    if (bounded) return escapeCode(text);
     const grammar = Prism.languages[detected] || Prism.languages.markdown;
-    return Prism.highlight(text, grammar, detected);
+    if (grammar !== Prism.languages.markdown) return Prism.highlight(text, grammar, detected);
+    return markdownBlocks(text).map((block) => (block.length > 2_048 ? escapeCode(block) : Prism.highlight(block, grammar, "markdown"))).join("");
+}
+// Splits Markdown after blank lines, keeping front matter and fenced code whole, so the blocks join back to the text.
+function markdownBlocks(text) {
+    const blocks = [];
+    let start = 0;
+    let fence = "";
+    for (const match of text.matchAll(/[^\r\n]*(?:\r\n|[\r\n]|$)/g)) {
+        if (match[0] === "") break;
+        const line = match[0].replace(/[\r\n]+$/, "");
+        const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1] || "";
+        const end = match.index + match[0].length;
+        if (match.index === 0 && line.trimEnd() === "---") fence = "---";
+        else if (fence === "---") fence = line.trimEnd() === "---" ? "" : fence;
+        else if (fence) fence = marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker ? "" : fence;
+        else if (marker) fence = marker;
+        else if (line.trim() === "") { blocks.push(text.slice(start, end)); start = end; }
+    }
+    if (start < text.length) blocks.push(text.slice(start));
+    return blocks;
 }
 function lineStarts(text) {
     return [0, ...Array.from(text.matchAll(/\r\n|[\r\n]/g), (match) => match.index + match[0].length).filter((offset) => offset < text.length)];

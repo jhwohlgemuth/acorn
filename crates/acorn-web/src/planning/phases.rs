@@ -443,7 +443,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                 }
             }
             if !known { p { role: "status", class: "status", "The linked phase is not among the remaining phases." } }
-            details { class: "planning-group planning-epic-group planning-epics", open: true, "aria-label": "Epic coordination: {coordination.len()} {noun(coordination.len(), \"Epic\", \"Epics\")}",
+            details { class: "planning-group planning-epic-group planning-epics", "aria-label": "Epic coordination: {coordination.len()} {noun(coordination.len(), \"Epic\", \"Epics\")}",
                 summary { title: "Show or hide Epic coordination",
                     h3 { span { class: "planning-group-name", "Epic coordination" } span { class: "planning-column-count", "{coordination.len()}" } }
                 }

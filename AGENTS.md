@@ -14,9 +14,9 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 
 ## Context discipline
 
-- Do not read `progress.md` unless resuming planned work or a draft; then read only its relevant section.
+- Do not read `.wiki/progress.md` unless resuming planned work or a draft; then read only its relevant section.
 - Read the specific plan, module, or reference a task needs. Avoid repository-wide scans and full-file dumps when a focused read suffices.
-- Start a fresh session for unrelated work; carry state through `progress.md` checkpoints rather than conversation history.
+- Start a fresh session for unrelated work; carry state through `.wiki/progress.md` checkpoints rather than conversation history.
 
 ## Banner assets
 

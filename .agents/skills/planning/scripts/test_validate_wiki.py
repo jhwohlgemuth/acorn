@@ -177,6 +177,11 @@ class ValidatorTests(unittest.TestCase):
         root = self._repository(PLAN.replace("`example.txt`", "TBD"))
         self.assertTrue(any("exact write set is unresolved" in error for error in validate_repository(root)))
 
+    def test_progress_note_in_wiki_passes(self) -> None:
+        root = self._repository()
+        (root / ".wiki" / "progress.md").write_text("## Implementation\n\nNext: CALC-02 in [Example](features/example.md).\n", encoding="utf-8")
+        self.assertEqual(validate_repository(root), [])
+
     def test_valid_repository_passes(self) -> None:
         self.assertEqual(validate_repository(self._repository()), [])
 

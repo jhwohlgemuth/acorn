@@ -2,7 +2,7 @@ use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
 use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
 use crate::planning::detail::render::fence_language;
 use crate::planning::detail::{commands, file as plan_file};
-use crate::planning::network::{analysis, blocked, cycles, describe, kind_label, network, Filters, Network};
+use crate::planning::network::{analysis, blocked, cycles, describe, kind_label, network, short_label, Filters, Network};
 use crate::planning::overview::{arrange, groups, provenance, queue, related_research, source_mode, Arrangement, Diagnostics, PlanSort, Row};
 use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card, Details, Gap, PhaseSort};
 use crate::planning::search::{
@@ -952,6 +952,15 @@ fn test_plan_network_seeds_a_distinct_centred_ring_deterministically() {
         .iter()
         .fold((0.0, 0.0), |(x, y), node| (x + node.x / count, y + node.y / count));
     assert!((x - 400.0).abs() < 1.0 && (y - 400.0).abs() < 1.0);
+}
+#[test]
+fn test_plan_network_short_labels_end_cut_titles_with_an_ellipsis() {
+    let exact = "a".repeat(32);
+    assert_eq!(short_label("Short title"), "Short title");
+    assert_eq!(short_label(&exact), exact);
+    let cut = short_label(&format!("{}é tail", "ü".repeat(31)));
+    assert_eq!(cut.chars().count(), 32);
+    assert_eq!(cut, format!("{}…", "ü".repeat(31)));
 }
 #[test]
 fn test_planning_assets_are_accepted_only_inside_wiki_folders() {

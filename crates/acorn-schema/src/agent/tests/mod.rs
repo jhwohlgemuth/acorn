@@ -62,6 +62,14 @@ fn test_front_matter_to_markdown_includes_delimiters() {
     assert!(markdown.ends_with("---"));
 }
 #[test]
+fn test_harness_github_copilot_round_trips() {
+    assert_eq!(Harness::from("GitHub Copilot"), Harness::Copilot);
+    assert_eq!(Harness::Copilot.to_string(), "GitHub Copilot");
+    let encoded = serde_json::to_string(&Harness::Copilot).expect("serialize harness");
+    assert_eq!(encoded, r#""GitHub Copilot""#);
+    assert_eq!(serde_json::from_str::<Harness>(&encoded).expect("deserialize harness"), Harness::Copilot);
+}
+#[test]
 fn test_model_details_selector_explains_unresolved_models() {
     let not_open = ModelDetails {
         id: Some("acme/closed".to_string()),

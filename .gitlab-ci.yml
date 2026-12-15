@@ -205,6 +205,103 @@ test-docs:
     - git diff --exit-code -- CommandLineHelp.md
     - make book
 
+# Offline agent-skill checks: Waza specs, grader tests and mock harness, plus the Praxis
+# rubric. Model-backed runs (`make skill-test-real`) stay manual and local.
+.skill-paths: &skill-paths
+  - .gitlab-ci.yml
+  - .waza.yaml
+  - .agents/skills/planning/**/*
+  - .agents/skills/praxis/**/*
+  - Makefile
+  - crates/acorn-cli/assets/skills/acorn/**/*
+  - tests/skills/**/*
+  - scripts/package-skills.py
+  - scripts/skills-eval.py
+  - scripts/tests/test_package_skills.py
+  - scripts/tests/test_skills_eval.py
+  - tests/fixtures/praxis-rubric/**/*
+
+.rubric-paths: &rubric-paths
+  - .gitlab-ci.yml
+  - .agents/skills/praxis/**/*
+  - Makefile
+  - tests/fixtures/praxis-rubric/**/*
+
+.skill-tools:
+  extends: .rust-arm64
+  variables:
+    # Full history, so merge requests can diff against their base commit.
+    GIT_DEPTH: "0"
+    AST_GREP_VERSION: "0.51.4"
+    AST_GREP: $CI_PROJECT_DIR/target/tools/ast-grep/node_modules/.bin/ast-grep
+  hooks:
+    pre_get_sources_script:
+      - rm -f "${CI_PROJECT_DIR}/.git/index.lock" "${CI_PROJECT_DIR}/.git/shallow.lock"
+  before_script:
+    - command -v python3 >/dev/null || (apt-get update && apt-get install --no-install-recommends --yes python3)
+    - npm install --no-save --no-audit --no-fund --prefix target/tools/ast-grep "@ast-grep/cli@${AST_GREP_VERSION}"
+    - '"$AST_GREP" --version'
+
+test-skills:
+  extends: .skill-tools
+  stage: test
+  timeout: 20 minutes
+  variables:
+    WAZA_VERSION: "0.42.5"
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $RUN_EXTENDED_TESTS == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *skill-paths
+  script:
+    - |
+      case "$(uname -m)" in
+        aarch64|arm64) waza_asset=waza-linux-arm64 ;;
+        x86_64|amd64) waza_asset=waza-linux-amd64 ;;
+        *) echo "Unsupported Waza architecture: $(uname -m)" >&2; exit 1 ;;
+      esac
+      waza_url="https://github.com/microsoft/waza/releases/download/v${WAZA_VERSION}"
+      mkdir -p target/tools/waza
+      curl -fsSL --retry 3 "${waza_url}/${waza_asset}" -o "target/tools/waza/${waza_asset}"
+      curl -fsSL --retry 3 "${waza_url}/checksums.txt" -o target/tools/waza/checksums.txt
+      (cd target/tools/waza && grep -E "^[[:xdigit:]]{64}[[:space:]]+\*?${waza_asset}\$" checksums.txt | sha256sum --check --strict -)
+      install -m 0755 "target/tools/waza/${waza_asset}" target/tools/waza/waza
+    - target/tools/waza/waza --version
+    # Merge requests test the skills their changes touch; main and scheduled pipelines test all of them.
+    - |
+      waza="${CI_PROJECT_DIR}/target/tools/waza/waza"
+      if [ "$CI_PIPELINE_SOURCE" = merge_request_event ]; then
+        skills="$(git diff --name-only "${CI_MERGE_REQUEST_DIFF_BASE_SHA}...HEAD" | python3 scripts/skills-eval.py select)"
+        echo "Changed skills: ${skills:-none}"
+        for skill in $skills; do make skill-test SKILL="$skill" WAZA="$waza"; done
+      else
+        make skills-test WAZA="$waza"
+      fi
+
+test-rubric:
+  extends: .skill-tools
+  stage: test
+  timeout: 15 minutes
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule" && $RUN_EXTENDED_TESTS == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - .gitlab-ci.yml
+        - .agents/skills/praxis/**/*
+        - Makefile
+        - tests/fixtures/praxis-rubric/**/*
+        - "**/*.rs"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *rubric-paths
+  script:
+    - make rubric-test
+    - make rubric-baseline
+    # Error-severity findings on lines a merge request changes fail the job.
+    - if [ "$CI_PIPELINE_SOURCE" = merge_request_event ]; then make rubric-check RUBRIC_BASE="$CI_MERGE_REQUEST_DIFF_BASE_SHA"; fi
+
 # --------------------------------------------------------- extended-test ----
 
 fuzz-smoke:

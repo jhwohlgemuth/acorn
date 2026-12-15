@@ -9,14 +9,13 @@ const context = { window: {} };
 runInNewContext(await readFile(new URL("vendor/prism.js", import.meta.url), "utf8"), context);
 runInNewContext(await readFile(new URL("syntax.js", import.meta.url), "utf8"), context);
 const highlight = (text, language) => context.highlightCode(context.Prism, text, language);
-test("bounded highlighting still tokenizes content at the size and line limits", () => {
-    const line = "x".repeat(511) + "\n";
-    const text = line.repeat(32);
+test("bounded highlighting still tokenizes Markdown blocks at the size limits", () => {
     let calls = 0;
     const prism = { languages: { markdown: {} }, highlight: (input) => { calls += 1; return input; } };
-    assert.equal(context.highlightCode(prism, text, "text"), text);
-    assert.equal(context.highlightCode(prism, "x".repeat(512), "text"), "x".repeat(512));
-    assert.equal(calls, 2);
+    const block = "x".repeat(2_046) + "\n\n";
+    assert.equal(context.highlightCode(prism, "x".repeat(2_048), "text"), "x".repeat(2_048));
+    assert.equal(context.highlightCode(prism, block.repeat(16), "markdown"), block.repeat(16));
+    assert.equal(calls, 17);
 });
 test("code highlighting escapes hostile HTML and preserves literal text", () => {
     const text = '{"title":"<script>alert(1)</script>","valid":true,"count":2}';
@@ -32,13 +31,11 @@ test("line offsets preserve blank lines and normalize newline boundaries", () =>
         assert.deepEqual(Array.from(context.lineStarts(text)), expected);
     }
 });
-test("oversized documents and long lines bypass Prism without losing or interpreting text", () => {
+test("oversized documents bypass Prism without losing or interpreting text", () => {
     const inputs = [
         "Some research words here. ".repeat(4923) + "\n",
-        ("x".repeat(511) + "\n").repeat(32) + "x",
-        "x".repeat(513),
-        "short\r\n" + "x".repeat(513) + "\n",
-        '<img src=x onerror="alert(1)">&'.repeat(30) + "\n",
+        ("x".repeat(511) + "\n").repeat(64) + "x",
+        '<img src=x onerror="alert(1)">&'.repeat(1_100) + "\n",
     ];
     // No Prism object: any attempt to tokenize the fallback inputs fails this test.
     for (const text of inputs) {
@@ -48,6 +45,25 @@ test("oversized documents and long lines bypass Prism without losing or interpre
             assert.equal(html.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"), text);
         }
     }
+});
+test("Markdown blocks split after blank lines and keep front matter and fenced code whole", () => {
+    const text = "---\na: 1\n\nb: 2\n---\n# T\n\npara\r\n\r\n```\nx\n\ny\n```\nend";
+    assert.deepEqual(Array.from(context.markdownBlocks(text)), ["---\na: 1\n\nb: 2\n---\n# T\n\n", "para\r\n\r\n", "```\nx\n\ny\n```\nend"]);
+    assert.deepEqual(Array.from(context.markdownBlocks("````\n```\n\n````\n\ntail")), ["````\n```\n\n````\n\n", "tail"]);
+    assert.deepEqual(Array.from(context.markdownBlocks("")), []);
+});
+test("Markdown with long lines is highlighted except blocks over the block limit", async () => {
+    const long = '<img src=x onerror="alert(1)">&*a* '.repeat(80);
+    const text = `# Title\n\n${long}\n\n${"Prose with `code` and **bold**. ".repeat(40)}\n\n\`\`\`js\nconst a = 1;\n\nconst b = 2;\n\`\`\`\n`;
+    const html = highlight(text, "markdown");
+    assert.match(html, /token title/);
+    assert.match(html, /token bold/);
+    assert.match(html, /token code/);
+    assert.ok(html.includes(context.escapeCode(long + "\n\n")));
+    assert.equal(html.replace(/<[^>]*>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"), text);
+    const skill = await readFile(new URL("../../acorn-cli/assets/skills/acorn/SKILL.md", import.meta.url), "utf8");
+    assert.ok(skill.split("\n").some((line) => line.length > 512));
+    assert.match(highlight(skill, "markdown"), /token front-matter-block[\s\S]*token title[\s\S]*token code-snippet/);
 });
 test("structured grammars highlight long prose lines and bypass Prism only for oversized documents", () => {
     const prose = "Reflected light reveals patterns in an imagined garden. ".repeat(20);

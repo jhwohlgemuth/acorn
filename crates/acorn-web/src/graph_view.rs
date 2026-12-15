@@ -8,7 +8,7 @@ use crate::ui::Icon;
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
 
-/// Saved-view key of the Plan Network diagram; the research Graph uses the script's default key.
+/// Saved-view key of the Planning Graph diagram; the research Graph uses the script's default key.
 pub(crate) const PLANNING_VIEW_STORAGE: &str = "acorn.planning.network.view.v1";
 
 /// Line ends trimmed so arrows stop at node circles.

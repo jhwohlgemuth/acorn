@@ -3,7 +3,7 @@ type: Plan
 title: Rust browser and Tauri desktop workspace for ACORN tools
 description: Prioritize desktop and web capability and UX; consolidate testing and acceptance at the end, defer Needle indefinitely, and retain the deferred Windows track.
 created: "2026-11-07"
-updated: "2026-12-13"
+updated: "2026-12-15"
 difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
@@ -41,7 +41,7 @@ ABW remains the shared shell, host authority, acceptance and publication umbrell
 | Non-RAD concepts, reasoning and nanopublications | [Ontology, Reasoning, and Nanopublications](../ontology-reasoning/index.md) | Extends the read-only Graph after RAD graph acceptance; ABW-65 identity/source behavior remains the baseline |
 | Existing RAD templates, graph, theme and agent chat | TPL, GPH, USW and ACK plans | These remain separately owned acceptance/implementation children rather than missing ABW features |
 | Publishable workspace design system for downstream apps and agents | [Workspace design system publication](../../refactors/published-workspace-design-system.md) | Consumes the shared production UI, catalog, Storybook and theme contract; static consumption does not replace native ABW behavior or acceptance |
-| `.wiki` portfolio browsing and the multi-skill development workflow | [Planning workspace](../planning-workspace/index.md) | Reuses ABW local/remote buckets, persistence, file trees, tabs/drawers, graph patterns, credentials and native Save; adds no parallel shell or source authority |
+| `.wiki` portfolio browsing and the multi-skill development workflow | Implemented in the shared ACORN workspace | Browser evidence and remaining platform acceptance are recorded in the [native capability matrix](../../../crates/acorn-desktop/acceptance/capability-matrix.md#planning-and-skill-migration-closeout-december-15-2026); ABW-08/09/14/15/97 own outstanding observations. No parallel shell or source authority was added. |
 
 The principal remaining ABW work is:
 
@@ -270,7 +270,7 @@ The original IDs and headings below remain stable for worksheet references. Capa
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: implemented desktop release schema/identity contract and accepted pending-channel browser UI; consume verified publication metadata only for channels already published, without waiting for publication; Windows channels remain explicitly deferred
-- Exact write set: `crates/acorn-desktop/release/manifest.rs` (new shared portable contract), `crates/acorn-desktop/release/manifest.json` (new), `crates/acorn-web/src/lib.rs`, `crates/acorn-web/src/release.rs` (new), `xtask/src/application_release/desktop.rs` (new), `crates/acorn-web/src/skill.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Exact write set: `crates/acorn-desktop/release/manifest.rs` (new shared portable contract), `crates/acorn-desktop/release/manifest.json` (new), `crates/acorn-web/src/lib.rs`, `crates/acorn-web/src/release.rs` (new), `xtask/src/application_release/desktop.rs` (new), `crates/acorn-web/src/skill/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Current evidence: November 30: Install consumes the same bundled validator as xtask, renders available artifact version/architecture/hash/component evidence and safe links, and hides downloads/commands for pending, unavailable or deferred rows. Current channels remain pending; Windows is deferred. Compile checks pass; available/unavailable fixture runtime acceptance remains final-stage work.
 - Primary integration lock: shared Install route and release presentation
 - Outcome: Replace pending-only GUI channel rows with bundled, schema-checked publication metadata when the implemented release contract and the actual channels supply it. Add available/pending/unavailable fixtures without fabricating installability.
@@ -293,7 +293,7 @@ The original IDs and headings below remain stable for worksheet references. Capa
 - Status: blocked
 - Budget: 5 active hours maximum
 - Prerequisites: restore working native Save dialogs on this macOS session; the same disabled state reproduces in Apple TextEdit. The optimized package and Skill manifest are now rebuilt/verified.
-- Exact write set: temporary Skill ZIP under `/tmp/` or ignored `target/desktop-validation/`, `crates/acorn-desktop/README.md`, `progress.md`, `.wiki/features/acorn-browser-workspace/index.md`
+- Exact write set: temporary Skill ZIP under `/tmp/` or ignored `target/desktop-validation/`, `crates/acorn-desktop/README.md`, `.wiki/progress.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: native application interaction
 - Current evidence: ACORN archive cancellation works; ZIP and SKILL.md Save remain disabled in writable destinations. November 30 comparison reproduced disabled Save in a newly created disposable Apple TextEdit document, both Documents and `/private/tmp`, confirmed visually. This supports a system-level failure; no ACORN-specific defect is established and no application workaround or privacy change was made. Native Save acceptance (PDF 5.5/5.6) remains blocked on restoring the system dialog. The optimized app launches and verifies companion integrity; its Save panel is still disabled and cancellation works. The TextEdit probe close timed out in computer control; its process was not killed to avoid affecting another document. Retain checks 5.5/5.6 as blocked.
 - Outcome: Launch the current local app, exercise native archive Save/cancel against the bundled Skill and verify saved bytes against its manifest; no user document is opened.
@@ -578,7 +578,7 @@ All Windows-only work remains deferred until explicit owner resumption, regardle
 - Status: blocked
 - Budget: 5 active hours maximum
 - Prerequisites: owner explicitly resumes Windows work; ABW-24; collision-checked publisher/package ID from ABW-24; authorized submission account and native Windows host; upstream review completion is external waiting
-- Exact write set: `packaging/applications.json`, `crates/acorn-web/src/skill.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-desktop/release/winget/` (new, generated versioned manifest set), `crates/acorn-desktop/acceptance/winget.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: `microsoft/winget-pkgs`
+- Exact write set: `packaging/applications.json`, `crates/acorn-web/src/skill/mod.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-desktop/release/winget/` (new, generated versioned manifest set), `crates/acorn-desktop/acceptance/winget.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: `microsoft/winget-pkgs`
 - Primary integration lock: WinGet desktop package publication
 - Outcome: Generate validated version/installer/locale manifests against the signed release bytes, submit them to WinGet and establish public installability of the ACORN GUI with correct silent install, upgrade and uninstall metadata.
 - Focused validation: `winget validate` on the manifest set; local-manifest installation before submission; after acceptance refresh the public source, find the exact ID/version, install/launch/upgrade/uninstall and verify app/skill version plus preservation of the standalone CLI. Record submission URL, accepted revision and public source result.
@@ -590,7 +590,7 @@ All Windows-only work remains deferred until explicit owner resumption, regardle
 - Status: blocked
 - Budget: 5 active hours maximum
 - Prerequisites: owner explicitly resumes Windows work; ABW-24; authorized maintainer-owned public bucket frozen by ABW-24; native Windows host
-- Exact write set: `packaging/applications.json`, `crates/acorn-web/src/skill.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-desktop/release/scoop/acorn-desktop.json` (new), `crates/acorn-desktop/acceptance/scoop.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: ACORN public Scoop bucket frozen by ABW-24
+- Exact write set: `packaging/applications.json`, `crates/acorn-web/src/skill/mod.rs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-desktop/release/scoop/acorn-desktop.json` (new), `crates/acorn-desktop/acceptance/scoop.md` (new), `.wiki/features/acorn-browser-workspace/index.md`; external system: ACORN public Scoop bucket frozen by ABW-24
 - Primary integration lock: Scoop desktop package publication
 - Outcome: Publish an architecture-aware desktop manifest for the complete Windows archive, verified SHA-256 values, GUI shortcut, WebView2 prerequisite and pinned update metadata. Keep executable shims distinct from `acorn` and avoid scripts that edit user agent folders.
 - Focused validation: Manifest/schema validation and update detection; add the public bucket on a clean Windows account, install, launch, update and uninstall; check published hashes, app/skill version, offline operations, resource paths, shortcut cleanup and preservation of CLI/exported skills.

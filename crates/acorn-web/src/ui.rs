@@ -236,6 +236,10 @@ pub(crate) fn ChoiceField(
     widths: Vec<usize>,
     #[props(default)] disabled: bool,
     #[props(default)] icons: Vec<&'static str>,
+    #[props(default)] leading: Vec<Element>,
+    /// Options shown per page when the bar overflows into chevron mode.
+    #[props(default = 3)]
+    page: usize,
     onchange: EventHandler<String>,
 ) -> Element {
     let widths: Vec<_> = (0..choices.len()).map(|index| widths.get(index).copied().unwrap_or(width)).collect();
@@ -249,7 +253,7 @@ pub(crate) fn ChoiceField(
     });
     rsx! {
         fieldset { class: "field vocabulary-field choice-field", legend { "{label}" }
-            div { class: "choice-control",
+            div { class: "choice-control", "data-choice-page": page,
                 button { class: "choice-arrow", r#type: "button", "aria-label": "Previous {label} options", title: "Previous {label} options",
                     onclick: move |_| script::scroll_choice(label, -1),
                     svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true",
@@ -261,7 +265,7 @@ pub(crate) fn ChoiceField(
                         for (index, (option, abbreviation, title)) in choices.into_iter().enumerate() {
                             button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(), "aria-label": icons.get(index).map(|_| abbreviation.clone()),
                                 onclick: move |_| { onchange.call(option.clone()); script::scroll_choice_into_view(label); },
-                                if let Some(icon) = icons.get(index).copied() { Icon { name: icon } } else { "{abbreviation}" }
+                                if let Some(icon) = icons.get(index).copied() { Icon { name: icon } } else { {leading.get(index).cloned()} "{abbreviation}" }
                             }
                         }
                     }
@@ -940,7 +944,7 @@ fn InfoPage(page: String) -> Element {
                         div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }
                     }
                 },
-                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { "ACORN Research Intelligence provides local research tools. The matching ACORN, Planning and Praxis skills explain their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools with a matching agent skill. Desktop development builds add native file dialogs and opt-in agent assistance." } } } Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
+                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { "ACORN Research Intelligence provides local research tools. The matching ACORN, Planning and Praxis skills explain their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools, read-only planning portfolios and three agent skills. Desktop development builds add native file dialogs and opt-in agent assistance." } } } PlanningAbout {} Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
                     for (id, name, url) in [("claude", "Claude", "https://claude.com/product/overview"), ("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
                         a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20", "data-mark": id } "{name}" }
                     }
@@ -1027,6 +1031,31 @@ pub(crate) fn parse_storage_status(value: &Value) -> (usize, bool, Option<u64>, 
         value["usage"].as_u64(),
         value["quota"].as_u64(),
     )
+}
+#[component]
+fn PlanningAbout() -> Element {
+    rsx! {
+        section { class: "card about-planning", h2 { "Research and planning in one workspace" }
+            p { "Browse research activities alongside read-only planning portfolios. Load a local folder, a public GitHub or GitLab repository, or an authorized repository snapshot; each source keeps its own identity." }
+            p { "Planning includes an ordered Overview, Phase Tracker, Graph and Search. Project wikis can relate to research files in their own project; standalone wikis remain independent." }
+            div { class: "actions", Link { to: Route::Page { page: "planning".into() }, "Open Planning →" } }
+            p { class: "small muted", "Planning behavior draws on the open-source OKF Plan Browser. ACORN implements it in the existing workspace; viewing a plan does not execute it or change its source." }
+        }
+        section { class: "card about-planning about-okf", h2 { "Open Knowledge Format" }
+            p { "Planning portfolios follow the idea behind the Open Knowledge Format (OKF), an open, vendor-neutral specification introduced by Google Cloud for knowledge that people and AI agents both read: a directory of Markdown files with YAML frontmatter, cross-linked with ordinary Markdown links and kept in version control." }
+            p { "A " code { ".wiki" } " portfolio uses the same building blocks. Each plan is a Markdown file whose frontmatter names its " code { "type" } ", such as " code { "Plan" } " or " code { "Epic" } "; plans link to each other and to the code they change, and agents maintain them through the Planning skill. ACORN does not validate portfolios against OKF: folder plans use " code { "index.md" } " as the plan itself, a filename OKF reserves for directory listings." }
+            div { class: "actions",
+                a { href: "https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md", target: "_blank", rel: "noopener noreferrer", "Read the OKF specification ↗" }
+                a { href: "https://cloud.google.com/blog/products/data-analytics/how-the-open-knowledge-format-can-improve-data-sharing", target: "_blank", rel: "noopener noreferrer", "Google Cloud announcement ↗" }
+            }
+            p { class: "small muted", "OKF v0.3 · Apache-2.0 · announced June 12, 2026." }
+        }
+        section { class: "card about-planning", h2 { "Skills and releases" }
+            p { "The ACORN, Planning and Praxis agent skills can be inspected and downloaded. Contributors can check them with offline Waza evaluations; model-backed comparisons are optional and may contact a configured provider." }
+            p { "Browser tools run locally by default. Repository downloads contact the selected host, and Desktop agent assistance requires a separate selection and consent. Desktop installation channels are listed on Install with their current availability." }
+            div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "View Skills →" } Link { to: Route::Page { page: "install".into() }, "View release options →" } }
+        }
+    }
 }
 /// Build and validate a workspace from a bundled template.
 pub(crate) async fn prepare_template(id: &str, format: &MimeType) -> Result<Workspace, String> {

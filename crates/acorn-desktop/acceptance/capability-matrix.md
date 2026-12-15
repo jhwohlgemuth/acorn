@@ -2,6 +2,15 @@
 
 This is an implementation inventory, not acceptance evidence. Updated November 30, 2026 against the current CLI help and all 72 rows of `tests/fixtures/routing/parity.json`. User acceptance is deferred. “Planned” means no corresponding desktop IPC is exposed.
 
+## Planning and skill migration closeout (December 15, 2026)
+
+| Surface | Observed evidence | Remaining acceptance owner |
+| --- | --- | --- |
+| Browser About, Skills and Planning | Release Chromium `planning-closeout-smoke.mjs`: About overview, three skill ZIP downloads with SHA-256 shown in UI, sample project/standalone wiki modes, six top-priority badges, plan drawer Escape focus return, four Planning tabs and 375px emulated forced colors passed. The packaged web artifact has one WASM payload and a verified skill catalog. The broader parity script advances past its repaired sample count but stops at an older 480px drawer-width assertion (current measured width 648px), before its Planning section. | ABW-08/09: broader parity, other engines, real high-contrast rendering, screen readers, remote multi-bucket and no-JavaScript behavior where applicable. |
+| Waza development loop | Waza v0.42.5 offline ACORN/Planning/Praxis suites passed spec coverage, preflight, 12 grader tests and three mock runs; 11 Praxis rules passed with ast-grep 0.51.4. Model-backed evaluations were not run. | CI execution remains to be observed; contributor workflow is in `CONTRIBUTING.md`. |
+| Desktop Planning and Skills | Shared Dioxus code and native Save catalog contract are implemented; this Windows host has no accepted Desktop package. A prior macOS Save dialog also remained disabled in TextEdit. | ABW-97 and ABW-14/15/09: packaged native Save/cancel/hash parity, local folder navigation, keyboard and screen-reader observations. Windows release remains deferred under ABW-13/77. |
+| Full gates and publication | `cargo fmt -p acorn-web --check`, focused web Clippy/tests (70 Planning tests), `make check-wasm`, mdBook build and `git diff --check` passed. `make lint` and workspace Clippy could not execute vendored `protoc.exe` on this Windows host (DLL relocation error 623); no publication was performed. | Repeat serialized gates on a healthy host before release; ABW release/package acceptance owns publication. |
+
 ## Implemented boundary
 
 The bundled `main` window may invoke only `ask`, `cancel_ask`, `companion_status`, `control_daemon_service`, `control_server`, `credential_status`, `delete_credential`, `discard_export`, `generate_credential`, `model_metadata`, `open_extension`, `open_folder`, `open_text`, `prepare_bag_export`, `prepare_export`, `prepare_model_config`, `provision_runner`, `renderer_status`, `run_automation`, `run_local`, `run_mcp`, `save_credential`, `save_export`, `save_mcp_bundle`, `save_skill_archive`, `save_snapshot`, `save_text`, `select_automation`, `select_mcp_configuration`. No generic shell, process, filesystem, remote-origin, or updater permission is granted. Ordinary shared WASM tools work without the companion.

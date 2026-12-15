@@ -263,7 +263,9 @@ input[type=file]::file-selector-button{background:var(--hover);color:var(--text)
 .workspace .choice-bar button[aria-pressed=true]:not(:disabled){border:0;background:transparent;color:var(--link);box-shadow:none;transform:none}
 .choice-control{display:inline-grid;grid-template-columns:auto minmax(0,1fr) auto;width:fit-content;max-width:100%;min-width:0;vertical-align:top}
 .choice-control[data-overflow=true]{width:100%;border:1px solid var(--border);border-radius:7px;background:var(--canvas)}
-.choice-control[data-overflow=true] .choice-bar{grid-template-columns:none;grid-auto-columns:var(--choice-page-width,80px);border:0;border-radius:0}
+/* Paged bars have no inline padding, so each page starts at the visible edge with no neighbor peeking in. */
+.choice-control[data-overflow=true] .choice-bar{grid-template-columns:none;grid-auto-columns:var(--choice-page-width,80px);padding-inline:0;border:0;border-radius:0}
+.choice-control[data-overflow=true] .choice-bar::before{left:0}
 .choice-field{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
 .choice-scroll{min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .choice-control:not([data-overflow=true]) .choice-scroll{grid-column:1/-1}
@@ -513,7 +515,7 @@ h1:focus{outline:none}
 .agent-links{display:flex;flex-wrap:wrap;gap:16px}
 .agent-links a{display:flex;align-items:center;gap:8px;font-size:12px}
 .agent-links img{border-radius:3px;flex:none}
-.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.technology-card,.agent-links) img:is([data-mark=rust],[data-mark=codex],[data-mark=copilot],[data-mark=claude]){filter:invert(1)}
+.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.technology-card,.agent-links,.workflow-toolbar) img:is([data-mark=rust],[data-mark=codex],[data-mark=copilot],[data-mark=claude]){filter:invert(1)}
 .technology-card img[data-mark=dioxus-dark],.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) .technology-card img[data-mark=dioxus]{display:none}
 .workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) .technology-card img[data-mark=dioxus-dark]{display:block}
 .ai-disclosure h2{margin:12px 0 8px;font-size:14px}
@@ -1183,16 +1185,26 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .workflow-grid .card{margin:0}
 .workflow-grid p{font-size:13px}
 .workflow-filters{margin:16px 0}
+.workflow-filters button{min-height:32px;padding:5px 11px}
+.workflow-toolbar{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:16px 0}
+.workflow-toolbar>.workflow-filters{margin:0}
+/* Stretch so the choice field sizes from the toolbar, not its own overflow state. */
+.workflow-agent{flex-wrap:nowrap;align-self:stretch;max-width:100%}
+.workflow-agent .choice-field{flex:1 1 auto;margin:0;padding:0;border:0;min-width:0}
+.workflow-agent .choice-field>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.workspace .workflow-toolbar .choice-bar button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.workflow-toolbar .choice-bar :is(.choice-mark,.icon){flex:none;width:14px;height:14px;border-radius:3px}
+.workflow-toolbar .choice-bar button[aria-pressed=false] :is(.choice-mark,.icon){opacity:.7}
 .workflow-empty{margin:0 0 16px}
 .filter-count{margin-left:7px;color:var(--muted)}
 .workflow-example{--workflow-accent:#98c379;display:flex;flex-direction:column;gap:12px;border-color:color-mix(in srgb,var(--workflow-accent) 35%,var(--border));background:color-mix(in srgb,var(--workflow-accent) 5%,var(--card))}
-.workflow-example[data-category=Convert]{--workflow-accent:#61afef}
-.workflow-example[data-category=Inspect]{--workflow-accent:#e5c07b}
-.workflow-example[data-category=Review]{--workflow-accent:#c678dd}
+.workflow-example[data-tone="1"]{--workflow-accent:#61afef}
+.workflow-example[data-tone="2"]{--workflow-accent:#e5c07b}
+.workflow-example[data-tone="3"]{--workflow-accent:#c678dd}
 :is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .workflow-example{--workflow-accent:#00662c}
-:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .workflow-example[data-category=Convert]{--workflow-accent:#005a9c}
-:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .workflow-example[data-category=Inspect]{--workflow-accent:#825000}
-:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .workflow-example[data-category=Review]{--workflow-accent:#7141a0}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .workflow-example[data-tone="1"]{--workflow-accent:#005a9c}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .workflow-example[data-tone="2"]{--workflow-accent:#825000}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .workflow-example[data-tone="3"]{--workflow-accent:#7141a0}
 .workflow-header{display:flex;align-items:flex-start;gap:12px}
 .workflow-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:9px;background:color-mix(in srgb,var(--workflow-accent) 14%,transparent);color:var(--workflow-accent)}
 .workflow-intro{flex:1;min-width:0}
@@ -1214,10 +1226,44 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .workspace:not(:is([data-theme=light],[data-theme=retro],[data-theme=uswds])) .channel-mark:not([data-brand=windows]) img{filter:invert(1)}
 .channel-row h3{margin:0}
 .channel-row p{margin:6px 0 0}
-.info-page[data-page=skill]>.card .actions{margin-top:16px}
-.info-page[data-page=skill]>.card .actions .copy-code{font:inherit;font-weight:500;min-height:36px;padding:9px 13px}
+/* Section links: shown on hover or focus, always on touch screens; targets clear the sticky mobile bar. */
+.section-link{margin-left:8px;color:var(--muted);font-weight:400;text-decoration:none;opacity:0;transition:opacity .15s ease}
+:is(h2,summary):hover>.section-link,.section-link:focus-visible{opacity:1}
+.section-link:hover{color:var(--link)}
+@media(hover:none){.section-link{opacity:.6}}
+:is(.skills-panel [id],#downloaded-skills){scroll-margin-top:16px}
+@media(max-width:700px),(max-height:500px) and (max-width:1000px){:is(.skills-panel [id],#downloaded-skills){scroll-margin-top:72px}}
+.skill-install{display:flex;flex-direction:column}
+.skill-install>details{margin-bottom:12px}
+.skill-downloads{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;width:fit-content;max-width:100%;margin:8px 0 0 auto}
+.skill-downloads>button,.skill-downloads>.copy-code{justify-content:center;width:100%;min-height:36px;padding:9px 13px;font:inherit;font-weight:500;white-space:nowrap}
+.skill-downloads>.copy-code .icon,.skill-downloads>button .icon{width:16px;height:16px}
+/* Match the 24px gap between the other Skills sections; workflow examples end without one. */
+.skill-contract{margin-top:24px}
+.skill-contract .contract-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
+.contract-item{padding:14px 16px;border:1px solid var(--border);border-left:3px solid var(--link);border-radius:8px;background:color-mix(in srgb,var(--link) 4%,var(--card))}
+.contract-item h3{margin:0 0 6px;font-size:14px}
+.contract-item p{margin:0;font-size:13px;color:var(--muted)}
+.rubric-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 14px}
+.rubric-summary>.small{margin-right:auto}
+.severity-badge{--severity:#98c379;display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--severity) 45%,transparent);background:color-mix(in srgb,var(--severity) 14%,transparent);color:var(--severity);font-size:11px;font-weight:650;text-transform:capitalize;white-space:nowrap}
+.severity-badge[data-severity=error]{--severity:#e06c75}
+.severity-badge[data-severity=warning]{--severity:#e5c07b}
+.severity-badge[data-severity=hint]{--severity:#61afef}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .severity-badge[data-severity=error]{--severity:#b50909}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .severity-badge[data-severity=warning]{--severity:#825000}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .severity-badge[data-severity=hint]{--severity:#005a9c}
+.table-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:8px}
+.skill-rubric{width:100%;border-collapse:collapse;font-size:13px}
+.skill-rubric th,.skill-rubric td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+.skill-rubric thead th{position:sticky;top:0;background:var(--side);color:var(--muted);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.06em}
+.skill-rubric tbody tr:last-child>*{border-bottom:0}
+.skill-rubric tbody tr:hover{background:var(--hover)}
+.skill-rubric tbody th{font-weight:500;white-space:nowrap}
+.skill-rubric td:last-child{white-space:nowrap;color:var(--muted)}
 @media(max-width:700px){
 .workflow-grid{grid-template-columns:minmax(0,1fr)}
+.skill-downloads{grid-auto-flow:row;width:100%}
 }
 .geospatial-map{position:relative;height:390px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#1e2227}
 .organization-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin:24px 0}
@@ -2148,9 +2194,9 @@ main:has(.home) .page-toolbar{position:fixed;top:12px;right:80px;margin:0;z-inde
 .workspace[data-theme=uswds] .results .status:not(.invalid){color:#005ea2}
 .workspace[data-theme=uswds] .info-page:is([data-page=portfolio],[data-page=dashboard]){--link:#005ea2}
 .workspace[data-theme=uswds] .workflow-example{--workflow-accent:#005ea2}
-.workspace[data-theme=uswds] .workflow-example[data-category=Convert]{--workflow-accent:#005ea2}
-.workspace[data-theme=uswds] .workflow-example[data-category=Inspect]{--workflow-accent:#775540}
-.workspace[data-theme=uswds] .workflow-example[data-category=Review]{--workflow-accent:#1a4480}
+.workspace[data-theme=uswds] .workflow-example[data-tone="1"]{--workflow-accent:#005ea2}
+.workspace[data-theme=uswds] .workflow-example[data-tone="2"]{--workflow-accent:#775540}
+.workspace[data-theme=uswds] .workflow-example[data-tone="3"]{--workflow-accent:#1a4480}
 .workspace[data-theme=uswds] .folder-icon{color:#005ea2}
 .workspace[data-theme=uswds] .upload-icon{color:#005ea2}
 .workspace[data-theme=uswds] .celebration-piece{color:#005ea2}
@@ -2277,7 +2323,7 @@ html[data-theme=uswds] .skip{background:#005ea2}
 .graph-node text{font-size:12px;text-anchor:middle;fill:var(--text);paint-order:stroke;stroke:var(--canvas);stroke-width:3;stroke-linejoin:round;pointer-events:none}
 .graph-node text.graph-node-code{font-size:8px;font-weight:400;letter-spacing:.02em;dominant-baseline:central;fill:#0d1117;stroke:none}
 .workspace[data-theme=retro] .graph-node text.graph-node-code{fill:var(--canvas)}
-.workspace[data-theme=uswds] .graph-node text.graph-node-code{fill:#fff}
+.workspace:is([data-theme=light],[data-theme=uswds]) .graph-node text.graph-node-code{fill:#fff}
 @media(forced-colors:active){.graph-node text.graph-node-code{fill:Canvas}.planning-node-swatch[data-status]{background:Canvas;border-color:CanvasText}}
 .graph-side-panel{display:flex;flex-direction:column;min-width:0;min-height:0;padding:0;margin:0;overflow:hidden}
 .graph-layout.panel-collapsed :is(.graph-tabs,.graph-panel-body){display:none}
@@ -2381,6 +2427,7 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .workspace[data-theme=grid] :is(#webmcp-status,.version-badge){border-color:var(--grid-edge);border-radius:2px;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--grid-accent) 18%,transparent)}
 .workspace[data-theme=grid] :is(#webmcp-status .webmcp-label,.version-badge .version-label){border-color:var(--grid-edge);color:var(--grid-accent);letter-spacing:.08em;text-transform:uppercase}
 .workspace[data-theme=grid] .grid-accent-choice{border-radius:2px}
+.workspace[data-theme=grid] .contract-item{border-radius:0}
 .workspace[data-theme=grid] :is(details>summary,.oakley-chat pre){border-radius:0!important}
 .workspace[data-theme=grid] .map-layer-widget [data-slot="radio-group-item"]{border-radius:50%}
 .workspace[data-theme=grid] :is(.oakley-preview,.status){color:var(--grid-accent)}

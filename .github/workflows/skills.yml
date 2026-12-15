@@ -1,24 +1,78 @@
-name: Praxis rubric
+name: Skill evaluation and Praxis rubric
 
 on:
   pull_request:
     paths:
+      - .waza.yaml
+      - tests/skills/**
+      - crates/acorn-cli/assets/skills/acorn/**
+      - .agents/skills/planning/**
       - .agents/skills/praxis/**
+      - scripts/skills-eval.py
+      - scripts/package-skills.py
+      - Makefile
       - .github/workflows/skills.yml
       - '**/*.rs'
       - tests/fixtures/praxis-rubric/**
   push:
     branches: [main]
     paths:
+      - .waza.yaml
+      - tests/skills/**
+      - crates/acorn-cli/assets/skills/acorn/**
+      - .agents/skills/planning/**
       - .agents/skills/praxis/**
+      - scripts/skills-eval.py
+      - scripts/package-skills.py
+      - Makefile
       - .github/workflows/skills.yml
       - tests/fixtures/praxis-rubric/**
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
 
 permissions:
   contents: read
 
 jobs:
+  skills:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Waza v0.42.5
+        run: |
+          set -euo pipefail
+          curl -LsSf https://github.com/microsoft/waza/releases/download/v0.42.5/waza-linux-amd64 -o /tmp/waza-linux-amd64
+          curl -LsSf https://github.com/microsoft/waza/releases/download/v0.42.5/checksums.txt -o /tmp/waza-checksums.txt
+          (cd /tmp && grep -E '^[[:xdigit:]]{64}[[:space:]]+\*?waza-linux-amd64$' waza-checksums.txt | sha256sum -c -)
+          mv /tmp/waza-linux-amd64 /tmp/waza
+          chmod +x /tmp/waza
+          /tmp/waza --version
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Select changed skills
+        if: github.event_name == 'pull_request'
+        id: changed
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git diff --name-only "origin/$BASE_REF"...HEAD | python3 scripts/skills-eval.py select > /tmp/skills.txt
+          echo "skills=$(cat /tmp/skills.txt)" >> "$GITHUB_OUTPUT"
+      - name: Run offline skill matrix
+        env:
+          CHANGED_SKILLS: ${{ steps.changed.outputs.skills }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            for skill in $CHANGED_SKILLS; do make skill-test SKILL="$skill" WAZA=/tmp/waza; done
+          else
+            make skills-test WAZA=/tmp/waza
+          fi
   rules:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

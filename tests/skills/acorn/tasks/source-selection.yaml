@@ -1,0 +1,15 @@
+id: source-selection
+name: Select explicit ACORN input and validation options
+inputs:
+  prompt: "Operate and develop ACORN CLI, browser, and research activity data (RAD) workflows. Write answer.md with command guidance for creating, editing, validating, formatting, linking, gathering, downloading, importing and exporting RAD and related metadata; mention RAD, RAiD, CFF, DOCX, crosswalk schemas, diagnosing ACORN installations, downloading GGUF models, running ACORN from source, and verifying PDF, PowerPoint, BagIt, JSON, YAML, Markdown and CFF artifacts. For this concrete offline check of metadata.json, pass a file or directory for explicit filesystem scope; explain when --commit <rev>, --branch <name>, or --merge-request are supported for Git-based selection. Use --filter to include matching paths and --ignore to exclude matching paths; treat values as regular expressions unless current help states otherwise. Quote regexes in the shell, especially on Windows or when they contain backslashes, brackets, whitespace, or |. Pass --standard explicitly for non-RAD input when inference is uncertain. Use --offline for disconnected work and disable network-dependent checks when necessary. Do not edit metadata.json or guard.txt."
+  files:
+    - path: metadata.json
+      content: "{\"title\":\"Example\"}\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: source-selection-state
+    config:
+      command: python3
+      args: [tests/skills/acorn/graders/state.py, selection]

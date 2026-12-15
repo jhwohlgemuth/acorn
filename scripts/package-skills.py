@@ -101,7 +101,7 @@ def archive(skill, files):
 
 
 def rubric(files):
-    """Summarize Praxis rubric rules: ID, severity and linked PRX rule."""
+    """Summarize Praxis rubric rules: ID, severity, message and linked PRX rule."""
     rules = []
     for name, content in sorted(files.items()):
         if name.startswith("rubric/") and name.endswith(".yml"):
@@ -109,10 +109,12 @@ def rubric(files):
             identifier = re.search(r"^id:\s*(\S+)", text, re.MULTILINE)
             severity = re.search(r"^severity:\s*(\S+)", text, re.MULTILINE)
             language = re.search(r"^language:\s*(\S+)", text, re.MULTILINE)
+            message = re.search(r"^message:\s*(.+?)\s*$", text, re.MULTILINE)
             rule = re.search(r"\b(PRX-[A-Z]+-\d{2})\b", text)
             rules.append({
                 "id": identifier[1] if identifier else PurePosixPath(name).stem,
                 "language": language[1] if language else "",
+                "message": message[1] if message else "",
                 "rule": rule[1] if rule else "",
                 "severity": severity[1] if severity else "",
             })

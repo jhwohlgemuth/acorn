@@ -3,7 +3,7 @@ type: Plan
 title: "Modular web and desktop themes with complete Retro settings coverage"
 description: "Keep the Dioxus UI, migrate all themes to automatic package discovery with screenshot-proven parity, and deliver Retro across every settings control."
 created: "2026-11-30"
-updated: "2026-12-09"
+updated: "2026-12-15"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
@@ -66,7 +66,7 @@ Baseline: `b8579271` plus the current dirty worktree. Concurrent frontend, deskt
 | `crates/acorn-web/geospatial/src/bridge.ts` has a hard-coded theme union and runtime allowlist; `geospatial/src/map.css` mixes inherited tokens and hard-coded controls. | A production CSS appearance is incomplete if specialized consumers retain independent allowlists. |
 | `crates/acorn-web/assets/app.css` has independent syntax overrides and broad light/Retro/USWDS selectors; `editor/editor.js` uses class-based syntax highlighting. | Reuse the existing editor and CSS token mechanism while preserving Retro's active scheme and all explicit syntax preferences. |
 | `crates/acorn-web/design-system/storybook/.storybook/preview.js` currently lists five production appearances; `design-system/components.json` still lists three. | Registry duplication has increased rather than converged as production added Retro. |
-| `src/results/mod.rs`, `research_graph.rs`, `workspace.rs`, `desktop_chat.rs` and `src/host/` render additional settings families. | Acceptance needs route, section, control and state coverage, including sections only rendered after results or native availability. |
+| `src/results/mod.rs`, `research_graph.rs`, `workspace.rs`, `desktop_chat/mod.rs` and `src/host/` render additional settings families. | Acceptance needs route, section, control and state coverage, including sections only rendered after results or native availability. |
 | `crates/acorn-web/build.rs` already stages local generated assets; `src/main.rs:186` loads the common stylesheet. | A deterministic build-time discovery step fits the existing local asset pipeline. |
 | `src/main.rs` composes Dioxus state/router and `src/ui.rs:206–242` renders choices and handles changes in Rust. | Keep that ownership; generated Rust descriptors feed the existing picker while CSS supplies presentation. |
 

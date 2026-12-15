@@ -16,6 +16,8 @@
 
 ACORN is context-aware at the data and workflow level. It keeps project descriptions with their identifiers, provenance, and relationships so people and software can interpret records in context. That awareness can unlock a fuller understanding of the work by making documented connections and gaps visible.
 
+The browser and Desktop workspace also browse read-only `.wiki` planning portfolios from local folders and supported GitHub/GitLab repository buckets. Planning provides Overview, Phase Tracker, Graph and Search alongside research activities. The Skills page offers verified ACORN, Planning and Praxis bundles; Desktop Save requires explicit selection. See [the browser workspace guide](crates/acorn-web/README.md) and [the skill evaluation workflow](CONTRIBUTING.md#agent-skill-evaluations).
+
 Rust library users: the RAD schema module is now `acorn_schema::standard::rads`. The former `acorn_schema::research_activity` path was removed. `ResearchActivity`, RAD file formats, and the `rads` CLI spelling retain their names and behavior.
 
 > [!NOTE]

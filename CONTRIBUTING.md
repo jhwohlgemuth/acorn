@@ -341,6 +341,12 @@ When adding, renaming, or removing a desktop command, update the list in `build.
 > See [GOOD_FIRST_ISSUES.md](./GOOD_FIRST_ISSUES.md) for a curated list of beginner-friendly tasks that apply functional programming principles to improve the codebase.
 
 ## Running ACORN tasks from source
+### Agent skill evaluations
+
+The three declared skills are ACORN, Planning and Praxis (`scripts/package-skills.py`). Install the checksum-verified Waza v0.42.5 binary used in CI, then run `make skills-check` for specs and packaging or `make skills-test` for grader unit tests, mock workspaces and Praxis rules. Use `make skill-test SKILL=praxis` for one skill and `make skills-dev SKILL=praxis` to inspect an interactive task. In GitLab CI, `test-skills` runs this offline suite and `test-rubric` runs `make rubric-test`, `make rubric-baseline` and, for merge requests, `make rubric-check` against the merge request's base. Merge requests test only the skills they change, and shared configuration (including `.gitlab-ci.yml`) selects all three. `main` and scheduled pipelines with `RUN_EXTENDED_TESTS=true` test every skill. `.github/workflows/skills.yml` runs the same checks on the GitHub mirror.
+
+Only `make skill-test-real SKILL=praxis WAZA_MODEL=<model>` contacts a configured provider. It runs routing and the same evaluation tasks with and without the skill, using `--no-cache`; inspect `results/skills/<skill>/` for the model, task version, thresholds and grader outcomes. Results are ignored by Git. Share only sanitized summaries, never credentials, private prompts or raw workspace contents.
+
 ACORN's full API is available without installation. Simply use `cargo run --bin acorn -- <commands, options, and flags>`
 ### Examples
 | ACORN Command                                     | Equivalent Command                                      |

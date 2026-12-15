@@ -1,13 +1,13 @@
 ---
 name: planning
 description: |
-  USE FOR: Create .wiki plans, review .wiki plans, update .wiki plans, execute phased implementation, prune completed .wiki work, retire completed .wiki plans, write source-backed articles, review factual claims, resume article drafts from progress.md.
+  USE FOR: Create .wiki plans, review .wiki plans, update .wiki plans, execute phased implementation, prune completed .wiki work, retire completed .wiki plans, write source-backed articles, review factual claims, resume article drafts from .wiki/progress.md.
   DO NOT USE FOR: Unrelated code explanations.
 ---
 
 # Planning
 
-Official guide, examples, and skill download: https://www.jasonwohlgemuth.com/okf-plan-browser/planning. Canonical source: https://github.com/jhwohlgemuth/okf-plan-browser/tree/main/.agents/skills/planning.
+Official guide, examples, and skill download: https://www.jasonwohlgemuth.com/acorn/skills. Canonical source: https://code.ornl.gov/metascience/acorn/-/tree/main/.agents/skills/planning.
 
 Keep `.wiki` aligned with the current repository and useful as a queue of remaining work. Plans are not historical ledgers: remove completed plans and prune completed sections, phases, and tasks after preserving durable evidence in code, tests, user documentation, architecture documentation, release history, or a concise current-evidence statement.
 
@@ -19,13 +19,17 @@ Plans may be single files (`.wiki/some-plan.md`) or folders (`.wiki/some-plan/in
 
 - For implementing or resuming a long plan, read [execution-loop.md](references/execution-loop.md) and [five-hour-slices.md](references/five-hour-slices.md). Continue through eligible phases within the user's authorized scope, checkpointing between phases.
 - For writing an article draft from sources, read [write-draft.md](references/write-draft.md). Use that workflow instead of the plan workflow and invariants below; apply those only when also changing `.wiki` plans.
-- For continuing draft work, use the resume workflow in [write-draft.md](references/write-draft.md#resume-from-progress): read `progress.md`, inspect its referenced draft and checks, then continue from the recorded next action.
+- For continuing draft work, use the resume workflow in [write-draft.md](references/write-draft.md#resume-from-progress): read `.wiki/progress.md`, inspect its referenced draft and checks, then continue from the recorded next action.
 - For factual claim verification, read [evidence-reviewer.md](references/evidence-reviewer.md), including when reviewing an existing draft without rewriting it.
 - Read [wiki-lifecycle.md](references/wiki-lifecycle.md) whenever adding, reviewing, pruning, or retiring plans.
 - Read [five-hour-slices.md](references/five-hour-slices.md) whenever creating or executing phases.
 - Use [templates.md](references/templates.md) when authoring plan or phase structure.
 - Read [portfolio-review.md](references/portfolio-review.md) for the monthly currency review, an unknown last review date, rankings, dependency changes, or parallel scheduling.
 - Run `python3 <planning-skill>/scripts/validate_wiki.py <repository-root>` after changing `.wiki`, resolving `<planning-skill>` to this skill's installed directory.
+
+## Progress note
+
+Keep the progress note at `.wiki/progress.md`, beside the plans it tracks; create `.wiki/` if needed. It holds labeled sections, such as one for implementation and one per draft, so preserve sections you are not working on. It has no plan frontmatter and is not a plan, so it needs no index, network, or lane entry. If a legacy `progress.md` exists at the repository root, move its content into `.wiki/progress.md` without dropping sections, rebase its relative links to the new folder, delete the root file, and update repository instructions that point to the old path.
 
 ## Evidence
 

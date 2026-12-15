@@ -3,7 +3,7 @@ type: Plan
 title: "Support GitHub Copilot CLI as an agent"
 description: "Qualify and integrate GitHub Copilot CLI alongside Claude, Codex, and OpenCode without weakening ACP content, permission, or process boundaries."
 created: "2026-12-09"
-updated: "2026-12-09"
+updated: "2026-12-15"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-desktop]
@@ -81,7 +81,7 @@ Expose one supported GitHub Copilot CLI profile through ACORN's existing bounded
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: CPL-04; ABW-54 Desktop agent review contract
-- Exact write set: `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-desktop/src/commands/agent.rs`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`
+- Exact write set: `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-desktop/src/commands/agent.rs`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`
 - Primary integration lock: Desktop agent selection
 - Outcome: Show Copilot alongside Claude, Codex, OpenCode, and endpoints; disclose installation/auth readiness, selected model/capabilities, sharing scope, cancellation, and read-only policy. Do not auto-install or change a repository.
 - Focused validation: Browser/desktop selection, unavailable/auth-required states, consent, output rendering, cancellation, no source transfer before consent, and native parity.

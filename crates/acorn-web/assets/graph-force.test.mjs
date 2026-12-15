@@ -4,7 +4,7 @@ import { createForceLayout } from './graph-force.js';
 
 const distance = (a, b = { x: 400, y: 400 }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function fixture(count, pairs, coincident = false) {
+function fixture(count, pairs, coincident = false, options = {}) {
     const nodes = Array.from({ length: count }, (_, index) => {
         const angle = index * Math.PI * (3 - Math.sqrt(5));
         const x = coincident ? 400 : 400 + Math.cos(angle) * 150;
@@ -12,7 +12,7 @@ function fixture(count, pairs, coincident = false) {
         return { id: `n${String(index).padStart(2, '0')}`, x, y, initialX: x, initialY: y, vx: 0, vy: 0 };
     });
     const edges = pairs.map(([a, b]) => ({ source: nodes[a], target: nodes[b] }));
-    return { nodes, edges, layout: createForceLayout(nodes, edges) };
+    return { nodes, edges, layout: createForceLayout(nodes, edges, options) };
 }
 const positions = nodes => nodes.map(({ x, y }) => [x, y]);
 function settle(layout) {
@@ -107,4 +107,13 @@ test('parallel relationships and self loops do not distort physical links', () =
     const repeated = fixture(4, [[0, 1], [1, 0], [0, 1], [1, 2], [0, 0]]);
     settle(simple.layout); settle(repeated.layout);
     assert.deepEqual(positions(simple.nodes), positions(repeated.nodes));
+});
+test('spread lengthens settled links in proportion', () => {
+    const pairs = [[0, 1], [0, 2], [0, 3], [0, 4], [4, 5], [5, 6]];
+    const mean = ({ edges }) => edges.reduce((sum, edge) => sum + distance(edge.source, edge.target), 0) / edges.length;
+    const base = fixture(8, pairs);
+    const wide = fixture(8, pairs, false, { spread: 1.2 });
+    settle(base.layout); settle(wide.layout);
+    const ratio = mean(wide) / mean(base);
+    assert.ok(ratio > 1.1 && ratio < 1.3, `Links lengthen about 20% (ratio ${ratio.toFixed(2)})`);
 });

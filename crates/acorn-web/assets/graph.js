@@ -68,7 +68,7 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             source: byId.get(element.dataset.source),
             target: byId.get(element.dataset.target),
         })).filter(edge => edge.source && edge.target);
-        const layout = svg.dataset.graphLayout === 'fixed' ? fixedLayout(nodes) : createForceLayout(nodes, edges, { settled: restored?.key === key });
+        const layout = svg.dataset.graphLayout === 'fixed' ? fixedLayout(nodes) : createForceLayout(nodes, edges, { settled: restored?.key === key, spread: Number(svg.dataset.graphSpread) || 1 });
         const edgeById = new Map(edges.map(edge => [edge.id, edge]));
         const panel = svg.closest('.graph-layout').querySelector('.graph-side-panel');
         let hoveredId = null;

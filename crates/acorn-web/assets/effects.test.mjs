@@ -442,6 +442,19 @@ test("skill exports reject mismatched, corrupt and incomplete bundles", async ()
     assert.throws(() => context.verifySkillCatalog(catalog, "2.0"), /catalog/);
     assert.throws(() => context.verifySkillCatalog({ ...catalog, skills: catalog.skills.slice(1) }, "1.0"), /catalog/);
 });
+test("skill hashing falls back to SHA-256 when crypto.subtle is unavailable", async () => {
+    const { createHash, randomBytes } = await import("node:crypto");
+    const context = await effectContext();
+    const expected = (bytes) => createHash("sha256").update(bytes).digest("hex");
+    assert.equal(context.sha256Hex(new ArrayBuffer(0)), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    assert.equal(context.sha256Hex(new TextEncoder().encode("abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    for (const length of [1, 55, 56, 63, 64, 65, 119, 120, 128, 1000, 300_000]) {
+        const bytes = randomBytes(length);
+        const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        assert.equal(context.sha256Hex(buffer), expected(bytes), `ArrayBuffer of ${length} bytes`);
+        assert.equal(context.sha256Hex(bytes.subarray(0)), expected(bytes), `Uint8Array view of ${length} bytes`);
+    }
+});
 test("syntax themes persist independently of appearance and reset to automatic", async () => {
     const context = await effectContext();
     const values = new Map();

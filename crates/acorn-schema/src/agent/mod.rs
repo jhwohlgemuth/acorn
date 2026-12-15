@@ -61,7 +61,7 @@ pub enum AuthenticationScheme {
     Custom(String),
 }
 /// Benchmark evaluation harness or framework
-#[derive(Clone, Debug, Display, Deserialize, Serialize, JsonSchema)]
+#[derive(Clone, Debug, Display, Deserialize, Eq, PartialEq, Serialize, JsonSchema)]
 pub enum Harness {
     /// Anthropic's Claude Code agent
     #[display("Claude Code")]
@@ -75,6 +75,10 @@ pub enum Harness {
     #[display("Codex CLI")]
     #[serde(rename = "Codex CLI")]
     CodexCli,
+    /// GitHub Copilot agent
+    #[display("GitHub Copilot")]
+    #[serde(rename = "GitHub Copilot")]
+    Copilot,
     /// Cursor CLI agent
     #[display("Cursor CLI")]
     #[serde(rename = "Cursor CLI")]
@@ -870,6 +874,7 @@ impl From<&str> for Harness {
             | "Codex CLI" => Self::CodexCli,
             | "Cursor CLI" => Self::CursorCli,
             | "Gemini CLI" => Self::GeminiCli,
+            | "GitHub Copilot" => Self::Copilot,
             | "Mini-SWE-Agent" | "mini-swe-agent" => Self::MiniSweAgent,
             | "OpenCode" => Self::OpenCode,
             | "Terminus-2" => Self::Terminus2,

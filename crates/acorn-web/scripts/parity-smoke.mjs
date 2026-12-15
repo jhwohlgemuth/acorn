@@ -208,9 +208,9 @@ try {
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     checks.push("Index activity details, result count, relevance sort and card/list layouts work with validated sample data");
-    await page.locator(".sidebar-session").getByText("11 activities · 40 files", { exact: true }).waitFor();
+    await page.locator(".sidebar-session").getByText("11 activities · 52 files", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
-    assert.equal(await page.locator(".session-count").innerText(), "11 · 40");
+    assert.equal(await page.locator(".session-count").innerText(), "11 · 52");
     assert.equal(await page.locator(".session-stats").isVisible(), false);
     await page.getByRole("button", { name: "Expand sidebar", exact: true }).click();
     await shot("portfolio-dark");

@@ -34,7 +34,7 @@ class CatalogTests(unittest.TestCase):
         manifest = bundle("planning", {"SKILL.md": definition("planning")})[1]["manifest"]
         self.assertEqual(manifest["description"], "Test skill.\nSecond line.")
     def test_catalog_is_reproducible_and_hashes_match(self):
-        files = {"SKILL.md": definition("praxis", b"[r](references/r.md)"), "references/r.md": b"r", "rubric/x.yml": b"id: x\nlanguage: rust\nseverity: error\nnote: PRX-ERR-01\n"}
+        files = {"SKILL.md": definition("praxis", b"[r](references/r.md)"), "references/r.md": b"r", "rubric/x.yml": b"id: x\nlanguage: rust\nseverity: error\nmessage: Avoid x.\nnote: PRX-ERR-01\n"}
         first = SKILLS.catalog([bundle("praxis", files)], "1.2.3", "a" * 40, False)
         second = SKILLS.catalog([bundle("praxis", dict(reversed(list(files.items()))))], "1.2.3", "a" * 40, False)
         self.assertEqual(first, second)
@@ -45,7 +45,7 @@ class CatalogTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(first["praxis/praxis-skill.zip"])) as archive:
             self.assertEqual(archive.namelist(), ["praxis/SKILL.md", "praxis/references/r.md", "praxis/rubric/x.yml"])
         rubric = json.loads(first["praxis/manifest.json"])["rubric"]
-        self.assertEqual(rubric["rules"], [{"id": "x", "language": "rust", "rule": "PRX-ERR-01", "severity": "error"}])
+        self.assertEqual(rubric["rules"], [{"id": "x", "language": "rust", "message": "Avoid x.", "rule": "PRX-ERR-01", "severity": "error"}])
     def test_duplicate_skill_fails(self):
         files = {"SKILL.md": definition("acorn")}
         with self.assertRaises(ValueError):

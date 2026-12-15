@@ -640,6 +640,10 @@ pub(crate) fn reveal_diagnostic(line: u64, character: u64, end_line: u64, end_ch
 pub(crate) fn reveal_plan_phase_source(id: &str) {
     EventName::from(["reveal", "plan", "phase", "source"]).fire(js!("window.acornDetails?.revealPhaseSource({id})"));
 }
+/// Open the Skills tab holding the section the URL fragment names and scroll to it, now and on later fragment changes.
+pub(crate) fn reveal_skills_fragment() {
+    EventName::from(["reveal", "skills", "fragment"]).fire(js_file!("reveal-skills-fragment.js", ()));
+}
 pub(crate) async fn review_desktop_candidate(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>(
         "review_desktop_candidate",
@@ -749,6 +753,10 @@ pub(crate) fn set_sidebar_collapsed(collapsed: bool) {
         "try { sessionStorage.setItem('acorn-sidebar-collapsed', String({collapsed})); } catch {}"
     ));
 }
+/// Point the address bar at a Skills tab, unless it already names a section inside that tab.
+pub(crate) fn set_skills_fragment(id: &str) {
+    EventName::from(["set", "skills", "fragment"]).fire(js!("const id = {id}; const hash = location.hash.slice(1); if (hash !== id && !hash.startsWith(id + '-')) history.replaceState(history.state, '', '#' + id)"));
+}
 pub(crate) async fn set_workspace_credential(url: &str) -> Result<serde_json::Value, String> {
     query("set_workspace_credential", js!("try { const field = document.getElementById('repository-token'); const status = window.acornRemote.setCredential({url}, field.value); field.value = ''; return {status: status}; } catch(error) { return {error: error.message}; }")).await
 }
@@ -762,6 +770,16 @@ pub(crate) fn show_software_url(fragment: &'static str) {
 }
 pub(crate) fn show_tool_result(slug: &'static str, celebrate: bool) {
     EventName::from(["show", "tool", "result"]).fire(js_file!("show-tool-result.js", (slug, celebrate)));
+}
+/// URL fragment naming a Skills tab or section, captured before routing or read from the address bar.
+pub(crate) fn skills_fragment() -> String {
+    let global = js_sys::global();
+    let read = |target: &wasm_bindgen::JsValue, key: &str| js_sys::Reflect::get(target, &key.into()).ok().and_then(|value| value.as_string());
+    let captured = read(&global, "acornInitialSkillsFragment").filter(|fragment| !fragment.is_empty());
+    let current = js_sys::Reflect::get(&global, &"location".into())
+        .ok()
+        .and_then(|location| read(&location, "hash"));
+    captured.or(current).unwrap_or_default().trim_start_matches('#').to_owned()
 }
 pub(crate) fn start_tour() {
     EventName::from(["start", "tour"]).fire(js!("window.acornChrome?.tour.start()"));

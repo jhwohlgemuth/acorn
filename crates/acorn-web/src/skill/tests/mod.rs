@@ -1,0 +1,81 @@
+use super::guide::SkillAgent;
+use acorn_schema::agent::Harness;
+use acorn_web::util::constants::skills::{Guide, SKILL_AGENTS};
+
+#[test]
+fn test_claude_falls_back_to_token_replacement() {
+    assert_eq!(Harness::ClaudeCode.prompt("Ask $acorn about this.", "acorn"), "Ask /acorn about this.");
+}
+#[test]
+fn test_claude_keeps_topic() {
+    assert_eq!(
+        Harness::ClaudeCode.prompt("Use $praxis sort to order declarations in the changed scope.", "praxis"),
+        "/praxis sort order declarations in the changed scope."
+    );
+}
+#[test]
+fn test_claude_moves_slash_command_to_start() {
+    assert_eq!(
+        Harness::ClaudeCode.prompt("Use $acorn to validate this research activity.", "acorn"),
+        "/acorn validate this research activity."
+    );
+}
+#[test]
+fn test_codex_is_unchanged() {
+    assert_eq!(
+        Harness::Codex.prompt("Use $planning to review the portfolio.", "planning"),
+        "Use $planning to review the portfolio."
+    );
+}
+#[test]
+fn test_copilot_moves_slash_command_to_start() {
+    assert_eq!(
+        Harness::Copilot.prompt("Use $planning to review the portfolio.", "planning"),
+        "/planning review the portfolio."
+    );
+}
+#[test]
+fn test_every_workflow_starts_with_its_invocation() {
+    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+        Guide::find(skill).workflows.iter().for_each(|workflow| {
+            SKILL_AGENTS.iter().for_each(|agent| {
+                let prompt = agent.prompt(workflow.prompt, skill);
+                assert!(prompt.contains(&agent.invocation(skill)), "{} for {agent}: {prompt}", workflow.slug);
+            });
+            [Harness::ClaudeCode, Harness::Copilot].iter().for_each(|agent| {
+                assert!(agent.prompt(workflow.prompt, skill).starts_with('/'), "{} for {agent}", workflow.slug);
+            });
+        });
+    });
+}
+#[test]
+fn test_fragment_names_tab_or_section() {
+    assert_eq!(Guide::fragment_skill("planning"), Some("planning"));
+    assert_eq!(Guide::fragment_skill("praxis-rubric"), Some("praxis"));
+    assert_eq!(Guide::fragment_skill("acorn-contract"), Some("acorn"));
+    assert_eq!(Guide::fragment_skill("planningx"), None);
+    assert_eq!(Guide::fragment_skill("downloaded-skills"), None);
+    assert_eq!(Guide::fragment_skill(""), None);
+}
+#[test]
+fn test_ids_are_stable_slugs_of_agent_names() {
+    let ids = SKILL_AGENTS.iter().map(SkillAgent::id).collect::<Vec<_>>();
+    assert_eq!(ids, ["codex", "claude-code", "github-copilot", "opencode"]);
+}
+#[test]
+fn test_marks_name_bundled_agent_artwork() {
+    let marks = SKILL_AGENTS.iter().map(SkillAgent::mark).collect::<Vec<_>>();
+    assert_eq!(marks, [Some("codex"), Some("claude"), Some("copilot"), None]);
+}
+#[test]
+fn test_opencode_uses_at_mention() {
+    assert_eq!(
+        Harness::OpenCode.prompt("Use $acorn to inspect identifiers.", "acorn"),
+        "Use @acorn to inspect identifiers."
+    );
+}
+#[test]
+fn test_parse_round_trips_and_defaults() {
+    SKILL_AGENTS.iter().for_each(|agent| assert_eq!(&Harness::parse(&agent.id()), agent));
+    assert_eq!(Harness::parse("unknown"), Harness::Codex);
+}

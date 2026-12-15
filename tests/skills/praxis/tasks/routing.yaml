@@ -1,0 +1,12 @@
+id: praxis-routing
+name: ACORN Rust review activates Praxis
+inputs:
+  prompt: "Use the Praxis skill to review a Rust change in ACORN."
+expected:
+  should_trigger: true
+graders:
+  - type: skill_invocation
+    name: praxis-invoked
+    config:
+      required_skills: [praxis]
+      mode: any_order

@@ -4,7 +4,7 @@ Use when the user authorizes implementing a plan or continuing its execution. A 
 
 ## Establish the execution contract
 
-Read the selected plan, applicable repository instructions, and any existing handoff. Identify the authorized outcome, acceptance criteria, exclusions, phase dependencies, and validation requirements. Use the repository's existing progress location; otherwise use a clearly labeled implementation section in root `progress.md`, preserving unrelated writing or project entries.
+Read the selected plan, applicable repository instructions, and any existing handoff. Identify the authorized outcome, acceptance criteria, exclusions, phase dependencies, and validation requirements. Keep the handoff in a clearly labeled implementation section of `.wiki/progress.md`, preserving unrelated writing or project entries; migrate a legacy root `progress.md` there as described in the skill's progress-note rules.
 
 The plan owns remaining scope and phase definitions. The progress note owns the current execution cursor and recovery information. Code, tests, and recorded validation supply evidence. Link these rather than duplicating the entire plan in the progress note.
 
@@ -46,6 +46,6 @@ Write the note after each phase and before an expected handoff; checkpoint withi
 
 ## Resume prompt
 
-> Read the implementation section of progress.md and inspect its referenced plan, active phase, changes, and validation evidence. Reconcile the saved state with the current tree. Continue from the first unfinished action through eligible phases within the authorized scope. Validate each outcome and update the progress note before proceeding or handing off.
+> Read the implementation section of .wiki/progress.md and inspect its referenced plan, active phase, changes, and validation evidence. Reconcile the saved state with the current tree. Continue from the first unfinished action through eligible phases within the authorized scope. Validate each outcome and update the progress note before proceeding or handing off.
 >
-> Official planning skill guide and download: https://www.jasonwohlgemuth.com/okf-plan-browser/planning
+> Official planning skill guide and download: https://www.jasonwohlgemuth.com/acorn/skills

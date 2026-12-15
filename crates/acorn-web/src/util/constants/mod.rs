@@ -1,4 +1,6 @@
 //! Constants shared across the browser workspace.
+/// Graph diagram constants.
+pub mod graph;
 /// Planning workspace constants.
 pub mod planning;
 /// Bundled agent skill constants.

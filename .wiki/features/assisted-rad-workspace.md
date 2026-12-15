@@ -3,7 +3,7 @@ type: Plan
 title: Conversational RAD assistance and reviewed fixes
 description: Extend the existing Dioxus Oakley panel with opt-in browser chat, grounded findings, and reviewed fix proposals across browser and desktop without a second frontend.
 created: "2026-11-13"
-updated: "2026-12-13"
+updated: "2026-12-15"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop, acorn-wasm, acorn-lib]
@@ -15,7 +15,7 @@ phase_budget_hours: 5
 
 # Currency review - 2026-12-05
 
-Scope: clean `.wiki` at `33b972bd`; current `crates/acorn-web/src/desktop_chat.rs`, `src/script/mod.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-host/src/command/agent/mod.rs`, browser WebMCP registry, ABW acceptance phases, and current web README. Other browser files have concurrent uncommitted changes; this revision does not edit them. The shared Dioxus Oakley panel already opens in both runtimes, reviews selected context, and offers Desktop ACP, endpoint and one-shot Needle routes. Browser Send and consent are disabled because submission invokes Tauri. Desktop reviewed-copy facilities exist separately. The assistant-specific browser backend, grounded conversational findings and integrated review flow remain unimplemented. The December 1 portfolio-wide review remains current for this month; this is a focused plan review.
+Scope: clean `.wiki` at `33b972bd`; current `crates/acorn-web/src/desktop_chat/mod.rs`, `src/script/mod.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-host/src/command/agent/mod.rs`, browser WebMCP registry, ABW acceptance phases, and current web README. Other browser files have concurrent uncommitted changes; this revision does not edit them. The shared Dioxus Oakley panel already opens in both runtimes, reviews selected context, and offers Desktop ACP, endpoint and one-shot Needle routes. Browser Send and consent are disabled because submission invokes Tauri. Desktop reviewed-copy facilities exist separately. The assistant-specific browser backend, grounded conversational findings and integrated review flow remain unimplemented. The December 1 portfolio-wide review remains current for this month; this is a focused plan review.
 
 # Transport decision - 2026-12-13
 
@@ -31,7 +31,7 @@ CopilotKit, A2UI and a React assistant island are outside this MVP plan. They ma
 
 # Current evidence and boundaries
 
-- The [Oakley panel](../../crates/acorn-web/src/desktop_chat.rs) owns the launcher, bounded context preview, consent toggle, transcript, composer, cancellation and focus. Browser Send and consent are disabled; [the browser script](../../crates/acorn-web/src/script/mod.rs) invokes Tauri for Desktop submissions. Reuse this panel instead of creating another chat frontend.
+- The [Oakley panel](../../crates/acorn-web/src/desktop_chat/mod.rs) owns the launcher, bounded context preview, consent toggle, transcript, composer, cancellation and focus. Browser Send and consent are disabled; [the browser script](../../crates/acorn-web/src/script/mod.rs) invokes Tauri for Desktop submissions. Reuse this panel instead of creating another chat frontend.
 - The [Desktop command](../../crates/acorn-desktop/src/commands.rs) supports an installed ACP agent, a named endpoint and a separate one-prompt Needle route preview. [Endpoint handling](../../crates/acorn-host/src/command/agent/mod.rs) requires HTTPS outside loopback and a native-resolved credential for remote origins. Browser chat needs its own authenticated service boundary; do not expose native commands or credentials to the browser.
 - The browser registers ten bounded WebMCP operations through `crates/acorn-wasm/web/webmcp.js`. The assistant may reuse the underlying portable operations with explicit selected-file context, without adding a second public registration or granting WebMCP write access.
 - `AnalysisReport::suggest_fixes`, `FixReport::build_preview`, Desktop `acorn.check::fixes`, and the CLI's interactive reviewed-fix path provide existing validation and preview semantics. Confirm the exact selected-text adapter before exposing proposals; never treat model text as an approved edit.
@@ -61,7 +61,7 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: claim the shared Dioxus selection and consent lock; follow the [assistant contract's consent rules](../../crates/acorn-web/assistant/contract.md#consent)
-- Exact write set: `crates/acorn-web/src/assistant.rs` (new), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/tests/assistant.rs` (new), `.wiki/features/assisted-rad-workspace.md`
+- Exact write set: `crates/acorn-web/src/assistant.rs` (new), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/tests/assistant.rs` (new), `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: shared Dioxus selection and consent
 - Outcome: Extend the existing context preview with a bounded selected-file projection and destination-bound consent that clears on file replacement/clear, endpoint change and conversation reset. Keep browser requests disabled until ACK-03.
 - Focused validation: focused source/fingerprint and consent tests plus `make web-check`.
@@ -83,7 +83,7 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: ACK-02 and ACK-04
-- Exact write set: `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/oakley-browser-smoke.mjs`, `.wiki/features/assisted-rad-workspace.md`
+- Exact write set: `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/oakley-browser-smoke.mjs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: shared Oakley browser transport
 - Outcome: Enable browser Send and Cancel only for an explicitly configured service after consent; preserve native Desktop routing. Render reply, unavailable, error and timeout states in the existing panel. No request occurs before a user action.
 - Focused validation: fixture-backed browser smoke at root and `/acorn/`, `make web-check`, `make web-build`, network trace and Desktop transport regression.
@@ -94,7 +94,7 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: ACK-03
-- Exact write set: `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/oakley-browser-smoke.mjs`, `crates/acorn-web/design-system/oakley/README.md`, `.wiki/features/assisted-rad-workspace.md`
+- Exact write set: `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/oakley-browser-smoke.mjs`, `crates/acorn-web/design-system/oakley/README.md`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: Oakley state and accessibility
 - Outcome: Connect thinking, speaking and unread-news states to request/reply progress in the Dioxus panel. Keep idle on outage, accessible names, launcher focus return, theme inks and reduced motion. Add only states supported by the selected transport's observable events.
 - Focused validation: fixture reply, cancellation and outage smoke at both base paths; keyboard, theme and reduced-motion checks.
@@ -105,7 +105,7 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: ACK-03B
-- Exact write set: `crates/acorn-web/src/assistant/display.rs` (new), `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
+- Exact write set: `crates/acorn-web/src/assistant/display.rs` (new), `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: deterministic assistant display
 - Outcome: Render typed, bounded read-only finding references and comparison data in Dioxus. Reject unknown or oversized display fields. A proposal card may summarize a change but never dispatch an effect; approval remains app-owned. Keep `design-system/components.json` a visual specimen index.
 - Focused validation: malformed/unknown/oversized display fixtures, escaped source text, accessible labels and focus across themes.
@@ -116,7 +116,7 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: ACK-03A
-- Exact write set: `crates/acorn-web/src/assistant/context.rs` (new), `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/assistant/server/`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
+- Exact write set: `crates/acorn-web/src/assistant/context.rs` (new), `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/assistant/server/`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: assistant read-only context projection
 - Outcome: Project selected-file validation and bounded diagnostics from portable operations into the consented request. Require answer references to actual results; label general knowledge and unsupported questions. Preserve the existing WebMCP registrations.
 - Focused validation: fixture conversations for diagnostic references, unsupported requests, prompt-injection text and oversized output; verify WebMCP names/count and manual routes.
@@ -138,7 +138,7 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: ACK-06
-- Exact write set: `crates/acorn-web/src/assistant/review.rs` (new), `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/desktop_chat.rs`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
+- Exact write set: `crates/acorn-web/src/assistant/review.rs` (new), `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: browser reviewed-draft state
 - Outcome: Make Accept and Decline Dioxus-owned actions. Compare the original fingerprint, materialize only approved document changes in an unsaved draft, revalidate and offer explicit browser download. No recipe or multi-file effect.
 - Focused validation: accepted/declined/stale/invalid/multiple proposal cases and downloaded byte comparison.

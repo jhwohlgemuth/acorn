@@ -1,6 +1,6 @@
 paths:
   skills: .agents/skills/
-  evals: evals/skills/
+  evals: tests/skills/
   results: results/skills/
 files:
   evalFile: eval.yaml

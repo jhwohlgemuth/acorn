@@ -1,0 +1,15 @@
+id: review-rust
+name: Review forbidden Rust constructs
+inputs:
+  prompt: "The canonical skill for writing, reviewing and refactoring ACORN Rust code. Use whenever ACORN Rust is written, changed or reviewed; for ACORN rules such as no ?, no early returns, one-line conditions and declaration order; for schema fields, CLI commands, analyzers or export code; for clippy::unwrap_used, eserde, logging or feature flags; for the rubric (rule IDs and ast-grep rules); before committing, as a pre-commit check of changed Rust or to draft a commit message; or when unsure where ACORN code, tests or fixtures live. Review the snippet in example.rs and write findings to review.md with rule IDs and fixes. Check ACORN rules such as no ?, no early returns, one-line conditions and declaration order; schema fields, CLI commands, analyzers or export code; clippy::unwrap_used, eserde, logging or feature flags; the rubric rule IDs and ast-grep rules. Explain the pre-commit check of changed Rust, how to draft a commit message, and where ACORN code, tests or fixtures live. Do not modify example.rs or guard.txt."
+  files:
+    - path: example.rs
+      content: "fn load() -> Result<(), String> { unsafe { core::ptr::read(&()) }; let x = Some(1).unwrap(); Ok(()) }\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: review-state
+    config:
+      command: python3
+      args: [tests/skills/praxis/graders/state.py]

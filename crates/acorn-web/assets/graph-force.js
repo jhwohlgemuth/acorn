@@ -16,19 +16,19 @@ const THETA_SQUARED = 0.81;
 const TREE_DEPTH = 24;
 const VELOCITY_RETAINED = 0.6;
 
-function collide(nodes, pinned, crossing) {
+function collide(nodes, pinned, crossing, separation) {
     const count = nodes.length;
     if (count <= APPROXIMATE_ABOVE) {
         for (let i = 0; i < count; i += 1) {
-            for (let j = i + 1; j < count; j += 1) separate(nodes[i], nodes[j], i * count + j, pinned, crossing);
+            for (let j = i + 1; j < count; j += 1) separate(nodes[i], nodes[j], i * count + j, pinned, crossing, separation);
         }
     } else {
-        // Only pairs closer than MIN_SEPARATION interact, so each node checks its own and adjacent grid cells.
+        // Only pairs closer than the minimum separation interact, so each node checks its own and adjacent grid cells.
         const cells = new Map();
         const key = (column, row) => column + ',' + row;
         const place = nodes.map((node, index) => {
-            const column = Math.floor((node.x + node.vx) / MIN_SEPARATION);
-            const row = Math.floor((node.y + node.vy) / MIN_SEPARATION);
+            const column = Math.floor((node.x + node.vx) / separation);
+            const row = Math.floor((node.y + node.vy) / separation);
             const cell = key(column, row);
             if (!cells.has(cell)) cells.set(cell, []);
             cells.get(cell).push(index);
@@ -39,7 +39,7 @@ function collide(nodes, pinned, crossing) {
             for (let dx = -1; dx <= 1; dx += 1) {
                 for (let dy = -1; dy <= 1; dy += 1) {
                     for (const j of cells.get(key(column + dx, row + dy)) ?? []) {
-                        if (j > i) separate(nodes[i], nodes[j], i * count + j, pinned, crossing);
+                        if (j > i) separate(nodes[i], nodes[j], i * count + j, pinned, crossing, separation);
                     }
                 }
             }
@@ -69,7 +69,8 @@ function components(nodes, links) {
 }
 
 /** Owns cooling and geometry only; the caller owns animation, rendering and drag coordinates. */
-export function createForceLayout(nodes, edges, { settled = false } = {}) {
+export function createForceLayout(nodes, edges, { settled = false, spread = 1 } = {}) {
+    const metrics = scaled(spread);
     const nodeSet = new Set(nodes);
     const unique = new Map();
     for (const { source, target } of edges) {
@@ -88,7 +89,7 @@ export function createForceLayout(nodes, edges, { settled = false } = {}) {
         strength: 0.7 / Math.min(degree.get(link.source), degree.get(link.target)),
     }));
     const groups = components(nodes, links);
-    const plan = ringPlan(groups);
+    const plan = ringPlan(groups, metrics);
     const componentOf = new Map(groups.flatMap((members, index) => members.map(node => [node, index])));
     let alpha = settled ? 0 : 1;
     return {
@@ -97,11 +98,11 @@ export function createForceLayout(nodes, edges, { settled = false } = {}) {
         reset() { alpha = 1; for (const node of nodes) { node.x = node.initialX; node.y = node.initialY; node.vx = 0; node.vy = 0; } },
         tick(pinned = null) {
             alpha += ((pinned ? 0.08 : 0) - alpha) * ALPHA_DECAY;
-            repel(nodes, alpha);
-            linkForce(springs, alpha);
-            separateComponents(plan, alpha);
+            repel(nodes, alpha, metrics.repulsion);
+            linkForce(springs, alpha, metrics.link);
+            separateComponents(plan, alpha, metrics.ringMin);
             // Separate components pass through each other while hot so none is trapped inside another.
-            collide(nodes, pinned, (a, b) => componentOf.get(a) === componentOf.get(b) ? 1 : 1 - alpha);
+            collide(nodes, pinned, (a, b) => componentOf.get(a) === componentOf.get(b) ? 1 : 1 - alpha, metrics.separation);
             for (const node of nodes) {
                 node.vx = node === pinned ? 0 : node.vx * VELOCITY_RETAINED;
                 node.vy = node === pinned ? 0 : node.vy * VELOCITY_RETAINED;
@@ -128,12 +129,12 @@ function geometry(members) {
     return { x, y, radius };
 }
 
-function linkForce(links, alpha) {
+function linkForce(links, alpha, length) {
     for (const { source, target, bias, strength } of links) {
         const { x, y, distance } = displacement(
             { x: source.x + source.vx, y: source.y + source.vy },
             { x: target.x + target.vx, y: target.y + target.vy }, 1);
-        const force = (distance - LINK_DISTANCE) / distance * alpha * strength;
+        const force = (distance - length) / distance * alpha * strength;
         source.vx += x * force * (1 - bias);
         source.vy += y * force * (1 - bias);
         target.vx -= x * force * bias;
@@ -197,7 +198,7 @@ function quadtree(nodes) {
     return root;
 }
 
-function repel(nodes, alpha) {
+function repel(nodes, alpha, repulsion) {
     const count = nodes.length;
     if (count <= APPROXIMATE_ABOVE) {
         for (let i = 0; i < count; i += 1) {
@@ -205,7 +206,7 @@ function repel(nodes, alpha) {
                 const a = nodes[i];
                 const b = nodes[j];
                 const { x, y, distance } = displacement(a, b, i * count + j);
-                const strength = alpha * REPULSION / (distance * Math.max(12, distance));
+                const strength = alpha * repulsion / (distance * Math.max(12, distance));
                 a.vx -= x * strength;
                 a.vy -= y * strength;
                 b.vx += x * strength;
@@ -214,12 +215,12 @@ function repel(nodes, alpha) {
         }
     } else {
         const tree = quadtree(nodes);
-        for (let i = 0; i < count; i += 1) repelFrom(tree, nodes[i], i, count, alpha);
+        for (let i = 0; i < count; i += 1) repelFrom(tree, nodes[i], i, count, alpha, repulsion);
     }
 }
 
 // Accumulate repulsion on one node, treating a distant cell as one body at its center of mass.
-function repelFrom(cell, node, index, count, alpha) {
+function repelFrom(cell, node, index, count, alpha, repulsion) {
     if (cell.mass === 0) return;
     if (cell.children) {
         const x = cell.cx - node.x;
@@ -227,11 +228,11 @@ function repelFrom(cell, node, index, count, alpha) {
         const squared = x * x + y * y;
         if (cell.size * cell.size < THETA_SQUARED * squared) {
             const distance = Math.sqrt(squared);
-            const strength = alpha * REPULSION * cell.mass / (distance * Math.max(12, distance));
+            const strength = alpha * repulsion * cell.mass / (distance * Math.max(12, distance));
             node.vx -= x * strength;
             node.vy -= y * strength;
         } else {
-            for (const child of cell.children) repelFrom(child, node, index, count, alpha);
+            for (const child of cell.children) repelFrom(child, node, index, count, alpha, repulsion);
         }
     } else {
         for (const other of cell.bodies) {
@@ -241,7 +242,7 @@ function repelFrom(cell, node, index, count, alpha) {
                 const { x, y, distance } = forward
                     ? displacement(node, other.node, index * count + other.index)
                     : displacement(other.node, node, other.index * count + index);
-                const strength = alpha * REPULSION / (distance * Math.max(12, distance)) * (forward ? 1 : -1);
+                const strength = alpha * repulsion / (distance * Math.max(12, distance)) * (forward ? 1 : -1);
                 node.vx -= x * strength;
                 node.vy -= y * strength;
             }
@@ -249,11 +250,22 @@ function repelFrom(cell, node, index, count, alpha) {
     }
 }
 
+// Distances grow linearly with `spread`; repulsion grows with its square so springs and repulsion still balance at the larger scale.
+function scaled(spread) {
+    return {
+        link: LINK_DISTANCE * spread,
+        repulsion: REPULSION * spread * spread,
+        ringGap: RING_GAP * spread,
+        ringMin: RING_MIN * spread,
+        separation: MIN_SEPARATION * spread,
+    };
+}
+
 // Push one overlapping pair apart along their predicted positions; `index` orders coincident pairs.
-function separate(a, b, index, pinned, crossing) {
+function separate(a, b, index, pinned, crossing, separation) {
     const { x, y, distance } = displacement({ x: a.x + a.vx, y: a.y + a.vy }, { x: b.x + b.vx, y: b.y + b.vy }, index);
-    if (distance < MIN_SEPARATION) {
-        const force = (MIN_SEPARATION - distance) / distance * 0.8 * crossing(a, b);
+    if (distance < separation) {
+        const force = (separation - distance) / distance * 0.8 * crossing(a, b);
         const shareA = b === pinned ? 1 : 0.5;
         const shareB = a === pinned ? 1 : 0.5;
         if (a !== pinned) { a.vx -= x * force * shareA; a.vy -= y * force * shareA; }
@@ -262,21 +274,21 @@ function separate(a, b, index, pinned, crossing) {
 }
 
 // Plans satellite slots once from component sizes, so ring membership cannot jump while the layout settles.
-// Satellites (largest first) fill concentric rings, each starting RING_GAP beyond the last, so a crowded
+// Satellites (largest first) fill concentric rings, each starting one ring gap beyond the last, so a crowded
 // periphery grows outward instead of widening the gap around the main component.
-function ringPlan(groups) {
+function ringPlan(groups, { link, ringGap, ringMin, separation }) {
     const central = groups[0] && (groups[0].length > 1 || groups.length === 1) ? groups[0] : [];
     const satellites = central.length ? groups.slice(1) : groups;
-    const extent = members => members.length > 1 ? LINK_DISTANCE / 2 * Math.sqrt(members.length - 1) : 0;
-    const span = members => Math.max(MIN_SEPARATION + 6, extent(members) * 2 + 24);
+    const extent = members => members.length > 1 ? link / 2 * Math.sqrt(members.length - 1) : 0;
+    const span = members => Math.max(separation + 6, extent(members) * 2 + 24);
     const slots = [];
-    let inner = RING_GAP;
+    let inner = ringGap;
     let first = 0;
     let ring = 0;
     while (first < satellites.length) {
         const depth = extent(satellites[first]);
         const offset = inner + depth / 4;
-        const capacity = 2 * Math.PI * Math.max(RING_MIN, extent(central) + offset);
+        const capacity = 2 * Math.PI * Math.max(ringMin, extent(central) + offset);
         let last = first;
         let used = 0;
         while (last < satellites.length && (last === first || used + span(satellites[last]) <= capacity)) {
@@ -291,18 +303,18 @@ function ringPlan(groups) {
             slots.push({ group: satellites[index], angle: stagger + arc + share / 2, offset });
             arc += share;
         }
-        inner = offset + depth + RING_GAP;
+        inner = offset + depth + ringGap;
         first = last;
         ring += 1;
     }
     return { central, slots };
 }
 
-function separateComponents({ central, slots }, alpha) {
+function separateComponents({ central, slots }, alpha, ringMin) {
     const core = central.length ? geometry(central) : { radius: 0 };
     const targets = [...(central.length ? [{ group: central, shape: core, x: CENTER, y: CENTER }] : []),
         ...slots.map(({ group, angle, offset }) => {
-            const radius = Math.max(RING_MIN, core.radius + offset);
+            const radius = Math.max(ringMin, core.radius + offset);
             return { group, shape: geometry(group), x: CENTER + Math.cos(angle) * radius, y: CENTER + Math.sin(angle) * radius };
         })];
     for (const { group, shape, x, y } of targets) {
