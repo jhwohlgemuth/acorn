@@ -6,6 +6,7 @@ on:
   pull_request:
 
 env:
+  BUF_VERSION: "1.73.0"
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-Dwarnings"
 
@@ -26,6 +27,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libssl-dev
+
+      # Matches the GitLab test job: `make lint` runs `buf lint` and fails without buf.
+      - name: Install buf
+        run: |
+          curl -fsSL "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-$(uname -m)" -o /tmp/buf
+          sudo install -m 0755 /tmp/buf /usr/local/bin/buf
+          buf --version
 
       - name: Test
         run: make test-ci
