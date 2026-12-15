@@ -1,7 +1,10 @@
 ---
 name: praxis
 description: The canonical skill for writing, reviewing and refactoring ACORN Rust code. Use whenever ACORN Rust is written, changed or reviewed; for ACORN rules such as no `?`, no early returns, one-line conditions and declaration order; for schema fields, CLI commands, analyzers or export code; for clippy::unwrap_used, eserde, logging or feature flags; for the rubric (rule IDs and ast-grep rules); before committing, as a pre-commit check of changed Rust or to draft a commit message; or when unsure where ACORN code, tests or fixtures live.
-argument-hint: "[none: pre-commit check | sort | rust | review | rubric | tasks | errors | conventions | git]"
+license: MIT
+compatibility: Any Agent Skills harness. Needs git; the rubric checks need make, Python 3 and either Node.js (npx) or an ast-grep 0.51.4 binary named in AST_GREP.
+metadata:
+  topics: "none (pre-commit check), sort, rust, review, rubric, tasks, errors, conventions, git, oneline"
 ---
 
 # ACORN praxis
@@ -10,13 +13,13 @@ Load only the reference the current task needs. The always-on rules are in the r
 
 ## Topics
 
-Requested topic: $ARGUMENTS
+The topic is the word that follows the skill's name in the user's request, however the harness invokes skills: `/praxis sort` (Claude Code), `$praxis sort` (Codex), or plain text such as "use praxis sort". Harnesses that substitute arguments also fill it in here: $ARGUMENTS
 
-Invoked with a topic, as in `/praxis sort`, read only that topic's reference and apply it to [the change](#the-change), unless the user names other files or code. Invoked with no topic, run the [pre-commit check](#pre-commit-check).
+If that line still shows a placeholder or is blank, take the topic from the user's message. With a topic, read only that topic's reference and apply it to [the change](#the-change), unless the user names other files or code. With no topic, run the [pre-commit check](#pre-commit-check).
 
 ### The change
 
-By default every topic except `git` works on the Rust lines that differ from the merge base with `main`: committed on this branch, uncommitted, or in untracked files. List the files with:
+By default every topic except `git` and `oneline` works on the Rust lines that differ from the merge base with `main`: committed on this branch, uncommitted, or in untracked files. List the files with:
 
 ```bash
 git diff --name-only --diff-filter=d $(git merge-base main HEAD) -- '*.rs'
@@ -36,8 +39,9 @@ Leave out `tests/fixtures/praxis-rubric/`, whose violations are deliberate. Appl
 | `errors` | [errors.md](references/errors.md) | Fix `unwrap`, `color-eyre` and `eserde` issues |
 | `conventions` | [conventions.md](references/conventions.md) | Logging, `Untrusted`, features, docs |
 | `git` | [git.md](references/git.md) | Draft a Conventional Commits-style message for all uncommitted changes (every file, not only Rust) |
+| `oneline` | [git.md](references/git.md#one-line-messages) | Same as `git`, but only the subject line |
 
-For an unknown topic, say so and list the topics above. If the topic is still an unsubstituted placeholder (some agents don't substitute arguments), ignore it and route with the [references](#references) table.
+For an unknown topic, say so and list the topics above. When the skill was loaded for a task rather than invoked by name (no topic and no request to check or commit), route with the [references](#references) table instead of running the pre-commit check.
 
 ## Pre-commit check
 

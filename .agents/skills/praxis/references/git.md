@@ -44,6 +44,10 @@ Optional, after one blank line. Wrap at about 72 characters. Explain what change
 
 Append any trailers the session or repository requires (for example `Co-Authored-By:`) after the body.
 
+## One-line messages
+
+For `/praxis oneline`, gather and choose the type, scope and description exactly as above, but return only the subject line: no body, no trailers, no blank line. It must stand alone, so name the main change and keep it within about 72 characters. If the changes are too varied for one line to describe honestly, say so and offer one subject line per group, listing each group's files.
+
 ## Output
 
-Return the message in one fenced `text` block, ready to paste or pass to `git commit -F -`. If the changes are unrelated enough to deserve separate commits, say so and offer one message per group, listing each group's files.
+Return the message in one fenced `text` block, ready to paste or pass to `git commit -F -` (for a one-line message, `git commit -m`). If the changes are unrelated enough to deserve separate commits, say so and offer one message per group, listing each group's files.
