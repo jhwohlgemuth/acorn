@@ -144,9 +144,9 @@ The sidebar label and route become **Skills**. The route has three tabs:
 
 - **ACORN** — the ACORN research-workflow skill currently bundled;
 - **Planning** — the repository's `.agents/skills/planning` bundle, including references, scripts and agent metadata; and
-- **ACORN Dev** — the canonical ACORN code-development skill, including consolidated code/Rust guidance, ACORN recipes, review criteria, and references to the future ast-grep rule catalog.
+- **Praxis** — the canonical ACORN code-development skill, including consolidated code/Rust guidance, ACORN recipes, review criteria, and references to the future ast-grep rule catalog.
 
-Each tab displays version/revision, source provenance, included-file manifest, compatibility, raw `SKILL.md`, checksums, folder/ZIP download, and Desktop Save state. The ACORN Dev tab additionally lists the bundled ast-grep rule manifest, supported languages, rule/prose mapping and tool version without exposing the rules as a fourth skill. The page explains that downloaded skills are user-managed and do not update automatically outside the installed ACORN application; installing a skill does not silently install or run an ast-grep binary.
+Each tab displays version/revision, source provenance, included-file manifest, compatibility, raw `SKILL.md`, checksums, folder/ZIP download, and Desktop Save state. The Praxis tab additionally lists the bundled ast-grep rule manifest, supported languages, rule/prose mapping and tool version without exposing the rules as a fourth skill. The page explains that downloaded skills are user-managed and do not update automatically outside the installed ACORN application; installing a skill does not silently install or run an ast-grep binary.
 
 Preserve `/skill` as a route alias to Skills/ACORN while updating internal links and release docs to `/skills`. The existing singular `acorn-skill.zip` name remains available through a compatibility path during migration; a skill catalog identifies canonical per-skill archives.
 
@@ -159,7 +159,7 @@ ACORN About becomes a single project overview. It should explain:
 - lineage from OKF Plan Browser's planning behavior and skill, without implying the old frontend is embedded;
 - local-first/privacy, no telemetry, explicit remote/agent consent, and credential scope;
 - GitHub/GitLab/local-folder sources and pinned revisions;
-- the ACORN, Planning, and ACORN Dev skills, the future skill-plus-ast-grep-rule development model, Waza-based iteration, and user responsibility to review generated instructions/code;
+- the ACORN, Planning, and Praxis skills, the future skill-plus-ast-grep-rule development model, Waza-based iteration, and user responsibility to review generated instructions/code;
 - supported browser/Desktop channels and current deferrals; and
 - maintainer, license, source, release, AI-use disclosure and contribution links.
 

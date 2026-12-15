@@ -87,7 +87,7 @@ The separate [fuzz package](../../../fuzz/Cargo.toml) uses libfuzzer-sys and car
 
 # Prioritized adoption findings
 
-These findings constrain a proposed integration; they are not newly discovered production Rust defects. Rules come from the required [guidelines skill](../../../.agents/skills/guidelines/SKILL.md) and [Rust best practices](../../../.agents/skills/rust-best-practices/SKILL.md).
+These findings constrain a proposed integration; they are not newly discovered production Rust defects. Rules come from the required [guidelines skill](../../../.agents/skills/guidelines/SKILL.md) and the [Praxis Rust reference](../../../.agents/skills/praxis/references/rust.md).
 
 ## Must preserve before any integration
 
@@ -272,7 +272,7 @@ All phases reserve this plan for lifecycle updates. Serialize root/nearest index
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: BLZ-01 recording harness and verified independent launch of a Cargo-built binary pair; Blaze success and the actual daemon scheduler are not required for fake-process tests
-- Exact write set: `scripts/acorn-dev.py`, `scripts/test-acorn-dev.py`, `docs/src/development/blaze.md`, `.wiki/refactors/blaze-development-pilot/_assets/restart-supervisor.json`; external system: disposable macOS arm64 foreground pilot only
+- Exact write set: `scripts/praxis.py`, `scripts/test-praxis.py`, `docs/src/development/blaze.md`, `.wiki/refactors/blaze-development-pilot/_assets/restart-supervisor.json`; external system: disposable macOS arm64 foreground pilot only
 - Primary integration lock: Blaze pilot tooling
 - Outcome: Implement the [generation/restart contract](development-loop.md#binary-generations-and-safe-restart) with Cargo as baseline and an explicit qualified Blaze backend. Debounce/coalesce source edits, build matching binaries in isolated outputs, run a fixed focused test selection, stage immutable generations, and perform bounded stop/start/readiness with rollback. Keep the last working process on compile/test failure. No daemon crate or production install edits.
 - Focused validation: Fake builder/process tests for failed/partial pair builds, duplicate edits, superseded candidates, hung drain, candidate readiness failure, rollback failure and Ctrl-C cleanup. Verify independently launchable staged artifacts before admitting a backend and record phase timings.
@@ -283,7 +283,7 @@ All phases reserve this plan for lifecycle updates. Serialize root/nearest index
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: BLZ-11 and accepted daemon reload behavior; use BLZ-06/07 evidence only when admitting the optional Blaze backend; daemon recovery/worker/listener contracts accepted; disposable local store/config/ports; CI/build lock available
-- Exact write set: `Makefile`, `scripts/acorn-dev.py`, `scripts/test-acorn-dev.py`, `docs/src/development/blaze.md`, `.wiki/refactors/blaze-development-pilot/_assets/daemon-loop.json`; external system: isolated foreground daemon and fixture workspace
+- Exact write set: `Makefile`, `scripts/praxis.py`, `scripts/test-praxis.py`, `docs/src/development/blaze.md`, `.wiki/refactors/blaze-development-pilot/_assets/daemon-loop.json`; external system: isolated foreground daemon and fixture workspace
 - Primary integration lock: CI/build
 - Outcome: Add optional `make daemon-dev` only after actual paired-binary restart and authenticated configuration reload pass the [acceptance matrix](development-loop.md#acceptance-matrix). Keep Cargo as usable default backend and require explicit qualified Blaze selection. Optional config watching invokes the existing reload API; it never implements its own scheduler/config semantics.
 - Focused validation: Code save to changed fixture result, config save without PID change, active-job reload, durable pause/history after restart, superseded saves, compile failure, readiness rollback and process cleanup. Compare complete Cargo/Blaze edit-to-result median/p95 and resource use on the same fixture; a current config-only shell cannot satisfy this phase.

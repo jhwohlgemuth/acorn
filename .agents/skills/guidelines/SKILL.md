@@ -84,19 +84,9 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
-## 5. Rust-Specific Guidelines
+## 5. Language-Specific Rules
 
-**Apply functional programming principles to leverage Rust's strengths. Emphasize immutability, composability, and purity to create clearer, more predictable code.**
-
-- Avoid adding `?` to the code — always handle errors properly. This promotes better error handling and prevents silent failures.
-- Import modules at the top of the file, not inside functions. This keeps dependencies clear and avoids unnecessary imports.
-  - BAD: `acorn::io::database::clear_cache()` inside a function.
-  - GOOD: `use acorn::io::database;` at the top, then `database::clear_cache()` in the function (or even just `clear_cache()` if imported directly).
-- Avoid using `mut` unless necessary. Emphasize immutability to enhance code safety and readability.
-- Use iterators and functional combinators (like `map`, `filter`, `fold`) instead of loops and mutable state. This promotes a more declarative style of programming.
-- Leverage Rust's powerful type system to create abstractions that promote immutability and composability, such as using `Option` and `Result` types for error handling instead of mutable state.
-- Always prefer `core` over `std` when possible, as it is more lightweight and promotes a functional programming style by avoiding unnecessary dependencies and side effects.
-- Use `exitcode` module to pass exit codes instead of `0`, `1`, etc. This improves readability and maintainability by providing meaningful names for exit codes.
+These guidelines are language-neutral. Rust rules live in the [`praxis`](../praxis/SKILL.md) skill: the Rust rules that were here are [`PRX-RUST-*` in its rule catalog](../praxis/references/rubric.md#rust-from-guidelines), with their reasoning in [rust.md](../praxis/references/rust.md#from-guidelines).
 
 ## General Guidelines
 - Do NOT insert blank lines between code blocks. Avoid adding extra whitespace that does not serve a clear purpose.

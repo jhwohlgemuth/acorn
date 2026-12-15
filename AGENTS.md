@@ -8,10 +8,9 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 | --- | --- |
 | Any code is touched or considered | **Required:** [guidelines](./.agents/skills/guidelines/SKILL.md) |
 | `.wiki` plans are created, reviewed, updated, executed, pruned, or retired | **Required:** [planning](./.agents/skills/planning/SKILL.md) |
-| ACORN recipes: schema fields, CLI commands, analyzers, export, tests, debugging, unwrap fixes, eserde, logging, feature flags | [acorn-dev](./.agents/skills/acorn-dev/SKILL.md), loading only the reference it routes to |
-| Rust work (supplemental) / requested Rust code reviews | [rust-best-practices](./.agents/skills/rust-best-practices/SKILL.md) / [rust-review](./.agents/skills/rust-review/SKILL.md) |
+| Any Rust is written, changed or reviewed; declaration order; ACORN recipes (schema fields, CLI commands, analyzers, export, tests, debugging, unwrap fixes, eserde, logging, feature flags); ast-grep rules | **Required:** [praxis](./.agents/skills/praxis/SKILL.md), loading only the reference it routes to |
 
-The two Rust skills are copied from [BeautifulRust](https://github.com/morganlinton/BeautifulRust/tree/main/skills) under its [MIT license](./.agents/skills/BeautifulRust-LICENSE). When they conflict with other guidance, follow the user's request, this file, the `guidelines` skill, and the repository's lint and build configuration. Do not apply BeautifulRust's suggested lint configuration or run workspace-wide formatting or fixes solely because a skill recommends them. ACORN's `unsafe` prohibition and existing prelude take precedence.
+`praxis` is the single code-oriented skill. Its Rust and review references adapt parts of [BeautifulRust](https://github.com/morganlinton/BeautifulRust/tree/main/skills) under its [MIT license](./.agents/skills/BeautifulRust-LICENSE); the former `rust-best-practices` and `rust-review` skills were removed and `sort` became its sorting reference (`/praxis sort`). Do not apply BeautifulRust's suggested lint configuration. Rule IDs (`PRX-*`) are in its [rule catalog](./.agents/skills/praxis/references/rubric.md).
 
 ## Context discipline
 
@@ -31,11 +30,13 @@ The two Rust skills are copied from [BeautifulRust](https://github.com/morganlin
 - No `unsafe` (`unsafe_code = "forbid"`).
 - No `?` operators in new Rust code.
 - No early returns in new code.
-- Keep `if` conditions and `match` scrutinees on one line; use named intermediate values for longer expressions. Put `Err` arms last while preserving error precedence.
-- Follow [sort](./.agents/skills/sort/SKILL.md) for declaration order and spacing within the changed scope.
+- Keep `if`/`while` conditions, `match` scrutinees, match guards and non-block match arms on one line (wrapped `|` alternatives excepted); use named intermediate values for longer expressions. Put `Err` arms last while preserving error precedence.
+- Follow the `praxis` [sorting reference](./.agents/skills/praxis/references/sort.md) for declaration order and spacing within the changed scope.
+- Prefer a method on a type, or a trait impl, over a free function whose first parameter is a type the crate declares; avoid thin wrapper functions that only forward their arguments. Exceptions are listed in the `praxis` [Rust reference](./.agents/skills/praxis/references/rust.md#acorn-control-flow-and-shape).
+- No new `error`-severity findings from `make rubric-check` (Praxis ast-grep rules) on changed lines.
 - Prefer dedicated test files over inline test bodies beside production code. Declare `#[cfg(test)] mod tests;` at the end of the subject module; sort independent `test_` functions alphabetically without blank lines between them.
 - Every public item has `///` docs (`missing_docs = "deny"`); intra-doc links must resolve.
-- No bare `.unwrap()` in production code (`unwrap_used = "warn"`; allowed in tests). See `acorn-dev` errors reference.
+- No bare `.unwrap()` in production code (`unwrap_used = "warn"`; allowed in tests). See `praxis` errors reference.
 - No new warnings from `cargo clippy --workspace --no-deps --all-targets`; code is `cargo fmt` clean.
 - Errors use `color-eyre`; user-facing JSON entry points use `eserde::json::from_str`.
 - Model output and fix proposal text are `Untrusted`; leave them only via `verify`, a rendering view such as `terminal()`, or an `#[expect]`-annotated `into_unreviewed`/`as_unreviewed`. See `ARCHITECTURE.md` (Inference trust boundary).

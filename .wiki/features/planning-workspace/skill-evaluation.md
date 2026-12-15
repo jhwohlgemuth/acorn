@@ -1,12 +1,12 @@
 # ACORN skill development and Waza contract
 
-Frozen by PWB-01 on 2026-12-11 as the contract PWB-10A, PWB-11 and PWB-13 consume. Later changes must update those phases together.
+Frozen by PWB-01 on 2026-12-11 as the contract PWB-11 and PWB-13 consume. Later changes must update those phases together.
 
 ## Goal
 
 Support rapid, evidence-based improvement of every ACORN-owned skill without making Waza part of the released browser or Desktop runtime. A skill change should have a fast offline check, deterministic artifact/state graders, and an explicit opt-in model-backed comparison path.
 
-The Planning skill provides the first complete example. The ACORN skill receives a smaller initial suite that proves it selects the intended workflow, avoids unrelated file changes, honors trust/review boundaries, and produces the expected research-tool command guidance. ACORN Dev receives code-focused suites proving correct routing, preservation of ACORN-specific rules, no new unsafe/`?`/early-return/unreviewed-output patterns, deterministic sorting, portable feature boundaries, and review-quality findings. Each deterministic ACORN Dev rule candidate must also have a representative pass/fail fixture for its future ast-grep implementation.
+The Planning skill provides the first complete example. The ACORN skill receives a smaller initial suite that proves it selects the intended workflow, avoids unrelated file changes, honors trust/review boundaries, and produces the expected research-tool command guidance. Praxis receives code-focused suites proving correct routing, preservation of ACORN-specific rules, no new unsafe/`?`/early-return/unreviewed-output patterns, deterministic sorting, portable feature boundaries, and review-quality findings. Each deterministic Praxis rule candidate must also have a representative pass/fail fixture for its future ast-grep implementation.
 
 ## Source and package ownership
 
@@ -14,10 +14,10 @@ Declared skill sources remain in one editable location each:
 
 - ACORN: `crates/acorn-cli/assets/skills/acorn/`;
 - Planning: `.agents/skills/planning/`;
-- ACORN Dev: `.agents/skills/acorn-dev/`;
+- Praxis: `.agents/skills/praxis/`;
 - future ACORN-owned skills: a path declared in repository tooling data, not inferred from an arbitrary directory.
 
-Do not copy the Planning or ACORN Dev skill into a second generated source folder. Build output may stage bytes under ignored `target/` or generated asset directories, but editing generated copies is forbidden. The package script verifies that local Markdown links resolve inside the selected skill, excludes caches/secrets/symlinks, and emits a deterministic catalog.
+Do not copy the Planning or Praxis skill into a second generated source folder. Build output may stage bytes under ignored `target/` or generated asset directories, but editing generated copies is forbidden. The package script verifies that local Markdown links resolve inside the selected skill, excludes caches/secrets/symlinks, and emits a deterministic catalog.
 
 ## Repository layout
 
@@ -33,7 +33,7 @@ evals/
       mock.yaml
       tasks/
       graders/
-    acorn-dev/
+    praxis/
       eval.yaml
       routing.yaml
       mock.yaml
@@ -56,7 +56,7 @@ results/
       routing/
 ```
 
-Names are illustrative. PWB-11 freezes the exact tracked/generated split and ignores volatile model result payloads unless an explicit sanitized result is part of review evidence. The declared matrix includes `acorn`, `planning`, and `acorn-dev`; the later ast-grep rule package is validated beside ACORN Dev but is not itself presented as another skill.
+Names are illustrative. PWB-11 freezes the exact tracked/generated split and ignores volatile model result payloads unless an explicit sanitized result is part of review evidence. The declared matrix includes `acorn`, `planning`, and `praxis`; the later ast-grep rule package is validated beside Praxis but is not itself presented as another skill.
 
 ## Waza workflow
 
@@ -75,7 +75,7 @@ Repository targets should provide:
 
 - `make skills-check` — all declared skills, no model calls;
 - `make skill-check SKILL=<name>` — one skill, no model calls;
-- `make skill-rules SKILL=acorn-dev` — pinned ast-grep schema/rule/fixture checks when rules are enabled;
+- `make rubric-test` — the pinned ast-grep rule, fixture and catalog-linkage checks for Praxis (implemented);
 - `make skills-test` — checks plus grader tests, mock runs and declared rule suites;
 - `make skill-test SKILL=<name>` — one skill full offline path;
 - `make skills-dev SKILL=<name>` — interactive Waza development for one skill; and
@@ -108,7 +108,7 @@ The current OKF Planning eval is the import basis:
 
 ACORN skill tasks should be selected from the public ACORN workflow contract and focus on observable behavior rather than prose style, for example correct tool/command selection, missing-evidence refusal, no unrelated edits, review-before-application, and deterministic validation/acceptance.
 
-ACORN Dev tasks must distinguish skill judgment from deterministic enforcement. Grade source/test outcomes for surgical Rust changes, correct ACORN module/fixture selection, safe errors, no forbidden constructs, portable feature gating, trust-boundary handling, and concrete prioritized reviews. Separately test every proposed ast-grep rule candidate against positive, negative, autofix, ambiguity, unsupported-syntax, and legacy-baseline fixtures. Rules that depend on “new code,” authorship, or intent remain changed-lines/report-only until that boundary is proven; do not claim a prose rule is machine-enforced merely because it has a candidate ID.
+Praxis tasks must distinguish skill judgment from deterministic enforcement. Grade source/test outcomes for surgical Rust changes, correct ACORN module/fixture selection, safe errors, no forbidden constructs, portable feature gating, trust-boundary handling, and concrete prioritized reviews. Separately test every proposed ast-grep rule candidate against positive, negative, autofix, ambiguity, unsupported-syntax, and legacy-baseline fixtures. Rules that depend on “new code,” authorship, or intent remain changed-lines/report-only until that boundary is proven; do not claim a prose rule is machine-enforced merely because it has a candidate ID.
 
 ## Grader design
 
@@ -165,4 +165,4 @@ For a skill change:
 7. inspect the Skills page in browser and, for release changes, native Save; and
 8. record the Waza/tool version, task/spec version, thresholds, and remaining uncertainty in the change or release evidence.
 
-This loop supports ACORN, Planning, and ACORN Dev first, but the selection is data-driven so later ACORN-owned skills do not require a new Make target, route, or CI job structure. The same declaration can later attach ast-grep configuration and rule suites to ACORN Dev without publishing the rules as another skill tab.
+This loop supports ACORN, Planning, and Praxis first, but the selection is data-driven so later ACORN-owned skills do not require a new Make target, route, or CI job structure. The same declaration can later attach ast-grep configuration and rule suites to Praxis without publishing the rules as another skill tab.

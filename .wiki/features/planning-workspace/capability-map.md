@@ -21,10 +21,10 @@ This map distinguishes migrated behavior from implementation code. The OKF Plan 
 | One-click refresh | Local reselection and remote re-fetch per source | Existing bucket add/refresh, progress/cancel/provenance | Add planning-root refresh and deterministic re-projection, not a second refresh stack | Reused (ACORN refresh) |
 | Plan deep links | Query selection and fragment anchors | Dioxus route/query support and file drawer | Add stable plan ID/phase anchor/tab parameters | Recast |
 | Demo/tour | Embedded synthetic gallery and walkthrough | Sample workspace and route tour infrastructure | Bundle a project-attached `.wiki` in the Home sample bucket and a standalone `okf-sample-planning/.wiki` beside it, both loaded by Home's **Try Sample Data**; Planning has no separate loader, and the tour infrastructure is reused without duplicating state | Recast |
-| Planning Skill page | Raw skill, ZIP, OpenCode catalog, prompts/downloads | Singular ACORN skill definition/archive with integrity and native Save; separate project-local `acorn-dev`, coding guidelines, Rust and sort skills exist | Generalize to Skills catalog with ACORN, Planning and ACORN Dev tabs; consolidate overlapping code guidance into ACORN Dev with a future ast-grep rule boundary | Recast |
+| Planning Skill page | Raw skill, ZIP, OpenCode catalog, prompts/downloads | Singular ACORN skill definition/archive with integrity and native Save; separate project-local `praxis`, coding guidelines, Rust and sort skills exist | Generalize to Skills catalog with ACORN, Planning and Praxis tabs; consolidate overlapping code guidance into Praxis with a future ast-grep rule boundary | Recast |
 | About | OKF/skill/local-first/technology/project explanation | ACORN About with privacy/AI/release/skill sections | Merge information into one ACORN project overview and remove OKF-specific technology identity | Recast (merged) |
 | Desktop | Tauri local folder/assets/remote transport/credentials | ACORN Tauri host, selected-root, native dialogs, Save, releases | Reuse ACORN host; only generalize selected skill Save | Reused (ACORN host) |
-| Waza iteration | `.waza.yaml`, eval tasks, graders, pinned CI, baseline-vs-skill runs | No Waza project configuration currently visible | Add all-skill Waza contract, ACORN/Planning/ACORN Dev evals, rule-candidate fixtures, offline CI and opt-in model runs | Recast |
+| Waza iteration | `.waza.yaml`, eval tasks, graders, pinned CI, baseline-vs-skill runs | No Waza project configuration currently visible | Add all-skill Waza contract, ACORN/Planning/Praxis evals, rule-candidate fixtures, offline CI and opt-in model runs | Recast |
 
 Dispositions were frozen by PWB-01 on 2026-12-11: **Reused** means the existing ACORN capability is used unchanged; **Recast** means the OKF behavior is reimplemented in ACORN's Rust/Dioxus/host contracts with no copied OKF code; **Rejected** means the OKF implementation is not imported. No OKF capability is deferred beyond the phases that already own it.
 
@@ -70,15 +70,15 @@ Partial: PNG/JPEG/WebP/SVG are accepted today. PDF and Pikchr are used by OKF fi
 
 ### 7. Multi-skill release catalog
 
-Partial: ACORN packages one deterministic `SKILL.md` ZIP and native Save. Generalize source discovery, per-skill manifest/hash, catalog, release metadata, browser loading, and native Save while keeping the singular ACORN artifact compatible for existing consumers. ACORN Dev additionally carries a rule manifest and deterministic ast-grep files beside, but subordinate to, its skill definition.
+Partial: ACORN packages one deterministic `SKILL.md` ZIP and native Save. Generalize source discovery, per-skill manifest/hash, catalog, release metadata, browser loading, and native Save while keeping the singular ACORN artifact compatible for existing consumers. Praxis additionally carries a rule manifest and deterministic ast-grep files beside, but subordinate to, its skill definition.
 
 ### 8. Consolidated development skill and deterministic rules
 
-Partial: ACORN has a focused `acorn-dev` recipe skill plus separate `guidelines`, `rust-best-practices`, `rust-review`, and `sort` guidance. Agents can receive overlapping or contradictory code instructions, and there is no deterministic ast-grep rule inventory. Consolidate applicable behavior under `acorn-dev`, preserve narrowly scoped compatibility redirects where agents still expect old skill names, and define a proposed-rule manifest. Skill prose handles judgment; ast-grep rules later enforce only stable structural cases with tests and safe fix metadata. Rule creation is explicitly separate from the initial consolidation so the plan does not assume an unsupported language runtime or path.
+Implemented (PWB-10A/10B): `praxis` is the single code-oriented skill, the former `sort` skill is its sorting reference (`/praxis sort`), `guidelines` keeps only language-neutral guidance, and `rust-best-practices`/`rust-review` were removed after their selected sections were adapted. Its rule catalog gives every rule a `PRX-*` ID, and eleven pinned ast-grep rules enforce the structural ones with unit tests, a fixture, catalog linkage, a changed-lines check and a legacy baseline. See the [plan evidence](index.md#praxis-consolidation-and-ast-grep-rules--2026-12-14).
 
 ### 9. Waza skill iteration
 
-Missing: ACORN has the Planning skill/validator but no repository-level `.waza.yaml`, eval matrix, graders, changed-skill CI, or offline/model target split. Add this as a repository development system, not as a product runtime feature, with ACORN, Planning, and ACORN Dev coverage.
+Missing: ACORN has the Planning skill/validator but no repository-level `.waza.yaml`, eval matrix, graders, changed-skill CI, or offline/model target split. Add this as a repository development system, not as a product runtime feature, with ACORN, Planning, and Praxis coverage.
 
 ## Parity evidence to port from OKF
 

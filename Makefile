@@ -419,6 +419,15 @@ release-view: ## Show the GitLab release and assets for TAG.
 release-watch: ## Watch the latest RELEASE_REF pipeline used to publish a release.
 	@$(MAKE) ci-watch CI_REF="$(RELEASE_REF)"
 
+rubric-baseline: ## Compare Praxis ast-grep findings in crates/ with the per-rule legacy baseline.
+	@python3 .agents/skills/praxis/scripts/rubric.py baseline
+
+rubric-check: ## Report Praxis ast-grep findings on Rust lines changed against RUBRIC_BASE (default main).
+	@python3 .agents/skills/praxis/scripts/rubric.py changed --base $(or $(RUBRIC_BASE),main)
+
+rubric-test: ## Run Praxis ast-grep rule tests, fixture expectations and catalog linkage.
+	@python3 .agents/skills/praxis/scripts/rubric.py test
+
 rust-clean: ## Remove Rust toolchain Docker images from the local registry.
 	@docker rmi -f $(REGISTRY)/acorn/rust:$(VERSION)
 	@docker rmi -f $(RUST_IMAGE_AMD64)

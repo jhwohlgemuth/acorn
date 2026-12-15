@@ -1,0 +1,47 @@
+name: Praxis rubric
+
+on:
+  pull_request:
+    paths:
+      - .agents/skills/praxis/**
+      - .github/workflows/skills.yml
+      - '**/*.rs'
+      - tests/fixtures/praxis-rubric/**
+  push:
+    branches: [main]
+    paths:
+      - .agents/skills/praxis/**
+      - .github/workflows/skills.yml
+      - tests/fixtures/praxis-rubric/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AST_GREP: ast-grep
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install pinned ast-grep
+        run: |
+          npm install --global @ast-grep/cli@0.51.4
+          ast-grep --version
+      - name: Rule tests, fixture and catalog linkage
+        run: make rubric-test
+      - name: Legacy baseline
+        run: make rubric-baseline
+      - name: Changed lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: make rubric-check RUBRIC_BASE="origin/$BASE_REF"

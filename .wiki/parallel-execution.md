@@ -47,7 +47,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
-| PWB-10A | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | ACORN development skill contract |
+| PWB-11 | [Integrate planning portfolios into the ACORN Browser Workspace](features/planning-workspace/index.md) | skill bundle catalog and release identity |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DBA-04 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | artifact manifest schema |

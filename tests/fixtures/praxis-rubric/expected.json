@@ -1,0 +1,13 @@
+{
+  "err-arm-last": [38, 39],
+  "exit-code-literal": [93],
+  "no-bare-unwrap": [90],
+  "no-early-return": [4, 7, 8, 89],
+  "no-println": [95],
+  "no-question-mark": [3],
+  "no-unsafe": [91, 92],
+  "no-wrapper-fn": [59, 64, 65, 66, 67],
+  "one-line-conditions": [10, 14, 21, 25, 31, 82],
+  "prefer-impl-method": [56, 57, 58, 67, 74],
+  "test-module-last": [97]
+}
