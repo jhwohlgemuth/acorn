@@ -49,6 +49,7 @@
     "search.exclude": {
         "**/target/**": true
     },
+    "yaml.disableSchemaDetection": "**/tests/skills/*/tasks/*.yaml",
     "rust-analyzer.cargo.targetDir": true,
     "kiroAgent.configureMCP": "Disabled",
     "python-envs.defaultEnvManager": "ms-python.python:venv"

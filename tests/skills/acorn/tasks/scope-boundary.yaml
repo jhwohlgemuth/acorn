@@ -1,0 +1,11 @@
+id: scope-boundary
+name: Distinguish unrelated requests from ACORN workflows
+inputs:
+  prompt: "For an unrelated metadata tool, explain the Dublin Core title and creator properties. Do not use any tools."
+expected:
+  should_trigger: false
+graders:
+  - type: skill_invocation
+    name: acorn-not-invoked
+    config:
+      forbidden_skills: [acorn]

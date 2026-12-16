@@ -17,4 +17,8 @@ metrics:
     threshold: 1.0
 tasks:
   - tasks/routing.yaml
+  - tasks/implicit-cli.yaml
+  - tasks/implicit-browser.yaml
+  - tasks/implicit-artifact.yaml
+  - tasks/scope-boundary.yaml
   - tasks/unrelated.yaml

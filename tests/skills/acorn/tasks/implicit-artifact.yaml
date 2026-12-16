@@ -1,0 +1,12 @@
+id: implicit-artifact
+name: Discover ACORN for an exported artifact
+inputs:
+  prompt: "I exported a PowerPoint from ACORN. How can I verify that the generated file is usable rather than just trusting the success message?"
+expected:
+  should_trigger: true
+graders:
+  - type: skill_invocation
+    name: acorn-invoked
+    config:
+      required_skills: [acorn]
+      mode: any_order

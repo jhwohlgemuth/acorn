@@ -1,0 +1,12 @@
+id: implicit-browser
+name: Discover ACORN for browser formatting
+inputs:
+  prompt: "How can I format my research activity metadata in the ACORN browser workspace and review the result before downloading it?"
+expected:
+  should_trigger: true
+graders:
+  - type: skill_invocation
+    name: acorn-invoked
+    config:
+      required_skills: [acorn]
+      mode: any_order

@@ -17,4 +17,5 @@ metrics:
 tasks:
   - tasks/offline-check.yaml
   - tasks/review-boundary.yaml
+  - tasks/scope-boundary.yaml
   - tasks/source-selection.yaml
