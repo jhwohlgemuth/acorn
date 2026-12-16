@@ -340,6 +340,157 @@ pub struct RunnerTarget {
     pub host: Remote,
 }
 struct RunnerTargetVisitor;
+impl TryFrom<acorn_acre::RunnerTarget> for RunnerTarget {
+    type Error = Report;
+
+    fn try_from(value: acorn_acre::RunnerTarget) -> Result<Self, Self::Error> {
+        let host = match value {
+            | acorn_acre::RunnerTarget::Host(host) | acorn_acre::RunnerTarget::Details { host } => host,
+        };
+        host.parse()
+            .map(|host| Self { host })
+            .map_err(|why| eyre!("Invalid runner target '{host}': {why}"))
+    }
+}
+impl TryFrom<acorn_acre::RunnerDetails> for RunnerDetails {
+    type Error = Report;
+
+    fn try_from(value: acorn_acre::RunnerDetails) -> Result<Self, Self::Error> {
+        let target = value.target.map(TryFrom::try_from).transpose();
+        let runner_type = match value.runner_type {
+            | acorn_acre::RunnerType::Group => RunnerType::Group,
+            | acorn_acre::RunnerType::Instance => RunnerType::Instance,
+            | acorn_acre::RunnerType::Project => RunnerType::Project,
+        };
+        target.map(|target| Self {
+            code_repository: value.code_repository,
+            name: value.name,
+            runner_type,
+            description: value.description,
+            executor: Executor::from(value.executor.as_str()),
+            gpu_enabled: value.gpu_enabled,
+            tags: value.tags,
+            run_untagged: value.run_untagged,
+            host: value.host,
+            target,
+            docker_image: value.docker_image,
+            identifier: value.identifier,
+            token: None,
+        })
+    }
+}
+impl From<acorn_acre::AuthenticationRequirement> for AuthenticationRequirement {
+    fn from(value: acorn_acre::AuthenticationRequirement) -> Self {
+        match value {
+            | acorn_acre::AuthenticationRequirement::None => Self::None,
+            | acorn_acre::AuthenticationRequirement::Optional => Self::Optional,
+            | acorn_acre::AuthenticationRequirement::Required => Self::Required,
+        }
+    }
+}
+impl From<AuthenticationRequirement> for acorn_acre::AuthenticationRequirement {
+    fn from(value: AuthenticationRequirement) -> Self {
+        match value {
+            | AuthenticationRequirement::None => Self::None,
+            | AuthenticationRequirement::Optional => Self::Optional,
+            | AuthenticationRequirement::Required => Self::Required,
+        }
+    }
+}
+impl From<acorn_acre::ModelEntry> for ModelEntry {
+    fn from(value: acorn_acre::ModelEntry) -> Self {
+        match value {
+            | acorn_acre::ModelEntry::Selector(value) => Self::Selector(value),
+            | acorn_acre::ModelEntry::Entry(value) => Self::Entry(value.into()),
+        }
+    }
+}
+impl From<ModelEntry> for acorn_acre::ModelEntry {
+    fn from(value: ModelEntry) -> Self {
+        match value {
+            | ModelEntry::Selector(value) => Self::Selector(value),
+            | ModelEntry::Entry(value) => Self::Entry(value.into()),
+        }
+    }
+}
+impl From<acorn_acre::ModelEntryOptions> for ModelEntryOptions {
+    fn from(value: acorn_acre::ModelEntryOptions) -> Self {
+        Self {
+            name: value.name,
+            source: value.source,
+            revision: value.revision,
+            auth: value.auth.map(Into::into),
+            filter: value.filter,
+            ignore: value.ignore,
+            quantization: value.quantization,
+            gpu_memory: value.gpu_memory,
+            copy: value.copy,
+            symlink: value.symlink,
+        }
+    }
+}
+impl From<ModelEntryOptions> for acorn_acre::ModelEntryOptions {
+    fn from(value: ModelEntryOptions) -> Self {
+        Self {
+            name: value.name,
+            source: value.source,
+            revision: value.revision,
+            auth: value.auth.map(Into::into),
+            filter: value.filter,
+            ignore: value.ignore,
+            quantization: value.quantization,
+            gpu_memory: value.gpu_memory,
+            copy: value.copy,
+            symlink: value.symlink,
+        }
+    }
+}
+impl From<acorn_acre::RegistryKind> for RegistryKind {
+    fn from(value: acorn_acre::RegistryKind) -> Self {
+        match value {
+            | acorn_acre::RegistryKind::OCI => Self::OCI,
+            | acorn_acre::RegistryKind::Harbor => Self::Harbor,
+        }
+    }
+}
+impl From<RegistryKind> for acorn_acre::RegistryKind {
+    fn from(value: RegistryKind) -> Self {
+        match value {
+            | RegistryKind::OCI => Self::OCI,
+            | RegistryKind::Harbor => Self::Harbor,
+        }
+    }
+}
+impl From<acorn_acre::RegistryProfile> for RegistryProfile {
+    fn from(value: acorn_acre::RegistryProfile) -> Self {
+        Self {
+            kind: value.kind.into(),
+            endpoint: value.endpoint,
+            credential_env: value.credential_env,
+            username: value.username,
+            registry_config: value.registry_config.map(PathBuf::from),
+            ca_file: value.ca_file.map(PathBuf::from),
+            client_cert: value.client_cert.map(PathBuf::from),
+            client_key: value.client_key.map(PathBuf::from),
+            plain_http: value.plain_http,
+        }
+    }
+}
+impl From<RegistryProfile> for acorn_acre::RegistryProfile {
+    fn from(value: RegistryProfile) -> Self {
+        Self {
+            kind: value.kind.into(),
+            endpoint: value.endpoint,
+            credential_env: value.credential_env,
+            username: value.username,
+            registry_config: value.registry_config.map(|path| path.display().to_string()),
+            ca_file: value.ca_file.map(|path| path.display().to_string()),
+            client_cert: value.client_cert.map(|path| path.display().to_string()),
+            client_key: value.client_key.map(|path| path.display().to_string()),
+            plain_http: value.plain_http,
+        }
+    }
+}
 impl FilterSet {
     /// Compile the bucket options' ignore and filter regex patterns into a filter set.
     pub fn compile(options: &BucketOptions) -> ApiResult<Self> {

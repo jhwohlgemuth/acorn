@@ -125,33 +125,11 @@ Reading, writing and finding configuration files: `read`, `read_json`, `read_jso
 
 # Execution phases
 
-## ACR-05 — Move model, registry, runner and daemon values
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none (bucket and folder values have landed)
-- Exact write set: `crates/acorn-acre/src/{model.rs,registry.rs,runner.rs,daemon.rs,lib.rs}`, `crates/acorn-acre/tests/models.rs` (new), `crates/acorn-lib/src/io/config/{mod.rs,application/mod.rs}`
-- Primary integration lock: API/config roots
-- Outcome: `ModelEntry`, `RegistryProfile`, `RunnerDetails` and `DaemonConfiguration` are data types in `acorn-acre`. Download and registry behaviour stays in `acorn-lib`.
-- Focused validation: `cargo nextest run --package acorn-acre`; `cargo nextest run --package acorn-lib config`; `test_acre_parses_daemon_configuration` passes.
-- Handoff: Remaining attributes: options, workflow, scripts, endpoints, MCP, sync and auth.
-
-## ACR-06 — Merge the options, workflow and script-policy shapes
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ACR-05
-- Exact write set: `crates/acorn-acre/src/{options.rs,workflow.rs,scripts.rs,lib.rs}`, `crates/acorn-acre/tests/options.rs` (new), `crates/acorn-lib/src/io/config/application/mod.rs`, `crates/acorn-lib/src/exec/manifest.rs`, `crates/acorn-lib/src/io/api/gitlab/policy.rs`, `crates/acorn-lib/src/io/api/powerautomate/config.rs`
-- Primary integration lock: API/config roots
-- Outcome: `ApplicationOptions` (including Power Automate intake), the deployment workflow allowlist, `scriptManifest` and `scripts` each have one data shape in `acorn-acre`. The `feature_configuration` copies are deleted. The runtime types convert from the `acorn-acre` shapes, so feature-on and feature-off builds parse identically.
-- Focused validation: `cargo nextest run --package acorn-acre`; `cargo nextest run --package acorn-lib --features analysis config` (must now pass `test_acre_power_automate_intake_defaults_and_validation` without `agentic`); `cargo check -p acorn-lib --no-default-features --features analysis`; `cargo check -p acorn-lib --all-features`
-- Handoff: The feature-dependent schema drift is gone.
-
 ## ACR-07 — Add data shapes for endpoints, MCP, executors and sync targets
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACR-06. No API-02 to API-06 phase may be in progress.
+- Prerequisites: none. No API-02 to API-06 phase may be in progress.
 - Exact write set: `crates/acorn-acre/src/{endpoint.rs,mcp.rs,sync.rs,lib.rs}`, `crates/acorn-acre/tests/endpoints.rs` (new), `crates/acorn-lib/src/io/api/mod.rs`, `crates/acorn-lib/src/io/mcp/{config.rs,configuration.rs}`, `crates/acorn-lib/src/io/sync/mod.rs`, `crates/acorn-lib/src/io/config/application/mod.rs`
 - Primary integration lock: API/config roots
 - Outcome: ACRE `endpoints`, `mcp`, `executors` and `config` deserialize into data-only `acorn-acre` types, with no `http`, `secrecy` or async dependency. `acorn-lib` builds its runtime `Endpoint`, MCP bindings and sync targets from them. Endpoint templating rules that validation needs move as pure functions.
@@ -217,7 +195,7 @@ Reading, writing and finding configuration files: `read`, `read_json`, `read_jso
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACR-05 through ACR-12
+- Prerequisites: ACR-07 through ACR-12
 - Exact write set: `README.md`, `docs/src/concepts/acre.md`, `.wiki/refactors/acorn-acre-crate.md`, `.wiki/refactors/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: none (serialized final gates)
 - Outcome: Users learn that the ACRE parser is available as `acorn-acre`, with its features. The serialized gates pass, including the release-list check, and the plan is retired with its index, network and lane entries. The first tagged release after this plan publishes `acorn-acre`, and that crates.io page is the external evidence.

@@ -5,11 +5,25 @@ extern crate alloc;
 #[cfg(feature = "alloc")]
 mod bucket;
 #[cfg(feature = "alloc")]
+mod daemon;
+#[cfg(feature = "alloc")]
 mod error;
 #[cfg(feature = "alloc")]
 mod folder;
 #[cfg(feature = "alloc")]
 mod job;
+#[cfg(feature = "alloc")]
+mod model;
+#[cfg(feature = "alloc")]
+mod options;
+#[cfg(feature = "alloc")]
+mod registry;
+#[cfg(feature = "alloc")]
+mod runner;
+#[cfg(feature = "alloc")]
+mod scripts;
+#[cfg(feature = "alloc")]
+mod workflow;
 
 #[cfg(feature = "alloc")]
 use acorn_core::OneOrMany;
@@ -20,13 +34,31 @@ use bon::Builder;
 #[cfg(feature = "alloc")]
 pub use bucket::{Bucket, BucketSource};
 #[cfg(feature = "alloc")]
+pub use daemon::{DaemonBindConfiguration, DaemonConfiguration, DaemonJobConfiguration, DaemonTlsConfiguration};
+#[cfg(feature = "alloc")]
 pub use error::AcreError;
 #[cfg(feature = "alloc")]
 pub use folder::{BucketReference, Folder, FolderOptions, VariableReferences};
 #[cfg(feature = "alloc")]
 pub use job::{JobId, JobSchedule};
+#[cfg(feature = "alloc")]
+pub use model::{AuthenticationRequirement, ModelEntry, ModelEntryOptions};
+#[cfg(feature = "alloc")]
+pub use options::{
+    ApplicationOptions, CrosswalkOptions, Entry, GeneralLogbookConfig, PowerAutomateConfig, PowerAutomateIntake, ScriptEntry, ScriptOptions,
+};
+#[cfg(feature = "alloc")]
+pub use registry::{RegistryKind, RegistryProfile};
+#[cfg(feature = "alloc")]
+pub use runner::{RunnerDetails, RunnerStatus, RunnerTarget, RunnerType};
 use schemars::JsonSchema;
+#[cfg(feature = "alloc")]
+pub use scripts::{
+    FilesystemCapability, Hook, NetworkCapability, ResourceLimits, ScriptAuthorization, ScriptCapabilities, ScriptManifest, ScriptManifestSource,
+};
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "alloc")]
+pub use workflow::{DeploymentConfig, WorkflowAction, WorkflowEffect, WorkflowOutputMode, WorkflowOutputs, WorkflowPolicy};
 
 /// Supported Application Configuration for Research Enablement schema versions.
 ///
@@ -53,24 +85,5 @@ pub struct WhitelistLookup {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub models: Option<OneOrMany<String>>,
 }
-/// Registered repository processing action.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, strum::Display, strum::EnumIs)]
-#[serde(rename_all = "kebab-case")]
-#[strum(serialize_all = "kebab-case")]
-pub enum WorkflowAction {
-    /// Check quality without changing content.
-    Check,
-    /// Invoke configured enrichment capabilities.
-    Enrich,
-    /// Normalize and deterministically serialize content.
-    Format,
-    /// Gather research activity into a report from a configured source.
-    Gather,
-    /// Create a linked-data companion artifact.
-    Link,
-    /// Parse and validate content.
-    Validate,
-}
-
 #[cfg(test)]
 mod tests;

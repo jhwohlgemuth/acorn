@@ -25,9 +25,13 @@ use crate::{
         text_diff_changes_with_color,
     },
 };
+#[cfg(not(feature = "exec"))]
+use acorn_acre::ScriptManifestSource;
 use acorn_acre::{
     AcreSchemaVersion, Bucket, BucketReference, Folder, FolderOptions, JobId, JobSchedule, VariableReferences, WhitelistLookup, WorkflowAction,
 };
+#[cfg(not(feature = "agentic"))]
+use acorn_acre::{DeploymentConfig, PowerAutomateConfig};
 use acorn_core::Diagnostic;
 use acorn_core::{
     prelude::{HashMap, HashSet},
@@ -54,10 +58,6 @@ use core::{
     iter::once,
     net::{IpAddr, Ipv4Addr, SocketAddr},
 };
-#[cfg(not(feature = "exec"))]
-use feature_configuration::ScriptManifestSource;
-#[cfg(not(feature = "agentic"))]
-use feature_configuration::{DeploymentConfig, PowerAutomateConfig};
 use jsonc_parser::{parse_to_serde_value, ParseOptions};
 use owo_colors::OwoColorize;
 use schemars::JsonSchema;
@@ -70,190 +70,13 @@ use strum::{Display, EnumIs, EnumString};
 use tracing::{error, info};
 
 pub mod auth;
-/// Configuration-only representations retained when optional execution features are disabled.
+/// Compatibility re-exports for feature-disabled configuration consumers.
 pub mod feature_configuration {
-    use acorn_acre::WorkflowAction;
-    use acorn_core::util::MimeType;
-    use acorn_core::OneOrMany;
-    use alloc::collections::BTreeMap;
-    use schemars::JsonSchema;
-    use serde::{Deserialize, Serialize};
-    use std::path::PathBuf;
-
-    /// Application-configuration source for executable-hook policy.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(untagged)]
-    pub enum ScriptManifestSource {
-        /// Inline executable-hook manifest.
-        ///
-        /// Boxed because `OneOrMany` adds a discriminant that pushes this enum past clippy's `large_enum_variant` threshold.
-        Inline(Box<ScriptManifest>),
-        /// Safe relative deployment manifest name.
-        Path(String),
-    }
-    /// Allowed external effect produced by a repository workflow.
-    #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(rename_all = "kebab-case")]
-    pub enum WorkflowEffect {
-        /// Create or reuse a bot branch.
-        Branch,
-        /// Create a commit on a bot branch.
-        Commit,
-        /// Publish or reconcile an external commit status.
-        CommitStatus,
-        /// Post a completion comment.
-        CompletionComment,
-        /// Create or reuse a draft merge request.
-        DraftMergeRequest,
-        /// Apply a work-item label.
-        Label,
-        /// Create or update a bot-authored note.
-        Note,
-    }
-    /// Output behavior for a deployment workflow.
-    #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(rename_all = "kebab-case")]
-    pub enum WorkflowOutputMode {
-        /// Update source files and create configured artifacts.
-        SourceAndArtifacts,
-    }
-    /// Deployment configuration for repository automation.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields, rename_all = "kebab-case")]
-    pub struct DeploymentConfig {
-        /// Whether fork merge requests may publish into the destination.
-        #[serde(default)]
-        pub allow_forks: bool,
-        /// Explicit publication destination.
-        pub destination: Option<String>,
-        /// Deployment-approved workflows.
-        pub workflows: BTreeMap<String, WorkflowPolicy>,
-    }
-    /// Filesystem access granted beneath named roots.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields, rename_all = "camelCase")]
-    pub struct FilesystemCapability {
-        /// Maximum aggregate bytes transferred per invocation.
-        #[serde(default)]
-        pub max_bytes: usize,
-        /// Maximum files inspected or proposed per invocation.
-        #[serde(default)]
-        pub max_files: usize,
-        /// Named absolute directory roots.
-        pub roots: BTreeMap<String, PathBuf>,
-    }
-    /// Network access granted to exact HTTPS authorities.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields, rename_all = "camelCase")]
-    pub struct NetworkCapability {
-        /// Exact host names, optionally followed by a port.
-        pub hosts: OneOrMany<String>,
-        /// Maximum requests per invocation.
-        #[serde(default)]
-        pub max_requests: usize,
-        /// Maximum response bytes per request.
-        #[serde(default)]
-        pub max_response_bytes: usize,
-        /// Per-request timeout in milliseconds.
-        #[serde(default)]
-        pub timeout: u64,
-    }
-    /// Deployment-owned configuration for PowerAutomate intake and callbacks.
-    #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct PowerAutomateConfig {
-        /// Named callback destination.
-        pub callback_destination: String,
-        /// GitLab generic-package name.
-        pub package: String,
-        /// GitLab project identifier.
-        pub gitlab_project: String,
-        /// Optional reporting timezone.
-        #[serde(default)]
-        pub timezone: Option<String>,
-        /// Optional GitLab JSONL inbox source polled by the Vergil bot.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub intake: Option<super::PowerAutomateIntake>,
-    }
-    /// Per-script evaluation ceilings.
-    #[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
-    pub struct ResourceLimits {
-        /// Maximum registered host capability calls.
-        pub max_calls: usize,
-        /// Maximum Rhai operations.
-        pub max_operations: u64,
-        /// Maximum wall-clock runtime in milliseconds.
-        pub max_runtime: u64,
-    }
-    /// One digest-pinned script authorization.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields, rename_all = "camelCase")]
-    pub struct ScriptAuthorization {
-        /// Rhai executable-extension ABI version.
-        pub version: String,
-        /// Capabilities granted to this script.
-        #[serde(default)]
-        pub capabilities: ScriptCapabilities,
-        /// Expected SHA-256 source identity.
-        pub digest: String,
-        /// Required script function name.
-        #[serde(default)]
-        pub entry: String,
-        /// Workflow hooks this script may handle.
-        pub hooks: OneOrMany<super::Hook>,
-        /// Stable script identifier.
-        pub id: String,
-        /// Evaluation ceilings.
-        #[serde(default)]
-        pub limits: ResourceLimits,
-    }
-    /// Capabilities granted to one script.
-    #[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
-    pub struct ScriptCapabilities {
-        /// Named filesystem read roots.
-        pub read: Option<FilesystemCapability>,
-        /// Named filesystem write roots.
-        pub write: Option<FilesystemCapability>,
-        /// Permission to replace the proposed workflow document.
-        pub mutation: bool,
-        /// Restricted outbound HTTPS access.
-        pub network: Option<NetworkCapability>,
-    }
-    /// Versioned deployment manifest for executable hooks.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields, rename_all = "camelCase")]
-    pub struct ScriptManifest {
-        /// Manifest schema version.
-        pub version: String,
-        /// Authorized scripts.
-        pub scripts: OneOrMany<ScriptAuthorization>,
-    }
-    /// Output configuration for a deployment workflow.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields, rename_all = "kebab-case")]
-    pub struct WorkflowOutputs {
-        /// Output behavior.
-        pub mode: WorkflowOutputMode,
-    }
-    /// Deployment-owned policy for one registered workflow.
-    #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-    #[serde(deny_unknown_fields, rename_all = "kebab-case")]
-    pub struct WorkflowPolicy {
-        /// Processing actions allowed for this workflow.
-        pub actions: OneOrMany<WorkflowAction>,
-        /// External effects allowed for this workflow.
-        pub effects: OneOrMany<WorkflowEffect>,
-        /// Input formats allowed for this workflow.
-        pub formats: OneOrMany<MimeType>,
-        /// Output behavior.
-        pub outputs: WorkflowOutputs,
-        /// Repository-relative input path patterns.
-        pub paths: OneOrMany<String>,
-    }
+    pub use acorn_acre::{
+        DeploymentConfig, FilesystemCapability, NetworkCapability, PowerAutomateConfig, ResourceLimits, ScriptAuthorization, ScriptCapabilities,
+        ScriptManifest, ScriptManifestSource, WorkflowEffect, WorkflowOutputMode, WorkflowOutputs, WorkflowPolicy,
+    };
 }
-
 /// Root attributes governed by `options.scripts`.
 pub const SCRIPT_OPTION_ROOTS: [&str; 2] = ["scripts", "scriptManifest"];
 /// Root attributes that have no `options` counterpart and are excluded from option coverage.
@@ -410,12 +233,12 @@ pub struct ApplicationConfiguration {
     pub whitelist: Option<WhitelistLookup>,
     /// Deployment-owned repository workflow policy.
     #[eserde(compat)]
-    #[schemars(with = "Option<feature_configuration::DeploymentConfig>")]
+    #[schemars(with = "Option<acorn_acre::DeploymentConfig>")]
     #[serde(default)]
     pub workflow: Option<DeploymentConfig>,
     /// Deployment manifest name or an inline executable-hook manifest.
     #[eserde(compat)]
-    #[schemars(with = "Option<feature_configuration::ScriptManifestSource>")]
+    #[schemars(with = "Option<acorn_acre::ScriptManifestSource>")]
     #[serde(default, rename = "scriptManifest")]
     pub script_manifest: Option<ScriptManifestSource>,
     /// Optional ordered list of constrained Rhai script hooks.
@@ -472,6 +295,55 @@ pub struct DaemonTlsConfiguration {
     /// PEM private-key path.
     pub key: PathBuf,
 }
+impl TryFrom<acorn_acre::DaemonBindConfiguration> for DaemonBindConfiguration {
+    type Error = Report;
+
+    fn try_from(value: acorn_acre::DaemonBindConfiguration) -> Result<Self, Self::Error> {
+        let parse = |name: &str, address: Option<String>| {
+            address
+                .map(|address| address.parse().map_err(|why| eyre!("Invalid daemon {name} address '{address}': {why}")))
+                .transpose()
+        };
+        parse("gRPC", value.grpc).and_then(|grpc| parse("JSON-RPC", value.rpc).map(|rpc| Self { grpc, rpc }))
+    }
+}
+impl TryFrom<acorn_acre::DaemonJobConfiguration> for DaemonJobConfiguration {
+    type Error = Report;
+
+    fn try_from(value: acorn_acre::DaemonJobConfiguration) -> Result<Self, Self::Error> {
+        Ok(Self {
+            id: value.id,
+            input: value.input,
+            kind: value.kind,
+            root: PathBuf::from(value.root),
+            triggers: value.triggers,
+        })
+    }
+}
+impl TryFrom<acorn_acre::DaemonTlsConfiguration> for DaemonTlsConfiguration {
+    type Error = Report;
+
+    fn try_from(value: acorn_acre::DaemonTlsConfiguration) -> Result<Self, Self::Error> {
+        Ok(Self {
+            cert: PathBuf::from(value.cert),
+            key: PathBuf::from(value.key),
+        })
+    }
+}
+impl TryFrom<acorn_acre::DaemonConfiguration> for DaemonConfiguration {
+    type Error = Report;
+
+    fn try_from(value: acorn_acre::DaemonConfiguration) -> Result<Self, Self::Error> {
+        value.bind.try_into().and_then(|bind| {
+            value
+                .jobs
+                .into_iter()
+                .map(TryFrom::try_from)
+                .collect::<Result<Vec<_>, _>>()
+                .and_then(|jobs| value.tls.map(TryFrom::try_from).transpose().map(|tls| Self { bind, jobs, tls }))
+        })
+    }
+}
 impl Default for DaemonBindConfiguration {
     fn default() -> Self {
         Self {
@@ -522,7 +394,7 @@ pub struct ApplicationOptions {
     pub general_logbook: Option<GeneralLogbookConfig>,
     /// Deployment-owned PowerAutomate form intake and callback configuration.
     #[serde(default, rename = "powerAutomate", skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "Option<feature_configuration::PowerAutomateConfig>")]
+    #[schemars(with = "Option<acorn_acre::PowerAutomateConfig>")]
     pub power_automate: Option<PowerAutomateConfig>,
     /// Options governing both root `scripts` and root `scriptManifest`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1263,7 +1135,6 @@ impl Validate for ApplicationConfiguration {
                 report.append_prefixed("auth", errors);
             }
         }
-        #[cfg(feature = "agentic")]
         if let Some(power_automate) = self.power_automate() {
             if let Err(errors) = power_automate.validate() {
                 report.append_prefixed("options.powerAutomate", errors);
