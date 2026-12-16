@@ -14,3 +14,4 @@ tokens:
       "*.md": 2000
     overrides:
       ".agents/skills/planning/SKILL.md": 1500
+      ".agents/skills/praxis/SKILL.md": 1500

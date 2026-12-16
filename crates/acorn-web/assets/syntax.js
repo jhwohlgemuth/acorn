@@ -137,7 +137,7 @@ if (typeof document !== "undefined" && document.currentScript?.dataset.prism) {
     import(document.currentScript.dataset.prism).then(() => {
         Prism.languages.expression = { function: /\b(?:O|log|ln|exp|sqrt)\b/, number: /\b\d+(?:\.\d+)?\b/, operator: /[+*/^=−-]/, punctuation: /[(),]/, variable: /\b[a-zA-Z]\b/ };
         Prism.languages.identifier = { keyword: /\b(?:https?|doi|orcid|ror|ark|urn)(?=:)/i, number: /\d+/, punctuation: /[:/.#-]/ };
-        Prism.languages.prompt = { variable: /\$[\w-]+/, string: /`[^`]+`/ };
+        Prism.languages.prompt = { variable: [/\$[\w-]+/, { pattern: /(^|\s)[/@][\w-]+/, lookbehind: true }], string: /`[^`]+`/ };
         window.acornSyntax = { highlight: (text, language) => highlightCode(Prism, text, language) };
     }).catch(() => {
         window.acornSyntax = { highlight: escapeCode };

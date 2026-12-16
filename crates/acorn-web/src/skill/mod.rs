@@ -6,7 +6,7 @@ use acorn_schema::agent::Harness;
 use acorn_web::util::constants::skills::{Guide, SKILLS, SKILL_AGENTS, SOURCE_TREE_URL};
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
-use guide::SkillAgent;
+use guide::{SkillAgent, SkillRelease};
 use serde_json::Value;
 
 mod guide;
@@ -84,7 +84,7 @@ fn OperatingContract(id: String) -> Element {
             p { class: "small muted", "The rules this skill follows whenever an agent runs it." }
             div { class: "contract-grid",
                 for commitment in contract.iter() {
-                    article { key: "{commitment.title}", class: "contract-item", h3 { "{commitment.title}" } p { "{commitment.detail}" } }
+                    article { key: "{commitment.title}", class: "contract-item", h3 { span { class: "contract-icon", Icon { name: commitment.icon } } "{commitment.title}" } p { "{commitment.detail}" } }
                 }
             }
         }
@@ -152,6 +152,8 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
         .find(|(skill, _, _, _)| *skill == id)
         .map(|(_, label, purpose, source)| (*label, *purpose, *source))
         .unwrap_or(("Unknown", "", ""));
+    let local = use_signal(Harness::fallback);
+    let agent = try_use_context::<Signal<Harness>>().unwrap_or(local);
     let mut bundle = use_signal(|| None::<Result<Value, String>>);
     let load_base = base.clone();
     let load_id = id.clone();
@@ -189,12 +191,23 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
                 let rubric = manifest.get("rubric").cloned();
                 let compatibility = manifest.get("compatibility").and_then(Value::as_object).map(|fields| fields.iter().map(|(name, value)| format!("{name}: {}", value.as_str().unwrap_or_default())).collect::<Vec<_>>().join(" · ")).unwrap_or_default();
                 let dirty = if catalog.get("sourceDirty").and_then(Value::as_bool).unwrap_or(false) { " (uncommitted changes)" } else { "" };
+                let release = SkillRelease {
+                    archive: manifest.pointer("/archive/sha256").and_then(Value::as_str).unwrap_or_default(),
+                    definition: manifest.pointer("/definition/sha256").and_then(Value::as_str).unwrap_or_default(),
+                    revision: manifest.get("skillRevision").and_then(Value::as_str).unwrap_or_default(),
+                    skill: &id,
+                    version: VERSION,
+                };
+                let install = release.install_prompt(&agent());
                 let desktop = if crate::desktop_chat::available() { "Desktop Save verifies the archive against the bundled catalog before opening a save dialog." } else { "The browser downloads the verified archive; the desktop app saves it through a native dialog instead." };
                 rsx! {
                     p { class: "status skill-match-status", "App and bundled {label} skill match · v{VERSION}" }
                     if !compact {
                         div { class: "card skill-install", id: "{id}-install", h2 { "🚀 Install and start" SectionLink { target: "{id}-install", label: "Install and start" } }
                             ol { li { "Read the bundled definition and review its workflows." } li { "Download and extract the complete skill folder into your repository’s agent skill directory, such as " code { ".agents/skills/" } " or " code { ".claude/skills/" } "." } li { "Start a new compatible agent session and invoke " code { "{id}" } " by name, for example " code { "${id}" } " or " code { "/{id}" } "." } }
+                            h3 { "Install or update with your agent" }
+                            p { class: "small muted", "After downloading the skill folder, paste this into {agent()} in your repository. It verifies the archive, leaves a current copy alone and asks before overwriting local edits. Choose a different agent under Workflow examples." }
+                            CodeBlock { text: install, language: "prompt", label: "Copy install instructions" }
                             details { summary { "Read bundled SKILL.md" } CodeBlock { text: definition, language: "markdown" } }
                             p { class: "small muted", "{desktop} " a { href: "{SOURCE_TREE_URL}{source}", target: "_blank", rel: "noopener noreferrer", "Canonical source ↗" } }
                             div { class: "actions skill-downloads",
@@ -204,6 +217,7 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
                             }
                         }
                         WorkflowExamples { id: id.clone() }
+                        SkillTopics { id: id.clone() }
                         OperatingContract { id: id.clone() }
                         if let Some(rubric) = rubric { RubricRules { id: id.clone(), rubric } }
                         div { class: "card", id: "{id}-versions", h2 { "🔄 Keep versions together" SectionLink { target: "{id}-versions", label: "Keep versions together" } } p { "Updating the app replaces its bundled skill. Exported and installed copies remain under your control: compare their version and digest, then explicitly replace them when upgrading." } p { "To roll back, use a retained matching app and skill release. To remove an exported skill, remove that copy from your agent’s skill directory. Clearing this browser session does not remove exported files or your CLI installation." } }
@@ -246,6 +260,32 @@ pub(crate) fn Skills(initial: String) -> Element {
             }
         }
         div { class: "card", id: "downloaded-skills", h2 { "🔒 Downloaded skills are yours" SectionLink { target: "downloaded-skills", label: "Downloaded skills are yours" } } p { "Exported skills are user-managed copies: they do not update when the app updates. Compare their revision and digest with this page, then replace them yourself when upgrading. Installing a skill never installs or runs ast-grep or any other tool." } }
+    }
+}
+#[component]
+fn SkillTopics(id: String) -> Element {
+    let topics = Guide::find(&id).topics;
+    let local = use_signal(Harness::fallback);
+    let agent = try_use_context::<Signal<Harness>>().unwrap_or(local);
+    let invocation = agent().invocation(&id);
+    rsx! {
+        if !topics.is_empty() {
+            section { class: "card skill-topics", id: "{id}-topics", "aria-labelledby": "topics-heading-{id}",
+                h2 { id: "topics-heading-{id}", "🧭 Topics" SectionLink { target: "{id}-topics", label: "Topics" } }
+                p { class: "small muted", "Add a topic after the skill's name to choose what it does, written for {agent()}. With no topic, the skill runs its default mode." }
+                table { class: "skill-topic-table",
+                    thead { tr { th { "Command" } th { "What it does" } } }
+                    tbody {
+                        for topic in topics.iter() {
+                            tr { key: "{topic.name}",
+                                td { code { class: "skill-command", if topic.name.is_empty() { "{invocation}" } else { "{invocation} {topic.name}" } } }
+                                td { "{topic.detail}" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 #[component]

@@ -31,8 +31,8 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 - No `?` operators in new Rust code.
 - No early returns in new code.
 - Keep `if`/`while` conditions, `match` scrutinees, match guards and non-block match arms on one line (wrapped `|` alternatives excepted); use named intermediate values for longer expressions. Put `Err` arms last while preserving error precedence.
-- Follow the `praxis` [sorting reference](./.agents/skills/praxis/references/sort.md) for declaration order and spacing within the changed scope.
-- Prefer a method on a type, or a trait impl, over a free function whose first parameter is a type the crate declares; avoid thin wrapper functions that only forward their arguments. Exceptions are listed in the `praxis` [Rust reference](./.agents/skills/praxis/references/rust.md#acorn-control-flow-and-shape).
+- Follow the `praxis` [sorting reference](./.agents/skills/praxis/references/rust.md#sorting) for declaration order and spacing within the changed scope.
+- Prefer a method on a type, or a trait impl, over a free function whose first parameter is a type the crate declares; avoid thin wrapper functions that only forward their arguments. Exceptions are listed in the `praxis` [Rust reference](./.agents/skills/praxis/references/rust.md#control-flow-and-shape).
 - No new `error`-severity findings from `make rubric-check` (Praxis ast-grep rules) on changed lines.
 - Prefer dedicated test files over inline test bodies beside production code. Declare `#[cfg(test)] mod tests;` at the end of the subject module; sort independent `test_` functions alphabetically without blank lines between them.
 - Every public item has `///` docs (`missing_docs = "deny"`); intra-doc links must resolve.

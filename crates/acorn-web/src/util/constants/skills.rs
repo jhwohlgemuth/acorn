@@ -7,38 +7,47 @@ pub const ACORN_GUIDE: Guide = Guide {
     contract: &[
         Commitment {
             detail: "Generate the schema and read current --help before relying on fields, standards, flags or output paths. Never work from a remembered sample.",
+            icon: "book",
             title: "Schema and help are authoritative",
         },
         Commitment {
             detail: "Choose one input selection mode and run the narrowest command that proves the requested outcome.",
+            icon: "search",
             title: "Narrowest scope",
         },
         Commitment {
-            detail: "Run format, link and export with --dry-run first, then inspect the diff and re-run acorn check on the affected scope.",
+            detail: "Preview format, link and export with --dry-run unless you ask for immediate changes, then inspect the diff and re-run acorn check on the affected scope.",
+            icon: "eye",
             title: "Preview before mutating",
         },
         Commitment {
-            detail: "Do not normalize or rewrite adjacent metadata without authorization. Keep command syntax separate from schema advice.",
+            detail: "Preserve user-authored data. Treat format, link and doctor --fix as mutations and summarize what they changed.",
+            icon: "shield",
             title: "Preserve authored metadata",
         },
         Commitment {
             detail: "Confirm exported PDF, PowerPoint, BagIt, JSON and YAML files exist and parse. A success banner is not completion.",
+            icon: "filecheck",
             title: "Verify artifacts",
         },
         Commitment {
-            detail: "Separate validation failures from tool or runtime failures. --no-fail is never proof that validation succeeded.",
+            detail: "Correct the data shape instead of silencing schema validation. --no-fail is never proof that validation succeeded.",
+            icon: "alert",
             title: "Honest failures",
         },
         Commitment {
             detail: "Respect --offline and report which network-backed checks or downloads were unavailable instead of presenting reduced coverage as success.",
+            icon: "globe",
             title: "Offline coverage",
         },
         Commitment {
-            detail: "Report the exact command, affected paths, verification result, skipped checks and unverified assumptions.",
+            detail: "Report the commands, affected paths, verification results, skipped checks and offline limitations.",
+            icon: "list",
             title: "Report what ran",
         },
     ],
     icon: "filecheck",
+    topics: &[],
     workflows: &[
         Workflow {
             category: "Validate",
@@ -128,6 +137,7 @@ pub const EMPTY_GUIDE: Guide = Guide {
     categories: &[],
     contract: &[],
     icon: "book",
+    topics: &[],
     workflows: &[],
 };
 /// Workflows and operating contract of the Planning skill.
@@ -136,46 +146,57 @@ pub const PLANNING_GUIDE: Guide = Guide {
     contract: &[
         Commitment {
             detail: "Epics use execution: coordination and link executable child plans. They have no phases or independent effort estimate.",
+            icon: "portfolio",
             title: "Epics coordinate plans",
         },
         Commitment {
             detail: "Set created and updated together on creation; keep created and refresh updated after every change to a plan or its supporting files.",
+            icon: "save",
             title: "Plan and Epic dates",
         },
         Commitment {
             detail: "A phased plan is in progress only while a remaining phase is in progress. Reconcile plan status when that phase ends.",
+            icon: "play",
             title: "Status follows active phases",
         },
         Commitment {
             detail: "Every executable phase fits at most five active agent hours. External waiting is a prerequisite, not phase time.",
+            icon: "pause",
             title: "Five-hour slices",
         },
         Commitment {
             detail: "Each phase names one write set, one primary lock, focused validation and a clean handoff.",
+            icon: "users",
             title: "Mergeable handoffs",
         },
         Commitment {
             detail: "Inspect code and test results for repository claims; open primary sources for article claims. Record verified, incorrect or unresolved verdicts.",
+            icon: "link",
             title: "Traceable evidence",
         },
         Commitment {
             detail: "Completed phases and plans are removed after durable evidence is preserved. Unfinished phases keep their stable IDs.",
+            icon: "x",
             title: "Remaining work only",
         },
         Commitment {
             detail: "Check affected plans every planning session. Review the whole active portfolio at least monthly and record the evidence in its root index.",
+            icon: "reset",
             title: "Regular currency checks",
         },
         Commitment {
             detail: "Compact progress notes preserve decisions, validation, blockers and the next action. Recheck affected evidence and stop unproductive retries.",
+            icon: "file",
             title: "Resume with context",
         },
         Commitment {
             detail: "Validate each outcome before advancing. A validation defect becomes a new bounded repair phase instead of silently expanding the active one.",
+            icon: "check",
             title: "Review before completion",
         },
     ],
     icon: "planning",
+    topics: &[],
     workflows: &[
         Workflow {
             category: "Plan",
@@ -267,6 +288,15 @@ pub const PLANNING_GUIDE: Guide = Guide {
             title: "Review the portfolio",
             tool: Some("planning"),
         },
+        Workflow {
+            category: "Review",
+            description: "Bring an existing wiki up to the current skill's conventions without changing its remaining scope.",
+            icon: "shuffle",
+            prompt: "Use $planning to upgrade this repository's .wiki to the current planning skill without changing remaining scope. Move a root progress.md into .wiki/progress.md, add missing created and updated dates from git history, mark plans with no phases as coordination Epics, replace bare OS tags with os: labels, move non-Markdown plan files into _assets, prune completed work, reconcile links and indexes, and run the wiki validator. Report each change.",
+            slug: "upgrade-wiki",
+            title: "Upgrade wiki to current skill",
+            tool: Some("planning"),
+        },
     ],
 };
 /// Workflows and operating contract of the Praxis Rust skill.
@@ -274,43 +304,103 @@ pub const PRAXIS_GUIDE: Guide = Guide {
     categories: &["Check", "Write", "Review", "Commit"],
     contract: &[
         Commitment {
-            detail: "Load only the reference the topic routes to. The repository's root AGENTS.md holds the always-on rules these references explain.",
-            title: "One reference at a time",
+            detail: "Load only the reference section the topic routes to. The repository's root AGENTS.md holds the always-on rules the references explain.",
+            icon: "book",
+            title: "One section at a time",
         },
         Commitment {
             detail: "Topics work on Rust lines that differ from the merge base with main. Sorting and edits stay within that changed scope.",
+            icon: "diff",
             title: "Changed scope only",
         },
         Commitment {
             detail: "The pre-commit check reports findings and changes code only when you ask it to.",
+            icon: "eye",
             title: "Report before editing",
         },
         Commitment {
             detail: "Every error-severity make rubric-check finding on a changed line is fixed before committing; warnings and hints are listed.",
+            icon: "shield",
             title: "Rubric errors block commits",
         },
         Commitment {
             detail: "Run cargo fmt --check and cargo clippy for each affected crate. Never run workspace-wide formatting.",
+            icon: "code",
             title: "Crate-scoped lint",
         },
         Commitment {
             detail: "Each finding gives file:line, its PRX-* ID or lint, and the smallest fix as code, grouped as Must fix, Should fix and Consider.",
+            icon: "link",
             title: "Cited findings",
         },
         Commitment {
             detail: "No ? operators, no early returns, one-line conditions and no bare unwrap in production code.",
-            title: "ACORN control flow",
+            icon: "graph",
+            title: "Control flow and shape",
         },
         Commitment {
             detail: "Suppress a rule only with // ast-grep-ignore: <rule-id> on the line above and the reason in the same comment.",
+            icon: "flag",
             title: "Deliberate exceptions",
         },
         Commitment {
             detail: "Rubric rules ship as data. Installing the skill never installs or runs ast-grep; nothing runs until you run make rubric-check.",
+            icon: "download",
             title: "Nothing runs on install",
+        },
+        Commitment {
+            detail: "Reuse ACORN's published acorn-* crates instead of re-implementing their types, keep them on one version and enable only the features you need.",
+            icon: "link",
+            title: "Build on ACORN crates",
         },
     ],
     icon: "code",
+    topics: &[
+        Topic {
+            detail: "Run the pre-commit check on the current changes: rubric, fmt, clippy and review, with a ready-to-commit verdict.",
+            name: "",
+        },
+        Topic {
+            detail: "Apply logging and Label output, Untrusted model output, feature flags and documentation conventions.",
+            name: "conventions",
+        },
+        Topic {
+            detail: "Use ACORN's published acorn-* crates, with code for MimeType, cmd!, args!, Diagnostic, Untrusted, Label, schema validation and diffs.",
+            name: "crates",
+        },
+        Topic {
+            detail: "Fix bare unwraps, color-eyre errors and eserde JSON entry points.",
+            name: "errors",
+        },
+        Topic {
+            detail: "Draft a Conventional Commits-style message for all uncommitted changes, not only Rust.",
+            name: "git",
+        },
+        Topic {
+            detail: "Write only the subject line of a commit message for all uncommitted changes.",
+            name: "oneline",
+        },
+        Topic {
+            detail: "Review the changed Rust in priority order, citing PRX rule IDs; runs make rubric-check first.",
+            name: "review",
+        },
+        Topic {
+            detail: "Look up PRX rules and run the make rubric-* checks.",
+            name: "rubric",
+        },
+        Topic {
+            detail: "Write or refactor Rust to the project's control-flow and shape rules.",
+            name: "rust",
+        },
+        Topic {
+            detail: "Order declarations, impl blocks and tests in the changed scope, and remove blank lines between items except after imports, before the test module and before the first test.",
+            name: "sort",
+        },
+        Topic {
+            detail: "Follow a task recipe: schema field, CLI command, analyzer or export change, reusing ACORN's published crates where they fit.",
+            name: "tasks",
+        },
+    ],
     workflows: &[
         Workflow {
             category: "Check",
@@ -332,29 +422,38 @@ pub const PRAXIS_GUIDE: Guide = Guide {
         },
         Workflow {
             category: "Write",
-            description: "Refactor changed Rust to ACORN's control-flow and shape rules without changing behavior.",
+            description: "Refactor changed Rust to the project's control-flow and shape rules without changing behavior.",
             icon: "code",
-            prompt: "Use $praxis rust to refactor the Rust changed on this branch so it follows ACORN's control-flow and shape rules without changing behavior.",
+            prompt: "Use $praxis rust to refactor the Rust changed on this branch so it follows the project's control-flow and shape rules without changing behavior.",
             slug: "rust",
-            title: "Write Rust to ACORN rules",
+            title: "Write Rust to the project's rules",
             tool: None,
         },
         Workflow {
             category: "Write",
-            description: "Order declarations, impl blocks and tests in the changed scope.",
+            description: "Order declarations, impl blocks and tests in the changed scope and remove blank lines between them.",
             icon: "sort-asc",
-            prompt: "Use $praxis sort to order declarations, impl blocks and tests in the changed scope.",
+            prompt: "Use $praxis sort to order declarations, impl blocks and tests in the changed scope, and remove blank lines between items except after imports, before the test module and before the first test.",
             slug: "sort",
             title: "Order declarations",
             tool: None,
         },
         Workflow {
             category: "Write",
-            description: "Add a schema field, CLI command, analyzer or export change by following its ACORN recipe.",
+            description: "Add a schema field, CLI command, analyzer or export change by following its task recipe.",
             icon: "list",
-            prompt: "Use $praxis tasks to add <a schema field, CLI command, analyzer or export change> by following its ACORN recipe, including tests and documentation.",
+            prompt: "Use $praxis tasks to add <a schema field, CLI command, analyzer or export change> by following its task recipe, including tests and documentation.",
             slug: "tasks",
             title: "Follow a recipe",
+            tool: None,
+        },
+        Workflow {
+            category: "Write",
+            description: "Replace hand-rolled file-type detection, shell commands, diagnostics or diffs with ACORN's published crates.",
+            icon: "link",
+            prompt: "Use $praxis crates to replace hand-rolled file-type detection, shell commands, diagnostics or diffs in the changed Rust with ACORN's published acorn-* crates, keeping behavior the same.",
+            slug: "crates",
+            title: "Build on ACORN crates",
             tool: None,
         },
         Workflow {
@@ -423,7 +522,7 @@ pub const SKILLS: [(&str, &str, &str, &str); 3] = [
     (
         "praxis",
         "Praxis",
-        "ACORN Rust rules, code review, declaration order, rubric checks and commit messages for your agent.",
+        "Rules, code review, declaration order, rubric checks and commit messages for sustainable scientific software written in Rust, including projects built on ACORN's published acorn-* crates.",
         ".agents/skills/praxis",
     ),
 ];
@@ -433,6 +532,8 @@ pub const SOURCE_TREE_URL: &str = "https://code.ornl.gov/metascience/acorn/-/tre
 pub struct Commitment {
     /// What the commitment requires.
     pub detail: &'static str,
+    /// Card icon.
+    pub icon: &'static str,
     /// Short heading.
     pub title: &'static str,
 }
@@ -444,8 +545,17 @@ pub struct Guide {
     pub contract: &'static [Commitment],
     /// Tab icon.
     pub icon: &'static str,
+    /// Words that follow the skill's name to select one of its modes, in display order; empty when it has none.
+    pub topics: &'static [Topic],
     /// Copyable prompts that invoke the skill.
     pub workflows: &'static [Workflow],
+}
+/// One mode of a skill, selected by the word that follows the skill's name, such as `sort` in `/praxis sort`.
+pub struct Topic {
+    /// What the skill does in this mode.
+    pub detail: &'static str,
+    /// Word that selects the mode; empty for the skill's default mode.
+    pub name: &'static str,
 }
 /// A copyable prompt that invokes the skill for one task.
 pub struct Workflow {

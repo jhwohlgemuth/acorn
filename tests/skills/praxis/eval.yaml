@@ -16,3 +16,4 @@ metrics:
     threshold: 1.0
 tasks:
   - tasks/review.yaml
+  - tasks/unrelated.yaml

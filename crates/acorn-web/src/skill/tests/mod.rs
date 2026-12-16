@@ -1,6 +1,8 @@
-use super::guide::SkillAgent;
+use super::guide::{SkillAgent, SkillRelease};
+use crate::icon::IconName;
 use acorn_schema::agent::Harness;
 use acorn_web::util::constants::skills::{Guide, SKILL_AGENTS};
+use alloc::collections::BTreeSet;
 
 #[test]
 fn test_claude_falls_back_to_token_replacement() {
@@ -35,6 +37,18 @@ fn test_copilot_moves_slash_command_to_start() {
     );
 }
 #[test]
+fn test_every_contract_item_has_a_known_icon() {
+    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+        Guide::find(skill).contract.iter().for_each(|commitment| {
+            assert!(
+                commitment.icon.parse::<IconName>().is_ok_and(|icon| icon != IconName::Unknown),
+                "{skill}: {}",
+                commitment.title
+            );
+        });
+    });
+}
+#[test]
 fn test_every_workflow_starts_with_its_invocation() {
     ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
         Guide::find(skill).workflows.iter().for_each(|workflow| {
@@ -49,6 +63,20 @@ fn test_every_workflow_starts_with_its_invocation() {
     });
 }
 #[test]
+fn test_every_praxis_topic_is_listed() {
+    let declared = include_str!("../../../assets/generated/skills/praxis/SKILL.md")
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("topics: "))
+        .unwrap_or_default()
+        .trim_matches('"')
+        .split(", ")
+        .map(|topic| if topic.starts_with("none") { "" } else { topic })
+        .collect::<BTreeSet<_>>();
+    let listed = Guide::find("praxis").topics.iter().map(|topic| topic.name).collect::<BTreeSet<_>>();
+    assert!(!declared.is_empty());
+    assert_eq!(listed, declared);
+}
+#[test]
 fn test_fragment_names_tab_or_section() {
     assert_eq!(Guide::fragment_skill("planning"), Some("planning"));
     assert_eq!(Guide::fragment_skill("praxis-rubric"), Some("praxis"));
@@ -61,6 +89,29 @@ fn test_fragment_names_tab_or_section() {
 fn test_ids_are_stable_slugs_of_agent_names() {
     let ids = SKILL_AGENTS.iter().map(SkillAgent::id).collect::<Vec<_>>();
     assert_eq!(ids, ["codex", "claude-code", "github-copilot", "opencode"]);
+}
+#[test]
+fn test_install_prompt_targets_agent_directory_and_digests() {
+    let release = SkillRelease {
+        archive: "aaa",
+        definition: "ddd",
+        revision: "rrr",
+        skill: "planning",
+        version: "1.2.3",
+    };
+    [
+        (Harness::ClaudeCode, ".claude/skills/planning/SKILL.md", "/planning"),
+        (Harness::Codex, ".agents/skills/planning/SKILL.md", "$planning"),
+        (Harness::Copilot, ".github/skills/planning/SKILL.md", "/planning"),
+        (Harness::OpenCode, ".opencode/skills/planning/SKILL.md", "@planning"),
+    ]
+    .into_iter()
+    .for_each(|(agent, path, invocation)| {
+        let prompt = release.install_prompt(&agent);
+        ["planning-skill-1.2.3.zip", "aaa", "ddd", "rrr", path, invocation]
+            .into_iter()
+            .for_each(|expected| assert!(prompt.contains(expected), "{agent}: {expected}"));
+    });
 }
 #[test]
 fn test_marks_name_bundled_agent_artwork() {

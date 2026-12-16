@@ -3,71 +3,58 @@ name: planning
 description: |
   USE FOR: Create .wiki plans, review .wiki plans, update .wiki plans, execute phased implementation, prune completed .wiki work, retire completed .wiki plans, write source-backed articles, review factual claims, resume article drafts from .wiki/progress.md.
   DO NOT USE FOR: Unrelated code explanations.
+  FOR SINGLE OPERATIONS: Read the routed reference; validate the wiki.
 ---
 
 # Planning
 
-Official guide, examples, and skill download: https://www.jasonwohlgemuth.com/acorn/skills. Canonical source: https://code.ornl.gov/metascience/acorn/-/tree/main/.agents/skills/planning.
+Keep `.wiki` aligned with the current repository and useful as a queue of remaining work. Plans are not historical ledgers: after preserving durable evidence in code, tests, documentation, release history, or a concise current-evidence statement, delete completed plans and prune completed sections, phases, and tasks.
 
-Keep `.wiki` aligned with the current repository and useful as a queue of remaining work. Plans are not historical ledgers: remove completed plans and prune completed sections, phases, and tasks after preserving durable evidence in code, tests, user documentation, architecture documentation, release history, or a concise current-evidence statement.
+Check the plans in scope for currency at the start of every `.wiki` planning session. While planning work is active, review the whole portfolio at least monthly, and now if the last review date is unknown; record its date, evidence scope, and blockers in the root index.
 
-Check plan currency at the start of every `.wiki` planning session for the plans in scope. While planning work is active, perform a portfolio-wide currency review at least once per calendar month; if the last review cannot be established, do it in the current session. Compare each plan with current code, tests, documentation, and relevant history; prune completed or obsolete work and retire plans with no remaining outcome. Record the review date, evidence scope, and remaining blockers briefly in the root portfolio index. The skill does not schedule future sessions.
-
-Plans may be single files (`.wiki/some-plan.md`) or folders (`.wiki/some-plan/index.md`). A folder plan's `index.md` is its Plan entrypoint; it may have any number of sibling Markdown documents. Put every non-Markdown asset or artifact belonging to that plan under `.wiki/some-plan/_assets/`, and put assets or artifacts belonging to the wiki as a whole under `.wiki/_assets/`. Link to files with relative paths from the document containing the link. Keep portfolio and directory indexes pointed at the entrypoint when converting a single-file plan to a folder.
+Plans are single files (`.wiki/some-plan.md`) or folders whose `index.md` is the entrypoint, with sibling Markdown and non-Markdown files under `_assets/`. Link with relative paths. Keep the progress note at `.wiki/progress.md`.
 
 ## Route the task
 
-- For implementing or resuming a long plan, read [execution-loop.md](references/execution-loop.md) and [five-hour-slices.md](references/five-hour-slices.md). Continue through eligible phases within the user's authorized scope, checkpointing between phases.
-- For writing an article draft from sources, read [write-draft.md](references/write-draft.md). Use that workflow instead of the plan workflow and invariants below; apply those only when also changing `.wiki` plans.
-- For continuing draft work, use the resume workflow in [write-draft.md](references/write-draft.md#resume-from-progress): read `.wiki/progress.md`, inspect its referenced draft and checks, then continue from the recorded next action.
-- For factual claim verification, read [evidence-reviewer.md](references/evidence-reviewer.md), including when reviewing an existing draft without rewriting it.
-- Read [wiki-lifecycle.md](references/wiki-lifecycle.md) whenever adding, reviewing, pruning, or retiring plans.
-- Read [five-hour-slices.md](references/five-hour-slices.md) whenever creating or executing phases.
-- Use [templates.md](references/templates.md) when authoring plan or phase structure.
-- Read [portfolio-review.md](references/portfolio-review.md) for the monthly currency review, an unknown last review date, rankings, dependency changes, or parallel scheduling.
-- Run `python3 <planning-skill>/scripts/validate_wiki.py <repository-root>` after changing `.wiki`, resolving `<planning-skill>` to this skill's installed directory.
+| Task | Read |
+| --- | --- |
+| Add, review, prune, or retire plans; size phases; plan templates; portfolio review; progress note; `os:` labels | [plans.md](references/plans.md) |
+| Implement or resume a plan's phases | [execution.md](references/execution.md) and the five-hour slices in [plans.md](references/plans.md#five-hour-slices) |
+| Write a source-backed article draft | [drafts.md](references/drafts.md), instead of the plan workflow below |
+| Resume a draft | [drafts.md](references/drafts.md#resume-from-progress): read `.wiki/progress.md`, its draft and checks, then continue from the next action |
+| Verify factual claims, including reviewing a draft without rewriting it | [drafts.md](references/drafts.md#evidence-reviewer) |
 
-## Progress note
-
-Keep the progress note at `.wiki/progress.md`, beside the plans it tracks; create `.wiki/` if needed. It holds labeled sections, such as one for implementation and one per draft, so preserve sections you are not working on. It has no plan frontmatter and is not a plan, so it needs no index, network, or lane entry. If a legacy `progress.md` exists at the repository root, move its content into `.wiki/progress.md` without dropping sections, rebase its relative links to the new folder, delete the root file, and update repository instructions that point to the old path.
+After changing `.wiki`, run `python3 <planning-skill>/scripts/validate_wiki.py <repository-root>`, resolving `<planning-skill>` to this skill's installed directory.
 
 ## Evidence
 
-Evidence is inspected primary material that supports a specific claim within its stated scope and time. A citation, search snippet, prior plan, or reviewer assertion alone is not verification. Open the underlying source and record a precise locator and the passage or observation supporting the claim.
-
-For repository claims, use current code, tests, execution results, and relevant history as primary evidence. Distinguish a test's existence from a passing run and implementation from observed behavior. For external factual claims, open primary-source links and check dates, versions, and qualifications. Label inference separately and identify missing evidence rather than treating uncertainty as completion.
-
-Use `verified`, `incorrect`, or `unresolved` for claim verdicts as defined in the evidence-reviewer reference. These are evidence verdicts, not phase statuses. Keep plan evidence concise; use the full claim table for draft reviews or when requested.
+Evidence is opened primary material supporting a specific claim within its scope and time; a citation, snippet, prior plan, or reviewer assertion alone is not verification. For repository claims use current code, tests, execution results, and history; a test's existence is not a passing run. Label inference separately and name missing evidence. Claim verdicts are `verified`, `incorrect`, or `unresolved`; they are not phase statuses.
 
 ## Required plan workflow
 
-1. Check whether the portfolio-wide currency review is due, then inspect the current worktree, recent history, relevant code, tests, and documentation before trusting plan evidence. Use the repository's required code-navigation tools when present.
+1. Check whether the portfolio review is due, then inspect the worktree, recent history, code, tests, and documentation before trusting plan evidence. Use the repository's required code-navigation tools.
 2. Separate completed facts from remaining work. Prune completed sections, phases, checked tasks, and stale dependencies; delete a plan when no work remains.
 3. Express every remaining executable outcome as a phase with at most five active hours, one exact write set or named external system, one primary integration lock, focused validation, and a mergeable handoff.
-4. Update plan metadata, current evidence, dependencies, acceptance criteria, nearest index, root index, dependency network, and parallel lane together when their truth changes.
-5. Preserve stable IDs for unfinished phases after pruning. Never renumber remaining work merely to close gaps.
-6. Validate the wiki and inspect the diff. Do not implement product work unless the user separately authorized implementation.
+4. Update metadata, evidence, dependencies, acceptance criteria, nearest and root indexes, dependency network, and parallel lane together.
+5. Preserve stable IDs for unfinished phases; never renumber to close gaps.
+6. Validate the wiki and inspect the diff. Do not implement product work unless the user separately authorized it.
 
 ## Plan invariants
 
-- Executable plans use `execution: phased` and `phase_budget_hours: 5`. Non-executable portfolio or coordination records use `execution: coordination` and contain no executable phases. The browser calls these records **Epics** and displays any legacy plan with zero parsed phases as an Epic, even without `execution: coordination`. When authoring or updating an Epic, set `execution: coordination`, omit `phase_budget_hours`, explain the outcome and current coordination state, and link to its executable child plans. Never add a placeholder phase to make an Epic appear on the Phase Tracker.
-- Phase statuses are `planned`, `ready`, `blocked`, or `in-progress`. A completed phase is removed, not marked `done`.
-- For an executable plan, use plan-level `status: in-progress` only while at least one remaining phase is `in-progress`. When the last active phase is removed or changes status, reconcile plan frontmatter with the remaining work. Coordination Epics have no phases and track their own status.
-- External waiting is a prerequisite, not active phase time.
-- A validation defect becomes a new bounded repair phase; it does not silently expand the active phase.
-- A finished plan is deleted with every index, network, and lane entry. Durable information must survive somewhere outside the active plan.
-- Never retain checked-off task lists as planning history.
+- Executable plans use `execution: phased` and `phase_budget_hours: 5`. Coordination records (Epics) use `execution: coordination`, omit `phase_budget_hours`, link their executable child plans, and never get placeholder phases.
+- Phase statuses are `planned`, `ready`, `blocked`, or `in-progress`. A completed phase is removed, not marked `done`; never keep checked-off task lists.
+- Plan-level `status: in-progress` only while a remaining phase is `in-progress`.
+- External waiting is a prerequisite, not active phase time. A validation defect becomes a new bounded repair phase.
+- A finished plan is deleted with every index, network, and lane entry, after its durable information is preserved elsewhere.
 
-## Operating-system labels
+## Example
 
-Use canonical `os:<name>` tags when a plan's outcome, prerequisite, validation matrix, or supported
-artifact is specific to an operating system. Supported canonical labels are `os:windows`,
-`os:macos`, `os:ios`, `os:ipados`, `os:linux`, `os:android`, `os:ubuntu`, `os:debian`,
-`os:fedora`, `os:red-hat`, and `os:freebsd`. Multiple OS labels are appropriate for a real
-cross-platform matrix; do not add every platform merely because the repository can build there.
+"Prune finished work from `.wiki/cli-cleanup.md`": confirm CLI-02's behavior and tests landed on the current tree, delete the CLI-02 block, mark CLI-03 `ready` if its prerequisites now hold, keep its ID, update the indexes and lane, run the validator, and report the diff.
 
-The OKF browser gives these labels dedicated names, colors, and platform logos while preserving
-ordinary tag filtering. Legacy bare tags such as `windows`, `macos`, `linux`, `ubuntu`, and
-`debian` remain visually recognized, but new and maintained plans should use the canonical `os:`
-form. Keep architecture or packaging constraints separate, for example `x86_64`, `arm64`, `msi`,
-or `appimage`.
+## Troubleshooting
+
+- **Validator fails:** fix the reported frontmatter, link, status, or `os:` label; do not suppress the check.
+- **Plan evidence contradicts the tree:** trust inspected code and tests, correct the plan, and record what changed.
+- **Phase exceeds five hours or has two locks:** split it before implementing, keeping existing IDs.
+- **Progress note is stale or missing:** reconcile against the actual tree and artifacts rather than replaying its next action.
+- **Legacy root `progress.md`:** migrate it as described in [plans.md](references/plans.md#progress-note).

@@ -1211,7 +1211,7 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .workflow-category{font-size:10px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;color:var(--workflow-accent)}
 .workflow-intro h3{margin:4px 0 0}
 .workflow-description{margin:0}
-.workflow-example .code-block{margin:0;margin-top:auto}
+.workflow-example .code-block{margin:0;flex:1}
 .workflow-menu{position:relative;margin:0;flex:none}
 .workflow-menu summary{display:grid;place-items:center;list-style:none;width:30px;height:30px;border:1px solid var(--border);border-radius:6px;font-size:22px;line-height:1}
 .workflow-menu summary::-webkit-details-marker{display:none}
@@ -1242,7 +1242,14 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .skill-contract{margin-top:24px}
 .skill-contract .contract-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
 .contract-item{padding:14px 16px;border:1px solid var(--border);border-left:3px solid var(--link);border-radius:8px;background:color-mix(in srgb,var(--link) 4%,var(--card))}
-.contract-item h3{margin:0 0 6px;font-size:14px}
+.skill-topics{margin-top:24px}
+.skill-topic-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+.skill-topic-table :is(th,td){padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.skill-topic-table td:first-child{white-space:nowrap}
+.skill-command{color:var(--link);font-weight:600}
+.contract-item h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px}
+.contract-icon{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:7px;background:color-mix(in srgb,var(--link) 14%,transparent);color:var(--link)}
+.contract-icon .nav-icon{width:16px;height:16px}
 .contract-item p{margin:0;font-size:13px;color:var(--muted)}
 .rubric-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 14px}
 .rubric-summary>.small{margin-right:auto}
@@ -2594,6 +2601,8 @@ html[data-theme=retro]{color-scheme:light;background:#c7d1a4;color:#2c3618}
 .workspace[data-theme=retro] :is(.choice-bar,.vocabulary-choices){border:2px solid var(--border);background:var(--canvas);box-shadow:3px 3px 0 var(--border)}
 .workspace[data-theme=retro] :is(.choice-bar,.vocabulary-choices,.graph-sort-choices)::before{background:var(--text)}
 .workspace[data-theme=retro] :is(.choice-bar,.vocabulary-choices) button{border:0;background:transparent;box-shadow:none;transform:none;color:var(--text)}
+.workspace[data-theme=retro] .choice-bar button[aria-pressed=true] img:is([data-mark=codex],[data-mark=copilot],[data-mark=claude]){filter:invert(1)}
+.workspace[data-theme=retro] button[aria-pressed=true]:not(:disabled) .filter-count{color:inherit;opacity:.8}
 .workspace[data-theme=retro] :is(.choice-bar,.vocabulary-choices,.graph-sort-choices) button[aria-pressed=true]:not(:disabled){border:0;background:transparent;color:var(--canvas);box-shadow:none;transform:none}
 .workspace[data-theme] .search-options .search-option{border:1px solid transparent;border-radius:3px;background:transparent;box-shadow:none;transform:none;color:var(--muted)}
 .workspace[data-theme] .search-options .search-option:hover:not(:disabled){background:var(--hover);color:var(--text)}

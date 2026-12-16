@@ -1,13 +1,13 @@
-# Rust in ACORN
+# Rust for sustainable scientific software
 
-The Rust rules for ACORN code. Each numbered rule has an ID in the [rule catalog](rubric.md), which also says whether a tool enforces it. When this file and the repository's root `AGENTS.md` disagree, AGENTS.md wins.
+The rules for sustainable scientific software written in Rust. Each numbered rule has an ID in the [rule catalog](rubric.md), which also says whether a tool enforces it. When this file and the repository's root `AGENTS.md` disagree, AGENTS.md wins.
 
-## ACORN control flow and shape
+## Control flow and shape
 
 These rules are stricter than general Rust practice and override any idiom below.
 
 - **PRX-ERR-01 — no `?`.** Handle each `Result` or `Option` explicitly: `match`, or a combinator such as `map_err`, `and_then`, `map_or_else` or `unwrap_or_else`. Existing `?` is legacy; don't add more, and don't copy it from examples.
-- **PRX-ERR-02 — no bare `.unwrap()` outside tests.** Use the strategies in [errors.md](errors.md#fixing-clippyunwrap_used).
+- **PRX-ERR-02 — no bare `.unwrap()` outside tests.** Use the strategies in [Fixing `clippy::unwrap_used`](#fixing-clippyunwrap_used).
 - **PRX-FLOW-01 — no early returns.** A `return` may only be the last expression of a function or closure body. Shape the body with `if`/`else`, `match` or combinators so the result is its tail expression. `let … else { return … }` is an early return.
 - **PRX-FLOW-02 — one-line conditions.** An `if` or `while` condition, a `match` scrutinee, a match arm's guard, and a match arm's pattern, guard, `=>` and non-block body each fit on one line within rustfmt's `max_width = 150`. Name an intermediate value or move work into a method when they don't. Two exceptions: an arm whose body is a block, `match`, `if`, loop or `async` block may open its body on the arm's line and continue below, and a pattern made only of `|` alternatives may wrap one alternative per line, as rustfmt formats it.
 - **PRX-FLOW-03 — `Err` arms last.** In a `match`, put `Err(…)` arms after every other arm except a final `_`. Keep several `Err` arms in their existing relative order, and don't move an arm past a wildcard or guard when that would change which arm matches.
@@ -32,7 +32,7 @@ These came from the `guidelines` skill, which now keeps only language-neutral gu
 - **Write Rust-shaped code.** Don't port C++, Java, C# or Python constructs one-to-one. Model errors with `Result`, resources with ownership and `Drop`, polymorphism with traits and enums, and nullability with `Option`. `Deref` to a "base" struct, `Manager`/`Factory` types and `throw_if_null` helpers are smells.
 - **Make invalid states unrepresentable.** Push invariants into types: enums instead of bool flags and "must be X if Y" comments, newtypes for units and IDs, fallible constructors that validate once.
 - **Application code is not library code.** Crates other crates depend on (`acorn-core`, `acorn-schema`, `acorn-lib` and the like) follow the API rules below strictly. Application code (`acorn-cli` commands, app shells) favors concrete types, `color-eyre` errors, `Vec` return values and no speculative generality.
-- **Let the tools do the work.** rustfmt owns formatting, clippy owns idiom checks, the compiler owns memory safety, and the ast-grep rules own the ACORN shape rules they cover. Spend your attention on design.
+- **Let the tools do the work.** rustfmt owns formatting, clippy owns idiom checks, the compiler owns memory safety, and the ast-grep rules own the shape rules they cover. Spend your attention on design.
 
 ## Before you hand back code
 
@@ -95,7 +95,7 @@ fn a_to_b(e: &mut MyEnum) {
 - Constructors: `new` (primary), `with_capacity` / `new_with_foo` (variants), `try_new` (fallible), `from_foo` (conversion; pair important ones with a `From` impl). I/O resources use domain verbs: `File::open`, `TcpStream::connect`.
 - `iter` / `iter_mut` / `into_iter` return types named `Iter` / `IterMut` / `IntoIter`; `keys()` returns `Keys`.
 - Error types read verb-object-error: `ParseBoolError`, not `BoolParseError`.
-- Avoid the suffixes `Service`, `Manager`, `Factory`, `Helper` and `Util`. Name the thing it is (`Bookings`, `Dispatcher`, `FooBuilder`). Don't repeat the module name in the type (`foo::Id`, not `foo::FooId`), and avoid abbreviations an outsider wouldn't know. ACORN also drops redundant prefixes: `planning::Status`, not `planning::PlanningStatus`.
+- Avoid the suffixes `Service`, `Manager`, `Factory`, `Helper` and `Util`. Name the thing it is (`Bookings`, `Dispatcher`, `FooBuilder`). Don't repeat the module name in the type (`foo::Id`, not `foo::FooId`), and avoid abbreviations an outsider wouldn't know. Also drop redundant prefixes: `planning::Status`, not `planning::PlanningStatus`.
 - If you implement `len()`, implement `is_empty()`.
 - Feature names are bare: `std`, `serde`, `alloc`, never `use-std` or `no-std`.
 
@@ -105,7 +105,7 @@ fn a_to_b(e: &mut MyEnum) {
 - **No `bool` parameters in public or shared signatures.** `report(true)` is unreadable at the call site and can't grow a third mode. Use a two-variant enum or two methods. The only exception is a private helper whose call sites sit a few lines away. When refactoring, an existing `bool` parameter is a smell to remove.
 - **Named fields over tuples**, except single-field newtypes and very local code.
 - **`Option` for absence, never sentinels** such as `-1` or `""`. **Data-carrying enums** instead of "field X is only meaningful when Y is set".
-- **Use the strongest standard type:** `PathBuf` / `&Path` for paths, `Duration` for spans, `NonZeroU32` internally (keep plain integers at API boundaries). Reuse ACORN's own shared values (for example `acorn_core::time::Hours`, `acorn_core::Diagnostic`, `MimeType`) rather than a new local type for the same idea.
+- **Use the strongest standard type:** `PathBuf` / `&Path` for paths, `Duration` for spans, `NonZeroU32` internally (keep plain integers at API boundaries). Reuse shared values from the project or its dependencies, such as `acorn_core::time::Hours`, `acorn_core::Diagnostic` and `MimeType` from ACORN's published crates, rather than a new local type for the same idea.
 - **Independent flags** belong in a flag set; an enum models exactly one choice.
 
 ## Derive and implement the standard traits
@@ -148,7 +148,7 @@ If you hand-write `Ord`, hand-write `PartialEq`, `PartialOrd` and `Hash` to agre
 
 - **Import style:** one `use` per module path (`use foo::bar::{Bar, Baz};`); types and traits imported and used unqualified (`Regex`); free functions qualified by their module (`mem::take`, `fs::read`). No glob imports except `use super::*` in test modules and the crate's existing prelude.
 - **Magic numbers** become named `const`s with a doc comment saying where the value comes from and what changing it affects.
-- **Logging:** structured events through `tracing`, and CLI status through `Label::*()` (see [conventions.md](conventions.md#logging-and-cli-output)), never `println!` / `dbg!`.
+- **Logging:** structured events through `tracing`, and CLI status through `Label::*()` (see [Conventions](#logging-and-cli-output)), never `println!` / `dbg!`.
 
 ## Concurrency and async
 
@@ -173,4 +173,237 @@ Design for usability first and optimize after measuring (`make bench`, `make ben
 
 ## Attribution
 
-The Mindset through Performance sections are adapted from the BeautifulRust `rust-best-practices` skill (<https://github.com/morganlinton/BeautifulRust>, MIT; see [BeautifulRust-LICENSE](../BeautifulRust-LICENSE)), edited to follow ACORN's rules.
+The Mindset through Performance sections are adapted from the BeautifulRust `rust-best-practices` skill (<https://github.com/morganlinton/BeautifulRust>, MIT; see [BeautifulRust-LICENSE](../BeautifulRust-LICENSE)), edited to follow this skill's rules.
+
+## Sorting
+
+Formerly the standalone `sort` skill. Load it directly with `/praxis sort`. Rule IDs are `PRX-SORT-*` in the [rule catalog](rubric.md#sorting).
+
+Apply deterministic ordering only within the scope of the requested change. Preserve comments, attributes, visibility, and implementation bodies while reordering.
+
+### Alphabetic sorting
+
+- **PRX-SORT-01:** Sort by the relevant identifier using case-insensitive lexical order unless the language or repository convention requires another order.
+- **PRX-SORT-02:** Sort only constructs whose source order does not carry behavior, dependency, or explanatory meaning. Preserve intentional semantic ordering, such as match arms whose order determines behavior, ordered pipeline stages, protocol fields, or examples that build on one another.
+- **PRX-SORT-03:** Keep a declaration's documentation comments, attributes, and attached conditional-compilation attributes with that declaration.
+
+### Construct grouping
+
+**PRX-SORT-04:** Group like constructs together before sorting alphabetically:
+
+- Imports: do not edit them; `rustfmt` sorts them.
+- Constants, type aliases, traits, enums, structs, implementations, free functions, and tests: keep each kind contiguous when reorganizing a file.
+- Tests: group tests with their subject module or feature; sort independent tests alphabetically by name.
+- `impl` blocks: group by implemented target type, as below.
+
+Do not create empty narrative sections to sort code. Spacing follows [blank lines](#blank-lines).
+
+### Rust group order
+
+**PRX-SORT-05:** Order the groups as follows, each sorted alphabetically by its identifier:
+
+0. Imports (always at the top of the file, sorted by rustfmt)
+1. Constants
+2. Type aliases
+3. Traits
+4. Enums
+5. Structs
+6. Implementations
+7. Free functions
+8. Tests
+
+Groups are not separated by blank lines; see [blank lines](#blank-lines) for the only three that remain.
+
+### Blank lines
+
+**PRX-SORT-09:** Remove blank lines between items in the sorted scope, including between groups, between `impl` blocks and between functions. Keep exactly one blank line in only three places:
+
+- after the last import (`use`, `extern crate` and non-test `mod` declarations at the top of the file);
+- before a `#[cfg(test)]` test module declaration such as `#[cfg(test)] mod tests;`, which is the module's last item (PRX-SORT-07);
+- in a test file, between the last helper function and the first `test_*` function or `proptest!` block.
+
+Doc comments and attributes stay directly above their item. Blank lines inside function bodies are not part of sorting; leave them as they are.
+
+### Rust implementations
+
+**PRX-SORT-06:** Sort top-level `impl` blocks alphabetically by their implemented target type:
+
+- `impl Foo` sorts under `Foo`.
+- `impl Bar for Foo` also sorts under `Foo`, not under `Bar`.
+- Group every implementation for the same target type together.
+- Within a target-type group, sort by the complete `impl` header as a deterministic tie-breaker.
+- Keep preceding attributes, such as `#[cfg(...)]`, attached to the implementation block they modify.
+
+For example, order these blocks by `Document`:
+
+```rust
+impl Document { ... }
+impl From<Input> for Document { ... }
+impl MarkdownSupport for Document { ... }
+```
+
+### Test modules
+
+- **PRX-SORT-07:** Declare `#[cfg(test)] mod tests;` as the last item of the subject module, preceded by one blank line.
+- **PRX-SORT-08:** Name test functions `test_*`, sort them alphabetically within the `tests` module, and put no blank lines between them. `proptest!` blocks come first, directly before the other test functions.
+
+## Errors, unwrap, and eserde
+
+### Error reporting
+
+Use `color-eyre`:
+
+```rust
+use color_eyre::eyre::{self, eyre, Result, WrapErr};
+
+Err(eyre!("Configuration file cannot be empty"))
+```
+
+Command functions return `Void` (`eyre::Result<(), eyre::Report>`).
+
+### Fixing `clippy::unwrap_used`
+
+The workspace sets `unwrap_used = "warn"`. `clippy.toml` allows `unwrap()`/`expect()` in `#[test]` functions and `#[cfg(test)]` modules, so test code needs no attribute. Production code must not use bare `.unwrap()`. Prefer these strategies in order:
+
+1. **Arithmetic rounding:** `format!("{val:.2}").parse().unwrap()` → `(val * 100.0).round() / 100.0`.
+2. **Propagate:** when the function already returns `Result` or `Option`, return the error instead of panicking, without `?` (PRX-ERR-01): handle it with a `match` or a combinator such as `map_err` or `ok_or_else`.
+3. **Fallbacks:** `unwrap_or_default()` or `unwrap_or(fallback)` when a sensible default exists.
+4. **Iterator-safe alternatives:**
+   ```rust
+   // Before
+   iter.filter(|x| !x.as_ref().unwrap().is_empty())
+   // After
+   iter.filter_map(Result::ok).filter(|x| !x.is_empty())
+   ```
+5. **Pattern matching:** replace guarded `.unwrap()` with `if let` or `let else`.
+6. **`#[allow(clippy::unwrap_used)]` with a rationale comment:** only for genuinely infallible cases (hardcoded patterns, known-good templates, guarded invariants) where nothing above applies.
+
+### eserde multi-error deserialization
+
+Use `eserde` at user-facing JSON entry points to report every deserialization error instead of the first.
+
+1. Change `#[derive(Deserialize)]` to `#[derive(eserde::Deserialize)]` on top-level structs only; it generates both `serde::Deserialize` and `eserde::EDeserialize`.
+2. Every field type must implement `EDeserialize`. Add the field-level `#[eserde(compat)]` to fields whose types still use vanilla `serde::Deserialize`. Primitives, `String`, `Vec<String>`, and `Option<String>` need no compat.
+3. Replace `serde_json::from_str` with `eserde::json::from_str`, which returns `DeserializationErrors` (`.iter()`, `.len()`; each error has `.message()` and `.path()`).
+
+```rust
+#[derive(eserde::Deserialize, Serialize, JsonSchema, Validate)]
+#[serde(deny_unknown_fields)]
+pub struct MySchema {
+    pub name: String,
+    pub count: Option<u32>,
+    #[eserde(compat)]
+    pub nested: MyNestedType,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct MyNestedType { /* ... */ }
+```
+
+```rust
+fn read_json(path: PathBuf) -> ApiResult<MySchema> {
+    read_file(path).and_then(|content| {
+        eserde::json::from_str::<MySchema>(&content).map_err(|errors| {
+            for error in errors.iter() {
+                let path = error.path().map_or("root", |p| p);
+                let message = error.message();
+                fail!("{path}: {message}");
+            }
+            eyre!("JSON has {} deserialization error(s)", errors.len().to_string().bold())
+        })
+    })
+}
+```
+
+Only user-facing `read_json` entry points use `eserde::json::from_str`. YAML (`serde_norway::from_str`) and internal API calls stay unchanged. Existing examples: `crates/acorn-schema/src/codec.rs` and `crates/acorn-schema/src/standard/ckan.rs`.
+
+## Conventions
+
+### Logging and CLI output
+
+Use `tracing` for logs and `Label::*()` from `acorn_host::terminal` for status markers, with `owo_colors` for extra styling:
+
+```rust
+use acorn_host::terminal::Label;
+use owo_colors::OwoColorize;
+use tracing::{debug, info, instrument, warn};
+
+#[instrument(skip(data))]
+fn process_data(data: Vec<u8>) -> eyre::Result<()> {
+    debug!("Processing {} bytes", data.len());
+    info!("{} {} items processed", Label::pass(), data.len().cyan().bold());
+    Ok(())
+}
+```
+
+Labels include `pass()`, `fail()`, `run()`, `skip()`, and `using()`. Never use bare `println!` for status output.
+
+Verbosity: `-v` info, `-vv` debug, `-vvv`/`-vvvv` trace. The `ACORN_LOG_LEVEL` environment variable (usually set in `.env`) also controls the level.
+
+### Feature flags
+
+`acorn-lib` defaults to `["std"]` and layers features such as `core`, `alloc`, `wasm`, `std`, `net` (HTTP, lychee, tokio), `archive`, `template`, `progress`, `cli`, `db`, `analysis`, and `agentic`. Check `[features]` in `crates/acorn-lib/Cargo.toml` before gating code, and gate host-only code accordingly:
+
+```rust
+#[cfg(feature = "std")]
+use std::fs::File;
+```
+
+Portable code must keep `make check-wasm` passing.
+
+### Parallelism and builders
+
+- Use `rayon` (`par_iter()`) for file and batch parallelism. The `--threads` argument sizes the global pool in `crates/acorn-cli/src/main.rs`.
+- Use the `bon` crate (`#[derive(Builder)]`) for type-safe builders.
+
+### Documentation
+
+- All public modules, functions, and types need `///` docs (`missing_docs = "deny"`); intra-doc links must resolve (`broken_intra_doc_links = "forbid"`).
+- Add `# Examples`, `# Errors`, and `# Panics` sections to complex public APIs.
+- Update `README.md` for user-facing features and `ARCHITECTURE.md` for structural changes.
+- Build docs with `make doc`; build or serve the book with `make book` / `make book-write`.
+
+### Dependencies
+
+Shared versions live in `[workspace.dependencies]` in the root `Cargo.toml`. Run `make audit` after changes and update `deny.toml` for new license concerns.
+
+### Untrusted model output
+
+Wrap inference output and fix text in `acorn_core::Untrusted` where it is produced: `Untrusted::new` takes anything `Into<T>`, so pass `&str`, `String` or `&String` directly. Keep the label through transformations with `map`, check it with `satisfies`, release it with `verify` into a validated type, and print it with `terminal()`. Only add `into_unreviewed`/`as_unreviewed` with a written reason:
+
+```rust
+#[expect(clippy::disallowed_methods, reason = "read-only diff preview; Plan::from_fixes is the only path to a write")]
+fn projection<'a>(expected: &'a Untrusted, replacement: &'a Untrusted) -> (&'a String, &'a String) {
+    (expected.as_unreviewed(), replacement.as_unreviewed())
+}
+```
+
+### Common pitfalls
+
+```rust
+// Missing validation
+pub name: String,
+// Better
+#[validate(length(min = 1, max = 100))]
+#[serde(deserialize_with = "string_trim")]
+pub name: String,
+
+// Missing nested validation
+pub contact: ContactPoint,
+// Better
+#[validate(nested)]
+pub contact: ContactPoint,
+
+// Ignoring offline mode
+let response = reqwest::get(url)?;
+// Better
+if offline {
+    return Err(eyre!("Network unavailable in offline mode"));
+}
+let response = network_get_request(url)?;
+```
+
+### Performance conventions
+
+- Stream file operations instead of loading whole files where practical.
+- Use `fancy_regex` for complex patterns and cache compiled regexes.

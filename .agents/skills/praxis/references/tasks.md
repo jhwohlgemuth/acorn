@@ -1,4 +1,6 @@
-# ACORN task recipes
+# Task recipes for sustainable scientific software written in Rust
+
+These recipes name paths in the ACORN repository. In a project that depends on ACORN's published `acorn-*` crates, apply the same steps to your own crates and reuse the published types instead of copying them.
 
 ## Decision tree
 
@@ -67,4 +69,183 @@ Unit tests live in `#[cfg(test)]` modules using plain `#[test]` functions; cover
 ```bash
 cargo run --bin acorn -- check /path/to/folder
 cargo run --bin acorn -- export --format pdf path/to/file.json
+```
+
+## Building on ACORN crates
+
+ACORN publishes its library crates on crates.io. Reuse them instead of re-implementing their types, and keep every `acorn-*` dependency on the same version: the crates are released together. Read the docs.rs page for anything not shown here rather than guessing an API.
+
+| Crate | `use` path | Reach for it when you need | Features |
+| --- | --- | --- | --- |
+| `acorn-core` | `acorn_core` | `MimeType`, `Diagnostic`, `time::Hours`, `Untrusted` | default `std`; `alloc` for `no_std` |
+| `acorn-cmd` | `acorn_cmd` | `cmd!`, `args!`, `CommandSpec`: running programs without a shell | none needed; `--no-default-features` |
+| `acorn-host` | `acorn_host` | `terminal::Label` status labels | opt in per adapter, such as `terminal` for colors |
+| `acorn-schema` | `acorn_schema` | `ResearchActivity`, `Validate`, identifier validators, codecs | default `std` |
+| `acorn-analysis` | `acorn_analysis` | `Check` findings and the `check!` macros | default `analysis` |
+| `acorn-diff` | `acorn_diff` | unified diffs and RFC 6902 JSON Patch | default `std`; `alloc` for `no_std` |
+| `acorn-lib` | `acorn` (renamed lib) | native workflows and the `fail!`, `caution!`, `skip!` log macros | default `std`; `analysis` for `param!` |
+
+```sh
+cargo add acorn-core acorn-schema
+cargo add acorn-cmd --no-default-features
+```
+
+The examples follow this skill's rules: no `?`, no early returns, and `Result`s handled with `match` or combinators.
+
+### File types with `MimeType`
+
+Map a file name, extension or MIME string to one type instead of matching extensions by hand. `From<&str>` never fails (unknown input becomes `Unknown` or `Vendor`); `parse` rejects both.
+
+```rust
+use acorn_core::util::MimeType;
+
+let mime = MimeType::from("metadata.json");
+assert!(mime.is_json());
+assert_eq!(mime.file_type(), "json");
+assert_eq!(MimeType::Cff.to_string(), "application/yaml");
+assert!("yaml".parse::<MimeType>().is_ok());
+assert!("not-a-format".parse::<MimeType>().is_err());
+```
+
+For a `Path`, pass `path.to_string_lossy().as_ref()`; `MimeType::infer(&bytes)` (feature `std`) and `MimeType::infer_from(&text)` detect the type from content.
+
+### Commands with `cmd!`, `args!` and `CommandSpec`
+
+Never build a shell string. `cmd!` splits a literal at compile time and interpolates `{value}` as exactly one argument and `{values...}` as zero or more. A placeholder must be a whole word: `--flag={x}` does not compile.
+
+```rust
+use acorn_cmd::{args, cmd, CommandOutput, CommandSpec};
+use std::time::Duration;
+
+let branch = "main";
+let head: Result<String, String> = cmd!(try "git rev-parse {branch}");
+let paths = ["README.md", "Cargo.toml"];
+let status = cmd!("git status --short {paths...}").map(|output| output.stdout());
+let extra = vec!["--stat"];
+let diff = CommandSpec::new("git")
+    .args(args!["diff", ..extra, branch])
+    .env("GIT_TERMINAL_PROMPT", "0")
+    .checked_output_with_timeout(Duration::from_secs(10))
+    .map(|output| output.stdout());
+```
+
+| Form | Returns |
+| --- | --- |
+| `cmd!("git status")`, `cmd!("git", ["status"])`, `cmd!("git", args)` | `io::Result<Output>`; `use acorn_cmd::CommandOutput` for trimmed `.stdout()` / `.stderr()` |
+| `cmd!(try ...)` | `Result<String, String>`: trimmed stdout, or the failure message |
+| `cmd!(status ...)` | `io::Result<ExitStatus>` |
+| `cmd!(exec ...)`, `cmd!(exec checked ...)` | `Result<ExecutionResult, CommandError>` with timeouts, cancellation, bounded capture and process-group cleanup |
+
+Append `; dir: path` to run elsewhere and `; env: [(key, value)]` to set variables. Prefer `exec` for long-running or untrusted programs:
+
+```rust
+use acorn_cmd::{cmd, ExecutionOptions};
+use std::time::Duration;
+
+let options = ExecutionOptions::new().with_timeout(Duration::from_secs(30));
+let succeeded = cmd!(exec checked "cargo", ["check", "--quiet"]; opt: &options)
+    .map(|result| result.status().is_some_and(|status| status.success()))
+    .unwrap_or(false);
+```
+
+### Findings with `Diagnostic`
+
+Report a problem with a code, a location and a severity instead of a bare string.
+
+```rust
+use acorn_core::{Diagnostic, Severity};
+
+let diagnostic = Diagnostic::invalid_field("status", "must be one of: planned, ready").with_line(Some(4));
+assert_eq!(diagnostic.code, "invalid-field");
+assert_eq!(diagnostic.to_string(), "status (line 4): `status` must be one of: planned, ready");
+let warning = Diagnostic::init()
+    .code("stale-link".to_string())
+    .message("link was last checked a year ago".to_string())
+    .severity(Severity::Warning)
+    .build()
+    .with_path(Some("README.md".to_string()));
+assert_eq!(warning.to_string(), "README.md: link was last checked a year ago");
+```
+
+### Durations with `Hours`
+
+```rust
+use acorn_core::time::Hours;
+
+assert_eq!(Hours::new(1.5).map(Hours::get), Some(1.5));
+assert_eq!(Hours::new(-1.0), None);
+assert_eq!(Hours::parse("90 minutes").map(Hours::get), Some(1.5));
+let total = [Hours::new(2.0), Hours::new(0.5)].into_iter().flatten().sum::<Hours>();
+assert_eq!(total.get(), 2.5);
+```
+
+### Model output with `Untrusted`
+
+Wrap text from a model or any other untrusted source the moment it arrives. It has no `Display` or `Deref`; it leaves only through `verify` (parse it into a trusted type), `terminal()` (render it with escape sequences removed) or an explicit, reviewed `into_unreviewed()`.
+
+```rust
+use acorn_core::Untrusted;
+
+let reply: Untrusted = Untrusted::new(" 42\u{1b}[2J");
+assert_eq!(reply.terminal().to_string(), " 42");
+let count = reply.verify(|text| text.trim_end_matches("\u{1b}[2J").trim().parse::<u8>());
+assert_eq!(count, Ok(42));
+```
+
+### Status output with `Label` and the log macros
+
+Print CLI status through `tracing` with a `Label`, never with `println!`. With `acorn-lib`, `fail!` and `caution!` wrap the same pattern; they call `tracing` directly, so add `tracing` to your own dependencies.
+
+```rust
+use acorn_host::terminal::Label;
+use tracing::info;
+
+let path = "metadata.json";
+info!("=> {} {path} is valid", Label::pass());
+let why = "the title is empty";
+acorn::fail!("{path} is invalid: {why}");
+acorn::caution!("{path} has no license");
+```
+
+`skip!("literal")` does not interpolate inline `{name}` captures; pass the values as arguments instead: `skip!("{} was skipped", path)`.
+
+### Research metadata with `acorn-schema`
+
+Parse user-facing JSON with `eserde` so every error is reported at once, then validate with ACORN's own `Validate` trait (not the `validator` crate).
+
+```rust
+use acorn_schema::standard::rads::ResearchActivity;
+use acorn_schema::Validate;
+
+let json = std::fs::read_to_string("metadata.json").unwrap_or_default();
+let problems = match eserde::json::from_str::<ResearchActivity>(&json) {
+    | Ok(activity) => activity.validate().err().map(|report| report.iter().map(ToString::to_string).collect::<Vec<_>>()).unwrap_or_default(),
+    | Err(errors) => errors.iter().map(|error| error.message().to_string()).collect(),
+};
+```
+
+Identifier checks live in `acorn_schema::validation::rules`, for example `doi("10.11578/dc.20250604.1").is_ok()`.
+
+### Checks with `acorn-analysis`
+
+Build analysis findings with the `check!` macros; fields after the category are `Check` builder fields.
+
+```rust
+use acorn_analysis::{check_err, check_ok, CheckCategory};
+
+let passed = check_ok!(CheckCategory::Quality, message: "title is present".to_string());
+let failed = check_err!(CheckCategory::Schema, message: "missing description".to_string());
+assert!(passed.success && !failed.success);
+```
+
+### Diffs with `acorn-diff`
+
+```rust
+use acorn_diff::{unified_diff, DiffValue};
+use serde_json::json;
+
+let text = unified_diff("old\n", "new\n", "a/notes.txt", "b/notes.txt");
+assert!(text.starts_with("--- a/notes.txt\n+++ b/notes.txt\n@@"));
+let patch = json!({"name": "before"}).diff(&json!({"name": "after"}));
+assert_eq!(serde_json::to_value(&patch).ok(), Some(json!([{"op": "replace", "path": "/name", "value": "after"}])));
 ```

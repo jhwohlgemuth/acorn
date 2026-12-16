@@ -2,7 +2,7 @@ id: no-bare-unwrap
 language: rust
 severity: warning
 message: Replace this bare `.unwrap()` with a fallback, a combinator or pattern matching.
-note: Praxis rule PRX-ERR-02. Tests may unwrap. See praxis references/errors.md for the preferred strategies.
+note: Praxis rule PRX-ERR-02. Tests may unwrap. See the Errors section of praxis references/rust.md for the preferred strategies.
 rule:
   kind: call_expression
   all:
