@@ -823,7 +823,8 @@ CI_REF =
 # CARGO_BIN_EXE_acorn only for integration tests, and its newer build-dir layout defeats the fallback.
 CLI_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/debug/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
 # Shared tarpaulin flags. Default targets omit --force-clean so warm runs reuse instrumented artifacts; use cover-clean for a clean build.
-COVER_ARGS = --out lcov --line --no-dead-code --engine llvm --profile coverage --locked --timeout 300
+# tarpaulin otherwise adds -Cdebuginfo=2 to every crate; llvm coverage maps lines without DWARF, and full DWARF overflowed 55 GB of disk.
+COVER_ARGS = --out lcov --line --no-dead-code --engine llvm --profile coverage --locked --timeout 300 --rustflags=-Cdebuginfo=0
 # tarpaulin --force-clean deletes the debug output folder, so coverage runs the CLI built under its own profile.
 COVER_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/coverage/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
 DEFAULT_ARM64_TARGET = aarch64-unknown-linux-musl

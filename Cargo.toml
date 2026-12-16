@@ -212,7 +212,11 @@ similar.opt-level = 3
 
 [profile.coverage]
 inherits = "test"
-debug = 1
+# Source-based coverage (tarpaulin --engine llvm) maps lines from LLVM coverage maps, not DWARF.
+debug = 0
+
+[profile.coverage.package."*"]
+opt-level = 0
 
 [profile.web-release]
 inherits = "release"
