@@ -204,10 +204,15 @@ mod tests {
     pub(super) static FIXTURE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     #[cfg(unix)]
     pub(super) fn fixture(body: &str) -> (std::sync::MutexGuard<'static, ()>, TempDir, std::path::PathBuf, String) {
-        let guard = FIXTURE_LOCK.lock().unwrap();
+        let guard = FIXTURE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let directory = TempDir::create("companion-test").unwrap();
+        let source = directory.path().join("acorn.sh");
         let executable = directory.path().join("acorn");
-        fs::write(&executable, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::write(&source, format!("#!/bin/sh\n{body}\n")).unwrap();
+        // A test spawning outside FIXTURE_LOCK can fork while this process holds a writable descriptor,
+        // so `cp` writes the executable in a child process and exec never sees ETXTBSY.
+        let copied = CommandSpec::new("/bin/cp").arg(&source).arg(&executable).output().unwrap();
+        assert!(copied.status.success(), "copy companion fixture");
         fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
         let digest = file_checksum(&executable, None).unwrap().checksum_value;
         (guard, directory, executable, digest)
@@ -232,7 +237,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn test_env_clear_removes_inherited_variables() {
-        let _guard = FIXTURE_LOCK.lock().unwrap();
+        let _guard = FIXTURE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let output = CommandSpec::new("/usr/bin/env").env_clear().env("ACORN_FIXTURE", "yes").output().unwrap();
         assert_eq!(output.stdout, b"ACORN_FIXTURE=yes\n");
     }
@@ -312,7 +317,7 @@ mod tests {
             )
             .is_err());
         } else {
-            let _guard = FIXTURE_LOCK.lock().unwrap();
+            let _guard = FIXTURE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let directory = TempDir::create("chat-dotenv-test").unwrap();
             let probe = directory.path().join("probe");
             let adapter = directory.path().join("codex-acp");

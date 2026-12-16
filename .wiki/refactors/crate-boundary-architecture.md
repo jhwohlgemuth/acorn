@@ -3,7 +3,7 @@ type: Plan
 title: "Split ACORN along layered crate boundaries"
 description: "Coordinate the remaining package ownership boundaries, including the static browser and Tauri interface roots, and their prerequisite plans."
 created: "2026-08-07"
-updated: "2026-12-01"
+updated: "2026-12-16"
 difficulty: high
 impact: critical
 package: [workspace, acorn-lib, acorn-core, acorn-schema, acorn-analysis, acorn-host, acorn-wasm, acorn-web, acorn-desktop, acorn-service, acorn-server, acorn-daemon, acorn-store, acorn-cmd]
@@ -36,6 +36,7 @@ Dependencies flow upward through the following layers:
 acorn-core
     |
 acorn-schema
+    +--> acorn-acre      (owner exception, 2026-12-16)
     +--> acorn-analysis
     +--> acorn-api
     +--> acorn-export
@@ -66,6 +67,7 @@ crates/
 ├── acorn-tui
 ├── acorn-core
 ├── acorn-schema
+├── acorn-acre      (planned; owner exception)
 ├── acorn-analysis
 ├── acorn-api        (planned)
 ├── acorn-store      (daemon history implemented)
@@ -98,9 +100,12 @@ Workspace-wide support projects that are not published ACORN product crates, inc
 | `acorn-server` | JSON-RPC and gRPC listeners, authentication, TLS, health, request bounds, tracing setup, and graceful process lifecycle | Portable analysis, application policy, provider logic, or persistence implementation |
 | `acorn-daemon` | Long-running worker/listener composition, local job execution, host registration, and installation | Portable analysis policy, protocol implementation, or general-purpose persistence |
 | `acorn-cmd` | Command construction and execution helpers plus the public command macro surface; command-word parsing is isolated inside `acorn-macros` | General-purpose ACORN utilities |
+| `acorn-acre` | ACRE data model, parsing (JSON, JSONC, YAML, TOML; RON behind `ron`), validation, and the job and workflow vocabulary that ACRE declares | Filesystem access, path resolution against a host, HTTP, sync, transfer, terminal output, or scheduling behaviour |
 | `acorn-lib` | Host implementations awaiting extraction and ACORN-specific host extensions | Portable domains, schemas, or re-exports that conceal another crate's ownership |
 
 Individual schemas, providers, commands, doctor checks, and generic utility collections do not become separate crates. They remain modules within the package that owns their policy.
+
+**Owner exception, 2026-12-16:** ACRE becomes its own published crate, `acorn-acre`, even though it is a schema. Other applications reuse ACRE, it has its own `schemaVersion`, and most of its attributes are application settings rather than research metadata. The exception covers ACRE only. [Extract ACRE into the portable acorn-acre crate](acorn-acre-crate.md) owns the work.
 
 # Coordination boundaries
 
@@ -137,6 +142,7 @@ This architecture record is coordination-only. Before assigning extraction work,
 
 # Active child plans
 
+- [Extract ACRE into the portable acorn-acre crate](acorn-acre-crate.md) is the portfolio's top priority. It creates `acorn-acre`, moves the job and workflow values out of `acorn-service`, and wires the crate into the release workflow.
 - [Shared API client contract](api/shared-client-contract.md) stabilizes endpoint, request, response, error, and provider mechanics before a separate `acorn-api` extraction plan.
 - [CLI composition boundary](core/cli-composition-boundary.md) keeps parsing and presentation at the interface root.
 - [Installable acornd service](../features/acornd-service.md) composes the server with native job execution and creates the initial `acorn-store` history adapter without moving unrelated database code.

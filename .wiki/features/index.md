@@ -6,6 +6,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 ## Implementation and design
 
+- [Load buckets from an ACRE configuration in the browser workspace](acre-workspace-buckets.md) — Owner's top priority with ACR. CFB-03 (staged merge) is ready; CFB-01 classifies `acorn-acre`-validated buckets after ACR-09, then optional RON, the batch load UI, mocked browser acceptance and docs.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — The optional parser is qualified. GAT-02 can compile selectors and extract fixture HTML.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: the browser service boundary and contract are fixed; ACK-02 (Oakley consent) and ACK-04 (service) are ready for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.
