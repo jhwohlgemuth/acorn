@@ -3,12 +3,12 @@ type: Plan
 title: Resolve workspace dependency audit findings
 description: Remediate the RustSec findings in the workspace lockfile in bounded upgrade groups, then restore the dependency audit gate.
 created: "2026-11-11"
-updated: "2026-12-13"
+updated: "2026-12-16"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-core, acorn-cli, acorn-host, acorn-schema, acorn-store, acorn-daemon]
 tags: [security, dependencies, audit]
-status: planned
+status: active
 execution: phased
 phase_budget_hours: 5
 ---
@@ -83,7 +83,11 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-02 — Apply semver-compatible lockfile updates
 
-- Status: ready
+- Status: complete (2026-12-16, awaiting merge)
+- Result: `cargo audit --json` (0.23.0, advisory database `6ec1da01`, 2026-12-16) went from 57 unignored vulnerability entries across 24 package versions to **22 across 8**. All 35 targeted entries cleared; no advisory published since 2026-12-11 added work. Remaining: `zip` 8.6.0 (8), `zip` 6.0.0 (7), `calamine` (2), `libsqlite3-sys`, `rmcp`, `lopdf`, `crypto-bigint`, `curve25519-dalek` (1 each), matching AUD-04 through AUD-10.
+- New lockfile versions: `ammonia` 4.2.6, `cookie` 0.18.4, `crossbeam-epoch` 0.9.21, `libz-sys` 1.1.33, `pulldown-cmark` 0.13.6, `quinn-proto` 0.11.19, `quinn-udp` 0.5.16, `rustls` 0.23.47, `rustls-webpki` 0.103.17, `serde_json` 1.0.157, `url` 2.5.9 (with `form_urlencoded` 1.2.3), `webpki-root-certs` 1.0.12, `webpki-roots` 1.0.12, `zstd` 0.13.6, `zstd-safe` 7.4.2, `zstd-sys` 2.2.0. `ammonia` 4.2 drops its old `html5ever` 0.35 stack (`cssparser` 0.35, `html5ever`, `markup5ever`, `string_cache`, `tendril` and five more leave the lockfile). `quinn` 0.11.9 and `reqwest` 0.12.28 stay.
+- `rustls` is held at 0.23.47, not 0.23.49: 0.23.48 deprecates `rustls::crypto::ring::default_provider` ("no support for post-quantum algorithms"), which `crates/acorn-server/src/runtime/mod.rs` calls, so Clippy `-D warnings` fails. 0.23.46 is the first patched release, so the hold clears all four `rustls` entries. Follow-up: move `acorn-server` to a post-quantum-capable provider, then lift the hold.
+- Validation: `make check-wasm` passed. Clippy (`--workspace --all-features --all-targets -D warnings`) reports one pre-existing source lint unrelated to the lockfile: `clippy::std_instead_of_core` on `use std::time::Duration` in `crates/acorn-cli/src/commands/daemon/install.rs:17` (stable 1.100.1). `cargo nextest run`: 3,935 of 3,970 passed; the 35 failures were `acorn-cli` command tests that need `CARGO_BIN_EXE_acorn` (as `make test-ci` sets) and were re-run with it: all 35 passed (175 of 175 in the `check`, `download`, `gather` and `link` command suites). Linux host; the desktop crate needed GTK/WebKit dev packages and a placeholder `frontendDist` to compile.
 - Budget: 5 active hours maximum
 - Prerequisites: claim the released Workspace graph lock and retain the qualified `scraper` dependency.
 - Exact write set: `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
