@@ -1,14 +1,13 @@
 //! Declarative allowlist and transport configuration for outbound MCP servers.
+//!
+//! The ACRE shapes in [`acorn_acre`] own parsing rules and validation; these runtime types add the operation effects the service enforces.
 use crate::io::api::operation::{OperationEffect, OperationEffects};
+use acorn_acre::McpEffect;
 use acorn_core::time::{Seconds, UnitOfTime};
-use acorn_core::validation::ValidationError;
 use acorn_schema::hardware::Memory;
 use acorn_schema::validation::{Validate, ValidationReport};
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::BTreeMap;
 use core::fmt;
-use core::net::IpAddr;
-use core::str::FromStr;
-use http::Uri;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -60,40 +59,25 @@ pub struct McpToolConfiguration {
     #[serde(default = "default_timeout")]
     pub timeout: Seconds,
 }
-impl McpServerConfiguration {
-    pub(crate) fn validate_name(name: &str) -> Result<(), ValidationReport> {
-        let mut report = ValidationReport::new();
-        if name.trim().is_empty() {
-            report.add("name", ValidationError::new("required").with_message("MCP server name must not be empty"));
+impl From<acorn_acre::McpServerConfiguration> for McpServerConfiguration {
+    fn from(value: acorn_acre::McpServerConfiguration) -> Self {
+        Self {
+            allowed: value.allowed.into_iter().map(|(name, tool)| (name, tool.into())).collect(),
+            transport: value.transport.into(),
         }
-        report.finish()
+    }
+}
+impl From<McpServerConfiguration> for acorn_acre::McpServerConfiguration {
+    fn from(value: McpServerConfiguration) -> Self {
+        Self {
+            allowed: value.allowed.into_iter().map(|(name, tool)| (name, tool.into())).collect(),
+            transport: value.transport.into(),
+        }
     }
 }
 impl Validate for McpServerConfiguration {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let mut report = ValidationReport::new();
-        if self.allowed.is_empty() {
-            report.add(
-                "allowed",
-                ValidationError::new("required").with_message("At least one MCP tool must be allowlisted"),
-            );
-        }
-        if let Err(errors) = self.transport.validate() {
-            report.append_prefixed("transport", errors);
-        }
-        self.allowed.iter().for_each(|(tool_name, tool)| {
-            let prefix = format!("allowed.{tool_name}");
-            if tool_name.trim().is_empty() {
-                report.add(
-                    format!("{prefix}.name"),
-                    ValidationError::new("required").with_message("MCP tool name must not be empty"),
-                );
-            }
-            if let Err(errors) = tool.validate() {
-                report.append_prefixed(&prefix, errors);
-            }
-        });
-        report.finish()
+        acorn_acre::McpServerConfiguration::from(self.clone()).validate()
     }
 }
 impl McpToolConfiguration {
@@ -102,36 +86,27 @@ impl McpToolConfiguration {
         self.effects.iter().copied().collect()
     }
 }
+impl From<acorn_acre::McpToolConfiguration> for McpToolConfiguration {
+    fn from(value: acorn_acre::McpToolConfiguration) -> Self {
+        Self {
+            effects: value.effects.into_iter().map(OperationEffect::from).collect(),
+            max_output: value.max_output,
+            timeout: value.timeout,
+        }
+    }
+}
+impl From<McpToolConfiguration> for acorn_acre::McpToolConfiguration {
+    fn from(value: McpToolConfiguration) -> Self {
+        Self {
+            effects: value.effects.into_iter().map(McpEffect::from).collect(),
+            max_output: value.max_output,
+            timeout: value.timeout,
+        }
+    }
+}
 impl Validate for McpToolConfiguration {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let mut report = ValidationReport::new();
-        let mut unique = BTreeSet::new();
-        self.effects.iter().enumerate().for_each(|(index, effect)| {
-            if !unique.insert(effect) {
-                report.add(
-                    format!("effects[{index}]"),
-                    ValidationError::new("duplicate").with_message("MCP tool effects must not contain duplicates"),
-                );
-            }
-        });
-        if self
-            .max_output
-            .checked_bytes()
-            .and_then(|bytes| usize::try_from(bytes).ok())
-            .is_none_or(|bytes| bytes == 0)
-        {
-            report.add(
-                "max_output",
-                ValidationError::new("range").with_message("MCP tool output limit must be greater than zero and fit this platform"),
-            );
-        }
-        if self.timeout.is_zero() {
-            report.add(
-                "timeout",
-                ValidationError::new("range").with_message("MCP tool timeout must be greater than zero"),
-            );
-        }
-        report.finish()
+        acorn_acre::McpToolConfiguration::from(self.clone()).validate()
     }
 }
 impl fmt::Debug for McpTransportConfiguration {
@@ -149,43 +124,25 @@ impl fmt::Debug for McpTransportConfiguration {
         }
     }
 }
+impl From<acorn_acre::McpTransportConfiguration> for McpTransportConfiguration {
+    fn from(value: acorn_acre::McpTransportConfiguration) -> Self {
+        match value {
+            | acorn_acre::McpTransportConfiguration::ChildProcess { args, command, environment } => Self::ChildProcess { args, command, environment },
+            | acorn_acre::McpTransportConfiguration::StreamableHttp { bearer_token_env, url } => Self::StreamableHttp { bearer_token_env, url },
+        }
+    }
+}
+impl From<McpTransportConfiguration> for acorn_acre::McpTransportConfiguration {
+    fn from(value: McpTransportConfiguration) -> Self {
+        match value {
+            | McpTransportConfiguration::ChildProcess { args, command, environment } => Self::ChildProcess { args, command, environment },
+            | McpTransportConfiguration::StreamableHttp { bearer_token_env, url } => Self::StreamableHttp { bearer_token_env, url },
+        }
+    }
+}
 impl Validate for McpTransportConfiguration {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let mut report = ValidationReport::new();
-        match self {
-            | Self::ChildProcess { command, environment, .. } => {
-                if command.trim().is_empty() {
-                    report.add(
-                        "command",
-                        ValidationError::new("required").with_message("MCP child command must not be empty"),
-                    );
-                }
-                environment.iter().for_each(|(child, parent)| {
-                    if !is_environment_name(child) || !is_environment_name(parent) {
-                        report.add(
-                            "environment",
-                            ValidationError::new("environment-variable")
-                                .with_message("MCP child environment mappings must contain environment-variable names"),
-                        );
-                    }
-                });
-            }
-            | Self::StreamableHttp { bearer_token_env, url } => {
-                if bearer_token_env.as_deref().is_some_and(|name| !is_environment_name(name)) {
-                    report.add(
-                        "bearer_token_env",
-                        ValidationError::new("environment-variable").with_message("MCP bearer token configuration must name an environment variable"),
-                    );
-                }
-                if !is_secure_http_url(url) {
-                    report.add(
-                        "url",
-                        ValidationError::new("url").with_message("MCP HTTP endpoints must use HTTPS, except for HTTP loopback endpoints"),
-                    );
-                }
-            }
-        }
-        report.finish()
+        acorn_acre::McpTransportConfiguration::from(self.clone()).validate()
     }
 }
 fn default_max_output() -> Memory {
@@ -193,26 +150,4 @@ fn default_max_output() -> Memory {
 }
 fn default_timeout() -> Seconds {
     Seconds::new(DEFAULT_TIMEOUT_SECONDS)
-}
-fn is_environment_name(value: &str) -> bool {
-    let mut characters = value.chars();
-    characters.next().is_some_and(|first| first == '_' || first.is_ascii_alphabetic())
-        && characters.all(|character| character == '_' || character.is_ascii_alphanumeric())
-}
-fn is_loopback_host(host: &str) -> bool {
-    host.eq_ignore_ascii_case("localhost") || IpAddr::from_str(host.trim_matches(['[', ']'])).is_ok_and(|address| address.is_loopback())
-}
-fn is_secure_http_url(value: &str) -> bool {
-    Uri::from_str(value).is_ok_and(|uri| {
-        let scheme = uri.scheme_str();
-        let host = uri.host();
-        let has_userinfo = uri.authority().is_some_and(|authority| authority.as_str().contains('@'));
-        !has_userinfo
-            && host.is_some()
-            && match scheme {
-                | Some("https") => true,
-                | Some("http") => host.is_some_and(is_loopback_host),
-                | _ => false,
-            }
-    })
 }

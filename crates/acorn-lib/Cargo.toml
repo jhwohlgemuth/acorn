@@ -221,6 +221,7 @@ powerpoint = ["analysis"]
 pdf = ["analysis", "dep:chromiumoxide"]
 mcp-client = [
   "std",
+  "dep:acorn-acre",
   "dep:acorn-service",
   "acorn-service/alloc",
   "dep:http",

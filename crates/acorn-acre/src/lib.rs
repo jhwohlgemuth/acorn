@@ -7,21 +7,29 @@ mod bucket;
 #[cfg(feature = "alloc")]
 mod daemon;
 #[cfg(feature = "alloc")]
+mod endpoint;
+#[cfg(feature = "alloc")]
 mod error;
 #[cfg(feature = "alloc")]
 mod folder;
 #[cfg(feature = "alloc")]
 mod job;
 #[cfg(feature = "alloc")]
+mod mcp;
+#[cfg(feature = "alloc")]
 mod model;
 #[cfg(feature = "alloc")]
 mod options;
+#[cfg(feature = "alloc")]
+mod reference;
 #[cfg(feature = "alloc")]
 mod registry;
 #[cfg(feature = "alloc")]
 mod runner;
 #[cfg(feature = "alloc")]
 mod scripts;
+#[cfg(feature = "alloc")]
+mod sync;
 #[cfg(feature = "alloc")]
 mod workflow;
 
@@ -36,17 +44,26 @@ pub use bucket::{Bucket, BucketSource};
 #[cfg(feature = "alloc")]
 pub use daemon::{DaemonBindConfiguration, DaemonConfiguration, DaemonJobConfiguration, DaemonTlsConfiguration};
 #[cfg(feature = "alloc")]
+pub use endpoint::{Authentication, Endpoint, HttpMethod, Resource};
+#[cfg(feature = "alloc")]
 pub use error::AcreError;
 #[cfg(feature = "alloc")]
 pub use folder::{BucketReference, Folder, FolderOptions, VariableReferences};
 #[cfg(feature = "alloc")]
 pub use job::{JobId, JobSchedule};
 #[cfg(feature = "alloc")]
+pub use mcp::{
+    AcpProfile, EndpointDataPolicy, ExecutorBindingConfiguration, ExecutorConfiguration, McpEffect, McpServerConfiguration, McpToolConfiguration,
+    McpTransportConfiguration,
+};
+#[cfg(feature = "alloc")]
 pub use model::{AuthenticationRequirement, ModelEntry, ModelEntryOptions};
 #[cfg(feature = "alloc")]
 pub use options::{
     ApplicationOptions, CrosswalkOptions, Entry, GeneralLogbookConfig, PowerAutomateConfig, PowerAutomateIntake, ScriptEntry, ScriptOptions,
 };
+#[cfg(feature = "alloc")]
+pub use reference::EnvironmentReference;
 #[cfg(feature = "alloc")]
 pub use registry::{RegistryKind, RegistryProfile};
 #[cfg(feature = "alloc")]
@@ -57,6 +74,10 @@ pub use scripts::{
     FilesystemCapability, Hook, NetworkCapability, ResourceLimits, ScriptAuthorization, ScriptCapabilities, ScriptManifest, ScriptManifestSource,
 };
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "alloc")]
+pub use sync::{
+    EnvironmentEntry, GooseTarget, LlamaSwapModel, LlamaSwapTarget, ModelAlias, OpenCodeTarget, ServerArgument, SyncConfiguration, VsCodeTarget,
+};
 #[cfg(feature = "alloc")]
 pub use workflow::{DeploymentConfig, WorkflowAction, WorkflowEffect, WorkflowOutputMode, WorkflowOutputs, WorkflowPolicy};
 

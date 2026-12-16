@@ -169,6 +169,11 @@ impl FromStr for Location {
     }
 }
 impl Location {
+    /// Return whether the URI carries user information, such as `user:password@`, before its host.
+    pub fn has_userinfo(&self) -> bool {
+        self.uri()
+            .is_some_and(|value| Uri::parse(value.as_str()).is_ok_and(|uri| uri.authority().is_some_and(|authority| authority.userinfo().is_some())))
+    }
     /// Get a stable location hash suitable for path components.
     pub fn hash(&self) -> String {
         let host = self.host().unwrap_or_default().replace('.', "_");

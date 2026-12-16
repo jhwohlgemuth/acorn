@@ -1,5 +1,5 @@
 //! Goose CLI YAML synchronization configuration types
-use super::{McpSync, Options, RenderedOutput, SyncTarget};
+use super::{redact::DocumentFormat, McpSync, Options, RenderedOutput, SyncTarget};
 #[cfg(not(target_os = "windows"))]
 use crate::io::home_directory;
 #[cfg(not(target_os = "windows"))]
@@ -182,11 +182,15 @@ impl SyncTarget for Config {
                         | (false, _) => Ok(existing),
                     })
                     .and_then(|updated| serde_norway::to_string(&updated).map_err(|why| eyre!("Failed to serialize Goose config: {why}")))
-                    .map(|content| RenderedOutput {
-                        target: "Goose",
-                        path,
-                        before,
-                        content,
+                    .map(|content| {
+                        RenderedOutput {
+                            target: "Goose",
+                            path,
+                            before,
+                            content,
+                            secrets: Vec::new(),
+                        }
+                        .with_secrets_from(DocumentFormat::Yaml)
                     })
                 })
         })

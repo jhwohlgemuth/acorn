@@ -233,6 +233,8 @@ A repository object uses `provider` (`git`, `github`, `gitlab`, `huggingface`, o
 | `opencode` | `baseUrl`, `providerId`, `providerName`, and `defaultModel` describe the managed OpenAI-compatible provider. |
 | `vscode` | `mcpPath`, `url`, `providerName`, `apiKey`, `maxInputTokens`, and `maxOutputTokens` describe the custom chat-model endpoint and optional MCP output. |
 
+`vscode.apiKey` names the environment variable that holds the key, written `${NAME}`, where `NAME` starts with an ASCII letter or `_` and continues with ASCII letters, digits, or `_`. A literal key, or any other form such as `${input:key}`, is rejected when the document is parsed. `acorn sync` reads the variable from the process environment, after loading a `.env` file if one is present, and fails if it is unset or empty.
+
 `extraArgs` contains strings. `environment` contains `KEY=VALUE` strings. Token limits and context sizes must be positive; llama-swap `ttl` must be non-negative, where `0` means no expiry.
 
 ### `endpoints`

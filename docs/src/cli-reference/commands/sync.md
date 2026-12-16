@@ -54,7 +54,9 @@ Unless overridden, llama-swap configuration is written to `~/.config/llama-swap/
 
 MCP synchronization writes OpenCode's `mcp.acorn` entry in the same JSONC document, workspace `.vscode/mcp.json` for VS Code (override with `--vscode-mcp-config`), and `extensions.acorn` in Goose YAML.
 
-VS Code receives a `customendpoint` provider using the Chat Completions API. Goose receives an active `openai` provider and the `OPENAI_HOST` and `OPENAI_BASE_PATH` settings; because Goose selects one active model, `config.goose.defaultModel` chooses it and otherwise the first synchronized model is used. Existing unrelated providers and settings are preserved. See the [VS Code custom endpoint reference](https://code.visualstudio.com/docs/agent-customization/language-models#_add-a-custom-endpoint-model) and [Goose configuration guide](https://goose-docs.ai/docs/guides/config-files/).
+VS Code receives a `customendpoint` provider using the Chat Completions API. Goose receives an active `openai` provider and the `OPENAI_HOST` and `OPENAI_BASE_PATH` settings; because Goose selects one active model, `config.goose.defaultModel` chooses it and otherwise the first synchronized model is used. Existing unrelated providers and settings are preserved. `config.vscode.apiKey` takes an environment-variable reference such as `${LLAMA_SWAP_API_KEY}`, never the key itself; `acorn sync` reads the variable from the environment or a `.env` file and writes its value into the VS Code provider. Without `apiKey`, an existing key is kept, or `none` is written. If the variable is not set, `--dry-run` still runs, notes the missing variable, and shows `${LLAMA_SWAP_API_KEY}` in its place; a real sync fails until it is set.
+
+`--dry-run` output and the MCP sync preview mask secrets in every target file as `[REDACTED]`: values of settings named like keys, tokens, secrets, passwords or `Authorization`, values assigned to such names (`HF_TOKEN=…`), and values passed to such flags (`--api-key …`). When only masked values change, the dry run says so instead of printing a diff. Only the written files hold the values. See the [VS Code custom endpoint reference](https://code.visualstudio.com/docs/agent-customization/language-models#_add-a-custom-endpoint-model) and [Goose configuration guide](https://goose-docs.ai/docs/guides/config-files/).
 
 ```yaml
 config:
@@ -62,6 +64,7 @@ config:
     path: ./chatLanguageModels.json
     url: http://localhost:8080/v1/chat/completions
     providerName: Local (llama-swap)
+    apiKey: "${LLAMA_SWAP_API_KEY}"
     maxInputTokens: 28672
     maxOutputTokens: 4096
   goose:

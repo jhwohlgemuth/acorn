@@ -242,6 +242,23 @@ where
     O: SyncInner,
     V: SyncInner,
 {
+    /// Convert each target's inner configuration into another target type, keeping every path.
+    ///
+    /// A `From` impl between two `SyncConfig`s would overlap the standard `impl<T> From<T> for T`, so conversion is a method.
+    pub fn convert<G2, L2, O2, V2>(self) -> SyncConfig<G2, L2, O2, V2>
+    where
+        G2: SyncInner + From<G>,
+        L2: SyncInner + From<L>,
+        O2: SyncInner + From<O>,
+        V2: SyncInner + From<V>,
+    {
+        SyncConfig {
+            goose: self.goose.map(TargetConfig::convert),
+            llama_swap: self.llama_swap.map(TargetConfig::convert),
+            opencode: self.opencode.map(TargetConfig::convert),
+            vscode: self.vscode.map(TargetConfig::convert),
+        }
+    }
     /// Merge populated target overrides into the persisted configuration.
     pub fn merge(self, overrides: Self) -> Self {
         Self {
@@ -282,6 +299,16 @@ impl<I> TargetConfig<I>
 where
     I: SyncInner,
 {
+    /// Convert the inner configuration into another target type, keeping the path.
+    pub fn convert<J>(self) -> TargetConfig<J>
+    where
+        J: SyncInner + From<I>,
+    {
+        TargetConfig {
+            path: self.path,
+            inner: self.inner.into(),
+        }
+    }
     /// Merge a complete target override.
     pub fn merge(self, overrides: Self) -> Self {
         Self {

@@ -16,6 +16,8 @@ mod goose_tests;
 mod llama_swap_tests;
 #[path = "opencode.rs"]
 mod opencode_tests;
+#[path = "redact.rs"]
+mod redact_tests;
 #[path = "vscode.rs"]
 mod vscode_tests;
 
@@ -98,6 +100,7 @@ fn test_commit_creates_parent_directories() {
         path: path.clone(),
         before: String::new(),
         content: "models: {}".to_string(),
+        secrets: Vec::new(),
     }]);
     assert!(result.is_ok());
     assert!(path.is_file());
@@ -117,12 +120,14 @@ fn test_commit_rolls_back_when_a_later_rename_fails() {
             path: first.clone(),
             before: "original".to_string(),
             content: "updated".to_string(),
+            secrets: Vec::new(),
         },
         RenderedOutput {
             target: "second",
             path: second.clone(),
             before: String::new(),
             content: "{}".to_string(),
+            secrets: Vec::new(),
         },
     ]);
     assert!(result.is_err());
@@ -261,6 +266,31 @@ fn test_render_failure_leaves_all_targets_unchanged() {
         .is_err());
     assert_eq!(read_to_string(&llama_path).unwrap(), "models: {}\n");
     assert_eq!(read_to_string(&opencode_path).unwrap(), "{ invalid");
+    let _ = remove_dir_all(dir);
+}
+#[test]
+fn test_rendered_output_masks_secrets_but_commits_real_content() {
+    let dir = temp_dir("sync-redact");
+    let path = dir.join("config.json");
+    let output = RenderedOutput {
+        target: "test",
+        path: path.clone(),
+        before: r#"{"apiKey": "old-secret"}"#.to_string(),
+        content: r#"{"apiKey": "new-secret", "other": "new-secret-suffix"}"#.to_string(),
+        secrets: Vec::new(),
+    }
+    .with_secrets([
+        "old-secret".to_string(),
+        "new-secret".to_string(),
+        "new-secret-suffix".to_string(),
+        String::new(),
+    ]);
+    assert_eq!(output.before(), r#"{"apiKey": "[REDACTED]"}"#);
+    assert_eq!(output.content(), r#"{"apiKey": "[REDACTED]", "other": "[REDACTED]"}"#);
+    assert!(output.changed());
+    assert!(!format!("{output:?}").contains("secret\""), "{output:?}");
+    Config::commit(&[output]).expect("commit");
+    assert!(read_to_string(&path).unwrap().contains("new-secret-suffix"));
     let _ = remove_dir_all(dir);
 }
 #[test]

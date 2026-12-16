@@ -9,14 +9,15 @@ use super::*;
 use crate::io::config::application;
 use crate::{
     io::{
-        api::{Authenticator, Credential},
+        api::{Authenticator, Credential, Endpoint},
         config::{
             bucket::source::{
                 BucketSourceAdapter, BucketSourceIdentity, BucketSourceItem, BucketSourceKind, DownloadOptions, RepositoryBucketSource,
             },
             transfer::{count_image_files, count_json_files, has_image_extension, operations_complete_message, transfer_bucket_files, TransferItem},
         },
-        read_file, InputOutput,
+        mcp::{config::McpServerConfiguration, ExecutorBindingConfiguration},
+        read_file, sync, InputOutput,
     },
     util::constants::app::{
         DEFAULT_CONFIG_FILENAMES, DEFAULT_INTAKE_MAX_FILE, DEFAULT_INTAKE_MAX_RECORD, DEFAULT_INTAKE_PATH, DEFAULT_INTAKE_POLL_INTERVAL_SECS,
@@ -29,7 +30,7 @@ use acorn_core::{options::CommonRuntime, Location, OneOrMany, Repository};
 use acorn_host::fs::{FsError, SafePath};
 use acorn_schema::hardware::memory::Memory;
 use acorn_schema::validation::Validate;
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use fancy_regex::Regex;
 use secrecy::ExposeSecret;
 #[cfg(unix)]
@@ -172,6 +173,58 @@ fn temp_resolve_dir(name: &str) -> PathBuf {
         .join(format!("{name}-{nanos}"))
 }
 
+#[test]
+fn test_acre_endpoint_mcp_executor_and_sync_shapes_match_runtime() {
+    let executors = r#"{
+        "mcp": {"research": {"transport": {"type": "child-process", "command": "research-mcp"}, "allowed": {"resolve": {"effects": ["network-read"]}}}},
+        "endpoints": [{"name": "local-model", "domain": "localhost:11434", "scheme": "http", "port": 11434, "authentication": {"scheme": "Bearer"}, "resources": []}],
+        "executors": [
+            {"id": "mcp:resolve", "capabilityId": "acorn.resolve", "executor": {"type": "mcp", "server": "research", "tool": "resolve"}},
+            {"id": "endpoint:summary", "capabilityId": "acorn.summary", "executor": {"type": "endpoint", "endpoint": "local-model", "model": "llama", "data_policy": "allow-remote"}}
+        ],
+        "config": {
+            "goose": {"path": "./goose.yaml", "defaultModel": "llama"},
+            "llamaSwap": {"modelsDirectory": "~/.models", "extraArgs": "--threads=4", "environment": ["A=B"], "models": {"llama": {"aliases": ["l"], "ttl": 0}}},
+            "opencode": {"providerId": "local"},
+            "vscode": {"url": "http://localhost:8080/v1/chat/completions", "apiKey": "${OPENAI_API_KEY}", "maxInputTokens": 1024}
+        }
+    }"#;
+    let with_endpoints = read_to_string(fixtures_dir().join("config").join("with_endpoints.json")).expect("endpoint fixture");
+    [
+        include_str!("../../../../assets/constants/application.json"),
+        with_endpoints.as_str(),
+        executors,
+    ]
+    .into_iter()
+    .for_each(|content| {
+        let runtime = ApplicationConfiguration::parse(content).expect("runtime configuration");
+        let document: serde_json::Value = serde_json::from_str(content).expect("JSON document");
+        let attribute = |name: &str| document.get(name).cloned().unwrap_or(serde_json::Value::Null);
+        let endpoints = serde_json::from_value::<Option<OneOrMany<acorn_acre::Endpoint>>>(attribute("endpoints"))
+            .expect("ACRE endpoints")
+            .map(|endpoints| endpoints.map(Endpoint::from));
+        let mcp = serde_json::from_value::<Option<BTreeMap<String, acorn_acre::McpServerConfiguration>>>(attribute("mcp"))
+            .expect("ACRE MCP servers")
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(name, server)| (name, McpServerConfiguration::from(server)))
+            .collect::<BTreeMap<_, _>>();
+        let bindings = serde_json::from_value::<Option<Vec<acorn_acre::ExecutorBindingConfiguration>>>(attribute("executors"))
+            .expect("ACRE executors")
+            .unwrap_or_default()
+            .into_iter()
+            .map(ExecutorBindingConfiguration::from)
+            .collect::<Vec<_>>();
+        let sync: Option<sync::Config> = serde_json::from_value::<Option<acorn_acre::SyncConfiguration>>(attribute("config"))
+            .expect("ACRE sync configuration")
+            .map(acorn_acre::SyncConfiguration::convert);
+        let json = |value: serde_json::Result<serde_json::Value>| value.expect("serialize");
+        assert_eq!(json(serde_json::to_value(&endpoints)), json(serde_json::to_value(&runtime.endpoints)));
+        assert_eq!(mcp, runtime.mcp);
+        assert_eq!(bindings, runtime.executors);
+        assert_eq!(json(serde_json::to_value(&sync)), json(serde_json::to_value(&runtime.config)));
+    });
+}
 #[test]
 fn test_acre_folder_defaults_and_precedence() {
     let configuration = ApplicationConfiguration::parse(
@@ -409,6 +462,20 @@ fn test_acre_power_automate_intake_defaults_and_validation() {
         r#"{"options":{"powerAutomate":{"callback_destination":"pilot-flow","gitlab_project":"42","package":"artifacts","intake":{"branch":"main","unknown":true}}}}"#,
     );
     assert!(unknown.is_err(), "accepted unknown intake attribute");
+}
+#[test]
+fn test_acre_rejects_literal_vscode_api_key() {
+    let literal = r#"{"config": {"vscode": {"apiKey": "sk-literal-secret"}}}"#;
+    let message = ApplicationConfiguration::parse(literal).expect_err("literal key").to_string();
+    assert!(message.contains("environment-variable reference"), "{message}");
+    assert!(!message.contains("sk-literal-secret"), "{message}");
+    let reference = ApplicationConfiguration::parse(r#"{"config": {"vscode": {"apiKey": "${OPENAI_API_KEY}"}}}"#).expect("reference");
+    let api_key = reference
+        .config
+        .as_ref()
+        .and_then(|config| config.vscode.as_ref())
+        .and_then(|target| target.inner.api_key.as_ref());
+    assert_eq!(api_key.map(|reference| reference.name()), Some("OPENAI_API_KEY"));
 }
 #[test]
 fn test_acre_rejects_unsupported_schema_versions_and_unknown_fields() {

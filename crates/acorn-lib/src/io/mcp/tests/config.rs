@@ -1,9 +1,11 @@
 use crate::io::api::operation::OperationEffect;
 use crate::io::mcp::config::{McpServerConfiguration, McpToolConfiguration, McpTransportConfiguration};
+use acorn_acre::McpEffect;
 use acorn_core::time::{Seconds, UnitOfTime};
 use acorn_schema::hardware::Memory;
 use acorn_schema::validation::Validate;
 use alloc::collections::BTreeMap;
+use strum::IntoEnumIterator;
 
 fn child_server() -> McpServerConfiguration {
     McpServerConfiguration {
@@ -45,9 +47,20 @@ fn test_configuration_transport_debug_is_redacted() {
         .for_each(|secret| assert!(!debug.contains(secret)));
 }
 #[test]
+fn test_effects_round_trip_between_acre_and_operation_policy() {
+    McpEffect::iter().for_each(|effect| {
+        let operation = OperationEffect::from(effect);
+        assert_eq!(McpEffect::from(operation), effect);
+        assert_eq!(
+            serde_json::to_value(operation).expect("operation effect"),
+            serde_json::to_value(effect).expect("ACRE effect")
+        );
+    });
+}
+#[test]
 fn test_server_name_validates_separately() {
-    assert!(McpServerConfiguration::validate_name("").is_err());
-    assert!(McpServerConfiguration::validate_name("research").is_ok());
+    assert!(acorn_acre::McpServerConfiguration::validate_name("").is_err());
+    assert!(acorn_acre::McpServerConfiguration::validate_name("research").is_ok());
     assert!(child_server().validate().is_ok());
 }
 #[test]
@@ -85,4 +98,10 @@ fn test_tagged_transport_rejects_unknown_fields() {
     let invalid = serde_json::from_str::<McpTransportConfiguration>(r#"{"type":"child-process","command":"server","url":"secret"}"#);
     assert!(valid.is_ok());
     assert!(invalid.is_err());
+}
+#[test]
+fn test_tool_defaults_match_acre() {
+    let runtime: McpToolConfiguration = serde_json::from_str("{}").expect("runtime tool");
+    let acre: acorn_acre::McpToolConfiguration = serde_json::from_str("{}").expect("ACRE tool");
+    assert_eq!(McpToolConfiguration::from(acre), runtime);
 }

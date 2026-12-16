@@ -5,6 +5,7 @@
 //! llama-swap, OpenCode, VS Code, and Goose configuration.
 use crate::{
     io::{
+        api::Secret,
         config::{FilterSet, ModelEntry},
         files_all, home_directory,
         oci::OciReference,
@@ -17,14 +18,17 @@ use acorn_core::options::SyncConfig;
 use acorn_host::terminal::Label;
 use acorn_schema::{agent::ModelDetails, validation::Validate};
 use alloc::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     string::String,
     vec::Vec,
 };
 use bon::Builder;
 use color_eyre::eyre::eyre;
-use core::{fmt, ops::ControlFlow};
+use core::{cmp::Reverse, fmt, ops::ControlFlow};
 use owo_colors::OwoColorize;
+use redact::DocumentFormat;
+use secrecy::ExposeSecret;
 use std::{
     fs::{canonicalize, create_dir_all, remove_file, rename},
     path::{Path, PathBuf},
@@ -33,6 +37,7 @@ use tracing::info;
 pub mod goose;
 pub mod llama_swap;
 pub mod opencode;
+mod redact;
 pub mod vscode;
 /// Top-level synchronization configuration section.
 ///
@@ -162,12 +167,17 @@ pub struct Options<'a> {
     pub models_dir: Option<&'a Path>,
 }
 /// One target configuration change proposed by the shared synchronization renderer.
-#[derive(Clone, Debug)]
+///
+/// [`RenderedOutput::before`], [`RenderedOutput::content`] and [`fmt::Debug`] mask the secret values found in either
+/// document, so the text is safe to print or return to a tool caller; only the commit writes the unmasked content.
+#[derive(Clone)]
 pub struct RenderedOutput {
     target: &'static str,
     path: PathBuf,
     before: String,
     content: String,
+    /// Secret values present in `before` or `content`, longest first.
+    secrets: Vec<Secret>,
 }
 /// A parsed GGUF file candidate used to validate and order split model shards.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -198,15 +208,17 @@ impl ConfigExt for Config {
                 | true => {
                     outputs.iter().for_each(|output| {
                         let path = output.path.display().to_string();
-                        match (output.before == output.content, options.no_color) {
-                            | (true, true) => info!("=> {} No changes for {path}", Label::CAUTION),
-                            | (true, false) => info!("=> {} No changes for {}", Label::CAUTION, path.cyan()),
-                            | (false, _) => {
+                        match (output.changed(), output.only_secrets_changed(), options.no_color) {
+                            | (false, _, true) => info!("=> {} No changes for {path}", Label::CAUTION),
+                            | (false, _, false) => info!("=> {} No changes for {}", Label::CAUTION, path.cyan()),
+                            | (true, true, true) => info!("=> {} Only secret values change for {path}", Label::CAUTION),
+                            | (true, true, false) => info!("=> {} Only secret values change for {}", Label::CAUTION, path.cyan()),
+                            | (true, false, _) => {
                                 match options.no_color {
                                     | true => println!("\n{path}"),
                                     | false => println!("\n{}", path.cyan().bold()),
                                 }
-                                text_diff_changes_with_color(&output.before, &output.content, !options.no_color)
+                                text_diff_changes_with_color(&output.before(), &output.content(), !options.no_color)
                                     .iter()
                                     .for_each(|(_, line)| print!("{line}"));
                             }
@@ -424,6 +436,76 @@ impl ConfigPrivate for Config {
         .map(|()| paths)
     }
 }
+impl fmt::Debug for RenderedOutput {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RenderedOutput")
+            .field("target", &self.target)
+            .field("path", &self.path)
+            .field("before", &self.before())
+            .field("content", &self.content())
+            .field("secrets", &self.secrets.len())
+            .finish()
+    }
+}
+impl From<acorn_acre::GooseTarget> for goose::Inner {
+    fn from(value: acorn_acre::GooseTarget) -> Self {
+        Self {
+            host: value.host,
+            base_path: value.base_path,
+            default_model: value.default_model,
+        }
+    }
+}
+impl From<acorn_acre::LlamaSwapTarget> for llama_swap::Inner {
+    fn from(value: acorn_acre::LlamaSwapTarget) -> Self {
+        Self {
+            models_directory: value.models_directory,
+            executable: value.executable,
+            context_size: value.context_size,
+            ttl: value.ttl,
+            extra_args: value.extra_args.map(|arguments| arguments.map(|argument| String::from(argument).into())),
+            environment: value.environment.map(|entries| entries.map(|entry| entry.as_str().into())),
+            models: value
+                .models
+                .map(|models| models.into_iter().map(|(name, model)| (name, model.into())).collect()),
+        }
+    }
+}
+impl From<acorn_acre::LlamaSwapModel> for llama_swap::ModelOverride {
+    fn from(value: acorn_acre::LlamaSwapModel) -> Self {
+        Self {
+            context_size: value.context_size,
+            ttl: value.ttl,
+            aliases: value.aliases.map(|aliases| aliases.map(|alias| alias.as_str().into())),
+            extra_args: value.extra_args.map(|arguments| arguments.map(|argument| String::from(argument).into())),
+            environment: value.environment.map(|entries| entries.map(|entry| entry.as_str().into())),
+            executable: value.executable,
+        }
+    }
+}
+impl From<acorn_acre::OpenCodeTarget> for opencode::Inner {
+    fn from(value: acorn_acre::OpenCodeTarget) -> Self {
+        Self {
+            base_url: value.base_url,
+            provider_id: value.provider_id,
+            provider_name: value.provider_name,
+            default_model: value.default_model,
+        }
+    }
+}
+impl From<acorn_acre::VsCodeTarget> for vscode::Inner {
+    fn from(value: acorn_acre::VsCodeTarget) -> Self {
+        Self {
+            mcp_path: value.mcp_path,
+            url: value.url,
+            provider_name: value.provider_name,
+            api_key: value.api_key,
+            max_input_tokens: value.max_input_tokens,
+            max_output_tokens: value.max_output_tokens,
+        }
+    }
+}
 impl ModelRequest {
     fn repository(&self) -> String {
         OciReference::parse(&self.id)
@@ -596,17 +678,44 @@ impl RenderedOutput {
     pub fn path(&self) -> &Path {
         &self.path
     }
-    /// Existing configuration text.
-    pub fn before(&self) -> &str {
-        &self.before
+    /// Existing configuration text, with secrets masked.
+    pub fn before(&self) -> Cow<'_, str> {
+        self.redact(&self.before)
     }
-    /// Proposed configuration text.
-    pub fn content(&self) -> &str {
-        &self.content
+    /// Proposed configuration text, with secrets masked.
+    pub fn content(&self) -> Cow<'_, str> {
+        self.redact(&self.content)
     }
     /// Whether applying the plan would change this target.
     pub fn changed(&self) -> bool {
         self.before != self.content
+    }
+    /// Mask the secret values in `text`.
+    fn redact<'a>(&self, text: &'a str) -> Cow<'a, str> {
+        let secrets = self.secrets.iter().map(ExposeSecret::expose_secret).collect::<Vec<&str>>();
+        redact::mask(text, &secrets)
+    }
+    /// Whether the change only alters secret values, so the masked texts read the same.
+    pub fn only_secrets_changed(&self) -> bool {
+        self.changed() && self.before() == self.content()
+    }
+    /// Attach secret values to mask in [`RenderedOutput::before`] and [`RenderedOutput::content`].
+    ///
+    /// Empty values are ignored, and longer values are masked first so a secret that contains another is masked whole.
+    pub(crate) fn with_secrets(self, secrets: impl IntoIterator<Item = String>) -> Self {
+        let unique = secrets.into_iter().filter(|value| !value.is_empty()).collect::<BTreeSet<_>>();
+        let mut ordered = unique.into_iter().collect::<Vec<_>>();
+        ordered.sort_by_key(|value| Reverse(value.len()));
+        let ordered = ordered;
+        Self {
+            secrets: ordered.into_iter().map(Secret::from).collect(),
+            ..self
+        }
+    }
+    /// Mask the secret values found in either document, parsed as `format`.
+    pub(crate) fn with_secrets_from(self, format: DocumentFormat) -> Self {
+        let secrets = format.secrets([self.before.as_str(), self.content.as_str()]);
+        self.with_secrets(secrets)
     }
     fn backup_path(&self) -> PathBuf {
         PathBuf::from(format!("{}.acorn-sync-backup", self.path.display()))
@@ -811,5 +920,6 @@ pub fn resolve_gguf(models_directory: &str, model_name: &str, filter: Option<&[S
 fn select_target<T: SyncTarget>(config: Option<&T>, requested: bool, explicit: bool, force: bool) -> Option<T> {
     ((requested || !explicit) && (command_exists(T::COMMAND) || (requested && force))).then(|| config.cloned().unwrap_or_default())
 }
+
 #[cfg(test)]
 mod tests;

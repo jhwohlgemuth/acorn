@@ -1,5 +1,5 @@
 //! VS Code custom endpoint synchronization configuration types
-use super::{McpSync, Options, RenderedOutput, SyncTarget};
+use super::{redact::DocumentFormat, McpSync, Options, RenderedOutput, SyncTarget};
 use crate::{
     io::{api, read_file, ApiResult},
     util::{
@@ -7,7 +7,9 @@ use crate::{
         StringConversion,
     },
 };
+use acorn_acre::EnvironmentReference;
 use acorn_core::options::{SyncInner, TargetConfig};
+use acorn_host::terminal::Label;
 use acorn_schema::{agent::ModelDetails, validation::Validate};
 use alloc::{
     string::{String, ToString},
@@ -24,13 +26,13 @@ use std::{
     env::current_dir,
     path::{Path, PathBuf},
 };
-use veil::Redact;
+use tracing::info;
 
 /// Configuration for synchronizing models into VS Code.
 pub type Config = TargetConfig<Inner>;
 /// VS Code-specific synchronization configuration.
 #[skip_serializing_none]
-#[derive(Clone, Deserialize, JsonSchema, Redact, Serialize, Validate)]
+#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize, Validate)]
 #[serde(rename_all = "camelCase")]
 pub struct Inner {
     /// Path to workspace `mcp.json` on disk.
@@ -45,11 +47,9 @@ pub struct Inner {
     #[serde(default = "default_provider_name")]
     #[validate(length(min = 1))]
     pub provider_name: String,
-    /// API key or VS Code input variable used by the endpoint.
-    #[serde(default, skip_serializing)]
-    #[schemars(with = "Option<String>")]
-    #[redact]
-    pub api_key: Option<api::Secret>,
+    /// Environment variable holding the endpoint's API key, written `${NAME}` and read from the environment or `.env` at sync time.
+    #[serde(default)]
+    pub api_key: Option<EnvironmentReference>,
     /// Default maximum input tokens advertised for each model.
     #[serde(default = "default_max_input_tokens")]
     #[validate(range(min = 1))]
@@ -95,16 +95,44 @@ impl Inner {
                         .map(|content| format!("{content}\n"))
                         .map_err(|why| eyre!("Failed to serialize VS Code MCP config: {why}"))
                 })
-                .map(|content| RenderedOutput {
-                    target: "VS Code MCP",
-                    path,
-                    before,
-                    content,
+                .map(|content| {
+                    RenderedOutput {
+                        target: "VS Code MCP",
+                        path,
+                        before,
+                        content,
+                        secrets: Vec::new(),
+                    }
+                    .with_secrets_from(DocumentFormat::Json)
                 })
             })
     }
+    /// Read the referenced API key from the process environment, loading `.env` first when present.
+    ///
+    /// For a `preview`, such as a dry run, an unset or empty variable is reported and its `${NAME}` reference stands in for
+    /// the key, so the change can be reviewed before the secret is available.
+    pub fn resolve_api_key(&self, preview: bool) -> ApiResult<Option<api::Secret>> {
+        self.api_key
+            .as_ref()
+            .map(|reference| {
+                let name = reference.name();
+                let value = dotenvy::var(name).ok().filter(|value| !value.is_empty());
+                let missing = format!("VS Code apiKey references environment variable '{name}', which is not set or is empty");
+                match (value, preview) {
+                    | (Some(value), _) => Ok(api::Secret::from(value)),
+                    | (None, true) => {
+                        info!("=> {} {missing}; the preview shows {reference}", Label::CAUTION);
+                        Ok(api::Secret::from(reference.to_string()))
+                    }
+                    | (None, false) => Err(eyre!(missing)),
+                }
+            })
+            .transpose()
+    }
     /// Upsert the managed custom endpoint provider while preserving unrelated providers and properties.
-    pub fn upsert(&self, existing: Value, models: &[ModelDetails], prune: bool) -> ApiResult<Value> {
+    ///
+    /// `api_key`, from [`Inner::resolve_api_key`], replaces the provider's key; without one an existing key is kept, or `none` is written.
+    pub fn upsert(&self, existing: Value, models: &[ModelDetails], prune: bool, api_key: Option<&api::Secret>) -> ApiResult<Value> {
         match existing {
             | Value::Array(providers) => Ok(providers),
             | _ => Err(eyre!("VS Code language-model configuration must be a JSON array")),
@@ -138,7 +166,7 @@ impl Inner {
             provider.insert("vendor".to_string(), Value::String("customendpoint".to_string()));
             provider.insert("apiType".to_string(), Value::String("chat-completions".to_string()));
             provider.insert("models".to_string(), Value::Array(entries));
-            if let Some(api_key) = self.api_key.as_ref() {
+            if let Some(api_key) = api_key {
                 provider.insert("apiKey".to_string(), Value::String(ExposeSecret::expose_secret(api_key).to_string()));
             } else if !provider.contains_key("apiKey") {
                 provider.insert("apiKey".to_string(), Value::String("none".to_string()));
@@ -263,17 +291,24 @@ impl SyncTarget for Config {
                             serde_json::from_str(&before).map_err(|why| eyre!("Failed to parse existing VS Code language-model config: {why}"))
                         }
                     }
-                    .and_then(|existing| self.upsert(existing, options.models, options.prune))
+                    .and_then(|existing| {
+                        self.resolve_api_key(options.dry_run)
+                            .and_then(|api_key| self.upsert(existing, options.models, options.prune, api_key.as_ref()))
+                    })
                     .and_then(|updated| {
                         serde_json::to_string_pretty(&updated)
                             .map(|content| format!("{content}\n"))
                             .map_err(|why| eyre!("Failed to serialize VS Code language-model config: {why}"))
                     })
-                    .map(|content| RenderedOutput {
-                        target: "VS Code",
-                        path,
-                        before,
-                        content,
+                    .map(|content| {
+                        RenderedOutput {
+                            target: "VS Code",
+                            path,
+                            before,
+                            content,
+                            secrets: Vec::new(),
+                        }
+                        .with_secrets_from(DocumentFormat::Json)
                     })
                 })
         })

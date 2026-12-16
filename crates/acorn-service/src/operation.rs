@@ -1,4 +1,6 @@
 //! Portable operation provenance and effect policy.
+#[cfg(feature = "alloc")]
+use acorn_acre::McpEffect;
 use acorn_core::prelude::{String, ToString};
 use acorn_schema::agent::tools::ToolEffects;
 pub use acorn_schema::hardware::Memory;
@@ -112,6 +114,38 @@ impl Default for InvocationContext {
             principal: Principal {
                 identifier: "local".to_string(),
             },
+        }
+    }
+}
+/// Translate an operation effect into the ACRE effect that declares it.
+#[cfg(feature = "alloc")]
+impl From<OperationEffect> for McpEffect {
+    fn from(effect: OperationEffect) -> Self {
+        match effect {
+            | OperationEffect::Credentials => Self::Credentials,
+            | OperationEffect::Destructive => Self::Destructive,
+            | OperationEffect::FilesystemRead => Self::FilesystemRead,
+            | OperationEffect::FilesystemWrite => Self::FilesystemWrite,
+            | OperationEffect::Inference => Self::Inference,
+            | OperationEffect::Mutation => Self::Mutation,
+            | OperationEffect::NetworkRead => Self::NetworkRead,
+            | OperationEffect::Process => Self::Process,
+        }
+    }
+}
+/// Translate an ACRE MCP effect into the operation effect the service enforces.
+#[cfg(feature = "alloc")]
+impl From<McpEffect> for OperationEffect {
+    fn from(effect: McpEffect) -> Self {
+        match effect {
+            | McpEffect::Credentials => Self::Credentials,
+            | McpEffect::Destructive => Self::Destructive,
+            | McpEffect::FilesystemRead => Self::FilesystemRead,
+            | McpEffect::FilesystemWrite => Self::FilesystemWrite,
+            | McpEffect::Inference => Self::Inference,
+            | McpEffect::Mutation => Self::Mutation,
+            | McpEffect::NetworkRead => Self::NetworkRead,
+            | McpEffect::Process => Self::Process,
         }
     }
 }

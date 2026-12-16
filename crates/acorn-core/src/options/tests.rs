@@ -54,6 +54,38 @@ fn test_runtime_options_flatten_extension() {
     assert!(back.common.offline);
 }
 #[test]
+fn test_sync_config_convert_keeps_paths_and_converts_inner_values() {
+    #[derive(Clone, Debug, Default, Deserialize, Serialize)]
+    struct Source {
+        value: u8,
+    }
+    #[derive(Clone, Debug, Default, Deserialize, Serialize)]
+    struct Target {
+        value: u16,
+    }
+    impl SyncInner for Source {}
+    impl SyncInner for Target {}
+    impl From<Source> for Target {
+        fn from(source: Source) -> Self {
+            Self {
+                value: u16::from(source.value),
+            }
+        }
+    }
+    let source = SyncConfig::<Source, Source, Source, Source> {
+        goose: Some(TargetConfig {
+            path: Some("goose.yaml".into()),
+            inner: Source { value: 7 },
+        }),
+        ..Default::default()
+    };
+    let converted: SyncConfig<Target, Target, Target, Target> = source.convert();
+    let goose = converted.goose.expect("converted target");
+    assert_eq!(goose.path.as_deref(), Some("goose.yaml"));
+    assert_eq!(goose.value, 7);
+    assert!(converted.llama_swap.is_none() && converted.opencode.is_none() && converted.vscode.is_none());
+}
+#[test]
 fn test_sync_config_merges_target_paths_and_inner_values() {
     #[derive(Clone, Debug, Default, Deserialize, Serialize)]
     struct Inner {

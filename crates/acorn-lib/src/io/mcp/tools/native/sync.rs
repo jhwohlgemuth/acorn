@@ -55,9 +55,9 @@ pub struct SyncOutput {
     pub target: String,
     /// Canonical target configuration path.
     pub destination: PathBuf,
-    /// Existing configuration text.
+    /// Existing configuration text, with secret values masked.
     pub before: String,
-    /// Proposed configuration text.
+    /// Proposed configuration text, with secret values masked.
     pub content: String,
     /// Whether the target changed.
     pub changed: bool,
@@ -65,7 +65,8 @@ pub struct SyncOutput {
     pub artifacts: Vec<String>,
 }
 impl SyncInput {
-    fn plan(&self, root: &Path) -> ApiResult<(PathBuf, Vec<sync::RenderedOutput>)> {
+    /// Render the selected target; a `preview` tolerates an unset VS Code `apiKey` variable.
+    fn plan(&self, root: &Path, preview: bool) -> ApiResult<(PathBuf, Vec<sync::RenderedOutput>)> {
         let valid_count = !self.models.is_empty() && self.models.len() <= 16 && self.models.iter().all(|model| model.len() <= 256);
         let valid_identifiers = !self.models.iter().any(|model| {
             let mut parts = model.split('/');
@@ -105,7 +106,7 @@ impl SyncInput {
                                                 } else {
                                                     Ok(())
                                                 };
-                                                size_check.and_then(|()| self.render_plan(&canonical_root, &models_dir, destination))
+                                                size_check.and_then(|()| self.render_plan(&canonical_root, &models_dir, destination, preview))
                                             }
                                         })
                                 }),
@@ -116,7 +117,13 @@ impl SyncInput {
             | (_, false) => Err(eyre!("Sync model identifier must use a bounded owner/name form")),
         }
     }
-    fn render_plan(&self, canonical_root: &Path, models_dir: &Path, destination: PathBuf) -> ApiResult<(PathBuf, Vec<sync::RenderedOutput>)> {
+    fn render_plan(
+        &self,
+        canonical_root: &Path,
+        models_dir: &Path,
+        destination: PathBuf,
+        preview: bool,
+    ) -> ApiResult<(PathBuf, Vec<sync::RenderedOutput>)> {
         let path = destination.display().to_string();
         let config = match self.target {
             | SyncTargetKind::Goose => Config {
@@ -172,6 +179,7 @@ impl SyncInput {
                         .opencode(matches!(self.target, SyncTargetKind::OpenCode))
                         .vscode(matches!(self.target, SyncTargetKind::VsCode))
                         .force(true)
+                        .dry_run(preview)
                         .prune(self.prune)
                         .models_dir(models_dir)
                         .build();
@@ -187,7 +195,7 @@ impl SyncInput {
     }
     /// Preview one selected target without writing a file.
     pub fn preview(self, root: &Path) -> ApiResult<SyncOutput> {
-        self.plan(root).and_then(|(destination, outputs)| {
+        self.plan(root, true).and_then(|(destination, outputs)| {
             outputs
                 .first()
                 .map(|output| SyncOutput {
@@ -203,7 +211,7 @@ impl SyncInput {
     }
     /// Apply the reviewed target through the shared coordinated commit operation.
     pub fn apply(self, root: &Path) -> ApiResult<SyncOutput> {
-        self.plan(root)
+        self.plan(root, false)
             .and_then(|(destination, outputs)| match destination.exists() && !self.overwrite {
                 | true => Err(eyre!("Sync target exists; explicit overwrite is required")),
                 | false => ArtifactPolicy::new(root, true, self.overwrite)

@@ -1,15 +1,16 @@
 //! Non-secret declarations for explicitly configured capability executors.
+//!
+//! [`acorn_acre`] owns the trusted ACP profile names and every validation rule; these runtime types are what routing consumes.
 use crate::io::{api::Endpoint, mcp::config::McpServerConfiguration};
-use acorn_core::validation::ValidationError;
 use acorn_core::OneOrMany;
-use acorn_schema::validation::{is_identifier, Validate, ValidationReport};
-use alloc::{collections::BTreeMap, string::ToString, vec::Vec};
+use acorn_schema::validation::{Validate, ValidationReport};
+use alloc::{collections::BTreeMap, string::String};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use strum::IntoEnumIterator;
 
-/// Trusted ACP profiles shared by configuration validation and routed registration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, strum::Display, strum::EnumIter, strum::EnumString)]
+/// Trusted ACP profiles used for routed registration, parsed from the [`acorn_acre::AcpProfile`] names.
+#[cfg(feature = "acp")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, strum::Display)]
 #[strum(serialize_all = "lowercase")]
 pub(super) enum AcpProfile {
     Claude,
@@ -72,15 +73,39 @@ pub struct ExecutorBindingConfiguration {
     /// Provider selector; no discovery occurs while parsing this declaration.
     pub executor: ExecutorConfiguration,
 }
+#[cfg(feature = "acp")]
 impl AcpProfile {
-    fn names() -> String {
-        Self::iter().map(|profile| profile.to_string()).collect::<Vec<_>>().join(", ")
-    }
     /// Parse a configured profile and retain the list of trusted names on failure.
     pub(super) fn parse(value: &str) -> Result<Self, color_eyre::Report> {
-        value
-            .parse()
-            .map_err(|_| color_eyre::eyre::eyre!("ACP profile must be one of: {}", Self::names()))
+        acorn_acre::AcpProfile::parse(value)
+            .map(Self::from)
+            .map_err(|why| color_eyre::eyre::eyre!(why))
+    }
+}
+#[cfg(feature = "acp")]
+impl From<acorn_acre::AcpProfile> for AcpProfile {
+    fn from(value: acorn_acre::AcpProfile) -> Self {
+        match value {
+            | acorn_acre::AcpProfile::Claude => Self::Claude,
+            | acorn_acre::AcpProfile::Codex => Self::Codex,
+            | acorn_acre::AcpProfile::OpenCode => Self::OpenCode,
+        }
+    }
+}
+impl From<acorn_acre::EndpointDataPolicy> for EndpointDataPolicy {
+    fn from(value: acorn_acre::EndpointDataPolicy) -> Self {
+        match value {
+            | acorn_acre::EndpointDataPolicy::LocalOnly => Self::LocalOnly,
+            | acorn_acre::EndpointDataPolicy::AllowRemote => Self::AllowRemote,
+        }
+    }
+}
+impl From<EndpointDataPolicy> for acorn_acre::EndpointDataPolicy {
+    fn from(value: EndpointDataPolicy) -> Self {
+        match value {
+            | EndpointDataPolicy::LocalOnly => Self::LocalOnly,
+            | EndpointDataPolicy::AllowRemote => Self::AllowRemote,
+        }
     }
 }
 impl ExecutorBindingConfiguration {
@@ -90,107 +115,75 @@ impl ExecutorBindingConfiguration {
         mcp: &BTreeMap<String, McpServerConfiguration>,
         endpoints: Option<&OneOrMany<Endpoint>>,
     ) -> Result<(), ValidationReport> {
-        let mut report = ValidationReport::new();
-        match &self.executor {
-            | ExecutorConfiguration::Mcp { server, tool } => {
-                if !mcp.contains_key(server) {
-                    report.add(
-                        "executor.server",
-                        ValidationError::new("unknown").with_message("MCP server alias is not configured"),
-                    );
-                } else if !mcp.get(server).is_some_and(|config| config.allowed.contains_key(tool)) {
-                    report.add(
-                        "executor.tool",
-                        ValidationError::new("not-allowed").with_message("MCP tool is not allowlisted"),
-                    );
-                }
-            }
-            | ExecutorConfiguration::Endpoint { endpoint, .. } => {
-                let matches = endpoints.map_or(0, |configured| configured.iter().filter(|item| item.name == *endpoint).count());
-                match matches {
-                    | 0 => report.add(
-                        "executor.endpoint",
-                        ValidationError::new("unknown").with_message("Inference endpoint name is not configured"),
-                    ),
-                    | 1 => {}
-                    | _ => report.add(
-                        "executor.endpoint",
-                        ValidationError::new("ambiguous").with_message("Inference endpoint name must identify exactly one configured endpoint"),
-                    ),
-                }
-            }
-            | _ => {}
+        let mcp = mcp.iter().map(|(name, server)| (name.clone(), server.clone().into())).collect();
+        let endpoints = endpoints.map(|configured| configured.clone().map(acorn_acre::Endpoint::from));
+        acorn_acre::ExecutorBindingConfiguration::from(self.clone()).validate_references(&mcp, endpoints.as_ref())
+    }
+}
+impl From<acorn_acre::ExecutorBindingConfiguration> for ExecutorBindingConfiguration {
+    fn from(value: acorn_acre::ExecutorBindingConfiguration) -> Self {
+        Self {
+            id: value.id,
+            capability_id: value.capability_id,
+            executor: value.executor.into(),
         }
-        report.finish()
+    }
+}
+impl From<ExecutorBindingConfiguration> for acorn_acre::ExecutorBindingConfiguration {
+    fn from(value: ExecutorBindingConfiguration) -> Self {
+        Self {
+            id: value.id,
+            capability_id: value.capability_id,
+            executor: value.executor.into(),
+        }
     }
 }
 impl Validate for ExecutorBindingConfiguration {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let mut report = ValidationReport::new();
-        if !valid_id(&self.id) {
-            report.add(
-                "id",
-                ValidationError::new("identifier").with_message("Executor binding ID must be a valid namespaced ID of at most 128 bytes"),
-            );
-        }
-        if !valid_id(&self.capability_id) {
-            report.add(
-                "capabilityId",
-                ValidationError::new("identifier").with_message("Capability ID must be a valid namespaced ID of at most 128 bytes"),
-            );
-        }
-        match &self.executor {
-            | ExecutorConfiguration::Mcp { server, tool } => {
-                if !is_identifier(server) {
-                    report.add(
-                        "executor.server",
-                        ValidationError::new("identifier").with_message("MCP server alias must be a valid identifier"),
-                    );
-                }
-                if tool.trim().is_empty() {
-                    report.add(
-                        "executor.tool",
-                        ValidationError::new("required").with_message("MCP tool name is required"),
-                    );
-                }
-            }
-            | ExecutorConfiguration::Acp { profile, model } => {
-                if let Err(why) = AcpProfile::parse(profile.as_str()) {
-                    report.add("executor.profile", ValidationError::new("trusted-profile").with_message(why.to_string()));
-                }
-                if model.as_deref().is_some_and(|value| value.trim().is_empty()) {
-                    report.add(
-                        "executor.model",
-                        ValidationError::new("required").with_message("ACP model cannot be empty"),
-                    );
-                }
-            }
-            | ExecutorConfiguration::Endpoint { endpoint, model, .. } => {
-                if !is_identifier(endpoint) {
-                    report.add(
-                        "executor.endpoint",
-                        ValidationError::new("identifier").with_message("Endpoint name must be a valid identifier"),
-                    );
-                }
-                if model.trim().is_empty() {
-                    report.add(
-                        "executor.model",
-                        ValidationError::new("required").with_message("Endpoint model is required"),
-                    );
-                }
-            }
-            | ExecutorConfiguration::Sidecar { profile } => {
-                if !is_identifier(profile) {
-                    report.add(
-                        "executor.profile",
-                        ValidationError::new("identifier").with_message("Sidecar profile must be a valid identifier"),
-                    );
-                }
-            }
-        }
-        report.finish()
+        acorn_acre::ExecutorBindingConfiguration::from(self.clone()).validate()
     }
 }
-fn valid_id(value: &str) -> bool {
-    value.len() <= 128 && value.split(':').all(is_identifier)
+impl From<acorn_acre::ExecutorConfiguration> for ExecutorConfiguration {
+    fn from(value: acorn_acre::ExecutorConfiguration) -> Self {
+        match value {
+            | acorn_acre::ExecutorConfiguration::Mcp { server, tool } => Self::Mcp { server, tool },
+            | acorn_acre::ExecutorConfiguration::Acp { profile, model } => Self::Acp { profile, model },
+            // ast-grep-ignore: one-line-conditions — rustfmt wraps this three-field pattern, which exceeds its struct width limit.
+            | acorn_acre::ExecutorConfiguration::Endpoint {
+                endpoint,
+                model,
+                data_policy,
+            } => {
+                let data_policy = data_policy.into();
+                Self::Endpoint {
+                    endpoint,
+                    model,
+                    data_policy,
+                }
+            }
+            | acorn_acre::ExecutorConfiguration::Sidecar { profile } => Self::Sidecar { profile },
+        }
+    }
+}
+impl From<ExecutorConfiguration> for acorn_acre::ExecutorConfiguration {
+    fn from(value: ExecutorConfiguration) -> Self {
+        match value {
+            | ExecutorConfiguration::Mcp { server, tool } => Self::Mcp { server, tool },
+            | ExecutorConfiguration::Acp { profile, model } => Self::Acp { profile, model },
+            // ast-grep-ignore: one-line-conditions — rustfmt wraps this three-field pattern, which exceeds its struct width limit.
+            | ExecutorConfiguration::Endpoint {
+                endpoint,
+                model,
+                data_policy,
+            } => {
+                let data_policy = data_policy.into();
+                Self::Endpoint {
+                    endpoint,
+                    model,
+                    data_policy,
+                }
+            }
+            | ExecutorConfiguration::Sidecar { profile } => Self::Sidecar { profile },
+        }
+    }
 }

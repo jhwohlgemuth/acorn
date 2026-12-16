@@ -676,6 +676,86 @@ impl RemoteResource for Endpoint {
         }
     }
 }
+impl From<acorn_acre::Authentication> for Authentication {
+    fn from(value: acorn_acre::Authentication) -> Self {
+        Self {
+            token: None,
+            scheme: value.scheme,
+        }
+    }
+}
+impl From<Authentication> for acorn_acre::Authentication {
+    /// Keep the declared scheme; the token is runtime-only and is dropped.
+    fn from(value: Authentication) -> Self {
+        Self { scheme: value.scheme }
+    }
+}
+impl From<acorn_acre::Endpoint> for Endpoint {
+    fn from(value: acorn_acre::Endpoint) -> Self {
+        Self {
+            domain: value.domain,
+            name: value.name,
+            scheme: value.scheme,
+            port: value.port,
+            authentication: value.authentication.map(Into::into),
+            root: value.root,
+            resources: value.resources.map(Into::into),
+        }
+    }
+}
+impl From<Endpoint> for acorn_acre::Endpoint {
+    fn from(value: Endpoint) -> Self {
+        Self {
+            domain: value.domain,
+            name: value.name,
+            scheme: value.scheme,
+            port: value.port,
+            authentication: value.authentication.map(Into::into),
+            root: value.root,
+            resources: value.resources.map(Into::into),
+        }
+    }
+}
+impl From<acorn_acre::HttpMethod> for HttpMethod {
+    fn from(value: acorn_acre::HttpMethod) -> Self {
+        match value {
+            | acorn_acre::HttpMethod::Get => Self::Get,
+            | acorn_acre::HttpMethod::Delete => Self::Delete,
+            | acorn_acre::HttpMethod::Patch => Self::Patch,
+            | acorn_acre::HttpMethod::Post => Self::Post,
+            | acorn_acre::HttpMethod::Put => Self::Put,
+        }
+    }
+}
+impl From<HttpMethod> for acorn_acre::HttpMethod {
+    fn from(value: HttpMethod) -> Self {
+        match value {
+            | HttpMethod::Get => Self::Get,
+            | HttpMethod::Delete => Self::Delete,
+            | HttpMethod::Patch => Self::Patch,
+            | HttpMethod::Post => Self::Post,
+            | HttpMethod::Put => Self::Put,
+        }
+    }
+}
+impl From<acorn_acre::Resource> for Resource {
+    fn from(value: acorn_acre::Resource) -> Self {
+        Self {
+            name: value.name,
+            method: value.method.into(),
+            template: value.template,
+        }
+    }
+}
+impl From<Resource> for acorn_acre::Resource {
+    fn from(value: Resource) -> Self {
+        Self {
+            name: value.name,
+            method: value.method.into(),
+            template: value.template,
+        }
+    }
+}
 impl<'a> From<Uri<&'a str>> for Endpoint {
     fn from(value: Uri<&'a str>) -> Self {
         let domain = value.authority().map(|auth| auth.host().to_string()).unwrap_or_default();

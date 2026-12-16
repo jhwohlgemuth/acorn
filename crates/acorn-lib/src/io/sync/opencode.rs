@@ -3,7 +3,7 @@
 //! When syncing ACORN models to OpenCode, the sync command creates or updates
 //! a custom provider entry that points to the local llama-swap instance.
 //! Each model is registered as a keyed entry in the provider's model map.
-use super::{McpSync, Options, RenderedOutput, SyncTarget};
+use super::{redact::DocumentFormat, McpSync, Options, RenderedOutput, SyncTarget};
 use crate::{
     io::{home_directory, parse_jsonc_cst, read_file, ApiResult, CstRootNode, PathConversion, ToCstInput},
     util::constants::app::{APPLICATION, DEFAULT_OPENCODE_CONFIG_PATH},
@@ -313,11 +313,15 @@ impl SyncTarget for Config {
                         })
                     })
                     .and_then(|(opencode, cst)| self.render_with_cst(&opencode, cst.as_ref()))
-                    .map(|content| RenderedOutput {
-                        target: "OpenCode",
-                        path,
-                        before,
-                        content,
+                    .map(|content| {
+                        RenderedOutput {
+                            target: "OpenCode",
+                            path,
+                            before,
+                            content,
+                            secrets: Vec::new(),
+                        }
+                        .with_secrets_from(DocumentFormat::Jsonc)
                     })
                 })
         })

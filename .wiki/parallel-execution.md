@@ -45,7 +45,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| ACR-07 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | API/config roots |
+| ACR-08 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | Host authentication capability |
 | CFB-03 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | browser workspace loader |
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |

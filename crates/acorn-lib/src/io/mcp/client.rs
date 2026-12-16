@@ -616,7 +616,7 @@ impl TryFrom<&BTreeMap<String, McpServerConfiguration>> for McpClient {
         configuration
             .iter()
             .map(|(name, server)| {
-                McpServerConfiguration::validate_name(name)
+                acorn_acre::McpServerConfiguration::validate_name(name)
                     .map_err(|_| eyre!("MCP server '{name}' configuration is invalid"))
                     .and_then(|()| server.resolve(name))
                     .map(|resolved| (name.clone(), resolved))

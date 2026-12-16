@@ -68,6 +68,13 @@ fn test_location_classifies_non_loopback_http_locations() {
     assert!(!Location::from("file:///tmp/data").is_non_loopback_http_or_https());
 }
 #[test]
+fn test_location_detects_userinfo_only_in_the_authority() {
+    assert!(Location::from("https://user:secret@example.com/mcp").has_userinfo());
+    assert!(Location::from("https://user@example.com").has_userinfo());
+    assert!(!Location::from("https://example.com/path@v1").has_userinfo());
+    assert!(!Location::from("relative/path").has_userinfo());
+}
+#[test]
 fn test_location_identifies_canonical_repository_paths() {
     assert!(Location::from("docs/report.json").is_canonical_repository_path());
     for path in [

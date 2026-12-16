@@ -1185,7 +1185,7 @@ impl Validate for ApplicationConfiguration {
                 selectors
             });
         self.mcp.iter().for_each(|(name, server)| {
-            if let Err(errors) = McpServerConfiguration::validate_name(name) {
+            if let Err(errors) = acorn_acre::McpServerConfiguration::validate_name(name) {
                 report.append_prefixed(&format!("mcp.{name}"), errors);
             }
             if let Err(errors) = server.validate() {

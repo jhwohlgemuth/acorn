@@ -5,7 +5,7 @@
 //! a command that launches `llama-server` with the appropriate flags.
 //!
 //! See <https://github.com/mostlygeek/llama-swap/blob/main/docs/configuration.md>
-use super::{Options, RenderedOutput, SyncTarget};
+use super::{redact::DocumentFormat, Options, RenderedOutput, SyncTarget};
 use crate::{
     io::{home_directory, read_file, ApiResult},
     util::{constants::app::DEFAULT_LLAMA_SWAP_CONFIG_PATH, StringConversion, ToStrings},
@@ -182,11 +182,15 @@ impl SyncTarget for Config {
                             .map_err(|why| eyre!("Failed to serialize llama-swap config: {why}"))
                             .and_then(|content| {
                                 serde_norway::from_str::<Value>(&content)
-                                    .map(|_| RenderedOutput {
-                                        target: "llama-swap",
-                                        path,
-                                        before,
-                                        content,
+                                    .map(|_| {
+                                        RenderedOutput {
+                                            target: "llama-swap",
+                                            path,
+                                            before,
+                                            content,
+                                            secrets: Vec::new(),
+                                        }
+                                        .with_secrets_from(DocumentFormat::Yaml)
                                     })
                                     .map_err(|why| eyre!("Generated llama-swap YAML is invalid: {why}"))
                             })
