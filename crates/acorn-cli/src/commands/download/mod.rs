@@ -34,7 +34,9 @@ use acorn_host::{
     terminal::Label,
 };
 use clap_verbosity_flag::Verbosity;
-use color_eyre::eyre::{eyre, Report, Result};
+#[cfg(feature = "pdf")]
+use color_eyre::eyre::eyre;
+use color_eyre::eyre::{Report, Result};
 use jiff::Timestamp;
 use owo_colors::OwoColorize;
 use std::path::PathBuf;
