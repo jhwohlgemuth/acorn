@@ -663,7 +663,8 @@ try {
     await page.waitForFunction(() => {
         const bar = document.querySelector('.choice-bar[aria-label="Standard"]');
         const stride = bar.children[1].getBoundingClientRect().left - bar.children[0].getBoundingClientRect().left;
-        return Math.abs(bar.parentElement.scrollLeft - 6 * stride) < 2;
+        // Paged options sit flush with the edges, so wait until the smooth scroll is within the 1px visibility tolerance.
+        return Math.abs(bar.parentElement.scrollLeft - 6 * stride) < 1;
     });
     assert.deepEqual(await visibleStandards(), ["INV", "KIT", "MK"], "The left arrow moves three options");
     await nextOptions.click();

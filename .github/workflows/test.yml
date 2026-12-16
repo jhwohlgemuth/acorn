@@ -11,8 +11,8 @@ env:
   RUSTFLAGS: "-Dwarnings"
 
 jobs:
-  test:
-    name: Test and Lint
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,5 +38,26 @@ jobs:
           sudo install -m 0755 /tmp/buf /usr/local/bin/buf
           buf --version
 
+      - name: Lint
+        run: make lint
+
+  test:
+    name: Test
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libssl-dev libwebkit2gtk-4.1-dev
+          mkdir -p target/dx/acorn-web/release/web/public
+
+      # Lint already ran in the preceding job; do not repeat its make prerequisite.
       - name: Test
-        run: make test-ci
+        run: make --old-file=lint test-ci
