@@ -302,8 +302,8 @@ clean: ## Remove build artifacts and generated binaries.
 	@$(CLEAN_BIN_CMD)
 
 cover: ## Run coverage analysis with tarpaulin.
-	@cargo build --package acorn-cli --bin acorn
-	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) --out lcov --line --force-clean --no-dead-code --engine llvm --profile coverage --locked --timeout 300
+	@cargo build --package acorn-cli --bin acorn --profile coverage
+	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) --out lcov --line --force-clean --no-dead-code --engine llvm --profile coverage --locked --timeout 300
 
 cover-cli: ## Run scoped coverage analysis for acorn-cli.
 	@cargo tarpaulin $(COVER_JOBS) -p acorn-cli --out lcov --line --force-clean --no-dead-code --engine llvm --profile coverage --locked --timeout 300
@@ -814,6 +814,8 @@ CI_REF =
 # acorn-cli unit tests run the CLI through assert_cmd, which needs this path: Cargo sets
 # CARGO_BIN_EXE_acorn only for integration tests, and its newer build-dir layout defeats the fallback.
 CLI_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/debug/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
+# tarpaulin --force-clean deletes the debug output folder, so coverage runs the CLI built under its own profile.
+COVER_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/coverage/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
 DEFAULT_ARM64_TARGET = aarch64-unknown-linux-musl
 DEFAULT_TARGET = `awk -F ' = ' '$$1 ~ /default-target/ { gsub(/["\r]/, "", $$2); printf("%s",$$2) }' Cargo.toml | tr . _`
 DEFAULT_WINDOWS_TARGET = x86_64-pc-windows-gnu
