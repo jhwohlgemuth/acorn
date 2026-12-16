@@ -4,12 +4,12 @@ type: Plan
 title: Speed up the local test and coverage loop
 description: Remove forced rebuilds, fixture-crate scope, and unbounded sleep-bound test time from `make cover` and `make test` so iteration uses incremental scoped runs.
 created: "2026-10-14"
-updated: "2026-12-01"
+updated: "2026-12-16"
 difficulty: medium
 impact: medium
 package: [acorn-lib, acorn-cli, acorn-cmd]
 tags: [testing, coverage, tarpaulin, nextest, developer-workflow, throughput]
-status: planned
+status: in-progress
 execution: phased
 phase_budget_hours: 5
 ---
@@ -17,6 +17,15 @@ phase_budget_hours: 5
 # Currency review — 2026-12-01
 
 Scope: `Makefile cover/cover-cli/cover-lib`, `Cargo coverage profile`, `CI coverage job`, `nextest configuration inventory`; overlapping history through `b8579271` and the existing uncommitted tree. All three coverage targets still use --force-clean. No checked-in nextest timeout policy or measured incremental-coverage handoff closes COVT-01 onward. Current full-suite test success supplies correctness evidence only, not throughput improvement. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
+# Measured evidence — 2026-12-16
+
+All timings in this plan come from a Claude Code cloud container (4 vCPU, 15 GiB RAM, roughly 60 GiB writable disk, Rust 1.100.1, cargo-tarpaulin 0.38.1, cargo-nextest 0.9.114) at `4708c85`, not from a developer workstation. Treat them as relative before/after numbers; absolute times on a laptop will differ.
+
+- `make cover-lib` covers almost nothing: `acorn-lib` defaults to `std` only, so `-p acorn-lib` builds 4 test binaries, runs 12 tests, and reports 41/20614 lines (0.20%) across 202 files. It is a cheap smoke check of the tarpaulin toolchain, not a meaningful library coverage number.
+- `.config/nextest.toml` exists (trybuild test group only); it has no timeout or slow-test policy.
+- Baseline full `make cover` (with `--force-clean`) did not finish on this machine: after 33m14s wall clock it failed with `No space left on device` because `target/coverage` reached 55 GB (42 GB of build output, 13 GB incremental). Single instrumented test binaries are 1.5–1.9 GB each with `debug = 1`. The plain `cargo build --profile coverage` of the CLI that `make cover` runs first took 11m53s of that.
+- COVT-01 (forced clean removed, `make cover-clean` keeps it): `make cover-lib` cold 220 s (241 s before, with `--force-clean`), warm 3 s, after touching `crates/acorn-lib/src/lib.rs` 4 s. The warm lcov file is byte-identical to the baseline lcov (same 202 files, same 41/20614 lines).
 
 # Goal
 
@@ -26,12 +35,12 @@ Make the local verification loop fast enough to run after every change. Coverage
 
 November 12 targeted currency check at `6c2a51b8`: the forced-clean recipes and missing nextest configuration remain; the workspace now has 17 members and GitLab CI runs coverage. Historical suite/package counts below have been removed where not remeasured. The separate [Blaze pilot](../refactors/blaze-development-pilot/index.md) evaluates native incremental builds and does not replace this plan's tarpaulin or slow-test work.
 
-- `Makefile` `cover`, `cover-cli`, and `cover-lib` all pass `--force-clean` to `cargo tarpaulin`. `cargo tarpaulin --help` describes that flag as "adds a clean stage", so every run discards instrumented artifacts and recompiles the workspace from scratch.
+- Resolved by COVT-01: `cover`, `cover-cli`, and `cover-lib` no longer pass `--force-clean`; `make cover-clean` keeps the clean-stage run.
 - The workspace has 17 members, including heavy optional dependencies (`duckdb`, `chromiumoxide`, `tonic`, `lychee-lib`) owned by `acorn-cli`, `acorn-lib`, `acorn-schema`, and `acorn-server`.
 - Unscoped `make cover` includes workspace test targets, including the fixture-only `tests/downstream-host` crate and `xtask`. Measure actual instrumented files before changing coverage scope; maintenance-tool tests still provide release-tool correctness value.
 - Wall-clock-bound tests exist in several places and are the most likely test-time cost once rebuilds are removed: `crates/acorn-cmd/tests/execution.rs` sleeps 700ms and 75ms, `crates/acorn-lib/src/io/mcp/tests/client.rs` has 30-second retry sleeps, `crates/acorn-cli/src/commands/download/tests/mod.rs` polls with 150ms sleeps, and `crates/acorn-lib/src/io/api/webhooks/mod.rs` polls at 10ms.
 - No `[profile.coverage]` tuning exists beyond `inherits = "test"` plus `debug = 1`. `[profile.test]` sets `"*".opt-level = 2`, so a coverage build pays optimized codegen for all dependencies even though coverage does not need it.
-- There is no `.config/nextest.toml`. `make test` runs `cargo nextest run` with library defaults: no per-test timeout, so a hung sleep- or network-bound test can stall a run with no diagnostic.
+- `.config/nextest.toml` only serializes trybuild suites. `make test` has no per-test timeout, so a hung sleep- or network-bound test can stall a run with no diagnostic.
 - `.gitlab-ci.yml` has a `coverage` job calling `make cover` for merge requests and the default branch. Changes to this shared target therefore affect both local and CI coverage; preserve its reporting contract and inspect resulting lcov file totals.
 - Earlier `cargo tarpaulin --help` inspection reports `-j, --jobs <N>` defaults to the CPU count; concurrency tuning still requires measurement. Tarpaulin does not run doctests unless `--doc` is passed, so doctests are not part of `make cover`; `make doctest` is already separate.
 - Tarpaulin supplies its own `--test-threads` unless `--implicit-test-threads` is passed. Whether that helps is an empirical question, not an assumption.
@@ -75,22 +84,11 @@ Splitting `acorn-lib` is a package-ownership decision owned by the [crate bounda
 
 # Execution phases
 
-## COVT-01 — Remove the forced clean stage and record the baseline
+## COVT-02 — Scope default coverage to product crates
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `Makefile`, `AGENTS.md`, `.wiki/testing/coverage-throughput.md`
-- Primary integration lock: CI/build (`Makefile`)
-- Outcome: Default coverage targets build incrementally, a clean-stage target remains available, and cold versus warm wall clock is recorded in this plan's evidence.
-- Focused validation: Two back-to-back `make cover-lib` runs; confirm the second reuses artifacts and emits an equivalent lcov file list.
-- Handoff: Remove COVT-01 and carry the measured numbers into COVT-02.
-
-## COVT-02 — Scope default coverage to product crates
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: COVT-01
 - Exact write set: `Makefile`, `.wiki/testing/coverage-throughput.md`
 - Primary integration lock: CI/build (`Makefile`)
 - Outcome: The default local coverage target excludes `tests/downstream-host` and `xtask`, an unscoped full-workspace run stays available, and the lcov delta is recorded.
@@ -99,9 +97,9 @@ Splitting `acorn-lib` is a package-ownership decision owned by the [crate bounda
 
 ## COVT-03 — Bound sleep- and network-bound test time
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: COVT-01
+- Prerequisites: none
 - Exact write set: `.config/nextest.toml`, `Makefile`, `crates/acorn-cmd/tests/execution.rs`, `crates/acorn-lib/src/io/mcp/tests/client.rs`, `crates/acorn-cli/src/commands/download/tests/mod.rs`, `.wiki/testing/coverage-throughput.md`
 - Primary integration lock: CLI test support
 - Outcome: Per-test timeouts apply to the default run, wall-clock-bound tests have a named slow gate that still runs them, and no test is dropped from default coverage.
@@ -110,9 +108,9 @@ Splitting `acorn-lib` is a package-ownership decision owned by the [crate bounda
 
 ## COVT-04 — Trim the coverage build profile
 
-- Status: planned
+- Status: in-progress
 - Budget: 5 active hours maximum
-- Prerequisites: COVT-01, COVT-02
+- Prerequisites: none (pulled ahead of COVT-02 because a full-scope coverage run does not fit in 60 GB of disk with `debug = 1`, so COVT-02 cannot measure its lcov delta until this lands)
 - Exact write set: `Cargo.toml`, `.wiki/testing/coverage-throughput.md`
 - Primary integration lock: workspace graph (root manifest)
 - Outcome: The coverage profile stops paying optimized codegen for dependencies while preserving coverage line mapping.
