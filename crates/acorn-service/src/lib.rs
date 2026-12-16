@@ -14,10 +14,10 @@ pub mod service;
 pub use acorn_schema::vocabulary::VocabularyFuzzyMode;
 pub use client::ServiceClient;
 pub use error::{ServiceError, ServiceErrorKind, ServiceResult};
-pub use job::{CoalescingState, CoalescingTransitionError, JobId, JobSchedule, JobTrigger, RunState};
+pub use job::{CoalescingState, CoalescingTransitionError, JobTrigger, RunState};
 pub use model::{
-    CheckReadabilityRequest, CheckReadabilityResponse, Diagnostic, FileChange, FileChangeKind, ProcessRepositoryRequest, ProcessRepositoryResponse,
-    RepositoryFileInput, ValidateResearchActivityRequest, ValidateResearchActivityResponse, ValidateStandardRequest, WorkflowAction,
+    workflow_check_category, CheckReadabilityRequest, CheckReadabilityResponse, Diagnostic, FileChange, FileChangeKind, ProcessRepositoryRequest,
+    ProcessRepositoryResponse, RepositoryFileInput, ValidateResearchActivityRequest, ValidateResearchActivityResponse, ValidateStandardRequest,
     WorkflowFileReport,
 };
 pub use operation::{InvocationContext, InvocationOrigin, Memory, OperationEffect, OperationEffects, Principal};

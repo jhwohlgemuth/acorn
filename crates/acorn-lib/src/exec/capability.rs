@@ -1,6 +1,7 @@
 //! Per-invocation host capability broker for Rhai hooks.
 use super::manifest::{FilesystemCapability, NetworkCapability, ScriptAuthorization};
-use crate::io::{workflow::WorkflowAction, ApiResult};
+use crate::io::ApiResult;
+use acorn_acre::WorkflowAction;
 use acorn_core::prelude::{String, Vec};
 use acorn_host::fs::SafePath;
 use alloc::{

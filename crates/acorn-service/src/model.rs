@@ -1,4 +1,5 @@
 //! Canonical requests and responses shared by direct and remote callers.
+use acorn_acre::WorkflowAction;
 use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{CheckCategory, CheckSeverity};
 use acorn_core::prelude::{format, String, Vec};
@@ -16,24 +17,6 @@ pub enum FileChangeKind {
     Create,
     /// Replace an existing source file.
     Update,
-}
-/// Registered repository processing action.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize, strum::Display, strum::EnumIs)]
-#[serde(rename_all = "kebab-case")]
-#[strum(serialize_all = "kebab-case")]
-pub enum WorkflowAction {
-    /// Check quality without changing content.
-    Check,
-    /// Invoke configured enrichment capabilities.
-    Enrich,
-    /// Normalize and deterministically serialize content.
-    Format,
-    /// Gather research activity into a report from a configured source.
-    Gather,
-    /// Create a linked-data companion artifact.
-    Link,
-    /// Parse and validate content.
-    Validate,
 }
 /// Calculate one readability metric over supplied text.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
@@ -182,14 +165,6 @@ impl From<FileChangeKind> for &'static str {
         }
     }
 }
-impl From<WorkflowAction> for CheckCategory {
-    fn from(value: WorkflowAction) -> Self {
-        match value {
-            | WorkflowAction::Validate => Self::Schema,
-            | _ => Self::Quality,
-        }
-    }
-}
 impl MarkdownSupport for ProcessRepositoryResponse {
     fn to_markdown(&self) -> String {
         self.files
@@ -220,4 +195,14 @@ impl RepositoryFileInput {
 }
 const fn relaxed_vocabulary_fuzzy() -> VocabularyFuzzyMode {
     VocabularyFuzzyMode::Relaxed
+}
+/// Return the check category that reports findings for one workflow action.
+///
+/// Validation produces schema findings; every other action produces quality findings.
+#[must_use]
+pub const fn workflow_check_category(action: WorkflowAction) -> CheckCategory {
+    match action {
+        | WorkflowAction::Validate => CheckCategory::Schema,
+        | _ => CheckCategory::Quality,
+    }
 }

@@ -1,6 +1,7 @@
 //! Complete ACRE reload validation before scheduler publication.
 use crate::config::{DaemonConfig, JobConfig};
-use acorn_service::{ServiceError, ServiceErrorKind, ServiceResult, WorkflowAction};
+use acorn_acre::WorkflowAction;
+use acorn_service::{ServiceError, ServiceErrorKind, ServiceResult};
 use std::path::Path;
 
 /// Load one complete replacement and reject settings requiring process restart.

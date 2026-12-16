@@ -19,6 +19,7 @@ crates=(
     acorn-diff
     acorn-cmd
     acorn-schema
+    acorn-acre
     acorn-host
     acorn-analysis
     acorn-service

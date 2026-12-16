@@ -19,11 +19,12 @@ use acorn::io::{
         },
         Configuration,
     },
-    config::application::{ApplicationConfiguration, Folder, FolderRegistry},
+    config::application::{ApplicationConfiguration, FolderRegistry, FolderSource},
     http::ReqwestHttpService,
     mcp::{ArtifactPolicy, InputLimits, InputReference, ReportInput, ReportManifestRequest, ReportOutput, ReportProjectRequest, RoutedInputPolicy},
     ApiResult, InputOutput,
 };
+use acorn_acre::Folder;
 use acorn_schema::{
     standard::rads::{LogbookEntry, LogbookUpdates, ReportingWindow, ResearchActivity},
     validation::Validate,

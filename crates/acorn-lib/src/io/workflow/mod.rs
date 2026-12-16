@@ -25,6 +25,8 @@ use crate::{
     util::{constants::app::MAX_ENRICHMENT_CANDIDATES, print_changes_with_color, StringConversion},
     LocationExt, With,
 };
+#[cfg(feature = "exec")]
+use acorn_acre::WorkflowAction;
 use acorn_core::{
     options::{CommonRuntime, RuntimeOptions},
     prelude::{Box, String, Vec},
@@ -62,9 +64,7 @@ pub(crate) use transaction::Artifacts;
 
 pub use logbook::LogbookProposal;
 pub use registry::RepositoryWorkflowRegistry;
-pub use repository::{
-    FileChange, FileChangeKind, ProcessRepositoryRequest, ProcessRepositoryResponse, RepositoryFileInput, WorkflowAction, WorkflowFileReport,
-};
+pub use repository::{FileChange, FileChangeKind, ProcessRepositoryRequest, ProcessRepositoryResponse, RepositoryFileInput, WorkflowFileReport};
 
 /// Options shared by workflow interfaces.
 pub type Options = RuntimeOptions<WorkflowExtension>;

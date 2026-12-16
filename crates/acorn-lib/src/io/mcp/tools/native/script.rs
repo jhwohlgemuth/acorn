@@ -9,7 +9,7 @@ use crate::exec::config::Resolved;
 use crate::exec::hooks::HookExecution;
 use crate::exec::manifest::ScriptManifest;
 use crate::io::config::application::Hook;
-use crate::io::workflow::WorkflowAction;
+use acorn_acre::WorkflowAction;
 use acorn_core::util::constants::app::APPLICATION;
 use acorn_core::util::SemanticVersion;
 use acorn_host::fs::read_text;

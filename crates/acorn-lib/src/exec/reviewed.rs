@@ -2,9 +2,10 @@
 use super::{config::Resolved, hooks::HookExecution, manifest::ScriptManifest};
 use crate::io::{
     config::application::Hook,
-    workflow::{Artifact, Artifacts, WorkflowAction},
+    workflow::{Artifact, Artifacts},
     ApiResult, ContentDigest,
 };
+use acorn_acre::WorkflowAction;
 use acorn_host::fs::read_text_bounded;
 use color_eyre::eyre::eyre;
 use serde::{Deserialize, Serialize};

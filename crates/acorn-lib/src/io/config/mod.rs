@@ -24,9 +24,8 @@ use acorn_schema::{
     validation::{Validate, ValidationReport},
 };
 pub use application::{
-    AcreSchemaVersion, ApplicationConfiguration, ApplicationOptions, BucketReference, CrosswalkOptions, DaemonBindConfiguration, DaemonConfiguration,
-    DaemonJobConfiguration, DaemonTlsConfiguration, Destination, Folder, FolderOptions, FolderRegistry, Hook, ResolvedFolder, ScriptOptions,
-    VariableReferences, WhitelistLookup,
+    ApplicationConfiguration, ApplicationOptions, CrosswalkOptions, DaemonBindConfiguration, DaemonConfiguration, DaemonJobConfiguration,
+    DaemonTlsConfiguration, Destination, FolderRegistry, FolderSource, Hook, ResolvedFolder, ScriptOptions,
 };
 
 pub use application::{SCRIPT_OPTION_ROOTS, UNGOVERNED_ROOT_ATTRIBUTES};

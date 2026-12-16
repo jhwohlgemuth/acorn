@@ -4,7 +4,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 ## Implementation and design
 
-- [Extract ACRE into the portable acorn-acre crate](acorn-acre-crate.md) — Owner's top priority. Decisions approved 2026-12-16; ACR-01 records the type inventory; then crate and release wiring, the job vocabulary move, attribute-by-attribute extraction, optional RON, service validation and the eleventh WebMCP tool.
+- [Extract ACRE into the portable acorn-acre crate](acorn-acre-crate.md) — Owner's top priority. Crate, release wiring, type inventory, job vocabulary and bucket/folder values landed 2026-12-16; ACR-05 moves model, registry, runner and daemon values next; then attribute-by-attribute extraction, optional RON, service validation and the eleventh WebMCP tool.
 - [Use Maud for generated reports and document markup](maud-rendering/index.md) — Qualify one release, replace report HTML and CLI Percy composition, and migrate ASPECT SVG with escaping, XML and PDF parity; retain Dioxus and runtime templates.
 - [Browser workspace runtime performance](browser-performance.md) — BWP-03 needs paired release measurements only. Observer, ROR, build and cache work remain.
 - [Centralize Rust subprocess construction through cmd! and args!](command-macro-convergence.md) — Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory.

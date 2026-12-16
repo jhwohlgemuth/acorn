@@ -80,6 +80,7 @@ prepare-environment:
         - Cargo.toml
         - Dockerfile.rust
         - Makefile
+        - crates/acorn-acre/Cargo.toml
         - crates/acorn-analysis/Cargo.toml
         - crates/acorn-cli/build.rs
         - crates/acorn-cli/Cargo.toml
@@ -383,6 +384,7 @@ test-portability:
         - Cargo.lock
         - Cargo.toml
         - Makefile
+        - crates/acorn-acre/**/*
         - crates/acorn-core/**/*
         - crates/acorn-analysis/**/*
         - crates/acorn-cmd/**/*

@@ -218,6 +218,8 @@ A detailed bucket has these attributes:
 | `description` | No | Human-readable explanation of the collection. |
 | `codeRepository` | Yes | Source string or repository object used to enumerate and retrieve items. `repository` and `source` are accepted input aliases. |
 
+A detailed bucket with any other attribute is rejected.
+
 A repository object uses `provider` (`git`, `github`, `gitlab`, `huggingface`, or `oci`) and `location`. `location` may be a string or an object containing `scheme`, `uri`, and optional `revision`. GitLab sources may add numeric `id`; OCI sources may add a named `registry` profile.
 
 ### `config`
@@ -280,6 +282,8 @@ Each model is either a selector string (model ID, local path, or URL) or a detai
 | `members` | No | One or more submitter emails for intake authorization. |
 | `path` | No | Destination index file or local folder. Relative unless it is an absolute URI. Omitted selects an existing local index in format order, or `<id>/index.json` for GitLab. |
 | `variables` | No | Folder-scoped environment-variable references. |
+
+A detailed folder with any other attribute is rejected.
 
 Path resolution, in order: an explicit absolute URI identifies its own destination; otherwise a relative path resolves against `options.folders.root`; otherwise it resolves inside `options.powerAutomate.gitlab_project`. With neither configured, a relative or omitted path is rejected.
 

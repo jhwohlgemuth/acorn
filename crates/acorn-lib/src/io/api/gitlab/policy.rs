@@ -1,6 +1,7 @@
 //! Deployment-owned GitLab repository workflow policy
-use crate::io::workflow::{RepositoryWorkflowRegistry, WorkflowAction};
+use crate::io::workflow::RepositoryWorkflowRegistry;
 use crate::io::ApiResult;
+use acorn_acre::WorkflowAction;
 use acorn_core::prelude::{String, Vec};
 use acorn_core::util::{expand_brace_glob, MimeType};
 use acorn_core::validation::ValidationError;

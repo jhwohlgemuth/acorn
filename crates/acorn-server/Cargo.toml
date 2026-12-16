@@ -14,6 +14,7 @@ repository.workspace = true
 ignored = ["prost", "tonic-prost"]
 
 [dependencies]
+acorn-acre = { workspace = true, features = ["std"] }
 acorn-analysis = { workspace = true, features = ["std"] }
 acorn-core = { workspace = true, features = ["std"] }
 acorn-service = { workspace = true, features = ["std"] }

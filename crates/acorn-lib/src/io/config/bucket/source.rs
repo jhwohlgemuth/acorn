@@ -4,17 +4,15 @@ use crate::{
     io::{
         api::{github, gitlab, Authenticator, Configuration, Credential, Endpoint, Params},
         download::{DownloadItem, DownloadTask},
-        files_all, http, write_file_bytes, ApiResult, Parse, PathExt,
+        files_all, http, write_file_bytes, ApiResult,
     },
     util::{constants::app::GITLAB_CREDENTIAL_VARIABLE_PAIRS, StringConversion},
     LocationExt,
 };
-use acorn_core::{prelude::HashSet, Location, Repository, Scheme, SimpleOrDetailed};
+use acorn_core::{prelude::HashSet, Location, Repository, Scheme};
 use acorn_host::fs::SafePath;
-use acorn_schema::bucket::redact_locator;
 pub use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
 use color_eyre::eyre::{eyre, Report};
-use fluent_uri::Uri;
 use schemars::JsonSchema;
 use secrecy::ExposeSecret;
 use serde::{Deserialize, Serialize};
@@ -23,8 +21,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(super) type BucketInput = SimpleOrDetailed<String, BucketDetailsInput>;
-type BucketSourceInput = SimpleOrDetailed<String, BucketSource>;
 #[allow(async_fn_in_trait)]
 pub(crate) trait BucketSourceAdapter {
     fn is_local(&self) -> bool;
@@ -32,18 +28,16 @@ pub(crate) trait BucketSourceAdapter {
     async fn retrieve(&self, item: &BucketSourceItem, destination: &Path) -> ApiResult<()>;
     fn source_identity(&self) -> BucketSourceIdentity;
 }
-/// Configured origin of one bucket.
-#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+/// Runtime origin of one bucket being transferred.
+///
+/// Configuration supplies only repository sources, as [`acorn_acre::BucketSource`].
+/// ACORN adds the archive variant itself while resolving a local or remote BagIt archive, which keeps the top-level download archive exception limited to archives ACORN verified.
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
-#[serde(untagged)]
 pub enum BucketSource {
     /// Existing local or remote repository source.
     Repository(Repository),
     /// Verified BagIt payload resolved from an archive source.
-    /// ### Note
-    /// ACORN creates this source while resolving a local or remote BagIt archive, so it is never accepted from configuration.
-    /// The variant is skipped during deserialization to keep the top-level download archive exception limited to archives ACORN verified itself.
-    #[serde(skip)]
     Archive(BagArchive),
 }
 
@@ -60,14 +54,6 @@ pub struct BagArchive {
     pub location: String,
     /// Verified payload directory holding the contents of the bag's `data/` directory.
     pub payload: PathBuf,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct BucketDetailsInput {
-    name: Option<String>,
-    description: Option<String>,
-    #[serde(alias = "codeRepository", alias = "repository")]
-    source: BucketSourceInput,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -142,21 +128,18 @@ impl From<PathBuf> for Bucket {
         Self::from(value.as_path())
     }
 }
+impl TryFrom<acorn_acre::Bucket> for Bucket {
+    type Error = Report;
+    fn try_from(value: acorn_acre::Bucket) -> Result<Self, Self::Error> {
+        let acorn_acre::Bucket { name, description, source } = value;
+        BucketSource::try_from(source).map(|source| Self::from_parts(name, description, source))
+    }
+}
 impl TryFrom<&str> for Bucket {
     type Error = Report;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        BucketSource::try_from(value).map(|source| Self::from_parts(None, None, source))
-    }
-}
-impl TryFrom<BucketInput> for Bucket {
-    type Error = Report;
-    fn try_from(value: BucketInput) -> Result<Self, Self::Error> {
-        match value {
-            | SimpleOrDetailed::Simple(source) => Self::try_from(source),
-            | SimpleOrDetailed::Detailed(BucketDetailsInput { name, description, source }) => {
-                BucketSource::try_from(source).map(|source| Self::from_parts(name, description, source))
-            }
-        }
+        let bucket = acorn_acre::Bucket::try_from(value).map_err(Report::from);
+        bucket.and_then(Self::try_from)
     }
 }
 impl TryFrom<String> for Bucket {
@@ -187,19 +170,23 @@ impl From<Repository> for BucketSource {
         Self::Repository(value)
     }
 }
+/// Convert a configured source into a transferable one.
+///
+/// [`acorn_acre::BucketSource`] is non-exhaustive, so a provider this build cannot transfer is an error rather than a silent fallback.
+impl TryFrom<acorn_acre::BucketSource> for BucketSource {
+    type Error = Report;
+    fn try_from(value: acorn_acre::BucketSource) -> Result<Self, Self::Error> {
+        match value {
+            | acorn_acre::BucketSource::Repository(repository) => Ok(Self::Repository(repository)),
+            | other => Err(eyre!("Bucket source is not supported for transfer — {:?}", other.identity())),
+        }
+    }
+}
 impl TryFrom<&str> for BucketSource {
     type Error = Report;
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        Repository::parse(value).map(Self::Repository)
-    }
-}
-impl TryFrom<BucketSourceInput> for BucketSource {
-    type Error = Report;
-    fn try_from(value: BucketSourceInput) -> Result<Self, Self::Error> {
-        match value {
-            | SimpleOrDetailed::Simple(source) => Self::try_from(source),
-            | SimpleOrDetailed::Detailed(source) => Ok(source),
-        }
+        let source = acorn_acre::BucketSource::try_from(value).map_err(Report::from);
+        source.and_then(Self::try_from)
     }
 }
 impl TryFrom<String> for BucketSource {
@@ -239,53 +226,6 @@ impl BucketSourceItem {
     }
 }
 
-impl Parse<&str> for Repository {
-    fn parse(value: &str) -> ApiResult<Self> {
-        let diagnostic = match value.contains("://") {
-            | true => redact_locator(value),
-            | false => value.to_string(),
-        };
-        let invalid = |reason: &str| eyre!("Invalid bucket source '{diagnostic}' — {reason}");
-        let scheme = value.split_once(':').and_then(|(scheme, _)| {
-            let valid = scheme.as_bytes().split_first().is_some_and(|(first, remaining)| {
-                first.is_ascii_alphabetic()
-                    && remaining
-                        .iter()
-                        .all(|character| character.is_ascii_alphanumeric() || matches!(*character, b'+' | b'-' | b'.'))
-            });
-            valid.then_some(scheme)
-        });
-        match (value.is_empty(), value.trim() == value, scheme, Path::new(value).is_windows()) {
-            | (true, _, _, _) => Err(invalid("source cannot be empty")),
-            | (_, false, _, _) => Err(invalid("remove surrounding whitespace")),
-            | (_, true, None, _) | (_, true, _, true) => Ok(Self::Git {
-                location: Box::new(Location::Simple(value.to_string())),
-            }),
-            | (_, true, Some(_), false) => match Uri::parse(value) {
-                | Ok(uri) => {
-                    let authority = uri.authority();
-                    let has_userinfo = authority.is_some_and(|value| value.userinfo().is_some());
-                    let host = authority.map(|value| value.host().to_ascii_lowercase());
-                    match (Scheme::from(uri.scheme().as_str()), has_userinfo, host) {
-                        | (_, true, _) => Err(invalid("embedded URL credentials are unsupported")),
-                        | (Scheme::File, false, _) => Ok(Self::Git {
-                            location: Box::new(Location::Simple(value.to_string())),
-                        }),
-                        | (Scheme::HTTPS, false, Some(host)) if matches!(host.as_str(), "github.com" | "www.github.com") => Ok(Self::GitHub {
-                            location: Box::new(Location::Simple(value.to_string())),
-                        }),
-                        | (Scheme::HTTPS, false, Some(host)) if !host.is_empty() => Ok(Self::GitLab {
-                            id: None,
-                            location: Box::new(Location::Simple(value.to_string())),
-                        }),
-                        | (scheme, false, _) => Err(invalid(&format!("unsupported or hostless URI scheme '{scheme}'"))),
-                    }
-                }
-                | Err(_) => Err(invalid("malformed URI")),
-            },
-        }
-    }
-}
 impl<'a> RepositoryBucketSource<'a> {
     pub(crate) fn domain(&self) -> ApiResult<String> {
         let location = match self.repository {

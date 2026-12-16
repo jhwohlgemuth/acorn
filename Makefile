@@ -245,6 +245,8 @@ check-macos-unwind: ## Measure and enforce Darwin debug CLI and test unwind-sect
 	@bash scripts/check-macos-unwind.sh
 
 check-portable: ## Validate portable/core feature builds and compatibility checks.
+	@cargo check -p acorn-acre
+	@cargo check -p acorn-acre --no-default-features --features alloc
 	@cargo check -p acorn-diff
 	@cargo check -p acorn-diff --no-default-features --features alloc
 	@cargo check -p acorn-core
@@ -286,6 +288,8 @@ check-wasm: ## Validate the WebAssembly target compatibility of the workspace.
 	@cargo check -p acorn-schema --no-default-features --features core --target wasm32-unknown-unknown
 	@cargo check -p acorn-schema --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-schema --no-default-features --features wasm --target wasm32-unknown-unknown
+	@cargo check -p acorn-acre --no-default-features --features alloc --target wasm32-unknown-unknown
+	@cargo check -p acorn-acre --no-default-features --features alloc,ron --target wasm32-unknown-unknown
 	@cargo check -p acorn-analysis --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-service --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-lib --no-default-features --features wasm --target wasm32-unknown-unknown

@@ -3,6 +3,22 @@
 version = 4
 
 [[package]]
+name = "acorn-acre"
+version = "0.8.1"
+dependencies = [
+ "acorn-core",
+ "acorn-schema",
+ "bon",
+ "eserde",
+ "fluent-uri",
+ "proptest",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
+ "strum 0.28.0",
+]
+
+[[package]]
 name = "acorn-analysis"
 version = "0.8.1"
 dependencies = [
@@ -30,6 +46,7 @@ dependencies = [
 name = "acorn-cli"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-analysis",
  "acorn-cmd",
  "acorn-core",
@@ -154,6 +171,7 @@ dependencies = [
 name = "acorn-daemon"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-cmd",
  "acorn-core",
  "acorn-host",
@@ -260,6 +278,7 @@ dependencies = [
 name = "acorn-lib"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-analysis",
  "acorn-cmd",
  "acorn-core",
@@ -429,6 +448,7 @@ dependencies = [
 name = "acorn-server"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-analysis",
  "acorn-core",
  "acorn-service",
@@ -458,11 +478,11 @@ dependencies = [
 name = "acorn-service"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-analysis",
  "acorn-core",
  "acorn-schema",
  "futures",
- "proptest",
  "schemars 1.2.1",
  "serde",
  "serde_json",
@@ -473,6 +493,7 @@ dependencies = [
 name = "acorn-store"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-service",
  "proptest",
  "rusqlite",

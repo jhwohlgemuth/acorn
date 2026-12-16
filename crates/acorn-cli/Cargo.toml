@@ -24,6 +24,7 @@ path = "tests/registry/mod.rs"
 maintenance = { status = "actively-developed" }
 
 [dependencies]
+acorn-acre = { workspace = true, features = ["std"] }
 acorn-analysis = { workspace = true, features = ["analysis", "exec"] }
 acorn-cmd = { workspace = true, features = ["shell-lint"] }
 acorn-core = { workspace = true, features = ["std"] }

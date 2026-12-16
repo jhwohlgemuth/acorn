@@ -1,5 +1,6 @@
 #![allow(clippy::indexing_slicing)]
 use super::*;
+use acorn_acre::WorkflowAction;
 use acorn_analysis::{
     check_readability_for_text, check_readability_for_text_with_threshold, readability::ReadabilityType, CheckCategory, CheckSeverity, FairEvidence,
 };
@@ -591,9 +592,9 @@ fn test_standard_validation_supports_text_and_rejects_malformed_datacite() {
 }
 #[test]
 fn test_workflow_action_maps_to_check_category() {
-    assert_eq!(CheckCategory::from(WorkflowAction::Validate), CheckCategory::Schema);
-    assert_eq!(CheckCategory::from(WorkflowAction::Check), CheckCategory::Quality);
-    assert_eq!(CheckCategory::from(WorkflowAction::Enrich), CheckCategory::Quality);
-    assert_eq!(CheckCategory::from(WorkflowAction::Format), CheckCategory::Quality);
-    assert_eq!(CheckCategory::from(WorkflowAction::Link), CheckCategory::Quality);
+    assert_eq!(workflow_check_category(WorkflowAction::Validate), CheckCategory::Schema);
+    assert_eq!(workflow_check_category(WorkflowAction::Check), CheckCategory::Quality);
+    assert_eq!(workflow_check_category(WorkflowAction::Enrich), CheckCategory::Quality);
+    assert_eq!(workflow_check_category(WorkflowAction::Format), CheckCategory::Quality);
+    assert_eq!(workflow_check_category(WorkflowAction::Link), CheckCategory::Quality);
 }

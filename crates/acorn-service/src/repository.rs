@@ -1,8 +1,7 @@
 //! Pure repository snapshot processing and lexical path validation.
-use crate::model::{
-    FileChange, FileChangeKind, ProcessRepositoryRequest, ProcessRepositoryResponse, RepositoryFileInput, WorkflowAction, WorkflowFileReport,
-};
+use crate::model::{FileChange, FileChangeKind, ProcessRepositoryRequest, ProcessRepositoryResponse, RepositoryFileInput, WorkflowFileReport};
 use crate::{ServiceError, ServiceErrorKind, ServiceResult};
+use acorn_acre::WorkflowAction;
 use acorn_core::prelude::{format, String, ToString, Vec};
 use acorn_core::util::{LinkedData, MimeType};
 use acorn_core::Location;

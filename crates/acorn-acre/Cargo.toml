@@ -1,0 +1,39 @@
+[package]
+edition = "2021"
+exclude.workspace = true
+name = "acorn-acre"
+version.workspace = true
+readme = "README.md"
+description = "Portable Application Configuration for Research Enablement (ACRE) data model, parsing, and validation"
+categories = ["config", "data-structures", "no-std", "parser-implementations"]
+authors.workspace = true
+documentation.workspace = true
+keywords = ["acre", "configuration", "no-std", "research", "wasm"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+acorn-core = { workspace = true }
+acorn-schema = { workspace = true, optional = true }
+bon = { workspace = true }
+eserde = { workspace = true }
+fluent-uri = { workspace = true }
+schemars = { version = "1.0.4", features = ["derive"], default-features = false }
+serde = { workspace = true }
+strum = { workspace = true }
+
+[dev-dependencies]
+acorn-schema = { workspace = true, features = ["alloc"] }
+proptest = "1.9.0"
+serde_json = { workspace = true, features = ["std"] }
+
+[features]
+default = ["std"]
+alloc = ["acorn-core/alloc", "dep:acorn-schema", "acorn-schema/alloc", "serde/alloc"]
+std = ["alloc", "schemars/std", "serde/std"]
+# Reserved for RON parsing, which moves here in ACR-10.
+ron = []
+
+[lints]
+workspace = true

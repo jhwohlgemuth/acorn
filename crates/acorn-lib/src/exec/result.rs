@@ -3,7 +3,7 @@
 use crate::analyzer::host::context::{OutputFormat, ReportExtension, ReportOptions};
 #[cfg(feature = "analysis")]
 use crate::analyzer::host::render::{Render, RenderContext};
-use crate::io::workflow::WorkflowAction;
+use acorn_acre::WorkflowAction;
 #[cfg(feature = "analysis")]
 use acorn_analysis::{Check, CheckBatch};
 use acorn_analysis::{CheckCategory, CheckSeverity, Finding, Findings};

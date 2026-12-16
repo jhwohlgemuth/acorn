@@ -1,5 +1,6 @@
 use crate::daemon::DaemonStore;
-use acorn_service::{JobId, JobTrigger, RunState};
+use acorn_acre::JobId;
+use acorn_service::{JobTrigger, RunState};
 use proptest::{
     prelude::*,
     test_runner::{Config as ProptestConfig, FileFailurePersistence},

@@ -31,6 +31,12 @@ ACRE has one owner: a published `acorn-acre` crate. It holds the data model, par
 
 # Current evidence
 
+- **Crate and release wiring (ACR-02, 2026-12-16).** `crates/acorn-acre` exists, with features `std` (default), `alloc`, and a reserved, empty `ron`. It holds `AcreSchemaVersion`, moved from `acorn-lib`. `acorn-lib` takes it as an optional dependency enabled by `analysis` (the only feature that compiles `io::config`) and no longer re-exports it. The crate is in workspace `members` and `[workspace.dependencies]`, in `scripts/publish-crates.sh` after `acorn-schema`, in the `prepare-environment` and `test-portability` CI path rules, in `make check-portable`, and in `make check-wasm` (`alloc` and `alloc,ron`). `docs/src/packages/acorn-acre.md` is linked from the book summary. Evidence: `publish-crates.sh --check` reports all 16 crates.io workspace crates in dependency order; `cargo xtask check-version` passes; `cargo package -p acorn-acre --list` shows only the manifest, license, README and `src/lib.rs`. The crate tests (3) and README doctest pass with default features and with `alloc` only; Clippy is clean for `std`, `alloc` and `alloc,ron`. `acorn-lib` ACRE tests pass (21 of 21) with `analysis,agentic`.
+- **Job vocabulary (ACR-03, 2026-12-16).** See [Vocabulary moved out of `acorn-service`](#vocabulary-moved-out-of-acorn-service-decision-4-landed-in-acr-03). `acorn-cli`, `acorn-daemon`, `acorn-store` and `acorn-server` now depend on `acorn-acre` directly. The `JobId` tests, including the proptest pair, moved with the type, and `proptest` moved from `acorn-service`'s dev-dependencies to `acorn-acre`'s. Evidence: `cargo nextest run` passes for `acorn-acre`, `acorn-service`, `acorn-daemon` and `acorn-store` (77 tests), for `acorn-server` (15), and for `acorn-lib --features analysis,agentic,exec` filtered to config, workflow, exec, policy and script (267). `make check-wasm` passes. `cargo tree -p acorn-acre --no-default-features --features alloc` has no host crates.
+- **Bucket, folder, variable and whitelist values (ACR-04, 2026-12-16).** `acorn-acre` now owns `Bucket` and `BucketSource` (`src/bucket.rs`), `Folder`, `FolderOptions`, `BucketReference` and `VariableReferences` (`src/folder.rs`), and `WhitelistLookup` (`src/lib.rs`), all behind `alloc`. Bucket string classification is `TryFrom<&str> for acorn_acre::BucketSource`, a port of `acorn-lib`'s `Repository::parse` with a pure drive-letter check; the `Parse<&str> for Repository` impl was deleted. `BucketSource::{identity, project, is_local, repository}`, `Folder::{selects, path_or_default}` and `BucketReference::resolve` carry the pure logic. `acorn-acre` gained `acorn-schema` (`alloc`, for `BucketSourceIdentity` and `redact_locator`), `bon` and `fluent-uri`; its `std` feature does not enable `acorn-schema/std`. In `acorn-lib`, `io::config::Bucket` and `BucketSource` are now runtime-only transfer types (no serde or schema derives) built `From` the ACRE types, and the runtime `BucketSource` keeps the verified `Archive` variant. `ApplicationConfiguration.buckets` holds `acorn_acre::Bucket`. `io::config` no longer re-exports the moved types, and `Folder::source_path` became the `acorn_lib::io::config::FolderSource` extension trait. Evidence: the exported ACRE JSON schema (`acorn export --schema --standard acre --format json`) was byte-identical after the move. The review fixes below then added one intended difference. `acorn-acre` passes 17 tests (default features and `alloc` only). `acorn-lib --features analysis,agentic` passes 143 `config` tests and 156 folder, registry, intake, Power Automate, JSONL, bot and whitelist tests; `--features analysis,agentic,netrc` passes 21 `bucket` tests. `acorn-cli` passes 198 report, download, whitelist and folder tests, run with `CARGO_BIN_EXE_acorn` set as `make test-cli` does. `cargo check --workspace --all-targets` is clean, and `make check-wasm` passes.
+- **Review fixes (2026-12-16).** A detailed folder or bucket entry now rejects unknown attributes (`deny_unknown_fields` on both input structs); the only exported-schema difference is `additionalProperties: false` on the detailed folder object, and `ACRE_SPEC.md` states the rule for both. `ApplicationConfiguration::bucket` now uses `BucketReference::resolve`, so validation rejects a folder `bucket` name shared by several buckets, matching routing. `acorn_acre::BucketSource` is `#[non_exhaustive]` again, and `acorn-lib` converts it with `TryFrom`, returning an error for a provider it cannot transfer. The owner asked that `acorn-acre` be documented as a new crate, so `docs/src/packages/acorn-acre.md` lists what it provides and carries no migration history; small value types (`WhitelistLookup`, `WorkflowAction`) live in `src/lib.rs`.
+- **Folder registry stays host-side.** `FolderRegistry` remains in `acorn-lib`, because `resolve_folder` returns the host `Destination` (local `PathBuf` via `resolve_index_path`). Its bucket lookup now delegates to `acorn_acre::BucketReference::resolve` with unchanged messages. `safe_relative` also stays in `acorn-lib`, since its only caller is `Destination`. ACR-09 decides whether a portable registry snapshot moves with the root type.
+- **Known pre-existing failure.** With `--features analysis` alone, `test_acre_power_automate_intake_defaults_and_validation` accepts an empty intake branch, because the feature-off `PowerAutomateConfig` copy lacks the runtime type's intake validation. The progress note recorded the same failure before ACR-02. ACR-06 removes the cause.
 - **Size and mixing.** `io/config` is 4,640 lines. `application/mod.rs` alone is 1,892 lines with 69 functions, and mixes the data model with host behaviour. It imports `acorn_host::{config::resolve_config_path, fs::{file_uri_to_path, SafePath}, terminal::Label}`, `read_file`/`write_file`, `sync::ConfigExt`, a text diff with colour, and `owo_colors`. The struct also carries a JSONC CST field (`cst: Option<CstRootNode>`, `#[serde(skip)]`) for comment-preserving rewrites.
 - **Field types live in behaviour modules.** `endpoints` → `io/api/mod.rs::Endpoint` (1,432 lines with HTTP, `secrecy` and `fluent_uri`). `mcp` → `io/mcp/config.rs` (uses `http::Uri` and operation effects). `executors` → `io/mcp/configuration.rs`. `config` → `io/sync::Config`, a generic over four target modules. `auth` → `application/auth.rs`, which uses `acorn_host::auth::{config::{GrantFlow, Persistence, Resource}, entra::{Cloud, Profile}, TokenRequest}`. The host `auth` feature pulls in oauth2, openidconnect, reqwest and tokio.
 - **Data-only copies already exist.** `application/mod.rs:55-73` defines a `feature_configuration` module with copies of `ScriptManifestSource`, `DeploymentConfig` and `PowerAutomateConfig`. Builds use these copies when `exec` or `agentic` is off; otherwise the runtime types in `exec/manifest.rs`, `io/api/gitlab/policy.rs` and `io/api/powerautomate/config.rs` take their place. This shows the data and runtime halves can be separated.
@@ -50,10 +56,63 @@ The owner approved decisions 1–8 as written on 2026-12-16. Changing one now me
 2. **Data/runtime split.** `acorn-acre` owns data-only shapes for every ACRE attribute. `acorn-lib` converts them into its runtime types (`Endpoint`, MCP and executor bindings, sync targets, `ScriptManifest`, `DeploymentConfig`, `PowerAutomateConfig`, host auth requests) with `From`/`TryFrom`. The `feature_configuration` copies are deleted in favour of the `acorn-acre` shapes.
 3. **Host document wrapper.** The `acorn-acre` root type is `AcreConfiguration` and has no CST field. `acorn_lib::io::config::ApplicationConfiguration` becomes a host document type that holds an `AcreConfiguration` and the optional JSONC CST, and keeps the file, path, sync and diff methods. Existing callers keep compiling while the data model moves. Each type has one owner and nothing is re-exported to hide ownership.
 4. **Job vocabulary moves down.** `JobId`, the `JobSchedule` value and `WorkflowAction` move into `acorn-acre`. Scheduling behaviour (coalescing transitions, run state) stays in `acorn-service`, which imports the values from `acorn-acre`.
-5. **Portable path rules.** Validation that today needs the host filesystem (safe relative paths, `file:` URI shape, Windows path detection) becomes pure string checks in `acorn-acre`. Checks that need a real filesystem stay in the host wrapper. ACR-01 lists each of the six call sites and where it lands.
+5. **Portable path rules.** Validation that today needs the host filesystem (safe relative paths, `file:` URI shape, Windows path detection) becomes pure string checks in `acorn-acre`. Checks that need a real filesystem stay in the host wrapper. The six call sites and where each lands are listed under [Host-path call sites](#host-path-call-sites).
 6. **Diagnostics.** Parse and validation results use `acorn_schema::validation::ValidationReport` plus serde error positions, with no `color-eyre`. User-facing JSON entry points in `acorn-lib` keep `eserde::json::from_str`, per repository rules.
-7. **WebMCP tool.** The tool is named `acorn_parse_acre_configuration`. Input: `{ content: string, format: "json" | "jsonc" | "yaml" | "toml" | "ron" }`, unknown fields rejected, content capped at 256 KiB like the other document tools. Output: `{ valid, schemaVersion, diagnostics (first 100), configuration? }`, where `configuration` is the canonical JSON and is returned only when valid. ACRE carries no secrets by contract. If the WASM build lacks `ron`, `format: "ron"` returns a structured unsupported-format error. The service also gains the ACRE arm in `validate_standard`, so `acorn_validate_metadata_standard` accepts `acre`. Exposing a new operation in the JSON-RPC registry (`registry.rs`) is out of scope unless ACR-01 finds a catalog parity test that requires it.
+7. **WebMCP tool.** The tool is named `acorn_parse_acre_configuration`. Input: `{ content: string, format: "json" | "jsonc" | "yaml" | "toml" | "ron" }`, unknown fields rejected, content capped at 256 KiB like the other document tools. Output: `{ valid, schemaVersion, diagnostics (first 100), configuration? }`, where `configuration` is the canonical JSON and is returned only when valid. ACRE carries no secrets by contract. If the WASM build lacks `ron`, `format: "ron"` returns a structured unsupported-format error. The service also gains the ACRE arm in `validate_standard`, so `acorn_validate_metadata_standard` accepts `acre`. Exposing a new operation in the JSON-RPC registry (`registry.rs`) is out of scope because no catalog parity test requires it (see [Findings that refine recorded decisions](#findings-that-refine-recorded-decisions)).
 8. **Release position.** `acorn-acre` is published immediately after `acorn-schema` and before `acorn-host`, `acorn-service`, `acorn-lib` and `acorn-wasm`. It is versioned with the workspace like the other crates.
+
+# Type inventory (verified 2026-12-16 at `97b9e583`)
+
+Each row lists a root attribute of `ApplicationConfiguration` (`crates/acorn-lib/src/io/config/application/mod.rs:360-443`, derived `JsonSchema, Serialize, eserde::Deserialize`, `deny_unknown_fields`). For each it gives the current definition, the `acorn-acre` data shape, and what stays in `acorn-lib`. Paths are relative to `crates/acorn-lib/src/` unless qualified.
+
+| Attribute | Current definition | `acorn-acre` shape | Stays in `acorn-lib` | Phase |
+| --- | --- | --- | --- | --- |
+| `schemaVersion` | `AcreSchemaVersion`, `io/config/application/mod.rs:264` | Moved unchanged | — | ACR-02 |
+| `buckets` | `Bucket` (`io/config/bucket/mod.rs:42`), `BucketSource`/`BagArchive` (`bucket/source.rs:39,58`), input aliases `codeRepository`/`repository` (`source.rs:66-70`), classification `Repository::parse` (`source.rs:247-286`) | `Bucket` and `BucketSource::Repository` over `acorn_core::Repository`; `Repository::parse` equivalent with a portable Windows-drive check | `BucketSource::Archive` (never deserialized, `#[serde(skip)]`), `BucketExtension`, `Buckets`, `ResolvedBucket`, `Sources`, `SourceInput`, `NetrcArchiveContext`, every source adapter, `BucketSourceItem` (uses `acorn_host::fs::SafePath`) | Landed in ACR-04 |
+| `folders` | `Folder`, `FolderOptions`, `BucketReference` (moved) | `Folder`, `FolderOptions`, `BucketReference`, selector, alias and bucket-reference resolution | `FolderRegistry`, `Destination`, `ResolvedFolder`, `safe_relative`, `file_path`, and `FolderSource::source_path` (uses `SafePath`) | Landed in ACR-04 |
+| `members` | `Option<OneOrMany<String>>` | Moved unchanged with the root type | — | ACR-09 |
+| `variables` | `VariableReferences` (moved) | Moved unchanged | Environment lookup closures supplied by callers | Landed in ACR-04 |
+| `whitelist` | `WhitelistLookup` (moved) | Moved unchanged | Model whitelist URL resolution | Landed in ACR-04 |
+| `models` | `ModelEntry`, `ModelEntryOptions`, `FilterSet` (`io/config/mod.rs:166,230,219`) | Data shapes; `FilterSet` pattern validation keeps `fancy-regex` | `fallback_repositories` and database lookup (`io/config/mod.rs:407-451`, `resolve_database_path`, `ModelRow`), download behaviour | ACR-05 |
+| `registries` | `RegistryProfile`, `RegistryKind` (`io/config/mod.rs:264,175`) | Data shape with `String` paths in place of `PathBuf` (`registry_config`, `ca_file`, `client_cert`, `client_key`); the JSON schema stays string-typed | `registry_lookup` (`application/mod.rs:1020`) and OCI validation | ACR-05 |
+| `runners` | `RunnerDetails`, `RunnerTarget`, `RunnerType`, `RunnerStatus` (`io/config/mod.rs:290,338,204,185`) | Data shape without `token` (`#[serde(skip)]`, `api::Secret`) and without `veil::Redact`; data enum for `Executor` | Runtime runner with `token`, GitLab registration | ACR-05 |
+| `daemon` | `DaemonConfiguration`, `DaemonBindConfiguration`, `DaemonJobConfiguration`, `DaemonTlsConfiguration` (`application/mod.rs:458,447,472,487`) | Moved; uses the `JobId`, `JobSchedule` and `WorkflowAction` already in `acorn-acre` | — | ACR-05 |
+| `options` | `ApplicationOptions` (`:531`), `GeneralLogbookConfig` (`:552`), `CrosswalkOptions` (`:579`), `PowerAutomateIntake` (`:660`), `ScriptOptions` (`:697`); `PowerAutomateConfig` runtime (`io/api/powerautomate/config.rs`) or feature-off copy (`:163`) | One data shape each; `GeneralLogbookConfig` path check uses `Location::is_canonical_repository_path` in place of `SafePath::new` (`:561`), with an equivalence test | Power Automate runtime behaviour | ACR-06 |
+| `workflow` | `DeploymentConfig` runtime (`io/api/gitlab/policy.rs`) or feature-off copy with `WorkflowEffect`, `WorkflowOutputMode`, `WorkflowOutputs`, `WorkflowPolicy` (`:96-262`) | One data shape | GitLab policy enforcement | ACR-06 |
+| `scriptManifest` | `ScriptManifestSource` runtime (`exec/manifest.rs`) or feature-off copy with `ScriptManifest`, `ScriptAuthorization`, `ScriptCapabilities`, `FilesystemCapability`, `NetworkCapability`, `ResourceLimits` (`:85-233`) | One data shape | Manifest loading and enforcement | ACR-06 |
+| `scripts` | `Entry`, `Hook` (`application/mod.rs:590,298`) | Moved | Rhai execution | ACR-06 |
+| `endpoints` | `Endpoint` (`io/api/mod.rs:326`, `#[derive(Validate)]`), `Authentication` (`:300`, `token` is `#[serde(skip)]`), `Resource` (`:411`), `HttpMethod` (`io/http/mod.rs:58`) | Data-only `Endpoint`, authentication scheme, `Resource`, and an HTTP method enum, with no `secrecy` or `http` | Runtime `Endpoint` with templating, requests and credentials, built `From` the data shape | ACR-07 |
+| `mcp` | `McpServerConfiguration`, `McpToolConfiguration`, `McpTransportConfiguration` (`io/mcp/config.rs:43-…`), effects typed as `acorn_service::operation::OperationEffect` | Data shapes with an ACRE effect enum; the transport URI is a validated string (no `http::Uri`) | Runtime MCP client; conversion into `OperationEffect`, guarded by an exhaustive round-trip test | ACR-07 |
+| `executors` | `ExecutorBindingConfiguration`, `ExecutorConfiguration` (`io/mcp/configuration.rs:67`) | Data shapes | Executor runtime | ACR-07 |
+| `config` | `sync::Config` = `acorn_core::options::SyncConfig<goose::Inner, llama_swap::Inner, opencode::Inner, vscode::Inner>` (`io/sync/mod.rs:53`) | `SyncConfig` (already in `acorn-core`) over data-only target settings | Target writers, `command_exists`, merge with CLI overrides (`resolve_sync_config`, `:1084`) | ACR-07 |
+| `auth` | `AuthConfiguration`, `AuthProfile`, `AuthResource`, `SharePointSource`, `AuthCache`, `AuthCloud`, `AuthFlow`, `AuthProvider`, `SourceProvider` (`application/auth.rs:25-129`), with pure `Validate` impls (`:260-480`) | All data shapes and their validation (`fluent-uri`, `indexmap`) | `ResolvedProfile` (`:118`), `resolve_profile` (`:174`), and the `From` impls into `acorn_host::auth::{Cloud, GrantFlow, Persistence}` (`:408-436`) | ACR-08 |
+| *(not an attribute)* `cst` | `Option<CstRootNode>`, `#[serde(skip)]` | Not present | Host document wrapper | ACR-09 |
+
+## Host behaviour that stays in `acorn-lib`
+
+Reading, writing and finding configuration files: `read`, `read_json`, `read_jsonc`, `read_yaml`, `write`, `resolve_in` (`application/mod.rs:1077`, `resolve_config_path`), and the `dotenvy` deployment environment (`:816`). Also comment-preserving JSONC rewrites through the CST, `sync`/`sync_and_update` (`:1105-1198`, with `Label`, `owo_colors` and `text_diff_changes_with_color`), and `fallback_repositories`. All of these move onto the host document wrapper. Parsing (`parse_jsonc`, `parse_yaml_or_toml`, `parse_toml`, `parse_ron`, `:861-930`) and serialization (`to_toml`, `to_ron`, `:940-982`) move to `acorn-acre`, returning portable diagnostics in place of `eyre!`.
+
+## Host-path call sites
+
+| Site | Function | Lands in |
+| --- | --- | --- |
+| `application/mod.rs:561` | `GeneralLogbookConfig::validate` (`SafePath::new`) | `acorn-acre`, as `Location::is_canonical_repository_path` plus the `.json` suffix (ACR-06) |
+| `application/mod.rs:1081` | `resolve_in` (`resolve_config_path`) | `acorn-lib` host wrapper |
+| `application/mod.rs:1623` | `ResolvedFolder::source_path` (`SafePath`) | `acorn-lib` host wrapper |
+| `application/mod.rs:1857` | `file_path` (`file_uri_to_path`) | `acorn-lib` host wrapper |
+| `application/mod.rs` | `safe_relative` | Stays in `acorn-lib` with its only caller, `Destination` (ACR-04 refinement) |
+| (removed) | `Repository::parse` | Landed in ACR-04 as `TryFrom<&str> for acorn_acre::BucketSource`, with a pure drive-letter check |
+
+## Vocabulary moved out of `acorn-service` (decision 4, landed in ACR-03)
+
+- **Landed.** `JobId` and `JobSchedule` live in `acorn-acre/src/job/mod.rs` (behind `alloc`), and `WorkflowAction` in `acorn-acre/src/lib.rs`. Their constructors return `acorn_acre::AcreError`. `acorn-service` maps it to `ServiceErrorKind::InvalidInput` with the same message through `From<AcreError> for ServiceError`. `CoalescingState`, `JobTrigger` and `RunState` stay in `acorn-service`. There is no compatibility re-export: `acorn-service` and `acorn_lib::io::workflow` no longer export the three names, and every importer uses `acorn_acre::…`.
+- **Orphan rule.** `From<WorkflowAction> for CheckCategory` became `acorn_service::workflow_check_category`, used by `acorn-lib/src/exec/{config,hooks}.rs`.
+- **What does not move.** `OperationEffect` (`acorn-service/src/operation.rs:25`, used in 8 files) stays in `acorn-service`. Under decision 2, ACRE's MCP tool settings use an `acorn-acre` effect enum that `acorn-lib` converts.
+
+## Findings that refine recorded decisions
+
+- **Decision 1 (dependencies).** The data shapes also need `eserde` (the root derives `eserde::Deserialize` with `#[eserde(compat)]` fields), `serde_with`, `derive_more`, `fluent-uri`, `indexmap` (ordered `auth.profiles`) and `fancy-regex` (`FilterSet` patterns). All are portable workspace dependencies, and all but `indexmap` are already in `acorn-schema`'s tree. `veil` and `secrecy` are not needed, because every secret-bearing field is a runtime-only `#[serde(skip)]` field.
+- **Decision 7 (registry).** The JSON-RPC catalog test (`acorn-service/src/tests/mod.rs:32-44`) pins 7 operation names and has no parity with the 10 WebMCP tools, so registry exposure stays out of scope. Adding the ACRE arm to `validate_standard` in ACR-11 does make `acorn.standard.validate` accept `acre` over JSON-RPC. ACR-11 adds a test for that.
 
 # Acceptance criteria
 
@@ -66,55 +125,11 @@ The owner approved decisions 1–8 as written on 2026-12-16. Changing one now me
 
 # Execution phases
 
-## ACR-01 — Freeze the acorn-acre contract
+## ACR-05 — Move model, registry, runner and daemon values
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `.wiki/refactors/acorn-acre-crate.md`, `ARCHITECTURE.md`
-- Primary integration lock: none (contract only)
-- Outcome: The plan gains a verified type inventory: each ACRE attribute, its current definition, its `acorn-acre` data shape and the runtime type `acorn-lib` converts it into. It also lists the six host-path call sites and where each lands, and the exact files that import `JobId`, `JobSchedule` and `WorkflowAction`. `ARCHITECTURE.md` records `acorn-acre` ownership and the epic exception.
-- Focused validation: re-open each cited file at the current tree. `python3 .claude/skills/planning/scripts/validate_wiki.py .`
-- Handoff: The inventory is recorded in this plan, and ACR-02 becomes ready.
-
-## ACR-02 — Create the crate and add it to the workspace and release workflow
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ACR-01
-- Exact write set: `crates/acorn-acre/Cargo.toml` (new), `crates/acorn-acre/src/lib.rs` (new), `crates/acorn-acre/README.md` (new), `Cargo.toml`, `Cargo.lock`, `scripts/publish-crates.sh`, `.gitlab-ci.yml`, `Makefile`, `docs/src/packages/acorn-acre.md` (new), `docs/src/SUMMARY.md`
-- Primary integration lock: Workspace graph (secondary: CI/build)
-- Outcome: A documented `acorn-acre` crate (decisions 1 and 8) with features `alloc`, `std` (default) and an empty `ron` placeholder. It holds `AcreSchemaVersion` as its first real type, moved from `acorn-lib`, which now imports it. The crate is added to workspace `members`, pinned under `[workspace.dependencies]` at the workspace version, inserted into `publish-crates.sh` after `acorn-schema`, added to the CI release and portability path rules, and added to `make check-wasm` (`alloc` and `alloc,ron`). It gets a package page in the book.
-- Focused validation: `bash scripts/publish-crates.sh --check`; `cargo xtask check-version`; `cargo package -p acorn-acre --list`; `make check-wasm`; `cargo nextest run --package acorn-lib acre`
-- Handoff: The release wiring is live, and later phases only add modules.
-
-## ACR-03 — Move the job and workflow value types into acorn-acre
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ACR-02
-- Exact write set: `crates/acorn-acre/src/job.rs` (new), `crates/acorn-acre/src/lib.rs`, `crates/acorn-service/Cargo.toml`, `crates/acorn-service/src/{job/mod.rs,model.rs,lib.rs}`, plus the import-only updates ACR-01 lists in `acorn-lib`, `acorn-service`, `acorn-daemon`, `acorn-cli`, `acorn-store` and `acorn-server` (31 files at `0a11640c`)
-- Primary integration lock: Service/RPC contract
-- Outcome: `JobId`, the `JobSchedule` value and `WorkflowAction` are owned by `acorn-acre`. `acorn-service` keeps the scheduling behaviour and depends on `acorn-acre`. There is no dependency cycle and no compatibility re-export.
-- Focused validation: `cargo nextest run --package acorn-service`; `cargo nextest run --package acorn-daemon`; `cargo nextest run --package acorn-store`; `make check-wasm`
-- Handoff: `acorn-service` can now depend on ACRE values for ACR-11.
-
-## ACR-04 — Move bucket, folder, member, variable and whitelist values
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ACR-03. No RBC-03 or RBC-04 phase may be in progress.
-- Exact write set: `crates/acorn-acre/src/{bucket.rs,folder.rs,whitelist.rs,lib.rs}` (new modules), `crates/acorn-acre/tests/buckets.rs` (new), `crates/acorn-lib/src/io/config/{mod.rs,bucket/mod.rs,bucket/source.rs,application/mod.rs}`
-- Primary integration lock: API/config roots (secondary: Transfer/archive)
-- Outcome: The bucket data model, its string classification (equivalent to `Repository::parse` with portable path rules), `BucketReference`, folders and registry resolution, members, variables and `WhitelistLookup` live in `acorn-acre`. Bucket transfer, netrc and source adapters stay in `acorn-lib`, as extension traits or functions over the `acorn-acre` types.
-- Focused validation: `cargo nextest run --package acorn-acre`; `cargo nextest run --package acorn-lib config`; the `test_bucket_config_*` and folder fixture tests pass unchanged.
-- Handoff: The CFB projection's bucket types exist in a portable crate.
-
-## ACR-05 — Move model, registry, runner and daemon values
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ACR-04
+- Prerequisites: none (bucket and folder values have landed)
 - Exact write set: `crates/acorn-acre/src/{model.rs,registry.rs,runner.rs,daemon.rs,lib.rs}`, `crates/acorn-acre/tests/models.rs` (new), `crates/acorn-lib/src/io/config/{mod.rs,application/mod.rs}`
 - Primary integration lock: API/config roots
 - Outcome: `ModelEntry`, `RegistryProfile`, `RunnerDetails` and `DaemonConfiguration` are data types in `acorn-acre`. Download and registry behaviour stays in `acorn-lib`.
@@ -129,7 +144,7 @@ The owner approved decisions 1–8 as written on 2026-12-16. Changing one now me
 - Exact write set: `crates/acorn-acre/src/{options.rs,workflow.rs,scripts.rs,lib.rs}`, `crates/acorn-acre/tests/options.rs` (new), `crates/acorn-lib/src/io/config/application/mod.rs`, `crates/acorn-lib/src/exec/manifest.rs`, `crates/acorn-lib/src/io/api/gitlab/policy.rs`, `crates/acorn-lib/src/io/api/powerautomate/config.rs`
 - Primary integration lock: API/config roots
 - Outcome: `ApplicationOptions` (including Power Automate intake), the deployment workflow allowlist, `scriptManifest` and `scripts` each have one data shape in `acorn-acre`. The `feature_configuration` copies are deleted. The runtime types convert from the `acorn-acre` shapes, so feature-on and feature-off builds parse identically.
-- Focused validation: `cargo nextest run --package acorn-acre`; `cargo nextest run --package acorn-lib config`; `cargo check -p acorn-lib --no-default-features --features analysis`; `cargo check -p acorn-lib --all-features`
+- Focused validation: `cargo nextest run --package acorn-acre`; `cargo nextest run --package acorn-lib --features analysis config` (must now pass `test_acre_power_automate_intake_defaults_and_validation` without `agentic`); `cargo check -p acorn-lib --no-default-features --features analysis`; `cargo check -p acorn-lib --all-features`
 - Handoff: The feature-dependent schema drift is gone.
 
 ## ACR-07 — Add data shapes for endpoints, MCP, executors and sync targets
@@ -202,7 +217,7 @@ The owner approved decisions 1–8 as written on 2026-12-16. Changing one now me
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACR-01 through ACR-12
+- Prerequisites: ACR-05 through ACR-12
 - Exact write set: `README.md`, `docs/src/concepts/acre.md`, `.wiki/refactors/acorn-acre-crate.md`, `.wiki/refactors/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: none (serialized final gates)
 - Outcome: Users learn that the ACRE parser is available as `acorn-acre`, with its features. The serialized gates pass, including the release-list check, and the plan is retired with its index, network and lane entries. The first tagged release after this plan publishes `acorn-acre`, and that crates.io page is the external evidence.

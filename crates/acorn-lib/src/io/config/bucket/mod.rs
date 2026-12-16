@@ -1,5 +1,5 @@
 //! Bucket transfer and local copy logic
-use self::source::{ArchiveBucketSource, BucketInput, BucketSourceAdapter, RepositoryBucketSource};
+use self::source::{ArchiveBucketSource, BucketSourceAdapter, RepositoryBucketSource};
 #[cfg(feature = "netrc")]
 use crate::io::http::{download_with_progress_netrc, NetrcDownloadOptions};
 use crate::io::{
@@ -16,9 +16,7 @@ use acorn_host::{http::HttpPolicy, netrc::Netrc};
 use bon::Builder;
 use color_eyre::eyre::eyre;
 use futures::{future, stream, StreamExt, TryStreamExt};
-use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_with::skip_serializing_none;
 pub use source::{BagArchive, BucketSource, BucketSourceIdentity, BucketSourceKind};
 use std::path::{Path, PathBuf};
 
@@ -33,11 +31,10 @@ pub enum SourceInput {
     /// URI or local path that must be classified before it can be transferred.
     Uri(String),
 }
-/// Configured collection of research activity files
-#[skip_serializing_none]
-#[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize)]
-#[serde(rename_all = "camelCase", try_from = "BucketInput")]
-#[schemars(!try_from)]
+/// Collection of research activity files being transferred.
+///
+/// Configured buckets are [`acorn_acre::Bucket`] values and convert into this runtime type, which can also hold a verified BagIt archive payload.
+#[derive(Builder, Clone, Debug)]
 #[builder(start_fn = init)]
 pub struct Bucket {
     /// Bucket name
@@ -257,6 +254,12 @@ impl ResolvedBucket {
 impl From<Bucket> for SourceInput {
     fn from(value: Bucket) -> Self {
         Self::Bucket(value)
+    }
+}
+impl TryFrom<acorn_acre::Bucket> for SourceInput {
+    type Error = color_eyre::eyre::Report;
+    fn try_from(value: acorn_acre::Bucket) -> Result<Self, Self::Error> {
+        Bucket::try_from(value).map(Self::Bucket)
     }
 }
 impl From<String> for SourceInput {

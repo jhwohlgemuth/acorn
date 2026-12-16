@@ -1,4 +1,5 @@
 //! Stable service error categories independent of transport details.
+use acorn_acre::AcreError;
 use acorn_core::prelude::{String, ToString};
 use core::fmt;
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,11 @@ impl fmt::Display for ServiceError {
             | Some(path) => write!(formatter, "{path}: {}", self.message),
             | None => formatter.write_str(&self.message),
         }
+    }
+}
+impl From<AcreError> for ServiceError {
+    fn from(value: AcreError) -> Self {
+        Self::new(ServiceErrorKind::InvalidInput, value.message())
     }
 }
 impl From<serde_json::Error> for ServiceError {

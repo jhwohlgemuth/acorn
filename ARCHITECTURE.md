@@ -20,6 +20,7 @@ ACORN product crates live under `crates/`; repository-only tooling and shared as
 ```text
 acorn/
 ├── crates/
+│   ├── acorn-acre/     # Portable ACRE data model (extraction from acorn-lib in progress)
 │   ├── acorn-cli/      # Native CLI composition root and embedded presentation assets
 │   ├── acorn-analysis/ # Portable findings, FAIR checks, and readability analysis
 │   ├── acorn-cmd/      # Portable command specifications and bounded native execution
@@ -197,6 +198,7 @@ The planned dependency direction is:
 acorn-core
     |
 acorn-schema
+    +--> acorn-acre      (created; extraction in progress)
     +--> acorn-analysis
     +--> acorn-api
     +--> acorn-export
@@ -213,6 +215,8 @@ acorn-lib          = remaining host implementations during migration
 Port traits belong to the portable domain or service that consumes them. `acorn-host`, `acorn-store`, and `acorn-wasm` provide concrete implementations; `acorn-service` orchestrates use cases without depending on a native adapter. `acorn-lib` shrinks as consumers migrate directly to each owning crate and does not retain ownership-masking re-exports.
 
 `acorn-wasm` consumes `acorn-analysis`, `acorn-schema`, and `acorn-service` directly. It does not import `acorn-lib` or native host adapters.
+
+`acorn-acre` (created; extraction in progress, see `.wiki/refactors/acorn-acre-crate.md`) will own ACRE. It holds `AcreSchemaVersion`, which `acorn-lib` imports only under its `analysis` feature, the job vocabulary (`JobId`, `JobSchedule`, `WorkflowAction`) that `acorn-service`, `acorn-daemon`, `acorn-store`, `acorn-server` and `acorn-cli` import directly, and the bucket, folder, variable-reference and whitelist values. `acorn-lib` converts a configured `acorn_acre::Bucket` into its runtime transfer `Bucket`, which alone can hold a verified BagIt archive, and keeps folder destination resolution (`FolderRegistry`, `Destination`, `FolderSource`). When complete it will own its data model, parsing from JSON, JSONC, YAML and TOML, RON behind the optional `ron` feature, and validation. It will depend only on `acorn-core`, `acorn-schema` and portable serde crates, and build for `wasm32-unknown-unknown`. ACRE is the single exception to the rule that a schema stays a module of its owning package: other applications reuse it, and it has its own `schemaVersion`. `acorn-acre` holds data-only shapes for every attribute. `acorn-lib` keeps host behaviour (file I/O, JSONC comment-preserving rewrites, path resolution, sync, transfer, terminal output) in a host document wrapper, and converts the data shapes into its runtime types. The job and workflow vocabulary that ACRE declares (`JobId`, `JobSchedule`, `WorkflowAction`) moves from `acorn-service` into `acorn-acre`, so `acorn-service` and `acorn-wasm` can validate ACRE without a dependency cycle. Secrets are never part of the ACRE data shapes: runtime tokens on endpoints and runners stay `#[serde(skip)]` fields of `acorn-lib` types.
 
 ## Cross-cutting rules
 

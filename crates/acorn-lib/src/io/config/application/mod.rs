@@ -11,7 +11,7 @@ use crate::io::api::powerautomate::PowerAutomateConfig;
 use crate::{
     io::{
         api::Endpoint,
-        config::{bucket, ron, Bucket, ModelEntry, RegistryProfile, RunnerDetails, SourceInput},
+        config::{ron, ModelEntry, RegistryProfile, RunnerDetails, SourceInput},
         mcp::{config::McpServerConfiguration, ExecutorBindingConfiguration},
         read_file, sync,
         sync::ConfigExt,
@@ -25,28 +25,30 @@ use crate::{
         text_diff_changes_with_color,
     },
 };
+use acorn_acre::{
+    AcreSchemaVersion, Bucket, BucketReference, Folder, FolderOptions, JobId, JobSchedule, VariableReferences, WhitelistLookup, WorkflowAction,
+};
 use acorn_core::Diagnostic;
 use acorn_core::{
     prelude::{HashMap, HashSet},
     time::{Seconds, UnitOfTime},
     util::{decode_toml_value, detect_json, encode_toml_value, split_list, MimeType, ParseOptionsExt, ValueExt},
     validation::ValidationError,
-    Location, Scheme, SimpleOrDetailed,
+    Location, Scheme,
 };
 use acorn_host::{
     config::resolve_config_path,
     fs::{file_uri_to_path, SafePath},
     terminal::Label,
 };
+use acorn_schema::bucket::BucketSourceIdentity;
 use acorn_schema::{
     codec::DocumentCodec,
     hardware::memory::Memory,
     validation::{is_identifier, Validate, ValidationReport},
     OneOrMany,
 };
-use acorn_service::{JobId, JobSchedule, WorkflowAction};
 use alloc::collections::{BTreeMap, BTreeSet};
-use bon::Builder;
 use color_eyre::eyre::{eyre, Report};
 use core::{
     iter::once,
@@ -60,7 +62,6 @@ use jsonc_parser::{parse_to_serde_value, ParseOptions};
 use owo_colors::OwoColorize;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_with::skip_serializing_none;
 use std::{
     env,
     path::{Path, PathBuf},
@@ -71,9 +72,9 @@ use tracing::{error, info};
 pub mod auth;
 /// Configuration-only representations retained when optional execution features are disabled.
 pub mod feature_configuration {
+    use acorn_acre::WorkflowAction;
     use acorn_core::util::MimeType;
     use acorn_core::OneOrMany;
-    use acorn_service::WorkflowAction;
     use alloc::collections::BTreeMap;
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -257,25 +258,6 @@ pub mod feature_configuration {
 pub const SCRIPT_OPTION_ROOTS: [&str; 2] = ["scripts", "scriptManifest"];
 /// Root attributes that have no `options` counterpart and are excluded from option coverage.
 pub const UNGOVERNED_ROOT_ATTRIBUTES: [&str; 3] = ["schemaVersion", "config", "options"];
-/// Supported Application Configuration for Research Enablement schema versions.
-///
-/// Version 1 documents are not supported. Migrate them to 2.0.0 before use.
-#[derive(Clone, Copy, Debug, Default, Eq, eserde::Deserialize, JsonSchema, PartialEq, Serialize)]
-pub enum AcreSchemaVersion {
-    /// ACRE schema version 2.0.0.
-    #[default]
-    #[serde(rename = "2.0.0")]
-    V2_0_0,
-}
-/// Reference to one configured bucket, by unique identifier or zero-based array index.
-#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-#[serde(untagged)]
-pub enum BucketReference {
-    /// Unique bucket identifier.
-    Identifier(String),
-    /// Zero-based index into the configured `buckets` array.
-    Index(usize),
-}
 /// Resolved destination for one folder.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Destination {
@@ -599,46 +581,6 @@ pub struct Entry {
     #[serde(default)]
     pub absolute: bool,
 }
-/// One registered destination folder shared by intake and reporting.
-///
-/// A string entry is shorthand for an object with only `id`.
-#[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-#[serde(from = "SimpleOrDetailed<String, FolderDetailsInput>")]
-pub struct Folder {
-    /// Stable identifier. Aliases and the default path derive from this value.
-    pub id: String,
-    /// Routing aliases, including folder names, that resolve to this folder.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub aliases: Option<OneOrMany<String>>,
-    /// Destination bucket this folder belongs to. Association never alters path precedence or grants access.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bucket: Option<BucketReference>,
-    /// Inline member allowlist for intake authorization.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub members: Option<OneOrMany<String>>,
-    /// Destination index path, relative unless it is an absolute URI.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
-    /// Environment-variable references scoped to this folder.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub variables: Option<VariableReferences>,
-}
-#[derive(Deserialize, JsonSchema)]
-struct FolderDetailsInput {
-    id: String,
-    aliases: Option<OneOrMany<String>>,
-    bucket: Option<BucketReference>,
-    members: Option<OneOrMany<String>>,
-    path: Option<String>,
-    variables: Option<VariableReferences>,
-}
-/// Shared destination resolution settings.
-#[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-pub struct FolderOptions {
-    /// Absolute local or remote URI used as the base for relative folder paths.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub root: Option<String>,
-}
 /// Immutable routing snapshot derived from the ACRE document.
 ///
 /// This is the routing half of [`ApplicationConfiguration`]: owned, `Send`, and `Sync`, so intake services can hold it without the JSONC comment-preserving tree.
@@ -676,7 +618,7 @@ pub struct PowerAutomateIntake {
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct RegisteredBucket {
-    identity: bucket::BucketSourceIdentity,
+    identity: BucketSourceIdentity,
     name: Option<String>,
     project: Option<String>,
 }
@@ -699,28 +641,10 @@ pub struct ScriptOptions {
     #[serde(default = "scripts_enabled_by_default")]
     pub enabled: bool,
 }
-/// Environment-variable references declared at the document root or on one folder.
-#[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
-pub struct VariableReferences {
-    /// Name of one environment variable holding the member allowlist.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub members: Option<String>,
-    /// Operator-defined references keyed by catalog name, valued by environment-variable name.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub custom: BTreeMap<String, String>,
-}
-/// Whitelist entry for downloadable items
-/// ### Note
-/// An empty whitelist is interpreted to mean there are no restrictions and any item will be allowed
-#[skip_serializing_none]
-#[derive(Builder, Clone, Debug, Deserialize, JsonSchema, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[builder(start_fn = init)]
-pub struct WhitelistLookup {
-    /// Whitelisted buckets
-    pub buckets: Option<OneOrMany<String>>,
-    /// Whitelisted model IDs/URLs, or one URL to a JSON whitelist document
-    pub models: Option<OneOrMany<String>>,
+/// Host filesystem resolution for an ACRE folder's local index.
+pub trait FolderSource {
+    /// Resolve the selected index beneath one local root and retain its repository-relative path.
+    fn source_path(&self, root: &Path) -> ApiResult<(String, PathBuf)>;
 }
 impl ApplicationConfiguration {
     /// Return whether one submitter may submit to the folder selected by `selector`.
@@ -733,13 +657,11 @@ impl ApplicationConfiguration {
     /// Return the bucket referenced by one folder association.
     ///
     /// A reference never alters path precedence or grants access; it only names the owning bucket.
+    /// A name must match exactly one bucket, the same rule [`FolderRegistry`] applies during routing.
     pub fn bucket(&self, reference: &BucketReference) -> ApiResult<&Bucket> {
         let buckets = self.buckets.as_ref().map(OneOrMany::as_slice).unwrap_or_default();
-        let bucket = match reference {
-            | BucketReference::Identifier(identifier) => buckets.iter().find(|bucket| bucket.name.as_deref() == Some(identifier.as_str())),
-            | BucketReference::Index(index) => buckets.get(*index),
-        };
-        bucket.ok_or_else(|| eyre!("Bucket reference '{reference:?}' does not resolve to a configured bucket"))
+        let bucket = reference.resolve(buckets, |bucket| bucket.name.as_deref());
+        bucket.map_err(Report::from)
     }
     /// Return the effective intake members for one folder, or for the whole document when `selector` is `None`.
     ///
@@ -999,10 +921,7 @@ impl ApplicationConfiguration {
                 .map(|bucket| RegisteredBucket {
                     identity: bucket.source.identity(),
                     name: bucket.name.clone(),
-                    project: match &bucket.source {
-                        | bucket::BucketSource::Repository(repository) => repository.project_path(),
-                        | _ => None,
-                    },
+                    project: bucket.source.project(),
                 })
                 .collect(),
             folders: self.folders.clone().unwrap_or_default().into_vec(),
@@ -1066,7 +985,7 @@ impl ApplicationConfiguration {
                 .and_then(|options| options.folders.as_ref())
                 .and_then(|folders| folders.root.clone());
             let project = self.power_automate().map(|automation| automation.gitlab_project.as_str());
-            let path = folder.path.clone().unwrap_or_else(|| format!("{}/index.json", folder.id));
+            let path = folder.path_or_default();
             Destination::new(&path, root.as_deref(), project).map(|destination| ResolvedFolder {
                 folder: folder.clone(),
                 destination,
@@ -1097,7 +1016,10 @@ impl ApplicationConfiguration {
     /// The result may be empty; callers decide whether an empty selection is an error because the message is specific to each command.
     pub fn sources(config: &Option<PathBuf>, values: &[String]) -> ApiResult<Vec<SourceInput>> {
         match Self::resolve(config) {
-            | Some(path) => Self::read(path).map(|content| content.buckets.unwrap_or_default().into_iter().map(SourceInput::from).collect()),
+            | Some(path) => {
+                let content = Self::read(path);
+                content.and_then(|content| content.buckets.unwrap_or_default().into_iter().map(SourceInput::try_from).collect())
+            }
             | None => Ok(values.iter().cloned().map(SourceInput::from).collect()),
         }
     }
@@ -1612,15 +1534,9 @@ impl Validate for Entry {
         error.map_or(Ok(()), |(path, error)| Err(ValidationReport::from_error(path, error)))
     }
 }
-impl Folder {
-    /// Return whether this folder answers to a canonical identifier or one configured alias.
-    pub fn selects(&self, selector: &str) -> bool {
-        self.id == selector || self.aliases.as_ref().is_some_and(|aliases| aliases.iter().any(|alias| alias == selector))
-    }
-    /// Resolve the selected index beneath one local root and retain its repository-relative path.
-    pub fn source_path(&self, root: &Path) -> ApiResult<(String, PathBuf)> {
-        let relative = self.path.clone().unwrap_or_else(|| format!("{}/index.json", self.id));
-        SafePath::new(relative)
+impl FolderSource for Folder {
+    fn source_path(&self, root: &Path) -> ApiResult<(String, PathBuf)> {
+        SafePath::new(self.path_or_default())
             .map_err(|why| eyre!(why))
             .and_then(|path| path.materialize_under(root).map_err(Into::into))
             .and_then(|path| {
@@ -1633,47 +1549,13 @@ impl Folder {
             })
     }
 }
-impl From<SimpleOrDetailed<String, FolderDetailsInput>> for Folder {
-    fn from(value: SimpleOrDetailed<String, FolderDetailsInput>) -> Self {
-        match value {
-            | SimpleOrDetailed::Simple(id) => Self { id, ..Self::default() },
-            | SimpleOrDetailed::Detailed(FolderDetailsInput {
-                id,
-                aliases,
-                bucket,
-                members,
-                path,
-                variables,
-            }) => Self {
-                id,
-                aliases,
-                bucket,
-                members,
-                path,
-                variables,
-            },
-        }
-    }
-}
 impl FolderRegistry {
     fn associated_bucket(&self, selector: &str) -> ApiResult<Option<&RegisteredBucket>> {
         self.folder(selector).and_then(|folder| match &folder.bucket {
             | None => Ok(None),
-            | Some(BucketReference::Index(index)) => self
-                .buckets
-                .get(*index)
-                .map(Some)
-                .ok_or_else(|| eyre!("Bucket index {index} does not resolve")),
-            | Some(BucketReference::Identifier(name)) => {
-                let registered_bucket = self
-                    .buckets
-                    .iter()
-                    .filter(|bucket| bucket.name.as_ref() == Some(name))
-                    .collect::<Vec<_>>();
-                match registered_bucket.as_slice() {
-                    | [bucket] => Ok(Some(*bucket)),
-                    | _ => Err(eyre!("Bucket name '{name}' does not resolve uniquely")),
-                }
+            | Some(reference) => {
+                let bucket = reference.resolve(&self.buckets, |bucket| bucket.name.as_deref());
+                bucket.map(Some).map_err(Report::from)
             }
         })
     }
@@ -1685,7 +1567,7 @@ impl FolderRegistry {
         })
     }
     /// Resolve a folder's bucket association without retaining credentials or positional references.
-    pub fn bucket_identity(&self, selector: &str) -> ApiResult<Option<bucket::BucketSourceIdentity>> {
+    pub fn bucket_identity(&self, selector: &str) -> ApiResult<Option<BucketSourceIdentity>> {
         self.associated_bucket(selector)
             .map(|bucket| bucket.map(|bucket| bucket.identity.clone()))
     }
@@ -1731,7 +1613,7 @@ impl FolderRegistry {
     /// Return one folder resolved against its configured destination.
     pub fn resolve_folder(&self, selector: &str) -> ApiResult<ResolvedFolder> {
         self.folder(selector).and_then(|folder| {
-            let path = folder.path.clone().unwrap_or_else(|| format!("{}/index.json", folder.id));
+            let path = folder.path_or_default();
             Destination::new(&path, self.root.as_deref(), self.project.as_deref()).map(|destination| ResolvedFolder {
                 folder: folder.clone(),
                 destination,

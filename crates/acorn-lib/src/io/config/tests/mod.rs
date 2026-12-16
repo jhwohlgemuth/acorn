@@ -16,19 +16,19 @@ use crate::{
             },
             transfer::{count_image_files, count_json_files, has_image_extension, operations_complete_message, transfer_bucket_files, TransferItem},
         },
-        read_file, InputOutput, Parse,
+        read_file, InputOutput,
     },
     util::constants::app::{
         DEFAULT_CONFIG_FILENAMES, DEFAULT_INTAKE_MAX_FILE, DEFAULT_INTAKE_MAX_RECORD, DEFAULT_INTAKE_PATH, DEFAULT_INTAKE_POLL_INTERVAL_SECS,
         GITLAB_CREDENTIAL_VARIABLE_PAIRS,
     },
 };
+use acorn_acre::{AcreSchemaVersion, BucketReference, Folder, WorkflowAction};
 use acorn_core::time::{Seconds, UnitOfTime};
 use acorn_core::{options::CommonRuntime, Location, OneOrMany, Repository};
 use acorn_host::fs::{FsError, SafePath};
 use acorn_schema::hardware::memory::Memory;
 use acorn_schema::validation::Validate;
-use acorn_service::WorkflowAction;
 use alloc::collections::BTreeSet;
 use fancy_regex::Regex;
 use secrecy::ExposeSecret;
@@ -441,6 +441,14 @@ fn test_acre_resolves_bucket_references() {
     assert!(configuration.validate().is_ok());
     let missing = ApplicationConfiguration::parse(r#"{"folders":[{"id":"pilot","bucket":3}]}"#).expect("parse out-of-range bucket");
     assert!(missing.validate().is_err());
+    let ambiguous = ApplicationConfiguration::parse(
+        r#"{"buckets":[{"name":"nssd","source":"./one"},{"name":"nssd","source":"./two"}],"folders":[{"id":"pilot","bucket":"nssd"}]}"#,
+    )
+    .expect("parse duplicate bucket names");
+    let message = format!("{:?}", ambiguous.validate().expect_err("ambiguous bucket name must fail validation"));
+    assert!(message.contains("folders[0].bucket"), "{message}");
+    assert!(message.contains("Bucket name 'nssd' does not resolve uniquely"), "{message}");
+    assert!(ambiguous.registry().bucket_identity("pilot").is_err());
 }
 #[test]
 fn test_acre_schema_has_human_title_and_feature_independent_fields() {
@@ -705,29 +713,6 @@ fn test_bucket_legacy_aliases_normalize_and_serialize_to_source() {
             }
         })
     );
-}
-#[test]
-fn test_bucket_shorthand_classification_is_exact_and_fallible() {
-    let local = Bucket::try_from("../science").unwrap();
-    let github = Bucket::try_from("https://www.github.com/acme/science").unwrap();
-    let lookalike = Bucket::try_from("https://github.com.example/acme/science").unwrap();
-    assert!(Repository::parse("https://github.com/acme/science").unwrap().is_git_hub());
-    assert!(matches!(local.source, BucketSource::Repository(Repository::Git { .. })));
-    assert!(matches!(github.source, BucketSource::Repository(Repository::GitHub { .. })));
-    assert!(matches!(lookalike.source, BucketSource::Repository(Repository::GitLab { id: None, .. })));
-    [
-        "",
-        " https://github.com/acme/science",
-        "http://github.com/acme/science",
-        "ssh://git@github.com/acme/science",
-        "https://user:secret@github.com/acme/science",
-        "https://",
-        "oci://registry.example/acme/science:latest",
-    ]
-    .into_iter()
-    .for_each(|value| assert!(Bucket::try_from(value).is_err(), "{value} should be rejected"));
-    let message = Bucket::try_from("https://user:secret@github.com/acme/science").unwrap_err().to_string();
-    assert!(!message.contains("secret"));
 }
 #[test]
 fn test_bucket_shorthand_normalizes_across_json_jsonc_and_yaml() {

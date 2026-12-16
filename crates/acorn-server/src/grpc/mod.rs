@@ -1,12 +1,13 @@
 //! Authenticated typed gRPC adapter for the canonical application service.
 use crate::proto;
+use acorn_acre::WorkflowAction;
 use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{CheckCategory, CheckSeverity};
 use acorn_core::util::{constant_time_eq, MimeType};
 use acorn_service::{
     AcornService, CheckReadabilityRequest, CheckReadabilityResponse, Diagnostic, FileChange, FileChangeKind, ProcessRepositoryRequest,
     ProcessRepositoryResponse, RepositoryFileInput, ServiceError, ServiceErrorKind, ValidateResearchActivityRequest,
-    ValidateResearchActivityResponse, VocabularyFuzzyMode, WorkflowAction, WorkflowFileReport,
+    ValidateResearchActivityResponse, VocabularyFuzzyMode, WorkflowFileReport,
 };
 use alloc::sync::Arc;
 use tonic::metadata::MetadataValue;

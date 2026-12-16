@@ -13,7 +13,7 @@ use crate::{
 #[cfg(feature = "exec")]
 use acorn::exec::config::ExecutionOrigin;
 #[cfg(feature = "exec")]
-use acorn::io::workflow::{Workflow, WorkflowAction};
+use acorn::io::workflow::Workflow;
 use acorn::{
     analyzer::{
         diff::DiffFormat,
@@ -39,6 +39,8 @@ use acorn::{
     util::{constants::env::READABILITY_METRIC, print_values_as_table},
     LocationExt,
 };
+#[cfg(feature = "exec")]
+use acorn_acre::WorkflowAction;
 use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{Check, CheckBatch, CheckCategory, CheckSummary, FairProfile, StandardCheckCapabilities};
 use acorn_core::{

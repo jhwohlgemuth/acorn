@@ -5,8 +5,6 @@ use crate::{
 };
 #[cfg(feature = "exec")]
 use acorn::exec::config::ExecutionOrigin;
-#[cfg(feature = "exec")]
-use acorn::io::workflow::WorkflowAction;
 use acorn::{
     fail,
     io::{
@@ -20,6 +18,8 @@ use acorn::{
     },
     util::{constants::app::DISPLAY_PATH_CHARACTER_COUNT, StringConversion},
 };
+#[cfg(feature = "exec")]
+use acorn_acre::WorkflowAction;
 use acorn_core::{options::CommonRuntime, Location};
 use acorn_diff::unified_diff;
 use acorn_host::terminal::Label;

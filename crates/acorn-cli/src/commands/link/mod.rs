@@ -4,9 +4,9 @@ use acorn::exec::config::ExecutionOrigin;
 use acorn::io::config::application::ApplicationConfiguration;
 #[cfg(not(feature = "exec"))]
 use acorn::io::config::application::Hook;
-#[cfg(feature = "exec")]
-use acorn::io::workflow::WorkflowAction;
 use acorn::io::workflow::{self, Workflow, WorkflowExtension};
+#[cfg(feature = "exec")]
+use acorn_acre::WorkflowAction;
 use acorn_core::options::CommonRuntime;
 use acorn_core::Location;
 use acorn_schema::standard::rads::ResearchActivity;

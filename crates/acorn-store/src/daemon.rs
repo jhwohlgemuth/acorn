@@ -1,6 +1,7 @@
 //! Versioned SQLite storage for configured daemon jobs and bounded run history.
+use acorn_acre::JobId;
 use acorn_service::registry::DurableOperations;
-use acorn_service::{JobId, JobTrigger, RunState, ServiceError, ServiceErrorKind, ServiceResult};
+use acorn_service::{JobTrigger, RunState, ServiceError, ServiceErrorKind, ServiceResult};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -273,13 +274,14 @@ impl DurableOperations for DaemonStore {
             .parse::<i64>()
             .map_err(|_| ServiceError::new(ServiceErrorKind::InvalidInput, "invalid daemon run ID"))
             .and_then(|id| self.run(id).map_err(service_storage_error))
-            .and_then(|run| match run {
-                | None => Ok(false),
-                | Some(record) => JobId::try_from(record.job_id).and_then(|job| {
-                    self.enqueue(&job, JobTrigger::Replay)
-                        .map_err(service_storage_error)
-                        .map(|queued| queued.is_some())
-                }),
+            .and_then(|run| {
+                run.map_or(Ok(false), |record| {
+                    JobId::try_from(record.job_id).map_err(ServiceError::from).and_then(|job| {
+                        self.enqueue(&job, JobTrigger::Replay)
+                            .map_err(service_storage_error)
+                            .map(|queued| queued.is_some())
+                    })
+                })
             })
     }
 }

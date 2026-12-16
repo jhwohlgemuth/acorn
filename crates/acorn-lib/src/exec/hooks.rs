@@ -6,11 +6,12 @@ use super::result::RhaiExt;
 use super::runtime::{RhaiRuntime, Runtime};
 use crate::analyzer::Check;
 use crate::io::config::application::Hook;
-use crate::io::workflow::WorkflowAction;
 use crate::io::{jsonc_parse_value, ApiResult, ContentDigest, FromPath};
+use acorn_acre::WorkflowAction;
 use acorn_core::prelude::{String, Vec};
 use acorn_core::util::MimeType;
 use acorn_host::fs::read_text;
+use acorn_service::workflow_check_category;
 use bon::Builder;
 use color_eyre::eyre::eyre;
 use jiff::Timestamp;
@@ -169,7 +170,7 @@ impl Resolved {
                                     .map(|(finding_index, finding)| {
                                         let index = document_index.saturating_mul(100).saturating_add(finding_index);
                                         let mut check = Check::from(finding);
-                                        check.category = hook.into();
+                                        check.category = workflow_check_category(hook);
                                         check.with_index(index).with_uri(Some(source.to_string()))
                                     })
                                     .collect::<Vec<_>>();

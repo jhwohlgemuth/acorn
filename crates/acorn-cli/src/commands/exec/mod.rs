@@ -13,7 +13,7 @@ use acorn::exec::manifest::ScriptManifest;
 #[cfg(feature = "exec")]
 use acorn::io::config::application::Hook;
 #[cfg(feature = "exec")]
-use acorn::io::workflow::WorkflowAction;
+use acorn_acre::WorkflowAction;
 #[cfg(feature = "exec")]
 use acorn_analysis::Check;
 #[cfg(feature = "exec")]

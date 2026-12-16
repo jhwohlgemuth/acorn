@@ -1,7 +1,8 @@
 #![allow(clippy::indexing_slicing)]
 
 use super::*;
-use acorn_service::{InvocationContext, JobId, JobTrigger, MethodName, POLICY_DENIED};
+use acorn_acre::JobId;
+use acorn_service::{InvocationContext, JobTrigger, MethodName, POLICY_DENIED};
 use core::net::SocketAddr;
 use serde_json::json;
 use std::net::TcpListener;
@@ -316,7 +317,7 @@ mod reload_tests {
     #![allow(clippy::indexing_slicing)]
 
     use super::*;
-    use acorn_service::JobId;
+    use acorn_acre::JobId;
     use core::net::SocketAddr;
     use serde_json::{json, Value};
     use std::net::TcpListener;
@@ -743,8 +744,9 @@ mod scheduler_tests {
     use crate::runner::RunLimits;
     use crate::scheduler::{ActiveRun, Event, EventKindExt, Runtime, Scheduler, SchedulerError, SchedulerSnapshot, Slot};
     use acorn::io::config::DaemonJobConfiguration;
+    use acorn_acre::JobSchedule;
     use acorn_core::time::{Seconds, UnitOfTime};
-    use acorn_service::{CoalescingState, JobSchedule, JobTrigger};
+    use acorn_service::{CoalescingState, JobTrigger};
     use acorn_store::daemon::DaemonStore;
     use alloc::{collections::BTreeMap, sync::Arc};
     use core::cell::Cell;
@@ -896,7 +898,7 @@ mod scheduler_tests {
         .expect("job configuration");
         let job = JobConfig::try_from(wire).expect("validated job");
         let store = Arc::new(DaemonStore::open(folder.path().join("runs.db")).expect("store"));
-        let id = acorn_service::JobId::new("paused-job").expect("job ID");
+        let id = acorn_acre::JobId::new("paused-job").expect("job ID");
         let (scheduler, handle) = Scheduler::new(vec![job], Arc::clone(&store), folder.path().join("acorn"), RunLimits::default());
         let (ready, announced) = oneshot::channel();
         let worker = tokio::task::spawn_blocking(move || {
@@ -1135,8 +1137,9 @@ mod scheduler_tests {
 }
 
 mod store_tests {
+    use acorn_acre::JobId;
     use acorn_service::registry::DurableOperations;
-    use acorn_service::{JobId, JobTrigger, RunState};
+    use acorn_service::{JobTrigger, RunState};
     use acorn_store::daemon::{DaemonStore, StoreError};
     use alloc::sync::Arc;
     use tempfile::tempdir;

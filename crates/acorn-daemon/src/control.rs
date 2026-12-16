@@ -2,8 +2,9 @@
 use crate::config::{DaemonConfig, JobConfig};
 use crate::reload;
 use crate::scheduler::{SchedulerError, SchedulerHandle};
+use acorn_acre::{JobId, WorkflowAction};
 use acorn_service::registry::DurableOperations;
-use acorn_service::{AcornService, JobId, OperationEffects, OperationRegistry, ServiceError, ServiceErrorKind, ServiceResult, WorkflowAction};
+use acorn_service::{AcornService, OperationEffects, OperationRegistry, ServiceError, ServiceErrorKind, ServiceResult};
 use acorn_store::daemon::{DaemonStore, RunRecord, StoreError};
 use alloc::sync::Arc;
 use schemars::JsonSchema;

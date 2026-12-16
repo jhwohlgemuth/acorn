@@ -26,6 +26,7 @@ bench = false
 maintenance = { status = "actively-developed" }
 
 [dependencies]
+acorn-acre = { workspace = true, features = ["alloc"], optional = true }
 acorn-analysis = { workspace = true, optional = true }
 acorn-cmd = { workspace = true, default-features = false, optional = true }
 acorn-core = { workspace = true, default-features = false }
@@ -180,6 +181,7 @@ db = ["std", "dep:rusqlite"]
 unicode = ["std", "console/std"]
 agentic = ["analysis", "dep:axum", "dep:dprint-core", "dep:dprint-plugin-json", "dep:pretty_yaml", "dep:rmcp", "dep:tempfile", "dep:tower", "rmcp/server", "rmcp/transport-io"]
 analysis = [
+  "dep:acorn-acre",
   "dep:acorn-analysis",
   "dep:acorn-service",
   "acorn-analysis/analysis",

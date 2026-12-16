@@ -2,6 +2,7 @@ use super::transaction::{Artifacts, StagedFile, StagedFiles};
 use super::*;
 #[cfg(feature = "analysis")]
 use crate::analyzer::{Check, CheckCategory};
+use acorn_acre::WorkflowAction;
 use acorn_core::options::CommonRuntime;
 use acorn_schema::enrichment::Provider;
 use acorn_schema::standard::cff::Cff;
