@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { extname, resolve, sep } from 'node:path';
+import { dirname, extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 
 const root = resolve(process.argv[2] || 'target/dx/acorn-web/release/web/public');
@@ -17,16 +19,29 @@ const server = createServer(async (request, response) => {
 });
 await mkdir(output, { recursive: true });
 await new Promise(ready => server.listen(0, '127.0.0.1', ready));
+const ACCESS = 'oakley-smoke-access-bearer-0123456789';
+const servicePort = 18000 + (process.pid % 1000);
+const serviceOrigin = `http://127.0.0.1:${servicePort}`;
+const serviceLogs = [];
+const service = spawn(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), '../assistant/server/main.ts')], {
+    env: { ...process.env, ACORN_ASSISTANT_ACCESS: ACCESS, ACORN_ASSISTANT_ORIGINS: `http://127.0.0.1:${server.address().port}`, ACORN_ASSISTANT_PORT: String(servicePort), ACORN_ASSISTANT_DEADLINE_MS: '7000' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+});
+await new Promise((ready, fail) => { service.stdout.on('data', chunk => { serviceLogs.push(...String(chunk).trim().split('\n')); if (String(chunk).includes('listening')) ready(); }); service.on('exit', fail); });
 try {
     for (const [engine, launcher] of [['chromium', chromium], ['webkit', webkit]].filter(([engine]) => !process.env.ACORN_BROWSER_ENGINE || process.env.ACORN_BROWSER_ENGINE === engine)) {
-        const browser = await launcher.launch();
+        const browser = await launcher.launch(engine === 'chromium' && process.env.ACORN_CHROMIUM_PATH ? { executablePath: process.env.ACORN_CHROMIUM_PATH } : {});
         try {
             const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
             const errors = [];
             const external = [];
             const origin = `http://127.0.0.1:${server.address().port}`;
             page.on('pageerror', error => errors.push(error.message));
-            page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) external.push(request.url()); });
+            const serviceRequests = [];
+            page.on('request', request => {
+                if (request.url().startsWith(serviceOrigin)) serviceRequests.push({ method: request.method(), path: new URL(request.url()).pathname, headers: request.headers() });
+                else if (/^https?:/.test(request.url()) && !request.url().startsWith(origin)) external.push(request.url());
+            });
             await page.addInitScript(() => {
                 localStorage.setItem('acorn-oakley-hidden', 'false');
                 window.nativeCalls = [];
@@ -40,8 +55,8 @@ try {
             const settings = panel.locator('#oakley-settings');
             assert.equal(await settings.evaluate(element => element.open), false, 'Settings start collapsed');
             assert.equal(await panel.getByRole('button', { name: 'Send', exact: true }).isVisible(), true);
-            const notice = panel.getByRole('note', { name: 'Desktop required' });
-            await notice.getByText('Chat requires ACORN Desktop', { exact: true }).waitFor();
+            const notice = panel.getByRole('note', { name: 'Assistant service required' });
+            await notice.getByText('Chat needs an assistant service', { exact: true }).waitFor();
             const beforeSettings = await page.locator('#oakley-message').boundingBox();
             const chatUrl = page.url();
             await notice.getByRole('link', { name: 'See settings', exact: true }).focus();
@@ -50,7 +65,7 @@ try {
             assert.equal(page.url(), chatUrl, 'See settings opens the chat disclosure without navigating');
             assert.deepEqual(await page.locator('#oakley-message').boundingBox(), beforeSettings, 'Opening settings from the notice keeps the input in place');
             assert.equal(await panel.getByRole('button', { name: 'Validate selected research activity' }).count(), 0);
-            await panel.getByText(/Browser · Context review/).waitFor();
+            await panel.getByText(/Browser · Chat goes to an ACORN assistant service/).waitFor();
             assert.equal(await panel.getByRole('group', { name: 'Oakley connection' }).getByRole('button', { name: 'Local', exact: true }).getAttribute('aria-pressed'), 'true');
             for (const name of ['Agent', 'Endpoint']) assert.equal(await panel.getByRole('group', { name: 'Oakley connection' }).getByRole('button', { name, exact: true }).isDisabled(), true);
             for (const name of ['Send', 'Cancel']) assert.equal(await panel.getByRole('button', { name, exact: true }).isDisabled(), true);
@@ -126,6 +141,103 @@ try {
             }
             await panel.getByRole('button', { name: 'Close Oakley chat' }).click();
             await page.setViewportSize({ width: 1440, height: 900 });
+            await launch.click();
+            await settings.locator(':scope > summary').click();
+            assert.deepEqual(serviceRequests, [], 'No service request before Connect');
+            const transcript = panel.getByRole('log');
+            const send = panel.getByRole('button', { name: 'Send', exact: true });
+            const allow = panel.getByRole('group', { name: 'Allow this agent to receive my messages and the displayed context' });
+            await panel.getByLabel('Oakley service origin').fill(serviceOrigin + '/');
+            await panel.getByLabel('Oakley access bearer').fill('wrong-access-bearer-0123456789abcdef');
+            await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+            await panel.getByText('The access bearer was refused.').waitFor();
+            await panel.getByLabel('Oakley access bearer').fill(ACCESS);
+            await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+            await panel.getByText('Connected · fixture · fixture-1').waitFor();
+            await panel.getByText(/Deterministic test replies/).waitFor();
+            assert.equal(await panel.getByRole('note', { name: 'Assistant service required' }).count(), 0);
+            assert.equal(await send.isDisabled(), true, 'Send waits for consent');
+            await panel.locator('.oakley-shared-summary').filter({ hasText: /^json · sha256:[0-9a-f]{64} · \d+ bytes · \d+ of \d+ findings$/ }).waitFor();
+            await allow.getByRole('button', { name: 'ON', exact: true }).click();
+            const message = page.locator('#oakley-message');
+            await message.fill('fixture:general What is a research activity?');
+            await send.click();
+            await transcript.getByText('Fixture general reply.').waitFor();
+            await message.fill('fixture:finding Why is this file flagged?');
+            await send.click();
+            await transcript.getByText(/Fixture (finding reply about diagnostic 0|cannot answer this request)\./).waitFor();
+            assert.equal(await transcript.locator('.oakley-grounding').count(), 2, 'Every reply shows its grounding');
+            await message.fill('fixture:proposal Suggest a fix');
+            await send.click();
+            const proposal = transcript.getByRole('article', { name: 'Proposed change fixture-title-string' });
+            await proposal.waitFor();
+            await proposal.getByText(/^Applies cleanly/).waitFor();
+            await proposal.getByRole('button', { name: 'Decline proposed change fixture-title-string' }).click();
+            await proposal.getByText('Declined. Nothing changed.').waitFor();
+            assert.equal(await panel.getByRole('region', { name: 'Review draft' }).count(), 0, 'Declining creates no draft');
+            await message.fill('fixture:proposal Suggest it again');
+            await send.click();
+            const second = transcript.getByRole('article', { name: 'Proposed change fixture-title-string' }).nth(1);
+            await second.getByRole('button', { name: 'Accept proposed change fixture-title-string' }).click();
+            const draft = panel.getByRole('region', { name: 'Review draft' });
+            await draft.getByRole('status').filter({ hasText: /^Draft (validates|does not validate) · \d+ findings$/ }).waitFor();
+            await draft.getByText('Preview draft').click();
+            const draftText = await draft.locator('pre').textContent();
+            assert.match(draftText, /"title": "[^"]+ \(reviewed\)"/, 'The accepted edit is in the draft');
+            const fakeNative = await page.evaluate(() => { const saved = window.__TAURI__; delete window.__TAURI__; window.__acornSmokeTauri = saved; return true; });
+            const [download] = await Promise.all([page.waitForEvent('download'), draft.getByRole('button', { name: 'Download draft' }).click()]);
+            const downloaded = await readFile(await download.path(), 'utf8');
+            assert.equal(downloaded, draftText, 'The download is the reviewed draft');
+            if (fakeNative) await page.evaluate(() => { window.__TAURI__ = window.__acornSmokeTauri; });
+            assert.match(download.suggestedFilename(), /\.json$/);
+            await panel.getByText('Review content to share').click().catch(() => {});
+            assert.equal(await panel.locator('.oakley-settings pre').first().evaluate(element => element.textContent.includes('(reviewed)')).catch(() => false), false, 'The loaded file is unchanged');
+            await message.fill('fixture:slow Please wait');
+            await send.click();
+            await panel.getByRole('status').filter({ hasText: 'Oakley is thinking' }).waitFor();
+            assert.equal(await launch.getAttribute('data-oakley-state'), 'thinking', 'Oakley thinks while a request runs');
+            assert.equal(await launch.locator('.oakley-chat-avatar svg *').evaluateAll(nodes => nodes.every(node => getComputedStyle(node).animationName === 'none')), true, 'Reduced motion stops the thinking animation');
+            await page.waitForTimeout(300);
+            await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
+            await panel.getByText('Cancelled', { exact: true }).waitFor();
+            assert.equal(await launch.getAttribute('data-oakley-state'), 'idle', 'Cancel returns Oakley to idle');
+            assert.equal(await message.inputValue(), 'fixture:slow Please wait', 'Cancel keeps the message in the composer');
+            await message.fill('fixture:provider-error');
+            await send.click();
+            await panel.getByText('The model provider failed. Try again later.').waitFor();
+            await message.fill('fixture:timeout');
+            await send.click();
+            await panel.getByText('The assistant service timed out.').waitFor({ timeout: 15000 });
+            assert.equal(await launch.getAttribute('data-oakley-state'), 'idle', 'A failed request leaves Oakley idle');
+            await message.fill('fixture:slow Answer while closed');
+            await send.click();
+            await panel.getByRole('button', { name: 'Close Oakley chat' }).click();
+            await page.waitForFunction(() => document.querySelector('#oakley-launcher')?.dataset.oakleyState === 'news', null, { timeout: 10000 });
+            assert.equal(await launch.getByText('New reply', { exact: true }).count(), 1);
+            await page.screenshot({ path: resolve(output, `${engine}-news.png`) });
+            await launch.click();
+            assert.equal(await launch.getAttribute('data-oakley-state'), 'idle', 'Opening the chat clears news');
+            await transcript.getByText('Fixture general reply.').nth(1).waitFor();
+            const turnsBefore = await transcript.locator('p').count();
+            if (!(await settings.evaluate(element => element.open))) await settings.locator(':scope > summary').click();
+            await sharing.getByRole('button', { name: 'OFF', exact: true }).click();
+            assert.equal(await allow.getByRole('button', { name: 'ON', exact: true }).getAttribute('aria-pressed'), 'false', 'Turning sharing off clears consent');
+            assert.equal(await transcript.locator('p').count(), turnsBefore, 'Turning sharing off keeps the conversation');
+            await allow.getByRole('button', { name: 'ON', exact: true }).click();
+            await message.fill('fixture:general Without a file');
+            await send.click();
+            await transcript.getByText('Fixture general reply.').nth(2).waitFor();
+            await panel.getByLabel('Oakley service origin').fill('http://127.0.0.1:1');
+            assert.equal(await transcript.locator('p').count(), 0, 'Changing the service origin clears the conversation');
+            await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+            await panel.getByText(/The assistant service is unavailable/).waitFor();
+            assert.equal(await launch.getAttribute('data-oakley-state'), 'idle', 'An outage leaves Oakley idle');
+            const chats = serviceRequests.filter(request => request.method === 'POST' && request.path === '/v1/chat');
+            assert.ok(chats.length >= 6);
+            assert.ok(serviceRequests.every(request => ['/v1/sessions', '/v1/chat'].includes(request.path) && !request.headers.cookie && !request.headers.referer));
+            assert.ok(chats.every(request => /^Bearer [A-Za-z0-9_-]{43}$/.test(request.headers.authorization)), 'Chat uses the session bearer');
+            await page.screenshot({ path: resolve(output, `${engine}-service.png`) });
+            await panel.getByRole('button', { name: 'Close Oakley chat' }).click();
             await page.locator('nav a[title="Graph"]').click();
             await page.locator('.graph-svg[data-layout-settled="true"]').waitFor({ timeout: 20000 });
             const finite = await page.locator('.graph-node circle').evaluateAll(circles => circles.length > 0 && circles.every(circle => ['cx', 'cy'].every(name => Number.isFinite(Number(circle.getAttribute(name))))));
@@ -135,9 +247,11 @@ try {
             await page.locator('.graph-svg[data-layout-settled="false"]').waitFor();
             await page.locator('.graph-svg[data-layout-settled="true"]').waitFor({ timeout: 20000 });
             assert.deepEqual(await page.evaluate(() => window.nativeCalls), []);
-            assert.deepEqual(external, []);
+            assert.deepEqual(external.filter(url => !url.startsWith('http://127.0.0.1:1/')), [], 'Only the configured service and the deliberate outage origin are contacted');
             assert.deepEqual(errors, []);
-            console.log(`${engine}: Oakley browser capabilities, context, draft, focus, four themes and graph module/reset passed`);
+            const logText = serviceLogs.join('\n');
+            assert.ok(!logText.includes('fixture:') && !logText.includes(ACCESS), 'Service logs carry no message or bearer');
+            console.log(`${engine}: Oakley browser service chat, cancellation, errors, consent, context, focus, four themes and graph module/reset passed`);
         } finally { await browser.close(); }
     }
-} finally { server.close(); }
+} finally { server.close(); service.kill(); }

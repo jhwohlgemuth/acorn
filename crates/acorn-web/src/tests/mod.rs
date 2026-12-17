@@ -5,6 +5,7 @@ use acorn_web::search::SearchPattern;
 use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceSource};
 use serde_json::json;
 
+mod acre_buckets;
 mod buckets;
 
 mod geospatial_tests {

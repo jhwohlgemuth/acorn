@@ -82,9 +82,9 @@ acorn-service = { version = "0.8.1", path = "crates/acorn-service", default-feat
 acorn-store = { version = "0.8.1", path = "crates/acorn-store", default-features = false }
 acorn-tui = { version = "0.8.1", path = "crates/acorn-tui", default-features = false }
 agent-client-protocol = { version = "=2.2.0", default-features = false }
-anydoc = { version = "0.1.6", default-features = false }
+anydoc = { version = "0.2.5", default-features = false }
 infer = { version = "0.22.0", default-features = false }
-pdf-inspector = { version = "0.1.7", default-features = false }
+pdf-inspector = { version = "1.27.2", default-features = false }
 pomsky = { version = "0.12.0", default-features = false }
 sevenz-rust2 = { version = "0.21.5", features = ["compress"], default-features = false }
 async-trait = { version = "0.1.92", default-features = false }
@@ -103,7 +103,7 @@ directories = { version = "6.0.0", default-features = false }
 dotenvy = { version = "0.15.0", default-features = false }
 dprint-core = "0.69.1"
 dprint-plugin-json = "0.25.0"
-duckdb = { version = "~1.10505.0", default-features = false }
+duckdb = { version = "~1.20001.0", default-features = false }
 fancy-regex = { version = "0.17.0", default-features = false }
 flate2 = "1.1.9"
 regex = "1.12"
@@ -132,7 +132,7 @@ prost = { version = "=0.14.4", features = ["derive", "std"], default-features = 
 protoc-bin-vendored = { version = "=3.2.0", default-features = false }
 quick-xml = { version = "0.41.0", default-features = false }
 rayon = { version = "1.12.0", default-features = false }
-rmcp = { version = "1.5.0", default-features = false }
+rmcp = { version = "3.15.0", default-features = false }
 ron = { version = "=0.12.2", default-features = false }
 oxixml-model = { version = "0.1.2", default-features = false }
 oxixml-rdfxml = { version = "0.1.2", default-features = false }
@@ -140,7 +140,7 @@ shell-words = { version = "1.1.0", default-features = false }
 rust-embed = { version = "8.11.0", default-features = false }
 rustworkx-core = "0.18.1"
 rustls = { version = "0.23.36", features = ["ring"], default-features = false }
-rusqlite = { version = "0.39.0", default-features = false }
+rusqlite = { version = "0.41.0", default-features = false }
 scraper = { version = "0.29.0", default-features = false }
 secrecy = { version = "0.10.3", features = ["serde"], default-features = false }
 veil = { version = "0.3.0" }
@@ -212,7 +212,11 @@ similar.opt-level = 3
 
 [profile.coverage]
 inherits = "test"
-debug = 1
+# Source-based coverage (tarpaulin --engine llvm) maps lines from LLVM coverage maps, not DWARF.
+debug = 0
+
+[profile.coverage.package."*"]
+opt-level = 0
 
 [profile.web-release]
 inherits = "release"

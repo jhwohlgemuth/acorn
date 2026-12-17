@@ -52,6 +52,7 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 make lint          # format and lint
 make test          # cargo nextest run
 make test-all      # include ignored tests
+make cover         # tarpaulin coverage; warm runs reuse target/coverage (make cover-clean rebuilds from scratch)
 make check-wasm    # portable acorn-lib check (needs wasm32-unknown-unknown)
 make help-cli      # regenerate CommandLineHelp.md after CLI changes
 make help          # list all make targets

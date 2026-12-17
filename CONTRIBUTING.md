@@ -37,8 +37,12 @@ If you would like to generously provide a pull request to correct a verified iss
 | Lint **ALL** code                        | `make lint`        |
 | Lint **ALL** code and run **ALL** tests  | `make lint test`   |
 | Run **ALL** tests                        | `make test`        |
+| Run tests except the slow gate (inner loop) | `make test-quick` |
+| Run only the slow gate                   | `make test-slow`   |
 | Check PDF rendering and image failures  | `make test-export-pdf` |
-| Run **ALL** tests with coverage          | `make cover`       |
+| Run product-crate tests with coverage    | `make cover`       |
+| Coverage including `xtask` and fixtures  | `make cover-all`   |
+| Coverage from a clean instrumented build | `make cover-clean` |
 | Run benchmarks                           | `make bench`       |
 | Save benchmark baseline                  | `make bench-baseline` |
 | Compare to saved baseline                | `make bench-compare` |
@@ -51,6 +55,22 @@ If you would like to generously provide a pull request to correct a verified iss
 | Generate CHANGELOG<sup>[[1]](#1)</sup>   | `make changelog`   |
 
 `make test-export-pdf` requires installed Chromium (`CHROME_PATH` can select it) and Poppler's `pdfimages`. It checks direct, shared and native PDF rendering, including rejection of undecodable images before replacing an existing output. The rendering test stages the project JSON and a valid PNG in a temporary directory; the zero-byte images in `data/valid_project` remain discovery placeholders.
+
+### Fast test and coverage loop
+
+Run `make test-quick` after each change, then `make test` (or `make test-slow`) and `make cover` before pushing. Measured on a 4-vCPU, 15 GiB cloud container (December 2026, not a workstation, so expect different absolute times on your machine):
+
+| Command | Time | Notes |
+| --- | --- | --- |
+| `make test-quick` | 26 s of tests (36 s wall clock) | 3962 tests; skips `SLOW_TESTS` |
+| `make test-slow` | 16 s of tests | The 8 tests that took 3 s or more, listed in the Makefile's `SLOW_TESTS` |
+| `make test` | 42 s of tests (52 s wall clock) | All 3970 default tests |
+| `make cover`, cold | 19 min | 23 GB under `target/coverage` |
+| `make cover`, warm | 4.5 min | Reuses instrumented artifacts; nearly all of it is test execution |
+
+- **Timeouts:** nextest reports any test still running after 30 s and terminates it after 2 minutes (`.config/nextest.toml`). Tarpaulin keeps its own 300 s per-binary `--timeout`.
+- **Coverage scope:** `make cover` measures product crates only. It leaves out `xtask` and `tests/downstream-host`, which together are 6 files and 958 lines. `make cover-all` includes them. CI's `coverage` job runs `make cover`.
+- **Coverage build settings:** `make cover` no longer forces a clean build; `make cover-clean` does. The coverage profile skips DWARF and dependency optimization. tarpaulin would otherwise add `-Cdebuginfo=2` to every crate, and the build then grew past 55 GB without finishing. Line mapping comes from LLVM coverage maps, so covered lines are unchanged.
 
 ### Browser design system preview
 

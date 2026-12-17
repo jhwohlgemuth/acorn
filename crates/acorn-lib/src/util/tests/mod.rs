@@ -315,7 +315,9 @@ fn test_mimetype() {
     let mime = MimeType::from_path(&PathBuf::from("file.yaml"));
     assert_eq!(mime, MimeType::Yaml);
     assert_eq!(MimeType::Json.file_type(), "json");
+    assert_eq!(MimeType::Json.format_name().as_deref(), Some("json"));
     assert_eq!(MimeType::Jsonc.file_type(), "jsonc");
+    assert_eq!(MimeType::LdJson.format_name().as_deref(), Some("json-ld"));
     assert_eq!(MimeType::Ttf.file_type(), "ttf");
     assert_eq!(MimeType::Yaml.file_type(), "yaml");
     let mime = MimeType::from_path(Path::new("a.jsonc"));

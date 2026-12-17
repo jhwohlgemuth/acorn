@@ -1,5 +1,28 @@
-<svg viewBox="0 0 640 360" role="img">
-  <rect width="640" height="360" fill="#263241"/>
-  <rect x="196" y="86" width="248" height="158" fill="#e8eff0"/>
-  <text x="320" y="180" fill="#263241" text-anchor="middle">Replace with a project image</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">Acorn caching study: from oak to seedling</title>
+  <desc id="desc">Fictional cycle diagram: oaks drop acorns, squirrels cache them, forgotten caches germinate, and seedlings grow into oaks.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#00662c"/></marker>
+    <g id="acorn"><ellipse cy="6" rx="9" ry="12" fill="#b0783a" stroke="#5a3c1e"/><path d="M-11 0A11 8 0 0 1 11 0Z" fill="#6e502e"/><path d="M0-7l2-5" stroke="#5a3c1e" stroke-width="2"/></g>
+  </defs>
+  <rect width="640" height="360" fill="#fbfaf5"/>
+  <text x="320" y="36" font-family="system-ui,sans-serif" font-size="20" font-weight="700" fill="#183c43" text-anchor="middle">Acorn caching cycle (fictional study)</text>
+  <g fill="none" stroke="#00662c" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M232 110Q316 74 398 110"/><path d="M520 158Q556 190 520 222"/>
+    <path d="M398 270Q316 306 232 270"/><path d="M120 222Q84 190 120 158"/>
+  </g>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" fill="#183c43">
+    <rect x="70" y="86" width="160" height="70" rx="10" fill="#e7f3e9"/>
+    <circle cx="100" cy="112" r="16" fill="#3c7040"/><rect x="97" y="124" width="6" height="16" fill="#5c4228"/>
+    <text x="170" y="116" font-size="14" font-weight="700">Oak drops</text><text x="170" y="136" font-size="12">mast year</text>
+    <rect x="400" y="86" width="180" height="70" rx="10" fill="#fdf1e4"/>
+    <use href="#acorn" x="426" y="114"/>
+    <text x="500" y="116" font-size="14" font-weight="700">Squirrel caches</text><text x="500" y="136" font-size="12">scatter-hoarding</text>
+    <rect x="400" y="224" width="180" height="70" rx="10" fill="#f3f0ff"/>
+    <path d="M426 276V256M426 262q-12-8-16 2M426 256q12-8 16 2" stroke="#3c7040" stroke-width="3" fill="none"/>
+    <text x="500" y="254" font-size="14" font-weight="700">Cache forgotten</text><text x="500" y="274" font-size="12">acorn germinates</text>
+    <rect x="70" y="224" width="160" height="70" rx="10" fill="#e8f1fb"/>
+    <path d="M100 280V246" stroke="#5c4228" stroke-width="4"/><circle cx="100" cy="244" r="11" fill="#5a9a50"/>
+    <text x="170" y="254" font-size="14" font-weight="700">Seedling grows</text><text x="170" y="274" font-size="12">tagged + measured</text>
+  </g>
 </svg>

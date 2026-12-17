@@ -58,7 +58,7 @@ The migration must make local and CI tool selection reproducible, preserve the R
 # Dependencies and coordination
 
 - Lane: Build and operations in the [parallel execution guide](../parallel-execution.md).
-- MSE-01 is an isolated configuration/lockfile phase. MSE-02 through MSE-04 and MSE-07 take the CI/build lock and must serialize with [coverage throughput](../testing/coverage-throughput.md), [Podman Makefile migration](podman-makefile.md), [runner-pool isolation](../refactors/ci-runner-pools.md), PowerPoint visual-test CI phases, and any other owner of `Makefile`, `Dockerfile.rust`, or `.gitlab-ci.yml`.
+- MSE-01 is an isolated configuration/lockfile phase. MSE-02 through MSE-04 and MSE-07 take the CI/build lock and must serialize with [Podman Makefile migration](podman-makefile.md), [runner-pool isolation](../refactors/ci-runner-pools.md), PowerPoint visual-test CI phases, and any other owner of `Makefile`, `Dockerfile.rust`, or `.gitlab-ci.yml`.
 - MSE-05 and MSE-06 are native-host acceptance phases. They may run independently after MSE-02 when they do not edit shared documentation concurrently.
 - Native Windows development acceptance does not depend on the blocked GitLab shell runner. Any decision to require a Windows CI job must wait for [GSR-02](../testing/gitlab-shell-runner-readiness.md#gsr-02--prove-a-native-windows-shell-runner).
 - Tool-version updates discovered during implementation are part of this plan only when required for parity. Product dependency upgrades remain separate work.
