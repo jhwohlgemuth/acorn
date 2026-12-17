@@ -64,8 +64,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | HIL-01 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | documentation generation |
 | HIL-08 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | ASPECT authoring contract |
 | DIF-06 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | analyzer diff integration |
-| DIF-10 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
-| INV-13 | [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | none (test leaf) |
+| DIF-13 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
 | BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser release measurements |
@@ -137,6 +136,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Swift SLM capability profile](features/swift-slm-profile.md) | SLM-01 (blocked) | SLM release gate |
 | [Add an optional USWDS theme to the ACORN browser workspace](features/uswds-browser-theme.md) | USW-05 (planned) | browser theme acceptance |
 | [Automated JSONL management with the Vergil GitLab bot](features/vergil-gitlab-jsonl-automation/index.md) | BOT-01 (blocked) | deployment approvals |
+| [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | INV-12 (blocked) | CI build entry points |
 | [Unify development toolchains with mise](migrations/mise-toolchain-integration.md) | MSE-01 (planned) | development tool version contract |
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |

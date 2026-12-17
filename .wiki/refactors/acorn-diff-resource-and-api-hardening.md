@@ -19,16 +19,17 @@ Scope: `crates/acorn-diff/src/lib.rs and json_patch/`, `benches/diff.rs`, `diff 
 
 # Implemented contract — 2026-12-17
 
-DIF-02 to DIF-05, DIF-08 and DIF-09 landed on branch `claude/project-thread-6tjjg4` (commits `344bbf5`..`6130fb5`). Later phases build on this contract:
+DIF-02 to DIF-05, DIF-08, DIF-09 and DIF-10 landed on branch `claude/project-thread-6tjjg4` (PR 9, commits `344bbf5`..`9e56455`), with INV-13's apply-oracle tests (`71482db`). Later phases build on this contract:
 
 - `DiffError::{LimitExceeded { limit, maximum }, Sink}` and `Limit::{AlignmentWork, Depth, InputBytes, Lines, Nodes, Operations, OutputBytes}` are `#[non_exhaustive]`. Every limit is an inclusive ceiling; zero rejects any work that needs the resource.
-- `JsonDiffOptions` (const `with_*` setters; no `bon`, so the crate manifest is untouched) defaults to depth 128 (a scalar root has depth 1), 1,000,000 values per document, 100,000 operations, 64 MiB of compact serialized patch including the enclosing `[]`, 1,000,000 alignment-work units and `ArrayDiffStrategy::Positional`. `max_alignment_work` is unused until DIF-10 adds `ArrayDiffStrategy::Sequence`.
+- `JsonDiffOptions` (const `with_*` setters; no `bon`, so the crate manifest is untouched) defaults to depth 128 (a scalar root has depth 1), 1,000,000 values per document, 100,000 operations, 64 MiB of compact serialized patch including the enclosing `[]`, 1,000,000 alignment-work units and `ArrayDiffStrategy::Positional`. `ArrayDiffStrategy::Sequence` (DIF-10) runs `similar`'s raw Myers over `Value` equality, merges delete/insert runs with `Replace`, and translates them with one target cursor, recursing into paired elements. It aligns an array only when `(n + m)²`, after trimming the common prefix and suffix, fits `max_alignment_work`; otherwise that array is compared positionally. A 4096-element front insertion becomes one `add`.
 - `JsonDiffOptions::diff(before, after)` preflights both documents iteratively, then counts visited pairs, operations and exact serialized bytes as each operation is emitted. `DiffValue::diff` stays unbounded and shares the traversal.
 - `UnifiedDiffOptions` defaults to 16 MiB and 20,000 lines per input, 64 MiB of output, three context lines and `MissingNewlineHint::Show`. `write` streams to any `core::fmt::Write` sink and never forwards bytes past the ceiling; `diff` returns a `String`. `unified_diff` stays unbounded.
 - The 20,000-line default (chosen by Jason on 2026-12-17; worst case about 4 s) is deliberate: `similar`'s line alignment is quadratic on interleaved edits, measured at about 4 s for 20,000 lines and 417 s for 200,000 lines (x86_64 Linux container, release). Byte and line limits are the only deterministic bound on that work; DIF-06 and DIF-07 should not raise them without a new measurement.
 - Unified labels are escaped onto one line (`\\`, `\t`, `\n`, `\r`, `\xHH` for other C0 and DEL, `\u{HH}` for C1). Changed content stays raw, so terminal escaping remains DIF-07's host-side job.
 - `Operation` has inherent constructors plus `path`, `source` (the RFC 6902 `from` member) and `value`; `JsonPatch` has `from_operations`, `into_operations`, `len`, `iter`, owned and borrowed `IntoIterator`, `FromIterator` and `Extend`. `Rfc6902` delegates to the inherent constructors and is kept; deprecate it in a later release.
-- Validation on `6130fb5`: `cargo test -p acorn-diff` (44 unit, 5 doc) under default, `--no-default-features --features alloc` and `serde_json/preserve_order`; `cargo clippy -p acorn-diff --no-deps --all-targets` and `cargo fmt -p acorn-diff --check` clean; `cargo check -p acorn-diff --no-default-features --features alloc --target wasm32-unknown-unknown`; `make rubric-check` with `RUBRIC_BASE=origin/main` reported no findings. Workspace `make lint`, `make test` and the fuzz target (DIF-11) were not run.
+- Lone-CR finding (INV-13, `71482db`): `similar::TextDiff::from_lines` treats a lone `\r` as a line terminator, so `unified_diff("a\rb\n", …)` renders ` a\r-b` on one physical line, which LF-only tools such as `patch` cannot apply. `test_lone_carriage_return_is_a_line_break` pins the current output, and DIF-13 owns the fix.
+- Validation on `71482db`: `cargo test -p acorn-diff` (54 unit, 5 doc) under default, `--no-default-features --features alloc` and `serde_json/preserve_order`; `cargo clippy -p acorn-diff --no-deps --all-targets` and `cargo fmt -p acorn-diff --check` clean; `cargo check -p acorn-diff --no-default-features --features alloc --target wasm32-unknown-unknown`; `make rubric-check` with `RUBRIC_BASE=origin/main` reported no findings. Workspace `make lint`, `make test` and the fuzz target (DIF-11) were not run.
 
 # Goal
 
@@ -162,22 +163,22 @@ Translate the aligned edit script with one current target index: equal elements 
 - Focused validation: Test files, redirects, terminals, oversize input, raw patch applicability, and exits.
 - Handoff: Remove DIF-07 and preserve raw-versus-terminal behavior.
 
-## DIF-10 — Add bounded sequence-aware arrays
+## DIF-13 — Treat only LF as a unified line terminator
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none remaining
-- Exact write set: `crates/acorn-diff/src/json_patch/mod.rs`, `crates/acorn-diff/src/json_patch/tests.rs`
+- Prerequisites: none
+- Exact write set: `crates/acorn-diff/src/unified/mod.rs`, `crates/acorn-diff/src/unified/tests.rs`
 - Primary integration lock: acorn-diff public API
-- Outcome: Add opt-in deterministic sequence alignment with positional fallback at the work ceiling.
-- Focused validation: Apply generated patches for insert/remove/replace, repeats, nesting, and fallback boundaries.
-- Handoff: Remove DIF-10 and keep positional output as the default.
+- Outcome: Split inputs only after `\n` (keeping `\r\n` intact), for example with `TextDiffConfig::diff_slices` over `split_inclusive('\n')`, and render a final line that ends in a lone `\r` with the missing-newline hint instead of gluing it to the next line.
+- Focused validation: Replace `test_lone_carriage_return_is_a_line_break` with the fixed output and add lone `\r` back to the INV-13 apply-oracle line generator.
+- Handoff: Remove DIF-13.
 
 ## DIF-11 — Run fuzz, benchmark, and portability gates
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DIF-07, DIF-10
+- Prerequisites: DIF-07, DIF-13
 - Exact write set: `crates/acorn-diff/benches/diff.rs`, `fuzz/Cargo.toml`, `fuzz/Cargo.lock`, `fuzz/fuzz_targets/diff.rs` (new), `fuzz/corpus/diff/` (new), `.gitlab-ci.yml`, `docs/src/packages/acorn-diff.md`
 - Primary integration lock: CI build entry points
 - Outcome: Measure limits/sequence behavior and prove normal, alloc-only, preserve-order, and WASM compatibility.

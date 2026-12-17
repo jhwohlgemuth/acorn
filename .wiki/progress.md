@@ -412,11 +412,11 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 
 ## Implementation — INV and CZM plans
 
-- Plans: `.wiki/testing/invariant-verification.md` and `.wiki/features/czml-standard-model/index.md`; active CZM phase: none. CZM-01–09, CZM-11–13, and CZM-15 are implemented; CZM-14 is ready and CZM-10 remains optional. INV-12 and INV-14 wait for PID-14's CI lock; INV-13 waits for DIF-05/08; state: in progress.
+- Plans: `.wiki/testing/invariant-verification.md` and `.wiki/features/czml-standard-model/index.md`; active CZM phase: none. CZM-01–09, CZM-11–13, and CZM-15 are implemented; CZM-14 is ready and CZM-10 remains optional. INV-12 and INV-14 wait for PID-14's CI lock; INV-13 landed 2026-12-17 (PR 9); state: in progress.
 - Authorized scope: execute both plans through their acceptance criteria, respecting phase prerequisites and exact write sets.
 - Baseline: the earlier INV work started from a clean worktree at `1dd505f6`; this CZM run began at `b288d9ae` with that work uncommitted and unrelated concurrent daemon/wiki edits. CZM-01 alloc-only baseline passed.
 - Verified: INV-01 added generated `Rational` laws in `crates/acorn-core/src/util/math/tests.rs`. Default and 4,096-case focused suites passed 15 tests each; package Clippy passed. INV-03 added generic codec property tests and saved a finite-float regression. The owner approved `serde_json/float_roundtrip`; default and 4,096-case codec suites passed all three tests, and package Clippy passed. A release microbenchmark parsing five float strings 5 million times took 0.082 seconds warm without the feature and 0.157–0.158 seconds with it. This is a narrow parse workload, not an application benchmark.
-- Remaining work: INV-12–18 and INV-20, including blocked INV-13, plus CZM-14 final documentation/integration and optional CZM-10. See plans for prerequisites and acceptance criteria.
+- Remaining work: INV-12, INV-14–18 and INV-20, plus CZM-14 final documentation/integration and optional CZM-10. See plans for prerequisites and acceptance criteria.
 - Budget: INV-01 approximately 20 active minutes; INV-02 approximately 25 active minutes; INV-03 and its approved dependency repair approximately 35 active minutes; INV-04 and its helper repair approximately 45 active minutes; INV-09 approximately 15 active minutes; CZM-02 approximately 35 active minutes; CZM-02A approximately 35 active minutes; CZM-03 approximately 25 active minutes.
 - INV-09: added `proptest` to `acorn-cmd`, `acorn-service`, `acorn-store`, and `acorn-web` dev-dependencies and lockfile. `cargo check --workspace` passed; `cargo tree -e normal --invert proptest` showed no production path. The alloc-free `acorn-core` blocker was repaired by gating both the `OneOrMany` import and its Markdown impl behind `alloc`. `RUSTC=/Users/o9w/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc make check-wasm` passed the full matrix; package Clippy, formatting, and diff whitespace checks passed. INV-09 is complete.
 - CZM-01: added portable lexical time, interval, sample-time, reference, and velocity-reference types. Six focused tests, alloc-only `acorn-schema` check, and package Clippy passed. CesiumJS source rules for durations and reference escaping remain unresolved; the plan's conservative validation is explicit.
@@ -1009,9 +1009,9 @@ Git commit message: Complete browser and gather URN support and require mintable
 ## Implementation — acorn-diff hardening (DIF)
 
 - Plan: `.wiki/refactors/acorn-diff-resource-and-api-hardening.md`; active phase: none; state: in progress.
-- Authorized scope: DIF-02 to DIF-05, DIF-08 and DIF-09 (cloud thread, 2026-12-17). DIF-11 (CI) was excluded.
-- Baseline and local work: `824f9db` on main; commits `344bbf5`..`6130fb5` on `claude/project-thread-6tjjg4`, touching only `crates/acorn-diff/src/`.
+- Authorized scope: DIF-02 to DIF-05, DIF-08 and DIF-09, then DIF-10 and INV-13 (cloud thread, 2026-12-17). DIF-11 (CI) was excluded.
+- Baseline and local work: `824f9db` on main; commits `344bbf5`..`71482db` on `claude/project-thread-6tjjg4` (PR 9), touching only `crates/acorn-diff/src/`.
 - Verified state: see the plan's "Implemented contract" section for commands and results.
-- Remaining work: DIF-06, DIF-10 ready; DIF-07 after DIF-06; DIF-11 after DIF-07 and DIF-10; DIF-12 last.
+- Remaining work: DIF-06 and DIF-13 ready; DIF-07 after DIF-06; DIF-11 after DIF-07; DIF-12 last.
 - Blockers: none. The unified default is 20,000 lines per input (owner decision, 2026-12-17).
 - Next action: DIF-06, migrating `acorn-lib` semantic diff and fix previews to `JsonDiffOptions::diff` and `UnifiedDiffOptions::diff`.

@@ -16,7 +16,7 @@ phase_budget_hours: 5
 
 # Currency review — 2026-12-01
 
-Scope: `Existing property tests`, `fuzz/fuzz_targets/`, `diff API`, `Makefile`, `proof-project inventory`; overlapping history through `b8579271` and the existing uncommitted tree. The earlier law-test phases are pruned and their tests remain. Fuzz has RAD/location/PowerPoint targets; the additional codec/Big-O targets and Lean project are absent. INV-13 was unblocked when DIF-05/08 landed on 2026-12-17. Passing Rust tests do not substitute for missing proof artifacts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Scope: `Existing property tests`, `fuzz/fuzz_targets/`, `diff API`, `Makefile`, `proof-project inventory`; overlapping history through `b8579271` and the existing uncommitted tree. The earlier law-test phases are pruned and their tests remain. Fuzz has RAD/location/PowerPoint targets; the additional codec/Big-O targets and Lean project are absent. INV-13's unified-diff apply-oracle laws landed on 2026-12-17 (PR 9); they pin a lone-CR divergence that DIF-13 owns. Passing Rust tests do not substitute for missing proof artifacts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -78,9 +78,8 @@ Phases are listed in priority order. Their IDs are stable and do not encode orde
 
 | Tier | Phases | What they touch | Runs alongside other plans |
 |---|---|---|---|
-| 1. Test-only | INV-13 | `acorn-diff` unified tests | Ready; DIF-05 and DIF-08 have landed |
-| 2. Tooling and proofs | INV-12, INV-14–18 | Fuzz package, `Makefile`, CI, `proofs/lean/` | Serialize on the CI/build lock or the Lean proof project |
-| 3. Retirement | INV-20 | Docs and wiki | Last |
+| 1. Tooling and proofs | INV-12, INV-14–18 | Fuzz package, `Makefile`, CI, `proofs/lean/` | Serialize on the CI/build lock or the Lean proof project |
+| 2. Retirement | INV-20 | Docs and wiki | Last |
 
 Parallel-safety evidence, checked November 26 against every `.wiki` plan's write set:
 
@@ -93,7 +92,6 @@ Each phase runs its focused tests. Workspace-wide `make lint` and `make test` st
 # Dependencies
 
 - [ZON codec hardening](../refactors/zon-codec-hardening.md) ZON-06 owns ZON property coverage. Add ZON to the completed codec generator after ZON-06 is removed.
-- [Portable diff hardening](../refactors/acorn-diff-resource-and-api-hardening.md) owned `crates/acorn-diff/src/unified/tests.rs` through DIF-05 and DIF-08, which have landed, so INV-13 is ready.
 - [PID verification](pid-verification.md) PID-14 claims the CI/build lock first. INV-12 and INV-14 claim it afterwards and serialize with PID-05 and PID-11.
 - The workspace manifest and lockfile lock is released after INV-09.
 - The Verus proof of `Rational` is [PID-17](pid-verification.md#pid-17--prove-the-rational-arithmetic-core), because it changes production code. Its property-test prerequisite is satisfied.
@@ -125,7 +123,6 @@ Each phase runs its focused tests. Workspace-wide `make lint` and `make test` st
 
 # Acceptance criteria
 
-- Every remaining INV-13 diff law has a generated test that passes at 4096 cases.
 - Every generated test keeps a regression-file path.
 - `acorn-cmd`, `acorn-service`, `acorn-store`, and `acorn-web` have proptest as a dev-dependency only. No new production dependency is introduced; the owner-approved `serde_json/float_roundtrip` feature remains enabled for correct finite-float decoding.
 - `fuzz-smoke` runs the new codec and Big-O parse targets alongside the three existing targets.
@@ -134,22 +131,6 @@ Each phase runs its focused tests. Workspace-wide `make lint` and `make test` st
 - `docs/src/learn/developer.md` explains how to run each tool, what each proof covers, and what it does not.
 
 # Execution phases
-
-## INV-13 — Check unified diffs with an apply oracle
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-diff/src/unified/tests.rs`
-- Primary integration lock: none (test leaf)
-- Outcome: For generated multi-line text, including CRLF, a missing final newline, and Unicode, test that:
-  - comparing a text with itself produces no diff;
-  - applying `unified_diff(before, after)` with an independent unified-patch oracle yields `after` byte for byte;
-  - hunk headers match the line counts.
-
-  The oracle is a test helper written in the test file. If an external dependency is needed instead, open an INV-09-style manifest phase rather than editing manifests here.
-- Focused validation: `cargo nextest run -p acorn-diff unified`
-- Handoff: Remove INV-13.
 
 ## INV-12 — Add codec and Big-O parse fuzz targets
 
