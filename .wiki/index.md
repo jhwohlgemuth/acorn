@@ -47,7 +47,7 @@ ACK is the owner's first priority now that workspace bucket loading (CFB) has la
 | AUD-02 | Apply compatible lockfile updates separately. | Workspace graph |
 | DBA-03 / DBA-04 | Verify DuckDB parity and extend the manifest independently. | database fixtures / artifact manifest schema |
 | SPD-07 / SPD-13 | Implement bounded capture and caller confirmation. | Graph file transfer / CLI interactive controls |
-| BWP-03 / BWP-06 | Measure the binding change before altering the observer. | browser release measurements / browser syntax assets |
+| BWP-03 | Record paired release measurements for the binding change. | browser release measurements |
 
 The browser service boundary (a separately deployed Node service with an access bearer exchanged for a session, exact origins and server-held model credentials) and its version 1 contract were fixed on 2026-12-13. ACK-02 and ACK-04 can run in parallel. The assistant plan no longer schedules a React island. Dirty files alone do not constitute an active lock.
 
@@ -61,7 +61,7 @@ Owner priority places ACK first; the remaining order favors capability work and 
 | ---: | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | planned | high | high | A- | High | Service boundary and contract fixed; ACK-02 and ACK-04 ready in parallel. Existing Dioxus Oakley gains opt-in chat, grounded findings and reviewed fixes. |
 | 2 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | planned | high | high | A- | High | The optional parser is qualified. GAT-02 can compile selectors and extract fixture HTML. |
-| 3 | [Browser workspace runtime performance](refactors/browser-performance.md) | planned | high | high | A- | High | BWP-03 needs paired release measurements only. Observer, ROR, build and cache work remain. |
+| 3 | [Browser workspace runtime performance](refactors/browser-performance.md) | planned | high | high | A- | High | BWP-03 needs paired release measurements only. ROR, build and cache work remain. |
 | 4 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | planned | high | medium | A- | High | SQLite resolution is implemented. DBA-03 DuckDB parity and DBA-04 manifest work are ready. |
 | 5 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | planned | high | high | A- | High | Browser and device fixtures pass. SPD-07 capture, SPD-13 presentation and SPD-24 cache coordination are ready. Live consent and native acceptance remain open. |
 | 6 | [Centralize Rust subprocess construction through cmd! and args!](refactors/command-macro-convergence.md) | planned | medium | high | A- | Medium | Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory. |
