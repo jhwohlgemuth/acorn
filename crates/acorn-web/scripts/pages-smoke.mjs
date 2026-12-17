@@ -678,10 +678,14 @@ try {
         return document.querySelector('.choice-control .choice-arrow:last-child')?.disabled && scroll.scrollWidth - scroll.clientWidth - scroll.scrollLeft < 1;
     });
     assert.deepEqual(await visibleStandards(), ["ACRE", "RADS", "TXT"], "The right arrow restores the last three options");
-    await standardChoices.getByRole("button", { name: "RADS", exact: true }).click();
     await standardControl.locator(".choice-scroll").evaluate((bar) => { bar.scrollLeft = 0; });
-    await page.waitForFunction(() => document.querySelector('.choice-control .choice-arrow:first-child')?.disabled);
+    await page.waitForFunction(() => {
+        const scroll = document.querySelector('.choice-scroll[data-choice-group="Standard"]');
+        return scroll?.scrollLeft <= 4 && scroll.parentElement.querySelector(".choice-arrow")?.disabled;
+    });
     assert.equal(await nextOptions.isDisabled(), false, "Next options remain available at the left edge");
+    await standardChoices.getByRole("button", { name: "RADS", exact: true }).click();
+    await highlightFollowsSelection("RADS");
     const readabilityControls = page.locator(".readability-controls");
     const settingsChoiceWidths = await toolSettings.locator(".choice-control").evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().width)));
     assert.ok(settingsChoiceWidths.every((width) => width === settingsChoiceWidths[0]), "Settings choice controls use the same phone width");
@@ -706,11 +710,15 @@ try {
     assert.equal(await readabilityControls.locator(".integer-stepper").evaluate((stepper) => getComputedStyle(stepper).display), "none", "Tablet width keeps the plain number input");
     assert.ok((await readabilityControls.locator(".number-plain").boundingBox()).width <= 80, "The plain number field fits its short value");
     await page.setViewportSize({ width: 1280, height: 720 });
-    const metadataStandardWidth = await standardChoices.evaluate((choices) => choices.getBoundingClientRect().width);
+    await page.waitForFunction(() => [...document.querySelectorAll(".tool-settings .choice-control")].every((control) => {
+        const scroll = control.querySelector(".choice-scroll");
+        return control.dataset.overflow === "true" || scroll.scrollWidth <= scroll.clientWidth + 1;
+    }));
     assert.ok(await toolSettings.locator('.choice-control').evaluateAll((controls) => controls.every((control) => {
         const scroll = control.querySelector('.choice-scroll');
         return control.dataset.overflow === 'true' || scroll.scrollWidth <= scroll.clientWidth + 1;
     })), "Wide Settings controls expose arrows whenever options are clipped");
+    const metadataStandardWidth = await standardChoices.evaluate((choices) => choices.closest(".choice-control").getBoundingClientRect().width);
     assert.ok(await standardChoices.locator('button').first().evaluate((button) => parseFloat(getComputedStyle(button).fontSize) >= 14), "Wide Settings options use readable text");
     const readabilitySkip = page.getByRole("group", { name: "Skip check types" }).getByRole("button", { name: "Readability", exact: true });
     const skipBox = await readabilitySkip.boundingBox();
@@ -758,7 +766,12 @@ try {
     const fairExample = page.getByRole("button", { name: /Use example/ });
     if (await fairExample.count()) await fairExample.click();
     if (await page.locator(".tool-settings").getAttribute("open") === null) await page.locator(".tool-settings > summary").click();
-    const fairStandardWidth = await page.locator('.choice-bar[aria-label="Standard"]').evaluate((choices) => choices.getBoundingClientRect().width);
+    await page.waitForFunction(() => {
+        const control = document.querySelector('.choice-bar[aria-label="Standard"]')?.closest(".choice-control");
+        const scroll = control?.querySelector(".choice-scroll");
+        return control && (control.dataset.overflow === "true" || scroll.scrollWidth <= scroll.clientWidth + 1);
+    });
+    const fairStandardWidth = await page.locator('.choice-bar[aria-label="Standard"]').evaluate((choices) => choices.closest(".choice-control").getBoundingClientRect().width);
     assert.ok(Math.abs(metadataStandardWidth - fairStandardWidth) <= 1, "Standard control keeps the same width across Review tabs");
     const fairTypes = page.getByRole("group", { name: "Skip check types" });
     await fairTypes.getByRole("button", { name: /^All/ }).click();

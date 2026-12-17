@@ -209,6 +209,9 @@ input[type=file]::file-selector-button{background:var(--hover);color:var(--text)
 .tool-settings .options{align-items:flex-start;gap:12px;margin:0;padding:12px;font-size:11px}
 .tool-settings .options .field,.tool-settings .skip-checks{margin-bottom:0;font-size:11px}
 .tool-settings .options>.choice-field{flex:1 1 100%;min-width:0}
+/* Metadata includes ACRE and FAIR does not; fill the row so the Standard control does not jump between Review tabs. */
+.tool-settings .options>.choice-field>.choice-control{width:100%}
+.tool-settings .options>.choice-field>.choice-control:not([data-overflow=true]) .choice-bar{width:100%}
 .tool-settings .options>.big-o-input-mode{flex:1 1 100%;min-width:0}
 .conversion-options{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;flex:1 1 100%;min-width:0}
 .conversion-side{display:grid;gap:10px;align-content:start;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card)}

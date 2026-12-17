@@ -151,7 +151,7 @@ try {
     await picker.getByRole("button", { name: "Match case" }).click();
     await templateSearch.fill("");
     await picker.getByRole("button", { name: "Name Z to A" }).click();
-    await page.waitForFunction(() => document.querySelector(".template-list button")?.dataset.templateId === "drone-software");
+    await page.waitForFunction(() => document.querySelector(".template-list button")?.dataset.templateId === "single-activity");
     await picker.getByRole("group", { name: "Format" }).getByRole("button", { name: "YAML" }).click();
     await selectContentTemplates.getByRole("button", { name: /Single activity/ }).click();
     await preview.getByText("single-activity/index.yaml").waitFor();
