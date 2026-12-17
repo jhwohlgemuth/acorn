@@ -21,7 +21,7 @@ fn test_combined_pdf_preserves_order_and_inherited_page_geometry() {
     let pages = merged.get_pages();
     assert_eq!(pages.len(), 2);
     for ((index, page), width) in pages.into_values().enumerate().zip([400i64, 600]) {
-        assert_eq!(merged.get_page_content(page).unwrap(), format!("page-{index}").as_bytes());
+        assert_eq!(merged.get_page_content(page), format!("page-{index}").as_bytes());
         let parent = merged
             .get_object(page)
             .unwrap()

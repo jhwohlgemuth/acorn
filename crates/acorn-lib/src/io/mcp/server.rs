@@ -8,8 +8,8 @@ use alloc::borrow::Cow;
 use alloc::sync::Arc;
 use color_eyre::eyre::eyre;
 use rmcp::model::{
-    self, CallToolRequestParams, CallToolResult, Implementation, JsonObject, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerInfo,
-    ToolAnnotations,
+    self, CallToolRequestParams, CallToolResponse, CallToolResult, Implementation, JsonObject, ListToolsResult, PaginatedRequestParams,
+    ServerCapabilities, ServerConfig, ToolAnnotations,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use rmcp::transport::stdio;
@@ -52,8 +52,8 @@ impl Server {
     }
 }
 impl ServerHandler for Server {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(
                 Implementation::new("acorn", env!("CARGO_PKG_VERSION"))
                     .with_title("ACORN")
@@ -66,7 +66,7 @@ impl ServerHandler for Server {
             .map(ListToolsResult::with_all_items)
             .map_err(|why| ErrorData::internal_error(why.to_string(), None))
     }
-    async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResult, ErrorData> {
+    async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResponse, ErrorData> {
         let name = request.name;
         let known = self
             .registry
@@ -74,7 +74,9 @@ impl ServerHandler for Server {
             .iter()
             .any(|definition| definition.name == name);
         match known {
-            | true => Ok(self.invoke(&name, request.arguments.unwrap_or_default()).await),
+            | true => Ok(CallToolResponse::Complete(
+                self.invoke(&name, request.arguments.unwrap_or_default()).await,
+            )),
             | false => Err(ErrorData::invalid_params(format!("Unknown or unavailable tool '{name}'"), None)),
         }
     }

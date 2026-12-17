@@ -109,7 +109,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-04 — Migrate direct `zip` users to 9.x
 
-- Status: planned
+- Status: complete (2026-12-17, awaiting merge)
+- Result: `acorn-lib` and `xtask` use `zip` 9.9.0. `ZipFile::name()` now returns `ZipResult<Cow<str>>`; the MCP bundle inspectors return its error, and the unsafe-path error uses `name_raw()` lossily. `enclosed_name`, entry-count, size and mode checks are unchanged. Remaining `zip` 8 parent: `chromiumoxide_fetcher` only (see AUD-06).
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02
 - Exact write set: `crates/acorn-lib/Cargo.toml`, `crates/acorn-lib/src/io/archive.rs`, `crates/acorn-lib/src/analyzer/host/runtime/mod.rs`, `xtask/Cargo.toml`, `xtask/src/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -120,7 +121,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-05 — Upgrade `anydoc` to drop vulnerable `calamine` and `zip` 8
 
-- Status: planned
+- Status: complete (2026-12-17, awaiting merge)
+- Result: `anydoc` 0.2.5 depends on `zip` ^9.5 and `pdf-inspector` ^1.14 and no longer on `calamine`, so `calamine` leaves the lockfile. No call-site changes were needed.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-04
 - Exact write set: `Cargo.toml`, `crates/acorn-core/`, `crates/acorn-lib/src/io/adapter/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -131,7 +133,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-06 — Move `chromiumoxide` off `zip` 8
 
-- Status: planned
+- Status: blocked (upstream)
+- Finding (2026-12-17): the latest `chromiumoxide_fetcher` (0.9.1) offers only `zip` ^8 or ^0.6. No release uses `zip` 9, so the 8 `zip` 8.6.0 entries remain through the `fetcher` feature. Needs an owner decision: drop the `fetcher` feature (require a system Chromium) or record a reviewed exception.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-05
 - Exact write set: `crates/acorn-cli/Cargo.toml`, `crates/acorn-lib/Cargo.toml`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -142,7 +145,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-07 — Upgrade `rusqlite` for bundled SQLite
 
-- Status: planned
+- Status: complete (2026-12-17, awaiting merge)
+- Result: workspace `rusqlite` 0.41.1 with `libsqlite3-sys` 0.39.1 (0.41 is the first release on ^0.39). No source changes were needed.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02
 - Exact write set: `Cargo.toml`, `crates/acorn-lib/src/io/database/`, `crates/acorn-store/`, `crates/acorn-daemon/src/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -153,7 +157,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-08 — Migrate `rmcp` to 3.x
 
-- Status: planned
+- Status: complete (2026-12-17, awaiting merge)
+- Result: `rmcp` 3.15.0. `ServerHandler::call_tool` now returns `CallToolResponse`; the server wraps results in `CallToolResponse::Complete`. `ServerInfo`/`ClientInfo` became the `ServerConfig`/`ClientConfig` aliases. Tool names, schemas and transports are unchanged.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02; coordinate with the Ask capability routing lock
 - Exact write set: `Cargo.toml`, `crates/acorn-lib/src/io/mcp/`, `crates/acorn-lib/src/analyzer/host/runtime/mod.rs`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -164,7 +169,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-09 — Upgrade `lopdf` and `pdf-inspector` together
 
-- Status: planned
+- Status: complete (2026-12-17, awaiting merge)
+- Result: `pdf-inspector` 1.27.2 and the `acorn-cli` pin `lopdf` =0.45.0 (the version `pdf-inspector` resolves). `Document::get_page_content` now returns `Vec<u8>`; one test changed.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02
 - Exact write set: `Cargo.toml`, `crates/acorn-cli/Cargo.toml`, `crates/acorn-cli/src/`, `crates/acorn-lib/src/io/adapter/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -175,7 +181,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-10 — Decide the authentication crypto and DuckDB build findings
 
-- Status: planned
+- Status: partly complete (2026-12-17)
+- Result: `duckdb` ~1.20001.0 drops the `zip` 6 build dependency (7 entries cleared). `crypto-bigint` 0.5.5 and `curve25519-dalek` 4.1.3 remain: `lychee-lib` 0.24 pins `octocrab` ^0.49, which uses `jsonwebtoken` 10 on `ed25519-dalek` 2 and `elliptic-curve` 0.13. `openidconnect` 4.1 moves to `ed25519-dalek` 3 and `p256` 0.14 but cannot clear these alone. Needs exceptions or an upstream `lychee` release.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02
 - Exact write set: `Cargo.toml`, `crates/acorn-host/Cargo.toml`, `crates/acorn-lib/Cargo.toml`, `Cargo.lock`, `Makefile`, `.wiki/refactors/workspace-dependency-audit.md`
