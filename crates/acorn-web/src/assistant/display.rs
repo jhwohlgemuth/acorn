@@ -247,7 +247,13 @@ impl Card {
 }
 /// Renders a checked reply's grounding label and cards. All text is interpolated, never parsed as markup.
 #[component]
-pub(crate) fn ReplyCards(view: ReplyView) -> Element {
+pub(crate) fn ReplyCards(
+    view: ReplyView,
+    turn: usize,
+    decisions: Vec<(String, bool)>,
+    on_accept: EventHandler<(String, ProposalView)>,
+    on_decline: EventHandler<String>,
+) -> Element {
     let label = view.label();
     let grounding = match view.grounding {
         | Grounding::Diagnostic => "diagnostic",
@@ -272,7 +278,26 @@ pub(crate) fn ReplyCards(view: ReplyView) -> Element {
                         pre { ins { "{edit.replacement}" } }
                     }
                 }
-                p { class: "oakley-card-meta", {if proposal.current { "Applies cleanly to the shared file. Nothing changes unless you accept it." } else { "Explanation only: this proposal does not apply to the shared file as it is now." }} }
+                {
+                    let key = format!("{turn}:{}", proposal.id);
+                    let decision = decisions.iter().find(|(decided, _)| *decided == key).map(|(_, accepted)| *accepted);
+                    let accepted = proposal.clone();
+                    let declined = key.clone();
+                    rsx! {
+                        match (proposal.current, decision) {
+                            (false, _) => rsx! { p { class: "oakley-card-meta", "Explanation only: this proposal does not apply to the shared file as it is now." } },
+                            (true, Some(true)) => rsx! { p { class: "oakley-card-meta", role: "status", "Accepted into the review draft." } },
+                            (true, Some(false)) => rsx! { p { class: "oakley-card-meta", role: "status", "Declined. Nothing changed." } },
+                            (true, None) => rsx! {
+                                p { class: "oakley-card-meta", "Applies cleanly to the shared file. Nothing changes unless you accept it, and accepting changes only a draft." }
+                                div { class: "oakley-chat-actions",
+                                    button { r#type: "button", class: "primary", "aria-label": "Accept proposed change {proposal.id}", onclick: move |_| on_accept.call((key.clone(), accepted.clone())), "Accept" }
+                                    button { r#type: "button", "aria-label": "Decline proposed change {proposal.id}", onclick: move |_| on_decline.call(declined.clone()), "Decline" }
+                                }
+                            },
+                        }
+                    }
+                }
             }
         }
     }

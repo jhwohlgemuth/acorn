@@ -42,8 +42,7 @@ Workspace bucket loading (CFB) is the owner's first priority; ACK follows. ACRE 
 | Phase | Remaining outcome | Primary lock |
 | --- | --- | --- |
 | CFB-03 | Extract the staged single-bucket merge from the remote-loader form. | browser workspace loader |
-| ACK-02 | Bind the selected source and consent to the Oakley panel under the frozen assistant contract. | shared Dioxus selection and consent |
-| ACK-04 | Build the authenticated browser chat service with a fixture provider under the frozen assistant contract. | browser service authentication and provider boundary |
+| ACK-09 | Accept the browser assistant flow at both base paths, in WebKit and with an opt-in live model. | browser assistant acceptance |
 | GAT-02 | Compile selectors and extract deterministic results. | gather extraction service |
 | AUD-02 | Apply compatible lockfile updates separately. | Workspace graph |
 | DBA-03 / DBA-04 | Verify DuckDB parity and extend the manifest independently. | database fixtures / artifact manifest schema |

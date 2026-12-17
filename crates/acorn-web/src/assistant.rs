@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 
 pub(crate) mod context;
 pub(crate) mod display;
+pub(crate) mod review;
 
 /// Most diagnostics one request may carry.
 pub(crate) const DIAGNOSTIC_LIMIT: usize = 50;

@@ -40,15 +40,14 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the owner's top priority (2026-12-16); ACK-02 and ACK-04 follow and can also run in parallel. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the remaining owner's top priority (2026-12-16); ACK-09 follows. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with AUD-02. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | CFB-03 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | browser workspace loader |
-| ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
-| ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
+| ACK-09 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser assistant acceptance |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |

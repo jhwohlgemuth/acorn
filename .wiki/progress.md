@@ -4,7 +4,7 @@
 - GAT-00, DBA-02, SPD-04, PWB-06 through PWB-09 and WDS-01/02 have code and fixture evidence. Browser authentication remains memory-only. Tenant consent and native cache acceptance remain external.
 - BWP-03 has direct Rust operations, 17 passing real WASM tests and ten release exports. Paired bundled Discover/Validate timings and raw, gzip and Brotli measurements remain open. Keep the comparison independent of other browser edits.
 - Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
-- Start ACK-02 and ACK-04 first. The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 45 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
+- ACK-02 to ACK-07 are done; ACK-09 is the next ACK phase. The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 45 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
 
 ## Implementation — acorn-acre crate (ACR)
 
@@ -26,12 +26,9 @@
 
 ## Implementation — Conversational RAD assistance (ACK)
 
-- Plan: `.wiki/features/assisted-rad-workspace.md`; active phase: none; ACK-01 and ACK-01A complete and pruned; ACK-02 and ACK-04 ready (independent locks).
-- Decisions: `crates/acorn-web/assistant/transport-decision.md` (service boundary) and `crates/acorn-web/assistant/contract.md` with `bridge.schema.json` (version 1 wire contract), all dated 2026-12-13. The contract budgets the 160 KiB body as message 8 KiB, turns 24 KiB and source 120 KiB; fingerprints are `sha256:` plus lowercase hex of the content bytes; replies cite diagnostics by index; proposals stay explanation-only until ACK-06.
-- Baseline: `0492bffc` plus pre-existing uncommitted tree. These phases wrote only the assistant docs, one paragraph in `crates/acorn-web/README.md`, and `.wiki` plan/index/lock/network entries. Concurrent `.wiki` edits by other work were left untouched.
-- Verified state: the ACK-01 Chromium sketch passed the auth, CORS, fixture and cancellation checks, and found that ACK-04 must return a readable 413. A scratch validator using the workspace `jsonschema` 0.57.0 crate (offline) accepted 12/12 schema examples, rejected 26/26 invalid cases and accepted 3/3 boundary cases. The current release bundle and web sources contain no provider key, provider variable name or assistant path. No live provider was called; a public HTTPS Pages page calling a loopback service is still unobserved (ACK-03).
-- Budget: ACK-01 about 1.5 h; ACK-01A about 1.5 h.
-- Next action: run ACK-04 (service under `crates/acorn-web/assistant/server/`) or ACK-02 (Oakley consent in `src/assistant.rs`); they do not share files.
+- Plan: `.wiki/features/assisted-rad-workspace.md`; active phase: none. ACK-02, ACK-03, ACK-03A, ACK-03B, ACK-04, ACK-05, ACK-06 and ACK-07 were implemented in the cloud on 2026-12-17 (branch `claude/project-thread-r7l968`) and pruned; their evidence is at the top of the plan.
+- Verified state: 20 assistant service tests, 25 browser assistant tests and the Chromium `oakley-browser-smoke.mjs` against a root `make web-build` with the fixture service passed. Not observed: the `/acorn/` base path, WebKit, a public HTTPS page calling a loopback service, and a live model.
+- Next action: ACK-09 (browser acceptance, including `/acorn/`, WebKit and an opt-in live-model smoke) is ready. ACK-08 waits for observed ABW-12/17 native save evidence; ACK-10 and ACK-11 follow.
 
 ## Implementation — Workspace dependency audit (AUD)
 

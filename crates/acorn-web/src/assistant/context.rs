@@ -12,13 +12,14 @@ pub(crate) fn missing_validation(workspace: &Workspace) -> Option<(String, Strin
     let current = file
         .and_then(|file| workspace.validations.get(&file.path))
         .filter(|value| value.get("stale") != Some(&Value::Bool(true)));
-    let request = |content: &str| Request {
+    file.filter(|file| current.is_none() && format_of(&file.path) == "json")
+        .and_then(|file| validate_activity(&file.content).map(|value| (file.path.clone(), file.content.to_string(), value)))
+}
+/// Runs the portable research-activity validation on `content`; `None` outside the browser or on an operation error.
+pub(crate) fn validate_activity(content: &str) -> Option<Value> {
+    let request = Request {
         input: content.to_owned(),
         ..example_request(Tool::Activity)
     };
-    file.filter(|file| current.is_none() && format_of(&file.path) == "json").and_then(|file| {
-        run(Tool::Activity, &request(&file.content))
-            .ok()
-            .map(|value| (file.path.clone(), file.content.to_string(), value))
-    })
+    run(Tool::Activity, &request).ok()
 }

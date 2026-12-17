@@ -1,7 +1,8 @@
 //! Shared Oakley interface with context review and native agent capabilities.
 use crate::{
     assistant::context::missing_validation,
-    assistant::display::{ReplyCards, ReplyView},
+    assistant::display::{ProposalView, ReplyCards, ReplyView},
+    assistant::review::Draft,
     assistant::{chat_body, fingerprint, service_origin, transport_error, ChatOutcome, Consent, Service, SharedSource, SourceRef, MESSAGE_LIMIT},
     script,
     ui::{ChoiceField, Icon},
@@ -44,6 +45,8 @@ pub(crate) fn OakleyChat() -> Element {
     let mut access = use_signal(String::new);
     let mut service = use_signal(|| None::<Service>);
     let mut browser_consent = use_signal(|| None::<Consent>);
+    let mut draft = use_signal(|| None::<Draft>);
+    let mut decisions = use_signal(Vec::<(String, bool)>::new);
     let selected_ref = use_memo(move || {
         workspace.read().selected_file().map(|file| SourceRef {
             fingerprint: fingerprint(&file.content),
@@ -55,6 +58,8 @@ pub(crate) fn OakleyChat() -> Element {
         turns.set(Vec::new());
         consent.set(String::new());
         browser_consent.set(None);
+        draft.set(None);
+        decisions.set(Vec::new());
     });
     use_effect(move || {
         let missing = (share() && !native).then(|| missing_validation(&workspace.read())).flatten();
@@ -260,10 +265,41 @@ pub(crate) fn OakleyChat() -> Element {
                 if message_too_large { p { role: "alert", "Messages are limited to 8 KiB." } }
                 if too_large { p { role: "alert", {if native { "Selected context exceeds 128 KiB. Choose a smaller file or turn off sharing." } else { "Selected file exceeds 120 KiB. Choose a smaller file or turn off sharing." }} } }
                 div { class: "oakley-chat-transcript", role: "log", "aria-live": "polite", "aria-relevant": "additions",
-                    for turn in turns().iter() {
+                    for (index, turn) in turns().iter().enumerate() {
                         p { strong { {turn.get("role").and_then(Value::as_str).unwrap_or("")} ": " } {turn.get("text").and_then(Value::as_str).unwrap_or("")} }
                         if let Some(provenance) = turn.get("provenance").filter(|value| !value.is_null()) { details { summary { "Agent provenance" } pre { "{provenance}" } } }
-                        if let Some(view) = turn.get("view").and_then(|view| serde_json::from_value::<ReplyView>(view.clone()).ok()) { ReplyCards { view } }
+                        if let Some(view) = turn.get("view").and_then(|view| serde_json::from_value::<ReplyView>(view.clone()).ok()) {
+                            ReplyCards { view, turn: index, decisions: decisions(),
+                                on_accept: move |(key, proposal): (String, ProposalView)| {
+                                    let current = workspace.peek().clone();
+                                    let source = current.selected_file().filter(|_| share()).map(|file| SharedSource::project(file, current.validations.get(&file.path)));
+                                    let result = source.unwrap_or_else(|| Err("Share the file again to review this proposal.".to_owned())).and_then(|source| Draft::accept(draft.peek().as_ref(), &source, &key, &proposal));
+                                    match result {
+                                        | Ok(next) => { draft.set(Some(next)); decisions.write().push((key, true)); error.set(String::new()); }
+                                        | Err(why) => error.set(why),
+                                    }
+                                },
+                                on_decline: move |key: String| decisions.write().push((key, false)),
+                            }
+                        }
+                    }
+                }
+                if let Some(current) = draft() {
+                    section { class: "oakley-card oakley-draft", role: "region", "aria-label": "Review draft",
+                        p { strong { "Review draft" } span { class: "oakley-card-meta", " · {current.label} · {current.accepted.len()} accepted" } }
+                        p { role: "status", "{current.status()}" }
+                        p { class: "oakley-card-meta", "The loaded file is unchanged. Download the draft to keep it." }
+                        details { summary { "Preview draft" } pre { "{current.content}" } }
+                        div { class: "oakley-chat-actions",
+                            button { r#type: "button", class: "primary", onclick: move |_| {
+                                let selected = selected_ref.peek().as_ref().map(|reference| reference.fingerprint.clone());
+                                match draft.peek().as_ref().filter(|current| !current.is_stale(selected.as_deref())) {
+                                    | Some(current) => script::download_result(&current.content, &current.file_name(), "application/json;charset=utf-8"),
+                                    | None => error.set("The file changed after the draft was made, so the draft was not downloaded.".into()),
+                                }
+                            }, Icon { name: "download" } "Download draft" }
+                            button { r#type: "button", onclick: move |_| draft.set(None), Icon { name: "x" } "Discard draft" }
+                        }
                     }
                 }
                 if !error().is_empty() { p { role: "alert", "{error}" } }
@@ -307,7 +343,7 @@ pub(crate) fn OakleyChat() -> Element {
                         }
                     }, Icon { name: "play" } "Send" }
                     button { disabled: !busy(), onclick: move |_| if native { script::cancel_desktop_ask() } else { script::cancel_service_ask() }, Icon { name: "x" } "Cancel" }
-                    button { class: "oakley-clear", disabled: working, onclick: move |_| { turns.set(Vec::new()); message.set(String::new()); consent.set(String::new()); browser_consent.set(None); error.set(String::new()); }, Icon { name: "reset" } "Clear conversation" }
+                    button { class: "oakley-clear", disabled: working, onclick: move |_| { turns.set(Vec::new()); message.set(String::new()); consent.set(String::new()); browser_consent.set(None); draft.set(None); decisions.set(Vec::new()); error.set(String::new()); }, Icon { name: "reset" } "Clear conversation" }
                 }
                 }
             }
