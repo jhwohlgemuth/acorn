@@ -56,7 +56,7 @@ flate2 = { workspace = true }
 futures = { workspace = true }
 is-terminal = "0.4.16"
 itertools = { workspace = true }
-lopdf = { version = "=0.45.0", default-features = false, optional = true }
+lopdf = { version = "=0.41.0", default-features = false, optional = true }
 minisign-verify = { workspace = true }
 nanoid = { workspace = true }
 notify = { workspace = true }

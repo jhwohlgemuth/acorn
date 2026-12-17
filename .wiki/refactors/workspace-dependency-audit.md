@@ -110,7 +110,7 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 ## AUD-04 — Migrate direct `zip` users to 9.x
 
 - Status: complete (2026-12-17, awaiting merge)
-- Result: `acorn-lib` and `xtask` use `zip` 9.9.0. `ZipFile::name()` now returns `ZipResult<Cow<str>>`; the MCP bundle inspectors return its error, and the unsafe-path error uses `name_raw()` lossily. `enclosed_name`, entry-count, size and mode checks are unchanged. Remaining `zip` 8 parent: `chromiumoxide_fetcher` only (see AUD-06).
+- Result: `acorn-lib` and `xtask` use `zip` 9.9.0. `ZipFile::name()` now returns `ZipResult<Cow<str>>`; the MCP bundle inspectors return its error, and the unsafe-path error uses `name_raw()` lossily. `enclosed_name`, entry-count, size and mode checks are unchanged. Remaining `zip` 8 parents: `anydoc` 0.1.6, `calamine` and `chromiumoxide_fetcher` (see AUD-05 and AUD-06).
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02
 - Exact write set: `crates/acorn-lib/Cargo.toml`, `crates/acorn-lib/src/io/archive.rs`, `crates/acorn-lib/src/analyzer/host/runtime/mod.rs`, `xtask/Cargo.toml`, `xtask/src/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -121,8 +121,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-05 — Upgrade `anydoc` to drop vulnerable `calamine` and `zip` 8
 
-- Status: complete (2026-12-17, awaiting merge)
-- Result: `anydoc` 0.2.5 depends on `zip` ^9.5 and `pdf-inspector` ^1.14 and no longer on `calamine`, so `calamine` leaves the lockfile. No call-site changes were needed.
+- Status: blocked (owner decision)
+- Finding (2026-12-17): `anydoc` 0.2.5 (zip ^9.5, `pdf-inspector` ^1.14, no `calamine`) compiles without call-site changes but changes PDF identifier discovery: `test_gather_pdf_discovers_only_valid_identifiers` finds 17 more arXiv IDs (45 vs 28) and `test_synthetic_resume_pdf_exercises_pid_edge_cases` loses `https://orcid.org/0000-0000-0000-0002`. Reverted to 0.1.6. Decide whether the new extraction is acceptable and update the fixtures, or wait for a release; the 2 `calamine` entries remain.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-04
 - Exact write set: `Cargo.toml`, `crates/acorn-core/`, `crates/acorn-lib/src/io/adapter/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -169,8 +169,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-09 — Upgrade `lopdf` and `pdf-inspector` together
 
-- Status: complete (2026-12-17, awaiting merge)
-- Result: `pdf-inspector` 1.27.2 and the `acorn-cli` pin `lopdf` =0.45.0 (the version `pdf-inspector` resolves). `Document::get_page_content` now returns `Vec<u8>`; one test changed.
+- Status: blocked (owner decision)
+- Finding (2026-12-17): any `lopdf` ≥ 0.42 changes text extraction. `pdf-inspector` 0.1.8 with `lopdf` 0.42 (and 1.27.2 with 0.45) drops the same ORCID from the synthetic resume fixture, and `get_page_content` gains a trailing newline per stream. Reverted to `pdf-inspector` 0.1.7 and `lopdf` =0.41.0; `RUSTSEC-2026-0187` remains.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02
 - Exact write set: `Cargo.toml`, `crates/acorn-cli/Cargo.toml`, `crates/acorn-cli/src/`, `crates/acorn-lib/src/io/adapter/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
