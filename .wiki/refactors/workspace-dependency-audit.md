@@ -121,8 +121,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-05 — Upgrade `anydoc` to drop vulnerable `calamine` and `zip` 8
 
-- Status: blocked (owner decision)
-- Finding (2026-12-17): `anydoc` 0.2.5 (zip ^9.5, `pdf-inspector` ^1.14, no `calamine`) compiles without call-site changes but changes PDF identifier discovery: `test_gather_pdf_discovers_only_valid_identifiers` finds 17 more arXiv IDs (45 vs 28) and `test_synthetic_resume_pdf_exercises_pid_edge_cases` loses `https://orcid.org/0000-0000-0000-0002`. Reverted to 0.1.6. Decide whether the new extraction is acceptable and update the fixtures, or wait for a release; the 2 `calamine` entries remain.
+- Status: complete (2026-12-17, awaiting merge)
+- Result: `anydoc` 0.2.5 (`zip` ^9.5, `pdf-inspector` ^1.14, no `calamine`); `calamine` leaves the lockfile. Owner reviewed the PDF identifier change on 2026-12-17 and accepted it: `tests/fixtures/gather/gather.pdf` now yields 17 more arXiv IDs (the old extractor glued `URLhttps://arxiv.org/...`), and `tests/fixtures/gather/resume.pdf` no longer yields the checksum-invalid `0000-0000-0000-0002`. Fixture expectations updated. Side effect to follow up: the new extractor renders tables as Markdown rows, and bare ORCIDs inside `|...|` cells are no longer discovered (DOIs still are); consider checking the ORCID check digit and allowing `|` as a boundary.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-04
 - Exact write set: `Cargo.toml`, `crates/acorn-core/`, `crates/acorn-lib/src/io/adapter/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -133,8 +133,9 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-06 — Move `chromiumoxide` off `zip` 8
 
-- Status: blocked (upstream)
-- Finding (2026-12-17): the latest `chromiumoxide_fetcher` (0.9.1) offers only `zip` ^8 or ^0.6. No release uses `zip` 9, so the 8 `zip` 8.6.0 entries remain through the `fetcher` feature. Needs an owner decision: drop the `fetcher` feature (require a system Chromium) or record a reviewed exception.
+- Status: exception recorded (2026-12-17, owner decision); recheck
+- Finding: the latest `chromiumoxide_fetcher` (0.9.1) offers only `zip` ^8 or ^0.6. It unpacks the pinned Chrome for Testing archive from `storage.googleapis.com` with its own extractor (not `ZipArchive::extract`) and trusts that archive by design. It is reached only when PDF rendering has no `--chrome-path`/`CHROME_PATH` and is online, and by `acorn download chromium`.
+- Exception: `RUSTSEC-2026-0367`, `0368`, `0369`, `0429`, `0545`, `0546`, `0547` and `0548` are ignored in `make audit` with a comment. **Recheck** for a `chromiumoxide`/`chromiumoxide_fetcher` release on `zip` ≥ 9.0.5 at each audit pass; when one exists, switch the feature in `crates/acorn-cli/Cargo.toml` and `crates/acorn-lib/Cargo.toml` and remove the eight ignores.
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-05
 - Exact write set: `crates/acorn-cli/Cargo.toml`, `crates/acorn-lib/Cargo.toml`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
@@ -169,8 +170,8 @@ The refreshed scan of 1,378 lockfile packages reports **58 vulnerability entries
 
 ## AUD-09 — Upgrade `lopdf` and `pdf-inspector` together
 
-- Status: blocked (owner decision)
-- Finding (2026-12-17): any `lopdf` ≥ 0.42 changes text extraction. `pdf-inspector` 0.1.8 with `lopdf` 0.42 (and 1.27.2 with 0.45) drops the same ORCID from the synthetic resume fixture, and `get_page_content` gains a trailing newline per stream. Reverted to `pdf-inspector` 0.1.7 and `lopdf` =0.41.0; `RUSTSEC-2026-0187` remains.
+- Status: complete (2026-12-17, awaiting merge)
+- Result: `pdf-inspector` 1.27.2 and the `acorn-cli` pin `lopdf` =0.45.0. `Document::get_page_content` now returns `Vec<u8>` and ends each stream with a newline; the combined-PDF test compares trimmed content. Identifier changes are recorded under AUD-05 (the same ORCID change appears with any `lopdf` ≥ 0.42).
 - Budget: 5 active hours maximum
 - Prerequisites: AUD-02
 - Exact write set: `Cargo.toml`, `crates/acorn-cli/Cargo.toml`, `crates/acorn-cli/src/`, `crates/acorn-lib/src/io/adapter/`, `Cargo.lock`, `.wiki/refactors/workspace-dependency-audit.md`
