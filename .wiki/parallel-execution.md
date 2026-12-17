@@ -75,7 +75,6 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
 | ZON-01 | [Review and harden the ZON codec](refactors/zon-codec-hardening.md) | ZON codec |
 | COV-01 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | CLI test support |
-| COVT-05 | [Speed up the local test and coverage loop](testing/coverage-throughput.md) | developer verification guidance |
 | FBQ-01 | [Frontend static analysis and release minification](testing/frontend-build-quality.md) | frontend asset inventory |
 | PID-14 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | CI build entry points |
 | PID-01 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | portable PID helpers |
