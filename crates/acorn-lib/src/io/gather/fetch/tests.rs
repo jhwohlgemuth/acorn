@@ -9,7 +9,19 @@ use axum::Router;
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 const PAGE: &str = "<!doctype html><title>ACORN</title><h1>Soil carbon</h1>";
-
+fn counting(calls: &Arc<AtomicUsize>) -> Router {
+    let state = Arc::clone(calls);
+    Router::new().route(
+        "/page",
+        get(move || {
+            let state = Arc::clone(&state);
+            async move {
+                state.fetch_add(1, Ordering::SeqCst);
+                html(PAGE)
+            }
+        }),
+    )
+}
 fn html(body: &'static str) -> AxumResponse {
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], body).into_response()
 }
@@ -27,20 +39,6 @@ fn quick() -> FetchPolicy {
         ..FetchPolicy::default()
     }
 }
-fn counting(calls: &Arc<AtomicUsize>) -> Router {
-    let state = Arc::clone(calls);
-    Router::new().route(
-        "/page",
-        get(move || {
-            let state = Arc::clone(&state);
-            async move {
-                state.fetch_add(1, Ordering::SeqCst);
-                html(PAGE)
-            }
-        }),
-    )
-}
-
 #[tokio::test]
 async fn test_concurrency_is_bounded_and_order_is_preserved() {
     let active = Arc::new(AtomicUsize::new(0));
@@ -271,6 +269,24 @@ async fn test_retries_are_bounded_and_limited_to_transient_statuses() {
     server.stop().await.unwrap();
 }
 #[tokio::test]
+async fn test_slow_responses_time_out() {
+    let router = Router::new().route(
+        "/slow",
+        get(|| async {
+            sleep(Duration::from_secs(2)).await;
+            html(PAGE)
+        }),
+    );
+    let server = TestServer::start(router).await.unwrap();
+    let fetcher = local(FetchPolicy {
+        timeout: Duration::from_millis(100),
+        ..quick()
+    });
+    let error = fetcher.fetch(&format!("{}/slow", server.base_url), false).await.unwrap_err();
+    assert!(error.to_string().contains("timed out"), "{error}");
+    server.stop().await.unwrap();
+}
+#[tokio::test]
 async fn test_success_records_cache_provenance() {
     let router = Router::new().route(
         "/page",
@@ -295,23 +311,5 @@ async fn test_success_records_cache_provenance() {
     assert_eq!(document.media_type(), "text/html");
     assert!(document.redirects().is_empty());
     assert!(document.retrieved_at() >= before);
-    server.stop().await.unwrap();
-}
-#[tokio::test]
-async fn test_slow_responses_time_out() {
-    let router = Router::new().route(
-        "/slow",
-        get(|| async {
-            sleep(Duration::from_secs(2)).await;
-            html(PAGE)
-        }),
-    );
-    let server = TestServer::start(router).await.unwrap();
-    let fetcher = local(FetchPolicy {
-        timeout: Duration::from_millis(100),
-        ..quick()
-    });
-    let error = fetcher.fetch(&format!("{}/slow", server.base_url), false).await.unwrap_err();
-    assert!(error.to_string().contains("timed out"), "{error}");
     server.stop().await.unwrap();
 }

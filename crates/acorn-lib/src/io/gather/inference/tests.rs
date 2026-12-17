@@ -3,6 +3,43 @@ use alloc::sync::Arc;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use serde_json::{json, Value};
 
+#[derive(Clone)]
+enum Fake {
+    Answer(String),
+    Fail,
+    Hang,
+}
+struct FakeTransport {
+    behavior: Fake,
+    calls: Arc<AtomicUsize>,
+}
+#[async_trait]
+impl InferenceTransport for FakeTransport {
+    async fn send(&self, request: String) -> Result<String, Report> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        assert!(InferenceRequest::parse(&request).is_ok());
+        match &self.behavior {
+            | Fake::Answer(answer) => Ok(answer.clone()),
+            | Fake::Fail => Err(eyre!("upstream said: secret token abc")),
+            | Fake::Hang => core::future::pending().await,
+        }
+    }
+}
+fn adapter(behavior: Fake) -> (ProviderAdapter<FakeTransport>, Arc<AtomicUsize>) {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let capability = InferenceCapability {
+        fields: [Field::Title, Field::Approach].into_iter().collect(),
+        max_content_bytes: 1024,
+    };
+    let transport = FakeTransport {
+        behavior,
+        calls: Arc::clone(&calls),
+    };
+    (ProviderAdapter::new(request().provider, capability, transport), calls)
+}
+async fn never() {
+    core::future::pending::<()>().await
+}
 fn request() -> InferenceRequest {
     InferenceRequest {
         content: "Soil carbon mapping. We collect cores.".to_owned(),
@@ -54,44 +91,6 @@ fn with(mut value: Value, pointer: &str, replacement: Value) -> String {
     *value.pointer_mut(pointer).unwrap() = replacement;
     value.to_string()
 }
-#[derive(Clone)]
-enum Fake {
-    Answer(String),
-    Fail,
-    Hang,
-}
-struct FakeTransport {
-    behavior: Fake,
-    calls: Arc<AtomicUsize>,
-}
-#[async_trait]
-impl InferenceTransport for FakeTransport {
-    async fn send(&self, request: String) -> Result<String, Report> {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        assert!(InferenceRequest::parse(&request).is_ok());
-        match &self.behavior {
-            | Fake::Answer(answer) => Ok(answer.clone()),
-            | Fake::Fail => Err(eyre!("upstream said: secret token abc")),
-            | Fake::Hang => core::future::pending().await,
-        }
-    }
-}
-fn adapter(behavior: Fake) -> (ProviderAdapter<FakeTransport>, Arc<AtomicUsize>) {
-    let calls = Arc::new(AtomicUsize::new(0));
-    let capability = InferenceCapability {
-        fields: [Field::Title, Field::Approach].into_iter().collect(),
-        max_content_bytes: 1024,
-    };
-    let transport = FakeTransport {
-        behavior,
-        calls: Arc::clone(&calls),
-    };
-    (ProviderAdapter::new(request().provider, capability, transport), calls)
-}
-async fn never() {
-    core::future::pending::<()>().await
-}
-
 #[tokio::test]
 async fn test_adapter_accepts_matching_proposals() {
     let (adapter, calls) = adapter(Fake::Answer(response(&request()).to_string()));
@@ -113,6 +112,30 @@ async fn test_adapter_cancellation_and_timeout() {
         ..request()
     };
     assert_eq!(hanging.infer(&quick, never()).await.unwrap_err(), InferenceError::TimedOut);
+}
+#[tokio::test]
+async fn test_adapter_redacts_provider_malformed_oversized_and_refusal_diagnostics() {
+    let refusal = json!({
+        "version": 1,
+        "requestFingerprint": request().fingerprint(),
+        "provider": {"provider": "fixture", "model": "fixture-model", "revision": "2026-12-01"},
+        "refusal": "secret reason"
+    });
+    let cases = [
+        (Fake::Fail, InferenceError::Provider),
+        (Fake::Answer("{\"secret\": true}".to_owned()), InferenceError::Malformed),
+        (Fake::Answer(format!("\"{}\"", "secret ".repeat(1000))), InferenceError::Oversized),
+        (
+            Fake::Answer(refusal.to_string()),
+            InferenceError::Refused(Untrusted::new("secret reason")),
+        ),
+    ];
+    for (behavior, expected) in cases {
+        let (adapter, _) = adapter(behavior);
+        let error = adapter.infer(&request(), never()).await.unwrap_err();
+        assert!(!error.to_string().contains("secret"), "{error}");
+        assert_eq!(error, expected);
+    }
 }
 #[tokio::test]
 async fn test_adapter_rejects_unsupported_requests_without_calling_transport() {
@@ -138,30 +161,6 @@ async fn test_adapter_rejects_unsupported_requests_without_calling_transport() {
     let invalid = InferenceRequest { version: 9, ..request() };
     assert_eq!(adapter.infer(&invalid, never()).await.unwrap_err(), InferenceError::InvalidRequest);
     assert_eq!(calls.load(Ordering::SeqCst), 0);
-}
-#[tokio::test]
-async fn test_adapter_redacts_provider_malformed_oversized_and_refusal_diagnostics() {
-    let refusal = json!({
-        "version": 1,
-        "requestFingerprint": request().fingerprint(),
-        "provider": {"provider": "fixture", "model": "fixture-model", "revision": "2026-12-01"},
-        "refusal": "secret reason"
-    });
-    let cases = [
-        (Fake::Fail, InferenceError::Provider),
-        (Fake::Answer("{\"secret\": true}".to_owned()), InferenceError::Malformed),
-        (Fake::Answer(format!("\"{}\"", "secret ".repeat(1000))), InferenceError::Oversized),
-        (
-            Fake::Answer(refusal.to_string()),
-            InferenceError::Refused(Untrusted::new("secret reason")),
-        ),
-    ];
-    for (behavior, expected) in cases {
-        let (adapter, _) = adapter(behavior);
-        let error = adapter.infer(&request(), never()).await.unwrap_err();
-        assert!(!error.to_string().contains("secret"), "{error}");
-        assert_eq!(error, expected);
-    }
 }
 #[test]
 fn test_fingerprint_changes_with_every_input_and_is_stable() {
