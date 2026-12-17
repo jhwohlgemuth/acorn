@@ -26,7 +26,7 @@ bench = false
 maintenance = { status = "actively-developed" }
 
 [dependencies]
-acorn-acre = { workspace = true, features = ["alloc"], optional = true }
+acorn-acre = { workspace = true, features = ["std"], optional = true }
 acorn-analysis = { workspace = true, optional = true }
 acorn-cmd = { workspace = true, default-features = false, optional = true }
 acorn-core = { workspace = true, default-features = false }

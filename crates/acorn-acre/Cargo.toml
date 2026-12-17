@@ -19,9 +19,14 @@ acorn-schema = { workspace = true, optional = true }
 bon = { workspace = true }
 eserde = { workspace = true }
 fluent-uri = { workspace = true }
+indexmap = { workspace = true }
+jsonc-parser = { workspace = true, optional = true }
 schemars = { version = "1.0.4", features = ["derive"], default-features = false }
 serde = { workspace = true }
+serde_json = { workspace = true, optional = true }
+serde_norway = { workspace = true, optional = true }
 strum = { workspace = true }
+urlencoding = { version = "2.1.3", default-features = false }
 
 [dev-dependencies]
 acorn-schema = { workspace = true, features = ["alloc"] }
@@ -31,7 +36,7 @@ serde_json = { workspace = true, features = ["std"] }
 [features]
 default = ["std"]
 alloc = ["acorn-core/alloc", "dep:acorn-schema", "acorn-schema/alloc", "serde/alloc"]
-std = ["alloc", "schemars/std", "serde/std"]
+std = ["alloc", "dep:jsonc-parser", "schemars/std", "serde/std", "dep:serde_json", "dep:serde_norway"]
 # Reserved for RON parsing, which moves here in ACR-10.
 ron = []
 

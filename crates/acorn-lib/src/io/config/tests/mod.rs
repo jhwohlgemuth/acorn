@@ -1253,6 +1253,38 @@ fn test_filter_set_filter() {
     assert!(filtered.is_empty());
 }
 #[test]
+fn test_fixtures_deserialize_in_host_and_portable_types() {
+    let options = <jsonc_parser::ParseOptions as acorn_core::util::ParseOptionsExt>::strict_jsonc();
+    let mut paths = std::fs::read_dir(fixtures_dir().join("config"))
+        .expect("read config fixtures")
+        .map(|entry| entry.expect("config fixture entry").path())
+        .filter(|path| path.is_file())
+        .collect::<Vec<_>>();
+    paths.sort();
+    let accepted = paths
+        .iter()
+        .filter(|path| {
+            let content = read_to_string(path).expect("read config fixture");
+            let extension = path.extension().and_then(|value| value.to_str()).unwrap_or_default();
+            let value = match extension {
+                | "toml" => acorn_core::util::decode_toml_value(&content).expect("decode TOML fixture"),
+                | "yaml" | "yml" => serde_norway::from_str::<serde_json::Value>(&content).expect("decode YAML fixture"),
+                | _ => jsonc_parser::parse_to_serde_value::<serde_json::Value>(&content, &options).expect("decode JSON fixture"),
+            };
+            let host = serde_json::from_value::<ApplicationConfiguration>(value.clone())
+                .err()
+                .map(|why| why.to_string());
+            let portable = serde_json::from_value::<acorn_acre::AcreConfiguration>(value)
+                .err()
+                .map(|why| why.to_string());
+            let label = path.display();
+            assert_eq!(host.is_none(), portable.is_none(), "{label}: host {host:?}, portable {portable:?}");
+            host.is_none()
+        })
+        .count();
+    assert!(accepted >= 10, "expected the ACRE fixtures to deserialize, found {accepted}");
+}
+#[test]
 fn test_has_image_extension_matches_png_and_jpg() {
     assert!(has_image_extension(&"image.png".to_string()));
     assert!(has_image_extension(&"photo.JPG".to_string()));

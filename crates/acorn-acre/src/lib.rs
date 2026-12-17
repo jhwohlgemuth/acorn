@@ -3,7 +3,11 @@
 #[cfg(any(feature = "alloc", test))]
 extern crate alloc;
 #[cfg(feature = "alloc")]
+mod auth;
+#[cfg(feature = "alloc")]
 mod bucket;
+#[cfg(feature = "alloc")]
+mod configuration;
 #[cfg(feature = "alloc")]
 mod daemon;
 #[cfg(feature = "alloc")]
@@ -20,6 +24,8 @@ mod mcp;
 mod model;
 #[cfg(feature = "alloc")]
 mod options;
+#[cfg(feature = "std")]
+mod parse;
 #[cfg(feature = "alloc")]
 mod reference;
 #[cfg(feature = "alloc")]
@@ -38,9 +44,13 @@ use acorn_core::OneOrMany;
 #[cfg(feature = "alloc")]
 use alloc::string::String;
 #[cfg(feature = "alloc")]
+pub use auth::{AuthCache, AuthCloud, AuthConfiguration, AuthFlow, AuthProfile, AuthProvider, AuthResource, SharePointSource, SourceProvider};
+#[cfg(feature = "alloc")]
 use bon::Builder;
 #[cfg(feature = "alloc")]
 pub use bucket::{Bucket, BucketSource};
+#[cfg(feature = "alloc")]
+pub use configuration::AcreConfiguration;
 #[cfg(feature = "alloc")]
 pub use daemon::{DaemonBindConfiguration, DaemonConfiguration, DaemonJobConfiguration, DaemonTlsConfiguration};
 #[cfg(feature = "alloc")]
@@ -62,6 +72,8 @@ pub use model::{AuthenticationRequirement, ModelEntry, ModelEntryOptions};
 pub use options::{
     ApplicationOptions, CrosswalkOptions, Entry, GeneralLogbookConfig, PowerAutomateConfig, PowerAutomateIntake, ScriptEntry, ScriptOptions,
 };
+#[cfg(feature = "std")]
+pub use parse::ParseFailure;
 #[cfg(feature = "alloc")]
 pub use reference::EnvironmentReference;
 #[cfg(feature = "alloc")]

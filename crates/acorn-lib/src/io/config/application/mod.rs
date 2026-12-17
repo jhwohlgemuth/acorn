@@ -172,6 +172,7 @@ pub struct ApplicationConfiguration {
     pub schema_version: AcreSchemaVersion,
     /// Named non-secret authorization profiles and SharePoint source mappings.
     #[eserde(compat)]
+    #[schemars(with = "Option<acorn_acre::AuthConfiguration>")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth: Option<AuthConfiguration>,
     /// List of buckets
@@ -245,6 +246,12 @@ pub struct ApplicationConfiguration {
     #[eserde(compat)]
     #[serde(default)]
     pub scripts: Option<OneOrMany<Entry>>,
+    /// Portable document produced by `acorn-acre` when this configuration was parsed.
+    ///
+    /// This is a parse-time snapshot: changing the host fields afterwards does not update it, and a configuration built in code holds the default document.
+    #[schemars(skip)]
+    #[serde(default, skip)]
+    pub document: acorn_acre::AcreConfiguration,
 }
 /// Listener addresses for the persistent daemon.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
@@ -647,29 +654,21 @@ impl ApplicationConfiguration {
                 | Ok(value) => Ok(value),
                 | Err(json_errors) => match Self::parse_jsonc(trimmed) {
                     | Ok(value) => Ok(value),
-                    | Err(_) => {
-                        let details: Vec<String> = json_errors
-                            .iter()
-                            .map(|e| format!("{}: {}", e.path().map_or("root".into(), |p| p.to_string()), e.message()))
-                            .collect();
-                        Err(eyre!("{}", details.join("\n")))
-                    }
+                    | Err(_) => Err(eyre!("{json_errors}")),
                 },
             }
         } else if trimmed.starts_with('{') || trimmed.starts_with('[') {
-            match Self::parse_json(trimmed) {
-                | Ok(value) => Ok(value),
-                | Err(json_errors) => Self::parse_yaml_or_toml(trimmed).map_err(|why| {
-                    let details = json_errors
-                        .iter()
-                        .map(|e| format!("{}: {}", e.path().map_or("root".into(), |p| p.to_string()), e.message()))
-                        .collect::<Vec<String>>()
-                        .join("\n");
-                    eyre!("Failed to parse ACORN configuration as JSON, YAML, or TOML.\nJSON errors:\n{details}\n{why}")
-                }),
-            }
+            Self::parse_json(trimmed)
+                .or_else(|json_errors| {
+                    Self::parse_yaml(trimmed)
+                        .or_else(|yaml| Self::parse_toml(trimmed).map_err(|toml| format!("YAML error: {yaml}\nTOML error: {toml}")))
+                        .map_err(|why| format!("Failed to parse ACORN configuration as JSON, YAML, or TOML.\nJSON errors:\n{json_errors}\n{why}"))
+                })
+                .map_err(|why| eyre!("{why}"))
         } else {
-            Self::parse_yaml_or_toml(trimmed).map_err(|why| eyre!("Failed to parse ACORN configuration as YAML or TOML.\n{why}"))
+            Self::parse_yaml(trimmed)
+                .or_else(|yaml| Self::parse_toml(trimmed).map_err(|toml| format!("YAML error: {yaml}\nTOML error: {toml}")))
+                .map_err(|why| eyre!("Failed to parse ACORN configuration as YAML or TOML.\n{why}"))
         }
     }
     /// Parse ACRE configuration from its supported RON map representation.
@@ -680,54 +679,67 @@ impl ApplicationConfiguration {
         ron::parse(content.as_ref())
             .map_err(|why| eyre!("Failed to parse ACRE RON configuration — {why}"))
             .and_then(|value| serde_json::to_string(&value).map_err(|why| eyre!("Failed to adapt ACRE RON data — {why}")))
-            .and_then(|json| {
-                Self::parse_json(json).map_err(|errors| {
-                    let details = errors
-                        .iter()
-                        .map(|error| format!("{}: {}", error.path().map_or("root".into(), |path| path.to_string()), error.message()))
-                        .collect::<Vec<_>>();
-                    eyre!("Failed to deserialize ACRE RON configuration.\n{}", details.join("\n"))
-                })
-            })
+            .and_then(|json| Self::parse_json(&json).map_err(|why| eyre!("Failed to deserialize ACRE RON configuration.\n{why}")))
     }
-    fn parse_json(content: impl AsRef<str>) -> Result<Self, eserde::DeserializationErrors> {
-        eserde::json::from_str(content.as_ref())
+    fn deserialize_json(content: &str) -> Result<Self, String> {
+        eserde::json::from_str(content).map_err(|errors| {
+            errors
+                .iter()
+                .map(|error| format!("{}: {}", error.path().map_or("root".into(), |path| path.to_string()), error.message()))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+    }
+    fn parse_json(content: &str) -> Result<Self, String> {
+        acorn_acre::AcreConfiguration::parse(content, MimeType::Json)
+            .map_err(|why| why.message().to_string())
+            .and_then(|document| Self::deserialize_json(content).map(|configuration| Self::with_document(configuration, document)))
     }
     fn parse_jsonc(content: impl AsRef<str>) -> ApiResult<Self> {
         let options = ParseOptions::strict_jsonc();
-        CstRootNode::parse(content.as_ref(), &options)
+        let text = content.as_ref();
+        CstRootNode::parse(text, &options)
             .map_err(|why| eyre!("JSONC parse error — {why}"))
             .and_then(|cst| {
-                parse_to_serde_value::<Self>(content.as_ref(), &options)
-                    .map_err(|why| eyre!("JSONC deserialize error — {why}"))
-                    .map(|mut config| {
-                        config.cst = Some(cst);
-                        config
+                let document = acorn_acre::AcreConfiguration::parse(text, MimeType::Jsonc).map_err(|why| eyre!("{}", why.message()));
+                let host = parse_to_serde_value::<Self>(text, &options).map_err(|why| eyre!("JSONC deserialize error — {why}"));
+                document.and_then(|document| {
+                    host.map(|configuration| {
+                        let mut configuration = Self::with_document(configuration, document);
+                        configuration.cst = Some(cst);
+                        configuration
                     })
+                })
             })
     }
     /// Parse ACRE configuration from TOML.
     /// ### Note
     /// TOML has no null, so an omitted key takes the field's default. Date-times become strings.
     pub fn parse_toml(content: impl AsRef<str>) -> ApiResult<Self> {
-        decode_toml_value(content.as_ref())
-            .map_err(|why| eyre!("Failed to parse ACRE TOML configuration — {why}"))
-            .and_then(|value| serde_json::to_string(&value).map_err(|why| eyre!("Failed to adapt ACRE TOML data — {why}")))
-            .and_then(|json| {
-                Self::parse_json(json).map_err(|errors| {
-                    let details = errors
-                        .iter()
-                        .map(|error| format!("{}: {}", error.path().map_or("root".into(), |path| path.to_string()), error.message()))
-                        .collect::<Vec<_>>();
-                    eyre!("Failed to deserialize ACRE TOML configuration.\n{}", details.join("\n"))
-                })
+        let text = content.as_ref();
+        acorn_acre::AcreConfiguration::parse(text, MimeType::Toml)
+            .map_err(|why| eyre!("{}", why.message()))
+            .and_then(|document| {
+                decode_toml_value(text)
+                    .map_err(|why| eyre!("Failed to parse ACRE TOML configuration — {why}"))
+                    .and_then(|value| serde_json::to_string(&value).map_err(|why| eyre!("Failed to adapt ACRE TOML data — {why}")))
+                    .and_then(|json| Self::deserialize_json(&json).map_err(|why| eyre!("Failed to deserialize ACRE TOML configuration.\n{why}")))
+                    .map(|configuration| Self::with_document(configuration, document))
             })
     }
-    fn parse_yaml(content: impl AsRef<str>) -> serde_norway::Result<Self> {
-        serde_norway::from_str(content.as_ref())
+    fn parse_yaml(content: impl AsRef<str>) -> Result<Self, String> {
+        let text = content.as_ref();
+        acorn_acre::AcreConfiguration::parse(text, MimeType::Yaml)
+            .map_err(|why| why.message().to_string())
+            .and_then(|document| {
+                serde_norway::from_str(text)
+                    .map(|configuration| Self::with_document(configuration, document))
+                    .map_err(|why| why.to_string())
+            })
     }
-    fn parse_yaml_or_toml(content: &str) -> Result<Self, String> {
-        Self::parse_yaml(content).or_else(|yaml| Self::parse_toml(content).map_err(|toml| format!("YAML error: {yaml}\nTOML error: {toml}")))
+    fn with_document(mut configuration: Self, document: acorn_acre::AcreConfiguration) -> Self {
+        configuration.document = document;
+        configuration
     }
     /// Serialize this configuration as a canonical RON map.
     ///
@@ -1045,16 +1057,7 @@ impl InputOutput for ApplicationConfiguration {
                 "{}".to_owned()
             }
         };
-        match Self::parse_json(content) {
-            | Ok(config) => Ok(config),
-            | Err(errors) => {
-                let details: Vec<String> = errors
-                    .iter()
-                    .map(|e| format!("{}: {}", e.path().map_or("root".into(), |p| p.to_string()), e.message()))
-                    .collect();
-                Err(eyre!("{}", details.join("\n")))
-            }
-        }
+        Self::parse_json(&content).map_err(|why| eyre!("{why}"))
     }
     /// Read configuration (e.g., `.acorn.jsonc`) using JSONC parser
     ///
@@ -1184,7 +1187,10 @@ impl Validate for ApplicationConfiguration {
                 }
                 selectors
             });
-        self.mcp.iter().for_each(|(name, server)| {
+        let acre_mcp: BTreeMap<String, acorn_acre::McpServerConfiguration> =
+            self.mcp.iter().map(|(name, server)| (name.clone(), server.clone().into())).collect();
+        let acre_endpoints = self.endpoints.clone().map(|configured| configured.map(acorn_acre::Endpoint::from));
+        acre_mcp.iter().for_each(|(name, server)| {
             if let Err(errors) = acorn_acre::McpServerConfiguration::validate_name(name) {
                 report.append_prefixed(&format!("mcp.{name}"), errors);
             }
@@ -1193,10 +1199,11 @@ impl Validate for ApplicationConfiguration {
             }
         });
         self.executors.iter().enumerate().for_each(|(index, binding)| {
-            if let Err(errors) = binding.validate() {
+            let acre = acorn_acre::ExecutorBindingConfiguration::from(binding.clone());
+            if let Err(errors) = acre.validate() {
                 report.append_prefixed(&format!("executors[{index}]"), errors);
             }
-            if let Err(errors) = binding.validate_references(&self.mcp, self.endpoints.as_ref()) {
+            if let Err(errors) = acre.validate_references(&acre_mcp, acre_endpoints.as_ref()) {
                 report.append_prefixed(&format!("executors[{index}]"), errors);
             }
         });

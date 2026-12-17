@@ -91,7 +91,7 @@ CFB-01 records the owner's confirmation or replacement of decisions 2–6 before
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: [ACR-09](../refactors/acorn-acre-crate.md) has landed. The owner confirms decisions 2–6. Confirm the `whitelist.buckets` inference against current code first.
+- Prerequisites: The portable ACRE root type has landed. The owner confirms decisions 2–6. Confirm the `whitelist.buckets` inference against current code first.
 - Exact write set: `crates/acorn-web/Cargo.toml`, `Cargo.lock`, `crates/acorn-web/src/acre_buckets.rs` (new), `crates/acorn-web/src/lib.rs`, `crates/acorn-web/src/tests/acre_buckets.rs` (new), `crates/acorn-web/src/tests/mod.rs`, `.wiki/features/acre-workspace-buckets.md`
 - Primary integration lock: Workspace graph (secondary: Library roots for `acorn-web` `lib.rs`)
 - Outcome: `acorn-web` depends on `acorn-acre` (`alloc`). A pure, documented function picks the format from the file name, enforces the 1 MiB cap, and parses and validates with `acorn-acre`. It returns either bounded diagnostics, or an ordered list in which each entry is a loadable request (`name`, `url`, `reference`) or an unsupported entry (`index`, `name`, `reason`). It obeys the repo rules: no `?`, no early returns, and `///` docs.

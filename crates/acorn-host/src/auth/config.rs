@@ -28,6 +28,23 @@ pub struct Resource {
     audience: Url,
     scopes: Vec<String>,
 }
+impl From<acorn_acre::AuthFlow> for GrantFlow {
+    fn from(flow: acorn_acre::AuthFlow) -> Self {
+        match flow {
+            | acorn_acre::AuthFlow::Browser => Self::Browser,
+            | acorn_acre::AuthFlow::Device => Self::Device,
+        }
+    }
+}
+impl From<acorn_acre::AuthCache> for Persistence {
+    fn from(cache: acorn_acre::AuthCache) -> Self {
+        match cache {
+            | acorn_acre::AuthCache::Preferred => Self::Preferred,
+            | acorn_acre::AuthCache::Required => Self::Required,
+            | acorn_acre::AuthCache::Disabled => Self::Disabled,
+        }
+    }
+}
 impl Resource {
     /// Validate and normalize one resource request.
     pub fn try_new(audience: &str, scopes: impl IntoIterator<Item = String>) -> AuthResult<Self> {

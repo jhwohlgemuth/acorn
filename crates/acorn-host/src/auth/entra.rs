@@ -34,6 +34,15 @@ pub struct Profile {
     resources: Vec<Resource>,
     token_url: Url,
 }
+impl From<acorn_acre::AuthCloud> for Cloud {
+    fn from(cloud: acorn_acre::AuthCloud) -> Self {
+        match cloud {
+            | acorn_acre::AuthCloud::Public => Self::Public,
+            | acorn_acre::AuthCloud::GccHigh => Self::GccHigh,
+            | acorn_acre::AuthCloud::Dod => Self::Dod,
+        }
+    }
+}
 impl Profile {
     /// Return the selected identity cloud.
     pub fn cloud(&self) -> Cloud {

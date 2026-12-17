@@ -13,6 +13,7 @@ rust-version.workspace = true
 [dependencies]
 cap-fs-ext = { version = "=4.0.3", optional = true }
 cap-std = { version = "=4.0.3", optional = true }
+acorn-acre = { workspace = true, default-features = false, features = ["alloc"], optional = true }
 acorn-cmd = { workspace = true, default-features = false, optional = true }
 acorn-core = { workspace = true, default-features = false, features = ["alloc"] }
 acorn-schema = { workspace = true, default-features = false, features = ["alloc"], optional = true }
@@ -40,7 +41,7 @@ url = { version = "2.5.7", optional = true }
 
 [features]
 default = []
-auth = ["http", "dep:async-trait", "dep:chrono", "dep:oauth2", "dep:openidconnect", "dep:secrecy", "dep:serde", "dep:serde_json", "dep:tokio", "tokio/macros", "tokio/net", "tokio/rt", "tokio/sync"]
+auth = ["http", "dep:acorn-acre", "dep:async-trait", "dep:chrono", "dep:oauth2", "dep:openidconnect", "dep:secrecy", "dep:serde", "dep:serde_json", "dep:tokio", "tokio/macros", "tokio/net", "tokio/rt", "tokio/sync"]
 command = ["fs", "dep:acorn-cmd", "dep:acorn-schema", "dep:eserde", "dep:serde", "dep:serde_json"]
 config = ["dep:jsonc-parser", "dep:serde", "dep:serde_json", "dep:serde_norway"]
 download = ["fs", "http", "dep:futures", "dep:tokio"]

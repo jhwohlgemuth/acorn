@@ -50,7 +50,8 @@ pub struct RunnerDetails {
     pub runner_type: RunnerType,
     /// Runner description.
     pub description: Option<String>,
-    /// Executor type.
+    /// Executor type. Omitted entries use Docker.
+    #[serde(default = "default_executor")]
     pub executor: String,
     /// Whether the runner needs GPU capabilities.
     #[serde(default, alias = "gpu")]
@@ -65,7 +66,8 @@ pub struct RunnerDetails {
     pub host: Option<String>,
     /// Optional container host target.
     pub target: Option<RunnerTarget>,
-    /// Default Docker image.
+    /// Default Docker image. Omitted entries use the GitLab runner image.
+    #[serde(default = "default_docker_image")]
     pub docker_image: String,
     /// Runner identifier assigned by the provider.
     #[serde(default)]
@@ -82,4 +84,10 @@ pub enum RunnerTarget {
         /// SSH URI or alias.
         host: String,
     },
+}
+fn default_docker_image() -> String {
+    String::from("gitlab/gitlab-runner:latest")
+}
+fn default_executor() -> String {
+    String::from("docker")
 }

@@ -29,7 +29,8 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 serializes renderer changes; preserve current callers and machine-readable stdout. |
 | CLI contract | `src/cli/`, `main.rs`, dispatch roots and generated help | Command leaves avoid syntax registration until the CLI owner integrates once. |
 | Export dispatch | export command root, templates, shared snapshots and assets | PowerPoint leaves may prepare; context/renderer integration is serialized. |
-| ACRE crate | `crates/acorn-acre/`, `acorn-lib/src/io/config/` data types, and their conversions | ACR phases move one attribute group at a time; other plans touching `io/config/` serialize behind the active ACR phase. |
+| ACRE crate | `crates/acorn-acre/`, `acorn-lib/src/io/config/` data types, and their conversions | ACR phases move one attribute group at a time; other plans touching `io/config/` serialize behind the active ACR phase. ACR-10 and ACR-11 both write `acorn-acre/src/parse.rs`; the second waits. |
+| browser Review and Format controls | `crates/acorn-web/src/ui.rs` Review/Format standard controls, `operations.rs` format pairs, and `pages-smoke.mjs` standard-bar assertions | ACR-14 owns the Metadata choice. ACR-15 extends Format after ACR-14. This is not the browser workspace loader lock. |
 | Transfer/archive | archive, OCI, GGUF, bucket source/transfer and shared fixtures | Claim exact leaf files; one owner changes shared staging or safe-path policy. |
 | Ask capability routing | `io/mcp/tools/`, Needle startup/catalog, inference dispatch | Caller-owned registry injection has landed; RTR owns binding/context contracts next. Serialize native registration and adapter integration; do not edit these roots concurrently with Needle or CLI inference work. |
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
@@ -45,7 +46,8 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| ACR-08 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | Host authentication capability |
+| ACR-10 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | Workspace graph |
+| ACR-11 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | Service/RPC contract |
 | CFB-03 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | browser workspace loader |
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |

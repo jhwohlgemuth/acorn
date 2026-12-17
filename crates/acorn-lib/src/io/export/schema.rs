@@ -1,6 +1,6 @@
 //! Shared schema export projection for direct and routed callers.
-use crate::io::config::application::ApplicationConfiguration;
 use crate::io::ApiResult;
+use acorn_acre::AcreConfiguration;
 use acorn_core::util::MimeType;
 use acorn_schema::{
     pid::raid::Metadata,
@@ -26,7 +26,7 @@ impl StandardSchema for Standard {
             }
         }
         match self {
-            | Standard::ApplicationConfigurationResearchEnablement => serialize::<ApplicationConfiguration>(format),
+            | Standard::ApplicationConfigurationResearchEnablement => serialize::<AcreConfiguration>(format),
             | Standard::CitationFileFormat => serialize::<cff::Cff>(format),
             | Standard::Ckan => serialize::<ckan::Package>(format),
             | Standard::Czml => serialize::<czml::Document>(format),

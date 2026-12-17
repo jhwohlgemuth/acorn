@@ -17,5 +17,6 @@ The crate provides:
 - The daemon job vocabulary: `JobId`, `JobSchedule` and `WorkflowAction`.
 - `Bucket` and `BucketSource`, including the rules that classify a bucket source string as a local, GitHub or GitLab repository.
 - `Folder`, `FolderOptions`, `BucketReference`, `VariableReferences` and `WhitelistLookup`.
+- Authorization profiles and SharePoint sources: `AuthConfiguration`, `AuthProfile`, `AuthResource` and `SharePointSource`, including their validation. Host sign-in stays outside this crate.
 
-Parsing and validation of complete ACRE documents are not part of the crate yet; use `acorn check` for those.
+`AcreConfiguration` parses and validates JSON, JSONC, YAML and TOML. RON parsing is not part of the crate yet. Use `acorn check` for file discovery and host checks.

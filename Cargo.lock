@@ -11,11 +11,15 @@ dependencies = [
  "bon",
  "eserde",
  "fluent-uri",
+ "indexmap 2.14.0",
+ "jsonc-parser 0.33.0",
  "proptest",
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "serde_norway",
  "strum 0.28.0",
+ "urlencoding",
 ]
 
 [[package]]
@@ -243,6 +247,7 @@ dependencies = [
 name = "acorn-host"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-cmd",
  "acorn-core",
  "acorn-schema",

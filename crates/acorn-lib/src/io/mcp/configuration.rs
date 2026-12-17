@@ -1,10 +1,8 @@
 //! Non-secret declarations for explicitly configured capability executors.
 //!
 //! [`acorn_acre`] owns the trusted ACP profile names and every validation rule; these runtime types are what routing consumes.
-use crate::io::{api::Endpoint, mcp::config::McpServerConfiguration};
-use acorn_core::OneOrMany;
 use acorn_schema::validation::{Validate, ValidationReport};
-use alloc::{collections::BTreeMap, string::String};
+use alloc::string::String;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -106,18 +104,6 @@ impl From<EndpointDataPolicy> for acorn_acre::EndpointDataPolicy {
             | EndpointDataPolicy::LocalOnly => Self::LocalOnly,
             | EndpointDataPolicy::AllowRemote => Self::AllowRemote,
         }
-    }
-}
-impl ExecutorBindingConfiguration {
-    /// Check references to configured MCP allowlists and named endpoints without I/O.
-    pub fn validate_references(
-        &self,
-        mcp: &BTreeMap<String, McpServerConfiguration>,
-        endpoints: Option<&OneOrMany<Endpoint>>,
-    ) -> Result<(), ValidationReport> {
-        let mcp = mcp.iter().map(|(name, server)| (name.clone(), server.clone().into())).collect();
-        let endpoints = endpoints.map(|configured| configured.clone().map(acorn_acre::Endpoint::from));
-        acorn_acre::ExecutorBindingConfiguration::from(self.clone()).validate_references(&mcp, endpoints.as_ref())
     }
 }
 impl From<acorn_acre::ExecutorBindingConfiguration> for ExecutorBindingConfiguration {
