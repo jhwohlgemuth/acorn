@@ -387,7 +387,9 @@ fn test_sequence_falls_back_to_positional_at_work_ceiling() {
     let positional = JsonDiffOptions::new().diff(&before, &after).expect("within limits");
     assert_eq!(
         sequence().with_max_alignment_work(1).diff(&before, &after),
-        Ok(JsonPatch::from_operations(alloc::vec![Operation::add("/0", json!(0)).expect("valid pointer")]))
+        Ok(JsonPatch::from_operations(alloc::vec![
+            Operation::add("/0", json!(0)).expect("valid pointer")
+        ]))
     );
     assert_eq!(sequence().with_max_alignment_work(0).diff(&before, &after), Ok(positional));
 }

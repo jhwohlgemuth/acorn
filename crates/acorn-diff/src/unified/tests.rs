@@ -1,10 +1,18 @@
 use super::unified_diff;
 use crate::{DiffError, Limit, MissingNewlineHint, UnifiedDiffOptions};
-use alloc::{format, string::String};
+use alloc::{format, string::String, vec::Vec};
 use core::fmt;
+use proptest::{collection::vec, prelude::*};
 
 /// A sink that always fails.
 struct FailingSink;
+/// One parsed hunk: old start index, old count, new count and its tagged lines with their endings.
+struct Hunk {
+    lines: Vec<(char, String)>,
+    new_count: usize,
+    old_count: usize,
+    old_start: usize,
+}
 /// A sink that keeps everything it receives.
 struct RecordingSink(String);
 impl fmt::Write for FailingSink {
@@ -18,10 +26,108 @@ impl fmt::Write for RecordingSink {
         Ok(())
     }
 }
+/// Applies a unified diff to `before` independently of `similar`, checking context, removals and hunk counts.
+fn apply_unified(before: &str, patch: &str) -> String {
+    let original = before.split_inclusive('\n').collect::<Vec<_>>();
+    let copy = |range: core::ops::Range<usize>| original.get(range).expect("lines exist").concat();
+    let (output, next) = parse_hunks(patch).iter().fold((String::new(), 0_usize), |(output, next), hunk| {
+        assert!(hunk.old_start >= next, "hunks are ordered");
+        let old_lines = hunk.lines.iter().filter(|(tag, _)| *tag != '+').count();
+        let new_lines = hunk.lines.iter().filter(|(tag, _)| *tag != '-').count();
+        assert_eq!(old_lines, hunk.old_count, "old hunk count");
+        assert_eq!(new_lines, hunk.new_count, "new hunk count");
+        let unchanged = format!("{output}{}", copy(next..hunk.old_start));
+        hunk.lines
+            .iter()
+            .fold((unchanged, hunk.old_start), |(output, next), (tag, text)| match tag {
+                | ' ' | '-' => {
+                    assert_eq!(original.get(next).copied(), Some(text.as_str()), "context or removal matches");
+                    let kept = if *tag == ' ' { text.as_str() } else { "" };
+                    (format!("{output}{kept}"), next.saturating_add(1))
+                }
+                | _ => (format!("{output}{text}"), next),
+            })
+    });
+    format!("{output}{}", copy(next..original.len()))
+}
 fn exceeded(limit: Limit, maximum: usize) -> DiffError {
     DiffError::LimitExceeded { limit, maximum }
 }
+/// Generates line content without line terminators.
+///
+/// A lone carriage return is excluded: `similar` treats it as a line break, which LF-only patch tools do not (see the
+/// DIF plan's lone-CR finding).
+fn line_text() -> impl Strategy<Value = String> {
+    vec(prop_oneof![Just('a'), Just('b'), Just(' '), Just('\t'), Just('é'), Just('☃')], 0..4).prop_map(|characters| characters.into_iter().collect())
+}
+/// Generates multi-line text with LF or CRLF endings and an optional missing final newline.
+fn multiline_text() -> impl Strategy<Value = String> {
+    (vec((line_text(), any::<bool>()), 0..12), any::<bool>()).prop_map(|(lines, trailing)| {
+        let text = lines
+            .into_iter()
+            .map(|(line, crlf)| format!("{line}{}", if crlf { "\r\n" } else { "\n" }))
+            .collect::<String>();
+        match trailing {
+            | true => text,
+            | false => text.trim_end_matches(['\r', '\n']).into(),
+        }
+    })
+}
+fn parse_hunks(patch: &str) -> Vec<Hunk> {
+    let mut hunks: Vec<Hunk> = Vec::new();
+    patch
+        .split_inclusive('\n')
+        .filter(|line| !line.starts_with("--- ") && !line.starts_with("+++ "))
+        .for_each(|line| {
+            let tag = line.chars().next().expect("split_inclusive yields no empty lines");
+            let text = line.get(tag.len_utf8()..).expect("tagged line");
+            match tag {
+                | '@' => hunks.push(parse_header(line)),
+                | '\\' => {
+                    let last = hunks.last_mut().and_then(|hunk| hunk.lines.last_mut()).expect("hint follows a line");
+                    assert_eq!(last.1.pop(), Some('\n'), "hint removes the rendered newline");
+                }
+                | _ => hunks.last_mut().expect("line inside a hunk").lines.push((tag, text.into())),
+            }
+        });
+    hunks
+}
+fn parse_header(line: &str) -> Hunk {
+    let ranges = line
+        .trim_end()
+        .strip_prefix("@@ -")
+        .and_then(|rest| rest.strip_suffix(" @@"))
+        .expect("hunk header");
+    let (old, new) = ranges.split_once(" +").expect("two ranges");
+    let parse = |range: &str| -> (usize, usize) {
+        match range.split_once(',') {
+            | Some((start, count)) => (start.parse().expect("start"), count.parse().expect("count")),
+            | None => (range.parse().expect("start"), 1),
+        }
+    };
+    let (old_start, old_count) = parse(old);
+    let (_, new_count) = parse(new);
+    Hunk {
+        lines: Vec::new(),
+        new_count,
+        old_count,
+        old_start: if old_count == 0 { old_start } else { old_start.saturating_sub(1) },
+    }
+}
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(4096))]
+    #[test]
+    fn test_independent_oracle_applies_generated_diffs(before in multiline_text(), after in multiline_text()) {
+        let patch = unified_diff(&before, &after, "a/file", "b/file");
+        prop_assert_eq!(patch.is_empty(), before == after);
+        prop_assert_eq!(apply_unified(&before, &patch), after);
+    }
+    #[test]
+    fn test_self_comparison_produces_no_diff(text in multiline_text()) {
+        prop_assert!(unified_diff(&text, &text, "a/file", "b/file").is_empty());
+    }
+}
 #[test]
 fn test_bounded_diff_matches_compatibility_wrapper_by_default() {
     let before = (0..20).map(|index| format!("line-{index}\n")).collect::<String>();
@@ -113,6 +219,11 @@ fn test_includes_labels_hunk_and_missing_newline_hint() {
     assert!(output.contains("-two"));
     assert!(output.contains("+three"));
     assert!(output.contains("\\ No newline at end of file"));
+}
+#[test]
+fn test_lone_carriage_return_is_a_line_break() {
+    let output = unified_diff("a\rb\n", "a\rc\n", "a", "b");
+    assert_eq!(output, "--- a\n+++ b\n@@ -1,2 +1,2 @@\n a\r-b\n+c\n");
 }
 #[test]
 fn test_reports_failing_sink() {
