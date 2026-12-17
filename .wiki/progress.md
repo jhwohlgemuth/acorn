@@ -41,11 +41,9 @@
 
 ## Implementation — Workspace dependency audit (AUD)
 
-- AUD-01 is complete and pruned. No active phase. AUD-02 and AUD-03 are ready after release of the Workspace graph lock.
-- Baseline: `0492bffc` plus the uncommitted tree, including a concurrent `scraper` lockfile addition with no advisories. AUD-01 changed only the plan and `.wiki` index/lock/network entries; no manifest, lockfile or Makefile edit.
-- Verified state: advisory database refreshed to commit `9af89d8d` (2026-12-11); `cargo audit --json` (0.22.1) reports 58 vulnerability entries, 57 not ignored, across 23 packages. `cargo update --dry-run -p` reaches patched versions for 35 entries. `cargo tree -i` paths for all 25 package versions, with default and all features, plus a `wasm32-unknown-unknown` check are recorded in the plan. 16 of 19 Makefile ignores match nothing.
-- Budget: AUD-01 about 2 active hours.
-- Next action is to claim Workspace graph for AUD-02. Preserve the optional parser changes. AUD-03 owns CI/build.
+- AUD-02, 04, 05, 07, 08 and 09 plus the DuckDB part of AUD-10 are done on branch `claude/project-thread-g7rzdq` (PR 5, unmerged) and pruned from the plan: 57 → 2 unignored audit entries. AUD-06 is an owner exception (eight `zip` 8 IDs ignored in `make audit`); recheck for a `zip` 9 fetcher. `rustls` is held at 0.23.47.
+- Remaining: AUD-03 ready (CI/build); AUD-06 and AUD-10 blocked upstream; AUD-11 restores the gate.
+- Next action: merge PR 5, then AUD-03. Fix the pre-existing `std_instead_of_core` Clippy lint in `acorn-cli` daemon install separately.
 
 ## Implementation — Planning workspace (complete)
 - State: PWB-13/14 completed and the planning workspace plan retired on 2026-12-15. ACORN, Planning and Praxis Waza v0.42.5 offline suites passed; 12 grader unit tests, three mock runs and 11 Praxis rules passed using ast-grep 0.51.4. Release Chromium smoke passed About, three skill download hashes, sample project/standalone wikis, priority plans, drawer focus, four Planning tabs and 375px emulated forced colors. The cleaned release build passed single-WASM and catalog checks; 70 focused Planning tests, web Clippy/format, `make check-wasm`, mdBook build, wiki validator and diff check passed.
@@ -144,7 +142,7 @@
 - Authorized scope: Complete RON-05/06 without changing unrelated Power Platform wiki work or broadening RON to RAD and export formats.
 - Verified state: `.acorn.ron` has lowest default configuration precedence; explicit RON loads, writes, previews, and codec operations use the private adapter. Check recognizes canonical and explicit custom RON and stdin with `--format ron --standard acre`. Canonical ACRE formatting selects `.acorn.ron` in directories, preserves omitted fields and ordered `auth.profiles`, removes comments, and leaves invalid input unchanged. The RON library suite passed 11 tests and the CLI formatter suite passed 18. Final `make test` passed 3,032 tests with 18 skipped; read-only all-features Clippy, `cargo fmt --check`, `make check-portable` including WASM tests, and `mdbook build docs` passed. `make audit` passed dependency-usage analysis but failed on 38 advisory findings in the unchanged workspace lockfile; this repository-wide gate is separate from the RON implementation. The earlier analysis-feature `io::config` run had one intake-validation failure on an empty branch; that test was not rerun in the final matrix.
 - Remaining work: None for RON. The workspace dependency audit remains open separately.
-- Next action: AUD-01 triage completed 2026-12-13 (see the dependency audit section); continue with AUD-02.
+- Next action: AUD-02 done 2026-12-16 (see the dependency audit section); continue with AUD-03.
 
 ## Implementation — PA-40A reviewer usability and report fidelity
 
