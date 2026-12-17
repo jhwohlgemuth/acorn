@@ -2,7 +2,7 @@
 
 The complete interactive preview is also available in [ACORN Storybook](../storybook/README.md) under **Agent → Oakley playground → Interactive Preview**. Storybook embeds this source directly; the standalone preview and its controls remain unchanged.
 
-Oakley is the ACORN agent's avatar: a small acorn head in the corner of the ACORN browser. This folder holds its design reference. The live Dioxus launcher opens a shared chat panel; browser sending awaits the authenticated service in the [assistant plan](../../../../.wiki/features/assisted-rad-workspace.md). [ACK-03B](../../../../.wiki/features/assisted-rad-workspace.md#ack-03b---drive-oakley-states-from-real-chat-events) will drive Oakley's states from actual requests and replies.
+Oakley is the ACORN agent's avatar: a small acorn head in the corner of the ACORN browser. This folder holds its design reference. The live Dioxus launcher opens a shared chat panel that talks to the [assistant service](../../assistant/README.md) in the browser and to native agents in Desktop. Its states follow actual requests and replies; see [Live states](#live-states).
 
 - [`index.html`](index.html) is the interactive preview: anatomy, states, actions, sizes, and a working corner-launcher demo in System, Dark, Light, Grid, USWDS, and Retro themes, with a Smooth or Pixel style switch. Run `make oakley-preview` to serve and open it (port 8000; set `DESIGN_SYSTEM_PORT` to change it, and `make web-stop` stops it), or open the file directly. The [component catalog](../index.html#agent-avatar) shows the static states beside the other ACORN components and links here.
 - [`gen-oakley.mjs`](gen-oakley.mjs) is the source of truth for the smooth SVG shapes and timing. It writes [`svg/`](svg/).
@@ -50,6 +50,19 @@ A state lasts until the agent's status changes.
 | Has news | Glance plus broadcast | Radio arcs | Plays twice, about 6 s, then settles on pill eyes with the antenna lit | [news](svg/oakley-news.svg) |
 
 Thinking bars must never all have equal height, including static exports and reduced-motion mode. Smooth bars have centered base heights of 4, 8, 12, 9, and 5 units and animate between half and full height; the center therefore always exceeds the first bar. Pixel bars retain staggered animation phases and rest at 1, 3, 5, 3, and 1 pixels.
+
+## Live states
+
+The launcher's `data-oakley-state` attribute and its small label follow real chat events in both runtimes:
+
+| Event | State | Label |
+| --- | --- | --- |
+| No request in flight, no unread reply | Idle | Research assistant |
+| A Send is waiting for the service or native agent | Thinking | Thinking |
+| A reply arrived while the chat was closed | Has news, until the chat opens | New reply |
+| Cancel, an error, a timeout or an unreachable service | Idle | Research assistant |
+
+Speaking is not used yet. Replies arrive whole, so there is no observable reply progress to show; Speaking waits for a streamed transport. The Pixel launcher in the Grid theme shows the same states. Reduced motion stops every state animation.
 
 ## Actions
 

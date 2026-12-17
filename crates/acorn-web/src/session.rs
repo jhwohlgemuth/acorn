@@ -377,6 +377,10 @@ impl Workspace {
             });
         (checked.files == self.files && selected_exists && sources_valid).then_some(self)
     }
+    /// The selected file, if one is selected and still loaded.
+    pub fn selected_file(&self) -> Option<&SuppliedFile> {
+        self.files.iter().find(|file| Some(&file.path) == self.selected.as_ref())
+    }
     /// Resolve the exact repository and original path for a workspace file.
     pub fn source_for<'a>(&'a self, path: &'a str) -> Option<(&'a WorkspaceSource, &'a str)> {
         self.buckets

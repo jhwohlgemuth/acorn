@@ -43,14 +43,13 @@ ACK is the owner's first priority now that workspace bucket loading (CFB) has la
 
 | Phase | Remaining outcome | Primary lock |
 | --- | --- | --- |
-| ACK-02 | Bind the selected source and consent to the Oakley panel under the frozen assistant contract. | shared Dioxus selection and consent |
-| ACK-04 | Build the authenticated browser chat service with a fixture provider under the frozen assistant contract. | browser service authentication and provider boundary |
+| ACK-09 | Accept the browser assistant flow at both base paths, in WebKit and with an opt-in live model. | browser assistant acceptance |
 | GAT-04 | Add CLI `--scrape`/`--selector` composition over the shared fetcher and extractor. | CLI syntax and generated help |
 | DBA-03 / DBA-04 | Verify DuckDB parity and extend the manifest independently. | database fixtures / artifact manifest schema |
 | SPD-07 / SPD-13 | Implement bounded capture and caller confirmation. | Graph file transfer / CLI interactive controls |
 | BWP-03 | Record paired release measurements for the binding change. | browser release measurements |
 
-The browser service boundary (a separately deployed Node service with an access bearer exchanged for a session, exact origins and server-held model credentials) and its version 1 contract were fixed on 2026-12-13. ACK-02 and ACK-04 can run in parallel. The assistant plan no longer schedules a React island. Dirty files alone do not constitute an active lock.
+The browser service boundary (a separately deployed Node service with an access bearer exchanged for a session, exact origins and server-held model credentials) and its version 1 contract were fixed on 2026-12-13. Browser chat and reviewed drafts are implemented; ACK-09 covers remaining browser acceptance. The assistant plan no longer schedules a React island. Dirty files alone do not constitute an active lock.
 
 Focused ACK priority review on 2026-12-05 inspected the Oakley browser/desktop routes, endpoint boundary, ABW prerequisites, and the current fix types/planner at `33b972bd`. The MVP phases extend Dioxus; the fix-text and fix-action trust boundary ACK-06 depends on was completed on 2026-12-07.
 
@@ -60,7 +59,7 @@ Owner priority places ACK first; the remaining order favors capability work and 
 
 | Order | Plan | Status | Impact | Difficulty | Quality | Value | Remaining work / gate |
 | ---: | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | planned | high | high | A- | High | Service boundary and contract fixed; ACK-02 and ACK-04 ready in parallel. Existing Dioxus Oakley gains opt-in chat, grounded findings and reviewed fixes. |
+| 1 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | planned | high | high | A- | High | Browser chat, grounding and reviewed drafts are implemented; ACK-09 browser acceptance is ready, with Desktop save and acceptance to follow. |
 | 2 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | planned | high | high | A- | High | DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready. |
 | 3 | [Browser workspace runtime performance](refactors/browser-performance.md) | planned | high | high | A- | High | BWP-03 needs paired release measurements only. ROR, build and cache work remain. |
 | 4 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | planned | high | medium | A- | High | SQLite resolution is implemented. DBA-03 DuckDB parity and DBA-04 manifest work are ready. |

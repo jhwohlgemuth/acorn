@@ -8,7 +8,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready.
-- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Owner priority: the browser service boundary and contract are fixed; ACK-02 (Oakley consent) and ACK-04 (service) are ready for the existing Dioxus Oakley panel; grounded chat follows, with reviewed fixes consuming the implemented `Untrusted` fix-action boundary.
+- [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Browser chat, grounding, checked proposals and the review draft are implemented against the fixture service (2026-12-17); ACK-09 browser acceptance is ready, and Desktop save and acceptance follow.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — SQLite resolution is implemented. DBA-03 DuckDB parity and DBA-04 manifest work are ready.
 - [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — Browser and device fixtures pass. SPD-07 capture, SPD-13 presentation and SPD-24 cache coordination are ready. Live consent and native acceptance remain open.
 - [Model acquisition and metadata hardening](model-acquisition-hardening.md) — MOD-03 typed request/file-set API and consumer migration remain; independent producer artifacts and registry matrix pending.

@@ -6,6 +6,7 @@ use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use dioxus::prelude::*;
 
+mod assistant;
 mod bot;
 mod dashboard;
 mod desktop_chat;

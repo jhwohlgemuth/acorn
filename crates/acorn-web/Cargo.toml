@@ -33,6 +33,7 @@ rust-embed = { workspace = true, features = ["debug-embed"] }
 serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
 serde_norway.workspace = true
+sha2 = "0.10.9"
 strum.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
