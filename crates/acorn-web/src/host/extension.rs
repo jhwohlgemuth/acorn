@@ -3,8 +3,9 @@ use crate::{
     script,
     syntax::CodeBlock,
     ui::{ChoiceField, Icon, ToggleField},
-    workspace::{file_format, LoadedFiles},
+    workspace::LoadedFiles,
 };
+use acorn_core::util::MimeType;
 use acorn_web::{
     operations::Tool,
     session::{SuppliedFile, Workspace},
@@ -29,8 +30,8 @@ pub(super) fn Extensions() -> Element {
     let mut manifest_report = use_signal(|| None::<(SuppliedFile, Value)>);
     let manifest_format = selected
         .as_ref()
-        .and_then(|file| file_format(&file.path))
-        .filter(|format| ["json", "jsonc", "yaml"].contains(format));
+        .and_then(|file| MimeType::from(file.path.as_str()).format_name())
+        .filter(|format| ["json", "jsonc", "yaml"].contains(&format.as_str()));
     let mut source = use_signal(|| None::<(String, String)>);
     let mut checked = use_signal(|| None::<(String, Value)>);
     let mut evaluated = use_signal(|| None::<(String, Value)>);
@@ -43,8 +44,11 @@ pub(super) fn Extensions() -> Element {
         .as_ref()
         .is_some_and(|(_, report)| report.get("success").and_then(Value::as_bool) == Some(true));
     let manifest = hook_manifest();
-    let input_format = selected.as_ref().and_then(|file| file_format(&file.path)).unwrap_or("text");
-    let hook_ready = mode() == "check" || (manifest.is_some() && ["json", "jsonc", "yaml", "text"].contains(&input_format));
+    let input_format = selected
+        .as_ref()
+        .and_then(|file| MimeType::from(file.path.as_str()).format_name())
+        .unwrap_or_else(|| "text".to_owned());
+    let hook_ready = mode() == "check" || (manifest.is_some() && ["json", "jsonc", "yaml", "text"].iter().any(|format| *format == input_format));
     let consent_key =
         json!({"script":script_text,"input":selected,"mode":mode(),"manifest":if mode() == "hook-check" {manifest.as_ref()} else {None}}).to_string();
     let confirmed = consent() == consent_key;
@@ -58,7 +62,7 @@ pub(super) fn Extensions() -> Element {
             button { disabled: busy() || manifest_format.is_none(), onclick: {
                 let selected = selected.clone();
                 move |_| {
-                    if let (Some(file), Some(format)) = (selected.clone(), manifest_format) {
+                    if let (Some(file), Some(format)) = (selected.clone(), manifest_format.clone()) {
                         busy.set(true); error.set(String::new()); manifest_report.set(None);
                         spawn(async move {
                             let request = json!({"kind":"extension","request":{"action":"manifest-check","manifest":file.content,"format":format}});
@@ -75,7 +79,7 @@ pub(super) fn Extensions() -> Element {
                 if selected.as_ref() == Some(&file) {
                     p { role: "status", if report.get("success").and_then(Value::as_bool) == Some(true) { "Manifest validation passed. No capabilities were granted or scripts evaluated." } else { "Manifest validation failed. See the report." } }
                     CodeBlock { text: serde_json::to_string_pretty(&report).unwrap_or_default(), language: "json", label: "Copy manifest report" }
-                    if manifest_format == Some("json") && report.get("success").and_then(Value::as_bool) == Some(true) {
+                    if manifest_format.as_deref() == Some("json") && report.get("success").and_then(Value::as_bool) == Some(true) {
                         button { disabled: busy(), onclick: move |_| {hook_manifest.set(Some(file.clone())); consent.set(String::new());}, "Use this manifest for hook checks" }
                     }
                 } else { p { class: "muted", "Manifest selection changed. Validate the current file for an updated report." } }
@@ -135,7 +139,7 @@ pub(super) fn Extensions() -> Element {
                 let content = script_text.clone(); let selected = selected.clone(); let key = consent_key.clone(); let manifest = manifest.clone();
                 move |_| {
                     if let Some(file) = selected.clone() {
-                        let content = content.clone(); let key = key.clone(); let manifest = manifest.clone(); let mode = mode();
+                        let content = content.clone(); let key = key.clone(); let manifest = manifest.clone(); let mode = mode(); let input_format = input_format.clone();
                         busy.set(true); error.set(String::new()); evaluated.set(None);
                         spawn(async move {
                             let operation = if mode == "hook-check" {

@@ -40,13 +40,12 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the owner's top priority (2026-12-16); ACK-02 and ACK-04 follow and can also run in parallel. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-02 and ACK-04 are the owner's top priority and can run in parallel; workspace bucket loading (CFB) landed on 2026-12-17. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with AUD-02. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| CFB-03 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | browser workspace loader |
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
@@ -68,14 +67,15 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
 | BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser release measurements |
-| BWP-06 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser syntax assets |
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
 | AUD-02 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | Workspace graph |
 | AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
 | ZON-01 | [Review and harden the ZON codec](refactors/zon-codec-hardening.md) | ZON codec |
-| COV-01 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | CLI test support |
+| COV-04 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | serve command tests |
+| COV-05 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | SWHID command tests |
+| COV-08 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | link command tests |
 | COVT-01 | [Speed up the local test and coverage loop](testing/coverage-throughput.md) | CI/build (`Makefile`) |
 | FBQ-01 | [Frontend static analysis and release minification](testing/frontend-build-quality.md) | frontend asset inventory |
 | PID-14 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | CI build entry points |

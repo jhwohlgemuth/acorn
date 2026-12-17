@@ -546,6 +546,7 @@ dependencies = [
 name = "acorn-web"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-analysis",
  "acorn-core",
  "acorn-diff",
@@ -556,6 +557,7 @@ dependencies = [
  "case",
  "data-encoding",
  "dioxus",
+ "fluent-uri",
  "js-sys",
  "jsonc-parser 0.33.0",
  "proptest",
