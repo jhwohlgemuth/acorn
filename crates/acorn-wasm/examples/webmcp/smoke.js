@@ -5,6 +5,7 @@ const DIFF_TOOL = "acorn_diff_content";
 const DISCOVERY_TOOL = "acorn_discover_persistent_identifiers";
 const FORMAT_TOOL = "acorn_format_metadata";
 const IDENTIFIER_TOOL = "acorn_inspect_persistent_identifier";
+const PARSE_ACRE_TOOL = "acorn_parse_acre_metadata";
 const METADATA_TOOL = "acorn_validate_metadata_standard";
 const READABILITY_TOOL = "acorn_check_readability";
 const VALIDATION_TOOL = "acorn_validate_research_activity";
@@ -17,6 +18,7 @@ const ACORN_TOOL_NAMES = Object.freeze([
     DISCOVERY_TOOL,
     FORMAT_TOOL,
     IDENTIFIER_TOOL,
+    PARSE_ACRE_TOOL,
     METADATA_TOOL,
     VALIDATION_TOOL,
 ]);
@@ -113,7 +115,7 @@ export async function runNativeSmoke({ adapter, installation }) {
     assert(typeof document.modelContext?.executeTool === "function", "executeTool is unavailable");
     const tools = await document.modelContext.getTools();
     const acornTools = tools.filter(({ name }) => ACORN_TOOL_NAMES.includes(name));
-    assert(acornTools.length === 10, "ACORN tools were not discovered");
+    assert(acornTools.length === 11, "ACORN tools were not discovered");
     assert(JSON.stringify(acornTools.map(({ name }) => name)) === JSON.stringify(ACORN_TOOL_NAMES), "ACORN tools are not ordered by name");
     acornTools.forEach((tool) => {
         assert(registeredSchema(tool)?.additionalProperties === false, `${tool.name} accepts unknown fields`);

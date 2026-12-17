@@ -6,7 +6,7 @@ use serde::Deserialize;
 use std::sync::LazyLock;
 
 /// Picker group order when the search box is empty. Name sort applies inside a group.
-pub const GROUP_ORDER: [&str; 5] = ["Remote sensing and drones", "KBase", "University collaboration", "General", "Minimal by domain"];
+pub const GROUP_ORDER: [&str; 5] = ["General", "Minimal", "Remote sensing and drones", "KBase", "University collaboration"];
 /// Available project starters, loaded from the bundled catalog asset.
 pub static TEMPLATES: LazyLock<Vec<Template>> = LazyLock::new(|| {
     let entries: Vec<CatalogEntry> = match serde_json::from_str(include_str!("../assets/templates/catalog.json")) {

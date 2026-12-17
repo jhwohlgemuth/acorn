@@ -29,8 +29,8 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | CLI interactive controls | `acorn-cli/src/io/interactive/`, OAuth presentation and shared renderer tests | SharePoint SPD-13 serializes renderer changes; preserve current callers and machine-readable stdout. |
 | CLI contract | `src/cli/`, `main.rs`, dispatch roots and generated help | Command leaves avoid syntax registration until the CLI owner integrates once. |
 | Export dispatch | export command root, templates, shared snapshots and assets | PowerPoint leaves may prepare; context/renderer integration is serialized. |
-| ACRE crate | `crates/acorn-acre/`, `acorn-lib/src/io/config/` data types, and their conversions | ACR phases move one attribute group at a time; other plans touching `io/config/` serialize behind the active ACR phase. |
-| browser Review and Format controls | `crates/acorn-web/src/ui.rs` Review/Format standard controls, `operations.rs` format pairs, and `pages-smoke.mjs` standard-bar assertions | ACR-14 owns the Metadata choice. ACR-15 extends Format after ACR-14. This is not the browser workspace loader lock. |
+| ACRE crate | `crates/acorn-acre/`, `acorn-lib/src/io/config/` data types, and their conversions | Extraction has landed. Plans that change those conversions still coordinate on the shared files. |
+| browser Review and Format controls | `crates/acorn-web/src/ui.rs` Review/Format standard controls, `operations.rs` format pairs, and `pages-smoke.mjs` standard-bar assertions | ACRE is offered beside RADS. This is not the browser workspace loader lock. |
 | Transfer/archive | archive, OCI, GGUF, bucket source/transfer and shared fixtures | Claim exact leaf files; one owner changes shared staging or safe-path policy. |
 | Ask capability routing | `io/mcp/tools/`, Needle startup/catalog, inference dispatch | Caller-owned registry injection has landed; RTR owns binding/context contracts next. Serialize native registration and adapter integration; do not edit these roots concurrently with Needle or CLI inference work. |
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
@@ -40,14 +40,12 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the remaining owner's top priority alongside the next ACR phase (2026-12-16); ACK-02 and ACK-04 follow and can also run in parallel. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the owner's top priority (2026-12-16); ACK-02 and ACK-04 follow and can also run in parallel. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with AUD-02. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| ACR-12 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | Service/RPC contract |
-| ACR-14 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | browser Review and Format controls |
 | CFB-03 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | browser workspace loader |
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |

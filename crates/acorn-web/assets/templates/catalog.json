@@ -430,7 +430,7 @@
   },
   {
     "id": "minimal-remote-sensing",
-    "group": "Minimal by domain",
+    "group": "Minimal",
     "recommended": false,
     "title": "Minimal remote sensing",
     "description": "The minimal project record for this domain. Keywords and technology are the only difference.",
@@ -457,7 +457,7 @@
   },
   {
     "id": "minimal-biology",
-    "group": "Minimal by domain",
+    "group": "Minimal",
     "recommended": false,
     "title": "Minimal biology",
     "description": "The minimal project record for this domain. Keywords and technology are the only difference.",
@@ -484,7 +484,7 @@
   },
   {
     "id": "minimal-materials",
-    "group": "Minimal by domain",
+    "group": "Minimal",
     "recommended": false,
     "title": "Minimal materials",
     "description": "The minimal project record for this domain. Keywords and technology are the only difference.",
@@ -511,7 +511,7 @@
   },
   {
     "id": "minimal-computing",
-    "group": "Minimal by domain",
+    "group": "Minimal",
     "recommended": false,
     "title": "Minimal computing",
     "description": "The minimal project record for this domain. Keywords and technology are the only difference.",

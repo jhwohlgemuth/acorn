@@ -8,11 +8,13 @@ export type ErrorCode =
     | "execution_failed"
     | "input_too_large"
     | "invalid_arguments"
-    | "result_too_large";
+    | "result_too_large"
+    | "unsupported_format";
 export type IdentifierInspectionStatus = "ambiguous" | "invalid" | "valid";
 export type IdentifierKind = "ark" | "arxiv" | "doi" | "handle" | "isbn" | "isni" | "orcid" | "patent" | "raid" | "ror" | "rrid" | "swhid" | "urn";
 export type InstallationStatus = "disposed" | "installed" | "unsupported";
-export type MetadataFormat = "cff" | "json" | "jsonc" | "json-ld" | "markdown" | "rdf-xml" | "text" | "turtle" | "yaml" | "zon";
+export type AcreFormat = "json" | "jsonc" | "ron" | "toml" | "yaml";
+export type MetadataFormat = "cff" | "json" | "jsonc" | "json-ld" | "markdown" | "rdf-xml" | "text" | "toml" | "turtle" | "yaml" | "zon";
 export type MetadataStandard =
     | "citation-file-format"
     | "ckan"
@@ -36,6 +38,7 @@ export type ToolName =
     | "acorn_discover_persistent_identifiers"
     | "acorn_format_metadata"
     | "acorn_inspect_persistent_identifier"
+    | "acorn_parse_acre_metadata"
     | "acorn_validate_metadata_standard"
     | "acorn_validate_research_activity";
 export type ToolResult<T> = { ok: true; result: T } | { error: { code: ErrorCode; message: string }; ok: false };
@@ -118,16 +121,16 @@ export interface FairAssessmentResult {
 }
 export interface FormatMetadataInput {
     content: string;
-    format: "cff" | "json" | "json-ld" | "jsonc" | "markdown" | "rdf-xml" | "turtle" | "yaml" | "zon";
+    format: "cff" | "json" | "json-ld" | "jsonc" | "markdown" | "rdf-xml" | "toml" | "turtle" | "yaml" | "zon";
     fuzzy?: "off" | "relaxed" | "strict";
-    standard: "citation-file-format" | "datacite" | "dublin-core" | "invenio" | "research-activity-data";
+    standard: "application-configuration-research-enablement" | "citation-file-format" | "datacite" | "dublin-core" | "invenio" | "research-activity-data";
 }
 
 export interface FormatMetadataResult {
     changed: boolean;
     content: string;
-    format: "cff" | "json" | "json-ld" | "jsonc" | "markdown" | "rdf-xml" | "turtle" | "yaml" | "zon";
-    standard: "citation-file-format" | "datacite" | "dublin-core" | "invenio" | "research-activity-data";
+    format: "cff" | "json" | "json-ld" | "jsonc" | "markdown" | "rdf-xml" | "toml" | "turtle" | "yaml" | "zon";
+    standard: "application-configuration-research-enablement" | "citation-file-format" | "datacite" | "dublin-core" | "invenio" | "research-activity-data";
     vocabularyFuzzy: "off" | "relaxed" | "strict";
 }
 
@@ -144,6 +147,13 @@ export interface IdentifierInspectionResult {
     kind: IdentifierKind | null;
     normalized: string | null;
     status: IdentifierInspectionStatus;
+}
+
+export interface ParseAcreMetadata {
+    configuration?: string;
+    diagnostics: Diagnostic[];
+    schemaVersion: string | null;
+    valid: boolean;
 }
 
 export interface ReadabilityCheck {
@@ -183,6 +193,7 @@ export interface InvocationEvent {
         | FormatMetadataResult
         | IdentifierDiscoveryResult
         | IdentifierInspectionResult
+        | ParseAcreMetadata
         | ReadabilityResult
         | ValidationResult
     >;
@@ -206,6 +217,7 @@ export interface AcornBindings {
     discoverPersistentIdentifiers(text: string): unknown;
     formatMetadata(content: string, standard: string, format: string, fuzzy?: "off" | "relaxed" | "strict"): unknown;
     inspectPersistentIdentifier(value: string, kind?: string): unknown;
+    parseAcreMetadata(content: string, format: AcreFormat): unknown;
     validateMetadataStandard(content: string, standard: string, format: string): unknown;
     validateResearchActivity(json: string, fuzzy?: "off" | "relaxed" | "strict"): unknown;
 }
@@ -260,8 +272,12 @@ export interface AcornWebMcpAdapter {
         options?: ExecutionOptions,
     ): Promise<ToolResult<IdentifierInspectionResult>>;
     install(modelContext?: ModelContext): WebMcpInstallation;
+    parseAcreMetadata(
+        input: { content: string; format: AcreFormat },
+        options?: ExecutionOptions,
+    ): Promise<ToolResult<ParseAcreMetadata>>;
     validateMetadataStandard(
-        input: { content: string; format: MetadataFormat; standard: MetadataStandard },
+        input: { content: string; format: MetadataFormat; standard: MetadataStandard | "acre" | "application-configuration-research-enablement" },
         options?: ExecutionOptions,
     ): Promise<ToolResult<ValidationResult>>;
     validateResearchActivity(

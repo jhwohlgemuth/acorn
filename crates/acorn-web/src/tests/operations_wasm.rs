@@ -2,6 +2,81 @@ use super::*;
 use wasm_bindgen_test::wasm_bindgen_test;
 
 #[wasm_bindgen_test]
+fn test_acre_format_normalizes_json_yaml_and_keeps_toml() {
+    let standard = "application-configuration-research-enablement";
+    let formatted = |format: &str, input: &str| {
+        run(
+            Tool::Format,
+            &Request {
+                input: input.into(),
+                format: format.into(),
+                standard: standard.into(),
+                ..Request::default()
+            },
+        )
+        .expect(format)
+    };
+    let json = formatted("json", "{\"schemaVersion\":\"2.0.0\"}");
+    assert_eq!(json["standard"], standard);
+    assert_eq!(json["format"], "json");
+    assert_eq!(json["changed"], true);
+    assert!(json["content"].as_str().unwrap().contains("schemaVersion"));
+    assert!(json["content"].as_str().unwrap().ends_with('\n'));
+    let again = formatted("json", json["content"].as_str().unwrap());
+    assert_eq!(again["changed"], false);
+    assert_eq!(again["content"], json["content"]);
+    let jsonc = formatted("jsonc", "// note\n{\"schemaVersion\":\"2.0.0\"}");
+    assert_eq!(jsonc["content"], json["content"]);
+    assert!(!jsonc["content"].as_str().unwrap().contains("note"));
+    let yaml = formatted("yaml", "schemaVersion: \"2.0.0\"\n");
+    assert_eq!(yaml["format"], "yaml");
+    assert!(yaml["content"].as_str().unwrap().contains("schemaVersion"));
+    let yaml_again = formatted("yaml", yaml["content"].as_str().unwrap());
+    assert_eq!(yaml_again["content"], yaml["content"]);
+    let toml = "schemaVersion = \"2.0.0\"\n";
+    let kept = formatted("toml", toml);
+    assert_eq!(kept["changed"], false);
+    assert_eq!(kept["content"], toml);
+    let invalid = run(
+        Tool::Format,
+        &Request {
+            input: "{\"schemaVersion\":\"2.0.0\",\"notAField\":true}".into(),
+            format: "json".into(),
+            standard: standard.into(),
+            ..Request::default()
+        },
+    );
+    assert!(invalid.is_err());
+}
+#[wasm_bindgen_test]
+fn test_acre_review_validates_supported_syntaxes() {
+    for (format, input) in [
+        ("json", r#"{"schemaVersion":"2.0.0"}"#),
+        ("jsonc", r#"{"schemaVersion":"2.0.0"}"#),
+        ("yaml", "schemaVersion: \"2.0.0\"\n"),
+        ("toml", "schemaVersion = \"2.0.0\"\n"),
+    ] {
+        let request = Request {
+            input: input.into(),
+            format: format.into(),
+            standard: "application-configuration-research-enablement".into(),
+            ..Request::default()
+        };
+        let result = run(Tool::Standard, &request).expect(format);
+        assert_eq!(result["valid"], true, "{format}: {result}");
+        assert!(result.get("diagnostics").is_some(), "{format}");
+    }
+    let rejected = Request {
+        input: r#"{"schemaVersion":"2.0.0","notAField":true}"#.into(),
+        format: "json".into(),
+        standard: "application-configuration-research-enablement".into(),
+        ..Request::default()
+    };
+    let result = run(Tool::Standard, &rejected).expect("invalid ACRE");
+    assert_eq!(result["valid"], false);
+    assert!(result["diagnostics"].as_array().is_some_and(|issues| !issues.is_empty()));
+}
+#[wasm_bindgen_test]
 fn test_activity_readability_runs_and_can_be_skipped() {
     let request = Request {
         input: include_str!("../../assets/examples/publications.json").into(),

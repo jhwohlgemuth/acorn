@@ -7,6 +7,7 @@ import init, {
     discoverPersistentIdentifiers,
     formatMetadata,
     inspectPersistentIdentifier,
+    parseAcreMetadata,
     validateMetadataStandard,
     validateResearchActivity,
 } from "../pkg/acorn.js";
@@ -108,6 +109,7 @@ async function initialize() {
             discoverPersistentIdentifiers,
             formatMetadata,
             inspectPersistentIdentifier,
+            parseAcreMetadata,
             validateMetadataStandard,
             validateResearchActivity,
         },

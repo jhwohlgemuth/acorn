@@ -366,6 +366,48 @@ fn test_dublin_core_validation_accepts_turtle() {
     assert!(result.valid);
 }
 #[test]
+fn test_format_metadata_keeps_acre_profile_order_and_omits_nulls() {
+    let profile = |client: &str| {
+        format!(
+            r#"{{"provider":"entra","cloud":"public","tenantId":"00000000-0000-4000-8000-000000000001","clientId":"{client}","defaultResource":"graph","resources":{{"graph":{{"audience":"https://graph.microsoft.com","scopes":["Files.Read"]}}}}}}"#
+        )
+    };
+    let source = format!(
+        r#"{{"schemaVersion":"2.0.0","auth":{{"profiles":{{"work":{},"personal":{}}}}}}}"#,
+        profile("00000000-0000-4000-8000-000000000002"),
+        profile("00000000-0000-4000-8000-000000000003")
+    );
+    let standard = "application-configuration-research-enablement";
+    ["json", "yaml"].into_iter().for_each(|format| {
+        let formatted = format_metadata_input(&source, standard, format, None).expect("format ACRE with profiles");
+        let work = formatted.content.find("work").expect("work profile");
+        let personal = formatted.content.find("personal").expect("personal profile");
+        assert!(work < personal, "{format} reordered profiles:\n{}", formatted.content);
+        assert!(!formatted.content.contains("null"), "{format} wrote null fields:\n{}", formatted.content);
+    });
+}
+#[test]
+fn test_format_metadata_normalizes_acre_syntaxes() {
+    let standard = "application-configuration-research-enablement";
+    let json = format_metadata_input(r#"{"schemaVersion":"2.0.0"}"#, standard, "json", None).expect("format ACRE JSON");
+    assert!(json.changed);
+    assert!(json.content.ends_with('\n'));
+    assert!(json.content.contains("schemaVersion"));
+    let again = format_metadata_input(&json.content, standard, "json", None).expect("format ACRE JSON again");
+    assert!(!again.changed);
+    assert_eq!(again.content, json.content);
+    let jsonc = format_metadata_input("// note\n{\"schemaVersion\":\"2.0.0\"}", standard, "jsonc", None).expect("format ACRE JSONC");
+    assert_eq!(jsonc.content, json.content);
+    let yaml = format_metadata_input("schemaVersion: \"2.0.0\"\n", standard, "yaml", None).expect("format ACRE YAML");
+    let yaml_again = format_metadata_input(&yaml.content, standard, "yaml", None).expect("format ACRE YAML again");
+    assert_eq!(yaml_again.content, yaml.content);
+    let toml = "schemaVersion = \"2.0.0\"\n";
+    let kept = format_metadata_input(toml, standard, "toml", None).expect("keep valid ACRE TOML");
+    assert!(!kept.changed);
+    assert_eq!(kept.content, toml);
+    assert!(format_metadata_input(r#"{"schemaVersion":"2.0.0","notAField":true}"#, standard, "json", None).is_err());
+}
+#[test]
 fn test_format_metadata_normalizes_cff_syntaxes_idempotently() {
     let source = Cff::decode(CFF_FIXTURE, &MimeType::Cff).unwrap();
     let expected = serde_json::to_value(&source).unwrap();
@@ -613,6 +655,27 @@ fn test_inspect_identifier_reports_name_identifier_ambiguity() {
     );
 }
 #[test]
+fn test_parse_acre_configuration_returns_canonical_json_and_rejects_ron() {
+    let parsed = parse_acre_configuration_input(r#"{"schemaVersion":"2.0.0"}"#, "json").expect("parse ACRE");
+    assert!(parsed.valid);
+    assert_eq!(parsed.schema_version.as_deref(), Some("2.0.0"));
+    assert!(parsed
+        .configuration
+        .as_deref()
+        .is_some_and(|json| json.contains("\"schemaVersion\":\"2.0.0\"")));
+    assert!(parsed.diagnostics.is_empty());
+    let ron = parse_acre_configuration_input("{}", "ron");
+    #[cfg(not(feature = "ron"))]
+    assert!(ron.is_err_and(|error| error.starts_with("unsupported-format:")));
+    #[cfg(feature = "ron")]
+    assert!(ron.is_ok_and(|parsed| parsed.valid));
+    let invalid = parse_acre_configuration_input(r#"{"schemaVersion":"2.0.0","notAField":true}"#, "json").expect("reject unknown ACRE fields");
+    assert!(!invalid.valid);
+    assert!(invalid.configuration.is_none());
+    assert!(!invalid.diagnostics.is_empty());
+    assert!(invalid.diagnostics.len() <= 100);
+}
+#[test]
 fn test_parse_activity_metric_ignores_invalid_value_only_when_readability_is_skipped() {
     let skip = [CheckCategory::Readability];
     assert_eq!(parse_activity_metric("not-a-metric", &skip), Ok(ReadabilityType::default()));
@@ -646,6 +709,12 @@ fn test_rad_markdown_and_zon_codecs_preserve_fixture_meaning() {
 fn test_validate_metadata_standard_accepts_portable_text_and_rejects_unknown_options() {
     let result = validate_metadata("A plain metadata document.", "text", "text").unwrap();
     assert!(result.valid);
+    assert!(validate_metadata(r#"{"schemaVersion":"2.0.0"}"#, "acre", "json").unwrap().valid);
+    assert!(
+        validate_metadata(r#"{"schemaVersion":"2.0.0"}"#, "application-configuration-research-enablement", "json")
+            .unwrap()
+            .valid
+    );
     assert!(validate_metadata("{}", "dcat", "json").is_err());
     assert!(validate_metadata("{}", "datacite", "xml").is_err());
 }

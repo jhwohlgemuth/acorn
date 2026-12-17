@@ -41,19 +41,19 @@ try {
     page.on("pageerror", (error) => failures.push(error.message));
     page.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(`${origin}/`)) failures.push(`External request: ${request.url()}`); });
     await page.goto(`${origin}/settings`);
-    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 10);
+    await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 11);
     const names = await page.evaluate(() => [...window.__acornTools.keys()]);
     assert.deepEqual(names, [
         "acorn_assess_fair_metadata", "acorn_check_readability", "acorn_compare_big_o", "acorn_crosswalk_metadata",
         "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_format_metadata", "acorn_inspect_persistent_identifier",
-        "acorn_validate_metadata_standard", "acorn_validate_research_activity",
+        "acorn_parse_acre_metadata", "acorn_validate_metadata_standard", "acorn_validate_research_activity",
     ]);
     assert.equal(await page.evaluate(() => [...window.__acornTools.values()].every((tool) => tool.inputSchema?.additionalProperties === false && tool.annotations?.readOnlyHint === true && tool.annotations?.consequentialHint === false)), true);
     await page.locator('nav a[title="Home"]').click();
     await page.getByRole("heading", { name: "Research Intelligence", exact: true }).waitFor();
     await page.locator('nav a[title="Settings"]').click();
     await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed");
-    assert.equal(await page.evaluate(() => window.__acornTools.size), 10);
+    assert.equal(await page.evaluate(() => window.__acornTools.size), 11);
     const specs = [
         [names[0], { json: activity, standard: "research-activity-data" }, "fair", { input: activity }, ["findings", "profile"]],
         [names[1], { metric: "fkgl", text: "The team published clear research results." }, "readability", { input: "The team published clear research results.", metric: "fkgl" }, ["checks", "summary"]],
@@ -63,8 +63,8 @@ try {
         [names[5], { text: "doi:10.1000/182" }, "discover", { input: "doi:10.1000/182" }, ["count", "identifiers"]],
         [names[6], { content: activity, format: "json", standard: "research-activity-data" }, "format", { input: activity }, ["content", "changed"]],
         [names[7], { value: "https://doi.org/10.1000/182" }, "inspect", { input: "https://doi.org/10.1000/182" }, ["status", "kind", "normalized"]],
-        [names[8], { content: activity, format: "json", standard: "research-activity-data" }, "metadata-standard", { input: activity }, ["valid"]],
-        [names[9], { json: activity, fuzzy: "off" }, "research-activity", { input: activity }, ["valid"]],
+        [names[9], { content: activity, format: "json", standard: "research-activity-data" }, "metadata-standard", { input: activity }, ["valid"]],
+        [names[10], { json: activity, fuzzy: "off" }, "research-activity", { input: activity }, ["valid"]],
     ];
     const baseRequest = {
         input: "", after: "", standard: "research-activity-data", format: "json", target: "datacite", metric: "fres",
@@ -81,6 +81,11 @@ try {
         assert.ok(outputs.manual.ok, `${slug}: ${JSON.stringify(outputs.manual)}`);
         for (const field of fields) assert.deepEqual(withoutNulls(outputs.adapter.result[field]), withoutNulls(outputs.manual.ok[field]), `${name}.${field}`);
     }
+    const parsed = await page.evaluate(async () => window.__acornTools.get("acorn_parse_acre_metadata").execute({ content: "{\"schemaVersion\":\"2.0.0\"}", format: "json" }));
+    assert.equal(parsed.ok, true, JSON.stringify(parsed));
+    assert.equal(parsed.result.valid, true);
+    assert.equal(parsed.result.schemaVersion, "2.0.0");
+    assert.equal(typeof parsed.result.configuration, "string");
     const policy = await page.evaluate(async () => {
         const tool = window.__acornTools.get("acorn_check_readability");
         const input = { metric: "fkgl", text: "The team published clear research results." };

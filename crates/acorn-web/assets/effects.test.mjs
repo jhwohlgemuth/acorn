@@ -614,7 +614,7 @@ test("WebMCP survives cached navigation and disposes on final unload", async (t)
     };
     let status = makeStatus();
     let notifyMutation;
-    const names = ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "formatMetadata", "inspectPersistentIdentifier", "validateMetadataStandard", "validateResearchActivity"];
+    const names = ["assessFairMetadata", "checkReadability", "compareBigO", "crosswalkMetadata", "diffContent", "discoverPersistentIdentifiers", "formatMetadata", "inspectPersistentIdentifier", "parseAcreMetadata", "validateMetadataStandard", "validateResearchActivity"];
     const bindings = names.map((name) => `export function ${name}() { return { valid: true, diagnostics: [] }; }`).join("\n");
     const window = new EventTarget();
     Object.defineProperties(globalThis, {
@@ -634,16 +634,16 @@ test("WebMCP survives cached navigation and disposes on final unload", async (t)
     for (let attempt = 0; attempt < 100 && status.textContent === "WebMCP initializing"; attempt += 1) await setTimeout(5);
     assert.equal(status.textContent, "WebMCP ✔ installed");
     assert.equal(status.dataset.state, "installed");
-    assert.equal(tools.size, 10);
+    assert.equal(tools.size, 11);
     status = makeStatus();
     notifyMutation();
     assert.equal(status.textContent, "WebMCP ✔ installed", "sidebar remount restores the completed status");
     assert.equal(status.dataset.state, "installed", "sidebar remount restores the checkmark state");
-    assert.equal(tools.size, 10, "sidebar remount does not register duplicate tools");
+    assert.equal(tools.size, 11, "sidebar remount does not register duplicate tools");
     for (let visit = 0; visit < 2; visit += 1) {
         window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
         window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
-        assert.equal(tools.size, 10);
+        assert.equal(tools.size, 11);
         assert.equal(status.textContent, "WebMCP ✔ installed");
         const validation = tools.get("acorn_validate_research_activity");
         assert.ok(validation, "validation remains registered after restoration");

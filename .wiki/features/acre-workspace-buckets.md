@@ -19,11 +19,11 @@ Scope: `crates/acorn-web/src/{workspace,session,ui,lib,main}.rs`, `crates/acorn-
 
 # Goal
 
-A workspace user picks an ACRE configuration file (`.acorn.json`, `.jsonc`, `.yaml`/`.yml`, `.toml`, `.ron`). The workspace lists the buckets the file declares, says which it can load, and on confirmation loads every supported bucket through the existing GitHub/GitLab loader. The result is the same as entering each bucket in **Add / refresh bucket** one at a time, applied as a single batch. The file is parsed and fully validated by the portable [`acorn-acre`](../refactors/acorn-acre-crate.md) crate, the same code the CLI uses.
+A workspace user picks an ACRE configuration file (`.acorn.json`, `.jsonc`, `.yaml`/`.yml`, `.toml`, `.ron`). The workspace lists the buckets the file declares, says which it can load, and on confirmation loads every supported bucket through the existing GitHub/GitLab loader. The result is the same as entering each bucket in **Add / refresh bucket** one at a time, applied as a single batch. The file is parsed and fully validated by the portable [`acorn-acre`](../../docs/src/concepts/acre.md#portable-crate) crate, the same code the CLI uses.
 
 # Owner decisions (2026-12-16)
 
-- This plan and [Extract ACRE into the portable acorn-acre crate](../refactors/acorn-acre-crate.md) are the portfolio's top priority.
+- This plan remains a portfolio priority. The portable `acorn-acre` crate has landed.
 - The browser uses `acorn-acre` rather than its own bucket reader. That replaces the earlier proposal to read only the bucket list.
 - RON support comes from the optional `acorn-acre` feature `ron`.
 
@@ -47,7 +47,7 @@ A workspace user picks an ACRE configuration file (`.acorn.json`, `.jsonc`, `.ya
 
 # Current evidence
 
-- **ACRE types are not available to the browser yet.** [ACR-09](../refactors/acorn-acre-crate.md) changes this. `ApplicationConfiguration` and `Bucket` live in `acorn-lib::io::config`. `crates/acorn-lib/src/lib.rs:16-17` compiles `io` only with `analysis` (or the narrower `mcp-client`/`acp` builds). `acorn-web` depends on `acorn-core` (`alloc`), `acorn-schema`, and `acorn-analysis` (`alloc`), not `acorn-lib` (`crates/acorn-web/Cargo.toml:16-37`).
+- **Portable ACRE parsing has landed.** `acorn-acre` parses and validates JSON, JSONC, YAML and TOML on `alloc`, and RON behind `ron`. `acorn-web` still does not depend on `acorn-lib`. CFB-01 adds the `acorn-acre` dependency and classifies its buckets.
 - **Portable pieces exist.** `Repository` (`git`/`github`/`gitlab`/`huggingface`/`oci`, tagged by `provider`, `location` alias `uri`) and `Location` (simple string or `{scheme, uri, revision}`) are in `acorn-core::location` (`crates/acorn-core/src/location/mod.rs:20-82`). `acorn-web` already has `serde_json`, `jsonc-parser`, `serde_norway` (YAML), and `acorn_core::util::decode_toml_value` (`crates/acorn-core/src/util/alloc/toml/mod.rs:16`). It lacks `ron`; the workspace pins `ron = "=0.12.2"` with default features off (`Cargo.toml:135`).
 - **CLI classification of source strings.** In `Repository::parse` (`crates/acorn-lib/src/io/config/bucket/source.rs:247-286`), a string without a scheme, or a Windows path, becomes generic `Git` (local). `file:` becomes `Git`. HTTPS `github.com`/`www.github.com` becomes `GitHub`. Any other HTTPS host becomes `GitLab` with no ID. Embedded credentials and other schemes are rejected. Detailed entries accept the `codeRepository` and `repository` aliases (`source.rs:66-70`).
 - **The browser URL parser is stricter and different.** `parseRemoteBucket` (`crates/acorn-web/assets/remote.js:416-441`) treats a bare `owner/repo` as GitHub, and rejects non-HTTPS URLs, ports, queries, credentials, and private or loopback hosts. The workspace must therefore classify strings the CLI way *before* calling the loader. Otherwise a scheme-less local path would be loaded as a GitHub repository.
@@ -71,7 +71,7 @@ CFB-01 records the owner's confirmation or replacement of decisions 2–6 before
 
 # Dependencies
 
-- [ACR-09](../refactors/acorn-acre-crate.md) (portable root type and parsing) gates CFB-01. [ACR-10](../refactors/acorn-acre-crate.md) (RON feature) gates CFB-02. CFB-03 has no ACR dependency and can run before them.
+- Portable ACRE parsing and the optional `ron` feature have landed, so they no longer gate CFB-01 or CFB-02. CFB-03 has no remaining ACRE prerequisite.
 - CFB-01 and CFB-02 change `crates/acorn-web/Cargo.toml` and `Cargo.lock` under the Workspace graph lock, so they serialize with ACR-02, ACR-10, [AUD-02](../refactors/workspace-dependency-audit.md) and MUD-01.
 - CFB-03 and CFB-04 share `crates/acorn-web/src/workspace.rs` and run in order. Neither touches the ACK write sets, except the `session.rs` caveat above.
 

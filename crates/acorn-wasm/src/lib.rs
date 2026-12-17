@@ -117,6 +117,7 @@
 //! ```
 extern crate alloc;
 pub mod planning;
+use acorn_acre::AcreConfiguration;
 use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails, FairEvidence, FairPrinciple, FairProfile};
 use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput, Expression};
@@ -129,12 +130,16 @@ use acorn_schema::standard::rads::ResearchActivity;
 use acorn_schema::standard::{cff::Cff, datacite, dublin_core::DublinCoreDocument, invenio, Standard};
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
 use acorn_schema::ContactPoint;
+use acorn_service::model::ParseAcreConfigurationRequest;
 use acorn_service::{AcornService, CheckReadabilityRequest, ValidateResearchActivityRequest, ValidateStandardRequest};
 use alloc::collections::BTreeSet;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
 
+const ACRE_DIAGNOSTIC_LIMIT: usize = 100;
+#[cfg(not(feature = "ron"))]
+const ACRE_RON_UNSUPPORTED: &str = "unsupported-format: RON is not a supported ACRE syntax in this build; enable the ron feature";
 const BIG_O_LIST_LIMIT: usize = 64;
 const FORMAT_CONTENT_LIMIT: usize = 256 * 1024;
 #[wasm_bindgen(typescript_custom_section)]
@@ -192,8 +197,8 @@ export interface FairAssessmentResult {
 export interface FormatMetadataResult {
   changed: boolean;
   content: string;
-  format: "cff" | "json" | "json-ld" | "jsonc" | "markdown" | "rdf-xml" | "turtle" | "yaml" | "zon";
-  standard: "citation-file-format" | "datacite" | "dublin-core" | "invenio" | "research-activity-data";
+  format: "cff" | "json" | "json-ld" | "jsonc" | "markdown" | "rdf-xml" | "toml" | "turtle" | "yaml" | "zon";
+  standard: "application-configuration-research-enablement" | "citation-file-format" | "datacite" | "dublin-core" | "invenio" | "research-activity-data";
   vocabularyFuzzy: "off" | "relaxed" | "strict";
 }
 export interface AmbiguousIdentifier {
@@ -215,6 +220,12 @@ export interface IdentifierInspectionResult {
   kind: IdentifierKind | null;
   normalized: string | null;
   status: IdentifierInspectionStatus;
+}
+export interface ParseAcreMetadata {
+  configuration?: string;
+  diagnostics: Diagnostic[];
+  schemaVersion: string | null;
+  valid: boolean;
 }
 export interface ReadabilityCheck {
   category: string;
@@ -284,6 +295,9 @@ extern "C" {
     /// JavaScript identifier inspection returned by [`inspect_persistent_identifier`].
     #[wasm_bindgen(typescript_type = "IdentifierInspectionResult")]
     pub type JsIdentifierInspectionResult;
+    /// JavaScript ACRE parse result returned by [`parse_acre_metadata`].
+    #[wasm_bindgen(typescript_type = "ParseAcreMetadata")]
+    pub type JsParseAcreMetadata;
     /// JavaScript readability result returned by [`check_readability`].
     #[wasm_bindgen(typescript_type = "ReadabilityResult")]
     pub type JsReadabilityResult;
@@ -409,6 +423,20 @@ pub struct IdentifierInspectionResult {
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+/// Serializable result of portable ACRE parsing.
+pub struct ParseAcreMetadata {
+    /// Canonical JSON, present only when the document is valid.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    configuration: Option<String>,
+    /// Parse and validation diagnostics, at most 100.
+    diagnostics: Vec<Diagnostic>,
+    /// Parsed schema version, when the document could be read.
+    schema_version: Option<String>,
+    /// Whether parsing and validation succeeded.
+    valid: bool,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct ReadabilityCheck {
     category: String,
     message: String,
@@ -500,6 +528,9 @@ impl IdentifierInspectionResult {
             status: IdentifierInspectionStatus::Valid,
         }
     }
+}
+fn acre_syntax(mime: &MimeType) -> bool {
+    matches!(mime, MimeType::Json | MimeType::Jsonc | MimeType::Toml | MimeType::Yaml)
 }
 /// Analyze supplied text and return a Rust-native serializable result.
 pub fn analyze_readability(text: &str, metric: &str, uri: Option<String>, threshold: Option<f64>) -> Result<ReadabilityResult, String> {
@@ -965,7 +996,47 @@ fn ensure_big_o_input_limit(length: usize) -> Result<(), String> {
         .then_some(())
         .ok_or_else(|| format!("Big-O lists may contain at most {BIG_O_LIST_LIMIT} items"))
 }
-/// Normalize bounded in-memory CFF, DataCite, Dublin Core, Invenio, or RAD metadata using the selected syntax and vocabulary policy.
+fn format_acre_document(content: &str, mime: MimeType, format: &str, standard: &str) -> Result<FormatMetadataResult, String> {
+    let within_limit = (content.len() <= FORMAT_CONTENT_LIMIT)
+        .then_some(())
+        .ok_or_else(|| "Format input exceeds 256 KiB".to_string());
+    within_limit
+        .and_then(|()| {
+            let parsed = AcornService.parse_acre_configuration(ParseAcreConfigurationRequest {
+                content: content.to_string(),
+                format: mime.clone(),
+                source_uri: None,
+            });
+            let message = parsed
+                .diagnostics
+                .iter()
+                .map(|diagnostic| diagnostic.message.as_str())
+                .collect::<Vec<_>>()
+                .join("; ");
+            let invalid = if message.is_empty() {
+                "ACRE document is invalid".to_string()
+            } else {
+                message
+            };
+            match (parsed.valid, parsed.configuration) {
+                | (true, Some(configuration)) => format_valid_acre(content, &mime, &configuration),
+                | (true, None) => Err("ACRE formatting did not return canonical JSON".to_string()),
+                | (false, _) => Err(invalid),
+            }
+        })
+        .and_then(|output| {
+            (output.len() <= FORMAT_CONTENT_LIMIT)
+                .then_some(FormatMetadataResult {
+                    changed: output != content,
+                    content: output,
+                    format: format.to_string(),
+                    standard: standard.to_string(),
+                    vocabulary_fuzzy: VocabularyFuzzyMode::Off,
+                })
+                .ok_or_else(|| "Format output exceeds 256 KiB".to_string())
+        })
+}
+/// Normalize bounded in-memory CFF, DataCite, Dublin Core, Invenio, ACRE, or RAD metadata using the selected syntax and vocabulary policy.
 #[wasm_bindgen(js_name = formatMetadata)]
 pub fn format_metadata(content: &str, standard: &str, format: &str, fuzzy: Option<String>) -> Result<JsFormatMetadataResult, JsValue> {
     format_metadata_input(content, standard, format, fuzzy.as_deref())
@@ -990,6 +1061,9 @@ pub fn format_metadata_input(content: &str, standard: &str, format: &str, fuzzy:
         }
         | (Some(Standard::DublinCore), Some(mime @ (MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml))) => {
             format_portable_record::<DublinCoreDocument>(content, mime, format, standard, fuzzy)
+        }
+        | (Some(Standard::ApplicationConfigurationResearchEnablement), Some(mime)) if acre_syntax(&mime) => {
+            format_acre_document(content, mime, format, standard)
         }
         | (
             Some(Standard::ResearchActivityData),
@@ -1055,6 +1129,16 @@ fn format_portable_record<T: DocumentCodec>(
                 })
         })
 }
+/// Encode the typed document so declaration order (such as the default `auth.profiles` entry) survives; valid TOML is kept as written.
+fn format_valid_acre(content: &str, mime: &MimeType, configuration: &str) -> Result<String, String> {
+    let document = serde_json::from_str::<AcreConfiguration>(configuration).map_err(|error| error.to_string());
+    let encoded = document.and_then(|document| match mime {
+        | MimeType::Toml => Ok(content.to_string()),
+        | MimeType::Yaml => serde_norway::to_string(&document).map_err(|error| error.to_string()),
+        | _ => serde_json::to_string_pretty(&document).map_err(|error| error.to_string()),
+    });
+    encoded.map(|output| if output.ends_with('\n') { output } else { format!("{output}\n") })
+}
 /// Inspect one identifier and return a Rust-native serializable result.
 pub fn inspect_identifier(value: &str, kind: Option<&str>) -> Result<IdentifierInspectionResult, String> {
     match kind.map(parse_identifier_kind).transpose() {
@@ -1078,6 +1162,51 @@ pub fn inspect_persistent_identifier(value: &str, kind: Option<String>) -> Resul
     inspect_identifier(value, kind.as_deref())
         .map_err(|why| JsValue::from_str(&why))
         .and_then(|result| serialize_json_compatible(&result))
+        .map(JsValue::unchecked_into)
+}
+/// Parse and validate ACRE and return a Rust-native serializable result.
+pub fn parse_acre_configuration_input(content: &str, format: &str) -> Result<ParseAcreMetadata, String> {
+    parse_acre_format(format).map(|format| {
+        let response = AcornService.parse_acre_configuration(ParseAcreConfigurationRequest {
+            content: content.to_string(),
+            format,
+            source_uri: None,
+        });
+        let schema_version = serde_json::to_value(response.schema_version)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned));
+        ParseAcreMetadata {
+            configuration: response.configuration,
+            diagnostics: response
+                .diagnostics
+                .into_iter()
+                .take(ACRE_DIAGNOSTIC_LIMIT)
+                .map(Diagnostic::from)
+                .collect(),
+            schema_version,
+            valid: response.valid,
+        }
+    })
+}
+fn parse_acre_format(format: &str) -> Result<MimeType, String> {
+    match format {
+        | "json" => Ok(MimeType::Json),
+        | "jsonc" => Ok(MimeType::Jsonc),
+        #[cfg(feature = "ron")]
+        | "ron" => Ok(MimeType::Ron),
+        #[cfg(not(feature = "ron"))]
+        | "ron" => Err(ACRE_RON_UNSUPPORTED.into()),
+        | "toml" => Ok(MimeType::Toml),
+        | "yaml" => Ok(MimeType::Yaml),
+        | _ => Err(format!("Unsupported ACRE format '{format}'")),
+    }
+}
+/// Parse and validate an ACRE document, returning canonical JSON only when it is valid.
+#[wasm_bindgen(js_name = parseAcreMetadata)]
+pub fn parse_acre_metadata(content: &str, format: &str) -> Result<JsParseAcreMetadata, JsValue> {
+    parse_acre_configuration_input(content, format)
+        .map_err(|why| JsValue::from_str(&why))
+        .and_then(|result| serialize(&result))
         .map(JsValue::unchecked_into)
 }
 fn parse_activity_metric(metric: &str, skip: &[CheckCategory]) -> Result<ReadabilityType, String> {
@@ -1129,6 +1258,7 @@ fn parse_metric(metric: &str) -> Result<ReadabilityType, String> {
 }
 fn parse_standard(standard: &str) -> Result<Standard, String> {
     match standard {
+        | "acre" | "application-configuration-research-enablement" => Ok(Standard::ApplicationConfigurationResearchEnablement),
         | "citation-file-format" => Ok(Standard::CitationFileFormat),
         | "ckan" => Ok(Standard::Ckan),
         | "czml" => Ok(Standard::Czml),

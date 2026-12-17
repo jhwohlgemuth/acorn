@@ -204,6 +204,25 @@ impl WindowType {
         }
     }
 }
+fn acre_configuration_path(path: &str) -> bool {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let mime = MimeType::from(name);
+    let supported = matches!(mime, MimeType::Json | MimeType::Jsonc | MimeType::Toml | MimeType::Yaml);
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    supported && stem.to_ascii_lowercase().ends_with(".acorn")
+}
+fn acre_review_format(standard: &str, format: &str) -> String {
+    let mime = MimeType::from(format);
+    let supported = matches!(mime, MimeType::Json | MimeType::Jsonc | MimeType::Toml | MimeType::Yaml) && mime.metadata_format_key() == format;
+    if acre_standard(standard) && !supported {
+        MimeType::Json.metadata_format_key().to_owned()
+    } else {
+        format.to_owned()
+    }
+}
+fn acre_standard(value: &str) -> bool {
+    value == "application-configuration-research-enablement"
+}
 #[component]
 fn AppName() -> Element {
     rsx! { "{APP_NAME}" }
@@ -474,6 +493,18 @@ pub(crate) fn EmptyPage(icon: &'static str, title: &'static str, children: Eleme
             Icon { name: icon }
             h2 { "{title}" }
             {children}
+        }
+    }
+}
+fn example_title(tool: Tool, standard: &str) -> &'static str {
+    let acre = tool == Tool::Standard && acre_standard(standard);
+    if acre {
+        "Load the bundled ACRE example"
+    } else {
+        match tool {
+            | Tool::Activity | Tool::Standard => "Load intentionally flawed RAD with multiple validation issues",
+            | Tool::Diff => "Load a nested JSON example for semantic diff",
+            | _ => "Load a detailed example",
         }
     }
 }
@@ -980,6 +1011,46 @@ fn initial_review_tab() -> Tool {
     };
     Tool::from(fragment.as_str())
 }
+fn metadata_format_choice(tool: Tool, standard: &str, format: &MimeType) -> bool {
+    let acre = matches!(tool, Tool::Format | Tool::Standard) && acre_standard(standard);
+    if acre {
+        matches!(format, MimeType::Json | MimeType::Jsonc | MimeType::Toml | MimeType::Yaml)
+    } else if tool != Tool::Format {
+        true
+    } else {
+        let dublin_core = matches!(
+            format,
+            MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml
+        );
+        let activity = matches!(
+            format,
+            MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Toml | MimeType::Yaml | MimeType::Zon
+        );
+        match standard {
+            | "citation-file-format" => matches!(format, MimeType::Cff | MimeType::Json | MimeType::Yaml),
+            | "datacite" | "invenio" => matches!(format, MimeType::Json | MimeType::Yaml),
+            | "dublin-core" => dublin_core,
+            | _ => activity,
+        }
+    }
+}
+pub(crate) fn metadata_standard_choices(include_acre: bool) -> Vec<(String, String, &'static str)> {
+    STANDARD_CHOICES
+        .iter()
+        .copied()
+        .flat_map(|(standard, abbreviation, title)| {
+            let acre = include_acre && standard == Standard::ResearchActivityData;
+            let inserted = acre.then_some((
+                "application-configuration-research-enablement".to_owned(),
+                "ACRE".to_owned(),
+                "Application Configuration for Research Enablement",
+            ));
+            inserted
+                .into_iter()
+                .chain(core::iter::once((standard.to_string(), abbreviation.to_owned(), title)))
+        })
+        .collect()
+}
 /// Render an editable number with touch-sized increment and decrement controls.
 #[component]
 pub(crate) fn NumberStepper(
@@ -1063,8 +1134,9 @@ pub(crate) async fn prepare_template(id: &str, format: &MimeType) -> Result<Work
         | Some(template) => {
             let records = template.files_for(format);
             let files = template.project_files(format);
+            let expected = records.len().saturating_add(template.images.len());
             let mut loaded = Workspace::default().replace(Selection { files, skipped: 0 });
-            if loaded.files.len() != records.len() + template.images.len() || loaded.skipped != 0 {
+            if loaded.files.len() != expected || loaded.skipped != 0 {
                 Err("This template could not fit in the workspace.".into())
             } else {
                 let checked_files = loaded
@@ -1398,21 +1470,21 @@ fn SkippedFoldersField() -> Element {
         }
     }
 }
-/// Keep the selected standard aligned with unambiguous Format source types.
-pub(crate) fn standard_for_format_file(tool: Tool, mime: Option<MimeType>, previous: &str) -> String {
-    match (tool, mime) {
-        | (Tool::Format, Some(MimeType::Cff)) => "citation-file-format".into(),
-        | (Tool::Format, Some(MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle)) => "dublin-core".into(),
-        | _ => previous.to_owned(),
-    }
+/// Keep the selected standard aligned with unambiguous source files.
+pub(crate) fn standard_for_format_file(tool: Tool, path: Option<&str>, previous: &str) -> String {
+    let acre_file = path.is_some_and(acre_configuration_path);
+    let mime = path.map(MimeType::from);
+    let selected = match (tool, mime) {
+        | (Tool::Format, Some(MimeType::Cff)) => "citation-file-format",
+        | (Tool::Format, Some(MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle)) => "dublin-core",
+        | (Tool::Format | Tool::Standard, _) if acre_file => "application-configuration-research-enablement",
+        | _ => previous,
+    };
+    selected.to_owned()
 }
 #[component]
-fn StandardField(label: &'static str, value: String, onchange: EventHandler<String>) -> Element {
-    let choices = STANDARD_CHOICES
-        .iter()
-        .copied()
-        .map(|(standard, abbreviation, title)| (standard.to_string(), abbreviation.to_owned(), title))
-        .collect();
+fn StandardField(label: &'static str, value: String, #[props(default)] include_acre: bool, onchange: EventHandler<String>) -> Element {
+    let choices = metadata_standard_choices(include_acre);
     rsx! { ChoiceField { label, value, choices, width: 37, widths: Vec::new(), onchange } }
 }
 fn storage_size(bytes: u64) -> String {
@@ -1751,7 +1823,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                 } else {
                     previous.format.clone()
                 };
-                let standard = standard_for_format_file(tool, source.as_ref().map(|file| MimeType::from(file.path.as_str())), &previous.standard);
+                let standard = standard_for_format_file(tool, source.as_ref().map(|file| file.path.as_str()), &previous.standard);
                 editor_source.set(source);
                 example_loaded.set(false);
                 request.set(Request {
@@ -1971,7 +2043,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                         } else {
                             previous.format.clone()
                         };
-                        let standard = standard_for_format_file(tool, Some(MimeType::from(file.path.as_str())), &previous.standard);
+                        let standard = standard_for_format_file(tool, Some(file.path.as_str()), &previous.standard);
                         editor_source.set(Some(file));
                         example_loaded.set(false);
                         request.set(Request { input: content, format, standard, ..previous });
@@ -1990,8 +2062,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                         }
                         button { class: if !example_loaded() || input.trim().is_empty() { "sample-action" } else { "sample-action example-hidden" },
                             disabled: example_loaded() && !input.trim().is_empty(),
-                            title: match tool { Tool::Activity | Tool::Standard => "Load intentionally flawed RAD with multiple validation issues", Tool::Diff => "Load a nested JSON example for semantic diff", Tool::BigO | Tool::Crosswalk | Tool::Discover | Tool::Fair | Tool::Format | Tool::Inspect | Tool::Readability => "Load a detailed example" },
-                            onclick: move |_| { workspace.write().selected = None; editor_source.set(None); let example = operations::example_request(tool); let example = if tool == Tool::BigO && request.peek().mode == Mode::Discover { Request { input: "Algorithm A: O(n log n) vs O(n^2). Algorithm B: O(log(n^2)) vs O(n).".into(), after: String::new(), mode: Mode::Discover, ..example } } else { example }; if tool == Tool::Discover { script::sync_popout_input("content", &example.input); } example_loaded.set(true); request.set(example); result.set(None); },
+                            title: example_title(tool, &current.standard),
+                            onclick: move |_| { workspace.write().selected = None; editor_source.set(None); let acre = tool == Tool::Standard && acre_standard(&request.peek().standard); let example = if acre { operations::acre_example_request() } else { operations::example_request(tool) }; let example = if tool == Tool::BigO && request.peek().mode == Mode::Discover { Request { input: "Algorithm A: O(n log n) vs O(n^2). Algorithm B: O(log(n^2)) vs O(n).".into(), after: String::new(), mode: Mode::Discover, ..example } } else { example }; if tool == Tool::Discover { script::sync_popout_input("content", &example.input); } example_loaded.set(true); request.set(example); result.set(None); },
                             Icon { name: "file" } "Use example"
                         }
                     }
@@ -2003,11 +2075,13 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                         if tool == Tool::BigO {
                             BigOInputMode { discovered, onchange: move |mode: String| { if let Ok(mode) = mode.parse::<Mode>() { example_loaded.set(false); request.set(Request { mode, ..request() }); } } }
                         }
-                        if matches!(tool, Tool::Standard | Tool::Fair) { StandardField { label: "Standard", value: current.standard.clone(), onchange: move |v| request.set(Request { standard: v, ..request() }) } }
+                        if matches!(tool, Tool::Standard | Tool::Fair) { StandardField { label: "Standard", value: current.standard.clone(), include_acre: tool == Tool::Standard, onchange: move |standard: String| { let previous = request(); let format = acre_review_format(&standard, &previous.format); request.set(Request { format, standard, ..previous }); } } }
                         if tool == Tool::Format {
-                            ChoiceField { label: "Standard", value: current.standard.clone(), choices: vec![("citation-file-format".into(), "CFF".into(), "Citation File Format"), ("datacite".into(), "DCITE".into(), "DataCite Metadata Schema"), ("dublin-core".into(), "DCMI".into(), "Dublin Core"), ("invenio".into(), "INV".into(), "InvenioRDM"), ("research-activity-data".into(), "RAD".into(), "Research Activity Data")], width: 42, widths: Vec::new(), onchange: move |v: String| {
+                            ChoiceField { label: "Standard", value: current.standard.clone(), choices: vec![("citation-file-format".into(), "CFF".into(), "Citation File Format"), ("datacite".into(), "DCITE".into(), "DataCite Metadata Schema"), ("dublin-core".into(), "DCMI".into(), "Dublin Core"), ("invenio".into(), "INV".into(), "InvenioRDM"), ("application-configuration-research-enablement".into(), "ACRE".into(), "Application Configuration for Research Enablement"), ("research-activity-data".into(), "RAD".into(), "Research Activity Data")], width: 42, widths: Vec::new(), onchange: move |v: String| {
                                 let previous = request();
-                                let format = if v == "citation-file-format" {
+                                let format = if acre_standard(&v) {
+                                    acre_review_format(&v, &previous.format)
+                                } else if v == "citation-file-format" {
                                     if matches!(previous.format.as_str(), "cff" | "json" | "yaml") { previous.format.clone() } else { "cff".into() }
                                 } else if v == "datacite" || v == "invenio" {
                                     if matches!(previous.format.as_str(), "json" | "yaml") { previous.format.clone() } else { "json".into() }
@@ -2022,7 +2096,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             } }
                         }
                         if matches!(tool, Tool::Standard | Tool::Format) {
-                            ChoiceField { label: "Format", value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| tool != Tool::Format || match current.standard.as_str() { "citation-file-format" => matches!(format, MimeType::Cff | MimeType::Json | MimeType::Yaml), "datacite" | "invenio" => matches!(format, MimeType::Json | MimeType::Yaml), "dublin-core" => matches!(format, MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml), _ => matches!(format, MimeType::Json | MimeType::Jsonc | MimeType::Markdown | MimeType::Toml | MimeType::Yaml | MimeType::Zon) }).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
+                            ChoiceField { label: "Format", value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| metadata_format_choice(tool, &current.standard, format)).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
                             if tool == Tool::Format && current.format == "jsonc" { p { class: "muted small", "JSONC comments are removed when formatting." } }
                         }
                         if tool == Tool::Crosswalk {

@@ -340,6 +340,15 @@ impl Tool {
         }
     }
 }
+/// Load the bundled ACRE example used by Review Metadata.
+pub fn acre_example_request() -> Request {
+    Request {
+        input: include_str!("../assets/examples/.acorn.json").into(),
+        standard: "application-configuration-research-enablement".into(),
+        format: "json".into(),
+        ..Request::default()
+    }
+}
 /// Decode a serialized [`Reply`] into the result shown by the workspace.
 pub fn decode(reply: &str) -> Result<Value, String> {
     serde_json::from_str::<Reply>(reply)
@@ -590,6 +599,8 @@ fn supports_format_pair(standard: &str, format: &str) -> bool {
                     syntax,
                     MimeType::Json | MimeType::LdJson | MimeType::RdfXml | MimeType::Turtle | MimeType::Yaml
                 ))
+            || (standard.is_application_configuration_research_enablement()
+                && matches!(syntax, MimeType::Json | MimeType::Jsonc | MimeType::Toml | MimeType::Yaml))
             || (standard.is_research_activity_data()
                 && matches!(
                     syntax,

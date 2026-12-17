@@ -37,7 +37,7 @@ Direct inference supports OpenCode, Codex, and Claude through ACP. Use `acorn in
 
 The bot can also consume a GitLab JSONL logbook inbox, durably admit authorized submissions, and propose project updates through review. See [ACRE inbox configuration](docs/src/concepts/acre.md#gitlab-logbook-inbox).
 
-ACRE application configuration accepts JSON, JSONC, YAML, RON, and TOML. See the [ACRE format guide](docs/src/concepts/acre.md) for filenames, validation, and formatting behavior.
+ACRE application configuration accepts JSON, JSONC, YAML, RON, and TOML. The portable parser is the [`acorn-acre`](docs/src/concepts/acre.md#portable-crate) crate (`alloc` for WebAssembly, optional `ron` for RON). See the [ACRE format guide](docs/src/concepts/acre.md) for filenames, validation, and formatting behavior.
 
 RAD files, logbooks, prompt data, crosswalk contacts, and front matter may also be TOML, with `+++` delimiting TOML front matter. TOML has no null, so writing drops null keys and rejects nulls inside arrays, and date-times are read as strings. See [TOML support](docs/src/concepts/toml.md).
 

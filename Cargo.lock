@@ -527,6 +527,7 @@ dependencies = [
 name = "acorn-wasm"
 version = "0.8.1"
 dependencies = [
+ "acorn-acre",
  "acorn-analysis",
  "acorn-core",
  "acorn-diff",
@@ -536,6 +537,7 @@ dependencies = [
  "serde",
  "serde-wasm-bindgen",
  "serde_json",
+ "serde_norway",
  "wasm-bindgen",
  "wasm-bindgen-test",
 ]

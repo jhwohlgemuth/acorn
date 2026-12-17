@@ -37,6 +37,8 @@ const METADATA_STANDARDS = Object.freeze([
     "research-activity-data",
     "text",
 ]);
+const PARSE_ACRE_FORMATS = Object.freeze(["json", "jsonc", "ron", "toml", "yaml"]);
+const PARSE_ACRE_TOOL_NAME = "acorn_parse_acre_metadata";
 const OUTPUT_LIMIT = 256 * 1024;
 const READABILITY_INPUT_LIMIT = 16 * 1024;
 const READABILITY_METRICS = Object.freeze(["ari", "cli", "fkgl", "fres", "gfi", "lix", "smog"]);
@@ -90,10 +92,10 @@ const fairInputSchema = Object.freeze({
 const formatInputSchema = Object.freeze({
     additionalProperties: false,
     properties: {
-        content: { description: "CFF, DataCite, Dublin Core, Invenio, or Research Activity metadata to normalize in memory. JSONC comments are removed.", maxLength: JSON_INPUT_LIMIT, type: "string" },
-        format: { enum: ["cff", "json", "json-ld", "jsonc", "markdown", "rdf-xml", "turtle", "yaml", "zon"], type: "string" },
-        fuzzy: { description: "Vocabulary matching policy (default: strict).", enum: ["off", "relaxed", "strict"], type: "string" },
-        standard: { enum: ["citation-file-format", "datacite", "dublin-core", "invenio", "research-activity-data"], type: "string" },
+        content: { description: "CFF, DataCite, Dublin Core, Invenio, Research Activity, or ACRE metadata to normalize in memory. JSONC comments are removed.", maxLength: JSON_INPUT_LIMIT, type: "string" },
+        format: { enum: ["cff", "json", "json-ld", "jsonc", "markdown", "rdf-xml", "toml", "turtle", "yaml", "zon"], type: "string" },
+        fuzzy: { description: "Vocabulary matching policy (default: strict). ACRE ignores it.", enum: ["off", "relaxed", "strict"], type: "string" },
+        standard: { enum: ["application-configuration-research-enablement", "citation-file-format", "datacite", "dublin-core", "invenio", "research-activity-data"], type: "string" },
     },
     required: ["content", "format", "standard"],
     type: "object",
@@ -189,14 +191,24 @@ const validationInputSchema = Object.freeze({
     type: "object",
 });
 
+const metadataValidationStandards = Object.freeze(["acre", "application-configuration-research-enablement", ...METADATA_STANDARDS]);
 const metadataValidationInputSchema = Object.freeze({
     additionalProperties: false,
     properties: {
         content: { description: "Complete metadata document to validate.", maxLength: JSON_INPUT_LIMIT, type: "string" },
         format: { description: "Document format.", enum: FORMATS, type: "string" },
-        standard: { description: "Portable metadata standard to validate against.", enum: METADATA_STANDARDS, type: "string" },
+        standard: { description: "Portable metadata standard to validate against.", enum: metadataValidationStandards, type: "string" },
     },
     required: ["content", "format", "standard"],
+    type: "object",
+});
+const parseAcreInputSchema = Object.freeze({
+    additionalProperties: false,
+    properties: {
+        content: { description: "Complete ACRE document. It carries no secret values.", maxLength: JSON_INPUT_LIMIT, type: "string" },
+        format: { description: "ACRE document syntax. RON requires a WASM build with the ron feature.", enum: PARSE_ACRE_FORMATS, type: "string" },
+    },
+    required: ["content", "format"],
     type: "object",
 });
 
@@ -551,9 +563,41 @@ function identifierArguments(input) {
     return input;
 }
 
+function acreParseArguments(input) {
+    validateKeys(input, ["content", "format"]);
+    if (typeof input.content !== "string" || !PARSE_ACRE_FORMATS.includes(input.format)) {
+        throw new AdapterError("invalid_arguments", "ACRE parsing requires content and a supported format.");
+    }
+    if (byteLength(input.content) > JSON_INPUT_LIMIT) {
+        throw new AdapterError("input_too_large", "ACRE content exceeded the 256 KiB UTF-8 input limit.");
+    }
+    return input;
+}
+function acreParseResult(value) {
+    const normalized = normalize(value);
+    const schemaVersion = normalized?.schemaVersion ?? null;
+    const validShape = isRecord(normalized)
+        && typeof normalized.valid === "boolean"
+        && Array.isArray(normalized.diagnostics)
+        && (schemaVersion === null || typeof schemaVersion === "string")
+        && Object.keys(normalized).every((key) => ["configuration", "diagnostics", "schemaVersion", "valid"].includes(key));
+    const configuration = normalized?.valid === true ? normalized.configuration : undefined;
+    const configurationShape = normalized?.valid === true
+        ? typeof configuration === "string"
+        : normalized?.configuration === undefined;
+    if (!validShape || !configurationShape) {
+        throw new AdapterError("execution_failed", "ACORN returned an invalid ACRE parse result.");
+    }
+    return {
+        ...(configuration === undefined ? {} : { configuration }),
+        diagnostics: normalized.diagnostics.slice(0, DIAGNOSTIC_LIMIT).map((diagnostic) => normalize(diagnostic)),
+        schemaVersion,
+        valid: normalized.valid,
+    };
+}
 function metadataValidationArguments(input) {
     validateKeys(input, ["content", "format", "standard"]);
-    if (typeof input.content !== "string" || !FORMATS.includes(input.format) || !METADATA_STANDARDS.includes(input.standard)) {
+    if (typeof input.content !== "string" || !FORMATS.includes(input.format) || !metadataValidationStandards.includes(input.standard)) {
         throw new AdapterError("invalid_arguments", "Metadata validation requires content, a supported format, and a supported standard.");
     }
     if (byteLength(input.content) > JSON_INPUT_LIMIT) {
@@ -563,14 +607,15 @@ function metadataValidationArguments(input) {
 }
 function formatArguments(input) {
     validateKeys(input, ["content", "format", "fuzzy", "standard"], ["content", "format", "standard"]);
+    const acre = input.standard === "application-configuration-research-enablement" && ["json", "jsonc", "toml", "yaml"].includes(input.format);
     const cff = input.standard === "citation-file-format" && ["cff", "json", "yaml"].includes(input.format);
     const datacite = input.standard === "datacite" && ["json", "yaml"].includes(input.format);
     const invenio = input.standard === "invenio" && ["json", "yaml"].includes(input.format);
     const dublinCore = input.standard === "dublin-core" && ["json", "json-ld", "rdf-xml", "turtle", "yaml"].includes(input.format);
     const rad = input.standard === "research-activity-data" && ["json", "jsonc", "markdown", "yaml", "zon"].includes(input.format);
-    if (typeof input.content !== "string" || !(cff || datacite || dublinCore || invenio || rad)
+    if (typeof input.content !== "string" || !(acre || cff || datacite || dublinCore || invenio || rad)
         || (input.fuzzy !== undefined && !["off", "relaxed", "strict"].includes(input.fuzzy))) {
-        throw new AdapterError("invalid_arguments", "Formatting requires a supported CFF, DataCite, Dublin Core, Invenio, or RAD syntax and vocabulary policy.");
+        throw new AdapterError("invalid_arguments", "Formatting requires a supported ACRE, CFF, DataCite, Dublin Core, Invenio, or RAD syntax and vocabulary policy.");
     }
     if (byteLength(input.content) > JSON_INPUT_LIMIT) {
         throw new AdapterError("input_too_large", "Metadata content exceeded the 256 KiB UTF-8 input limit.");
@@ -625,6 +670,7 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         || typeof bindings?.discoverPersistentIdentifiers !== "function"
         || typeof bindings?.formatMetadata !== "function"
         || typeof bindings?.inspectPersistentIdentifier !== "function"
+        || typeof bindings?.parseAcreMetadata !== "function"
         || typeof bindings?.validateMetadataStandard !== "function"
         || typeof bindings?.validateResearchActivity !== "function"
     ) {
@@ -713,6 +759,19 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         const { kind, value } = identifierArguments(input);
         return identifierResult(bindings.inspectPersistentIdentifier(value, kind));
     });
+    const parseAcreMetadata = (input, execution = {}) => run(PARSE_ACRE_TOOL_NAME, execution.signal, () => {
+        const { content, format } = acreParseArguments(input);
+        let result;
+        try {
+            result = acreParseResult(bindings.parseAcreMetadata(content, format));
+        } catch (error) {
+            if (typeof error === "string" && error.startsWith("unsupported-format:")) {
+                throw new AdapterError("unsupported_format", error.slice("unsupported-format:".length).trim());
+            }
+            throw error;
+        }
+        return result;
+    });
     const validateMetadataStandard = (input, execution = {}) => run(VALIDATE_METADATA_TOOL_NAME, execution.signal, () => {
         const { content, format, standard } = metadataValidationArguments(input);
         return validationResult(bindings.validateMetadataStandard(content, standard, format));
@@ -792,7 +851,7 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
                 },
                 {
                     annotations,
-                    description: "Normalize supplied Research Activity JSON, JSONC, or YAML in memory without changing the source. JSONC comments are removed.",
+                    description: "Normalize supplied CFF, DataCite, Dublin Core, Invenio, ACRE, or Research Activity metadata in memory. JSONC comments are removed. Valid ACRE TOML is kept.",
                     execute: (input, execution) => formatMetadata(input, execution),
                     inputSchema: formatInputSchema,
                     name: FORMAT_TOOL_NAME,
@@ -805,6 +864,14 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
                     inputSchema: identifierInputSchema,
                     name: IDENTIFIER_TOOL_NAME,
                     title: "Inspect persistent identifier",
+                },
+                {
+                    annotations,
+                    description: "Parse and validate a supplied ACRE document, returning canonical JSON only when it is valid.",
+                    execute: (input, execution) => parseAcreMetadata(input, execution),
+                    inputSchema: parseAcreInputSchema,
+                    name: PARSE_ACRE_TOOL_NAME,
+                    title: "Parse ACRE metadata",
                 },
                 {
                     annotations,
@@ -857,6 +924,7 @@ export function createAcornWebMcpAdapter(bindings, options = {}) {
         formatMetadata,
         inspectPersistentIdentifier,
         install,
+        parseAcreMetadata,
         validateMetadataStandard,
         validateResearchActivity,
     });

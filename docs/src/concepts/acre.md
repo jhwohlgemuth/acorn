@@ -15,6 +15,8 @@ whitelist:
     - Qwen/Qwen2.5-0.5B-Instruct-GGUF
 ```
 
+The portable parser lives in the [`acorn-acre`](#portable-crate) crate. Browser Review and Format use that parser without the `ron` feature: they accept JSON, JSONC, YAML, and TOML. Review lists ACRE beside RADS; Format lists it beside RAD and keeps valid TOML unchanged.
+
 Use `--config <FILE>` when a command should load another filename. Validate and format ACRE independently of RAD:
 
 ```sh
@@ -28,6 +30,29 @@ Canonical filenames are detected automatically by `acorn check`. For a custom fi
 RON uses string-keyed maps and the same ACRE names and string enum values. For example, `.acorn.ron` may contain `{"schemaVersion": "2.0.0", "models": ["acme/example"]}`. Use `--format ron --standard acre` for piped input. RON formatting produces stable map order and removes comments; preview the exact rewrite with `--dry-run`.
 
 TOML uses the same names, with tables for nested settings. `acorn format` validates `.acorn.toml` and leaves its text unchanged. TOML has no null, so a configuration whose nulls carry meaning, such as a null `daemon.bind.grpc` that disables a listener, cannot be written as TOML. See [TOML support](toml.md).
+
+## Portable crate
+
+`acorn-acre` is the portable home of ACRE. It has no filesystem, network, or async dependencies, so other applications and WebAssembly builds can read ACRE without the rest of ACORN.
+
+Its default `std` feature supports native applications. Disable default features and enable `alloc` for WebAssembly and other allocation-only consumers:
+
+```toml
+[dependencies]
+acorn-acre = { version = "0.8.1", default-features = false, features = ["alloc"] }
+```
+
+The optional `ron` feature parses RON. It is off by default. Browser Review and Format do not enable it.
+
+The crate provides:
+
+- `AcreSchemaVersion`, the supported `schemaVersion` values.
+- The daemon job vocabulary: `JobId`, `JobSchedule` and `WorkflowAction`.
+- `Bucket` and `BucketSource`, including the rules that classify a bucket source string as a local, GitHub or GitLab repository.
+- `Folder`, `FolderOptions`, `BucketReference`, `VariableReferences` and `WhitelistLookup`.
+- Authorization profiles and SharePoint sources: `AuthConfiguration`, `AuthProfile`, `AuthResource` and `SharePointSource`, including their validation. Host sign-in stays outside this crate.
+
+`AcreConfiguration` parses and validates JSON, JSONC, YAML and TOML on `alloc`. With the `ron` feature it also parses RON. Use `acorn check` for file discovery and host checks.
 
 ## Attributes
 

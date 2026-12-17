@@ -105,7 +105,7 @@ Workspace-wide support projects that are not published ACORN product crates, inc
 
 Individual schemas, providers, commands, doctor checks, and generic utility collections do not become separate crates. They remain modules within the package that owns their policy.
 
-**Owner exception, 2026-12-16:** ACRE becomes its own published crate, `acorn-acre`, even though it is a schema. Other applications reuse ACRE, it has its own `schemaVersion`, and most of its attributes are application settings rather than research metadata. The exception covers ACRE only. [Extract ACRE into the portable acorn-acre crate](acorn-acre-crate.md) owns the work.
+**Owner exception, 2026-12-16:** ACRE becomes its own published crate, `acorn-acre`, even though it is a schema. Other applications reuse ACRE, it has its own `schemaVersion`, and most of its attributes are application settings rather than research metadata. The exception covers ACRE only. The extraction landed in `acorn-acre`; see [the portable crate](../../docs/src/concepts/acre.md#portable-crate).
 
 # Coordination boundaries
 
@@ -142,7 +142,6 @@ This architecture record is coordination-only. Before assigning extraction work,
 
 # Active child plans
 
-- [Extract ACRE into the portable acorn-acre crate](acorn-acre-crate.md) is the portfolio's top priority. It creates `acorn-acre`, moves the job and workflow values out of `acorn-service`, and wires the crate into the release workflow.
 - [Shared API client contract](api/shared-client-contract.md) stabilizes endpoint, request, response, error, and provider mechanics before a separate `acorn-api` extraction plan.
 - [CLI composition boundary](core/cli-composition-boundary.md) keeps parsing and presentation at the interface root.
 - [Installable acornd service](../features/acornd-service.md) composes the server with native job execution and creates the initial `acorn-store` history adapter without moving unrelated database code.
@@ -163,6 +162,12 @@ No package-extraction work is scheduled by this record. Create a separate atomic
 # Extraction-plan requirements
 
 Each future package extraction must name the exact current modules and their target owner, move one independently useful boundary, preserve direct first-party imports, and pass focused portability and behavior checks. Its final integration phase owns manifests, feature matrices, package checks, CLI/TUI/WASM consumers, and retirement of that executable plan. This coordination record remains until the target ownership map has no remaining extraction work.
+
+# Related plans
+
+- [Shared API client contract](api/shared-client-contract.md)
+- [Rust browser and Tauri desktop workspace](../features/acorn-browser-workspace/index.md)
+until the target ownership map has no remaining extraction work.
 
 # Related plans
 

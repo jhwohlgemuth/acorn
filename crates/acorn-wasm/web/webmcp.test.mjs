@@ -50,6 +50,7 @@ const bindings = (overrides = {}) => ({
     discoverPersistentIdentifiers: () => ({ count: 1, identifiers: [{ kind: "doi", normalized: "10.1000/182" }], truncated: false }),
     formatMetadata: (content, _standard, format) => ({ changed: true, content, format, standard: "research-activity-data", vocabularyFuzzy: "strict" }),
     inspectPersistentIdentifier: () => identifierValue(),
+    parseAcreMetadata: () => ({ configuration: "{\"schemaVersion\":\"2.0.0\"}", diagnostics: [], schemaVersion: "2.0.0", valid: true }),
     validateMetadataStandard: () => ({ diagnostics: [], valid: true }),
     validateResearchActivity: () => ({ diagnostics: [], valid: true, value: { private: true } }),
     ...overrides,
@@ -380,6 +381,7 @@ test("format metadata accepts bounded CFF, DataCite, Dublin Core, Invenio, and R
         { ...input, standard: "datacite", format: "jsonc" },
         { ...input, standard: "invenio", format: "jsonc" },
         { ...input, standard: "dublin-core", format: "jsonc" },
+        { ...input, standard: "application-configuration-research-enablement", format: "markdown" },
         { content: "{}", format: "json" },
     ]) {
         assert.equal((await adapter.formatMetadata(invalid)).error.code, "invalid_arguments");
@@ -402,6 +404,38 @@ test("format metadata maps parse, output, cancellation, and malformed results", 
     assert.equal((await malformed.formatMetadata(input, { signal: cancelled.signal })).error.code, "cancelled");
 });
 
+test("ACRE parsing rejects unknown fields, bounds content, and reports unsupported RON", async () => {
+    const calls = [];
+    const adapter = createAcornWebMcpAdapter(bindings({
+        parseAcreMetadata: (content, format) => {
+            calls.push([content, format]);
+            if (typeof format === "string" && format.startsWith("unsupported")) throw `unsupported-format: ${format}`;
+            return { configuration: "{\"schemaVersion\":\"2.0.0\"}", diagnostics: [], schemaVersion: "2.0.0", valid: true };
+        },
+    }));
+    const input = { content: "{\"schemaVersion\":\"2.0.0\"}", format: "json" };
+    assert.equal((await adapter.parseAcreMetadata(input)).ok, true);
+    assert.equal((await adapter.parseAcreMetadata({ ...input, extra: true })).error.code, "invalid_arguments");
+    assert.equal((await adapter.parseAcreMetadata({ content: `${"é".repeat(128 * 1024)}x`, format: "toml" })).error.code, "input_too_large");
+    const ron = createAcornWebMcpAdapter(bindings({
+        parseAcreMetadata: () => { throw "unsupported-format: RON is not a supported ACRE syntax in this build; enable the ron feature"; },
+    }));
+    assert.equal((await ron.parseAcreMetadata({ content: "{}", format: "ron" })).error.code, "unsupported_format");
+    const cancelled = new AbortController();
+    cancelled.abort();
+    assert.equal((await adapter.parseAcreMetadata(input, { signal: cancelled.signal })).error.code, "cancelled");
+    const first = adapter.parseAcreMetadata(input);
+    assert.equal((await adapter.parseAcreMetadata(input)).error.code, "busy");
+    assert.equal((await first).ok, true);
+    assert.deepEqual(calls[0], [input.content, "json"]);
+    const context = new FakeModelContext();
+    assert.equal(await adapter.install(context).ready, "installed");
+    assert.equal(context.tools.get("acorn_parse_acre_metadata").inputSchema.additionalProperties, false);
+    assert.deepEqual(context.tools.get("acorn_parse_acre_metadata").inputSchema.properties.format.enum, ["json", "jsonc", "ron", "toml", "yaml"]);
+    assert.equal(context.tools.get("acorn_validate_metadata_standard").inputSchema.properties.standard.enum.includes("acre"), true);
+    assert.equal(context.tools.get("acorn_validate_metadata_standard").inputSchema.properties.standard.enum.includes("application-configuration-research-enablement"), true);
+    assert.equal(context.tools.get("acorn_assess_fair_metadata").inputSchema.properties.standard.enum.includes("acre"), false);
+});
 test("installation cleans up partial registration and permits retry", async () => {
     const adapter = createAcornWebMcpAdapter(bindings());
     const failing = new FakeModelContext("acorn_inspect_persistent_identifier");
@@ -420,6 +454,7 @@ test("installation cleans up partial registration and permits retry", async () =
         "acorn_discover_persistent_identifiers",
         "acorn_format_metadata",
         "acorn_inspect_persistent_identifier",
+        "acorn_parse_acre_metadata",
         "acorn_validate_metadata_standard",
         "acorn_validate_research_activity",
     ]);

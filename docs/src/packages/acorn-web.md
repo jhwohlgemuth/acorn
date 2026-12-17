@@ -106,7 +106,9 @@ import init, {
     crosswalkMetadata,
     diffContent,
     discoverPersistentIdentifiers,
+    formatMetadata,
     inspectPersistentIdentifier,
+    parseAcreMetadata,
     validateMetadataStandard,
     validateResearchActivity,
 } from "./pkg/acorn.js";
@@ -121,7 +123,9 @@ const adapter = createAcornWebMcpAdapter({
     crosswalkMetadata,
     diffContent,
     discoverPersistentIdentifiers,
+    formatMetadata,
     inspectPersistentIdentifier,
+    parseAcreMetadata,
     validateMetadataStandard,
     validateResearchActivity,
 });
@@ -131,7 +135,7 @@ console.log(await installation.ready);
 // Call installation.dispose() when the page no longer provides the tools.
 ```
 
-The adapter registers nine read-only tools:
+The adapter registers eleven read-only tools:
 
 | Tool | Input | Result |
 |---|---|---|
@@ -141,11 +145,13 @@ The adapter registers nine read-only tools:
 | `acorn_crosswalk_metadata` | `{ content, format, source, target, contact?, localIdentifier? }` | Pretty JSON target content and typed data-loss warnings for supported RAD, DataCite, RAiD, and Dublin Core conversions |
 | `acorn_diff_content` | `{ before: string, after: string, mode: "json-patch" | "unified" }` | Deterministic RFC 6902 operations or a unified text diff |
 | `acorn_discover_persistent_identifiers` | `{ text: string }` | Up to 100 normalized, deduplicated supported identifiers plus count and truncation state |
+| `acorn_format_metadata` | `{ content, format, standard, fuzzy? }` | Normalized CFF, DataCite, Dublin Core, Invenio, ACRE, or RAD metadata. ACRE accepts JSON, JSONC, YAML, and TOML; valid TOML is kept |
 | `acorn_inspect_persistent_identifier` | `{ value: string, kind?: "ark" | "arxiv" | "doi" | "handle" | "isbn" | "isni" | "orcid" | "patent" | "raid" | "ror" | "rrid" | "swhid" }` | Valid, invalid, or ambiguous status with a canonical value and deterministic candidates |
-| `acorn_validate_metadata_standard` | `{ content: string, format: MetadataFormat, standard: MetadataStandard }` | Validity plus ordered diagnostics for eleven portable standards |
+| `acorn_parse_acre_metadata` | `{ content: string, format: "json" | "jsonc" | "yaml" | "toml" | "ron" }` | Validity, schema version, at most 100 diagnostics, and canonical JSON only when valid |
+| `acorn_validate_metadata_standard` | `{ content: string, format: MetadataFormat, standard: MetadataStandard | "acre" }` | Validity plus ordered diagnostics; `acre` uses the portable ACRE parser |
 | `acorn_validate_research_activity` | `{ json: string }` | Validity plus ordered diagnostics; parsed research data is never echoed |
 
-All schemas reject unknown fields. The adapter limits JSON and metadata documents to 256 KiB, each Big-O expression and assumption name to 256 UTF-8 bytes, each Big-O comparison to 64 assumptions, each diff side to 128 KiB, prose and discovery text to 16 KiB, identifier and resource labels to 2 KiB, output to 256 KiB, discovered identifiers to 100, and returned diagnostics to the first 100. It permits only one active invocation per adapter and returns structured, bounded errors for invalid input, cancellation, contention, or execution failures. ACORN runs all operations locally. Identifier operations and FAIR assessment do not resolve or fetch metadata. The adapter makes no network requests and does not persist supplied content, but a browser agent may send tool inputs and outputs to its configured model provider.
+All schemas reject unknown fields. `format: "ron"` returns a structured unsupported-format error when the WASM build lacks the `ron` feature. The adapter limits JSON, metadata, and ACRE documents to 256 KiB, each Big-O expression and assumption name to 256 UTF-8 bytes, each Big-O comparison to 64 assumptions, each diff side to 128 KiB, prose and discovery text to 16 KiB, identifier and resource labels to 2 KiB, output to 256 KiB, discovered identifiers to 100, and returned diagnostics to the first 100. It permits only one active invocation per adapter and returns structured, bounded errors for invalid input, cancellation, contention, or execution failures. ACORN runs all operations locally. Identifier operations and FAIR assessment do not resolve or fetch metadata. The adapter makes no network requests and does not persist supplied content, but a browser agent may send tool inputs and outputs to its configured model provider.
 
 Cancellation is checked before and after each operation. The current WASM bindings are synchronous, so cancellation cannot interrupt a calculation already running on the browser's main thread. On Chrome 156.0.8078.80 on macOS, the nine-tool native smoke recorded maximum warm times of 15.50 ms across 20 identifier calls at 2 KiB, 3.50 ms across 20 validation calls at 256 KiB, and 12.10 ms across 20 readability calls at 16 KiB.
 

@@ -646,16 +646,21 @@ try {
             return bounds.left >= viewport.left - 1 && bounds.right <= viewport.right + 1;
         }).map((button) => button.textContent);
     });
-    assert.deepEqual(await visibleStandards(), ["RAiD", "RADS", "TXT"], "Three complete Standard options are visible");
     const highlightFollowsSelection = (expected) => page.waitForFunction((expected) => {
         const bar = document.querySelector('.choice-bar[aria-label="Standard"]');
         const selected = bar.querySelector('[aria-pressed="true"]');
         return selected.textContent === expected && Math.abs(parseFloat(bar.style.getPropertyValue('--choice-offset')) - (selected.offsetLeft - bar.querySelector('button').offsetLeft)) < 2;
     }, expected);
-    await standardChoices.getByRole("button", { name: "RAiD", exact: true }).click();
-    await highlightFollowsSelection("RAiD");
+    await standardChoices.evaluate((bar) => { bar.parentElement.scrollLeft = bar.parentElement.scrollWidth; });
+    await standardChoices.getByRole("button", { name: "TXT", exact: true }).click();
+    await highlightFollowsSelection("TXT");
+    assert.deepEqual(await visibleStandards(), ["ACRE", "RADS", "TXT"], "Three complete Standard options are visible");
+    await standardChoices.getByRole("button", { name: "ACRE", exact: true }).click();
+    await highlightFollowsSelection("ACRE");
     await standardChoices.getByRole("button", { name: "RADS", exact: true }).click();
     await highlightFollowsSelection("RADS");
+    await standardChoices.getByRole("button", { name: "TXT", exact: true }).click();
+    await highlightFollowsSelection("TXT");
     const previousOptions = standardControl.getByRole("button", { name: "Previous Standard options" });
     const nextOptions = standardControl.getByRole("button", { name: "Next Standard options" });
     assert.equal(await nextOptions.isDisabled(), true, "The right arrow is disabled at the last group");
@@ -664,15 +669,16 @@ try {
         const bar = document.querySelector('.choice-bar[aria-label="Standard"]');
         const stride = bar.children[1].getBoundingClientRect().left - bar.children[0].getBoundingClientRect().left;
         // Paged options sit flush with the edges, so wait until the smooth scroll is within the 1px visibility tolerance.
-        return Math.abs(bar.parentElement.scrollLeft - 6 * stride) < 1;
+        return Math.abs(bar.parentElement.scrollLeft - 9 * stride) < 1;
     });
-    assert.deepEqual(await visibleStandards(), ["INV", "KIT", "MK"], "The left arrow moves three options");
+    assert.deepEqual(await visibleStandards(), ["RAiD", "ACRE", "RADS"], "The left arrow moves three options");
     await nextOptions.click();
     await page.waitForFunction(() => {
         const scroll = document.querySelector('.choice-scroll[data-choice-group="Standard"]') ?? document.querySelector('.choice-bar[aria-label="Standard"]')?.parentElement;
         return document.querySelector('.choice-control .choice-arrow:last-child')?.disabled && scroll.scrollWidth - scroll.clientWidth - scroll.scrollLeft < 1;
     });
-    assert.deepEqual(await visibleStandards(), ["RAiD", "RADS", "TXT"], "The right arrow restores the last three options");
+    assert.deepEqual(await visibleStandards(), ["ACRE", "RADS", "TXT"], "The right arrow restores the last three options");
+    await standardChoices.getByRole("button", { name: "RADS", exact: true }).click();
     await standardControl.locator(".choice-scroll").evaluate((bar) => { bar.scrollLeft = 0; });
     await page.waitForFunction(() => document.querySelector('.choice-control .choice-arrow:first-child')?.disabled);
     assert.equal(await nextOptions.isDisabled(), false, "Next options remain available at the left edge");

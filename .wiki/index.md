@@ -10,7 +10,7 @@ okf_version: "0.1"
 
 **Planning workspace closeout, 2026-12-15.** Planning/Skills implementation and Waza offline checks are recorded in code, tests, contributor documentation and the Desktop capability matrix. Release Chromium accepted the About overview, all three skill downloads and the sample Planning routes. Native Save, other engines/assistive technology, remote multi-bucket and publication remain under ABW acceptance; Windows protoc DLL relocation blocked full gates here. The planning workspace plan was retired after moving outstanding acceptance to ABW. Current inventory: **60 executable plans and 5 coordination Epics**.
 
-**Focused additions, 2026-12-16.** Added [ACRE workspace bucket loading](features/acre-workspace-buckets.md) and [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) after source inspection at `0a11640c` (clean tree) of the browser remote-bucket flow, the ACRE module graph and feature gates, the WebMCP adapter and the crates.io release workflow. The owner made both the top priority, approved a separate `acorn-acre` crate as a [crate-boundary epic](refactors/crate-boundary-architecture.md) exception, put RON behind an optional feature, and asked for an eleventh WebMCP tool and release-workflow inclusion. ACR-01 through ACR-09 were completed the same day; ACR-10, ACR-11 and CFB-03 are ready. The same day the owner asked for ACRE on the shared Review and Format pages beside RADS. ACR-10 and ACR-11 then landed; ACR-12 and ACR-14 are ready, and ACR-15 waits on ACR-14. Entrypoint frontmatter now counts **62 executable plans and 5 coordination Epics**; the count before these additions was 60, not the 61 stated in the Maud note below.
+**Focused additions, 2026-12-16.** Added [ACRE workspace bucket loading](features/acre-workspace-buckets.md) and the portable `acorn-acre` extraction after source inspection at `0a11640c` (clean tree) of the browser remote-bucket flow, the ACRE module graph and feature gates, the WebMCP adapter and the crates.io release workflow. The owner made both the top priority, approved a separate `acorn-acre` crate as a [crate-boundary epic](refactors/crate-boundary-architecture.md) exception, put RON behind an optional feature, and asked for an eleventh WebMCP tool and release-workflow inclusion. ACR-01 through ACR-09 were completed the same day; ACR-10, ACR-11 and CFB-03 are ready. The same day the owner asked for ACRE on the shared Review and Format pages beside RADS. ACR-10 and ACR-11 then landed. ACR-12, ACR-14 and ACR-15 then landed, and the extraction plan was retired the same day. That leaves **61 executable plans and 5 coordination Epics**. The count before these additions was 60, not the 61 stated in the Maud note below.
 
 **Focused Maud planning review, 2026-12-14.** Added [generated report/document rendering](refactors/maud-rendering/index.md) after inspecting current report HTML, CLI Percy templates, ASPECT SVG, their callers/tests and overlapping SEP/DBA/AUD boundaries at `02150d63` plus the dirty worktree. MUD-01 is ready; release/API qualification precedes implementation. The seven new phases preserve public string interfaces and schema's legacy Percy view. This is source evidence, not a Rust or visual test pass; the full December 1 portfolio review remains the monthly baseline. The addition brings the entrypoint inventory to **61 executable plans and 5 coordination Epics**; historical phase counts below describe their dated review only.
 
@@ -37,12 +37,10 @@ The redundant Research Activity Index coordination record was retired; its outst
 
 ### Next implementation slices
 
-ACRE extraction (ACR) and workspace bucket loading (CFB) are the owner's first priority since 2026-12-16; ACK follows. The typed fix-action boundary ACK-06 needs is implemented. The other rows remain eligible but follow that priority. Claim each phase's named primary lock and exact write set first.
+Workspace bucket loading (CFB) is the owner's first priority; ACK follows. ACRE extraction landed on 2026-12-16. The typed fix-action boundary ACK-06 needs is implemented. The other rows remain eligible but follow that priority. Claim each phase's named primary lock and exact write set first.
 
 | Phase | Remaining outcome | Primary lock |
 | --- | --- | --- |
-| ACR-12 | Register ACRE parsing as the eleventh WebMCP tool. RON compiles for WASM. | Service/RPC contract |
-| ACR-14 | Offer ACRE on the Review Metadata tab beside RADS. | browser Review and Format controls |
 | CFB-03 | Extract the staged single-bucket merge from the remote-loader form. | browser workspace loader |
 | ACK-02 | Bind the selected source and consent to the Oakley panel under the frozen assistant contract. | shared Dioxus selection and consent |
 | ACK-04 | Build the authenticated browser chat service with a fixture provider under the frozen assistant contract. | browser service authentication and provider boundary |
@@ -58,12 +56,11 @@ Focused ACK priority review on 2026-12-05 inspected the Oakley browser/desktop r
 
 ## Executable plans
 
-Owner priority places ACR and CFB first, then ACK; the remaining order favors capability work and readiness. Acceptance-only and indefinitely deferred work are grouped later. Quality/value ratings retain prior assessments and do not imply fresh live acceptance.
+Owner priority places CFB first, then ACK; the remaining order favors capability work and readiness. Acceptance-only and indefinitely deferred work are grouped later. Quality/value ratings retain prior assessments and do not imply fresh live acceptance.
 
 | Order | Plan | Status | Impact | Difficulty | Quality | Value | Remaining work / gate |
 | ---: | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [Extract ACRE into the portable acorn-acre crate](refactors/acorn-acre-crate.md) | planned | high | high | not-assessed | High | Owner's top priority. RON and portable service validation landed 2026-12-16. ACR-12 (eleventh WebMCP tool) and ACR-14 (Review Metadata) are ready; ACR-15 formats ACRE after ACR-14. |
-| 2 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | planned | medium | medium | not-assessed | High | Owner's top priority with ACR. CFB-03 staged merge is ready; CFB-01 can classify `acorn-acre` buckets after the owner confirms its decisions; CFB-02 waits for ACR-10. |
+| 1 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | planned | medium | medium | not-assessed | High | Owner's top priority. CFB-03 staged merge is ready. Portable `acorn-acre` parsing and optional RON have landed, so CFB-01 can classify buckets after the owner confirms its decisions. |
 | 3 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | planned | high | high | A- | High | Service boundary and contract fixed; ACK-02 and ACK-04 ready in parallel. Existing Dioxus Oakley gains opt-in chat, grounded findings and reviewed fixes. |
 | 4 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | planned | high | high | A- | High | The optional parser is qualified. GAT-02 can compile selectors and extract fixture HTML. |
 | 5 | [Browser workspace runtime performance](refactors/browser-performance.md) | planned | high | high | A- | High | BWP-03 needs paired release measurements only. Observer, ROR, build and cache work remain. |
@@ -148,3 +145,5 @@ Do not delete waiting-on-validation plans solely because implementation exists. 
 ## Planning rules
 
 Use the repository [planning skill](../.agents/skills/planning/SKILL.md). Keep executable phases at five active hours or less, with stable IDs, exact write sets, prerequisites, one primary integration lock and focused validation. Only actively executing work is `in-progress`. Prune completed phases, preserve durable evidence outside the queue, and retire a plan only after its acceptance criteria are met. Deferred or unavailable rows remain unverified. Run the wiki validator after reconciliation and recheck the whole portfolio monthly or after changes that may satisfy multiple plans.
+liation and recheck the whole portfolio monthly or after changes that may satisfy multiple plans.
+that may satisfy multiple plans.

@@ -983,8 +983,9 @@ mod template_tests {
                 let json_value: serde_json::Value = serde_json::from_str(&json.content).expect("JSON template must parse");
                 let yaml_value: serde_json::Value = serde_norway::from_str(&yaml.content).expect("YAML template must parse");
                 assert_eq!(json_value, yaml_value, "{} format variants must match", template.id);
-                let activity: ResearchActivity =
-                    serde_json::from_value(yaml_value).unwrap_or_else(|error| panic!("{} must deserialize: {error}", yaml.path));
+                let deserialized = serde_json::from_value::<ResearchActivity>(yaml_value);
+                assert!(deserialized.is_ok(), "{} must deserialize: {deserialized:?}", yaml.path);
+                let activity = deserialized.expect("template activity");
                 assert!(
                     activity.validate().is_ok(),
                     "{} must validate: {:?}",
@@ -1028,9 +1029,8 @@ mod template_tests {
     }
 }
 mod ui_tests {
-    use crate::ui::{default_request_for, editor_source_file, saved_editor_workspace, standard_for_format_file};
-    use acorn_core::util::MimeType;
-    use acorn_web::operations::Tool;
+    use crate::ui::{default_request_for, editor_source_file, metadata_standard_choices, saved_editor_workspace, standard_for_format_file};
+    use acorn_web::operations::{acre_example_request, Request, Tool};
     use acorn_web::session::{SuppliedFile, Workspace};
 
     #[test]
@@ -1041,13 +1041,10 @@ mod ui_tests {
             ("record.rdf", "dublin-core"),
             ("record.ttl", "dublin-core"),
         ] {
-            assert_eq!(
-                standard_for_format_file(Tool::Format, Some(MimeType::from(path)), "research-activity-data"),
-                expected
-            );
+            assert_eq!(standard_for_format_file(Tool::Format, Some(path), "research-activity-data"), expected);
         }
         assert_eq!(
-            standard_for_format_file(Tool::Format, Some(MimeType::Json), "research-activity-data"),
+            standard_for_format_file(Tool::Format, Some("record.json"), "research-activity-data"),
             "research-activity-data"
         );
         assert_eq!(
@@ -1055,9 +1052,41 @@ mod ui_tests {
             "research-activity-data"
         );
         assert_eq!(
-            standard_for_format_file(Tool::Standard, Some(MimeType::Turtle), "research-activity-data"),
+            standard_for_format_file(Tool::Standard, Some("record.ttl"), "research-activity-data"),
             "research-activity-data"
         );
+        for path in [
+            ".acorn.json",
+            "nested/.acorn.jsonc",
+            r"C:\research\.acorn.yaml",
+            ".acorn.yml",
+            ".ACORN.TOML",
+        ] {
+            assert_eq!(
+                standard_for_format_file(Tool::Standard, Some(path), "research-activity-data"),
+                "application-configuration-research-enablement",
+                "{path}"
+            );
+            assert_eq!(
+                standard_for_format_file(Tool::Format, Some(path), "research-activity-data"),
+                "application-configuration-research-enablement",
+                "{path}"
+            );
+        }
+        let review = metadata_standard_choices(true);
+        let fair = metadata_standard_choices(false);
+        assert_eq!(review.len(), 13);
+        assert_eq!(fair.len(), 12);
+        let acre = review
+            .iter()
+            .position(|(value, short, _)| value == "application-configuration-research-enablement" && short == "ACRE");
+        let rads = review.iter().position(|(value, _, _)| value == "research-activity-data");
+        assert_eq!(acre.map(|index| index + 1), rads);
+        assert!(fair.iter().all(|(value, _, _)| value != "application-configuration-research-enablement"));
+        let example = acre_example_request();
+        assert_eq!(example.standard, "application-configuration-research-enablement");
+        assert_eq!(example.format, "json");
+        assert!(example.input.contains("\"schemaVersion\": \"2.0.0\""));
     }
     #[test]
     fn test_format_request_reset_keeps_strict_vocabulary_policy() {
@@ -1116,6 +1145,25 @@ mod ui_tests {
         );
         workspace.files.get_mut(0).expect("source file in fixture").content = "newer A".into();
         assert!(editor_source_file(&workspace, Some(&source)).is_none());
+    }
+    #[test]
+    fn test_supports_format_acre_pairs() {
+        for format in ["json", "jsonc", "toml", "yaml"] {
+            let request = Request {
+                input: "{}".into(),
+                format: format.into(),
+                standard: "application-configuration-research-enablement".into(),
+                ..Request::default()
+            };
+            assert!(request.validate(Tool::Format).is_ok(), "{format}");
+        }
+        let rejected = Request {
+            input: "{}".into(),
+            format: "markdown".into(),
+            standard: "application-configuration-research-enablement".into(),
+            ..Request::default()
+        };
+        assert!(rejected.validate(Tool::Format).is_err());
     }
 }
 mod label;

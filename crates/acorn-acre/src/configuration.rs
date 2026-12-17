@@ -46,11 +46,11 @@ pub struct AcreConfiguration {
     pub auth: Option<AuthConfiguration>,
     /// List of buckets
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub buckets: Option<OneOrMany<Bucket>>,
     /// Synchronization targets for llama-swap, OpenCode, VS Code, and Goose
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub config: Option<SyncConfiguration>,
     /// Persistent daemon listeners, jobs, and TLS paths.
     #[eserde(compat)]
@@ -70,7 +70,7 @@ pub struct AcreConfiguration {
     pub variables: Option<VariableReferences>,
     /// List of endpoints
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoints: Option<OneOrMany<Endpoint>>,
     /// Named outbound MCP servers and their explicit tool allowlists.
     #[eserde(compat)]
@@ -82,7 +82,7 @@ pub struct AcreConfiguration {
     pub executors: Vec<ExecutorBindingConfiguration>,
     /// List of models to download — bare IDs/paths or detailed download entries
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub models: Option<OneOrMany<ModelEntry>>,
     /// Command defaults that may be overridden explicitly on the command line.
     #[eserde(compat)]
@@ -90,27 +90,27 @@ pub struct AcreConfiguration {
     pub options: Option<ApplicationOptions>,
     /// Named OCI registry profiles referenced by model entries.
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub registries: Option<BTreeMap<String, RegistryProfile>>,
     /// List of runners
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runners: Option<OneOrMany<RunnerDetails>>,
     /// Lookup object for whitelisted downloadable items
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whitelist: Option<WhitelistLookup>,
     /// Deployment-owned repository workflow policy.
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workflow: Option<DeploymentConfig>,
     /// Deployment manifest name or an inline executable-hook manifest.
     #[eserde(compat)]
-    #[serde(default, rename = "scriptManifest")]
+    #[serde(default, rename = "scriptManifest", skip_serializing_if = "Option::is_none")]
     pub script_manifest: Option<ScriptManifestSource>,
     /// Optional ordered list of constrained executable script hooks.
     #[eserde(compat)]
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scripts: Option<OneOrMany<Entry>>,
 }
 impl AcreConfiguration {
