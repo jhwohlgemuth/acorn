@@ -102,7 +102,7 @@ CFB-01 records the owner's confirmation or replacement of decisions 2–6 before
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: CFB-01 and [ACR-10](../refactors/acorn-acre-crate.md). ACR-10 must have recorded that `acorn-acre/ron` builds for `wasm32-unknown-unknown`. If it does not, drop `.ron` from decision 6 instead.
+- Prerequisites: CFB-01. The portable `ron` feature builds for `wasm32-unknown-unknown`.
 - Exact write set: `crates/acorn-web/Cargo.toml`, `Cargo.lock`, `crates/acorn-web/src/acre_buckets.rs`, `crates/acorn-web/src/tests/acre_buckets.rs`
 - Primary integration lock: Workspace graph
 - Outcome: `acorn-web` enables `acorn-acre/ron`, and `.ron` configurations classify identically to the equivalent JSON.

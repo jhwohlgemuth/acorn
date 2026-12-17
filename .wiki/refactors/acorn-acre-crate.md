@@ -48,7 +48,7 @@ ACRE has one owner: a published `acorn-acre` crate. It holds the data model, par
 - **A dependency cycle must be broken.** ACRE uses `acorn_service::{JobId, JobSchedule, WorkflowAction}` (`application/mod.rs:47,76,244,474-482`; defined in `acorn-service/src/job/mod.rs:74-78` and `model.rs:24`). WebMCP tools call `acorn_service::AcornService` (`acorn-wasm/src/lib.rs:132`). If `acorn-service` is to validate ACRE through `acorn-acre`, these value types have to move into `acorn-acre`. They are used in 31 files: `acorn-lib` 13, `acorn-service` 6, `acorn-daemon` 5, `acorn-cli` 4, `acorn-store` 2, `acorn-server` 1.
 - **Host path helpers in validation.** `application/mod.rs` has six uses of `SafePath`, `file_uri_to_path`, `resolve_config_path` and `is_windows`. Bucket string classification (`Repository::parse`, `bucket/source.rs:247-286`) uses `Path::is_windows` and `fluent_uri`. Portable equivalents are needed, or the checks must move to a host layer.
 - **Consumers.** `ApplicationConfiguration` is used in 31 `acorn-cli` source files, plus `acorn-analysis` (2), `acorn-daemon`, `acorn-host`, `acorn-schema` and `acorn-web` (1 each), one CLI example and one CLI test.
-- **The portable service refuses ACRE today.** `AcornService::validate_standard` (`acorn-service/src/service.rs:125-160`) has no ACRE arm, so `Standard::ApplicationConfigurationResearchEnablement` falls through to the unsupported-standard error. Parsing cannot close that gap in the browser yet: `AcreConfiguration::parse` is `#[cfg(feature = "std")]` (`crates/acorn-acre/src/lib.rs:27-28`), and `jsonc-parser`, `serde_json` and `serde_norway` are `std` dependencies (`crates/acorn-acre/Cargo.toml:36-39`). `acorn-wasm` and the `alloc` service build do not enable that feature.
+- **RON adapter and portable parsing (ACR-10 and ACR-11, 2026-12-16).** The string-keyed adapter lives in `acorn-acre/src/ron.rs` behind `ron`, using workspace `ron` 0.12.2 with default features off and `integer128` on. Without the feature, `AcreConfiguration::parse` rejects `MimeType::Ron` with a message that names the `ron` feature. `acorn-lib` enables `acorn-acre/ron` and no longer depends on the `ron` crate. JSON, JSONC, YAML and TOML parsing is on the `alloc` feature, so `make check-wasm` builds `alloc` and `alloc,ron` for `wasm32-unknown-unknown`. RON itself compiles in that WASM build; `acorn-web` still does not enable the feature. `AcornService::validate_standard` accepts ACRE, and `parse_acre_configuration` returns validity, schema version, at most 100 diagnostics, and canonical JSON when valid. `acorn.standard.validate` accepts `standard: "acre"` without a new registry operation.
 - **Review and Format do not offer ACRE (2026-12-16).** `STANDARD_CHOICES` in `crates/acorn-web/src/ui.rs:64-77` lists 12 standards and has no ACRE entry. The Format page's Standard control (`ui.rs:2008`) lists CFF, DataCite, Dublin Core, Invenio and RAD. `supports_format_pair` and `format_metadata_input` accept those standards only. Selecting a file does not switch to ACRE: `standard_for_format_file` special-cases CFF and Dublin Core RDF syntaxes and otherwise keeps the previous standard. Vocabulary matching, skip checks and readability controls are RAD-only, and a valid Review result creates a RAD project only for `research-activity-data` JSON. The desktop **Format configuration** panel (`crates/acorn-web/src/host/local/configuration.rs`) already previews ACRE JSON, JSONC, YAML and RON offline; this plan does not replace that panel. Local checks and schema export already list ACRE. `pages-smoke.mjs` asserts the Review standard bar's last visible group is `RAiD`, `RADS`, `TXT`.
 - **WebMCP has 10 tools.** `crates/acorn-wasm/web/webmcp.js:744-830` registers FAIR, readability, Big-O, crosswalk, diff, discovery, format, identifier, metadata-standard validation and research-activity validation. `webmcp.d.ts:31-40` lists the 10 names, and `crates/acorn-web/tests/webmcp-workspace.mjs:46` asserts the name list. `docs/src/packages/acorn-web.md:134` is stale: it says "nine read-only tools" and omits `acorn_format_metadata`.
 - **The release workflow names crates explicitly.** `scripts/publish-crates.sh` publishes an ordered list: `acorn-core`, `acorn-macros`, `acorn-diff`, `acorn-cmd`, `acorn-schema`, `acorn-host`, `acorn-analysis`, `acorn-service`, `acorn-store`, `acorn-lib`, `acorn-server`, `acorn-wasm`, `acorn-tui`, `acorn-cli`, `acorn-daemon`. `cargo xtask check-release-crates` (`xtask/src/main.rs:356-387`) fails when a crates.io workspace package is missing or out of dependency order. `.gitlab-ci.yml:177` runs `publish-crates.sh --check`, and `publish-crates` (`.gitlab-ci.yml:845-854`) publishes on version tags. The CI rule path lists name each crate's `Cargo.toml` (`.gitlab-ci.yml:85-110`) and crate directories (`:350-400`, including `test-portability`). `make check-wasm` (`Makefile:282-292`) lists each portable crate. Internal crates are pinned under `[workspace.dependencies]` (for example `acorn-schema = { version = "0.8.1", … }`, `Cargo.toml:78`) and checked by `cargo xtask check-version`. Each published crate has `docs/src/packages/<crate>.md`.
@@ -134,33 +134,11 @@ Reading, writing and finding configuration files: `read`, `read_json`, `read_jso
 
 # Execution phases
 
-## ACR-10 — Move RON parsing behind the ron feature
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-acre/Cargo.toml`, `crates/acorn-acre/src/ron.rs` (new), `crates/acorn-acre/src/parse.rs`, `crates/acorn-acre/tests/ron.rs` (new), `crates/acorn-lib/Cargo.toml`, `crates/acorn-lib/src/io/config/{ron.rs,mod.rs}`, `crates/acorn-lib/src/io/config/tests/ron.rs`, `Cargo.lock`
-- Primary integration lock: Workspace graph
-- Outcome: The string-keyed RON adapter moves into `acorn-acre` behind `ron`, using `ron = "=0.12.2"` with default features off. Without the feature, `.ron` input returns a clear unsupported-format error. `acorn-lib` enables `acorn-acre/ron`, and RON formatting behaviour is unchanged.
-- Focused validation: `cargo nextest run --package acorn-acre --features ron`; `cargo nextest run --package acorn-acre --no-default-features --features alloc`; `cargo nextest run --package acorn-lib ron`; `make check-wasm`
-- Handoff: Whether RON compiles for WASM is recorded for CFB-02 and ACR-12.
-
-## ACR-11 — Validate ACRE in the portable service
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-acre/Cargo.toml`, `crates/acorn-acre/src/{lib.rs,parse.rs}`, `crates/acorn-service/Cargo.toml`, `crates/acorn-service/src/{service.rs,model.rs}`, `crates/acorn-service/src/tests/mod.rs`
-- Primary integration lock: Service/RPC contract
-- Outcome: `AcornService::validate_standard` handles ACRE through `acorn-acre`, including in the `alloc` build for `wasm32-unknown-unknown`. JSON, JSONC, YAML and TOML parsing moves from the `std` feature to `alloc` so that build can call it; RON stays in ACR-10. A new `parse_acre_configuration` request/response pair returns validity, schema version, bounded diagnostics, and canonical JSON when valid. Do not edit `acorn-acre/src/parse.rs` while ACR-10 is in progress.
-- Focused validation: `cargo nextest run --package acorn-service`; `cargo check -p acorn-service --no-default-features --features alloc --target wasm32-unknown-unknown`
-- Handoff: The service surface for ACR-12 and ACR-14. Record that the `alloc` WASM build can parse JSON, JSONC, YAML and TOML.
-
 ## ACR-12 — Register ACRE parsing as the eleventh WebMCP tool
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: ACR-11 (and ACR-10 to offer RON)
+- Prerequisites: none
 - Exact write set: `crates/acorn-wasm/Cargo.toml`, `crates/acorn-wasm/src/lib.rs`, `crates/acorn-wasm/src/tests.rs`, `crates/acorn-wasm/web/{webmcp.js,webmcp.d.ts,webmcp.test.mjs}`, `crates/acorn-wasm/examples/webmcp/{main.js,smoke.js}`, `crates/acorn-web/tests/webmcp-workspace.mjs`, `docs/src/packages/acorn-web.md`
 - Primary integration lock: Service/RPC contract (WebMCP adapter surface)
 - Outcome: `parse_acre_configuration` is exported from WASM, and `acorn_parse_acre_configuration` is registered with an input schema that rejects unknown fields, the 256 KiB bound, one-invocation contention, cancellation checks and bounded diagnostics. `acorn_validate_metadata_standard` lists `acre`. The docs list all eleven tools, fixing the stale "nine". This phase and ACR-15 share `acorn-wasm/src/lib.rs` and `webmcp.js` under the Service/RPC contract lock, so they do not run together. Preserve an ACRE format pair ACR-15 has already added.
@@ -169,9 +147,9 @@ Reading, writing and finding configuration files: `read`, `read_json`, `read_jso
 
 ## ACR-14 — Offer ACRE on the Review Metadata tab
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: ACR-11
+- Prerequisites: none
 - Exact write set: `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/operations.rs`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-web/src/tests/operations_wasm.rs`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/README.md`
 - Primary integration lock: browser Review and Format controls
 - Outcome: Review Metadata lists ACRE immediately before RADS. Choosing it validates JSON, JSONC, YAML or TOML through the ACR-11 service arm and shows ACRE diagnostics. Opening `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml` or `.acorn.toml` selects ACRE and that syntax. **Use example** loads the bundled `.acorn.json` while ACRE is selected. A valid ACRE result does not create a RAD project. FAIR keeps the current 12-standard list. The standard-bar smoke follows the new 13-choice control; the last visible group is ACRE, RADS, TXT when three options fit.
@@ -193,7 +171,7 @@ Reading, writing and finding configuration files: `read`, `read_json`, `read_jso
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACR-10 through ACR-12, ACR-14 and ACR-15
+- Prerequisites: ACR-12, ACR-14 and ACR-15
 - Exact write set: `README.md`, `docs/src/concepts/acre.md`, `.wiki/refactors/acorn-acre-crate.md`, `.wiki/refactors/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: none (serialized final gates)
 - Outcome: Users learn that the ACRE parser is available as `acorn-acre`, with its features. The serialized gates pass, including the release-list check, and the plan is retired with its index, network and lane entries. The first tagged release after this plan publishes `acorn-acre`, and that crates.io page is the external evidence.

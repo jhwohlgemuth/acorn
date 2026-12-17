@@ -1,9 +1,13 @@
 //! Parse an ACRE document from JSON, JSONC, YAML, or TOML.
 //!
-//! RON stays behind the `ron` feature and is not parsed here yet.
+//! RON parsing is available when the `ron` feature is enabled.
 use crate::AcreConfiguration;
 use acorn_core::util::{decode_toml_value, MimeType, ParseOptionsExt};
-use alloc::{format, string::String, vec::Vec};
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
 use jsonc_parser::{parse_to_serde_value, ParseOptions};
 
 /// Failure to read an ACRE document, without host error types.
@@ -33,8 +37,12 @@ impl AcreConfiguration {
         match format {
             | MimeType::Json => Self::parse_json(content),
             | MimeType::Jsonc => Self::parse_jsonc(content),
-            | MimeType::Yaml => Self::parse_yaml(content),
+            #[cfg(feature = "ron")]
+            | MimeType::Ron => Self::parse_ron(content),
+            #[cfg(not(feature = "ron"))]
+            | MimeType::Ron => Self::unsupported_ron(),
             | MimeType::Toml => Self::parse_toml(content),
+            | MimeType::Yaml => Self::parse_yaml(content),
             | _ => Err(ParseFailure::new(format!("{format} is not a supported ACRE syntax"))),
         }
     }
@@ -52,6 +60,14 @@ impl AcreConfiguration {
         let options = ParseOptions::strict_jsonc();
         parse_to_serde_value(content, &options).map_err(|why| ParseFailure::new(format!("JSONC parse error — {why}")))
     }
+    #[cfg(feature = "ron")]
+    fn parse_ron(content: &str) -> Result<Self, ParseFailure> {
+        crate::ron::parse(content)
+            .map_err(|why| format!("Failed to parse ACRE RON configuration — {why}"))
+            .and_then(|value| serde_json::to_string(&value).map_err(|why| format!("Failed to adapt ACRE RON data — {why}")))
+            .and_then(|json| Self::parse_json(&json).map_err(|why| format!("Failed to deserialize ACRE RON configuration.\n{}", why.message())))
+            .map_err(ParseFailure::new)
+    }
     fn parse_toml(content: &str) -> Result<Self, ParseFailure> {
         decode_toml_value(content)
             .map_err(|why| format!("Failed to parse ACRE TOML configuration — {why}"))
@@ -61,5 +77,11 @@ impl AcreConfiguration {
     }
     fn parse_yaml(content: &str) -> Result<Self, ParseFailure> {
         serde_norway::from_str(content).map_err(|why| ParseFailure::new(format!("YAML error: {why}")))
+    }
+    #[cfg(not(feature = "ron"))]
+    fn unsupported_ron() -> Result<Self, ParseFailure> {
+        Err(ParseFailure::new(
+            "RON is not a supported ACRE syntax in this build; enable the ron feature",
+        ))
     }
 }

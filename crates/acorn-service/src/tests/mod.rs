@@ -1,6 +1,7 @@
 #![allow(clippy::indexing_slicing)]
 use super::*;
-use acorn_acre::WorkflowAction;
+use crate::model::ParseAcreConfigurationRequest;
+use acorn_acre::{AcreSchemaVersion, WorkflowAction};
 use acorn_analysis::{
     check_readability_for_text, check_readability_for_text_with_threshold, readability::ReadabilityType, CheckCategory, CheckSeverity, FairEvidence,
 };
@@ -79,6 +80,54 @@ fn test_json_rpc_rejects_duplicate_fields_and_oversized_input() {
     let body = oversized.body.expect("error response");
     let value: serde_json::Value = serde_json::from_slice(&body).expect("JSON-RPC response");
     assert_eq!(value["error"]["code"], -32002);
+}
+#[test]
+fn test_parse_acre_configuration_rejects_oversized_content() {
+    let response = AcornService.parse_acre_configuration(ParseAcreConfigurationRequest {
+        content: format!("{{\"members\": \"{}\"}}", "a".repeat(256 * 1024)),
+        format: MimeType::Json,
+        source_uri: None,
+    });
+    assert!(!response.valid);
+    assert!(response.schema_version.is_none());
+    assert!(response.diagnostics.iter().any(|diagnostic| diagnostic.message.contains("limit")));
+}
+#[test]
+fn test_parse_acre_configuration_returns_canonical_json_and_rejects_unknown_fields() {
+    let valid = AcornService.parse_acre_configuration(ParseAcreConfigurationRequest {
+        content: "{}".to_string(),
+        format: MimeType::Json,
+        source_uri: Some("project/.acorn.json".to_string()),
+    });
+    assert!(valid.valid);
+    assert_eq!(valid.schema_version, Some(AcreSchemaVersion::V2_0_0));
+    assert!(valid.diagnostics.is_empty());
+    let configuration = valid.configuration.expect("canonical JSON");
+    let again = AcornService.parse_acre_configuration(ParseAcreConfigurationRequest {
+        content: configuration.clone(),
+        format: MimeType::Json,
+        source_uri: None,
+    });
+    assert_eq!(again.configuration.as_deref(), Some(configuration.as_str()));
+    let invalid = AcornService.parse_acre_configuration(ParseAcreConfigurationRequest {
+        content: r#"{"notAField":true}"#.to_string(),
+        format: MimeType::Json,
+        source_uri: Some("bad.acorn.json".to_string()),
+    });
+    assert!(!invalid.valid);
+    assert!(invalid.configuration.is_none());
+    assert!(invalid
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.path.as_deref().is_some_and(|path| path.starts_with("bad.acorn.json"))));
+    let registry = OperationRegistry::acorn(AcornService, "9.8.7", None).expect("operation registry");
+    let dispatch = block_on(registry.dispatch(
+        br#"{"jsonrpc":"2.0","id":1,"method":"acorn.standard.validate","params":{"content":"{}","format":"json","standard":"acre"}}"#,
+        InvocationContext::default(),
+    ));
+    let body = dispatch.body.expect("JSON-RPC response body");
+    let value: serde_json::Value = serde_json::from_slice(&body).expect("JSON-RPC response");
+    assert_eq!(value["result"]["valid"], true);
 }
 #[test]
 fn test_readability_supports_every_canonical_metric() {

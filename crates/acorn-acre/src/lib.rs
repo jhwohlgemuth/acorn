@@ -24,12 +24,14 @@ mod mcp;
 mod model;
 #[cfg(feature = "alloc")]
 mod options;
-#[cfg(feature = "std")]
+#[cfg(feature = "alloc")]
 mod parse;
 #[cfg(feature = "alloc")]
 mod reference;
 #[cfg(feature = "alloc")]
 mod registry;
+#[cfg(feature = "ron")]
+pub mod ron;
 #[cfg(feature = "alloc")]
 mod runner;
 #[cfg(feature = "alloc")]
@@ -72,7 +74,7 @@ pub use model::{AuthenticationRequirement, ModelEntry, ModelEntryOptions};
 pub use options::{
     ApplicationOptions, CrosswalkOptions, Entry, GeneralLogbookConfig, PowerAutomateConfig, PowerAutomateIntake, ScriptEntry, ScriptOptions,
 };
-#[cfg(feature = "std")]
+#[cfg(feature = "alloc")]
 pub use parse::ParseFailure;
 #[cfg(feature = "alloc")]
 pub use reference::EnvironmentReference;

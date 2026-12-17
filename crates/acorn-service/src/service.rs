@@ -1,13 +1,14 @@
 //! Canonical application service implementation.
 use crate::model::{
-    CheckReadabilityRequest, CheckReadabilityResponse, Diagnostic, ProcessRepositoryRequest, ProcessRepositoryResponse,
-    ValidateResearchActivityRequest, ValidateResearchActivityResponse, ValidateStandardRequest,
+    CheckReadabilityRequest, CheckReadabilityResponse, Diagnostic, ParseAcreConfigurationRequest, ParseAcreConfigurationResponse,
+    ProcessRepositoryRequest, ProcessRepositoryResponse, ValidateResearchActivityRequest, ValidateResearchActivityResponse, ValidateStandardRequest,
 };
 use crate::repository::process_repository;
 use crate::{ServiceError, ServiceErrorKind, ServiceResult};
+use acorn_acre::AcreConfiguration;
 use acorn_analysis::readability::{score::ReadabilityScore, ReadabilityType};
 use acorn_analysis::{check_readability_for_text_with_threshold, Check, CheckBatch, CheckCategory, CheckSeverity, FairEvidence};
-use acorn_core::prelude::{format, ToString, Vec};
+use acorn_core::prelude::{format, vec, String, ToString, Vec};
 use acorn_core::util::{MimeType, ToProse};
 use acorn_schema::codec::DocumentCodec;
 use acorn_schema::pid::raid;
@@ -19,6 +20,8 @@ use acorn_schema::standard::{dcat, huwise};
 use acorn_schema::validation::{Validate, ValidationReport};
 use acorn_schema::vocabulary::{VocabularyFuzzyMode, VocabularyResolver};
 
+const ACRE_CONTENT_LIMIT: usize = 256 * 1024;
+const ACRE_DIAGNOSTIC_LIMIT: usize = 100;
 /// Stateless portable ACORN application service.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AcornService;
@@ -133,6 +136,7 @@ impl AcornService {
     ) -> ServiceResult<ValidateResearchActivityResponse> {
         let source = request.source_uri.as_deref();
         match request.standard {
+            | Standard::ApplicationConfigurationResearchEnablement => Ok(validate_acre(&request.content, request.format.clone(), source)),
             | Standard::CitationFileFormat => validate_decoded::<Cff>(&request.content, &request.format, source),
             | Standard::Ckan => validate_decoded::<ckan::Package>(&request.content, &request.format, source),
             | Standard::Czml => validate_decoded::<czml::Document>(&request.content, &request.format, source),
@@ -179,6 +183,10 @@ impl AcornService {
             }
         }
     }
+    /// Parse and validate ACRE, returning canonical JSON only when the document is valid.
+    pub fn parse_acre_configuration(&self, request: ParseAcreConfigurationRequest) -> ParseAcreConfigurationResponse {
+        parse_acre(&request.content, request.format, request.source_uri.as_deref())
+    }
     /// Process a supplied repository snapshot without reading or writing the host filesystem.
     pub fn process_repository(&self, request: ProcessRepositoryRequest) -> ServiceResult<ProcessRepositoryResponse> {
         process_repository(request)
@@ -212,6 +220,44 @@ impl From<acorn_core::Diagnostic> for Diagnostic {
         }
     }
 }
+fn acre_diagnostic(message: String) -> Diagnostic {
+    Diagnostic {
+        category: CheckCategory::Schema,
+        code: "acre.parse".to_string(),
+        message,
+        path: None,
+        severity: CheckSeverity::Error,
+    }
+}
+fn acre_document(document: AcreConfiguration, source: Option<&str>) -> ParseAcreConfigurationResponse {
+    let schema_version = Some(document.schema_version);
+    match document.validate() {
+        | Ok(()) => match serde_json::to_string(&document) {
+            | Ok(configuration) => acre_valid(configuration, schema_version),
+            | Err(why) => acre_invalid(bounded_diagnostics(vec![acre_diagnostic(why.to_string())], source), schema_version),
+        },
+        | Err(report) => acre_invalid(bounded_diagnostics(validation_diagnostics(report), source), schema_version),
+    }
+}
+fn acre_invalid(diagnostics: Vec<Diagnostic>, schema_version: Option<acorn_acre::AcreSchemaVersion>) -> ParseAcreConfigurationResponse {
+    ParseAcreConfigurationResponse {
+        configuration: None,
+        diagnostics,
+        schema_version,
+        valid: false,
+    }
+}
+fn acre_valid(configuration: String, schema_version: Option<acorn_acre::AcreSchemaVersion>) -> ParseAcreConfigurationResponse {
+    ParseAcreConfigurationResponse {
+        configuration: Some(configuration),
+        diagnostics: Vec::new(),
+        schema_version,
+        valid: true,
+    }
+}
+fn bounded_diagnostics(diagnostics: Vec<Diagnostic>, source: Option<&str>) -> Vec<Diagnostic> {
+    with_source(diagnostics, source).into_iter().take(ACRE_DIAGNOSTIC_LIMIT).collect()
+}
 fn decode_validated<T: DocumentCodec + Validate>(
     content: &str,
     format: &MimeType,
@@ -231,6 +277,27 @@ fn decode_validated<T: DocumentCodec + Validate>(
                 vocabulary_fuzzy: None,
             })
         })
+}
+fn parse_acre(content: &str, format: MimeType, source: Option<&str>) -> ParseAcreConfigurationResponse {
+    let size = content.len();
+    match size > ACRE_CONTENT_LIMIT {
+        | true => {
+            let message = format!("ACRE content is {size} bytes; the limit is {ACRE_CONTENT_LIMIT} bytes");
+            acre_invalid(bounded_diagnostics(vec![acre_diagnostic(message)], source), None)
+        }
+        | false => match AcreConfiguration::parse(content, format) {
+            | Ok(document) => acre_document(document, source),
+            | Err(why) => acre_invalid(bounded_diagnostics(vec![acre_diagnostic(why.message().to_string())], source), None),
+        },
+    }
+}
+fn validate_acre(content: &str, format: MimeType, source: Option<&str>) -> ValidateResearchActivityResponse {
+    let parsed = parse_acre(content, format, source);
+    ValidateResearchActivityResponse {
+        diagnostics: parsed.diagnostics,
+        valid: parsed.valid,
+        vocabulary_fuzzy: None,
+    }
 }
 fn validate_decoded<T: DocumentCodec + Validate>(
     content: &str,

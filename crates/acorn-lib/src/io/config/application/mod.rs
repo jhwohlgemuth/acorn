@@ -749,7 +749,12 @@ impl ApplicationConfiguration {
         serde_json::to_string(self)
             .map_err(|why| eyre!("Failed to adapt ACRE configuration to RON — {why}"))
             .and_then(|json| serde_json::from_str::<ron::DataValue>(&json).map_err(|why| eyre!("Failed to adapt ACRE configuration to RON — {why}")))
-            .and_then(|value| ron::serialize(&value.canonicalize("")).map_err(|why| eyre!("Failed to serialize ACRE RON configuration — {why}")))
+            .and_then(|value| {
+                value
+                    .canonicalize("")
+                    .to_ron()
+                    .map_err(|why| eyre!("Failed to serialize ACRE RON configuration — {why}"))
+            })
     }
     /// Serialize this configuration as TOML.
     ///
@@ -785,7 +790,12 @@ impl ApplicationConfiguration {
         Self::parse_ron(content)
             .and_then(|configuration| configuration.validate().map_err(|why| eyre!("Validate ACRE configuration — {why}")))
             .and_then(|()| ron::parse(content).map_err(|why| eyre!("Failed to parse ACRE RON configuration — {why}")))
-            .and_then(|value| ron::serialize(&value.canonicalize("")).map_err(|why| eyre!("Failed to serialize ACRE RON configuration — {why}")))
+            .and_then(|value| {
+                value
+                    .canonicalize("")
+                    .to_ron()
+                    .map_err(|why| eyre!("Failed to serialize ACRE RON configuration — {why}"))
+            })
     }
     /// Return the configured PowerAutomate integration settings.
     pub fn power_automate(&self) -> Option<&PowerAutomateConfig> {

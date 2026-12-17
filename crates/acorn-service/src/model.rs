@@ -1,5 +1,5 @@
 //! Canonical requests and responses shared by direct and remote callers.
-use acorn_acre::WorkflowAction;
+use acorn_acre::{AcreSchemaVersion, WorkflowAction};
 use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{CheckCategory, CheckSeverity};
 use acorn_core::prelude::{format, String, Vec};
@@ -72,6 +72,30 @@ pub struct FileChange {
     pub kind: FileChangeKind,
     /// Portable repository-relative path.
     pub path: String,
+}
+/// Parse and validate one ACRE document without host I/O.
+#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ParseAcreConfigurationRequest {
+    /// Complete UTF-8 document content.
+    pub content: String,
+    /// Explicit document syntax.
+    pub format: MimeType,
+    /// Optional logical source identifier used only in diagnostics.
+    pub source_uri: Option<String>,
+}
+/// Validity, schema version, bounded diagnostics, and canonical JSON when valid.
+#[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ParseAcreConfigurationResponse {
+    /// Canonical JSON, present only when the document is valid.
+    pub configuration: Option<String>,
+    /// Parse and validation diagnostics, at most 100.
+    pub diagnostics: Vec<Diagnostic>,
+    /// Parsed schema version, when the document could be read.
+    pub schema_version: Option<AcreSchemaVersion>,
+    /// Whether parsing and validation succeeded.
+    pub valid: bool,
 }
 /// Process one caller-supplied immutable repository snapshot.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
