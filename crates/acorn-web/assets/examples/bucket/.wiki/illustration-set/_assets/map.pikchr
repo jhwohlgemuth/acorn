@@ -1,1 +1,75 @@
-box "Fictional sample" fill 0xe8f1fb
+// Oak Ridge plot map (fictional): quadrats, oaks, squirrel caches, camera traps, stream and survey transect.
+scale = 1
+fontscale = 1.1
+color = 0x183C43
+Title: text "Oak Ridge plot map (fictional)" bold big
+Plot: box wid 4.2in ht 3in rad 0.05in fill 0xF2F6EA color 0x506A70 thickness 0.015in with .nw at Title.sw+(0,-0.15in)
+line from Plot.nw+(1.4in,0) down 3in color 0xB8C4B0 dashed
+line from Plot.nw+(2.8in,0) down 3in color 0xB8C4B0 dashed
+line from Plot.nw+(0,-1in) right 4.2in color 0xB8C4B0 dashed
+line from Plot.nw+(0,-2in) right 4.2in color 0xB8C4B0 dashed
+text "A1" small color 0x506A70 at Plot.nw+(0.18in,-0.14in)
+text "B1" small color 0x506A70 at Plot.nw+(1.58in,-0.14in)
+text "C1" small color 0x506A70 at Plot.nw+(2.98in,-0.14in)
+text "A2" small color 0x506A70 at Plot.nw+(0.18in,-1.14in)
+text "B2" small color 0x506A70 at Plot.nw+(1.58in,-1.14in)
+text "C2" small color 0x506A70 at Plot.nw+(2.98in,-1.14in)
+text "A3" small color 0x506A70 at Plot.nw+(0.18in,-2.14in)
+text "B3" small color 0x506A70 at Plot.nw+(1.58in,-2.14in)
+text "C3" small color 0x506A70 at Plot.nw+(2.98in,-2.14in)
+// Stream along the south edge.
+spline from Plot.sw+(0,0.55in) to Plot.sw+(1in,0.35in) to Plot.sw+(2.2in,0.6in) to Plot.sw+(3.2in,0.3in) to Plot.se+(0,0.45in) color 0x5C96C8 thickness 0.05in
+// White oaks.
+O1: circle rad 0.2in fill 0x3C7040 thickness 0 at Plot.nw+(0.7in,-0.55in)
+O2: circle rad 0.24in fill 0x3C7040 thickness 0 at Plot.nw+(2.1in,-0.45in)
+O3: circle rad 0.18in fill 0x3C7040 thickness 0 at Plot.nw+(3.6in,-0.7in)
+O4: circle rad 0.22in fill 0x3C7040 thickness 0 at Plot.nw+(1.0in,-1.6in)
+O5: circle rad 0.2in fill 0x3C7040 thickness 0 at Plot.nw+(3.3in,-1.55in)
+circle rad 0.12in fill 0x7FA36B thickness 0 at Plot.nw+(1.85in,-1.75in)
+circle rad 0.12in fill 0x7FA36B thickness 0 at Plot.nw+(0.5in,-2.25in)
+// Squirrel caches cluster near the oaks.
+dot rad 0.035in fill 0xB0783A color 0xB0783A at O1+(0.32in,-0.12in)
+dot same at O1+(0.38in,0.1in)
+dot same at O2+(-0.36in,-0.2in)
+dot same at O2+(0.4in,-0.15in)
+dot same at O2+(0.2in,-0.38in)
+dot same at O4+(0.36in,0.18in)
+dot same at O4+(-0.3in,-0.28in)
+dot same at O5+(-0.34in,0.12in)
+dot same at O5+(0.1in,-0.36in)
+dot same at O3+(-0.3in,-0.24in)
+// Camera traps strapped to oaks.
+box wid 0.14in ht 0.1in fill 0x205795 thickness 0 at O2.e+(0.08in,0)
+box same at O4.e+(0.08in,0)
+box same at O5.w+(-0.08in,0)
+// Survey transect: start, waypoints, end.
+T0: circle rad 0.05in fill 0xFFFFFF color 0xC83C3C thickness 0.015in at Plot.nw+(0.25in,-0.95in)
+T1: circle same at Plot.nw+(1.9in,-1.0in)
+T2: circle same at Plot.nw+(2.6in,-2.3in)
+T3: circle same at Plot.nw+(3.95in,-2.15in)
+arrow from T0 to T1 dashed color 0xC83C3C chop
+arrow from T1 to T2 dashed color 0xC83C3C chop
+arrow from T2 to T3 dashed color 0xC83C3C chop
+text "start" small color 0xC83C3C with .s at T0.n+(0,0.04in)
+text "end" small color 0xC83C3C with .s at T3.n+(0,0.04in)
+// North arrow and scale bar.
+NA: arrow from Plot.ne+(0.5in,-0.75in) up 0.45in thick
+text "N" bold with .s at NA.end
+SB: line from Plot.sw+(0,-0.3in) right 1.4in thick
+line from SB.start up 0.06in
+line from SB.end up 0.06in
+text "0" small with .n at SB.start+(0,-0.05in)
+text "50 m" small with .n at SB.end+(0,-0.05in)
+// Legend.
+L: box wid 1.6in ht 1.55in rad 0.06in fill 0xFFFFFF color 0xB8C4B0 thickness 0.012in with .nw at Plot.ne+(0.3in,-1.2in)
+text "Legend" bold small with .nw at L.nw+(0.12in,-0.08in)
+circle rad 0.08in fill 0x3C7040 thickness 0 at L.nw+(0.22in,-0.42in)
+text "white oak" small ljust at L.nw+(0.42in,-0.42in)
+circle rad 0.06in fill 0x7FA36B thickness 0 at L.nw+(0.22in,-0.66in)
+text "oak seedling" small ljust at L.nw+(0.42in,-0.66in)
+dot rad 0.035in fill 0xB0783A color 0xB0783A at L.nw+(0.22in,-0.9in)
+text "acorn cache" small ljust at L.nw+(0.42in,-0.9in)
+box wid 0.14in ht 0.1in fill 0x205795 thickness 0 at L.nw+(0.22in,-1.13in)
+text "camera trap" small ljust at L.nw+(0.42in,-1.13in)
+line from L.nw+(0.1in,-1.36in) right 0.24in dashed color 0xC83C3C
+text "transect" small ljust at L.nw+(0.42in,-1.36in)
