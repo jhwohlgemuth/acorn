@@ -1,4 +1,5 @@
 use super::{DiffValue, Operation, OperationKind, PointerError, Rfc6902};
+use crate::{DiffError, JsonDiffOptions, Limit};
 use alloc::string::{String, ToString};
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::*;
@@ -10,6 +11,23 @@ fn assert_patch_applies(before: Value, after: &Value) {
     let mut actual = before;
     json_patch::patch(&mut actual, &oracle).expect("patch applies");
     assert_eq!(&actual, after);
+}
+fn deep_array(depth: usize) -> Value {
+    (1..depth).fold(json!([]), |inner, _| Value::Array(alloc::vec![inner]))
+}
+/// Drops a deep value iteratively; `serde_json::Value` drops recursively.
+fn dismantle(value: Value) {
+    let mut pending = alloc::vec![value];
+    while let Some(next) = pending.pop() {
+        match next {
+            | Value::Array(items) => pending.extend(items),
+            | Value::Object(members) => pending.extend(members.into_iter().map(|(_, member)| member)),
+            | _ => {}
+        }
+    }
+}
+fn exceeded(limit: Limit, maximum: usize) -> Result<(), DiffError> {
+    Err(DiffError::LimitExceeded { limit, maximum })
 }
 fn json_key() -> impl Strategy<Value = String> {
     prop_oneof![
@@ -87,6 +105,54 @@ fn test_handles_empty_collections_and_root_replacement() {
     assert_eq!(
         serde_json::to_value(json!([]).diff(&json!([1]))).expect("serializable patch"),
         json!([{"op":"add","path":"/-","value":1}])
+    );
+}
+#[test]
+fn test_preflight_bounds_depth_at_below_and_above_limit() {
+    let value = deep_array(5);
+    let options = JsonDiffOptions::new();
+    assert_eq!(options.with_max_depth(5).preflight(&value), Ok(()));
+    assert_eq!(options.with_max_depth(6).preflight(&value), Ok(()));
+    assert_eq!(options.with_max_depth(4).preflight(&value), exceeded(Limit::Depth, 4));
+    assert_eq!(options.with_max_depth(1).preflight(&json!(1)), Ok(()));
+    assert_eq!(options.with_max_depth(1).preflight(&json!([])), Ok(()));
+    assert_eq!(options.with_max_depth(1).preflight(&json!([1])), exceeded(Limit::Depth, 1));
+}
+#[test]
+fn test_preflight_bounds_nodes_at_below_and_above_limit() {
+    let value = json!({"a": [1, 2], "b": {"c": null}});
+    let options = JsonDiffOptions::new();
+    assert_eq!(options.with_max_nodes(6).preflight(&value), Ok(()));
+    assert_eq!(options.with_max_nodes(7).preflight(&value), Ok(()));
+    assert_eq!(options.with_max_nodes(5).preflight(&value), exceeded(Limit::Nodes, 5));
+}
+#[test]
+fn test_preflight_rejects_deep_values_without_recursion() {
+    let value = deep_array(50_000);
+    assert_eq!(JsonDiffOptions::new().preflight(&value), exceeded(Limit::Depth, 128));
+    let accepted = JsonDiffOptions::new().with_max_depth(usize::MAX).preflight(&value);
+    assert_eq!(accepted, Ok(()));
+    dismantle(value);
+}
+#[test]
+fn test_preflight_rejects_wide_container_before_queueing_members() {
+    let value = Value::Array(alloc::vec![Value::Null; 10_000]);
+    assert_eq!(JsonDiffOptions::new().with_max_nodes(100).preflight(&value), exceeded(Limit::Nodes, 100));
+}
+#[test]
+fn test_preflight_reports_depth_before_nodes() {
+    let options = JsonDiffOptions::new().with_max_depth(1).with_max_nodes(1);
+    assert_eq!(options.preflight(&json!([1])), exceeded(Limit::Depth, 1));
+}
+#[test]
+fn test_preflight_zero_limits_reject_every_value() {
+    assert_eq!(
+        JsonDiffOptions::new().with_max_depth(0).preflight(&json!(null)),
+        exceeded(Limit::Depth, 0)
+    );
+    assert_eq!(
+        JsonDiffOptions::new().with_max_nodes(0).preflight(&json!(null)),
+        exceeded(Limit::Nodes, 0)
     );
 }
 #[test]

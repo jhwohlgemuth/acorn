@@ -1,4 +1,5 @@
 //! Deterministic [RFC 6902 JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) primitives.
+use crate::{DiffError, JsonDiffOptions, Limit};
 use alloc::{
     collections::BTreeSet,
     format,
@@ -84,6 +85,42 @@ pub struct JsonPatch(Vec<Operation>);
 /// A validated RFC 6902 operation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Operation(OperationRepr);
+impl JsonDiffOptions {
+    /// Rejects a document whose depth or value count exceeds these options, without recursion.
+    ///
+    /// The pending stack never holds more than [`JsonDiffOptions::max_nodes`] entries, and children are counted before
+    /// they are queued, so an over-limit container is rejected without visiting its members.
+    pub(crate) fn preflight(&self, root: &Value) -> Result<(), DiffError> {
+        let mut outcome = self.admit(1, 1);
+        let mut nodes = 1_usize;
+        let mut pending: Vec<(&Value, usize)> = match outcome {
+            | Ok(()) => alloc::vec![(root, 1)],
+            | Err(_) => Vec::new(),
+        };
+        while let (Ok(()), Some((value, depth))) = (outcome, pending.pop()) {
+            let child_depth = depth.saturating_add(1);
+            let children = child_count(value);
+            nodes = nodes.saturating_add(children);
+            outcome = match children {
+                | 0 => Ok(()),
+                | _ => self.admit(child_depth, nodes),
+            };
+            match (outcome, value) {
+                | (Ok(()), Value::Array(items)) => items.iter().for_each(|child| pending.push((child, child_depth))),
+                | (Ok(()), Value::Object(members)) => members.values().for_each(|child| pending.push((child, child_depth))),
+                | _ => {}
+            }
+        }
+        outcome
+    }
+    fn admit(&self, depth: usize, nodes: usize) -> Result<(), DiffError> {
+        match (depth > self.max_depth, nodes > self.max_nodes) {
+            | (true, _) => Err(Limit::Depth.exceeded(self.max_depth)),
+            | (_, true) => Err(Limit::Nodes.exceeded(self.max_nodes)),
+            | _ => Ok(()),
+        }
+    }
+}
 impl JsonPatch {
     /// Returns whether the patch has no operations.
     #[must_use]
@@ -94,6 +131,11 @@ impl JsonPatch {
     #[must_use]
     pub fn operations(&self) -> &[Operation] {
         &self.0
+    }
+}
+impl Limit {
+    const fn exceeded(self, maximum: usize) -> DiffError {
+        DiffError::LimitExceeded { limit: self, maximum }
     }
 }
 impl Rfc6902 for Operation {
@@ -219,6 +261,13 @@ impl DiffValueAt for Value {
                 value: after.clone(),
             })),
         }
+    }
+}
+fn child_count(value: &Value) -> usize {
+    match value {
+        | Value::Array(items) => items.len(),
+        | Value::Object(members) => members.len(),
+        | _ => 0,
     }
 }
 fn has_invalid_escape(pointer: &str) -> bool {
