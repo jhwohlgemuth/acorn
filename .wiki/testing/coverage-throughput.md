@@ -29,6 +29,7 @@ All timings in this plan come from a Claude Code cloud container (4 vCPU, 15 GiB
 - COVT-04 (`[profile.coverage]` `debug = 0` and dependency `opt-level = 0`; `COVER_ARGS` passes `--rustflags=-Cdebuginfo=0`): `cargo tarpaulin --print-rust-flags` shows tarpaulin adds `-Cdebuginfo=2` to every crate unless `--rustflags` sets debuginfo, which is why the profile's `debug = 1` never limited artifact size. A scoped `-p acorn-core` probe went from 237 s and 3.1 GB (tarpaulin defaults) to 144 s and 1.0 GB without DWARF, then 43 s and 1.1 GB with unoptimized dependencies. All three lcov files list the same 158 files and 8421 lines with the same hit/miss state on every line; only execution counts differ between runs. Test runtime rose from 2.2 s to 4.1 s in that probe.
 - Full `make cover` with COVT-01 and COVT-04 now finishes: cold 19m02s (CLI prebuild 5m19s, instrumented build 8m34s, tests about 5 min), 23 GB under `target/coverage`, 3970 passed, 0 failed, 48 ignored, 62.94% (29798/47342 lines, 386 files). Warm rerun 4m31s; it differed by 3 covered lines (29801), from nondeterministic test paths. `make check-dependencies` passes.
 - COVT-02 (`make cover` adds `COVER_SCOPE`: `--workspace --exclude acorn-downstream-host-fixture --exclude xtask` plus `--exclude-files` for their sources; `make cover-all` keeps the unscoped run): warm scoped 4m32s, 380 files, 29388/46384 lines (63.36%); warm `cover-all` 4m34s, 386 files, 29802/47342 (62.95%). The 6 dropped files are `xtask` and the fixture: 958 lines, 410 covered, 33 `xtask` tests. Product-crate lines match line for line except 4 lines in `crates/acorn-cli/src/commands/infer/mod.rs`, within the run-to-run variation seen between two identical full runs. Scoping saves little time because those members are small; its value is that the default report measures product code. GitLab CI's `coverage` job calls `make cover`, so CI now reports the scoped number.
+- COVT-03 (`.config/nextest.toml` `slow-timeout = { period = "30s", terminate-after = 4 }`; Makefile `SLOW_TESTS` filter with `make test-quick` and `make test-slow`): `make test` runs 3970 tests in 42 s of test time (52 s wall clock), all passing. Eight tests took 3 s or more: two `acorn-schema` vocabulary fixture tests (13.0 s and 3.1 s, CPU-bound), the `acorn-core` trybuild `untrusted_ui` case (7.3 s), `acorn-host` `test_version_probe_timeout` (5.0 s), two `acorn-lib` MCP client cancellation tests (4.0 s and 3.3 s), an `acorn-lib` normalization property test (3.8 s), and an MCP analysis-service test (3.4 s). `make test-quick` runs the other 3962 in 26 s (36 s wall clock); `make test-slow` runs the 8 in 16 s. `make test` still runs all of them. No test source changed: the sleeps listed above do not dominate suite time. `make test` and `make test-all` now pass `CARGO_BIN_EXE_acorn`, because without it 3 `acorn-cli::check` tests fail to locate the CLI (as the existing `CLI_TEST_BIN` comment describes). `make test-all` runs 4018 tests in 49 s; 38 ignored tests fail on this machine because they need blocked hosts (code.ornl.gov, api.citeas.org, GitHub/GitLab APIs) or a desktop credential store or real host companions, and none hit the timeout. The longest test in either run took 12.6 s, well under the 2-minute limit.
 
 # Goal
 
@@ -41,9 +42,9 @@ November 12 targeted currency check at `6c2a51b8`: the forced-clean recipes and 
 - Resolved by COVT-01: `cover`, `cover-cli`, and `cover-lib` no longer pass `--force-clean`; `make cover-clean` keeps the clean-stage run.
 - The workspace has 17 members, including heavy optional dependencies (`duckdb`, `chromiumoxide`, `tonic`, `lychee-lib`) owned by `acorn-cli`, `acorn-lib`, `acorn-schema`, and `acorn-server`.
 - Resolved by COVT-02: default `make cover` excludes `tests/downstream-host` and `xtask`; `make cover-all` still runs their tests.
-- Wall-clock-bound tests exist in several places and are the most likely test-time cost once rebuilds are removed: `crates/acorn-cmd/tests/execution.rs` sleeps 700ms and 75ms, `crates/acorn-lib/src/io/mcp/tests/client.rs` has 30-second retry sleeps, `crates/acorn-cli/src/commands/download/tests/mod.rs` polls with 150ms sleeps, and `crates/acorn-lib/src/io/api/webhooks/mod.rs` polls at 10ms.
+- Resolved by COVT-03 (measured, see above): wall-clock-bound tests were expected to dominate once rebuilds were removed, but the whole suite takes 42 s. Original list: `crates/acorn-cmd/tests/execution.rs` sleeps 700ms and 75ms, `crates/acorn-lib/src/io/mcp/tests/client.rs` has 30-second retry sleeps, `crates/acorn-cli/src/commands/download/tests/mod.rs` polls with 150ms sleeps, and `crates/acorn-lib/src/io/api/webhooks/mod.rs` polls at 10ms.
 - Resolved by COVT-04: the coverage profile no longer inherits optimized dependency codegen or DWARF.
-- `.config/nextest.toml` only serializes trybuild suites. `make test` has no per-test timeout, so a hung sleep- or network-bound test can stall a run with no diagnostic.
+- Resolved by COVT-03: `.config/nextest.toml` sets a per-test timeout.
 - `.gitlab-ci.yml` has a `coverage` job calling `make cover` for merge requests and the default branch. Changes to this shared target therefore affect both local and CI coverage; preserve its reporting contract and inspect resulting lcov file totals.
 - Earlier `cargo tarpaulin --help` inspection reports `-j, --jobs <N>` defaults to the CPU count; concurrency tuning still requires measurement. Tarpaulin does not run doctests unless `--doc` is passed, so doctests are not part of `make cover`; `make doctest` is already separate.
 - Tarpaulin supplies its own `--test-threads` unless `--implicit-test-threads` is passed. Whether that helps is an empirical question, not an assumption.
@@ -87,22 +88,11 @@ Splitting `acorn-lib` is a package-ownership decision owned by the [crate bounda
 
 # Execution phases
 
-## COVT-03 — Bound sleep- and network-bound test time
+## COVT-05 — Publish the measured loop and retire
 
 - Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `.config/nextest.toml`, `Makefile`, `crates/acorn-cmd/tests/execution.rs`, `crates/acorn-lib/src/io/mcp/tests/client.rs`, `crates/acorn-cli/src/commands/download/tests/mod.rs`, `.wiki/testing/coverage-throughput.md`
-- Primary integration lock: CLI test support
-- Outcome: Per-test timeouts apply to the default run, wall-clock-bound tests have a named slow gate that still runs them, and no test is dropped from default coverage.
-- Focused validation: `make test`, `make test-all`, and one scoped coverage run; assert the slow gate actually executes the gated tests.
-- Handoff: Remove COVT-03 and record the gated test list and timeout policy.
-
-## COVT-05 — Publish the measured loop and retire
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: COVT-03
 - Exact write set: `docs/src/learn/developer.md`, `.wiki/testing/coverage-throughput.md`, `.wiki/testing/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: developer verification guidance
 - Outcome: Publish cold/warm measurements, coverage scope and line-mapping evidence, the named slow gate, and the recommended inner loop; retire this plan.
