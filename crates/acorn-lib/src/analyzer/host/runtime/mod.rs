@@ -1766,9 +1766,11 @@ fn inspect_mcp_archive_entries(archive: &mut ZipArchive<File>) -> Result<BTreeSe
                     .by_index(index)
                     .map_err(|why| format!("Cannot inspect MCP bundle entry {index}: {why}"))
                     .and_then(|entry| {
-                        let name = entry.name().to_string();
-                        SafePath::new(&name)
-                            .map_err(|why| format!("MCP bundle contains an unsafe entry {name}: {why}"))
+                        entry
+                            .name()
+                            .map(|name| name.to_string())
+                            .map_err(|why| format!("Cannot read MCP bundle entry {index} name: {why}"))
+                            .and_then(|name| SafePath::new(&name).map_err(|why| format!("MCP bundle contains an unsafe entry {name}: {why}")))
                             .and_then(|safe| {
                                 let normalized = safe.into_path_buf();
                                 match (entries.insert(normalized.clone()), entry.is_dir()) {

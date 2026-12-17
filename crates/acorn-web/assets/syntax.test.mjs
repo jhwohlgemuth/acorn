@@ -107,3 +107,39 @@ test("YAML editor scalar marks stay inside the visible range", () => {
     yamlScalarHighlights(state, [{ from, to }]).between(0, text.length, (start, end, mark) => tokens.push([start, end, mark.spec.class]));
     assert.deepEqual(tokens, [[from, to, "tok-bool"]]);
 });
+function fakeElement(name, { matches = false, hosts = [], enclosing = null } = {}) {
+    return { name, nodeType: 1, closest: () => enclosing, matches: () => matches, querySelectorAll: () => hosts };
+}
+test("added viewports come only from added subtrees and incomplete enclosing viewports", () => {
+    const selector = ".code-viewport";
+    const added = fakeElement("added", { matches: true });
+    const nested = fakeElement("nested");
+    const pending = fakeElement("pending");
+    const attached = fakeElement("attached");
+    const records = [
+        { target: fakeElement("root"), addedNodes: [added, fakeElement("panel", { hosts: [nested, added] }), { nodeType: 3 }] },
+        { target: fakeElement("pre", { enclosing: pending }), addedNodes: [] },
+        { target: fakeElement("gutter", { enclosing: attached }), addedNodes: [fakeElement("number", { hosts: [nested] })] },
+        { target: fakeElement("label"), addedNodes: [fakeElement("text")] },
+    ];
+    const names = Array.from(context.addedViewports(records, selector, (host) => host === attached), (host) => host.name);
+    assert.deepEqual(names, ["added", "nested", "pending"]);
+    assert.deepEqual(Array.from(context.addedViewports([], selector, () => false)), []);
+});
+test("the line-number observer queries the whole document only once", async () => {
+    let queries = 0;
+    let observe;
+    const probed = [];
+    const host = { ...fakeElement("host", { matches: true }), querySelector: (part) => { probed.push(part); return null; } };
+    const document = { documentElement: {}, querySelectorAll: () => { queries += 1; return []; } };
+    class MutationObserver {
+        constructor(callback) { observe = callback; }
+        observe() {}
+    }
+    runInNewContext(await readFile(new URL("syntax.js", import.meta.url), "utf8"), { document, MutationObserver });
+    assert.equal(queries, 1);
+    observe([{ target: fakeElement("status"), addedNodes: [fakeElement("text")], removedNodes: [fakeElement("old")] }]);
+    observe([{ target: fakeElement("panel"), addedNodes: [host], removedNodes: [] }]);
+    assert.equal(queries, 1, "unrelated and added-subtree mutations never query the document");
+    assert.deepEqual(probed, ["pre", ".line-numbers"], "an added viewport is offered for attachment");
+});

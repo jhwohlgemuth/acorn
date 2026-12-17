@@ -6,6 +6,12 @@
 - Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
 - ACK-02 to ACK-07 are done; ACK-09 is the next ACK phase. The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 45 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
 
+## Implementation — ACRE workspace bucket loading (CFB, complete)
+
+- State: CFB-01 to CFB-06 completed and the plan retired on 2026-12-17 (baseline `b42dab51`, uncommitted). The workspace Load control gained an **ACRE** option that previews the buckets an ACRE file lists, from a GitHub/GitLab file URL or a local file (JSON, JSONC, YAML, TOML, RON), then loads its GitHub and GitLab buckets as one all-or-nothing batch. Durable evidence: `crates/acorn-web/src/tests/{acre_buckets,buckets}.rs`, `crates/acorn-web/assets/remote.test.mjs`, `crates/acorn-web/scripts/buckets-smoke.mjs` with its ACRE fixture, and the "Load configured buckets in the workspace" section of `docs/src/concepts/acre.md`.
+- Verified: `make lint`, `make check-wasm`, `make web-check` and `make rubric-check` (0 findings) pass; the release bucket smoke and 40 remote-loader tests pass; `cargo nextest run --workspace --no-fail-fast` ran 3944 tests with 3910 passed and 34 failed, all `acorn-cli` binary unit tests panicking with `CARGO_BIN_EXE_acorn is unset` (assert_cmd `cargo_bin` in a bin-target unit test; untouched by CFB).
+- Follow-ups outside CFB: the smoke mock now answers GitLab GraphQL with no project (REST fallback) and the current 10,000-file / 256 MiB limits; `make web-build` can fail at `web-map` when `npm ci` hits a Windows file lock on the rolldown binding.
+
 ## Implementation — acorn-acre crate (ACR)
 
 - Plan: retired 2026-12-16; active phase: none; state: complete.
@@ -32,11 +38,9 @@
 
 ## Implementation — Workspace dependency audit (AUD)
 
-- AUD-01 is complete and pruned. No active phase. AUD-02 and AUD-03 are ready after release of the Workspace graph lock.
-- Baseline: `0492bffc` plus the uncommitted tree, including a concurrent `scraper` lockfile addition with no advisories. AUD-01 changed only the plan and `.wiki` index/lock/network entries; no manifest, lockfile or Makefile edit.
-- Verified state: advisory database refreshed to commit `9af89d8d` (2026-12-11); `cargo audit --json` (0.22.1) reports 58 vulnerability entries, 57 not ignored, across 23 packages. `cargo update --dry-run -p` reaches patched versions for 35 entries. `cargo tree -i` paths for all 25 package versions, with default and all features, plus a `wasm32-unknown-unknown` check are recorded in the plan. 16 of 19 Makefile ignores match nothing.
-- Budget: AUD-01 about 2 active hours.
-- Next action is to claim Workspace graph for AUD-02. Preserve the optional parser changes. AUD-03 owns CI/build.
+- AUD-02, 04, 05, 07, 08 and 09 plus the DuckDB part of AUD-10 are done on branch `claude/project-thread-g7rzdq` (PR 5, unmerged) and pruned from the plan: 57 → 2 unignored audit entries. AUD-06 is an owner exception (eight `zip` 8 IDs ignored in `make audit`); recheck for a `zip` 9 fetcher. `rustls` is held at 0.23.47.
+- Remaining: AUD-03 ready (CI/build); AUD-06 and AUD-10 blocked upstream; AUD-11 restores the gate.
+- Next action: merge PR 5, then AUD-03. Fix the pre-existing `std_instead_of_core` Clippy lint in `acorn-cli` daemon install separately.
 
 ## Implementation — Planning workspace (complete)
 - State: PWB-13/14 completed and the planning workspace plan retired on 2026-12-15. ACORN, Planning and Praxis Waza v0.42.5 offline suites passed; 12 grader unit tests, three mock runs and 11 Praxis rules passed using ast-grep 0.51.4. Release Chromium smoke passed About, three skill download hashes, sample project/standalone wikis, priority plans, drawer focus, four Planning tabs and 375px emulated forced colors. The cleaned release build passed single-WASM and catalog checks; 70 focused Planning tests, web Clippy/format, `make check-wasm`, mdBook build, wiki validator and diff check passed.
@@ -61,14 +65,11 @@
 - Next action: record the owner's namespace and stability choices in the plan's Open decisions, then unblock AID-02.
 
 ## Implementation — Gather extraction
-- [Gather extraction](features/gather-extraction.md) has no active phase. GAT-00 and GAT-01 are complete. GAT-02 has normalization and needs CSS/HTML extraction.
-- Authorized scope: Execute as much GAT unattended as possible alongside ABW. Preserve ABW/model-acquisition edits. No dependency changes while ABW owns the workspace manifest lock.
-- Baseline: `234909f1` plus existing dirty ABW, model-acquisition, release/build and wiki changes. This work adds `crates/acorn-lib/src/io/gather/{mod,extraction}.rs`, its registration in `io/mod.rs`, and `crates/acorn-lib/tests/gather_extraction.rs`; only GAT-specific wiki summaries and this checkpoint were reconciled.
-- Implemented: Immutable `FIELD=CSS` requests for text-valued title/subtitle/section fields; separate attribute and requiredness policies; duplicate-field rejection; source-labelled match values with first-match indexes, Unicode whitespace normalization, stable deduplication, scalar ambiguity errors, and missing-required detection. Supplied values remain unvalidated candidates; no HTML parser, transport, inference or CLI behavior is claimed.
-- Verified on the uncommitted tree: `cargo test -p acorn-lib --test gather_extraction --locked` (8 passed); `cargo check -p acorn-lib --features analysis --locked`; `cargo clippy -p acorn-lib --features analysis --lib --locked -- -D warnings`; `cargo check -p acorn-lib --no-default-features --features wasm --target wasm32-unknown-unknown --locked`; changed-file rustfmt; planning wiki validation; `git diff --check`. Test compilation emitted macOS sandbox xcrun/linker cache warnings but exited successfully. `cargo clippy -p acorn-lib --test gather_extraction --locked -- -D warnings` also passed after fixing the alloc import and test indexing.
-- The optional parser passed feature and MSRV checks on December 13. Workspace graph is released.
-- Budget: Approximately 15 active minutes across the contract and normalization slice; each remains below the five-hour ceiling.
-- Next action is GAT-02. Compile selectors and exercise fixture HTML through the existing normalization API before transport work.
+- Plan: [Gather extraction](features/gather-extraction.md); active phase: none; state: GAT-02, GAT-03, GAT-06 and GAT-07 complete (cloud thread, 2026-12-17, branch `claude/project-thread-zhvpvm`, unmerged).
+- Authorized scope: Owner asked for progress on GAT; this slice was GAT-02/03/06/07. No manifest or lockfile changes; ACR files untouched.
+- Baseline: `824f9db`. Commits add `io/gather/{fetch,inference}.rs` with `fetch/tests.rs` and `inference/tests.rs`, `Extractor` in `extraction.rs`, `io/gather/tests.rs`, `tests/fixtures/gather/extraction.html`, and one scrape-gated case in `tests/gather_extraction.rs`.
+- Verified on Linux, Rust 1.100.1: `cargo test -p acorn-lib --features analysis,scrape --lib io::gather` (37 passed); `cargo test -p acorn-lib --features scrape --test gather_extraction` (9 passed); `cargo clippy -p acorn-lib --features analysis,scrape --lib --tests --no-deps` (no gather warnings); `make rubric-check` (0 findings); changed-file rustfmt; `cargo check -p acorn-lib` with `scrape`, with no default features, and with `wasm` on `wasm32-unknown-unknown`. Full `make lint`/`make test` were not run.
+- Next action: GAT-04. Add `--scrape` and `--selector` to `acorn gather` and compose `Fetcher` → `Extractor` → discovery/validation/persistence.
 
 ## Implementation — Shared intake and approval experience
 
@@ -135,7 +136,7 @@
 - Authorized scope: Complete RON-05/06 without changing unrelated Power Platform wiki work or broadening RON to RAD and export formats.
 - Verified state: `.acorn.ron` has lowest default configuration precedence; explicit RON loads, writes, previews, and codec operations use the private adapter. Check recognizes canonical and explicit custom RON and stdin with `--format ron --standard acre`. Canonical ACRE formatting selects `.acorn.ron` in directories, preserves omitted fields and ordered `auth.profiles`, removes comments, and leaves invalid input unchanged. The RON library suite passed 11 tests and the CLI formatter suite passed 18. Final `make test` passed 3,032 tests with 18 skipped; read-only all-features Clippy, `cargo fmt --check`, `make check-portable` including WASM tests, and `mdbook build docs` passed. `make audit` passed dependency-usage analysis but failed on 38 advisory findings in the unchanged workspace lockfile; this repository-wide gate is separate from the RON implementation. The earlier analysis-feature `io::config` run had one intake-validation failure on an empty branch; that test was not rerun in the final matrix.
 - Remaining work: None for RON. The workspace dependency audit remains open separately.
-- Next action: AUD-01 triage completed 2026-12-13 (see the dependency audit section); continue with AUD-02.
+- Next action: AUD-02 done 2026-12-16 (see the dependency audit section); continue with AUD-03.
 
 ## Implementation — PA-40A reviewer usability and report fidelity
 
@@ -262,7 +263,7 @@
 - Authorized scope and decisions: Operations run in a module worker over the single shared release WASM; in-thread fallback when the worker cannot load; WebMCP unchanged on the main thread.
 - Baseline and local work: `dc5d79c7`; changed `crates/acorn-web/{Cargo.toml,README.md,src/main.rs,src/operations.rs,src/ui.rs,src/workspace.rs,assets/effects.js,assets/effects.test.mjs,assets/worker.js,scripts/pages-smoke.mjs}`, `Cargo.lock`, and the plan/index/network/lane wiki files.
 - Verified state (uncommitted tree): clippy native+wasm clean; `cargo test -p acorn-web` 22 passed; `node --test crates/acorn-web/assets/effects.test.mjs` 17 passed; `make web-pages`, `make web-test-pages` (5 worker operations, 16 KiB discovery 63 ms, longest frame gap 17 ms) and `make web-test-wasm` (8 passed) at `/acorn`; wiki validator passed.
-- Remaining work: BWP-03 and BWP-06 are ready; see the plan.
+- Remaining work: BWP-03 is ready; see the plan. BWP-06 (scoped line-number observer) completed 2026-12-17 and pruned.
 - Budget: about 2.5 active hours across BWP-01/02 (estimate).
 - Blockers / failed approaches: none. Known trade-off: first operation waits for the worker's WASM instance (about 90 ms) and each operation adds about 20 ms of message overhead.
 - Next action is BWP-03 paired measurements on the same bundled examples. The worker already uses Rust-returning operations.
@@ -409,11 +410,11 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 
 ## Implementation — INV and CZM plans
 
-- Plans: `.wiki/testing/invariant-verification.md` and `.wiki/features/czml-standard-model/index.md`; active CZM phase: none. CZM-01–09, CZM-11–13, and CZM-15 are implemented; CZM-14 is ready and CZM-10 remains optional. INV-12 and INV-14 wait for PID-14's CI lock; INV-13 waits for DIF-05/08; state: in progress.
+- Plans: `.wiki/testing/invariant-verification.md` and `.wiki/features/czml-standard-model/index.md`; active CZM phase: none. CZM-01–09, CZM-11–13, and CZM-15 are implemented; CZM-14 is ready and CZM-10 remains optional. INV-12 and INV-14 wait for PID-14's CI lock; INV-13 landed 2026-12-17 (PR 9); state: in progress.
 - Authorized scope: execute both plans through their acceptance criteria, respecting phase prerequisites and exact write sets.
 - Baseline: the earlier INV work started from a clean worktree at `1dd505f6`; this CZM run began at `b288d9ae` with that work uncommitted and unrelated concurrent daemon/wiki edits. CZM-01 alloc-only baseline passed.
 - Verified: INV-01 added generated `Rational` laws in `crates/acorn-core/src/util/math/tests.rs`. Default and 4,096-case focused suites passed 15 tests each; package Clippy passed. INV-03 added generic codec property tests and saved a finite-float regression. The owner approved `serde_json/float_roundtrip`; default and 4,096-case codec suites passed all three tests, and package Clippy passed. A release microbenchmark parsing five float strings 5 million times took 0.082 seconds warm without the feature and 0.157–0.158 seconds with it. This is a narrow parse workload, not an application benchmark.
-- Remaining work: INV-12–18 and INV-20, including blocked INV-13, plus CZM-14 final documentation/integration and optional CZM-10. See plans for prerequisites and acceptance criteria.
+- Remaining work: INV-12, INV-14–18 and INV-20, plus CZM-14 final documentation/integration and optional CZM-10. See plans for prerequisites and acceptance criteria.
 - Budget: INV-01 approximately 20 active minutes; INV-02 approximately 25 active minutes; INV-03 and its approved dependency repair approximately 35 active minutes; INV-04 and its helper repair approximately 45 active minutes; INV-09 approximately 15 active minutes; CZM-02 approximately 35 active minutes; CZM-02A approximately 35 active minutes; CZM-03 approximately 25 active minutes.
 - INV-09: added `proptest` to `acorn-cmd`, `acorn-service`, `acorn-store`, and `acorn-web` dev-dependencies and lockfile. `cargo check --workspace` passed; `cargo tree -e normal --invert proptest` showed no production path. The alloc-free `acorn-core` blocker was repaired by gating both the `OneOrMany` import and its Markdown impl behind `alloc`. `RUSTC=/Users/o9w/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc make check-wasm` passed the full matrix; package Clippy, formatting, and diff whitespace checks passed. INV-09 is complete.
 - CZM-01: added portable lexical time, interval, sample-time, reference, and velocity-reference types. Six focused tests, alloc-only `acorn-schema` check, and package Clippy passed. CesiumJS source rules for durations and reference escaping remain unresolved; the plan's conservative validation is explicit.
@@ -1002,3 +1003,13 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 - Next action: none for URN.
 
 Git commit message: Complete browser and gather URN support and require mintable RAD identifiers
+
+## Implementation — acorn-diff hardening (DIF)
+
+- Plan: `.wiki/refactors/acorn-diff-resource-and-api-hardening.md`; active phase: none; state: in progress.
+- Authorized scope: DIF-02 to DIF-05, DIF-08 and DIF-09, then DIF-10 and INV-13 (cloud thread, 2026-12-17). DIF-11 (CI) was excluded.
+- Baseline and local work: `824f9db` on main; commits `344bbf5`..`71482db` on `claude/project-thread-6tjjg4` (PR 9), touching only `crates/acorn-diff/src/`.
+- Verified state: see the plan's "Implemented contract" section for commands and results.
+- Remaining work: DIF-06 and DIF-13 ready; DIF-07 after DIF-06; DIF-11 after DIF-07; DIF-12 last.
+- Blockers: none. The unified default is 20,000 lines per input (owner decision, 2026-12-17).
+- Next action: DIF-06, migrating `acorn-lib` semantic diff and fix previews to `JsonDiffOptions::diff` and `UnifiedDiffOptions::diff`.

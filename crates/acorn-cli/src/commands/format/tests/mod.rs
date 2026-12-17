@@ -10,10 +10,9 @@
 //! automatically via the `TestCleanup` Drop implementation.
 //!
 //! Note: Tests run in online mode as format command doesn't support offline yet.
-extern crate alloc;
 use crate::cli::CommandOptions;
 use crate::commands::format::{format_diff, format_file, run};
-use crate::test::util::{fixture_path, temp_test_dir, TestCleanup};
+use crate::test::util::{capture_logs, fixture_path, temp_test_dir, TestCleanup};
 use acorn::io::slice_path;
 use acorn::util::constants::app::DISPLAY_PATH_CHARACTER_COUNT;
 use acorn_core::util::MimeType;
@@ -25,49 +24,13 @@ use acorn_schema::standard::rads::ResearchActivity;
 use acorn_schema::standard::zon;
 use acorn_schema::standard::Standard;
 use acorn_schema::vocabulary::VocabularyFuzzyMode;
-use alloc::sync::Arc;
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre::Result;
 use std::fs;
 use std::fs::copy;
-use std::io::Write;
 use std::path::Path;
-use std::sync::Mutex;
-use tracing_subscriber::fmt::MakeWriter;
 
 const OFFLINE: bool = false;
-struct SharedWriter(Arc<Mutex<Vec<u8>>>);
-struct SharedWriterGuard(Arc<Mutex<Vec<u8>>>);
-impl<'a> MakeWriter<'a> for SharedWriter {
-    type Writer = SharedWriterGuard;
-    fn make_writer(&'a self) -> Self::Writer {
-        SharedWriterGuard(self.0.clone())
-    }
-}
-impl Write for SharedWriterGuard {
-    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
-        match self.0.lock() {
-            | Ok(mut logs) => {
-                logs.extend_from_slice(buffer);
-                Ok(buffer.len())
-            }
-            | Err(why) => Err(std::io::Error::other(why.to_string())),
-        }
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-fn captured_logs(operation: impl FnOnce()) -> String {
-    let logs = Arc::new(Mutex::new(Vec::new()));
-    let subscriber = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(SharedWriter(logs.clone()))
-        .finish();
-    tracing::subscriber::with_default(subscriber, operation);
-    let bytes = logs.lock().expect("lock logs").clone();
-    String::from_utf8(bytes).unwrap_or_default()
-}
 #[cfg(feature = "exec")]
 #[tokio::test]
 async fn test_configured_format_gate_prevents_write() -> Result<()> {
@@ -554,9 +517,8 @@ fn test_format_file_logs_path_for_changes() -> Result<()> {
     let dest_file = temp_dir.join("index.json");
     copy(&source, &dest_file)?;
     let options = CommandOptions::init().no_color(true).build();
-    let logs = captured_logs(|| {
-        format_file::<ResearchActivity>(&dest_file, &options).expect("format changed file");
-    });
+    let (result, logs) = capture_logs(|| format_file::<ResearchActivity>(&dest_file, &options));
+    result.expect("format changed file");
     assert!(logs.contains("Formatted"));
     assert!(logs.contains(&dest_file.display().to_string()));
     Ok(())
@@ -569,9 +531,8 @@ fn test_format_file_logs_path_for_no_changes() -> Result<()> {
     let dest_file = temp_dir.join("index.json");
     copy(&source, &dest_file)?;
     let options = CommandOptions::init().no_color(true).build();
-    let logs = captured_logs(|| {
-        format_file::<ResearchActivity>(&dest_file, &options).expect("format unchanged file");
-    });
+    let (result, logs) = capture_logs(|| format_file::<ResearchActivity>(&dest_file, &options));
+    result.expect("format unchanged file");
     let message_index = logs.find("No format changes for").expect("no-change message");
     assert_eq!(logs.as_bytes().get(message_index.saturating_sub(1)), Some(&b' '));
     assert!(logs.contains("INFO"));

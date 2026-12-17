@@ -4,7 +4,7 @@ type: Plan
 title: Deterministic and assisted gather extraction
 description: Add bounded CSS extraction to gather, then an explicitly selected typed inference fallback for unresolved required fields.
 created: "2026-10-03"
-updated: "2026-12-13"
+updated: "2026-12-17"
 difficulty: high
 impact: high
 package: [workspace, acorn-lib, acorn-cli, acorn-tui]
@@ -14,9 +14,9 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-13
+# Currency review — 2026-12-17
 
-The workspace manifests and lockfile isolate `scraper` behind `acorn-lib/scrape`. The selector and normalization contract remains in `io/gather/extraction.rs`. GAT-02 can implement DOM extraction without a manifest change.
+GAT-02, GAT-03, GAT-06 and GAT-07 landed on 2026-12-17 without manifest or lockfile changes. GAT-04 is ready; GAT-08 waits on GAT-04.
 
 # Goal
 
@@ -29,9 +29,9 @@ Both modes feed the existing validated candidate boundary. Deterministic values 
 
 # Current evidence
 
-- November 28 GAT-01 and the pure normalization portion of GAT-02 are implemented in `io/gather/extraction.rs`. Immutable mappings validate destination fields, split the first `=`, preserve CSS, separate attribute selection, and reject duplicate destinations. Supplied match normalization preserves first-match provenance, collapses Unicode whitespace, drops empties, deduplicates, rejects ambiguous scalars, and reports missing required values. `tests/gather_extraction.rs` exercises the same source without enabling host analysis. CSS compilation, DOM extraction, fetching and CLI/TUI integration remain unimplemented.
-- On 2026-12-13 Rust 1.98 checks passed for default, no-default and scrape-only configurations. The parser fixture verifies document order, nested text and attributes. `scraper` 0.29.0 (ISC, defaults off) and `ego-tree` 0.11.1 are the two added packages. The license gate still reports unrelated packages. Workspace graph is released.
-
+- Selector contract and DOM extraction (`io/gather/extraction.rs`): `SelectorRequest` parsing and normalization as before, plus the `scrape`-gated `Extractor`, which compiles every CSS selector before reading a document, rejects documents over 8 MiB (`MAX_DOCUMENT_BYTES`), and feeds descendant text (concatenated text nodes) or typed attribute values into normalization in request order. Tests in `io/gather/tests.rs` use `tests/fixtures/gather/extraction.html`.
+- Bounded fetching (`io/gather/fetch.rs`): `Fetcher::fetch_all` rejects offline use, empty or oversized source lists, non-HTTP(S) URLs and embedded credentials before I/O. It retrieves with a dedicated `FetchPolicy::concurrency` (default 4) in source order, resolves every hop, rejects non-public addresses unless `Destinations::AllowPrivate`, and pins the connection to the checked addresses. A system proxy, when configured, still resolves the host itself. It follows at most 5 redirects manually and retries transport errors, timeouts, 408, 429 and 5xx at most twice with the shared backoff. It sends no credentials or cookies and asks for `identity` encoding, so content-encoded responses are rejected and nothing is decompressed. It accepts only `text/html` or `application/xhtml+xml` in UTF-8 within 8 MiB. `FetchedDocument` records the source and final URI, redirects, attempts, retrieval time, status, media type, `ETag` and `Last-Modified`.
+- Inference contract (`io/gather/inference.rs`): strict camelCase version 1 `InferenceRequest` and `InferenceResponse` DTOs with `deny_unknown_fields` and `validator` limits. `InferenceRequest::fingerprint` (SHA-256 over the serialized request) is the cache and response identity. Responses must echo the fingerprint and provider, propose only requested distinct fields, respect scalar cardinality and the 16 KiB value limit, and carry either proposals or a refusal. Proposal and refusal text is `Untrusted`, and parse errors report counts only. `ProviderAdapter<T: InferenceTransport>` is the single concrete adapter. It checks the request, identity and capability before calling the transport, then maps cancellation, timeout, provider failure, oversize, malformed and refusal to the redacted `InferenceError`. No registry exists, and tests use a fake transport.
 - The existing gather command accepts files, directories, URLs, and text and performs identifier discovery; it does not yet expose the new HTML field-mapping contract.
 - ACORN has shared HTTP and offline policy. The global `--threads` setting controls Rayon CPU work and is not a network-concurrency contract.
 - `Sidecar` and `ModelKitManifest` provide useful concrete adapter patterns but do not establish a uniform structured-extraction provider registry.
@@ -102,33 +102,11 @@ Each step must pass before the next begins. The inference slice cannot weaken a 
 
 # Execution phases
 
-## GAT-02 — Implement pure deterministic extraction
+## GAT-04 — Add CLI scraping composition
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: Optional `scrape` feature and accepted selector and normalization contract
-- Exact write set: `crates/acorn-lib/src/io/gather/extraction.rs`, `tests/fixtures/gather/extraction.html`
-- Primary integration lock: gather extraction service
-- Outcome: Compile every CSS selector before I/O; extract descendant text or attributes from supplied HTML and feed the existing normalization/provenance contract. No transport or inference. The pure normalization portion is implemented; this phase retains DOM extraction and fixture acceptance.
-- Focused validation: Run zero/one/many, attribute, Unicode, malformed markup, duplicate, and required-field tests.
-- Handoff: Remove GAT-02 and freeze deterministic results.
-
-## GAT-03 — Add bounded asynchronous fetching
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: GAT-02
-- Exact write set: `crates/acorn-lib/src/io/gather/fetch.rs`
-- Primary integration lock: gather transport
-- Outcome: Enforce dedicated concurrency, bytes, decompression, media, redirects, destinations, retries, timeouts, and cache provenance.
-- Focused validation: Run local-server tests for every limit, redirect, private address, encoding, and offline rejection.
-- Handoff: Remove GAT-03 and expose fetched original responses to extraction.
-
-## GAT-04 — Add CLI scraping composition
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: GAT-03
+- Prerequisites: none (bounded fetching and DOM extraction are on the tree)
 - Exact write set: `crates/acorn-cli/src/cli/arguments/mod.rs`, `crates/acorn-cli/src/commands/gather/mod.rs`, `CommandLineHelp.md`, `crates/acorn-cli/src/commands/gather/tests/mod.rs`
 - Primary integration lock: CLI syntax and generated help
 - Outcome: Add explicit scrape/selectors and compose fetching, extraction, discovery, validation, and persistence.
@@ -146,33 +124,11 @@ Each step must pass before the next begins. The inference slice cannot weaken a 
 - Focused validation: Test responsiveness, cancellation, offline behavior, persistence, and CLI/TUI parity.
 - Handoff: Remove GAT-05 and record the single shared service boundary.
 
-## GAT-06 — Freeze typed inference DTOs
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: GAT-02
-- Exact write set: `crates/acorn-lib/src/io/gather/inference.rs`
-- Primary integration lock: gather inference contract
-- Outcome: Define versioned requests/responses with source, schema, provider/model, prompt, limits, cancellation, and provenance.
-- Focused validation: Run strict serde, identity, limit, unknown-field, and fingerprint tests.
-- Handoff: Remove GAT-06 and expose the provider-neutral contract.
-
-## GAT-07 — Implement one fake-backed provider adapter
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: GAT-06
-- Exact write set: `crates/acorn-lib/src/io/gather/inference.rs`
-- Primary integration lock: gather inference contract
-- Outcome: Prove request, response, error, cancellation, and capability behavior without a registry.
-- Focused validation: Test success, refusal, malformed, timeout, cancellation, oversize, and redacted diagnostics.
-- Handoff: Remove GAT-07 and retain the concrete adapter boundary.
-
 ## GAT-08 — Enforce deterministic-first fallback ordering
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: GAT-04, GAT-07
+- Prerequisites: GAT-04
 - Exact write set: `crates/acorn-lib/src/io/gather/mod.rs`
 - Primary integration lock: gather extraction service
 - Outcome: Invoke explicit inference only for unresolved required fields and never on deterministic transport/validation failure.

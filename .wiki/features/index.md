@@ -6,9 +6,8 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 
 ## Implementation and design
 
-- [Load buckets from an ACRE configuration in the browser workspace](acre-workspace-buckets.md) — Owner's top priority with ACR. CFB-03 (staged merge) is ready; CFB-01 classifies `acorn-acre`-validated buckets after ACR-09, then optional RON, the batch load UI, mocked browser acceptance and docs.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
-- [Deterministic and assisted gather extraction](gather-extraction.md) — The optional parser is qualified. GAT-02 can compile selectors and extract fixture HTML.
+- [Deterministic and assisted gather extraction](gather-extraction.md) — DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Browser chat, grounding, checked proposals and the review draft are implemented against the fixture service (2026-12-17); ACK-09 browser acceptance is ready, and Desktop save and acceptance follow.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — SQLite resolution is implemented. DBA-03 DuckDB parity and DBA-04 manifest work are ready.
 - [SharePoint JSONL download for ACORN intake](sharepoint-jsonl-download/index.md) — Browser and device fixtures pass. SPD-07 capture, SPD-13 presentation and SPD-24 cache coordination are ready. Live consent and native acceptance remain open.

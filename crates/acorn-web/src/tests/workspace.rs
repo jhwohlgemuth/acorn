@@ -1,7 +1,8 @@
 use crate::workspace::{
-    activity_keywords, batch_files, file_format, file_loadable, folder_modes, planning_folder, planning_summary, skipped_folder_names, tag_colors,
-    top_topics, tree_children, visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
+    activity_keywords, batch_files, file_loadable, folder_modes, planning_folder, planning_summary, skipped_folder_names, tag_colors, top_topics,
+    tree_children, visible_file_paths, ModeLabel, TAG_COLOR_COUNT,
 };
+use acorn_core::util::MimeType;
 use acorn_schema::planning::SourceMode;
 use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
@@ -61,13 +62,13 @@ fn test_batch_files_keep_only_json_files() {
 }
 #[test]
 fn test_file_format_for_loaded_content() {
-    assert_eq!(file_format("record.json"), Some("json"));
-    assert_eq!(file_format("record.yaml"), Some("yaml"));
-    assert_eq!(file_format("record.md"), Some("markdown"));
-    assert_eq!(file_format("record.jsonld"), Some("json-ld"));
-    assert_eq!(file_format("record.toml"), Some("toml"));
-    assert_eq!(file_format("project/.acorn.toml"), Some("toml"));
-    assert_eq!(file_format("cover.svg"), None);
+    assert_eq!(MimeType::from("record.json").format_name().as_deref(), Some("json"));
+    assert_eq!(MimeType::from("record.yaml").format_name().as_deref(), Some("yaml"));
+    assert_eq!(MimeType::from("record.md").format_name().as_deref(), Some("markdown"));
+    assert_eq!(MimeType::from("record.jsonld").format_name().as_deref(), Some("json-ld"));
+    assert_eq!(MimeType::from("record.toml").format_name().as_deref(), Some("toml"));
+    assert_eq!(MimeType::from("project/.acorn.toml").format_name().as_deref(), Some("toml"));
+    assert_eq!(MimeType::from("cover.svg").format_name().as_deref(), None);
 }
 #[test]
 fn test_folder_modes_label_project_standalone_and_no_wiki_folders() {

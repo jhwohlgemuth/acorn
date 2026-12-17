@@ -121,16 +121,34 @@ function observeLineNumbers() {
         schedule();
         document.fonts.ready.then(schedule);
     }
-    function discover() {
+    function release() {
         for (const [host, dispose] of hosts) {
             if (!host.isConnected) { dispose(); hosts.delete(host); }
         }
-        document.querySelectorAll(selector).forEach(attach);
     }
+    // Only the first pass queries the whole document; later passes inspect the mutated subtrees.
     new MutationObserver((records) => {
-        if (records.some(({ target }) => !target.closest?.(".line-numbers"))) discover();
+        if (records.some(({ removedNodes }) => removedNodes.length)) release();
+        addedViewports(records, selector, (host) => hosts.has(host)).forEach(attach);
     }).observe(document.documentElement, { childList: true, subtree: true });
-    discover();
+    document.querySelectorAll(selector).forEach(attach);
+}
+// Returns the code viewports that mutation records add or complete, searching only added subtrees.
+// Changes inside an attached viewport (highlighting, gutter numbers) are left to that viewport's own observers.
+function addedViewports(records, selector, attached) {
+    const found = new Set();
+    for (const { target, addedNodes } of records) {
+        const enclosing = target.closest?.(selector);
+        if (enclosing && attached(enclosing)) continue;
+        // A pre or gutter added later completes a viewport that could not attach earlier.
+        if (enclosing) found.add(enclosing);
+        for (const node of addedNodes) {
+            if (node.nodeType !== 1) continue;
+            if (node.matches(selector)) found.add(node);
+            for (const host of node.querySelectorAll(selector)) found.add(host);
+        }
+    }
+    return [...found];
 }
 if (typeof document !== "undefined") observeLineNumbers();
 if (typeof document !== "undefined" && document.currentScript?.dataset.prism) {

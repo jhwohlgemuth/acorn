@@ -383,7 +383,7 @@ impl ArchiveExtraction for ArchiveCandidate {
                         archive.by_index(index).map_err(Into::into).and_then(|mut entry| {
                             entry
                                 .enclosed_name()
-                                .ok_or_else(|| ArchiveError::UnsafeZipPath(entry.name().into()).into())
+                                .ok_or_else(|| ArchiveError::UnsafeZipPath(String::from_utf8_lossy(entry.name_raw()).into()).into())
                                 .and_then(|path| SafePath::new(path).map_err(Into::into))
                                 .and_then(|relative| validate_entry(&root, seen, relative, entry.size()))
                                 .and_then(|(seen, target)| {
