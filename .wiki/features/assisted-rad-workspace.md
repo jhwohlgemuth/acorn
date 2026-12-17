@@ -3,7 +3,7 @@ type: Plan
 title: Conversational RAD assistance and reviewed fixes
 description: Extend the existing Dioxus Oakley panel with opt-in browser chat, grounded findings, and reviewed fix proposals across browser and desktop without a second frontend.
 created: "2026-11-13"
-updated: "2026-12-15"
+updated: "2026-12-17"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop, acorn-wasm, acorn-lib]
@@ -22,6 +22,10 @@ Scope: clean `.wiki` at `33b972bd`; current `crates/acorn-web/src/desktop_chat/m
 The [browser chat service boundary](../../crates/acorn-web/assistant/transport-decision.md) is decided. Browser Oakley talks to a separately deployed, dependency-free Node 22 TypeScript service in `crates/acorn-web/assistant/`. The user enters the service origin. A per-deployment access bearer is exchanged for an in-memory session bearer. The service holds an exact origin allowlist, the model credentials and a single `fixture` or `openai-compatible` Chat Completions provider. Cancellation aborts the connection. A browser sketch exercised CORS, authentication, fixture replies and cancellation at `0492bffc`. The sketch also found that ACK-04 must return a readable 413 by checking `Content-Length` before reading the body. Calling a loopback service from the public HTTPS Pages origin is still unobserved; ACK-03 must check it.
 
 The [assistant contract](../../crates/acorn-web/assistant/contract.md) and its [JSON Schema](../../crates/acorn-web/assistant/bridge.schema.json) were frozen as version 1 on 2026-12-13. They define the session and chat DTOs, byte budgets, the SHA-256 source fingerprint, diagnostic references by index, finding and proposal cards, error codes, cancellation by abort, consent-reset rules and fixture message prefixes. A scratch validator built on the workspace `jsonschema` 0.57.0 crate accepted all 12 schema examples, rejected 26 invalid cases and accepted 3 boundary cases. The current release bundle contains no provider key, provider variable name or assistant path, and browser Send stays disabled.
+
+# ACK-04 service - 2026-12-17
+
+The fixture-tested service is in `crates/acorn-web/assistant/server/` with its [README](../../crates/acorn-web/assistant/README.md). It runs on Node 22.23.5 by type stripping with no runtime dependencies; `tsc --noEmit` (TypeScript 6.0.3) passes. `npm test` passed 15 tests: access-to-session exchange, access bearer refused on chat, wrong and expired session bearers, all four schema reply examples reproduced by the fixture, 14 invalid request shapes and 2 boundary cases, a readable 413 for a 200 KiB body, 415/404/405, exact-origin CORS and preflight, one request per session (`429 busy`), cancellation freeing the session, hidden provider error and timeout, per-session and per-access rate limits, unsafe configuration, and an OpenAI-compatible upstream double that saw the key while the logs did not. Logs hold only method, route, status and duration. The message byte limit counts the message's own UTF-8 bytes, so an 8,192-character ASCII message fits. No live provider was called.
 
 # Goal
 
@@ -67,22 +71,11 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Focused validation: focused source/fingerprint and consent tests plus `make web-check`.
 - Handoff: Preserve the source-change invariant in tests; make ACK-03 eligible after ACK-04.
 
-## ACK-04 - Provide an authenticated browser chat service
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: claim the browser service lock; implement the [assistant contract](../../crates/acorn-web/assistant/contract.md) and the service, authentication and provider configuration selected in the transport decision
-- Exact write set: `crates/acorn-web/assistant/server/` (new), `crates/acorn-web/assistant/package.json` (new), `crates/acorn-web/assistant/package-lock.json` (new), `crates/acorn-web/assistant/README.md` (new), `.wiki/features/assisted-rad-workspace.md`
-- Primary integration lock: browser service authentication and provider boundary
-- Outcome: Implement the chosen minimal service with server-held credentials, session ownership, provider allowlist, bounded turns/bytes/timeouts/rate, redacted logs and deterministic fixture provider. Support a configured hosted or local compatible endpoint without accepting arbitrary caller URLs. No ACORN write tool.
-- Focused validation: fixture HTTP tests for unauthenticated and cross-session access, provider refusal, bounds (including a 413 the browser can read), cancellation and exact CORS; inspect logs for content and credential leakage.
-- Handoff: Record deployment settings and observed fixture routing; make ACK-03 eligible after ACK-02.
-
 ## ACK-03 - Connect browser Send and Cancel to the service
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACK-02 and ACK-04
+- Prerequisites: ACK-02; the assistant service in `crates/acorn-web/assistant/server/`
 - Exact write set: `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/oakley-browser-smoke.mjs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: shared Oakley browser transport
 - Outcome: Enable browser Send and Cancel only for an explicitly configured service after consent; preserve native Desktop routing. Render reply, unavailable, error and timeout states in the existing panel. No request occurs before a user action.
