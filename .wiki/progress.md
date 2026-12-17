@@ -1013,5 +1013,5 @@ Git commit message: Complete browser and gather URN support and require mintable
 - Baseline and local work: `824f9db` on main; commits `344bbf5`..`6130fb5` on `claude/project-thread-6tjjg4`, touching only `crates/acorn-diff/src/`.
 - Verified state: see the plan's "Implemented contract" section for commands and results.
 - Remaining work: DIF-06, DIF-10 ready; DIF-07 after DIF-06; DIF-11 after DIF-07 and DIF-10; DIF-12 last.
-- Blockers: none. Decision for the owner: the 10,000-line unified default (measured quadratic worst case).
+- Blockers: none. The unified default is 20,000 lines per input (owner decision, 2026-12-17).
 - Next action: DIF-06, migrating `acorn-lib` semantic diff and fix previews to `JsonDiffOptions::diff` and `UnifiedDiffOptions::diff`.

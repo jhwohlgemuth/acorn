@@ -20,8 +20,8 @@ const DEFAULT_MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
 /// Default line ceiling for each side of a unified diff.
 ///
 /// Line alignment is quadratic in the worst case: interleaved edits took about 4 s at 20,000 lines and 417 s at 200,000
-/// lines (x86_64 Linux, release, December 2026), so this ceiling keeps the adversarial case near one second.
-const DEFAULT_MAX_LINES: usize = 10_000;
+/// lines (x86_64 Linux, release, December 2026), so this ceiling keeps the adversarial case near four seconds.
+const DEFAULT_MAX_LINES: usize = 20_000;
 /// Default ceiling on JSON values in each compared document.
 const DEFAULT_MAX_NODES: usize = 1_000_000;
 /// Default ceiling on emitted JSON Patch operations.
