@@ -1,6 +1,9 @@
 use crate::{DiffError, Limit, MissingNewlineHint, UnifiedDiffOptions};
-use alloc::string::String;
-use core::fmt;
+use alloc::{
+    borrow::Cow,
+    string::{String, ToString},
+};
+use core::fmt::{self, Write as _};
 use similar::TextDiff;
 
 /// Forwards text to a sink until the next segment would pass `maximum` bytes.
@@ -10,6 +13,8 @@ struct BoundedWriter<'sink, W: ?Sized> {
     sink: &'sink mut W,
     written: usize,
 }
+/// Displays a label with every backslash and control character replaced by a printable escape.
+struct EscapedLabel<'label>(&'label str);
 impl<W: fmt::Write + ?Sized> fmt::Write for BoundedWriter<'_, W> {
     fn write_str(&mut self, text: &str) -> fmt::Result {
         let written = self.written.saturating_add(text.len());
@@ -21,6 +26,19 @@ impl<W: fmt::Write + ?Sized> fmt::Write for BoundedWriter<'_, W> {
                 self.sink.write_str(text)
             }
         }
+    }
+}
+impl fmt::Display for EscapedLabel<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.chars().try_for_each(|character| match character {
+            | '\\' => formatter.write_str("\\\\"),
+            | '\t' => formatter.write_str("\\t"),
+            | '\n' => formatter.write_str("\\n"),
+            | '\r' => formatter.write_str("\\r"),
+            | '\0'..='\u{1f}' | '\u{7f}' => write!(formatter, "\\x{:02x}", u32::from(character)),
+            | '\u{80}'..='\u{9f}' => write!(formatter, "\\u{{{:02x}}}", u32::from(character)),
+            | _ => formatter.write_char(character),
+        })
     }
 }
 impl UnifiedDiffOptions {
@@ -45,6 +63,11 @@ impl UnifiedDiffOptions {
         self.write(before, after, before_label, after_label, &mut output).map(|()| output)
     }
     /// Streams a unified line diff of `before` and `after` into `sink` within these limits.
+    ///
+    /// Labels are escaped onto one physical line: backslash becomes `\\`, tab, line feed and carriage return become
+    /// `\t`, `\n` and `\r`, other C0 controls and DEL become `\xHH`, and C1 controls become `\u{HH}`. Other Unicode
+    /// is kept. Changed content is written byte for byte, so the output is a valid patch but is not safe to print to a
+    /// terminal without escaping.
     ///
     /// Both inputs are checked against the byte and then the line ceiling before alignment starts. Output is counted
     /// before each segment reaches `sink`, so `sink` never receives more than [`UnifiedDiffOptions::max_output_bytes`]
@@ -83,6 +106,8 @@ impl UnifiedDiffOptions {
         sink: &mut W,
     ) -> Result<(), DiffError> {
         let text = TextDiff::from_lines(before, after);
+        let before_label = escape_label(before_label);
+        let after_label = escape_label(after_label);
         let hint = self.missing_newline_hint == MissingNewlineHint::Show;
         let mut writer = BoundedWriter {
             exceeded: false,
@@ -97,7 +122,7 @@ impl UnifiedDiffOptions {
                 text.unified_diff()
                     .context_radius(self.context_radius)
                     .missing_newline_hint(hint)
-                    .header(before_label, after_label)
+                    .header(&before_label, &after_label)
             ),
         );
         match (written, writer.exceeded) {
@@ -109,7 +134,7 @@ impl UnifiedDiffOptions {
 }
 /// Creates a unified line diff with three lines of context.
 ///
-/// This compatibility wrapper applies no input or output limits; use [`UnifiedDiffOptions::diff`] for untrusted input.
+/// Labels are escaped as [`UnifiedDiffOptions::write`] describes. This compatibility wrapper applies no input or output limits; use [`UnifiedDiffOptions::diff`] for untrusted input.
 #[must_use]
 pub fn unified_diff(before: &str, after: &str, before_label: &str, after_label: &str) -> String {
     UnifiedDiffOptions::new()
@@ -118,6 +143,14 @@ pub fn unified_diff(before: &str, after: &str, before_label: &str, after_label: 
         .with_max_output_bytes(usize::MAX)
         .diff(before, after, before_label, after_label)
         .unwrap_or_default()
+}
+/// Escapes header-forging and terminal-control characters in a unified-diff label.
+fn escape_label(label: &str) -> Cow<'_, str> {
+    let needs_escape = label.chars().any(|character| character == '\\' || character.is_control());
+    match needs_escape {
+        | true => Cow::Owned(EscapedLabel(label).to_string()),
+        | false => Cow::Borrowed(label),
+    }
 }
 
 #[cfg(test)]

@@ -85,6 +85,24 @@ fn test_crlf_lines_remain_lossless() {
     assert!(output.contains("+new\r\n"));
 }
 #[test]
+fn test_escapes_header_labels_onto_one_line() {
+    let label = "a\\b\tc\rd\ne\u{1b}[31mf\0g\u{7f}h\u{9b}i";
+    let output = unified_diff("old\n", "new\n", label, "b/☃");
+    let header = output.lines().next().expect("header line");
+    assert_eq!(header, r"--- a\\b\tc\rd\ne\x1b[31mf\x00g\x7fh\u{9b}i");
+    assert_eq!(output.lines().nth(1), Some("+++ b/☃"));
+    assert!(output.lines().nth(2).is_some_and(|line| line.starts_with("@@")));
+    assert!(!output.chars().any(|character| character.is_control() && character != '\n'));
+}
+#[test]
+fn test_escapes_literal_escape_spellings_distinctly() {
+    let literal = unified_diff("old\n", "new\n", r"a\nb", "b");
+    let control = unified_diff("old\n", "new\n", "a\nb", "b");
+    assert!(literal.starts_with(r"--- a\\nb"));
+    assert!(control.starts_with(r"--- a\nb"));
+    assert_ne!(literal, control);
+}
+#[test]
 fn test_equal_content_has_no_diff() {
     assert!(unified_diff("same\n", "same\n", "a/file", "b/file").is_empty());
 }
@@ -100,6 +118,12 @@ fn test_includes_labels_hunk_and_missing_newline_hint() {
 fn test_reports_failing_sink() {
     let written = UnifiedDiffOptions::new().write("old\n", "new\n", "a", "b", &mut FailingSink);
     assert_eq!(written, Err(DiffError::Sink));
+}
+#[test]
+fn test_unescaped_content_remains_raw() {
+    let output = unified_diff("old\u{1b}[2J\n", "new\t\u{7f}\n", "a", "b");
+    assert!(output.contains("-old\u{1b}[2J\n"));
+    assert!(output.contains("+new\t\u{7f}\n"));
 }
 #[test]
 fn test_writer_never_exceeds_output_ceiling() {
