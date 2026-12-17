@@ -521,7 +521,7 @@ else if (typeof MutationObserver === "function" && document.documentElement) {
     observer.observe(document.documentElement, { childList: true, subtree: true });
 }
 
-const workspaceLimits = { count: 10000, depth: 20, entries: 100000, file: 16 * 1024 * 1024, total: 256 * 1024 * 1024 };
+const workspaceLimits = { configuration: 1024 * 1024, count: 10000, depth: 20, entries: 100000, file: 16 * 1024 * 1024, total: 256 * 1024 * 1024 };
 function createWorkspaceInput() {
     let subscriber;
     let generation = 0;
@@ -558,7 +558,7 @@ function createWorkspaceInput() {
     };
     const chooseFiles = (mode) => new Promise((resolve) => {
         const input = document.createElement("input");
-        input.type = "file"; input.multiple = true; input.accept = ".json,.yaml,.yml,.md,.txt,.svg,.png,.jpg,.jpeg,.webp,.pdf,.pikchr,.jsonl,.ndjson,.csv,.py,.sh,.diff,.patch,.html,.htm";
+        input.type = "file"; input.multiple = true; input.accept = ".json,.jsonc,.yaml,.yml,.toml,.ron,.md,.txt,.svg,.png,.jpg,.jpeg,.webp,.pdf,.pikchr,.jsonl,.ndjson,.csv,.py,.sh,.diff,.patch,.html,.htm";
         if (mode === "folder" || mode === "wiki") {
             if (!("webkitdirectory" in input)) { window.acornChrome?.notifications.notify("Folder selection is unavailable in this browser. Choose files instead.", "warning"); resolve(null); return; }
             input.webkitdirectory = true;
@@ -635,7 +635,7 @@ function createWorkspaceInput() {
                 if (!chosen) return { Err: "Refresh cancelled. The loaded folder is unchanged." };
                 const [next] = chosen.records;
                 if (next) pendingRefresh = { root, next };
-                return { Ok: { root: next?.root || root, selection: chosen.result } };
+                return { Ok: { root: next?.root || root, selection: { files: chosen.result.files, skipped: chosen.result.skipped } } };
             } catch (error) {
                 return { Err: `Could not read ${root}: ${error?.message || error}. The loaded folder is unchanged.` };
             }
@@ -737,7 +737,16 @@ async function readWorkspaceEntries(entries) {
     }
     return readWorkspaceFiles(candidates, skipped);
 }
+// One top-level file that could be an ACRE configuration also crosses as `configuration`, so Home can offer its buckets
+// instead of loading it; the workspace path rules would otherwise drop JSONC, TOML and RON before Rust sees them.
+async function workspaceConfiguration(candidates, skipped) {
+    const [single] = candidates;
+    const eligible = candidates.length === 1 && !skipped && !single.path.includes("/") && /\.(jsonc?|ya?ml|toml|ron)$/i.test(single.path) && single.file.size <= workspaceLimits.configuration;
+    try { return eligible ? { path: single.path, content: new TextDecoder("utf-8", { fatal: true }).decode(await single.file.arrayBuffer()) } : undefined; }
+    catch { return undefined; }
+}
 async function readWorkspaceFiles(candidates, skipped = 0) {
+    const configuration = await workspaceConfiguration(candidates, skipped);
     const files = [];
     const paths = new Set();
     let bytes = 0;
@@ -753,7 +762,7 @@ async function readWorkspaceFiles(candidates, skipped = 0) {
             files.push({ path, content }); paths.add(path); bytes += storedBytes;
         } catch { skipped += 1; }
     }
-    return { files, skipped };
+    return configuration ? { files, skipped, configuration } : { files, skipped };
 }
 
 // Folder names skipped while loading; Settings saves the list under `acorn.loader.v1`.

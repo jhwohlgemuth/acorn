@@ -678,6 +678,22 @@ test("workspace input enforces UTF-8, size, path, duplicate and partial-success 
     assert.equal(total.files.length, 16);
     assert.equal(total.skipped, 1);
 });
+test("a single top-level configuration file also crosses as an ACRE candidate", async () => {
+    const context = await effectContext();
+    const file = (path, content) => ({ path, file: new Blob([content]) });
+    const ron = await context.readWorkspaceFiles([file(".acorn.ron", "(schemaVersion: \"2.0.0\")")]);
+    assert.deepEqual(JSON.parse(JSON.stringify(ron)), { files: [], skipped: 1, configuration: { path: ".acorn.ron", content: "(schemaVersion: \"2.0.0\")" } });
+    const yaml = await context.readWorkspaceFiles([file("buckets.yaml", "schemaVersion: 2.0.0")]);
+    assert.equal(yaml.files.length, 1);
+    assert.equal(yaml.configuration.path, "buckets.yaml");
+    for (const candidates of [
+        [file("project/.acorn.yaml", "x")],
+        [file("a.yaml", "x"), file("b.yaml", "x")],
+        [file("notes.md", "x")],
+        [file("binary.toml", new Uint8Array([0xff]))],
+        [file("large.json", "x".repeat(1024 * 1024 + 1))],
+    ]) assert.equal((await context.readWorkspaceFiles(candidates)).configuration, undefined, candidates[0].path);
+});
 test("workspace input retains raster images by their byte signature, even when misnamed", async () => {
     const context = await effectContext();
     const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]);

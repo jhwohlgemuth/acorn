@@ -4,7 +4,7 @@ type: Plan
 title: Browser workspace runtime performance
 description: Shrink the ROR and WASM payloads, and measure build, observer and caching changes for the deployed acorn-web app.
 created: "2026-11-14"
-updated: "2026-12-13"
+updated: "2026-12-17"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-wasm, acorn-schema]
@@ -32,7 +32,6 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 - Browser operations now call Rust-native serializable `acorn-wasm` functions and build `serde_json::Value` directly. The unchanged `#[wasm_bindgen]` exports remain the JavaScript boundary. On December 13, 2026, 54 native WASM tests, 17 real-WASM browser tests and 58 WebMCP/browser-asset tests passed. After removal of the unused browser dependency on `serde-wasm-bindgen`, the release build produced one 11,122,365-byte WASM payload with ten exports. The Pages smoke passed. Concurrent UI changes prevent attribution. No speedup is claimed.
 - Release payloads at `75cc88ec` (raw / gzip -9 / brotli): WASM 6,786,150 / 2,300,331 / 1,592,431; `ror-locations.json` 22,282,929 / 4,880,305 / 2,624,487; `map.js` 4,998,435 / 1,325,894 / 1,027,597; `editor.js` 572,076 / 198,279 / 167,353. The shared release profile uses `opt-level = "z"`, `overflow-checks = true`, LTO and one codegen unit; `web-release` inherits it. [Dioxus.toml](../../crates/acorn-web/Dioxus.toml) sets no `wasm_opt` level.
 - [geospatial_page.rs](../../crates/acorn-web/src/geospatial_page.rs) fetches the full registry, `JSON.parse`s it in JS, and returns it through `document::eval(...).join::<LocationIndex>()`, which serializes it again for Rust deserialization. Only referenced RORs are used.
-- [syntax.js](../../crates/acorn-web/assets/syntax.js) observes `document.documentElement` with `subtree: true` and calls `querySelectorAll(".code-viewport")` on every DOM mutation outside line-number gutters.
 - GitHub Pages serves gzip and cannot be configured for brotli or long-lived cache headers. Asset names are already content-hashed by Dioxus.
 
 # Decisions
@@ -42,7 +41,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 
 # Dependencies and boundaries
 
-Run BWP-03 before changing build inputs or payloads. Serialize measurements and edits to the browser README. BWP-04 replaces the ROR dataset format and serializes with [ABW-18](../features/acorn-browser-workspace/index.md#abw-18--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an ABW-18 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-06 owns only `syntax.js` and its tests. BWP-08 adds a service worker and serializes static-asset assembly with ABW-18/35 and FBQ-04.
+Run BWP-03 before changing build inputs or payloads. Serialize measurements and edits to the browser README. BWP-04 replaces the ROR dataset format and serializes with [ABW-18](../features/acorn-browser-workspace/index.md#abw-18--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an ABW-18 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with ABW-18/35 and FBQ-04.
 
 WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
 
@@ -86,17 +85,6 @@ WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any 
 - Outcome: Compare `opt-level` `"z"`, `"s"` and `3`, overflow checks, and explicit `wasm_opt` levels for the web profile. Keep the setting with the best recorded Discover/Validate time within an agreed size increase, or keep the current defaults with the numbers that justify them.
 - Focused validation: `make web-pages` and `make web-test-pages` per candidate; record sizes and timings.
 - Handoff: Record the measurement table and chosen setting.
-
-## BWP-06 — Scope the line-number observer
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none; serialize `syntax.js` with FBQ-02
-- Exact write set: `crates/acorn-web/assets/syntax.js`, `crates/acorn-web/assets/syntax.test.mjs`, `crates/acorn-web/src/syntax.rs`
-- Primary integration lock: browser syntax assets
-- Outcome: Code blocks register their viewport explicitly, or the observer watches only code containers; unrelated DOM changes no longer trigger a document-wide query.
-- Focused validation: `node --test crates/acorn-web/assets/syntax.test.mjs` and `node crates/acorn-web/scripts/syntax-smoke.mjs`.
-- Handoff: Remove BWP-06.
 
 ## BWP-07 — Analyze and reduce WASM size
 

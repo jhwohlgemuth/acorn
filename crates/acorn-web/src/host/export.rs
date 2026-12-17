@@ -3,8 +3,8 @@ use crate::{
     script,
     syntax::CodeBlock,
     ui::{ChoiceField, Icon, ToggleField},
-    workspace::file_format,
 };
+use acorn_core::util::MimeType;
 use acorn_web::session::Workspace;
 use dioxus::prelude::*;
 use serde_json::{json, Value};
@@ -32,8 +32,8 @@ pub(super) fn NativeExport(source_picker: Element) -> Element {
     use_effect(use_reactive((&selected_path,), move |(path,)| {
         let selected_source_format = path
             .as_deref()
-            .and_then(file_format)
-            .filter(|format| ["json", "jsonc", "yaml", "zon"].contains(format));
+            .and_then(|path| MimeType::from(path).format_name())
+            .filter(|format| ["json", "jsonc", "yaml", "zon"].contains(&format.as_str()));
         if let Some(format) = selected_source_format {
             source_format.set(format.into());
         }

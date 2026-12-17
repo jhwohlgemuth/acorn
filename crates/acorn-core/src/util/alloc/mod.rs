@@ -967,6 +967,19 @@ impl MimeType {
     pub fn file_type(&self) -> String {
         self.file_type_ref().to_string()
     }
+    /// Returns the canonical ACORN format name used by structured-data operations.
+    pub fn format_name(&self) -> Option<String> {
+        match self {
+            | Self::Cff | Self::Json | Self::Jsonc | Self::Toml | Self::Yaml => Some(self.file_type_ref().to_string()),
+            | Self::LdJson => Some("json-ld".to_string()),
+            | Self::Markdown => Some("markdown".to_string()),
+            | Self::RdfXml => Some("rdf-xml".to_string()),
+            | Self::Text => Some("text".to_string()),
+            | Self::Turtle => Some("turtle".to_string()),
+            | Self::Zon => Some("zon".to_string()),
+            | _ => None,
+        }
+    }
     pub(super) fn file_type_ref(&self) -> &str {
         match self {
             | MimeType::Cff => "cff",

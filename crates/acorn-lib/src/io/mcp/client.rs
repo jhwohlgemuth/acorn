@@ -13,7 +13,7 @@ use core::future::{pending, Future};
 use core::pin::Pin;
 use core::time::Duration;
 use rmcp::model::{
-    CallToolRequest, CallToolRequestParams, CallToolResult, ClientCapabilities, ClientInfo, ClientRequest, Implementation, JsonObject,
+    CallToolRequest, CallToolRequestParams, CallToolResult, ClientCapabilities, ClientConfig, ClientRequest, Implementation, JsonObject,
     ListToolsRequest, PaginatedRequestParams, ServerResult, Tool,
 };
 use rmcp::service::{PeerRequestOptions, RequestHandle, RunningService};
@@ -127,7 +127,7 @@ struct CallOperation {
 struct ClientService {
     child: Option<Child>,
     name: String,
-    service: RunningService<RoleClient, ClientInfo>,
+    service: RunningService<RoleClient, ClientConfig>,
 }
 struct ListOperation {
     allowed: BTreeSet<String>,
@@ -291,7 +291,7 @@ impl ClientService {
         E: Error + Send + Sync + 'static,
     {
         let PreparedTransport { mut child, transport } = prepared;
-        let info = ClientInfo::new(ClientCapabilities::default(), Implementation::new("acorn", env!("CARGO_PKG_VERSION")));
+        let info = ClientConfig::new(ClientCapabilities::default(), Implementation::new("acorn", env!("CARGO_PKG_VERSION")));
         let initialized = {
             let operation = tokio::time::timeout(CONTROL_TIMEOUT, info.serve(transport));
             tokio::pin!(operation);
