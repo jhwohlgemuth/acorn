@@ -1,0 +1,684 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "acorn-design-themes",
+  "attribute": "data-theme",
+  "defaultTheme": "dark",
+  "themes": [
+    {
+      "id": "dark",
+      "name": "Dark",
+      "summary": "ACORN's default dark workspace with One Dark-inspired surfaces and syntax colors.",
+      "colorScheme": "dark",
+      "selector": ".workspace",
+      "tokens": [],
+      "variants": [],
+      "assets": [
+        "app-icon-dark",
+        "banner",
+        "acorn",
+        "leaf"
+      ],
+      "accessibility": {
+        "contrast": "Text and focus colors are the production dark values; no separate contrast acceptance is claimed here.",
+        "forcedColors": "Relies on system colors; outlines from :focus-visible remain visible.",
+        "reducedMotion": "Hover transitions are short color changes only."
+      },
+      "nonportable": [
+        "ACORN persists the chosen theme and follows the operating-system preference when System is selected."
+      ],
+      "stability": "stable",
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace",
+          "line": 15
+        }
+      ]
+    },
+    {
+      "id": "light",
+      "name": "Light",
+      "summary": "Light workspace with ACORN green links and focus rings.",
+      "colorScheme": "light",
+      "selector": ".workspace[data-theme=light]",
+      "tokens": [
+        {
+          "token": "canvas",
+          "value": "#f7f8fa"
+        },
+        {
+          "token": "side",
+          "value": "#fff"
+        },
+        {
+          "token": "card",
+          "value": "#fff"
+        },
+        {
+          "token": "border",
+          "value": "#d6dae1"
+        },
+        {
+          "token": "text",
+          "value": "#242931"
+        },
+        {
+          "token": "muted",
+          "value": "#5d6570"
+        },
+        {
+          "token": "hover",
+          "value": "#edf1ef"
+        },
+        {
+          "token": "active",
+          "value": "#e1f0e7"
+        },
+        {
+          "token": "focus",
+          "value": "#00662c"
+        },
+        {
+          "token": "heading",
+          "value": "#242931"
+        },
+        {
+          "token": "link",
+          "value": "#00662c"
+        },
+        {
+          "token": "code",
+          "value": "#f7f8fa"
+        },
+        {
+          "token": "button-shadow",
+          "value": "#343b45"
+        },
+        {
+          "token": "button-accent-shadow",
+          "value": "#174b2e"
+        },
+        {
+          "token": "status-active",
+          "value": "#005a9c"
+        },
+        {
+          "token": "status-canceled",
+          "value": "#8f231b"
+        },
+        {
+          "token": "status-completed",
+          "value": "#176d39"
+        },
+        {
+          "token": "status-paused",
+          "value": "#825000"
+        },
+        {
+          "token": "code-selection",
+          "value": "#00662c33"
+        },
+        {
+          "token": "syntax-call",
+          "value": "#825000"
+        },
+        {
+          "token": "syntax-deleted",
+          "value": "#a12622"
+        },
+        {
+          "token": "syntax-keyword",
+          "value": "#005a9c"
+        },
+        {
+          "token": "syntax-name",
+          "value": "#7141a0"
+        },
+        {
+          "token": "syntax-number",
+          "value": "#825000"
+        },
+        {
+          "token": "syntax-operator",
+          "value": "#7141a0"
+        },
+        {
+          "token": "syntax-property",
+          "value": "#005a9c"
+        },
+        {
+          "token": "syntax-string",
+          "value": "#00662c"
+        },
+        {
+          "token": "syntax-type",
+          "value": "#005a9c"
+        }
+      ],
+      "variants": [],
+      "assets": [
+        "app-icon-light",
+        "banner",
+        "acorn",
+        "leaf"
+      ],
+      "accessibility": {
+        "contrast": "Production light values; no separate contrast acceptance is claimed here.",
+        "forcedColors": "Relies on system colors; outlines from :focus-visible remain visible.",
+        "reducedMotion": "Hover transitions are short color changes only."
+      },
+      "nonportable": [
+        "ACORN persists the chosen theme and follows the operating-system preference when System is selected."
+      ],
+      "stability": "stable",
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds])",
+          "line": 16
+        }
+      ]
+    },
+    {
+      "id": "retro",
+      "name": "Retro",
+      "summary": "Monospaced handheld-console palette on olive surfaces.",
+      "colorScheme": "light",
+      "selector": ".workspace[data-theme=retro]",
+      "tokens": [
+        {
+          "token": "canvas",
+          "value": "#c7d1a4"
+        },
+        {
+          "token": "side",
+          "value": "#bcc794"
+        },
+        {
+          "token": "card",
+          "value": "#d3dbb2"
+        },
+        {
+          "token": "border",
+          "value": "#3d4a24"
+        },
+        {
+          "token": "text",
+          "value": "#2c3618"
+        },
+        {
+          "token": "muted",
+          "value": "#404b25"
+        },
+        {
+          "token": "hover",
+          "value": "#bcc794"
+        },
+        {
+          "token": "active",
+          "value": "#aebd84"
+        },
+        {
+          "token": "focus",
+          "value": "#24506b"
+        },
+        {
+          "token": "heading",
+          "value": "#1e2610"
+        },
+        {
+          "token": "link",
+          "value": "#2c3618"
+        },
+        {
+          "token": "code",
+          "value": "#e6ebd2"
+        },
+        {
+          "token": "button-shadow",
+          "value": "#3d4a24"
+        },
+        {
+          "token": "button-accent-shadow",
+          "value": "#3d4a24"
+        },
+        {
+          "token": "status-active",
+          "value": "#24506b"
+        },
+        {
+          "token": "status-canceled",
+          "value": "#7a2a1a"
+        },
+        {
+          "token": "status-completed",
+          "value": "#2c3618"
+        },
+        {
+          "token": "status-paused",
+          "value": "#6b5a12"
+        },
+        {
+          "token": "code-selection",
+          "value": "#00662c33"
+        },
+        {
+          "token": "syntax-call",
+          "value": "#825000"
+        },
+        {
+          "token": "syntax-deleted",
+          "value": "#a12622"
+        },
+        {
+          "token": "syntax-keyword",
+          "value": "#005a9c"
+        },
+        {
+          "token": "syntax-name",
+          "value": "#7141a0"
+        },
+        {
+          "token": "syntax-number",
+          "value": "#825000"
+        },
+        {
+          "token": "syntax-operator",
+          "value": "#7141a0"
+        },
+        {
+          "token": "syntax-property",
+          "value": "#005a9c"
+        },
+        {
+          "token": "syntax-string",
+          "value": "#00662c"
+        },
+        {
+          "token": "syntax-type",
+          "value": "#005a9c"
+        },
+        {
+          "token": "font-family",
+          "value": "\"JetBrains Mono\",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+        },
+        {
+          "token": "radius-control",
+          "value": "0"
+        }
+      ],
+      "variants": [],
+      "assets": [
+        "app-icon-retro",
+        "banner",
+        "acorn",
+        "leaf"
+      ],
+      "accessibility": {
+        "contrast": "Production retro values; no separate contrast acceptance is claimed here.",
+        "forcedColors": "Relies on system colors; outlines from :focus-visible remain visible.",
+        "reducedMotion": "Hover transitions are short color changes only."
+      },
+      "nonportable": [
+        "Retro component shapes (square corners, pixel borders) live in production selectors that WDS-04 recipes must describe."
+      ],
+      "stability": "experimental",
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds])",
+          "line": 16
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace[data-theme=retro]",
+          "line": 2584
+        }
+      ]
+    },
+    {
+      "id": "uswds",
+      "name": "USWDS",
+      "summary": "Optional theme mapped to U.S. Web Design System 3.14.0 tokens and icons; not an official government site.",
+      "colorScheme": "light",
+      "selector": ".workspace[data-theme=uswds]",
+      "tokens": [
+        {
+          "token": "canvas",
+          "value": "#fff"
+        },
+        {
+          "token": "side",
+          "value": "#f0f0f0"
+        },
+        {
+          "token": "card",
+          "value": "#fff"
+        },
+        {
+          "token": "border",
+          "value": "#adadad"
+        },
+        {
+          "token": "text",
+          "value": "#1b1b1b"
+        },
+        {
+          "token": "muted",
+          "value": "#565c65"
+        },
+        {
+          "token": "hover",
+          "value": "#e6e6e6"
+        },
+        {
+          "token": "active",
+          "value": "#d9e8f6"
+        },
+        {
+          "token": "focus",
+          "value": "#005ea2"
+        },
+        {
+          "token": "heading",
+          "value": "#1b1b1b"
+        },
+        {
+          "token": "link",
+          "value": "#005ea2"
+        },
+        {
+          "token": "code",
+          "value": "#f0f0f0"
+        },
+        {
+          "token": "button-shadow",
+          "value": "#454545"
+        },
+        {
+          "token": "button-accent-shadow",
+          "value": "#1a4480"
+        },
+        {
+          "token": "status-active",
+          "value": "#005ea2"
+        },
+        {
+          "token": "status-canceled",
+          "value": "#b50909"
+        },
+        {
+          "token": "status-completed",
+          "value": "#216e1f"
+        },
+        {
+          "token": "status-paused",
+          "value": "#936f38"
+        },
+        {
+          "token": "code-selection",
+          "value": "#005ea233"
+        },
+        {
+          "token": "syntax-call",
+          "value": "#1a4480"
+        },
+        {
+          "token": "syntax-deleted",
+          "value": "#b50909"
+        },
+        {
+          "token": "syntax-keyword",
+          "value": "#005ea2"
+        },
+        {
+          "token": "syntax-name",
+          "value": "#775540"
+        },
+        {
+          "token": "syntax-number",
+          "value": "#936f38"
+        },
+        {
+          "token": "syntax-operator",
+          "value": "#07648d"
+        },
+        {
+          "token": "syntax-property",
+          "value": "#1a4480"
+        },
+        {
+          "token": "syntax-string",
+          "value": "#216e1f"
+        },
+        {
+          "token": "syntax-type",
+          "value": "#162e51"
+        },
+        {
+          "token": "font-family",
+          "value": "system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif"
+        },
+        {
+          "token": "radius-control",
+          "value": "0"
+        }
+      ],
+      "variants": [],
+      "assets": [
+        "app-icon-uswds",
+        "uswds-flag",
+        "uswds-sprite",
+        "banner",
+        "acorn",
+        "leaf"
+      ],
+      "accessibility": {
+        "contrast": "Uses USWDS 3.14.0 color tokens; contrast is owned by the USWDS plan.",
+        "forcedColors": "Relies on system colors; outlines from :focus-visible remain visible.",
+        "reducedMotion": "Hover transitions are short color changes only.",
+        "acceptanceOwner": ".wiki/features/uswds-browser-theme.md (USW-05 screen-reader review open)"
+      },
+      "nonportable": [
+        "ACORN ignores system color changes while USWDS is saved and previews it from a URL parameter.",
+        "Icon swapping from legacy artwork to sprite symbols is done by production markup."
+      ],
+      "stability": "stable",
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds])",
+          "line": 16
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace[data-theme=uswds]",
+          "line": 2169
+        }
+      ]
+    },
+    {
+      "id": "grid",
+      "name": "Grid",
+      "summary": "Dark neon grid theme with a selectable accent that tints every surface through color-mix().",
+      "colorScheme": "dark",
+      "selector": ".workspace[data-theme=grid]",
+      "tokens": [
+        {
+          "token": "grid-accent",
+          "value": "#64dbea"
+        },
+        {
+          "token": "grid-edge",
+          "value": "color-mix(in srgb,var(--grid-accent) 44%,#172838)"
+        },
+        {
+          "token": "canvas",
+          "value": "color-mix(in srgb,var(--grid-accent) 3%,#080d16)"
+        },
+        {
+          "token": "side",
+          "value": "color-mix(in srgb,var(--grid-accent) 6%,#0c1421)"
+        },
+        {
+          "token": "card",
+          "value": "color-mix(in srgb,var(--grid-accent) 8%,#111d2b)"
+        },
+        {
+          "token": "border",
+          "value": "color-mix(in srgb,var(--grid-accent) 30%,#1a3244)"
+        },
+        {
+          "token": "text",
+          "value": "#d2e9ed"
+        },
+        {
+          "token": "muted",
+          "value": "#9eb8c1"
+        },
+        {
+          "token": "hover",
+          "value": "color-mix(in srgb,var(--grid-accent) 11%,#101b28)"
+        },
+        {
+          "token": "active",
+          "value": "color-mix(in srgb,var(--grid-accent) 18%,#102332)"
+        },
+        {
+          "token": "focus",
+          "value": "var(--grid-accent)"
+        },
+        {
+          "token": "heading",
+          "value": "#ecfbff"
+        },
+        {
+          "token": "link",
+          "value": "var(--grid-accent)"
+        },
+        {
+          "token": "code",
+          "value": "color-mix(in srgb,var(--grid-accent) 5%,#0b1825)"
+        },
+        {
+          "token": "button-bg",
+          "value": "transparent"
+        },
+        {
+          "token": "button-shadow",
+          "value": "transparent"
+        },
+        {
+          "token": "button-accent-shadow",
+          "value": "transparent"
+        },
+        {
+          "token": "status-active",
+          "value": "var(--grid-accent)"
+        },
+        {
+          "token": "status-canceled",
+          "value": "#ff5151"
+        },
+        {
+          "token": "status-completed",
+          "value": "var(--grid-accent)"
+        },
+        {
+          "token": "status-paused",
+          "value": "#f5ce75"
+        },
+        {
+          "token": "radius-control",
+          "value": "2px"
+        }
+      ],
+      "variants": [
+        {
+          "id": "clu",
+          "name": "Clu",
+          "attribute": "data-grid-accent",
+          "value": "clu",
+          "tokens": [
+            {
+              "token": "grid-accent",
+              "value": "#ffb454"
+            }
+          ]
+        },
+        {
+          "id": "neon",
+          "name": "Neon",
+          "attribute": "data-grid-accent",
+          "value": "neon",
+          "tokens": [
+            {
+              "token": "grid-accent",
+              "value": "#6dff3f"
+            }
+          ]
+        },
+        {
+          "id": "quorra",
+          "name": "Quorra",
+          "attribute": "data-grid-accent",
+          "value": "quorra",
+          "tokens": [
+            {
+              "token": "grid-accent",
+              "value": "#8aaeff"
+            }
+          ]
+        },
+        {
+          "id": "rinzler",
+          "name": "Rinzler",
+          "attribute": "data-grid-accent",
+          "value": "rinzler",
+          "tokens": [
+            {
+              "token": "grid-accent",
+              "value": "#ff66cc"
+            }
+          ]
+        }
+      ],
+      "assets": [
+        "app-icon-grid",
+        "app-icon-grid-clu",
+        "app-icon-grid-neon",
+        "app-icon-grid-quorra",
+        "app-icon-grid-rinzler",
+        "grid-banner",
+        "grid-banner-still",
+        "acorn-pixel",
+        "leaf"
+      ],
+      "accessibility": {
+        "contrast": "Production Grid values; accents are owned by the modular theme plan.",
+        "forcedColors": "Relies on system colors; outlines from :focus-visible remain visible.",
+        "reducedMotion": "The title glitch animation stops under prefers-reduced-motion.",
+        "acceptanceOwner": ".wiki/refactors/modular-app-themes/index.md"
+      },
+      "nonportable": [
+        "Accent persistence, the title glitch trigger, and the pixel Oakley avatar swap are ACORN behavior.",
+        "Requires CSS color-mix() support."
+      ],
+      "stability": "experimental",
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace[data-theme=grid]",
+          "line": 17
+        }
+      ]
+    }
+  ]
+}

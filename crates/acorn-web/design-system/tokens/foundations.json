@@ -1,0 +1,1011 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "acorn-design-foundations",
+  "tokens": [
+    {
+      "id": "canvas",
+      "cssVariable": "--canvas",
+      "type": "color",
+      "category": "surface",
+      "value": "#1f2229",
+      "description": "Page background behind cards and panels.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "side",
+      "cssVariable": "--side",
+      "type": "color",
+      "category": "surface",
+      "value": "#252931",
+      "description": "Sidebar and secondary panel background.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "card",
+      "cssVariable": "--card",
+      "type": "color",
+      "category": "surface",
+      "value": "#252931",
+      "description": "Card, drawer and default button background.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "border",
+      "cssVariable": "--border",
+      "type": "color",
+      "category": "border",
+      "value": "#3c414e",
+      "description": "Default border and divider color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "text",
+      "cssVariable": "--text",
+      "type": "color",
+      "category": "text",
+      "value": "#abb2bf",
+      "description": "Body text color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "muted",
+      "cssVariable": "--muted",
+      "type": "color",
+      "category": "text",
+      "value": "#969daa",
+      "description": "Secondary text color for metadata and hints.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "hover",
+      "cssVariable": "--hover",
+      "type": "color",
+      "category": "interactive",
+      "value": "#2e333d",
+      "description": "Background of hovered controls and rows.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "active",
+      "cssVariable": "--active",
+      "type": "color",
+      "category": "interactive",
+      "value": "#2e333d",
+      "description": "Background of selected navigation items and rows.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "focus",
+      "cssVariable": "--focus",
+      "type": "color",
+      "category": "interactive",
+      "value": "#61afef",
+      "description": "Focus ring and pressed-toggle color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "heading",
+      "cssVariable": "--heading",
+      "type": "color",
+      "category": "text",
+      "value": "#c0c4ce",
+      "description": "Heading text color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "link",
+      "cssVariable": "--link",
+      "type": "color",
+      "category": "interactive",
+      "value": "#61afef",
+      "description": "Link text color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "code",
+      "cssVariable": "--code",
+      "type": "color",
+      "category": "surface",
+      "value": "#282c34",
+      "description": "Inline and block code background.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "button-shadow",
+      "cssVariable": "--button-shadow",
+      "type": "color",
+      "category": "shadow",
+      "value": "#435675",
+      "description": "Offset shadow color under default buttons.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "button-accent-shadow",
+      "cssVariable": "--button-accent-shadow",
+      "type": "color",
+      "category": "shadow",
+      "value": "#397552",
+      "description": "Offset shadow color under primary buttons.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "status-active",
+      "cssVariable": "--status-active",
+      "type": "color",
+      "category": "status",
+      "value": "#61afef",
+      "description": "Active project status color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "status-canceled",
+      "cssVariable": "--status-canceled",
+      "type": "color",
+      "category": "status",
+      "value": "#e9989e",
+      "description": "Canceled project status color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "status-completed",
+      "cssVariable": "--status-completed",
+      "type": "color",
+      "category": "status",
+      "value": "#98c379",
+      "description": "Completed project status color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "status-paused",
+      "cssVariable": "--status-paused",
+      "type": "color",
+      "category": "status",
+      "value": "#e5c07b",
+      "description": "Paused project status color.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "theme-link",
+      "cssVariable": "--theme-link",
+      "type": "color",
+      "category": "interactive",
+      "value": "var(--link)",
+      "description": "Link color used by theme labels; follows --link.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "code-selection",
+      "cssVariable": "--code-selection",
+      "type": "color",
+      "category": "syntax",
+      "value": "#00b38f59",
+      "description": "Selected text background inside code views.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-call",
+      "cssVariable": "--syntax-call",
+      "type": "color",
+      "category": "syntax",
+      "value": "#61afef",
+      "description": "Syntax highlight color for call tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-deleted",
+      "cssVariable": "--syntax-deleted",
+      "type": "color",
+      "category": "syntax",
+      "value": "#e06c75",
+      "description": "Syntax highlight color for deleted tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-keyword",
+      "cssVariable": "--syntax-keyword",
+      "type": "color",
+      "category": "syntax",
+      "value": "#c678dd",
+      "description": "Syntax highlight color for keyword tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-name",
+      "cssVariable": "--syntax-name",
+      "type": "color",
+      "category": "syntax",
+      "value": "#e5c07b",
+      "description": "Syntax highlight color for name tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-number",
+      "cssVariable": "--syntax-number",
+      "type": "color",
+      "category": "syntax",
+      "value": "#d19a66",
+      "description": "Syntax highlight color for number tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-operator",
+      "cssVariable": "--syntax-operator",
+      "type": "color",
+      "category": "syntax",
+      "value": "#56b6c2",
+      "description": "Syntax highlight color for operator tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-property",
+      "cssVariable": "--syntax-property",
+      "type": "color",
+      "category": "syntax",
+      "value": "#e06c75",
+      "description": "Syntax highlight color for property tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-string",
+      "cssVariable": "--syntax-string",
+      "type": "color",
+      "category": "syntax",
+      "value": "#98c379",
+      "description": "Syntax highlight color for string tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "syntax-type",
+      "cssVariable": "--syntax-type",
+      "type": "color",
+      "category": "syntax",
+      "value": "#e5c07b",
+      "description": "Syntax highlight color for type tokens.",
+      "stability": "stable",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace",
+        "line": 15
+      }
+    },
+    {
+      "id": "grid-accent",
+      "cssVariable": "--grid-accent",
+      "type": "color",
+      "category": "theme-accent",
+      "value": "#64dbea",
+      "description": "Grid accent color that tints Grid surfaces; set by the Grid accent variants. Declared only by the Grid theme.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace[data-theme=grid]",
+        "line": 17
+      }
+    },
+    {
+      "id": "grid-edge",
+      "cssVariable": "--grid-edge",
+      "type": "color",
+      "category": "theme-accent",
+      "value": "color-mix(in srgb,var(--grid-accent) 44%,#172838)",
+      "description": "Grid border color mixed from --grid-accent. Declared only by the Grid theme.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace[data-theme=grid]",
+        "line": 17
+      }
+    },
+    {
+      "id": "button-bg",
+      "cssVariable": "--button-bg",
+      "type": "color",
+      "category": "interactive",
+      "value": "var(--card)",
+      "description": "Button background; falls back to --card when unset. Declared only by the Grid theme.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace[data-theme=grid]",
+        "line": 17
+      }
+    },
+    {
+      "id": "font-family",
+      "cssVariable": "--font-family",
+      "type": "font-family",
+      "category": "typography",
+      "value": "Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif",
+      "description": "Workspace text font stack.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ":root",
+        "line": 1
+      }
+    },
+    {
+      "id": "font-size-base",
+      "cssVariable": "--font-size-base",
+      "type": "font-size",
+      "category": "typography",
+      "value": "14px",
+      "description": "Base text size for workspace content.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ":root",
+        "line": 1
+      }
+    },
+    {
+      "id": "radius-control",
+      "cssVariable": "--radius-control",
+      "type": "dimension",
+      "category": "radius",
+      "value": "6px",
+      "description": "Corner radius of buttons and form controls.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": "button",
+        "line": 10
+      }
+    },
+    {
+      "id": "control-min-height",
+      "cssVariable": "--control-min-height",
+      "type": "dimension",
+      "category": "spacing",
+      "value": "36px",
+      "description": "Minimum height of a button target.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": "button",
+        "line": 10
+      }
+    },
+    {
+      "id": "focus-outline-width",
+      "cssVariable": "--focus-outline-width",
+      "type": "dimension",
+      "category": "interactive",
+      "value": "2px",
+      "description": "Width of the :focus-visible outline drawn in --focus.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": "button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible",
+        "line": 14
+      }
+    },
+    {
+      "id": "duration-hover",
+      "cssVariable": "--duration-hover",
+      "type": "duration",
+      "category": "motion",
+      "value": ".15s",
+      "description": "Duration of workspace button hover and press transitions.",
+      "stability": "experimental",
+      "source": {
+        "kind": "css",
+        "path": "crates/acorn-web/assets/app.css",
+        "selector": ".workspace button,.workspace .dashboard-open,.acorn-tour .driver-popover-footer button",
+        "line": 1971
+      }
+    }
+  ],
+  "assets": [
+    {
+      "id": "acorn",
+      "kind": "brand",
+      "path": "assets/acorn.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "1764cd0673ece55c6643903a212e7535ab0890836d66e6101692c7936d37c3d1",
+      "alt": "ACORN acorn",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/acorn.svg"
+      }
+    },
+    {
+      "id": "acorn-pixel",
+      "kind": "brand",
+      "path": "assets/acorn-pixel.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "0075b31eb83efdbbbedcffec7e140be7552c675b6ccb147a04332504ed58ef1f",
+      "alt": "ACORN pixel acorn",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/acorn-pixel.svg"
+      }
+    },
+    {
+      "id": "leaf",
+      "kind": "brand",
+      "path": "assets/leaf.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "2999ac59bf253c4ac1c0cd79346a6b9bcba83f69e17d633d22cb3861cb327eed",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/leaf.svg"
+      }
+    },
+    {
+      "id": "banner",
+      "kind": "banner",
+      "path": "assets/banner.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "bc5ec7e75e880c8aad5c7f6bcf4e236e1921ab6d36caaa0bb5676222413b5e22",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/banner.svg"
+      }
+    },
+    {
+      "id": "grid-banner",
+      "kind": "banner",
+      "path": "assets/themes/grid/banner.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "a4410fa67d3ee30c2b90d8a8720398a94a04f6c74891053df1af75dddbe2cb66",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/grid/banner.svg"
+      }
+    },
+    {
+      "id": "grid-banner-still",
+      "kind": "banner",
+      "path": "assets/themes/grid/banner-still.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "50a1d6fb4d83f25b1f7f858f9c542a26ebd1cd8265a214b3de0a8732eaaf64ea",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/grid/banner-still.svg"
+      }
+    },
+    {
+      "id": "app-icon-dark",
+      "kind": "icon",
+      "path": "assets/themes/dark/app-icon.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "b62b44c6a1aa0d1cb063d8c57430a56b6212deea281cfe4abb179502a1674479",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/dark/app-icon.svg"
+      }
+    },
+    {
+      "id": "app-icon-light",
+      "kind": "icon",
+      "path": "assets/themes/light/app-icon.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "993a66a8aa8a8d078c32aa431cf6cebc2bd3a9d45767a29d3bd669632bce71a3",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/light/app-icon.svg"
+      }
+    },
+    {
+      "id": "app-icon-retro",
+      "kind": "icon",
+      "path": "assets/themes/retro/app-icon.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "56914045cfcdb487dac680ce2bfe90d42f8d5c3ebc0aada117ed7757b8016661",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/retro/app-icon.svg"
+      }
+    },
+    {
+      "id": "app-icon-uswds",
+      "kind": "icon",
+      "path": "assets/themes/uswds/app-icon.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "f50734db3fd2cd3a1f541a83bccda70a5c755c014bf2edeee1ef840f2cc72bc4",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/uswds/app-icon.svg"
+      }
+    },
+    {
+      "id": "app-icon-grid",
+      "kind": "icon",
+      "path": "assets/themes/grid/app-icon.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "8b7015f07a899ab8529a83d5d0ec6662cc0305c498121d784618e83112d4b52f",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/grid/app-icon.svg"
+      }
+    },
+    {
+      "id": "app-icon-grid-clu",
+      "kind": "icon",
+      "path": "assets/themes/grid/app-icon-clu.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "61fdda00ce7fe1f5193df8b4795d496b0165f2361b884cdcbc6d592c1801bc67",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/grid/app-icon-clu.svg"
+      }
+    },
+    {
+      "id": "app-icon-grid-neon",
+      "kind": "icon",
+      "path": "assets/themes/grid/app-icon-neon.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "456f7d695ac35e4e8e56094cdbd713216b6e61d4285a083f1fa689dbc5314b72",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/grid/app-icon-neon.svg"
+      }
+    },
+    {
+      "id": "app-icon-grid-quorra",
+      "kind": "icon",
+      "path": "assets/themes/grid/app-icon-quorra.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "1cfd2fe010d32233c9084636e2f3b0ec955f75480fd39d250a18422f020442e9",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/grid/app-icon-quorra.svg"
+      }
+    },
+    {
+      "id": "app-icon-grid-rinzler",
+      "kind": "icon",
+      "path": "assets/themes/grid/app-icon-rinzler.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored artwork from docs/src/_assets",
+      "sha256": "813789e68bd4d81ff9751032666434cd6d34c4537968166d1528c13ac18566e7",
+      "alt": "ACORN",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/grid/app-icon-rinzler.svg"
+      }
+    },
+    {
+      "id": "uswds-flag",
+      "kind": "illustration",
+      "path": "assets/themes/uswds/flag.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "ACORN-authored flag artwork; it does not identify an official government website",
+      "sha256": "d8b3378a71602459609cd8be213a3a26be64df64c057e5b7219247177a0ea0e2",
+      "source": {
+        "kind": "artwork",
+        "path": "docs/src/_assets/themes/uswds/flag.svg"
+      }
+    },
+    {
+      "id": "uswds-sprite",
+      "kind": "icon",
+      "path": "assets/icons/uswds-sprite.svg",
+      "mediaType": "image/svg+xml",
+      "license": "uswds",
+      "provenance": "@uswds/uswds 3.14.0 dist/img/sprite.svg plus nine unchanged material-icons paths, as recorded in crates/acorn-web/assets/NOTICE.md",
+      "sha256": "409581dfe45d02abd999772e7fd4231f7e2006ecf834b0e0d165b18b058b64f6",
+      "source": {
+        "kind": "license",
+        "path": "crates/acorn-web/assets/vendor/uswds-sprite.svg"
+      }
+    },
+    {
+      "id": "oakley-bored",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-bored.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "4c8c6e0bd65cce7649bb2545ceb7592d049c72eea8378ef4b9510761b94f140a",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-bored.svg"
+      }
+    },
+    {
+      "id": "oakley-broadcast",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-broadcast.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "0cd966697941e6f8190596ea5f239585cd85ed79a41e34a6a0d02c99df3382f4",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-broadcast.svg"
+      }
+    },
+    {
+      "id": "oakley-double-blink",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-double-blink.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "0ca8115d8f6605d87f676be7f9db4886ef367abe01991dc3d6d5c09ccd93a24a",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-double-blink.svg"
+      }
+    },
+    {
+      "id": "oakley-favicon",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-favicon.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "58b27c36b4265402faca74310224dfcb22264f580f0f839fe332cc8a7a7553e4",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-favicon.svg"
+      }
+    },
+    {
+      "id": "oakley-glance",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-glance.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "f2d8447644a266367864f98a6fcffb946c9bad48b27b1f016c4d50ec532bad91",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-glance.svg"
+      }
+    },
+    {
+      "id": "oakley-hop",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-hop.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "2bcfda8de7d58bbc6f4bd3cbe7599612442a334fcecc1c9d9d405bd0340e49c6",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-hop.svg"
+      }
+    },
+    {
+      "id": "oakley-huh",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-huh.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "b53701e4a61f4d7e834bc93eee684da8800e66d33cc892528916c3b1a2fb134f",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-huh.svg"
+      }
+    },
+    {
+      "id": "oakley-idle",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-idle.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "3e3d50e4476f3bad33d724ff3fd8589c4ef6f9f2825a4882daafbe6d1700ca32",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-idle.svg"
+      }
+    },
+    {
+      "id": "oakley-news",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-news.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "c109b8f929db2abd004758fd3c71be2f51a49f902785b65bb299c279e7c0b42e",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-news.svg"
+      }
+    },
+    {
+      "id": "oakley-sleeping",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-sleeping.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "7fe15d8e2e2f345e25799d0b1876ec42c7760178ad080fe151d167a06fbdee9f",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-sleeping.svg"
+      }
+    },
+    {
+      "id": "oakley-speaking",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-speaking.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "ac517d6397116c4d8e1d155ffb93f484816a7a914af2ceba3c91ff55a06d002b",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-speaking.svg"
+      }
+    },
+    {
+      "id": "oakley-thinking",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-thinking.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "b3ec6ad929dcb98f99d330c51a1cabcda0d56998f5dd7e8fb5dd2d6f693e5299",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-thinking.svg"
+      }
+    },
+    {
+      "id": "oakley-wiggle",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-wiggle.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "13d1effdc053d2d971d84e2997ab60c3f1fe201a7d7e65bea643347d31df2d29",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-wiggle.svg"
+      }
+    },
+    {
+      "id": "oakley-wink",
+      "kind": "avatar",
+      "path": "assets/oakley/oakley-wink.svg",
+      "mediaType": "image/svg+xml",
+      "license": "acorn-mit",
+      "provenance": "Generated by crates/acorn-web/design-system/oakley/gen-oakley.mjs",
+      "sha256": "f4f1bb1fe9c94dcc9956976054b640342a44cbb7cbd9ca2e2cc833d187e1fd41",
+      "source": {
+        "kind": "artwork",
+        "path": "crates/acorn-web/design-system/oakley/svg/oakley-wink.svg"
+      }
+    }
+  ],
+  "licenses": [
+    {
+      "id": "acorn-mit",
+      "name": "ACORN MIT License",
+      "spdx": "MIT",
+      "path": "licenses/ACORN-MIT.txt",
+      "attribution": "Copyright (c) 2025 Jason Wohlgemuth and Audrey Carson"
+    },
+    {
+      "id": "uswds",
+      "name": "U.S. Web Design System license",
+      "spdx": "Apache-2.0 AND CC0-1.0",
+      "path": "licenses/USWDS.txt",
+      "attribution": "@uswds/uswds 3.14.0"
+    }
+  ]
+}

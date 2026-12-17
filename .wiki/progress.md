@@ -1005,3 +1005,9 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 - Next action: none for URN.
 
 Git commit message: Complete browser and gather URN support and require mintable RAD identifiers
+
+## Implementation — Published workspace design system
+
+- Plan: `.wiki/refactors/published-workspace-design-system.md`; WDS-01–03 accepted and pruned into its current assessment. WDS-04 is ready.
+- WDS-03 (2026-12-17, cloud session): `design-system/build.mjs` generates tokens, themes, assets and licenses from `assets/app.css` without changing it. `build.mjs --check`, the Chromium token parity test, 10 schema tests, Oxlint, Oxfmt and Stylelint passed. Existing-theme screenshots and Pages base-path checks were not run because no page loads `tokens.css` yet.
+- Next action: WDS-04 regenerates `components.json` as a schema 1.0.0 recipe set that references the frozen token and asset IDs.
