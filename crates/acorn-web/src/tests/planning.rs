@@ -1386,7 +1386,9 @@ fn test_repository_wiki_loads_every_plan_and_epic() {
 fn test_sample_is_synthetic_bounded_wiki_data() {
     let files = sample::files();
     let prefix = format!("{}/.wiki/", sample::FOLDER);
-    assert!(files.iter().all(|file| file.path.starts_with(&prefix) && !file.content.contains("://")));
+    // The SVG namespace is a name, not a link; data URLs carry no `://`.
+    let linkless = |content: &str| !content.replace("http://www.w3.org/2000/svg", "").contains("://");
+    assert!(files.iter().all(|file| file.path.starts_with(&prefix) && linkless(&file.content)));
     assert!(files.iter().map(|file| file.content.len()).sum::<usize>() < 64 * 1024);
 }
 #[test]
