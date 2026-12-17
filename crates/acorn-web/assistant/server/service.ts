@@ -3,6 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Config } from "./config.ts";
 import { BODY_LIMIT, parseChatRequest, type Answer, type ChatRequest } from "./contract.ts";
+import { checkProposals } from "./fixes.ts";
 import { fixtureAnswer } from "./fixture.ts";
 import { openAiAnswer } from "./openai.ts";
 
@@ -162,7 +163,10 @@ export const createService = (
       : await answer(parsed, controller.signal).then(
           (result) => ({
             status: 200,
-            body: { ...result, provenance: { provider: config.provider, model: config.model } },
+            body: {
+              ...checkProposals(result, parsed),
+              provenance: { provider: config.provider, model: config.model },
+            },
           }),
           () =>
             controller.signal.aborted &&

@@ -1,5 +1,5 @@
 use super::context::missing_validation;
-use super::display::{Grounding, ReplyView};
+use super::display::{apply_edits, EditView, Grounding, ReplyView};
 use super::{
     chat_body, fingerprint, format_of, service_origin, ChatOutcome, Service, SharedDiagnostic, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT,
 };
@@ -302,4 +302,25 @@ fn test_context_keeps_a_current_validation() {
     };
     assert_eq!(missing_validation(&markdown), None);
     assert_eq!(missing_validation(&Workspace::default()), None);
+}
+#[test]
+fn test_display_proposal_edits_must_apply_once_and_change_text() {
+    let sent = SharedSource::project(&file("a.json", "{\"a\": 1, \"b\": 1}"), None).unwrap();
+    let body = |expected: &str, replacement: &str| json!({"text":"x","provenance":{},"grounding":"general","references":[],"cards":[{"kind":"proposal","id":"p","summary":"s","fingerprint":sent.fingerprint,"edits":[{"expected":expected,"replacement":replacement}]}]});
+    let current = |expected: &str, replacement: &str| {
+        ReplyView::from_body(&body(expected, replacement), Some(&sent))
+            .unwrap()
+            .proposals
+            .first()
+            .is_some_and(|proposal| proposal.current)
+    };
+    assert!(current("\"a\": 1", "\"a\": 2"));
+    assert!(!current("1", "2"));
+    assert!(!current("\"c\"", "\"d\""));
+    assert!(!current("\"a\": 1", "\"a\": 1"));
+    let edits = [EditView {
+        expected: "a".into(),
+        replacement: "$0".into(),
+    }];
+    assert_eq!(apply_edits("abc", &edits).as_deref(), Some("$0bc"));
 }

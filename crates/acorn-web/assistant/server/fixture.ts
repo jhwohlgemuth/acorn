@@ -40,16 +40,16 @@ const finding = (request: ChatRequest): Answer =>
       }
     : unsupported();
 
+const TITLE = /"title":\s*"([^"\\\n]{1,200})"/u;
+
+/** The contract example edit, or a deterministic title revision that ACORN can revalidate. */
 const proposal = (request: ChatRequest): Answer => {
   const source = request.source;
-  const line = source?.content
-    .split("\n")
-    .find((candidate) => candidate.trim().length > 0)
-    ?.slice(0, 4096);
+  const title = source ? TITLE.exec(source.content) : null;
   const edit = source?.content.includes(EXAMPLE)
     ? { expected: EXAMPLE, replacement: '"title": "1"' }
-    : line
-      ? { expected: line, replacement: line.trimEnd() }
+    : title
+      ? { expected: title[0], replacement: `"title": "${title[1]} (reviewed)"` }
       : null;
   const grounded = (source?.validation?.diagnostics.length ?? 0) > 0;
   return source && edit

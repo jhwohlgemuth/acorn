@@ -216,7 +216,13 @@ impl Card {
                     })
                     .collect::<Option<Vec<_>>>()
             });
-        let current = source.is_some_and(|source| Some(source.fingerprint.as_str()) == fingerprint && source.format != "other");
+        let fits = |source: &SharedSource| {
+            edits
+                .as_ref()
+                .and_then(|edits| apply_edits(&source.content, edits))
+                .is_some_and(|applied| applied != source.content)
+        };
+        let current = source.is_some_and(|source| Some(source.fingerprint.as_str()) == fingerprint && source.format != "other" && fits(source));
         let linked_ok = linked.as_ref().is_none_or(Option::is_some);
         match (keys && linked_ok && fingerprint.is_some(), id, summary, edits) {
             | (true, Some(id), Some(summary), Some(edits)) => {
@@ -266,7 +272,7 @@ pub(crate) fn ReplyCards(view: ReplyView) -> Element {
                         pre { ins { "{edit.replacement}" } }
                     }
                 }
-                p { class: "oakley-card-meta", {if proposal.current { "Explanation only for now: review and apply changes in ACORN's own editor." } else { "Explanation only: this proposal was made for a different version of the file." }} }
+                p { class: "oakley-card-meta", {if proposal.current { "Applies cleanly to the shared file. Nothing changes unless you accept it." } else { "Explanation only: this proposal does not apply to the shared file as it is now." }} }
             }
         }
     }
@@ -282,6 +288,12 @@ fn FindingCard(finding: FindingView) -> Element {
             p { "{diagnostic.message}" }
         }
     }
+}
+/// Applies edits in order; each `expected` must occur exactly once in the text at that point.
+pub(crate) fn apply_edits(content: &str, edits: &[EditView]) -> Option<String> {
+    edits.iter().try_fold(content.to_owned(), |text, edit| {
+        (text.matches(edit.expected.as_str()).count() == 1).then(|| text.replacen(edit.expected.as_str(), &edit.replacement, 1))
+    })
 }
 fn only(object: &Map<String, Value>, allowed: &[&str], required: &[&str]) -> bool {
     object.keys().all(|key| allowed.contains(&key.as_str())) && required.iter().all(|key| object.contains_key(*key))

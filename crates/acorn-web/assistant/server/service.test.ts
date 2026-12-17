@@ -6,6 +6,9 @@ import { createServer, type Server } from "node:http";
 import { after, before, describe, test } from "node:test";
 import { exactOrigin, loadConfig, providerBase, type Config } from "./config.ts";
 import { parseChatRequest, type ChatRequest } from "./contract.ts";
+import { modelProposals } from "./agent.ts";
+import { applyEdits, checkProposals } from "./fixes.ts";
+import { fixtureAnswer } from "./fixture.ts";
 import { openAiAnswer, toAnswer, userContent } from "./openai.ts";
 import { createService } from "./service.ts";
 
@@ -461,5 +464,121 @@ describe("openai-compatible provider", () => {
     });
     assert.ok(!logs.join("").includes("provider-secret"));
     await close(service);
+  });
+});
+
+describe("fix proposals", () => {
+  const source = example.source!;
+  const proposal = (
+    edits: { expected: string; replacement: string }[],
+    fingerprintValue = source.fingerprint,
+  ) => ({
+    kind: "proposal" as const,
+    id: "p",
+    summary: "s",
+    fingerprint: fingerprintValue,
+    edits,
+  });
+  const answer = (card: ReturnType<typeof proposal>) => ({
+    text: "x",
+    grounding: "general" as const,
+    references: [],
+    cards: [card],
+  });
+
+  test("edits apply in order only when each expected text occurs once", () => {
+    assert.equal(
+      applyEdits('{"a": 1, "b": 1}', [{ expected: '"a": 1', replacement: '"a": 2' }]),
+      '{"a": 2, "b": 1}',
+    );
+    assert.equal(applyEdits('{"a": 1, "b": 1}', [{ expected: "1", replacement: "2" }]), null);
+    assert.equal(applyEdits("abc", [{ expected: "x", replacement: "y" }]), null);
+    assert.equal(applyEdits("abc", [{ expected: "a", replacement: "$&$&" }]), "$&$&bc");
+  });
+
+  test("proposals that do not apply to the sent source are dropped", () => {
+    const good = [{ expected: '"title": 1', replacement: '"title": "1"' }];
+    assert.equal(checkProposals(answer(proposal(good)), example).cards.length, 1);
+    assert.equal(
+      checkProposals(answer(proposal(good, fingerprint("other"))), example).cards.length,
+      0,
+    );
+    assert.equal(
+      checkProposals(answer(proposal([{ expected: "missing", replacement: "x" }])), example).cards
+        .length,
+      0,
+    );
+    assert.equal(
+      checkProposals(
+        answer(proposal([{ expected: '"title": 1', replacement: '"title": 1' }])),
+        example,
+      ).cards.length,
+      0,
+    );
+    assert.equal(
+      checkProposals(answer(proposal(good)), { ...example, source: { ...source, format: "other" } })
+        .cards.length,
+      0,
+    );
+    assert.equal(
+      checkProposals(answer(proposal(good)), { message: "x", turns: [] }).cards.length,
+      0,
+    );
+  });
+
+  test("model proposals carry only summary, finding and edits", () => {
+    const cards = modelProposals(
+      {
+        proposals: [
+          {
+            summary: "Quote it.",
+            diagnostic: 0,
+            path: "/etc/passwd",
+            command: "rm -rf /",
+            edits: [{ expected: '"title": 1', replacement: '"title": "1"' }],
+          },
+          { summary: "Bad.", edits: [{ expected: "nowhere", replacement: "x" }] },
+          { summary: "No edits.", edits: [] },
+        ],
+      },
+      example,
+    );
+    assert.deepEqual(cards, [
+      {
+        kind: "proposal",
+        id: "proposal-1",
+        summary: "Quote it.",
+        fingerprint: source.fingerprint,
+        diagnostic: 0,
+        edits: [{ expected: '"title": 1', replacement: '"title": "1"' }],
+      },
+    ]);
+    assert.deepEqual(
+      modelProposals(
+        { proposals: [{ summary: "x", edits: [{ expected: "a", replacement: "b" }] }] },
+        { message: "x", turns: [] },
+      ),
+      [],
+    );
+  });
+
+  test("the fixture revises a real title", async () => {
+    const content = '{\n  "title": "Alpha"\n}';
+    const request = {
+      message: "fixture:proposal",
+      turns: [],
+      source: { label: "a.json", format: "json", content, fingerprint: fingerprint(content) },
+    };
+    const result = checkProposals(
+      await fixtureAnswer(request, new AbortController().signal),
+      request,
+    );
+    assert.deepEqual(result.cards[0], {
+      kind: "proposal",
+      id: "fixture-title-string",
+      summary: "Make the title a string.",
+      fingerprint: fingerprint(content),
+      edits: [{ expected: '"title": "Alpha"', replacement: '"title": "Alpha (reviewed)"' }],
+    });
   });
 });

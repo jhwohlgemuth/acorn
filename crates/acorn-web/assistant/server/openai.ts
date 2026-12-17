@@ -7,6 +7,7 @@ import {
   type ChatRequest,
   type Grounding,
 } from "./contract.ts";
+import { modelProposals } from "./agent.ts";
 import { ProviderError } from "./fixture.ts";
 
 export type OpenAiSettings = { baseUrl: string; model: string; key: string | null };
@@ -18,6 +19,7 @@ const SYSTEM = [
   'Answer with one JSON object: {"text": string, "grounding": "diagnostic" | "general" | "unsupported", "references": [{"diagnostic": n}]}.',
   'Use "diagnostic" only when the answer is about the numbered diagnostics provided, and reference each one you discuss by its index.',
   'Use "general" for general knowledge and "unsupported" for requests outside research metadata.',
+  'Optionally add "proposals": [{"summary": string, "diagnostic": n, "edits": [{"expected": exact text from the file, "replacement": string}]}] to suggest changes. Each "expected" must occur exactly once in the file. Proposals are shown for review and never applied automatically.',
 ].join("\n");
 
 /** Builds the user content: the message, then the selected source and numbered diagnostics as labeled data. */
@@ -83,12 +85,14 @@ export const toAnswer = (content: string, request: ChatRequest): Answer | null =
     text: [...text].slice(0, REPLY_TEXT).join(""),
     grounding,
     references: grounding === "diagnostic" ? references : [],
-    cards:
-      grounding === "diagnostic"
+    cards: [
+      ...(grounding === "diagnostic"
         ? references
-            .slice(0, 8)
+            .slice(0, 4)
             .map((reference) => ({ kind: "finding" as const, diagnostic: reference.diagnostic }))
-        : [],
+        : []),
+      ...modelProposals(object, request),
+    ],
   };
   return answerFits(answer, request) ? answer : null;
 };

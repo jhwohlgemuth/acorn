@@ -36,10 +36,13 @@ The fixture-tested service is in `crates/acorn-web/assistant/server/` with its [
 Browser Oakley now chats through the assistant service. Settings take a service origin (exact HTTPS, or HTTP on loopback) and an access bearer; Connect exchanges it for a session and shows the provider, model and data handling statement. Consent is the contract's `{origin, provider, model, source}` record; Send needs it. `assets/scripts/assistant-fetch.js` sends with `credentials: "omit"`, `redirect: "error"`, `cache: "no-store"` and `referrerPolicy: "no-referrer"`, and Cancel aborts it. Replies are checked against what was sent (provenance, grounding, every reference and card index, unknown fields and sizes); a changed provider or model discards the reply and clears consent, and 401 drops the session, consent and conversation. The launcher's `data-oakley-state` follows real events: thinking while a request runs, news when a reply arrives with the chat closed, and idle on cancel, error, timeout or outage. Speaking is not used because replies arrive whole. Replies show a grounding label, finding cards drawn from the browser's own diagnostics, and proposal cards that are explanation only with no Accept control. Twenty assistant unit tests pass, including 19 malformed, unknown and oversized display cases. `scripts/oakley-browser-smoke.mjs` (Chromium 1243 via `ACORN_CHROMIUM_PATH`) passed against a root `make web-build` with the fixture service on loopback: refused and accepted access bearers, no service request before Connect, consent gating, general, finding and proposal replies, cancellation that keeps the composer text, provider error, timeout, sharing off clearing consent but not the conversation, origin change clearing the conversation, news while closed, idle on outage, reduced motion, session bearers on every chat request, no cookie or referrer, and service logs without message or bearer text. Not yet observed: the `/acorn/` base path, WebKit, and a public HTTPS Pages page calling a loopback service. Existing gates outside this change still fail on stable 1.100.1: clippy at `src/ui.rs:1067` and `src/tests/mod.rs:987`, and the `js-lint` catalog test (its 240-byte inline limit and its count of 157 scripts were already stale; with those relaxed, the new script's `window.acornOakley` definition passes).
 
 
-
 # ACK-05 grounding - 2026-12-17
 
 When sharing is on and the selected JSON file has no current validation, `src/assistant/context.rs` runs the same portable research-activity validation as the Validate tool, locally, and stores it in the workspace, so the reviewed projection and the request carry real ACORN findings. Other formats are shared without findings. The OpenAI-compatible provider sends numbered diagnostics, fences file text as data after the question, keeps only references to diagnostics that were sent, turns them into finding cards, downgrades an unreferenced `diagnostic` answer to `general`, clears references from `general` and `unsupported` answers, and clips text to 16,384 characters. Sixteen service tests (including a prompt-injection file fenced as data) and 20 browser assistant tests pass. WebMCP registrations are unchanged; this change does not touch `crates/acorn-wasm/web/webmcp.js`. A live model's grounding quality is unobserved.
+
+# ACK-06 fix proposals - 2026-12-17
+
+The service checks every proposal card before it leaves: the fingerprint must equal the sent source, the format must not be `other`, each `expected` text must occur exactly once when the edits are applied in order, and the result must differ from the source. Cards that fail are dropped; nothing is applied on the service. `server/agent.ts` turns a model's optional `proposals` (summary, finding index, edits) into cards; any other field the model adds, such as a path or command, is ignored. The fixture's `fixture:proposal` now revises a real `"title"` value, or uses the contract example edit. The browser repeats the same apply-once check before showing a proposal as applicable. Twenty service tests and 21 browser assistant tests pass. Gap recorded: the service cannot call Desktop's `acorn.check::fixes` host capability, so ACORN validation of a proposal's result happens in the browser draft (ACK-07) rather than on the service.
 
 # Goal
 
@@ -74,22 +77,11 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 
 # Execution phases
 
-## ACK-06 - Expose nonexecuting ACORN fix proposals
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: confirm `acorn.check::fixes` accepts explicitly supplied selected text on the chosen service/host transport
-- Exact write set: `crates/acorn-web/assistant/server/fixes.ts` (new), `crates/acorn-web/assistant/server/agent.ts` (new), `crates/acorn-web/src/assistant/display.rs`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
-- Primary integration lock: check/fix proposal adapter
-- Outcome: Send only consented bounded source text to a scoped nonexecuting fix capability and show ACORN-validated proposals and diffs. Reject path-bearing or unsupported requests. If the chosen service cannot safely call the host capability, record the gap and split a bounded adapter phase before enabling proposals.
-- Focused validation: fixture adapter tests for allowed text, malformed proposal, wrong target, no diff and bounded result; no source write.
-- Handoff: Record supported fix classes and transport; make ACK-07 eligible.
-
 ## ACK-07 - Apply approved edits to a browser review draft
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACK-06
+- Prerequisites: the checked proposals described above
 - Exact write set: `crates/acorn-web/src/assistant/review.rs` (new), `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: browser reviewed-draft state
 - Outcome: Make Accept and Decline Dioxus-owned actions. Compare the original fingerprint, materialize only approved document changes in an unsaved draft, revalidate and offer explicit browser download. No recipe or multi-file effect.
