@@ -40,13 +40,12 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the owner's top priority (2026-12-16); ACK-02 and ACK-04 follow and can also run in parallel. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+Each row names its plan-defined primary lock; secondary shared files still require coordination. ACRE extraction and CFB-03 (2026-12-17) have landed; the other CFB phases wait on the owner's CFB decisions. ACK-02 and ACK-04 follow and can also run in parallel. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with AUD-02. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| CFB-03 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | browser workspace loader |
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
@@ -116,6 +115,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | Child phases own locks |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-12 (blocked) | Workspace graph |
+| [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | CFB-01 (blocked) | Workspace graph |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
 | [Release-gated Beam inference integration](features/beam-inference-integration.md) | BEAM-01 (blocked) | Beam adoption decision |
 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | browser and desktop template acceptance |

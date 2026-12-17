@@ -564,174 +564,162 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
         if diagnostic_token { "Yes" } else { "No" }
     );
     rsx! {
-            p { class: "load-caption muted", "Open research activity data" }
-            div { id: "local-entry", class: "load-tiles",
-                div { class: "load-tile",
-                    button { id: "home-source-trigger", class: "tile-action", "aria-expanded": choose(), "aria-controls": "loader-choices", onclick: move |_| { url_open.set(false); templates_open.set(false); choose.toggle(); }, span { class: "tile-icon folder-icon", "aria-hidden": "true", Icon { name: "folder-open" } } strong { "Open file or folder" } small { "Files, folders or URL" } }
-                    if choose() { div { id: "loader-choices", class: "actions", "aria-label": "Choose content source",
-                        div { class: "load-pick", role: "group", "aria-label": "Open from this device",
-                            button { onclick: move |_| { choose.set(false); script::pick_workspace_file(); }, Icon { name: "file" } "Files" }
-                            button { onclick: move |_| { choose.set(false); script::pick_workspace_folder(); }, Icon { name: "folder-open" } "Folder" }
-                        }
-                        button { title: "Load only the planning wiki from a folder", onclick: move |_| { choose.set(false); script::pick_workspace_wiki(); }, Icon { name: "planning" } "Wiki" }
-                        button { onclick: move |_| { choose.set(false); url_open.set(true); script::focus_url_loader(); }, Icon { name: "link" } "URL" }
-                    } }
-                }
-                div { class: "load-tile", button { r#type: "button", class: "tile-action", "data-template-trigger": "true", "aria-expanded": templates_open(), onclick: move |_| { choose.set(false); url_open.set(false); templates_open.toggle(); }, span { class: "tile-icon", "aria-hidden": "true", Icon { name: "filecheck" } } strong { "Start from template" } small { "JSON or YAML" } } }
-                div { class: "load-tile", "data-workspace-drop": "true", button { class: "tile-action", onclick: move |_| { templates_open.set(false); script::pick_workspace_file(); }, span { class: "tile-icon upload-icon", "aria-hidden": "true", Icon { name: "download" } } strong { "Drop content" } small { "Drop files or folders" } } }
-                if templates_open() { div { class: "home-template-picker", TemplatePicker { onselect: move |template| { templates_open.set(false); ontemplate.call(template); } } } }
-            }
-            if url_open() { div { class: "source-tray home-source-tray", role: "region", "aria-label": "Load content options",
-                onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); close_url(); } },
-                div { class: "source-tray-heading", span { Icon { name: "link" } "Bring a link" }
-                    button { r#type: "button", class: "source-close", "aria-label": "Close content loader", onclick: move |_| close_url(), "×" }
-                }
-                UrlFileInput { limit: session::FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
-                    remote_success.set(String::new());
-                    let next = workspace().replace(Selection { files: vec![file], skipped: 0 });
-                    input.set(next.content()); workspace.set(next); report_load(message, message_tone, "File loaded. Choose Portfolio to validate and explore activities.".into(), LoadTone::Success); close_url();
+        p { class: "load-caption muted", "Open research activity data" }
+        div { id: "local-entry", class: "load-tiles",
+            div { class: "load-tile",
+                button { id: "home-source-trigger", class: "tile-action", "aria-expanded": choose(), "aria-controls": "loader-choices", onclick: move |_| { url_open.set(false); templates_open.set(false); choose.toggle(); }, span { class: "tile-icon folder-icon", "aria-hidden": "true", Icon { name: "folder-open" } } strong { "Open file or folder" } small { "Files, folders or URL" } }
+                if choose() { div { id: "loader-choices", class: "actions", "aria-label": "Choose content source",
+                    div { class: "load-pick", role: "group", "aria-label": "Open from this device",
+                        button { onclick: move |_| { choose.set(false); script::pick_workspace_file(); }, Icon { name: "file" } "Files" }
+                        button { onclick: move |_| { choose.set(false); script::pick_workspace_folder(); }, Icon { name: "folder-open" } "Folder" }
+                    }
+                    button { title: "Load only the planning wiki from a folder", onclick: move |_| { choose.set(false); script::pick_workspace_wiki(); }, Icon { name: "planning" } "Wiki" }
+                    button { onclick: move |_| { choose.set(false); url_open.set(true); script::focus_url_loader(); }, Icon { name: "link" } "URL" }
                 } }
-            } }
-            p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "{session::LIMITS_LABEL}" }
-            details { class: "remote-entry", open: remote_open(), summary {
-                "Open a " span { class: "repository-name repository-github", img { src: asset!("/assets/generated/github.svg"), alt: "", width: "16", height: "16" } "GitHub" }
-                " or " span { class: "repository-name", img { src: asset!("/assets/generated/gitlab.svg"), alt: "", width: "16", height: "16" } "GitLab" } " bucket"
             }
-            form { class: "remote-loader", onsubmit: move |event| async move {
-                event.prevent_default();
-                if !remote_loading() {
-                remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); remote_success.set(String::new()); message.set(String::new());
-                remote_progress.set(json!({"stage":"Connecting to repository…"}));
-                let before = workspace();
-                let requested_ref = remote_ref();
-                let result = script::load_remote_bucket(&remote_url(), &requested_ref, remote_scope(), move |value| remote_progress.set(value)).await;
-                match result {
-                    Ok(value) => {
-                        if let Ok(saved) = serde_json::from_value::<BucketHistory>(value.get("history").cloned().unwrap_or(Value::Null)) { history.set(saved); }
-                        if let Some(error) = value.get("error").and_then(Value::as_str) {
-                            remote_diagnostic.set(value.get("diagnostic").cloned().unwrap_or(Value::Null));
-                            remote_error.set(error.to_owned());
-                        }
-                        else {
-                            let mut loaded = value.get("ok").cloned().unwrap_or(Value::Null);
-                            let bucket = serde_json::from_value::<WorkspaceBucket>(json!({"source":loaded.get("source"),"reference":loaded.get("reference"),"file":loaded.get("file")}));
-                            let unavailable = loaded.get("unavailable").and_then(Value::as_u64).unwrap_or(0);
-                            let incomplete = unavailable > 0 || ["fileLimit", "invalidContent", "totalLimit"].iter().any(|key| loaded.get("reasons").and_then(|reasons| reasons.get(key)).and_then(Value::as_u64).unwrap_or(0) > 0);
-                            let rejected = rejected_summary(loaded.get("rejected"));
-                            if let Some(object) = loaded.as_object_mut() { object.remove("source"); object.remove("reference"); object.remove("file"); object.remove("unavailable"); object.remove("reasons"); object.remove("rejected"); }
-                            match serde_json::from_value::<Selection>(loaded) {
-                                Ok(selection) if selection.files.is_empty() => remote_error.set("No supported files were found in this bucket. Your previous session is unchanged.".into()),
-                                Ok(selection) => {
-                                    remote_progress.set(json!({"stage":format!("Validating {} downloaded files…", selection.files.len())}));
-                                    let prepared = if incomplete { Err(format!("The download was incomplete or exceeded limits ({}). Existing buckets are unchanged; resolve these files before retrying: {rejected}", session::LIMITS_LABEL)) }
-                                        else { bucket.map_err(|_| "Repository provenance or refresh selection is missing".to_string()).and_then(|bucket| before.with_bucket(selection, bucket)) };
-                                    match prepared {
-                                        Ok(mut next) => {
-                                            let pending = next.files.iter().filter(|file| !next.validations.contains_key(&file.path) && matches!(MimeType::from(file.path.as_str()), MimeType::Json)).cloned().collect();
-                                            next.validations.extend(validate_files(pending).await.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message})))));
-                                            if workspace.read().files != before.files || workspace.read().buckets != before.buckets || workspace.read().source != before.source {
-                                                remote_error.set("Workspace changed while loading. Existing data was preserved; try again.".into());
-                                            } else {
-                                                next.selected = workspace.read().selected.clone().filter(|path| next.files.iter().any(|file| &file.path == path)).or(next.selected);
-                                                remote_success.set(format!("{} buckets · {} files · {} entries skipped · {unavailable} downloads unavailable.", next.buckets.len(), next.files.len(), next.skipped));
-                                                input.set(next.content()); workspace.set(next);
-                                            }
-                                        },
-    Err(message) => remote_error.set(message),
-                                    }
-                                },
-                                Err(_) => remote_error.set("The repository returned an invalid file selection. Your previous session is unchanged.".into()),
-                            }
-                        }
-                    },
-                    Err(_) => remote_error.set("Could not load this repository. Your previous session is unchanged.".into()),
-                }
-                remote_loading.set(false);
-                }
-            },
-                div { class: "remote-scope",
-                    ChoiceField { label: "Load", value: remote_scope().to_owned(), disabled: remote_loading(), choices: vec![("bucket".to_owned(), "Bucket".to_owned(), "Projects and any planning wiki"), ("wiki".to_owned(), "Wiki only".to_owned(), "Only the .wiki folder at the target")], width: 96, widths: Vec::new(), onchange: move |value: String| remote_scope.set(if value == "wiki" { "wiki" } else { "bucket" }) }
-                    p { class: "small muted", if remote_scope() == "wiki" { "Loads only the .wiki folder at the repository or folder URL; projects stay out." } else { "Loads research projects and any .wiki planning folders at the target." } }
-                }
-                label { class: "field", "Repository or URL" input { r#type: "text", required: true, disabled: remote_loading(), value: remote_url(), oninput: move |event| remote_url.set(event.value()), list: "bucket-repositories", autocomplete: "off", placeholder: "owner/repo or https://gitlab.example.org/group/project", spellcheck: "false" } }
-                datalist { id: "bucket-repositories", for repository in &history.read().repositories { option { value: repository.clone() } } }
-                datalist { id: "bucket-refs", for reference in &history.read().refs { option { value: reference.clone() } } }
-                details { class: "repository-options", summary { Icon { name: "shuffle" } "Branch / tag / commit" }
-                    label { class: "field", "Reference (optional)" input { disabled: remote_loading(), value: remote_ref(), oninput: move |event| remote_ref.set(event.value()), list: "bucket-refs", autocomplete: "off", placeholder: "Repository default", spellcheck: "false" } }
-                }
-                details { class: "repository-credential", summary { Icon { name: "shield" } "Private repository access" }
-                    p { class: "small muted", "Tokens are stored separately for each provider and HTTPS host. Redirects to another host are rejected. GitLab needs read_api; GitHub needs Contents read." }
-                    p { class: "small",
-                        if credential_host().is_empty() { "Enter a valid repository URL before saving a token." }
-                        else if credential_status().is_empty() { "No token stored for {credential_host}." }
-                        else { "Token •••••••• stored for {credential_status}." }
-                    }
-                    label { class: "field", "Access token" input { id: "repository-token", r#type: "password", disabled: credential_host().is_empty(), autocomplete: "off", spellcheck: "false" } }
-                    p { class: "small muted", "The token survives reloads, stays separate from workspace data, and is cleared when the tab session ends." }
-                    div { class: "actions credential-actions", button { r#type: "button", class: "primary", disabled: credential_host().is_empty(), onclick: move |_| async move {
-                        let url = remote_url();
-                        let result = script::set_workspace_credential(&url).await;
-                        match result {
-                            Ok(value) => if let Some(status) = value.get("status").and_then(Value::as_str) { credential_host.set(status.to_owned()); credential_status.set(status.to_owned()); credential_message.set("Token stored for this tab. It will be verified when you load a repository.".into()); credential_error.set(String::new()); } else { credential_error.set(value.get("error").and_then(Value::as_str).unwrap_or("Enter a valid access token.").to_owned()); credential_message.set(String::new()); },
-                            Err(_) => { credential_error.set("Could not store the repository token. Try again.".into()); credential_message.set(String::new()); },
-                        }
-                    }, if credential_host().is_empty() { "Save token" } else { "Save token for {credential_host}" } }
-                    button { r#type: "button", class: "danger", disabled: credential_status().is_empty(), onclick: move |_| async move {
-                        let url = remote_url();
-                        if matches!(script::clear_workspace_credential(&url).await, Ok(true)) {
-                            credential_status.set(String::new()); credential_message.set(format!("Token removed for {}.", credential_host())); credential_error.set(String::new());
-                        } else {
-                            credential_error.set("Could not remove the repository token from this tab.".into()); credential_message.set(String::new());
-                        }
-                    }, "Remove token" } }
-                    if !credential_message().is_empty() { p { role: "status", class: "status", "{credential_message}" } }
-                    if !credential_error().is_empty() { p { role: "alert", class: "error", "{credential_error}" } }
-                }
-                div { class: "remote-submit-actions",
-                    button { r#type: "submit", disabled: remote_loading() || remote_url().trim().is_empty(), "aria-busy": remote_loading(), Icon { name: "download" } if remote_loading() { "Loading…" } else { "Add / refresh bucket" } }
-                    if remote_loading() { button { r#type: "button", onclick: move |_| { script::cancel_remote_load(); }, "Cancel" } }
-                }
-                p { class: "small muted", "Public repositories, folder or file URLs. For branches containing /, enter the full branch above. Adding retains other sources. Loading the same repository folder refreshes that bucket. Local file, folder and sample loads replace the workspace." }
-                if !remote_success().is_empty() { div { class: "status bucket-success", role: "status", span { "{remote_success}" } } }
-                div { class: "actions small muted", span { "Recent inputs are remembered in this browser." }
-                    button { r#type: "button", class: "small danger", disabled: remote_loading() || (history.read().repositories.is_empty() && history.read().refs.is_empty()), onclick: move |_| {
-                        script::clear_remote_history(); history.set(BucketHistory::default());
-                    }, "Clear suggestions" }
-                }
-                if remote_loading() { div { class: "bucket-progress",
-                    p { role: "status", "{remote_progress()[\"stage\"].as_str().unwrap_or(\"Loading repository…\")}"
-                        if let (Some(completed), Some(total)) = (remote_progress().get("completed").and_then(Value::as_u64), remote_progress().get("total").and_then(Value::as_u64)) {
-                            " · {completed} of {total} files"
-                        }
-                    }
-                    if let (Some(completed), Some(total)) = (remote_progress().get("completed").and_then(Value::as_u64), remote_progress().get("total").and_then(Value::as_u64).filter(|total| *total > 0)) {
-                        progress { value: "{completed}", max: "{total}", "aria-label": "Repository files downloaded" }
-                    } else { progress { "aria-label": "Repository loading" } }
-                } }
-                if !remote_error().is_empty() && !diagnostic_host.is_empty() {
-                    section { class: "repository-error", role: "alert", h3 { "{diagnostic_title}" } p { "{diagnostic_description}" }
-                        dl { class: "repository-error-details",
-                            div { dt { "Target" } dd { code { "{diagnostic_host}" } } }
-                            div { dt { "Stage" } dd { "{diagnostic_stage}" } }
-                            div { dt { "Token configured" } dd { if diagnostic_token { "Yes" } else { "No" } } }
-                        }
-                        div { class: "actions repository-error-actions",
-                            button { r#type: "submit", class: "primary", disabled: remote_loading(), "Try again" }
-                            button { r#type: "button", onclick: move |_| script::pick_workspace_file(), "Load local files instead" }
-                            button { r#type: "button", onclick: move |_| script::copy_text(&diagnostic_text), "Copy diagnostics" }
-                        }
-                    }
-                } else if !remote_error().is_empty() { p { class: "error", role: "alert", "{remote_error}" } }
-            }
-            }
-            if !message().is_empty() { LoadStatus { text: message(), tone: message_tone(), ondismiss: move |_| message.set(String::new()) } }
-            crate::local_source::LocalSources {}
-            BucketSources { loading: remote_loading(), onrefresh: move |(url, reference): (String, String)| {
-                remote_url.set(url); remote_ref.set(reference); remote_open.set(true);
-                remote_success.set("Review the source and ref below, then choose Add / refresh bucket.".into());
-            } }
-            if !workspace().files.is_empty() { LoadedFiles { summary: format!("{} loaded files", workspace().files.len()) } Link { to: Route::Page { page: "portfolio".into() }, "Explore Portfolio →" } }
+            div { class: "load-tile", button { r#type: "button", class: "tile-action", "data-template-trigger": "true", "aria-expanded": templates_open(), onclick: move |_| { choose.set(false); url_open.set(false); templates_open.toggle(); }, span { class: "tile-icon", "aria-hidden": "true", Icon { name: "filecheck" } } strong { "Start from template" } small { "JSON or YAML" } } }
+            div { class: "load-tile", "data-workspace-drop": "true", button { class: "tile-action", onclick: move |_| { templates_open.set(false); script::pick_workspace_file(); }, span { class: "tile-icon upload-icon", "aria-hidden": "true", Icon { name: "download" } } strong { "Drop content" } small { "Drop files or folders" } } }
+            if templates_open() { div { class: "home-template-picker", TemplatePicker { onselect: move |template| { templates_open.set(false); ontemplate.call(template); } } } }
         }
+        if url_open() { div { class: "source-tray home-source-tray", role: "region", "aria-label": "Load content options",
+            onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); close_url(); } },
+            div { class: "source-tray-heading", span { Icon { name: "link" } "Bring a link" }
+                button { r#type: "button", class: "source-close", "aria-label": "Close content loader", onclick: move |_| close_url(), "×" }
+            }
+            UrlFileInput { limit: session::FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
+                remote_success.set(String::new());
+                let next = workspace().replace(Selection { files: vec![file], skipped: 0 });
+                input.set(next.content()); workspace.set(next); report_load(message, message_tone, "File loaded. Choose Portfolio to validate and explore activities.".into(), LoadTone::Success); close_url();
+            } }
+        } }
+        p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "{session::LIMITS_LABEL}" }
+        details { class: "remote-entry", open: remote_open(), summary {
+            "Open a " span { class: "repository-name repository-github", img { src: asset!("/assets/generated/github.svg"), alt: "", width: "16", height: "16" } "GitHub" }
+            " or " span { class: "repository-name", img { src: asset!("/assets/generated/gitlab.svg"), alt: "", width: "16", height: "16" } "GitLab" } " bucket"
+        }
+        form { class: "remote-loader", onsubmit: move |event| async move {
+            event.prevent_default();
+            if !remote_loading() {
+            remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); remote_success.set(String::new()); message.set(String::new());
+            remote_progress.set(json!({"stage":"Connecting to repository…"}));
+            let before = workspace();
+            let requested_ref = remote_ref();
+            let result = script::load_remote_bucket(&remote_url(), &requested_ref, remote_scope(), move |value| remote_progress.set(value)).await;
+            match result {
+                Ok(value) => {
+                    if let Ok(saved) = serde_json::from_value::<BucketHistory>(value.get("history").cloned().unwrap_or(Value::Null)) { history.set(saved); }
+                    if let Some(error) = value.get("error").and_then(Value::as_str) {
+                        remote_diagnostic.set(value.get("diagnostic").cloned().unwrap_or(Value::Null));
+                        remote_error.set(error.to_owned());
+                    }
+                    else {
+                        let loaded = value.get("ok").cloned().unwrap_or(Value::Null);
+                        let downloaded = loaded.get("files").and_then(Value::as_array).map_or(0, Vec::len);
+                        match staged_bucket(&before, loaded) {
+                            Ok(mut next) => {
+                                remote_progress.set(json!({"stage":format!("Validating {downloaded} downloaded files…")}));
+                                let pending = next.files.iter().filter(|file| !next.validations.contains_key(&file.path) && matches!(MimeType::from(file.path.as_str()), MimeType::Json)).cloned().collect();
+                                next.validations.extend(validate_files(pending).await.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message})))));
+                                if workspace.read().files != before.files || workspace.read().buckets != before.buckets || workspace.read().source != before.source {
+                                    remote_error.set("Workspace changed while loading. Existing data was preserved; try again.".into());
+                                } else {
+                                    next.selected = workspace.read().selected.clone().filter(|path| next.files.iter().any(|file| &file.path == path)).or(next.selected);
+                                    remote_success.set(format!("{} buckets · {} files · {} entries skipped · 0 downloads unavailable.", next.buckets.len(), next.files.len(), next.skipped));
+                                    input.set(next.content()); workspace.set(next);
+                                }
+                            },
+                            Err(message) => remote_error.set(message),
+                        }
+                    }
+                },
+                Err(_) => remote_error.set("Could not load this repository. Your previous session is unchanged.".into()),
+            }
+            remote_loading.set(false);
+            }
+        },
+            div { class: "remote-scope",
+                ChoiceField { label: "Load", value: remote_scope().to_owned(), disabled: remote_loading(), choices: vec![("bucket".to_owned(), "Bucket".to_owned(), "Projects and any planning wiki"), ("wiki".to_owned(), "Wiki only".to_owned(), "Only the .wiki folder at the target")], width: 96, widths: Vec::new(), onchange: move |value: String| remote_scope.set(if value == "wiki" { "wiki" } else { "bucket" }) }
+                p { class: "small muted", if remote_scope() == "wiki" { "Loads only the .wiki folder at the repository or folder URL; projects stay out." } else { "Loads research projects and any .wiki planning folders at the target." } }
+            }
+            label { class: "field", "Repository or URL" input { r#type: "text", required: true, disabled: remote_loading(), value: remote_url(), oninput: move |event| remote_url.set(event.value()), list: "bucket-repositories", autocomplete: "off", placeholder: "owner/repo or https://gitlab.example.org/group/project", spellcheck: "false" } }
+            datalist { id: "bucket-repositories", for repository in &history.read().repositories { option { value: repository.clone() } } }
+            datalist { id: "bucket-refs", for reference in &history.read().refs { option { value: reference.clone() } } }
+            details { class: "repository-options", summary { Icon { name: "shuffle" } "Branch / tag / commit" }
+                label { class: "field", "Reference (optional)" input { disabled: remote_loading(), value: remote_ref(), oninput: move |event| remote_ref.set(event.value()), list: "bucket-refs", autocomplete: "off", placeholder: "Repository default", spellcheck: "false" } }
+            }
+            details { class: "repository-credential", summary { Icon { name: "shield" } "Private repository access" }
+                p { class: "small muted", "Tokens are stored separately for each provider and HTTPS host. Redirects to another host are rejected. GitLab needs read_api; GitHub needs Contents read." }
+                p { class: "small",
+                    if credential_host().is_empty() { "Enter a valid repository URL before saving a token." }
+                    else if credential_status().is_empty() { "No token stored for {credential_host}." }
+                    else { "Token •••••••• stored for {credential_status}." }
+                }
+                label { class: "field", "Access token" input { id: "repository-token", r#type: "password", disabled: credential_host().is_empty(), autocomplete: "off", spellcheck: "false" } }
+                p { class: "small muted", "The token survives reloads, stays separate from workspace data, and is cleared when the tab session ends." }
+                div { class: "actions credential-actions", button { r#type: "button", class: "primary", disabled: credential_host().is_empty(), onclick: move |_| async move {
+                    let url = remote_url();
+                    let result = script::set_workspace_credential(&url).await;
+                    match result {
+                        Ok(value) => if let Some(status) = value.get("status").and_then(Value::as_str) { credential_host.set(status.to_owned()); credential_status.set(status.to_owned()); credential_message.set("Token stored for this tab. It will be verified when you load a repository.".into()); credential_error.set(String::new()); } else { credential_error.set(value.get("error").and_then(Value::as_str).unwrap_or("Enter a valid access token.").to_owned()); credential_message.set(String::new()); },
+                        Err(_) => { credential_error.set("Could not store the repository token. Try again.".into()); credential_message.set(String::new()); },
+                    }
+                }, if credential_host().is_empty() { "Save token" } else { "Save token for {credential_host}" } }
+                button { r#type: "button", class: "danger", disabled: credential_status().is_empty(), onclick: move |_| async move {
+                    let url = remote_url();
+                    if matches!(script::clear_workspace_credential(&url).await, Ok(true)) {
+                        credential_status.set(String::new()); credential_message.set(format!("Token removed for {}.", credential_host())); credential_error.set(String::new());
+                    } else {
+                        credential_error.set("Could not remove the repository token from this tab.".into()); credential_message.set(String::new());
+                    }
+                }, "Remove token" } }
+                if !credential_message().is_empty() { p { role: "status", class: "status", "{credential_message}" } }
+                if !credential_error().is_empty() { p { role: "alert", class: "error", "{credential_error}" } }
+            }
+            div { class: "remote-submit-actions",
+                button { r#type: "submit", disabled: remote_loading() || remote_url().trim().is_empty(), "aria-busy": remote_loading(), Icon { name: "download" } if remote_loading() { "Loading…" } else { "Add / refresh bucket" } }
+                if remote_loading() { button { r#type: "button", onclick: move |_| { script::cancel_remote_load(); }, "Cancel" } }
+            }
+            p { class: "small muted", "Public repositories, folder or file URLs. For branches containing /, enter the full branch above. Adding retains other sources. Loading the same repository folder refreshes that bucket. Local file, folder and sample loads replace the workspace." }
+            if !remote_success().is_empty() { div { class: "status bucket-success", role: "status", span { "{remote_success}" } } }
+            div { class: "actions small muted", span { "Recent inputs are remembered in this browser." }
+                button { r#type: "button", class: "small danger", disabled: remote_loading() || (history.read().repositories.is_empty() && history.read().refs.is_empty()), onclick: move |_| {
+                    script::clear_remote_history(); history.set(BucketHistory::default());
+                }, "Clear suggestions" }
+            }
+            if remote_loading() { div { class: "bucket-progress",
+                p { role: "status", "{remote_progress()[\"stage\"].as_str().unwrap_or(\"Loading repository…\")}"
+                    if let (Some(completed), Some(total)) = (remote_progress().get("completed").and_then(Value::as_u64), remote_progress().get("total").and_then(Value::as_u64)) {
+                        " · {completed} of {total} files"
+                    }
+                }
+                if let (Some(completed), Some(total)) = (remote_progress().get("completed").and_then(Value::as_u64), remote_progress().get("total").and_then(Value::as_u64).filter(|total| *total > 0)) {
+                    progress { value: "{completed}", max: "{total}", "aria-label": "Repository files downloaded" }
+                } else { progress { "aria-label": "Repository loading" } }
+            } }
+            if !remote_error().is_empty() && !diagnostic_host.is_empty() {
+                section { class: "repository-error", role: "alert", h3 { "{diagnostic_title}" } p { "{diagnostic_description}" }
+                    dl { class: "repository-error-details",
+                        div { dt { "Target" } dd { code { "{diagnostic_host}" } } }
+                        div { dt { "Stage" } dd { "{diagnostic_stage}" } }
+                        div { dt { "Token configured" } dd { if diagnostic_token { "Yes" } else { "No" } } }
+                    }
+                    div { class: "actions repository-error-actions",
+                        button { r#type: "submit", class: "primary", disabled: remote_loading(), "Try again" }
+                        button { r#type: "button", onclick: move |_| script::pick_workspace_file(), "Load local files instead" }
+                        button { r#type: "button", onclick: move |_| script::copy_text(&diagnostic_text), "Copy diagnostics" }
+                    }
+                }
+            } else if !remote_error().is_empty() { p { class: "error", role: "alert", "{remote_error}" } }
+        }
+        }
+        if !message().is_empty() { LoadStatus { text: message(), tone: message_tone(), ondismiss: move |_| message.set(String::new()) } }
+        crate::local_source::LocalSources {}
+        BucketSources { loading: remote_loading(), onrefresh: move |(url, reference): (String, String)| {
+            remote_url.set(url); remote_ref.set(reference); remote_open.set(true);
+            remote_success.set("Review the source and ref below, then choose Add / refresh bucket.".into());
+        } }
+        if !workspace().files.is_empty() { LoadedFiles { summary: format!("{} loaded files", workspace().files.len()) } Link { to: Route::Page { page: "portfolio".into() }, "Explore Portfolio →" } }
+    }
 }
 #[component]
 fn LoadStatus(text: String, tone: LoadTone, ondismiss: EventHandler<()>) -> Element {
@@ -1190,6 +1178,49 @@ pub(crate) fn skipped_folder_names(input: &str) -> Vec<String> {
         .into_iter()
         .take(SKIPPED_FOLDER_LIMIT)
         .collect()
+}
+/// Stage one downloaded bucket on `base`, the step [`Loader`]'s remote form takes after a successful download.
+///
+/// `loaded` is the `ok` object of the remote loader result. Its provenance (`source`, `reference`, `file`) and
+/// download report (`unavailable`, `reasons`, `rejected`) are decoded before the rest is read as a [`Selection`].
+/// An empty, incomplete or over-limit download, or one without provenance, is refused with the message the form
+/// shows; otherwise the bucket is merged with [`Workspace::with_bucket`]. `base` is never changed, so a batch can
+/// fold several results over one staged workspace. JSON validation and the concurrent-change guard stay with the caller.
+pub(crate) fn staged_bucket(base: &Workspace, loaded: Value) -> Result<Workspace, String> {
+    let bucket = serde_json::from_value::<WorkspaceBucket>(
+        json!({"source":loaded.get("source"),"reference":loaded.get("reference"),"file":loaded.get("file")}),
+    );
+    let unavailable = loaded.get("unavailable").and_then(Value::as_u64).unwrap_or(0);
+    let reasons = loaded.get("reasons");
+    let limited = ["fileLimit", "invalidContent", "totalLimit"]
+        .iter()
+        .any(|key| reasons.and_then(|reasons| reasons.get(key)).and_then(Value::as_u64).unwrap_or(0) > 0);
+    let incomplete = unavailable > 0 || limited;
+    let rejected = rejected_summary(loaded.get("rejected"));
+    let mut loaded = loaded;
+    if let Some(object) = loaded.as_object_mut() {
+        ["source", "reference", "file", "unavailable", "reasons", "rejected"]
+            .iter()
+            .for_each(|key| {
+                object.remove(*key);
+            });
+    }
+    const EMPTY: &str = "No supported files were found in this bucket. Your previous session is unchanged.";
+    let limits = format!(
+        "The download was incomplete or exceeded limits ({}). Existing buckets are unchanged; resolve these files before retrying: {rejected}",
+        session::LIMITS_LABEL
+    );
+    let merge = |selection: Selection| {
+        bucket
+            .map_err(|_| "Repository provenance or refresh selection is missing".to_string())
+            .and_then(|bucket| base.with_bucket(selection, bucket))
+    };
+    match serde_json::from_value::<Selection>(loaded) {
+        | Ok(selection) if selection.files.is_empty() => Err(EMPTY.into()),
+        | Ok(_) if incomplete => Err(limits),
+        | Ok(selection) => merge(selection),
+        | Err(_) => Err("The repository returned an invalid file selection. Your previous session is unchanged.".into()),
+    }
 }
 fn status_color(status: &str) -> &'static str {
     match status {

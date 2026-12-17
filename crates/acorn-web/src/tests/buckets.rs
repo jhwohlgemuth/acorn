@@ -1,6 +1,7 @@
+use crate::workspace::staged_bucket;
 use acorn_web::research_index::ResearchIndex;
 use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource, FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
-use serde_json::json;
+use serde_json::{json, Value};
 
 fn bucket(kind: &str, reference: &str) -> WorkspaceBucket {
     WorkspaceBucket {
@@ -8,6 +9,20 @@ fn bucket(kind: &str, reference: &str) -> WorkspaceBucket {
         reference: reference.into(),
         file: false,
     }
+}
+fn loaded(kind: &str, content: &str, report: &Value) -> Value {
+    let base = json!({
+        "source": source(kind),
+        "reference": "main",
+        "file": false,
+        "files": [{"path": "activity.json", "content": content}],
+        "skipped": 0,
+        "unavailable": 0,
+        "reasons": {},
+        "rejected": [],
+    });
+    let entries = base.as_object().unwrap().clone().into_iter().chain(report.as_object().unwrap().clone());
+    Value::Object(entries.collect())
 }
 fn selection(content: &str) -> Selection {
     Selection {
@@ -289,4 +304,81 @@ fn test_refreshed_folder_replaces_only_that_folder() {
         skipped: 1,
     };
     assert!(base.with_refreshed_folder("repo", empty).is_err());
+}
+#[test]
+fn test_staged_bucket_folds_results_without_changing_base() {
+    let base = Workspace::default().with_bucket(selection("original"), bucket("github", "main")).unwrap();
+    let results = [loaded("github", "refreshed", &json!({})), loaded("gitlab", "second", &json!({}))];
+    let staged = results
+        .into_iter()
+        .try_fold(base.clone(), |workspace, result| staged_bucket(&workspace, result))
+        .unwrap();
+    let expected = base
+        .with_bucket(selection("refreshed"), bucket("github", "main"))
+        .and_then(|workspace| workspace.with_bucket(selection("second"), bucket("gitlab", "main")))
+        .unwrap();
+    assert_eq!(staged, expected);
+    assert_eq!(staged.buckets.len(), 2);
+    assert_eq!(base.content(), "original");
+}
+#[test]
+fn test_staged_bucket_matches_with_bucket() {
+    let base = Workspace::default();
+    let staged = staged_bucket(&base, loaded("github", "{}", &json!({"skipped": 2}))).unwrap();
+    let expected = base
+        .with_bucket(
+            Selection {
+                skipped: 2,
+                ..selection("{}")
+            },
+            bucket("github", "main"),
+        )
+        .unwrap();
+    assert_eq!(staged, expected);
+    assert_eq!(base, Workspace::default());
+}
+#[test]
+fn test_staged_bucket_refuses_incomplete_downloads() {
+    let base = Workspace::default().with_bucket(selection("original"), bucket("github", "main")).unwrap();
+    let reports = [
+        json!({"unavailable": 1}),
+        json!({"reasons": {"fileLimit": 1}}),
+        json!({"reasons": {"invalidContent": 1}}),
+        json!({"reasons": {"totalLimit": 1}}),
+    ];
+    for report in reports {
+        let message = staged_bucket(&base, loaded("github", "{}", &report)).unwrap_err();
+        assert!(
+            message.starts_with("The download was incomplete or exceeded limits (16 MiB per file"),
+            "{message}"
+        );
+        assert!(
+            message.ends_with("resolve these files before retrying: no file details were reported."),
+            "{message}"
+        );
+    }
+    let rejected = json!({"unavailable": 1, "rejected": [{"path": "big.json", "reason": "fileLimit"}]});
+    let message = staged_bucket(&base, loaded("github", "{}", &rejected)).unwrap_err();
+    assert!(
+        message.ends_with("resolve these files before retrying: big.json (fileLimit)."),
+        "{message}"
+    );
+    assert_eq!(base.content(), "original");
+}
+#[test]
+fn test_staged_bucket_refuses_invalid_results() {
+    let base = Workspace::default();
+    let empty = staged_bucket(&base, loaded("github", "{}", &json!({"files": [], "unavailable": 1}))).unwrap_err();
+    assert_eq!(empty, "No supported files were found in this bucket. Your previous session is unchanged.");
+    let missing = staged_bucket(&base, loaded("github", "{}", &json!({"source": null}))).unwrap_err();
+    assert_eq!(missing, "Repository provenance or refresh selection is missing");
+    let invalid = "The repository returned an invalid file selection. Your previous session is unchanged.";
+    assert_eq!(staged_bucket(&base, Value::Null).unwrap_err(), invalid);
+    assert_eq!(
+        staged_bucket(&base, loaded("github", "{}", &json!({"extra": true}))).unwrap_err(),
+        invalid
+    );
+    let over_limit = staged_bucket(&base, loaded("github", &"x".repeat(FILE_LIMIT + 1), &json!({}))).unwrap_err();
+    assert!(!over_limit.is_empty());
+    assert_eq!(base, Workspace::default());
 }

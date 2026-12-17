@@ -3,7 +3,7 @@ type: Plan
 title: Load buckets from an ACRE configuration in the browser workspace
 description: Let the browser and desktop workspace read an ACRE configuration file and load every GitHub and GitLab bucket it lists, as one reviewed batch.
 created: "2026-12-16"
-updated: "2026-12-16"
+updated: "2026-12-17"
 difficulty: medium
 impact: medium
 package: [acorn-web, acorn-acre]
@@ -51,12 +51,12 @@ A workspace user picks an ACRE configuration file (`.acorn.json`, `.jsonc`, `.ya
 - **Portable pieces exist.** `Repository` (`git`/`github`/`gitlab`/`huggingface`/`oci`, tagged by `provider`, `location` alias `uri`) and `Location` (simple string or `{scheme, uri, revision}`) are in `acorn-core::location` (`crates/acorn-core/src/location/mod.rs:20-82`). `acorn-web` already has `serde_json`, `jsonc-parser`, `serde_norway` (YAML), and `acorn_core::util::decode_toml_value` (`crates/acorn-core/src/util/alloc/toml/mod.rs:16`). It lacks `ron`; the workspace pins `ron = "=0.12.2"` with default features off (`Cargo.toml:135`).
 - **CLI classification of source strings.** In `Repository::parse` (`crates/acorn-lib/src/io/config/bucket/source.rs:247-286`), a string without a scheme, or a Windows path, becomes generic `Git` (local). `file:` becomes `Git`. HTTPS `github.com`/`www.github.com` becomes `GitHub`. Any other HTTPS host becomes `GitLab` with no ID. Embedded credentials and other schemes are rejected. Detailed entries accept the `codeRepository` and `repository` aliases (`source.rs:66-70`).
 - **The browser URL parser is stricter and different.** `parseRemoteBucket` (`crates/acorn-web/assets/remote.js:416-441`) treats a bare `owner/repo` as GitHub, and rejects non-HTTPS URLs, ports, queries, credentials, and private or loopback hosts. The workspace must therefore classify strings the CLI way *before* calling the loader. Otherwise a scheme-less local path would be loaded as a GitHub repository.
-- **The single-bucket flow is one inline closure.** The `remote-loader` form `onsubmit` closure (`crates/acorn-web/src/workspace.rs:600-650`) calls `script::load_remote_bucket(url, ref, scope, progress)` (`crates/acorn-web/src/script/mod.rs:437-456`). It decodes the JSON result into `WorkspaceBucket` and `Selection`, refuses incomplete or over-limit downloads, merges with `Workspace::with_bucket`, validates JSON files with `validate_files` (`crates/acorn-web/src/ui.rs:2317`), rejects the result if the workspace changed during the load, and only then sets the signal. Reusing it for a batch requires extracting the result-to-workspace step.
+- **The single-bucket merge is a named step (CFB-03, 2026-12-17).** The `remote-loader` form `onsubmit` closure (`crates/acorn-web/src/workspace.rs`) calls `script::load_remote_bucket(url, ref, scope, progress)` (`crates/acorn-web/src/script/mod.rs`) and passes the result's `ok` object to `staged_bucket(base: &Workspace, loaded: Value) -> Result<Workspace, String>`. That function decodes provenance and the `Selection`, refuses empty, incomplete or over-limit downloads and missing provenance with the form's messages, and merges with `Workspace::with_bucket`, leaving `base` unchanged. The caller still validates JSON files with `validate_files` (`crates/acorn-web/src/ui.rs`), rejects the result if the workspace changed during the load, and only then sets the signal. `tests/buckets.rs` covers each refusal and a two-bucket `try_fold`.
 - **Limits are session-wide.** `session::LIMITS_LABEL` is "16 MiB per file · 10,000 files · 256 MiB stored total" (`crates/acorn-web/src/session.rs:21`). `with_bucket` refuses a combined workspace over those limits (`session.rs:460`).
 - **Configured buckets are loaded unfiltered by the CLI.** `acorn download` without a URL uses `ApplicationConfiguration::sources(config, url)` (`crates/acorn-cli/src/commands/download/mod.rs:182`). *Inference, not verified:* `whitelist.buckets` (`application/mod.rs:719-724`) is not applied to configured buckets. No bucket-path use of it was found; the only whitelist consumers found were models and the CLI `--whitelist` argument. CFB-01 must confirm this.
 - **Fixtures.** `tests/fixtures/config/` has `with_github_buckets.json` (2 buckets), `with_remote_buckets.{json,yaml}` (3), `with_buckets.jsonc`, `with_buckets_ornl.json`, `with_local_buckets.json`, and a `ron/` folder, all already parsed by `acorn-lib` tests (`crates/acorn-lib/src/io/config/tests/mod.rs:665-675`). The bundled browser example `crates/acorn-web/assets/examples/.acorn.json` declares one GitLab bucket. Its `test_browser_acre_example_validates` (`tests/mod.rs:642`) validates it against the full model.
 - **Browser acceptance harness.** `crates/acorn-web/scripts/buckets-smoke.mjs` serves a built release with Playwright and mocks the repository routes. It is run by hand after `make web-build`; no Make target wires it in.
-- **Concurrent writers.** [ACK-02](assisted-rad-workspace.md) writes `crates/acorn-web/src/session.rs`. This plan avoids `session.rs`. If CFB-03 finds that it must touch that file, serialize with ACK-02.
+- **Concurrent writers.** [ACK-02](assisted-rad-workspace.md) writes `crates/acorn-web/src/session.rs`. This plan avoids `session.rs`. If CFB-04 finds that it must touch that file, serialize with ACK-02.
 
 # Proposed decisions
 
@@ -71,9 +71,9 @@ CFB-01 records the owner's confirmation or replacement of decisions 2–6 before
 
 # Dependencies
 
-- Portable ACRE parsing and the optional `ron` feature have landed, so they no longer gate CFB-01 or CFB-02. CFB-03 has no remaining ACRE prerequisite.
+- Portable ACRE parsing and the optional `ron` feature have landed, so they no longer gate CFB-01 or CFB-02.
 - CFB-01 and CFB-02 change `crates/acorn-web/Cargo.toml` and `Cargo.lock` under the Workspace graph lock, so they serialize with ACR-02, ACR-10, [AUD-02](../refactors/workspace-dependency-audit.md) and MUD-01.
-- CFB-03 and CFB-04 share `crates/acorn-web/src/workspace.rs` and run in order. Neither touches the ACK write sets, except the `session.rs` caveat above.
+- CFB-04 writes `crates/acorn-web/src/workspace.rs` and does not touch the ACK write sets, except the `session.rs` caveat above.
 
 # Acceptance criteria
 
@@ -96,7 +96,7 @@ CFB-01 records the owner's confirmation or replacement of decisions 2–6 before
 - Primary integration lock: Workspace graph (secondary: Library roots for `acorn-web` `lib.rs`)
 - Outcome: `acorn-web` depends on `acorn-acre` (`alloc`). A pure, documented function picks the format from the file name, enforces the 1 MiB cap, and parses and validates with `acorn-acre`. It returns either bounded diagnostics, or an ordered list in which each entry is a loadable request (`name`, `url`, `reference`) or an unsupported entry (`index`, `name`, `reason`). It obeys the repo rules: no `?`, no early returns, and `///` docs.
 - Focused validation: `cargo nextest run --package acorn-web acre_buckets`, with cases over every bucket fixture in `tests/fixtures/config/` and the bundled example; `make web-check`.
-- Handoff: Record the confirmed decisions in this plan. CFB-04 becomes eligible once CFB-03 has landed.
+- Handoff: Record the confirmed decisions in this plan. CFB-04 becomes eligible.
 
 ## CFB-02 — Enable RON ACRE files in the workspace
 
@@ -109,25 +109,14 @@ CFB-01 records the owner's confirmation or replacement of decisions 2–6 before
 - Focused validation: `cargo nextest run --package acorn-web acre_buckets`, including the `tests/fixtures/config/ron/` bucket cases; `make web-check`; `make check-wasm`.
 - Handoff: RON evidence; no UI change.
 
-## CFB-03 — Extract the staged single-bucket merge
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none (independent of ACR)
-- Exact write set: `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/src/tests/buckets.rs`
-- Primary integration lock: browser workspace loader (`workspace.rs` remote-load flow)
-- Outcome: The JSON-result-to-staged-`Workspace` step of the `remote-loader` closure becomes a named, testable method or function. It covers provenance decoding, the incomplete/limit refusal, and `with_bucket`. It takes a base `Workspace` and returns `Result<Workspace, String>`, so a batch can fold over it. The form keeps identical messages and behavior. No `session.rs` change. If one proves necessary, stop and serialize with ACK-02.
-- Focused validation: `cargo nextest run --package acorn-web buckets`; the existing bucket tests pass unchanged, plus new cases for the incomplete and over-limit refusals on the extracted step; `make web-check`.
-- Handoff: The extracted signature, for CFB-04.
-
 ## CFB-04 — Load every configured bucket from a chosen ACRE file
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: CFB-01, CFB-03
+- Prerequisites: CFB-01
 - Exact write set: `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/buckets.rs`
 - Primary integration lock: browser workspace loader (`workspace.rs` remote-load flow)
-- Outcome: Inside the remote-bucket panel, **Load buckets from ACRE configuration** opens a file chooser. The preview shows `acorn-acre` diagnostics for an invalid file, or lists each entry as loadable or unsupported (with its reason). **Load N buckets** runs the loads one after another, reporting progress "Bucket i of N: name/location". It folds each result through the CFB-03 step onto a staged copy and validates JSON files once. Then it either commits once, with a summary of buckets, files, skipped entries, and unsupported entries, or reports the first failure and leaves the workspace unchanged. The concurrent-change guard matches the single-bucket path. Controls stay disabled while a single or batch load is running.
+- Outcome: Inside the remote-bucket panel, **Load buckets from ACRE configuration** opens a file chooser. The preview shows `acorn-acre` diagnostics for an invalid file, or lists each entry as loadable or unsupported (with its reason). **Load N buckets** runs the loads one after another, reporting progress "Bucket i of N: name/location". It folds each result through `staged_bucket` onto a staged copy and validates JSON files once. Then it either commits once, with a summary of buckets, files, skipped entries, and unsupported entries, or reports the first failure and leaves the workspace unchanged. The concurrent-change guard matches the single-bucket path. Controls stay disabled while a single or batch load is running.
 - Focused validation: `cargo nextest run --package acorn-web buckets` (batch fold: all succeed, second fails, combined over limit); `make web-check`.
 - Handoff: The UI flow is ready for browser acceptance in CFB-05.
 
