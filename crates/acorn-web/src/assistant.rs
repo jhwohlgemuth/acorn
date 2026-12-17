@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+pub(crate) mod context;
 pub(crate) mod display;
 
 /// Most diagnostics one request may carry.

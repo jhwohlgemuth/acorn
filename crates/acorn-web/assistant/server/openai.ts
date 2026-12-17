@@ -83,7 +83,12 @@ export const toAnswer = (content: string, request: ChatRequest): Answer | null =
     text: [...text].slice(0, REPLY_TEXT).join(""),
     grounding,
     references: grounding === "diagnostic" ? references : [],
-    cards: [],
+    cards:
+      grounding === "diagnostic"
+        ? references
+            .slice(0, 8)
+            .map((reference) => ({ kind: "finding" as const, diagnostic: reference.diagnostic }))
+        : [],
   };
   return answerFits(answer, request) ? answer : null;
 };

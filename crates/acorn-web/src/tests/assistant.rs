@@ -1,8 +1,10 @@
+use super::context::missing_validation;
 use super::display::{Grounding, ReplyView};
 use super::{
     chat_body, fingerprint, format_of, service_origin, ChatOutcome, Service, SharedDiagnostic, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT,
 };
 use acorn_web::session::SuppliedFile;
+use acorn_web::session::{Selection, Workspace};
 use serde_json::{json, Value};
 
 fn diagnostic(index: usize) -> Value {
@@ -282,4 +284,22 @@ fn test_display_text_is_kept_verbatim_for_escaped_rendering() {
     let view = ReplyView::from_body(&body, None).unwrap();
     assert_eq!(view.text, "<img src=x onerror=alert(1)> **bold**");
     assert_eq!(view.label(), "Oakley does not handle this request");
+}
+#[test]
+fn test_context_keeps_a_current_validation() {
+    let workspace = Workspace::default().replace(Selection {
+        files: vec![file("a.json", "{}"), file("notes.md", "# Notes")],
+        skipped: 0,
+    });
+    let validated = Workspace {
+        selected: Some("a.json".into()),
+        ..workspace.with_validation("a.json", "{}", json!({"valid":true,"diagnostics":[]}))
+    };
+    assert_eq!(missing_validation(&validated), None);
+    let markdown = Workspace {
+        selected: Some("notes.md".into()),
+        ..workspace.clone()
+    };
+    assert_eq!(missing_validation(&markdown), None);
+    assert_eq!(missing_validation(&Workspace::default()), None);
 }

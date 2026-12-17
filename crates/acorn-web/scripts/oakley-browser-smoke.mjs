@@ -157,6 +157,7 @@ try {
             await panel.getByText(/Deterministic test replies/).waitFor();
             assert.equal(await panel.getByRole('note', { name: 'Assistant service required' }).count(), 0);
             assert.equal(await send.isDisabled(), true, 'Send waits for consent');
+            await panel.locator('.oakley-shared-summary').filter({ hasText: /^json · sha256:[0-9a-f]{64} · \d+ bytes · \d+ of \d+ findings$/ }).waitFor();
             await allow.getByRole('button', { name: 'ON', exact: true }).click();
             const message = page.locator('#oakley-message');
             await message.fill('fixture:general What is a research activity?');

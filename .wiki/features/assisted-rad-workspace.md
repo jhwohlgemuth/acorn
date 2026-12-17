@@ -37,6 +37,9 @@ Browser Oakley now chats through the assistant service. Settings take a service 
 
 
 
+# ACK-05 grounding - 2026-12-17
+
+When sharing is on and the selected JSON file has no current validation, `src/assistant/context.rs` runs the same portable research-activity validation as the Validate tool, locally, and stores it in the workspace, so the reviewed projection and the request carry real ACORN findings. Other formats are shared without findings. The OpenAI-compatible provider sends numbered diagnostics, fences file text as data after the question, keeps only references to diagnostics that were sent, turns them into finding cards, downgrades an unreferenced `diagnostic` answer to `general`, clears references from `general` and `unsupported` answers, and clips text to 16,384 characters. Sixteen service tests (including a prompt-injection file fenced as data) and 20 browser assistant tests pass. WebMCP registrations are unchanged; this change does not touch `crates/acorn-wasm/web/webmcp.js`. A live model's grounding quality is unobserved.
 
 # Goal
 
@@ -71,22 +74,11 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 
 # Execution phases
 
-## ACK-05 - Ground answers in read-only ACORN results
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: the browser chat and display cards described above
-- Exact write set: `crates/acorn-web/src/assistant/context.rs` (new), `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/assistant/server/`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
-- Primary integration lock: assistant read-only context projection
-- Outcome: Project selected-file validation and bounded diagnostics from portable operations into the consented request. Require answer references to actual results; label general knowledge and unsupported questions. Preserve the existing WebMCP registrations.
-- Focused validation: fixture conversations for diagnostic references, unsupported requests, prompt-injection text and oversized output; verify WebMCP names/count and manual routes.
-- Handoff: Record grounded examples and limits; the functional chat milestone is eligible for review; make ACK-06 eligible.
-
 ## ACK-06 - Expose nonexecuting ACORN fix proposals
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACK-05; confirm `acorn.check::fixes` accepts explicitly supplied selected text on the chosen service/host transport
+- Prerequisites: confirm `acorn.check::fixes` accepts explicitly supplied selected text on the chosen service/host transport
 - Exact write set: `crates/acorn-web/assistant/server/fixes.ts` (new), `crates/acorn-web/assistant/server/agent.ts` (new), `crates/acorn-web/src/assistant/display.rs`, `crates/acorn-web/src/tests/assistant.rs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: check/fix proposal adapter
 - Outcome: Send only consented bounded source text to a scoped nonexecuting fix capability and show ACORN-validated proposals and diffs. Reject path-bearing or unsupported requests. If the chosen service cannot safely call the host capability, record the gap and split a bounded adapter phase before enabling proposals.

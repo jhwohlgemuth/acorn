@@ -1,5 +1,6 @@
 //! Shared Oakley interface with context review and native agent capabilities.
 use crate::{
+    assistant::context::missing_validation,
     assistant::display::{ReplyCards, ReplyView},
     assistant::{chat_body, fingerprint, service_origin, transport_error, ChatOutcome, Consent, Service, SharedSource, SourceRef, MESSAGE_LIMIT},
     script,
@@ -22,7 +23,7 @@ pub(crate) fn initially_hidden(saved: Option<bool>, native: bool) -> bool {
 #[component]
 pub(crate) fn OakleyChat() -> Element {
     let native = available();
-    let workspace = use_context::<Signal<Workspace>>();
+    let mut workspace = use_context::<Signal<Workspace>>();
     let mut open = use_signal(|| false);
     let mut busy = use_signal(|| false);
     let mut news = use_signal(|| false);
@@ -54,6 +55,16 @@ pub(crate) fn OakleyChat() -> Element {
         turns.set(Vec::new());
         consent.set(String::new());
         browser_consent.set(None);
+    });
+    use_effect(move || {
+        let missing = (share() && !native).then(|| missing_validation(&workspace.read())).flatten();
+        let current = workspace.peek().clone();
+        let next = missing
+            .map(|(path, content, value)| current.with_validation(&path, &content, value))
+            .filter(|next| *next != current);
+        if let Some(next) = next {
+            workspace.set(next);
+        }
     });
     let snapshot = workspace.read();
     let selected = snapshot.selected_file();
