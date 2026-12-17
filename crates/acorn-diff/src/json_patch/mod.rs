@@ -230,11 +230,6 @@ impl JsonPatch {
         &self.0
     }
 }
-impl Limit {
-    const fn exceeded(self, maximum: usize) -> DiffError {
-        DiffError::LimitExceeded { limit: self, maximum }
-    }
-}
 impl Operation {
     /// Returns the exact length of this operation's compact JSON serialization.
     fn serialized_len(&self) -> usize {
@@ -290,6 +285,18 @@ impl Serialize for Operation {
         self.0.serialize(serializer)
     }
 }
+impl From<&OperationRepr> for OperationKind {
+    fn from(value: &OperationRepr) -> Self {
+        match value {
+            | OperationRepr::Add { .. } => Self::Add,
+            | OperationRepr::Copy { .. } => Self::Copy,
+            | OperationRepr::Move { .. } => Self::Move,
+            | OperationRepr::Remove { .. } => Self::Remove,
+            | OperationRepr::Replace { .. } => Self::Replace,
+            | OperationRepr::Test { .. } => Self::Test,
+        }
+    }
+}
 impl OperationKind {
     /// Returns the RFC 6902 `op` member value.
     const fn name(self) -> &'static str {
@@ -300,18 +307,6 @@ impl OperationKind {
             | Self::Remove => "remove",
             | Self::Replace => "replace",
             | Self::Test => "test",
-        }
-    }
-}
-impl From<&OperationRepr> for OperationKind {
-    fn from(value: &OperationRepr) -> Self {
-        match value {
-            | OperationRepr::Add { .. } => Self::Add,
-            | OperationRepr::Copy { .. } => Self::Copy,
-            | OperationRepr::Move { .. } => Self::Move,
-            | OperationRepr::Remove { .. } => Self::Remove,
-            | OperationRepr::Replace { .. } => Self::Replace,
-            | OperationRepr::Test { .. } => Self::Test,
         }
     }
 }

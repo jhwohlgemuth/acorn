@@ -85,7 +85,7 @@ fn test_unified_options_default_matches_compatibility_wrapper() {
     assert_eq!(options.context_radius(), 3);
     assert_eq!(options.missing_newline_hint(), MissingNewlineHint::Show);
     assert_eq!(options.max_input_bytes(), 16 * 1024 * 1024);
-    assert_eq!(options.max_lines(), 200_000);
+    assert_eq!(options.max_lines(), 10_000);
     assert_eq!(options.max_output_bytes(), 64 * 1024 * 1024);
 }
 #[test]

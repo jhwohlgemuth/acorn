@@ -18,7 +18,10 @@ const DEFAULT_MAX_DEPTH: usize = 128;
 /// Default input ceiling for each side of a unified diff (16 MiB).
 const DEFAULT_MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
 /// Default line ceiling for each side of a unified diff.
-const DEFAULT_MAX_LINES: usize = 200_000;
+///
+/// Line alignment is quadratic in the worst case: interleaved edits took about 4 s at 20,000 lines and 417 s at 200,000
+/// lines (x86_64 Linux, release, December 2026), so this ceiling keeps the adversarial case near one second.
+const DEFAULT_MAX_LINES: usize = 10_000;
 /// Default ceiling on JSON values in each compared document.
 const DEFAULT_MAX_NODES: usize = 1_000_000;
 /// Default ceiling on emitted JSON Patch operations.
@@ -109,6 +112,11 @@ impl fmt::Display for DiffError {
         }
     }
 }
+impl Default for JsonDiffOptions {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 impl JsonDiffOptions {
     /// Returns the array comparison strategy.
     #[must_use]
@@ -185,11 +193,6 @@ impl JsonDiffOptions {
         Self { max_output_bytes, ..self }
     }
 }
-impl Default for JsonDiffOptions {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 impl fmt::Display for Limit {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
@@ -202,6 +205,16 @@ impl fmt::Display for Limit {
             | Self::OutputBytes => "output byte",
         };
         formatter.write_str(name)
+    }
+}
+impl Limit {
+    const fn exceeded(self, maximum: usize) -> DiffError {
+        DiffError::LimitExceeded { limit: self, maximum }
+    }
+}
+impl Default for UnifiedDiffOptions {
+    fn default() -> Self {
+        Self::new()
     }
 }
 impl UnifiedDiffOptions {
@@ -268,11 +281,6 @@ impl UnifiedDiffOptions {
             missing_newline_hint,
             ..self
         }
-    }
-}
-impl Default for UnifiedDiffOptions {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
