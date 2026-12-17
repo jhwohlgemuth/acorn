@@ -27,6 +27,10 @@ The [assistant contract](../../crates/acorn-web/assistant/contract.md) and its [
 
 The fixture-tested service is in `crates/acorn-web/assistant/server/` with its [README](../../crates/acorn-web/assistant/README.md). It runs on Node 22.23.5 by type stripping with no runtime dependencies; `tsc --noEmit` (TypeScript 6.0.3) passes. `npm test` passed 15 tests: access-to-session exchange, access bearer refused on chat, wrong and expired session bearers, all four schema reply examples reproduced by the fixture, 14 invalid request shapes and 2 boundary cases, a readable 413 for a 200 KiB body, 415/404/405, exact-origin CORS and preflight, one request per session (`429 busy`), cancellation freeing the session, hidden provider error and timeout, per-session and per-access rate limits, unsafe configuration, and an OpenAI-compatible upstream double that saw the key while the logs did not. Logs hold only method, route, status and duration. The message byte limit counts the message's own UTF-8 bytes, so an 8,192-character ASCII message fits. No live provider was called.
 
+# ACK-02 source projection - 2026-12-17
+
+`crates/acorn-web/src/assistant.rs` projects the selected file into the contract's `source` object: exact text, `sha256:` fingerprint (matching the contract example), format from the extension, a label kept to its last 256 characters, and the current non-stale validation with free-form `params` dropped, unknown enumerations skipped, at most 50 diagnostics and truncation that keeps the serialized source within 120 KiB while `diagnostic_count` stays the real total. Text alone over the budget is refused. Ten focused tests pass. The Oakley panel shows the browser projection, its format, fingerprint, size and finding count before sharing. A memo on the selected file's path and fingerprint clears the conversation and consent when the file changes, is edited or is cleared; turning sharing on or off now clears consent but keeps the conversation (contract rule 4). Browser Send stays disabled until ACK-03, which also adds the `{origin, provider, model, source}` consent record because the destination is not known until a service is connected. `acorn-web` gained a direct `sha2` 0.10.9 dependency already in the lock. Workspace clippy on stable 1.100.1 reports two existing errors outside this change (`src/ui.rs:1067` arithmetic side effects and a `panic` in `src/tests/mod.rs:987`); the browser binary's 219 tests and the WASM check pass.
+
 # Goal
 
 Make Oakley a functional opt-in assistant in the existing Dioxus browser and Desktop workspace. The first milestone is a real browser conversation about a selected Research Activity or diagnostic, backed by an authenticated endpoint with server-held model credentials. The complete assistant outcome also provides grounded explanations, nonexecuting fix proposals, semantic diffs, individual acceptance or decline, revalidation, and explicit download or Desktop save. Manual tools and offline Desktop launch remain usable when chat is unavailable.
@@ -60,22 +64,11 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 
 # Execution phases
 
-## ACK-02 - Bind selected source and consent to Oakley
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: claim the shared Dioxus selection and consent lock; follow the [assistant contract's consent rules](../../crates/acorn-web/assistant/contract.md#consent)
-- Exact write set: `crates/acorn-web/src/assistant.rs` (new), `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/tests/assistant.rs` (new), `.wiki/features/assisted-rad-workspace.md`
-- Primary integration lock: shared Dioxus selection and consent
-- Outcome: Extend the existing context preview with a bounded selected-file projection and destination-bound consent that clears on file replacement/clear, endpoint change and conversation reset. Keep browser requests disabled until ACK-03.
-- Focused validation: focused source/fingerprint and consent tests plus `make web-check`.
-- Handoff: Preserve the source-change invariant in tests; make ACK-03 eligible after ACK-04.
-
 ## ACK-03 - Connect browser Send and Cancel to the service
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACK-02; the assistant service in `crates/acorn-web/assistant/server/`
+- Prerequisites: the selected-source projection in `src/assistant.rs` and the assistant service in `crates/acorn-web/assistant/server/`
 - Exact write set: `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/oakley-browser-smoke.mjs`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: shared Oakley browser transport
 - Outcome: Enable browser Send and Cancel only for an explicitly configured service after consent; preserve native Desktop routing. Render reply, unavailable, error and timeout states in the existing panel. No request occurs before a user action.

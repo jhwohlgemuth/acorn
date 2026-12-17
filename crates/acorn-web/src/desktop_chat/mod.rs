@@ -1,5 +1,6 @@
 //! Shared Oakley interface with context review and native agent capabilities.
 use crate::{
+    assistant::{fingerprint, SharedSource, SourceRef},
     script,
     ui::{ChoiceField, Icon},
 };
@@ -37,10 +38,43 @@ pub(crate) fn OakleyChat() -> Element {
     let mut share = use_signal(|| false);
     let mut error = use_signal(String::new);
     let mut turns = use_signal(Vec::<Value>::new);
+    let selected_ref = use_memo(move || {
+        workspace.read().selected_file().map(|file| SourceRef {
+            fingerprint: fingerprint(&file.content),
+            label: file.path.clone(),
+        })
+    });
+    use_effect(move || {
+        selected_ref.read();
+        turns.set(Vec::new());
+        consent.set(String::new());
+    });
     let snapshot = workspace.read();
-    let selected = snapshot.files.iter().find(|file| Some(&file.path) == snapshot.selected.as_ref());
+    let selected = snapshot.selected_file();
+    let shared = (share() && !native)
+        .then(|| selected.map(|file| SharedSource::project(file, snapshot.validations.get(&file.path))))
+        .flatten();
+    let shared_summary = shared.as_ref().map(|result| match result {
+        | Ok(source) => {
+            let validation = source.validation.as_ref().map_or_else(
+                || "no current validation".to_owned(),
+                |validation| format!("{} of {} findings", validation.diagnostics.len(), validation.diagnostic_count),
+            );
+            format!(
+                "{} · {} · {} bytes · {validation}",
+                source.format,
+                source.fingerprint,
+                source.content.len()
+            )
+        }
+        | Err(why) => why.clone(),
+    });
+    let shared_preview = shared
+        .as_ref()
+        .and_then(|result| result.as_ref().ok())
+        .map(|source| serde_json::to_string_pretty(source).unwrap_or_default());
     let working = busy();
-    let context = if share() {
+    let context = if share() && native {
         selected
             .map(|file| json!({"file":file.path,"content":file.content,"validation":snapshot.validations.get(&file.path)}).to_string())
             .unwrap_or_default()
@@ -69,7 +103,7 @@ pub(crate) fn OakleyChat() -> Element {
         }
         | _ => 0,
     };
-    let too_large = context.len() > 128 * 1024;
+    let too_large = context.len() > 128 * 1024 || matches!(shared, Some(Err(_)));
     let state = if busy() {
         "Thinking"
     } else if news() {
@@ -120,8 +154,9 @@ pub(crate) fn OakleyChat() -> Element {
                 section { class: "oakley-chat-section",
                 h3 { "Research context" }
                 p { class: "oakley-selected-file", span { "Selected file" } strong { {selected.map_or("No file selected", |file| file.path.as_str())} } }
-                OakleyToggle { icon: "file", label: "Share selected file and its validation findings", checked: share(), disabled: working || selected.is_none() || transport() == "needle", onchange: move |checked| { share.set(checked); consent.set(String::new()); turns.set(Vec::new()); } }
-                if share() { details { summary { "Review content to share" } pre { "{context}" } } }
+                OakleyToggle { icon: "file", label: "Share selected file and its validation findings", checked: share(), disabled: working || selected.is_none() || transport() == "needle", onchange: move |checked| { share.set(checked); consent.set(String::new()); } }
+                if let Some(summary) = shared_summary { p { class: "oakley-shared-summary", "{summary}" } }
+                if share() { details { summary { "Review content to share" } pre { {shared_preview.clone().unwrap_or_else(|| context.clone())} } } }
                 }
                 section { class: "oakley-chat-section",
                 h3 { "Connection" }
@@ -156,7 +191,7 @@ pub(crate) fn OakleyChat() -> Element {
                 section { class: "oakley-chat-section oakley-conversation",
                 h3 { "Conversation" }
                 if native && !confirmed { p { class: "oakley-chat-intro", "Review your connection and allow messages in Settings to chat." } }
-                if too_large { p { role: "alert", "Selected context exceeds 128 KiB. Choose a smaller file or turn off sharing." } }
+                if too_large { p { role: "alert", {if native { "Selected context exceeds 128 KiB. Choose a smaller file or turn off sharing." } else { "Selected file exceeds 120 KiB. Choose a smaller file or turn off sharing." }} } }
                 div { class: "oakley-chat-transcript", role: "log", "aria-live": "polite", "aria-relevant": "additions",
                     for turn in turns().iter() {
                         p { strong { {turn.get("role").and_then(Value::as_str).unwrap_or("")} ": " } {turn.get("text").and_then(Value::as_str).unwrap_or("")} }
