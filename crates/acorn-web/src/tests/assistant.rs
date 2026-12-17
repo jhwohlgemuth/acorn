@@ -1,15 +1,86 @@
-use super::{fingerprint, format_of, SharedDiagnostic, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT};
+use super::display::{Grounding, ReplyView};
+use super::{
+    chat_body, fingerprint, format_of, service_origin, ChatOutcome, Service, SharedDiagnostic, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT,
+};
 use acorn_web::session::SuppliedFile;
 use serde_json::{json, Value};
 
 fn diagnostic(index: usize) -> Value {
     json!({"category":"schema","code":"type","kind":"validation","message":format!("finding {index}"),"params":{"secret":"no"},"path":"title","severity":"error"})
 }
+fn fixture_service() -> Service {
+    Service {
+        data_handling: "Nothing stored.".into(),
+        model: "fixture-1".into(),
+        origin: "http://127.0.0.1:8787".into(),
+        provider: "fixture".into(),
+        session: "q3V8n2xYk0bR7tL1mP4sW9cD6fH5jG8aZ2eU0iO3yTw".into(),
+    }
+}
 fn file(path: &str, content: &str) -> SuppliedFile {
     SuppliedFile {
         path: path.into(),
         content: content.into(),
     }
+}
+#[test]
+fn test_assistant_chat_body_keeps_newest_turns_within_limits() {
+    let turns = (0..30)
+        .map(|index| json!({"role": if index % 2 == 0 { "user" } else { "Oakley" }, "text": format!("turn {index}")}))
+        .collect::<Vec<_>>();
+    let body = chat_body("hello", &turns, None);
+    let sent = body.get("turns").and_then(Value::as_array).unwrap();
+    assert_eq!(sent.len(), 18);
+    assert_eq!(sent.last(), Some(&json!({"role":"assistant","text":"turn 29"})));
+    assert!(body.get("source").is_none());
+    let large = (0..6).map(|_| json!({"role":"Oakley","text":"x".repeat(8_000)})).collect::<Vec<_>>();
+    let bounded = chat_body("hello", &large, None);
+    assert!(serde_json::to_vec(bounded.get("turns").unwrap()).unwrap().len() <= 24 * 1024);
+    assert_eq!(bounded.get("turns").and_then(Value::as_array).map(Vec::len), Some(3));
+}
+#[test]
+fn test_assistant_chat_outcomes_map_errors() {
+    let service = fixture_service();
+    assert_eq!(
+        ChatOutcome::from_reply(401, &json!({"error":"unauthenticated"}), None, &service),
+        ChatOutcome::Expired
+    );
+    let busy = ChatOutcome::from_reply(429, &json!({"error":"busy","retry_after":5}), None, &service);
+    assert_eq!(busy, ChatOutcome::Failed("Oakley is still answering. Try again in 5 seconds.".into()));
+    assert!(matches!(
+        ChatOutcome::from_reply(413, &json!({"error":"payload_too_large"}), None, &service),
+        ChatOutcome::Failed(_)
+    ));
+    assert!(matches!(
+        ChatOutcome::from_reply(504, &json!({"error":"timeout"}), None, &service),
+        ChatOutcome::Failed(_)
+    ));
+}
+#[test]
+fn test_assistant_chat_reply_checks_provenance_and_indexes() {
+    let service = fixture_service();
+    let reply = |provider: &str, references: Value| json!({"text":"x","provenance":{"provider":provider,"model":"fixture-1"},"grounding":"diagnostic","references":references,"cards":[]});
+    let sent = SharedSource::project(&file("a.json", "{}"), Some(&json!({"valid":false,"diagnostics":[diagnostic(0)]}))).unwrap();
+    assert!(matches!(
+        ChatOutcome::from_reply(200, &reply("fixture", json!([{"diagnostic":0}])), Some(&sent), &service),
+        ChatOutcome::Reply(_)
+    ));
+    assert_eq!(
+        ChatOutcome::from_reply(200, &reply("openai-compatible", json!([{"diagnostic":0}])), Some(&sent), &service),
+        ChatOutcome::ServiceChanged
+    );
+    assert!(matches!(
+        ChatOutcome::from_reply(200, &reply("fixture", json!([{"diagnostic":1}])), Some(&sent), &service),
+        ChatOutcome::Failed(_)
+    ));
+    assert!(matches!(
+        ChatOutcome::from_reply(200, &reply("fixture", json!([{"diagnostic":0}])), None, &service),
+        ChatOutcome::Failed(_)
+    ));
+    assert!(matches!(
+        ChatOutcome::from_reply(200, &reply("fixture", json!([])), Some(&sent), &service),
+        ChatOutcome::Failed(_)
+    ));
 }
 #[test]
 fn test_assistant_changed_content_changes_fingerprint() {
@@ -93,4 +164,122 @@ fn test_assistant_wire_shape_matches_contract() {
         value.pointer("/validation/diagnostics/0"),
         Some(&json!({"category":"schema","code":"type","kind":"validation","message":"finding 0","path":"title","severity":"error"}))
     );
+}
+#[test]
+fn test_assistant_service_origin_is_exact() {
+    assert_eq!(
+        service_origin("https://assistant.example.org/").as_deref(),
+        Some("https://assistant.example.org")
+    );
+    assert_eq!(service_origin("http://127.0.0.1:8787").as_deref(), Some("http://127.0.0.1:8787"));
+    assert_eq!(service_origin("http://[::1]:8787").as_deref(), Some("http://[::1]:8787"));
+    for bad in [
+        "http://example.org",
+        "https://example.org/v1",
+        "https://user@example.org",
+        "ftp://example.org",
+        "https://",
+        "example.org",
+        "https://a.org?x=1",
+    ] {
+        assert_eq!(service_origin(bad), None, "{bad}");
+    }
+}
+#[test]
+fn test_assistant_session_reply_is_checked() {
+    let body = json!({"session":"q3V8n2xYk0bR7tL1mP4sW9cD6fH5jG8aZ2eU0iO3yTw","expires_in":1800,"service":{"provider":"fixture","model":"fixture-1","data_handling":"Nothing stored."}});
+    assert_eq!(Service::from_reply("http://127.0.0.1:8787", 201, &body), Ok(fixture_service()));
+    assert!(Service::from_reply("http://127.0.0.1:8787", 201, &json!({"session":"short","service":{}})).is_err());
+    assert_eq!(
+        Service::from_reply("http://127.0.0.1:8787", 401, &json!({"error":"unauthenticated"})),
+        Err("The access bearer was refused.".into())
+    );
+}
+#[test]
+fn test_display_finding_cards_use_the_browser_copy() {
+    let sent = SharedSource::project(
+        &file("a.json", "{\"title\": 1}"),
+        Some(&json!({"valid":false,"diagnostics":[diagnostic(0), diagnostic(1)]})),
+    )
+    .unwrap();
+    let body = json!({"text":"See finding 2.","provenance":{},"grounding":"diagnostic","references":[{"diagnostic":1}],"cards":[{"kind":"finding","diagnostic":1}]});
+    let view = ReplyView::from_body(&body, Some(&sent)).unwrap();
+    assert_eq!(
+        view.findings.first().map(|finding| (finding.index, finding.diagnostic.message.as_str())),
+        Some((1, "finding 1"))
+    );
+    assert_eq!(view.grounding, Grounding::Diagnostic);
+    assert_eq!(view.label(), "Based on finding 2 of the shared file");
+}
+#[test]
+fn test_display_proposals_are_explanation_only_when_stale() {
+    let sent = SharedSource::project(
+        &file("a.json", "{\"title\": 1}"),
+        Some(&json!({"valid":false,"diagnostics":[diagnostic(0)]})),
+    )
+    .unwrap();
+    let card = |fingerprint: &str| json!({"kind":"proposal","id":"p-1","summary":"Make the title a string.","fingerprint":fingerprint,"diagnostic":0,"edits":[{"expected":"\"title\": 1","replacement":"\"title\": \"1\""}]});
+    let body = |card: Value| json!({"text":"x","provenance":{},"grounding":"general","references":[],"cards":[card]});
+    let current = ReplyView::from_body(&body(card(&sent.fingerprint)), Some(&sent)).unwrap();
+    assert!(current.proposals.first().is_some_and(|proposal| proposal.current));
+    let stale = ReplyView::from_body(&body(card(&fingerprint("other"))), Some(&sent)).unwrap();
+    assert!(stale.proposals.first().is_some_and(|proposal| !proposal.current));
+    let other = SharedSource::project(
+        &file("a.txt", "{\"title\": 1}"),
+        Some(&json!({"valid":false,"diagnostics":[diagnostic(0)]})),
+    )
+    .unwrap();
+    let explanation = ReplyView::from_body(&body(card(&other.fingerprint)), Some(&other)).unwrap();
+    assert!(
+        explanation.proposals.first().is_some_and(|proposal| !proposal.current),
+        "format other is explanation only"
+    );
+}
+#[test]
+fn test_display_rejects_malformed_unknown_and_oversized_fields() {
+    let sent = SharedSource::project(&file("a.json", "{}"), Some(&json!({"valid":false,"diagnostics":[diagnostic(0)]}))).unwrap();
+    let base = json!({"text":"x","provenance":{},"grounding":"general","references":[],"cards":[]});
+    let with = |key: &str, value: Value| {
+        let mut body = base.clone();
+        body.as_object_mut().unwrap().insert(key.into(), value);
+        body
+    };
+    let proposal = json!({"kind":"proposal","id":"p","summary":"s","fingerprint":sent.fingerprint,"edits":[{"expected":"a","replacement":"b"}]});
+    let altered = |key: &str, value: Value| {
+        let mut card = proposal.clone();
+        card.as_object_mut().unwrap().insert(key.into(), value);
+        with("cards", json!([card]))
+    };
+    let invalid = [
+        with("html", json!("<b>x</b>")),
+        with("text", json!("")),
+        with("text", json!("x".repeat(16_385))),
+        with("grounding", json!("diagnostic")),
+        with("grounding", json!("invented")),
+        with("references", json!([{"diagnostic":0,"note":"x"}])),
+        with("references", json!([{"diagnostic":5}])),
+        with("cards", json!([{"kind":"command","run":"rm -rf"}])),
+        with("cards", json!([{"kind":"finding","diagnostic":0,"url":"https://example.org"}])),
+        with("cards", json!(vec![json!({"kind":"finding","diagnostic":0}); 9])),
+        with("cards", json!([proposal.clone(), proposal.clone()])),
+        altered("summary", json!("s".repeat(513))),
+        altered("id", json!("has space")),
+        altered("fingerprint", json!("sha256:XYZ")),
+        altered("edits", json!([])),
+        altered("edits", json!([{"expected":"","replacement":"b"}])),
+        altered("edits", json!([{"expected":"a".repeat(4097),"replacement":"b"}])),
+        altered("diagnostic", json!(3)),
+        altered("path", json!("/etc/passwd")),
+    ];
+    for (index, body) in invalid.iter().enumerate() {
+        assert!(ReplyView::from_body(body, Some(&sent)).is_err(), "case {index}");
+    }
+    assert!(ReplyView::from_body(&with("cards", json!([proposal])), Some(&sent)).is_ok());
+}
+#[test]
+fn test_display_text_is_kept_verbatim_for_escaped_rendering() {
+    let body = json!({"text":"<img src=x onerror=alert(1)> **bold**","provenance":{},"grounding":"unsupported","references":[],"cards":[]});
+    let view = ReplyView::from_body(&body, None).unwrap();
+    assert_eq!(view.text, "<img src=x onerror=alert(1)> **bold**");
+    assert_eq!(view.label(), "Oakley does not handle this request");
 }

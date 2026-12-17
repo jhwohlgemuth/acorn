@@ -54,6 +54,11 @@ pub(crate) async fn ask_desktop(request: &serde_json::Value) -> Result<serde_jso
     .await
     .and_then(core::convert::identity)
 }
+/// Sends one request to the user-configured assistant service; `Ok` holds `{status, body}`.
+pub(crate) async fn ask_service(request: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let eval = bound_channel("ask_service", js_file!("assistant-fetch.js", ()));
+    native_reply(eval, request).await
+}
 pub(crate) async fn bot_status() -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value,String>>("bot_status", js!("await new Promise(resolve => setTimeout(resolve, 1000)); try { return {Ok: await window.acornBot.control({kind:'status'})}; } catch { return {Err:'Bot status unavailable'}; }")).await.and_then(core::convert::identity)
 }
@@ -74,6 +79,9 @@ pub(crate) fn cancel_remote_file_load() {
 }
 pub(crate) fn cancel_remote_load() {
     EventName::from(["cancel", "remote", "load"]).fire(js!("window.acornRemote?.cancel()"));
+}
+pub(crate) fn cancel_service_ask() {
+    EventName::from(["cancel", "service", "ask"]).fire(js!("window.acornOakley?.abort()"));
 }
 pub(crate) fn change_editor_font_size(id: &'static str, change: i8) {
     EventName::from(["change", "editor", "font", "size"]).fire(js!("window.acornEditors?.changeFontSize({id}, {change})"));

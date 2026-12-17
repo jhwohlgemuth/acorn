@@ -2502,6 +2502,14 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .oakley-chat label{display:grid;gap:6px;margin:0;font-size:12px}
 .oakley-chat textarea{width:100%;height:clamp(60px,12dvh,96px);min-height:60px;max-height:min(240px,35dvh)}
 .oakley-chat select,.oakley-chat input{max-width:100%}
+.oakley-service button{justify-self:start}
+.oakley-service-status{color:var(--heading);font-size:12px;font-weight:600}
+:is(.oakley-data-handling,.oakley-shared-summary){color:var(--muted);font-size:12px;line-height:1.5}
+.oakley-grounding{color:var(--muted);font-size:11px;font-style:italic}
+.oakley-card{display:grid;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--border);border-left-width:3px;border-radius:6px;font-size:12px;line-height:1.5}
+.oakley-card-meta{color:var(--muted)}
+.oakley-edit{display:grid;gap:4px;min-width:0}
+.oakley-edit pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .oakley-toggle-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;font-size:12px;line-height:1.5}
 .oakley-connection{grid-template-columns:repeat(var(--choice-count),1fr);width:100%}
 .oakley-connection::before{width:calc((100% - 6px - (var(--choice-count) - 1)*1px)/var(--choice-count));transform:translateX(calc(var(--choice-index)*(100% + 1px)))}
