@@ -1,6 +1,9 @@
-use super::{DiffValue, Operation, OperationKind, PointerError, Rfc6902};
+use super::{DiffValue, JsonPatch, Operation, OperationKind, PointerError, Rfc6902};
 use crate::{DiffError, JsonDiffOptions, Limit};
-use alloc::string::{String, ToString};
+use alloc::{
+    string::{String, ToString},
+    vec::Vec,
+};
 use proptest::collection::{btree_map, vec};
 use proptest::prelude::*;
 use serde_json::{json, Value};
@@ -28,6 +31,16 @@ fn dismantle(value: Value) {
 }
 fn exceeded(limit: Limit, maximum: usize) -> Result<(), DiffError> {
     Err(DiffError::LimitExceeded { limit, maximum })
+}
+fn every_shape() -> [Operation; 6] {
+    [
+        Operation::add("/a", json!(1)).expect("valid pointer"),
+        Operation::copy("/a", "/b").expect("valid pointers"),
+        Operation::move_("/a", "/c").expect("valid pointers"),
+        Operation::remove("/a").expect("valid pointer"),
+        Operation::replace("/b", json!(2)).expect("valid pointer"),
+        Operation::test("/b", json!(2)).expect("valid pointer"),
+    ]
 }
 fn json_key() -> impl Strategy<Value = String> {
     prop_oneof![
@@ -137,12 +150,35 @@ fn test_bounded_diff_rejects_front_insertion_beyond_operation_limit() {
 fn test_bounded_diff_zero_operation_limit_accepts_equal_documents() {
     let value = json!({"a": [1, 2]});
     let options = JsonDiffOptions::new().with_max_operations(0);
-    assert_eq!(options.diff(&value, &value), Ok(super::JsonPatch::default()));
+    assert_eq!(options.diff(&value, &value), Ok(JsonPatch::default()));
     assert_eq!(
         options.diff(&value, &json!({"a": [1]})),
         Err(DiffError::LimitExceeded {
             limit: Limit::Operations,
             maximum: 0
+        })
+    );
+}
+#[test]
+fn test_compatibility_trait_matches_inherent_constructors() {
+    let through_trait = [
+        <Operation as Rfc6902>::add("/a", json!(1)).expect("valid pointer"),
+        <Operation as Rfc6902>::copy("/a", "/b").expect("valid pointers"),
+        <Operation as Rfc6902>::move_("/a", "/c").expect("valid pointers"),
+        <Operation as Rfc6902>::remove("/a").expect("valid pointer"),
+        <Operation as Rfc6902>::replace("/b", json!(2)).expect("valid pointer"),
+        <Operation as Rfc6902>::test("/b", json!(2)).expect("valid pointer"),
+    ];
+    assert_eq!(through_trait, every_shape());
+    assert!(through_trait
+        .iter()
+        .zip(every_shape())
+        .all(|(left, right)| Rfc6902::kind(left) == right.kind()));
+    assert_eq!(
+        <Operation as Rfc6902>::move_("/a", "/a/b"),
+        Err(PointerError::MoveIntoChild {
+            from: "/a".to_string(),
+            path: "/a/b".to_string()
         })
     );
 }
@@ -208,6 +244,52 @@ fn test_handles_empty_collections_and_root_replacement() {
         serde_json::to_value(json!([]).diff(&json!([1]))).expect("serializable patch"),
         json!([{"op":"add","path":"/-","value":1}])
     );
+}
+#[test]
+fn test_operation_accessors_expose_every_shape() {
+    let kinds = every_shape().map(|operation| operation.kind());
+    assert_eq!(
+        kinds,
+        [
+            OperationKind::Add,
+            OperationKind::Copy,
+            OperationKind::Move,
+            OperationKind::Remove,
+            OperationKind::Replace,
+            OperationKind::Test
+        ]
+    );
+    let shapes = every_shape();
+    let paths = shapes.iter().map(Operation::path).collect::<Vec<_>>();
+    assert_eq!(paths, ["/a", "/b", "/c", "/a", "/b", "/b"]);
+    let sources = shapes.iter().map(Operation::source).collect::<Vec<_>>();
+    assert_eq!(sources, [None, Some("/a"), Some("/a"), None, None, None]);
+    let values = shapes.iter().map(Operation::value).collect::<Vec<_>>();
+    assert_eq!(values, [Some(&json!(1)), None, None, None, Some(&json!(2)), Some(&json!(2))]);
+}
+#[test]
+fn test_patch_builds_and_iterates_without_serialization() {
+    let patch = JsonPatch::from_operations(every_shape().to_vec());
+    assert_eq!(patch.len(), 6);
+    assert!(!patch.is_empty());
+    assert_eq!(patch.iter().collect::<Vec<_>>(), every_shape().iter().collect::<Vec<_>>());
+    assert_eq!((&patch).into_iter().count(), 6);
+    let collected = every_shape().into_iter().collect::<JsonPatch>();
+    assert_eq!(collected, patch);
+    let mut extended = JsonPatch::default();
+    extended.extend(every_shape());
+    assert_eq!(extended, patch);
+    assert_eq!(patch.clone().into_iter().collect::<Vec<_>>(), every_shape().to_vec());
+    assert_eq!(patch.into_operations(), every_shape().to_vec());
+}
+#[test]
+fn test_patch_from_generated_operations_round_trips() {
+    let before = json!({"keep": 1, "drop": [1, 2], "change": {"a": true}});
+    let after = json!({"keep": 1, "change": {"a": false}, "add": null});
+    let generated = before.diff(&after);
+    let rebuilt = JsonPatch::from_operations(generated.clone().into_operations());
+    assert_eq!(rebuilt, generated);
+    assert_patch_applies(before, &after);
 }
 #[test]
 fn test_preflight_bounds_depth_at_below_and_above_limit() {

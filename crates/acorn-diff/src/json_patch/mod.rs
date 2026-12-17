@@ -4,9 +4,9 @@ use alloc::{
     collections::BTreeSet,
     format,
     string::{String, ToString},
-    vec::Vec,
+    vec::{self, Vec},
 };
-use core::{cmp, fmt};
+use core::{cmp, fmt, slice};
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
@@ -22,6 +22,9 @@ trait DiffValueAt {
     fn diff_changed_at(&self, after: &Value, path: &str, collector: &mut Collector) -> Result<(), DiffError>;
 }
 /// Creates validated [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902) operations.
+///
+/// [`Operation`] has the same constructors and [`Operation::kind`] as inherent methods; this trait delegates to them
+/// and remains for compatibility.
 pub trait Rfc6902: Sized {
     /// Creates an `add` operation.
     fn add(path: impl Into<String>, value: Value) -> Result<Self, PointerError>;
@@ -218,11 +221,60 @@ impl JsonDiffOptions {
         }
     }
 }
+impl Extend<Operation> for JsonPatch {
+    fn extend<T: IntoIterator<Item = Operation>>(&mut self, operations: T) {
+        self.0.extend(operations);
+    }
+}
+impl FromIterator<Operation> for JsonPatch {
+    fn from_iter<T: IntoIterator<Item = Operation>>(operations: T) -> Self {
+        Self(operations.into_iter().collect())
+    }
+}
+impl IntoIterator for JsonPatch {
+    type IntoIter = vec::IntoIter<Operation>;
+    type Item = Operation;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
 impl JsonPatch {
+    /// Creates a patch that applies `operations` in order.
+    ///
+    /// ```
+    /// use acorn_diff::{JsonPatch, Operation};
+    /// use serde_json::json;
+    ///
+    /// let patch = JsonPatch::from_operations(vec![
+    ///     Operation::add("/name", json!("ACORN")).expect("valid pointer"),
+    ///     Operation::remove("/draft").expect("valid pointer"),
+    /// ]);
+    /// assert_eq!(patch.len(), 2);
+    /// let paths = patch.iter().map(Operation::path).collect::<Vec<_>>();
+    /// assert_eq!(paths, ["/name", "/draft"]);
+    /// ```
+    #[must_use]
+    pub const fn from_operations(operations: Vec<Operation>) -> Self {
+        Self(operations)
+    }
+    /// Consumes the patch and returns its operations in order.
+    #[must_use]
+    pub fn into_operations(self) -> Vec<Operation> {
+        self.0
+    }
     /// Returns whether the patch has no operations.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+    /// Iterates over the operations in order.
+    pub fn iter(&self) -> slice::Iter<'_, Operation> {
+        self.0.iter()
+    }
+    /// Returns the number of operations.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.0.len()
     }
     /// Returns the patch operations.
     #[must_use]
@@ -230,7 +282,76 @@ impl JsonPatch {
         &self.0
     }
 }
+impl<'patch> IntoIterator for &'patch JsonPatch {
+    type IntoIter = slice::Iter<'patch, Operation>;
+    type Item = &'patch Operation;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
 impl Operation {
+    /// Creates an `add` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PointerError`] when `path` is not a valid JSON Pointer.
+    pub fn add(path: impl Into<String>, value: Value) -> Result<Self, PointerError> {
+        validated(path.into()).map(|path| Self(OperationRepr::Add { path, value }))
+    }
+    /// Creates a `copy` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PointerError`] when `from` or `path` is not a valid JSON Pointer.
+    pub fn copy(from: impl Into<String>, path: impl Into<String>) -> Result<Self, PointerError> {
+        validated(from.into()).and_then(|from| validated(path.into()).map(|path| Self(OperationRepr::Copy { from, path })))
+    }
+    /// Returns this operation's kind.
+    #[must_use]
+    pub fn kind(&self) -> OperationKind {
+        OperationKind::from(&self.0)
+    }
+    /// Creates a `move` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PointerError`] when a pointer is invalid or `path` is a child of `from`.
+    pub fn move_(from: impl Into<String>, path: impl Into<String>) -> Result<Self, PointerError> {
+        validated(from.into()).and_then(|from| {
+            validated(path.into()).and_then(|path| match is_proper_prefix(&from, &path) {
+                | true => Err(PointerError::MoveIntoChild { from, path }),
+                | false => Ok(Self(OperationRepr::Move { from, path })),
+            })
+        })
+    }
+    /// Returns the target JSON Pointer, the RFC 6902 `path` member.
+    #[must_use]
+    pub fn path(&self) -> &str {
+        match &self.0 {
+            | OperationRepr::Add { path, .. }
+            | OperationRepr::Copy { path, .. }
+            | OperationRepr::Move { path, .. }
+            | OperationRepr::Remove { path }
+            | OperationRepr::Replace { path, .. }
+            | OperationRepr::Test { path, .. } => path,
+        }
+    }
+    /// Creates a `remove` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PointerError`] when `path` is not a valid JSON Pointer.
+    pub fn remove(path: impl Into<String>) -> Result<Self, PointerError> {
+        validated(path.into()).map(|path| Self(OperationRepr::Remove { path }))
+    }
+    /// Creates a `replace` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PointerError`] when `path` is not a valid JSON Pointer.
+    pub fn replace(path: impl Into<String>, value: Value) -> Result<Self, PointerError> {
+        validated(path.into()).map(|path| Self(OperationRepr::Replace { path, value }))
+    }
     /// Returns the exact length of this operation's compact JSON serialization.
     fn serialized_len(&self) -> usize {
         let kind = OperationKind::from(&self.0).name();
@@ -248,33 +369,52 @@ impl Operation {
             .chain(parts)
             .fold(0, usize::saturating_add)
     }
+    /// Returns the source JSON Pointer of a `copy` or `move`, the RFC 6902 `from` member.
+    #[must_use]
+    pub fn source(&self) -> Option<&str> {
+        match &self.0 {
+            | OperationRepr::Copy { from, .. } | OperationRepr::Move { from, .. } => Some(from),
+            | _ => None,
+        }
+    }
+    /// Creates a `test` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PointerError`] when `path` is not a valid JSON Pointer.
+    pub fn test(path: impl Into<String>, value: Value) -> Result<Self, PointerError> {
+        validated(path.into()).map(|path| Self(OperationRepr::Test { path, value }))
+    }
+    /// Returns the value of an `add`, `replace` or `test`.
+    #[must_use]
+    pub fn value(&self) -> Option<&Value> {
+        match &self.0 {
+            | OperationRepr::Add { value, .. } | OperationRepr::Replace { value, .. } | OperationRepr::Test { value, .. } => Some(value),
+            | _ => None,
+        }
+    }
 }
 impl Rfc6902 for Operation {
     fn add(path: impl Into<String>, value: Value) -> Result<Self, PointerError> {
-        validated(path.into()).map(|path| Self(OperationRepr::Add { path, value }))
+        Self::add(path, value)
     }
     fn copy(from: impl Into<String>, path: impl Into<String>) -> Result<Self, PointerError> {
-        validated(from.into()).and_then(|from| validated(path.into()).map(|path| Self(OperationRepr::Copy { from, path })))
+        Self::copy(from, path)
     }
     fn kind(&self) -> OperationKind {
-        OperationKind::from(&self.0)
+        Self::kind(self)
     }
     fn move_(from: impl Into<String>, path: impl Into<String>) -> Result<Self, PointerError> {
-        validated(from.into()).and_then(|from| {
-            validated(path.into()).and_then(|path| match is_proper_prefix(&from, &path) {
-                | true => Err(PointerError::MoveIntoChild { from, path }),
-                | false => Ok(Self(OperationRepr::Move { from, path })),
-            })
-        })
+        Self::move_(from, path)
     }
     fn remove(path: impl Into<String>) -> Result<Self, PointerError> {
-        validated(path.into()).map(|path| Self(OperationRepr::Remove { path }))
+        Self::remove(path)
     }
     fn replace(path: impl Into<String>, value: Value) -> Result<Self, PointerError> {
-        validated(path.into()).map(|path| Self(OperationRepr::Replace { path, value }))
+        Self::replace(path, value)
     }
     fn test(path: impl Into<String>, value: Value) -> Result<Self, PointerError> {
-        validated(path.into()).map(|path| Self(OperationRepr::Test { path, value }))
+        Self::test(path, value)
     }
 }
 impl Serialize for Operation {
