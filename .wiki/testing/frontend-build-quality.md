@@ -78,7 +78,7 @@ FBQ-01 → FBQ-02 → FBQ-04 → FBQ-05 → FBQ-06. Independent phase eligibilit
 
 Coordinate with [browser/desktop workspace](../features/acorn-browser-workspace/index.md) ABW-07 adapter staging, ABW-18 asset budgets and ABW-35 development/hosting acceptance. This plan owns analysis and minification mechanics; ABW retains product, accessibility, performance and native release acceptance. The future ABW-11 desktop consumer must invoke the accepted preflight/build path. None of those entire plans is a prerequisite for FBQ-01.
 
-Serialize adapter/test changes with [WebMCP evaluation](webmcp-evaluations.md), especially WME-02/WME-04 tooling. Serialize Make/CI integration with [mise integration](../migrations/mise-toolchain-integration.md), [coverage throughput](coverage-throughput.md) and other CI/build owners. Native desktop availability and hosted deployment are not needed to establish these frontend gates.
+Serialize adapter/test changes with [WebMCP evaluation](webmcp-evaluations.md), especially WME-02/WME-04 tooling. Serialize Make/CI integration with [mise integration](../migrations/mise-toolchain-integration.md) and other CI/build owners. Native desktop availability and hosted deployment are not needed to establish these frontend gates.
 
 All phases reserve this plan file for lifecycle maintenance. At each handoff, serialize updates to `.wiki/testing/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md` and the ABW dependency reference. Preserve unrelated working-tree changes. If a phase exceeds its five-hour boundary, split the remaining work before execution continues.
 

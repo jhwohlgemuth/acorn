@@ -315,15 +315,23 @@ clean: ## Remove build artifacts and generated binaries.
 	@cargo clean
 	@$(CLEAN_BIN_CMD)
 
-cover: ## Run coverage analysis with tarpaulin.
+cover: ## Run coverage analysis of product crates with tarpaulin, reusing instrumented build artifacts.
 	@cargo build --package acorn-cli --bin acorn --profile coverage
-	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) --out lcov --line --force-clean --no-dead-code --engine llvm --profile coverage --locked --timeout 300
+	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS) $(COVER_SCOPE)
+
+cover-all: ## Run coverage analysis of every workspace member, including xtask and test fixtures.
+	@cargo build --package acorn-cli --bin acorn --profile coverage
+	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS)
+
+cover-clean: ## Run coverage analysis from a clean instrumented build (tarpaulin --force-clean).
+	@cargo build --package acorn-cli --bin acorn --profile coverage
+	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS) $(COVER_SCOPE) --force-clean
 
 cover-cli: ## Run scoped coverage analysis for acorn-cli.
-	@cargo tarpaulin $(COVER_JOBS) -p acorn-cli --out lcov --line --force-clean --no-dead-code --engine llvm --profile coverage --locked --timeout 300
+	@cargo tarpaulin $(COVER_JOBS) -p acorn-cli $(COVER_ARGS)
 
 cover-lib: ## Run scoped coverage analysis for acorn-lib.
-	@cargo tarpaulin $(COVER_JOBS) -p acorn-lib --out lcov --line --force-clean --no-dead-code --engine llvm --profile coverage --locked --timeout 300
+	@cargo tarpaulin $(COVER_JOBS) -p acorn-lib $(COVER_ARGS)
 
 doc: ## Build the Rust documentation for the workspace.
 	@cargo clean --doc
@@ -522,7 +530,7 @@ sqlcheck: ## Run SQL linting and formatting for migrations.
 	else echo "sqruff not found, skipping"; fi
 
 test: ## Run the main test suite with nextest.
-	@cargo nextest run
+	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run
 
 test-export-pdf: ## Check direct/native PDF rendering and rejection of broken images (requires Chromium and pdfimages).
 	@python3 crates/acorn-web/scripts/rust.py cargo nextest run -p acorn-cli --bin acorn --test registry --locked --offline --run-ignored all -E 'test(test_direct_and_shared_pdf_renderers_create_valid_artifacts) | test(test_direct_and_shared_updates_pdf_render) | test(test_export_pdf_rejects_unavailable_images_before_replacing_output)'
@@ -545,7 +553,7 @@ test-acp: ## Run interoperability tests for ACP_AGENT=opencode|codex|claude.
 	@ACORN_TEST_ACP_AGENT="$(ACP_AGENT)" cargo nextest run -p acorn-lib --test acp_interoperability --no-default-features --features acp,analysis --run-ignored only --success-output final
 
 test-all: ## Run the full suite including ignored tests.
-	@cargo nextest run --run-ignored all
+	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run --run-ignored all
 
 test-ci: lint ## Run the CI-style test workflow.
 	@cargo build --package acorn-cli --bin acorn
@@ -561,6 +569,12 @@ test-openai: ## Run configured OpenAI-compatible interoperability tests.
 	@test -n "$(TEST_OPENAI_BASE_URL)" || (echo "TEST_OPENAI_BASE_URL must be set in .env or the make environment"; exit 2)
 	@test -n "$(TEST_OPENAI_MODEL)" || (echo "TEST_OPENAI_MODEL must be set in .env or the make environment"; exit 2)
 	@ACORN_TEST_OPENAI_COMPATIBLE=1 ACORN_TEST_OPENAI_BASE_URL="$(TEST_OPENAI_BASE_URL)" ACORN_TEST_OPENAI_MODEL="$(TEST_OPENAI_MODEL)" OPENAI_API_KEY="$(TEST_OPENAI_API_KEY)" cargo nextest run -p acorn-lib --test openai_interoperability --no-default-features --features analysis --run-ignored only --success-output final
+
+test-quick: ## Run the test suite without the SLOW_TESTS gate (inner loop; run make test-slow or make test before pushing).
+	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run -E 'not ($(SLOW_TESTS))'
+
+test-slow: ## Run only the SLOW_TESTS gate that make test-quick skips.
+	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run -E '$(SLOW_TESTS)'
 
 test-webmcp: ## Run WebMCP adapter and browser lifecycle tests.
 	@node --test crates/acorn-wasm/web/webmcp.test.mjs crates/acorn-web/assets/effects.test.mjs
@@ -828,6 +842,11 @@ CI_REF =
 # acorn-cli unit tests run the CLI through assert_cmd, which needs this path: Cargo sets
 # CARGO_BIN_EXE_acorn only for integration tests, and its newer build-dir layout defeats the fallback.
 CLI_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/debug/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
+# Shared tarpaulin flags. Default targets omit --force-clean so warm runs reuse instrumented artifacts; use cover-clean for a clean build.
+# tarpaulin otherwise adds -Cdebuginfo=2 to every crate; llvm coverage maps lines without DWARF, and full DWARF overflowed 55 GB of disk.
+COVER_ARGS = --out lcov --line --no-dead-code --engine llvm --profile coverage --locked --timeout 300 --rustflags=-Cdebuginfo=0
+# Default coverage scope: product crates only. The maintenance tool and the downstream-host fixture run under make cover-all.
+COVER_SCOPE = --workspace --exclude acorn-downstream-host-fixture --exclude xtask --exclude-files 'xtask/*' 'tests/downstream-host/*'
 # tarpaulin --force-clean deletes the debug output folder, so coverage runs the CLI built under its own profile.
 COVER_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/coverage/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
 DEFAULT_ARM64_TARGET = aarch64-unknown-linux-musl
@@ -874,6 +893,15 @@ RUST_IMAGE_GHCR_ARM64 = $(RUST_IMAGE_GHCR):rust-$(VERSION)-arm64
 RUST_IMAGE_GHCR_LATEST = $(RUST_IMAGE_GHCR):rust-latest
 RUST_IMAGE_GHCR_VERSION = $(RUST_IMAGE_GHCR):rust-$(VERSION)
 RUST_VERSION = `awk -F ' = ' '$$1 ~ /rust-version/ { gsub(/["\r]/, "", $$2); printf("%s",$$2) }' Cargo.toml`
+# Nextest filter for tests that took 3 s or more on the 4-vCPU cloud machine (COVT-03). make test-quick skips them; make test-slow runs only them; make test runs everything.
+SLOW_TESTS = test(=command::tests::test_version_probe_timeout) \
+	| test(=io::adapter::tests::laws::research_activity_normalization_is_idempotent) \
+	| test(=io::mcp::tests::client::test_streamable_http_cancellation_during_catalog_pagination) \
+	| test(=io::mcp::tests::client::test_streamable_http_cancellation_releases_request_and_client_is_reusable) \
+	| test(=io::mcp::tools::tests::analysis::test_online_remote_source_uses_the_native_analysis_service) \
+	| test(=test_untrusted_rejects_implicit_release) \
+	| test(=vocabulary::tests::test_committed_resolution_fixtures) \
+	| test(=vocabulary::tests::test_declared_terms_are_stable_when_entry_order_changes)
 TAG ?= v$(VERSION)
 TARGETS = \
 	i586-unknown-linux-musl \
@@ -930,6 +958,8 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	clean \
 	completions \
 	cover \
+	cover-all \
+	cover-clean \
 	design-preview \
 	doc \
 	fuzz \
@@ -969,6 +999,8 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	test-ci \
 	test-ollama \
 	test-openai \
+	test-quick \
+	test-slow \
 	test-webmcp \
 	test-webmcp-package \
 	version \
