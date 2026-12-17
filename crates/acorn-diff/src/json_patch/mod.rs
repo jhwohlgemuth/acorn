@@ -10,14 +10,16 @@ use core::{cmp, fmt};
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 
+/// Length of the empty serialized patch, `[]`.
+const EMPTY_PATCH_BYTES: usize = 2;
 /// Computes deterministic patches between JSON values.
 pub trait DiffValue {
     /// Compute a patch that transforms this value into `after`.
     fn diff(&self, after: &Self) -> JsonPatch;
 }
 trait DiffValueAt {
-    fn diff_at(&self, after: &Value, path: &str, operations: &mut Vec<Operation>);
-    fn diff_changed_at(&self, after: &Value, path: &str, operations: &mut Vec<Operation>);
+    fn diff_at(&self, after: &Value, path: &str, collector: &mut Collector) -> Result<(), DiffError>;
+    fn diff_changed_at(&self, after: &Value, path: &str, collector: &mut Collector) -> Result<(), DiffError>;
 }
 /// Creates validated [RFC 6902](https://www.rfc-editor.org/rfc/rfc6902) operations.
 pub trait Rfc6902: Sized {
@@ -78,6 +80,15 @@ pub enum PointerError {
         path: String,
     },
 }
+/// A [`fmt::Write`] sink that only counts bytes.
+struct ByteCount(usize);
+/// Accumulates generated operations and enforces optional limits as each one is emitted.
+struct Collector {
+    limits: Option<JsonDiffOptions>,
+    operations: Vec<Operation>,
+    output_bytes: usize,
+    visited: usize,
+}
 /// A deterministic sequence of RFC 6902 operations.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(transparent)]
@@ -85,12 +96,98 @@ pub struct JsonPatch(Vec<Operation>);
 /// A validated RFC 6902 operation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Operation(OperationRepr);
+impl fmt::Write for ByteCount {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0 = self.0.saturating_add(text.len());
+        Ok(())
+    }
+}
+impl Collector {
+    /// Creates a collector that enforces `limits`, or rejects at once when even the empty patch `[]` is too long.
+    fn bounded(limits: JsonDiffOptions) -> Result<Self, DiffError> {
+        let collector = Self {
+            limits: Some(limits),
+            output_bytes: EMPTY_PATCH_BYTES,
+            ..Self::unbounded()
+        };
+        match EMPTY_PATCH_BYTES > limits.max_output_bytes {
+            | true => Err(Limit::OutputBytes.exceeded(limits.max_output_bytes)),
+            | false => Ok(collector),
+        }
+    }
+    fn into_patch(self) -> JsonPatch {
+        JsonPatch(self.operations)
+    }
+    /// Appends `operation` only when it fits within every limit, so a failure never leaves a partial patch to return.
+    fn push(&mut self, operation: Operation) -> Result<(), DiffError> {
+        let admitted = match self.limits {
+            | None => Ok(()),
+            | Some(limits) => {
+                let operations = self.operations.len().saturating_add(1);
+                let separator = usize::from(!self.operations.is_empty());
+                let output_bytes = self.output_bytes.saturating_add(separator).saturating_add(operation.serialized_len());
+                match (operations > limits.max_operations, output_bytes > limits.max_output_bytes) {
+                    | (true, _) => Err(Limit::Operations.exceeded(limits.max_operations)),
+                    | (_, true) => Err(Limit::OutputBytes.exceeded(limits.max_output_bytes)),
+                    | _ => {
+                        self.output_bytes = output_bytes;
+                        Ok(())
+                    }
+                }
+            }
+        };
+        admitted.map(|()| self.operations.push(operation))
+    }
+    const fn unbounded() -> Self {
+        Self {
+            limits: None,
+            operations: Vec::new(),
+            output_bytes: 0,
+            visited: 0,
+        }
+    }
+    /// Counts one compared pair of differing values against the node limit.
+    fn visit(&mut self) -> Result<(), DiffError> {
+        self.visited = self.visited.saturating_add(1);
+        match self.limits {
+            | Some(limits) if self.visited > limits.max_nodes => Err(Limit::Nodes.exceeded(limits.max_nodes)),
+            | _ => Ok(()),
+        }
+    }
+}
 impl JsonDiffOptions {
+    /// Computes a patch that transforms `before` into `after` within these limits.
+    ///
+    /// Both documents are preflighted for depth and value count before any comparison. Operations and their compact
+    /// serialized bytes, including the enclosing `[` and `]`, are counted as they are emitted. A failure returns the
+    /// first exceeded [`Limit`] and no partial patch.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DiffError::LimitExceeded`] when either document, the visited values, the emitted operations or the
+    /// serialized patch would exceed a configured ceiling.
+    ///
+    /// ```
+    /// use acorn_diff::{DiffError, JsonDiffOptions, Limit};
+    /// use serde_json::json;
+    ///
+    /// let options = JsonDiffOptions::new().with_max_operations(1);
+    /// let patch = options.diff(&json!({"a": 1}), &json!({"a": 2})).expect("one operation fits");
+    /// assert_eq!(patch.operations().len(), 1);
+    /// let error = options.diff(&json!({"a": 1}), &json!({"b": 2})).expect_err("two operations do not fit");
+    /// assert_eq!(error, DiffError::LimitExceeded { limit: Limit::Operations, maximum: 1 });
+    /// ```
+    pub fn diff(&self, before: &Value, after: &Value) -> Result<JsonPatch, DiffError> {
+        self.preflight(before)
+            .and_then(|()| self.preflight(after))
+            .and_then(|()| Collector::bounded(*self))
+            .and_then(|mut collector| before.diff_at(after, "", &mut collector).map(|()| collector.into_patch()))
+    }
     /// Rejects a document whose depth or value count exceeds these options, without recursion.
     ///
     /// The pending stack never holds more than [`JsonDiffOptions::max_nodes`] entries, and children are counted before
     /// they are queued, so an over-limit container is rejected without visiting its members.
-    pub(crate) fn preflight(&self, root: &Value) -> Result<(), DiffError> {
+    fn preflight(&self, root: &Value) -> Result<(), DiffError> {
         let mut outcome = self.admit(1, 1);
         let mut nodes = 1_usize;
         let mut pending: Vec<(&Value, usize)> = match outcome {
@@ -138,6 +235,25 @@ impl Limit {
         DiffError::LimitExceeded { limit: self, maximum }
     }
 }
+impl Operation {
+    /// Returns the exact length of this operation's compact JSON serialization.
+    fn serialized_len(&self) -> usize {
+        let kind = OperationKind::from(&self.0).name();
+        let parts = match &self.0 {
+            | OperationRepr::Add { path, value } | OperationRepr::Replace { path, value } | OperationRepr::Test { path, value } => {
+                [r#"","path":"#.len(), escaped_len(path), r#","value":"#.len(), compact_len(value)]
+            }
+            | OperationRepr::Copy { from, path } | OperationRepr::Move { from, path } => {
+                [r#"","from":"#.len(), escaped_len(from), r#","path":"#.len(), escaped_len(path)]
+            }
+            | OperationRepr::Remove { path } => [r#"","path":"#.len(), escaped_len(path), 0, 0],
+        };
+        [r#"{"op":""#.len(), kind.len(), "}".len()]
+            .into_iter()
+            .chain(parts)
+            .fold(0, usize::saturating_add)
+    }
+}
 impl Rfc6902 for Operation {
     fn add(path: impl Into<String>, value: Value) -> Result<Self, PointerError> {
         validated(path.into()).map(|path| Self(OperationRepr::Add { path, value }))
@@ -146,7 +262,7 @@ impl Rfc6902 for Operation {
         validated(from.into()).and_then(|from| validated(path.into()).map(|path| Self(OperationRepr::Copy { from, path })))
     }
     fn kind(&self) -> OperationKind {
-        OperationKind::from(self.0.clone())
+        OperationKind::from(&self.0)
     }
     fn move_(from: impl Into<String>, path: impl Into<String>) -> Result<Self, PointerError> {
         validated(from.into()).and_then(|from| {
@@ -174,8 +290,21 @@ impl Serialize for Operation {
         self.0.serialize(serializer)
     }
 }
-impl From<OperationRepr> for OperationKind {
-    fn from(value: OperationRepr) -> Self {
+impl OperationKind {
+    /// Returns the RFC 6902 `op` member value.
+    const fn name(self) -> &'static str {
+        match self {
+            | Self::Add => "add",
+            | Self::Copy => "copy",
+            | Self::Move => "move",
+            | Self::Remove => "remove",
+            | Self::Replace => "replace",
+            | Self::Test => "test",
+        }
+    }
+}
+impl From<&OperationRepr> for OperationKind {
+    fn from(value: &OperationRepr) -> Self {
         match value {
             | OperationRepr::Add { .. } => Self::Add,
             | OperationRepr::Copy { .. } => Self::Copy,
@@ -198,68 +327,82 @@ impl fmt::Display for PointerError {
 }
 impl DiffValue for Value {
     fn diff(&self, after: &Self) -> JsonPatch {
-        let mut operations = Vec::new();
-        self.diff_at(after, "", &mut operations);
-        JsonPatch(operations)
+        let mut collector = Collector::unbounded();
+        self.diff_at(after, "", &mut collector)
+            .map(|()| collector.into_patch())
+            .unwrap_or_default()
     }
 }
 impl DiffValueAt for Value {
-    fn diff_at(&self, after: &Value, path: &str, operations: &mut Vec<Operation>) {
+    fn diff_at(&self, after: &Value, path: &str, collector: &mut Collector) -> Result<(), DiffError> {
         match self == after {
-            | true => {}
-            | false => self.diff_changed_at(after, path, operations),
+            | true => Ok(()),
+            | false => self.diff_changed_at(after, path, collector),
         }
     }
-    fn diff_changed_at(&self, after: &Value, path: &str, operations: &mut Vec<Operation>) {
-        match (self, after) {
-            | (Value::Object(before), Value::Object(after)) => {
+    fn diff_changed_at(&self, after: &Value, path: &str, collector: &mut Collector) -> Result<(), DiffError> {
+        let visited = collector.visit();
+        match (visited, self, after) {
+            | (Ok(()), Value::Object(before), Value::Object(after)) => {
                 let before_keys = before.keys().collect::<BTreeSet<_>>();
                 let after_keys = after.keys().collect::<BTreeSet<_>>();
-                before_keys.difference(&after_keys).for_each(|key| {
-                    operations.push(Operation(OperationRepr::Remove { path: join(path, key) }));
-                });
-                before_keys.intersection(&after_keys).for_each(|key| {
-                    let before_value = &before[*key];
-                    let after_value = &after[*key];
-                    match before_value == after_value {
-                        | true => {}
-                        | false => before_value.diff_changed_at(after_value, &join(path, key), operations),
-                    }
-                });
-                after_keys.difference(&before_keys).for_each(|key| {
-                    operations.push(Operation(OperationRepr::Add {
-                        path: join(path, key),
-                        value: after[*key].clone(),
-                    }));
-                });
+                before_keys
+                    .difference(&after_keys)
+                    .try_for_each(|key| collector.push(Operation(OperationRepr::Remove { path: join(path, key) })))
+                    .and_then(|()| {
+                        before_keys.intersection(&after_keys).try_for_each(|key| {
+                            let before_value = &before[*key];
+                            let after_value = &after[*key];
+                            match before_value == after_value {
+                                | true => Ok(()),
+                                | false => before_value.diff_changed_at(after_value, &join(path, key), collector),
+                            }
+                        })
+                    })
+                    .and_then(|()| {
+                        after_keys.difference(&before_keys).try_for_each(|key| {
+                            collector.push(Operation(OperationRepr::Add {
+                                path: join(path, key),
+                                value: after[*key].clone(),
+                            }))
+                        })
+                    })
             }
-            | (Value::Array(before), Value::Array(after)) => {
+            | (Ok(()), Value::Array(before), Value::Array(after)) => {
                 let shared = cmp::min(before.len(), after.len());
                 before
                     .iter()
                     .zip(after)
                     .take(shared)
                     .enumerate()
-                    .for_each(|(index, (before, after))| match before == after {
-                        | true => {}
-                        | false => before.diff_changed_at(after, &format!("{path}/{index}"), operations),
-                    });
-                (after.len()..before.len()).rev().for_each(|index| {
-                    operations.push(Operation(OperationRepr::Remove {
-                        path: format!("{path}/{index}"),
-                    }));
-                });
-                after.iter().skip(shared).for_each(|value| {
-                    operations.push(Operation(OperationRepr::Add {
-                        path: format!("{path}/-"),
-                        value: value.clone(),
-                    }));
-                });
+                    .try_for_each(|(index, (before, after))| match before == after {
+                        | true => Ok(()),
+                        | false => before.diff_changed_at(after, &format!("{path}/{index}"), collector),
+                    })
+                    .and_then(|()| {
+                        (after.len()..before.len()).rev().try_for_each(|index| {
+                            collector.push(Operation(OperationRepr::Remove {
+                                path: format!("{path}/{index}"),
+                            }))
+                        })
+                    })
+                    .and_then(|()| {
+                        after.iter().skip(shared).try_for_each(|value| {
+                            collector.push(Operation(OperationRepr::Add {
+                                path: format!("{path}/-"),
+                                value: value.clone(),
+                            }))
+                        })
+                    })
             }
-            | _ => operations.push(Operation(OperationRepr::Replace {
-                path: path.to_string(),
-                value: after.clone(),
-            })),
+            | (Ok(()), _, _) => {
+                let operation = Operation(OperationRepr::Replace {
+                    path: path.to_string(),
+                    value: after.clone(),
+                });
+                collector.push(operation)
+            }
+            | (Err(error), _, _) => Err(error),
         }
     }
 }
@@ -269,6 +412,24 @@ fn child_count(value: &Value) -> usize {
         | Value::Object(members) => members.len(),
         | _ => 0,
     }
+}
+/// Returns the length of `value`'s compact JSON text without allocating it.
+fn compact_len(value: &Value) -> usize {
+    let mut count = ByteCount(0);
+    let written = fmt::write(&mut count, format_args!("{value}"));
+    written.map_or(usize::MAX, |()| count.0)
+}
+/// Returns the length of `text` as a quoted JSON string, escaped as `serde_json` escapes it.
+fn escaped_len(text: &str) -> usize {
+    let escaped = text
+        .chars()
+        .map(|character| match character {
+            | '"' | '\\' | '\u{8}' | '\u{c}' | '\n' | '\r' | '\t' => 2,
+            | '\0'..='\u{1f}' => 6,
+            | _ => character.len_utf8(),
+        })
+        .fold(0_usize, usize::saturating_add);
+    escaped.saturating_add(2)
 }
 fn has_invalid_escape(pointer: &str) -> bool {
     pointer

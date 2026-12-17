@@ -55,6 +55,98 @@ fn json_value() -> impl Strategy<Value = Value> {
 }
 
 #[test]
+fn test_bounded_diff_bounds_operations_at_below_and_above_limit() {
+    let before = json!({"a": 1, "b": 2, "c": 3});
+    let after = json!({"a": 0, "b": 0, "c": 0});
+    let options = JsonDiffOptions::new();
+    assert_eq!(
+        options.with_max_operations(3).diff(&before, &after).map(|patch| patch.operations().len()),
+        Ok(3)
+    );
+    assert_eq!(
+        options.with_max_operations(4).diff(&before, &after).map(|patch| patch.operations().len()),
+        Ok(3)
+    );
+    let rejected = options.with_max_operations(2).diff(&before, &after);
+    assert_eq!(
+        rejected,
+        Err(DiffError::LimitExceeded {
+            limit: Limit::Operations,
+            maximum: 2
+        })
+    );
+}
+#[test]
+fn test_bounded_diff_counts_empty_patch_brackets() {
+    let value = json!({"same": true});
+    let options = JsonDiffOptions::new();
+    assert_eq!(
+        options.with_max_output_bytes(2).diff(&value, &value).map(|patch| patch.is_empty()),
+        Ok(true)
+    );
+    let rejected = options.with_max_output_bytes(1).diff(&value, &value);
+    assert_eq!(
+        rejected,
+        Err(DiffError::LimitExceeded {
+            limit: Limit::OutputBytes,
+            maximum: 1
+        })
+    );
+}
+#[test]
+fn test_bounded_diff_preflights_both_documents() {
+    let shallow = json!([]);
+    let deep = deep_array(10);
+    let options = JsonDiffOptions::new().with_max_depth(9);
+    assert_eq!(
+        options.diff(&shallow, &deep),
+        Err(DiffError::LimitExceeded {
+            limit: Limit::Depth,
+            maximum: 9
+        })
+    );
+    assert_eq!(
+        options.diff(&deep, &shallow),
+        Err(DiffError::LimitExceeded {
+            limit: Limit::Depth,
+            maximum: 9
+        })
+    );
+    assert!(options.with_max_depth(10).diff(&deep, &shallow).is_ok());
+}
+#[test]
+fn test_bounded_diff_rejects_front_insertion_beyond_operation_limit() {
+    let before = Value::Array((0..64).map(Value::from).collect());
+    let after = Value::Array(core::iter::once(Value::from(-1)).chain((0..64).map(Value::from)).collect());
+    let options = JsonDiffOptions::new().with_max_operations(64);
+    assert_eq!(
+        options.diff(&before, &after),
+        Err(DiffError::LimitExceeded {
+            limit: Limit::Operations,
+            maximum: 64
+        })
+    );
+    let accepted = options.with_max_operations(65).diff(&before, &after).expect("all operations fit");
+    let encoded = serde_json::to_value(accepted).expect("serializable patch");
+    let oracle: json_patch::Patch = serde_json::from_value(encoded).expect("valid RFC 6902 patch");
+    let mut actual = before;
+    json_patch::patch(&mut actual, &oracle).expect("patch applies");
+    assert_eq!(actual, after);
+}
+#[test]
+fn test_bounded_diff_zero_operation_limit_accepts_equal_documents() {
+    let value = json!({"a": [1, 2]});
+    let options = JsonDiffOptions::new().with_max_operations(0);
+    assert_eq!(options.diff(&value, &value), Ok(super::JsonPatch::default()));
+    assert_eq!(
+        options.diff(&value, &json!({"a": [1]})),
+        Err(DiffError::LimitExceeded {
+            limit: Limit::Operations,
+            maximum: 0
+        })
+    );
+}
+#[test]
 fn test_escapes_json_pointer_tokens_and_applies() {
     let before = json!({"": 1, "a/b": 2, "m~n": 3, "snowman-☃": 4});
     let after = json!({"": 0, "a/b": 2, "m~n": 30, "snowman-☃": 4, "x/y~z": 5});
@@ -81,6 +173,16 @@ fn test_generated_patch_applies_and_sorts_object_keys() {
     assert_eq!(encoded.pointer("/0/path"), Some(&json!("/remove")));
 }
 proptest! {
+    #[test]
+    fn test_bounded_diff_matches_compatibility_diff_and_counts_exact_bytes(before in json_value(), after in json_value()) {
+        let expected = before.diff(&after);
+        let bytes = serde_json::to_string(&expected).expect("serializable patch").len();
+        let options = JsonDiffOptions::new().with_max_output_bytes(bytes);
+        prop_assert_eq!(options.diff(&before, &after), Ok(expected));
+        let maximum = bytes.saturating_sub(1);
+        let tight = options.with_max_output_bytes(maximum).diff(&before, &after);
+        prop_assert_eq!(tight, Err(DiffError::LimitExceeded { limit: Limit::OutputBytes, maximum }));
+    }
     #[test]
     fn test_generated_patch_conforms_to_oracle(before in json_value(), after in json_value()) {
         let patch = before.diff(&after);
