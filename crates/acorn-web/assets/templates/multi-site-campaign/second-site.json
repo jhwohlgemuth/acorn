@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "archive": false,
+    "draft": true,
+    "status": "active",
+    "identifier": "second-site",
+    "keywords": [
+      "geospatial",
+      "remote-sensing",
+      "earth-science"
+    ],
+    "ror": "https://ror.org/01qz5mb56",
+    "media": [
+      {
+        "caption": "Fictional placeholder. Replace with a project image.",
+        "contentUrl": "00.svg"
+      }
+    ],
+    "contributors": [
+      {
+        "name": "Sample Person",
+        "identifiers": [
+          {
+            "value": "https://orcid.org/0000-0000-0000-0001",
+            "scheme": "ORCID"
+          }
+        ],
+        "affiliations": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "organizations": [
+      {
+        "name": "Oak Ridge National Laboratory",
+        "identifiers": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "spatialCoverage": "Example Cove, Tennessee",
+    "relatedResources": [
+      {
+        "identifier": {
+          "value": "example-ridge",
+          "scheme": "local"
+        },
+        "relationType": "IsPartOf",
+        "category": "related"
+      }
+    ]
+  },
+  "title": "Example Cove campaign",
+  "subtitle": "Fictional. Replace this second site name.",
+  "sections": {
+    "mission": "A fictional campaign records flights at Example Cove.",
+    "challenge": "The second site should not reuse the first site's identifier.",
+    "approach": [
+      "Link this folder back to Example Ridge and replace both names."
+    ],
+    "impact": [
+      "A reader can see that the two sites belong to one campaign."
+    ],
+    "research": {
+      "focus": "The second site in a fictional two-site campaign.",
+      "areas": [
+        "Field observation"
+      ]
+    }
+  },
+  "contact": {
+    "jobTitle": "Researcher",
+    "givenName": "Sample",
+    "familyName": "Person",
+    "email": "sample.person@example.org",
+    "organization": "Oak Ridge National Laboratory",
+    "telephone": "202-555-0101",
+    "url": "https://example.org/sample-person"
+  }
+}

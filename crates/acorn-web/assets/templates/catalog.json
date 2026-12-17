@@ -1,43 +1,539 @@
 [
   {
+    "id": "drone-campaign",
+    "group": "Remote sensing and drones",
+    "recommended": true,
+    "title": "Drone campaign",
+    "description": "One fictional field season, with a picture for the project card.",
+    "includes": "Narrative, place, sensors, ORNL contact, and one illustration",
+    "replace": "Site, sensors, season, people, and the picture",
+    "files": [
+      {
+        "path": "drone-campaign/index.json",
+        "asset": "drone-campaign/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "drone-campaign/index.yaml",
+        "asset": "drone-campaign/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "drone-campaign/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "drone-dataset",
+    "group": "Remote sensing and drones",
+    "recommended": false,
+    "title": "Imagery project",
+    "description": "A fictional field project that already lists one dataset. Add papers and people on the project.",
+    "includes": "Project narrative, people, place, and one dataset",
+    "replace": "Site, people, dataset box, and any papers",
+    "files": [
+      {
+        "path": "drone-dataset/index.json",
+        "asset": "drone-dataset/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "drone-dataset/index.yaml",
+        "asset": "drone-dataset/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "drone-dataset/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "drone-software",
+    "group": "Remote sensing and drones",
+    "recommended": false,
+    "title": "Processing project",
+    "description": "A fictional project whose record includes the code used to make the map.",
+    "includes": "Project narrative, people, and one software product",
+    "replace": "Project title, people, repository, and any papers",
+    "files": [
+      {
+        "path": "drone-software/index.json",
+        "asset": "drone-software/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "drone-software/index.yaml",
+        "asset": "drone-software/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "drone-software/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "multi-site-campaign",
+    "group": "Remote sensing and drones",
+    "recommended": false,
+    "title": "Multi-site campaign",
+    "description": "Two fictional sites, each saved as its own project folder.",
+    "includes": "Two indexes, two pictures, and a link between the sites",
+    "replace": "Both site names",
+    "files": [
+      {
+        "path": "example-ridge/index.json",
+        "asset": "multi-site-campaign/example-ridge.json"
+      },
+      {
+        "path": "second-site/index.json",
+        "asset": "multi-site-campaign/second-site.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "example-ridge/index.yaml",
+        "asset": "multi-site-campaign/example-ridge.yaml"
+      },
+      {
+        "path": "second-site/index.yaml",
+        "asset": "multi-site-campaign/second-site.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "example-ridge/00.svg",
+        "asset": "illustrations/research.svg"
+      },
+      {
+        "path": "second-site/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "kbase-narrative",
+    "group": "KBase",
+    "recommended": true,
+    "title": "KBase narrative",
+    "description": "A fictional KBase project. Genomes, models, and papers belong on this project.",
+    "includes": "Notebook output and a slot for the Narrative URL",
+    "replace": "Narrative URL, organism, and title",
+    "files": [
+      {
+        "path": "kbase-narrative/index.json",
+        "asset": "kbase-narrative/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "kbase-narrative/index.yaml",
+        "asset": "kbase-narrative/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "kbase-narrative/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "kbase-genome-model",
+    "group": "KBase",
+    "recommended": false,
+    "title": "KBase modeling project",
+    "description": "A fictional KBase project that already lists a genome and a model. Add papers on the project.",
+    "includes": "Project narrative, people, genome, and model",
+    "replace": "Project title, people, object names, and any papers",
+    "files": [
+      {
+        "path": "kbase-genome-model/index.json",
+        "asset": "kbase-genome-model/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "kbase-genome-model/index.yaml",
+        "asset": "kbase-genome-model/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "kbase-genome-model/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "kbase-collaboration",
+    "group": "KBase",
+    "recommended": false,
+    "title": "KBase collaboration",
+    "description": "An ORNL and UTK team sharing a fictional Narrative.",
+    "includes": "Two contributors, two organizations, and UTK as the partner",
+    "replace": "People, and UTK if the partner differs",
+    "files": [
+      {
+        "path": "kbase-collaboration/index.json",
+        "asset": "kbase-collaboration/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "kbase-collaboration/index.yaml",
+        "asset": "kbase-collaboration/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "kbase-collaboration/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "kbase-private-draft",
+    "group": "KBase",
+    "recommended": false,
+    "title": "KBase private draft",
+    "description": "A paused Narrative with no DOI and closed access.",
+    "includes": "Draft status, paused state, and a closed output",
+    "replace": "Only details you are ready to name",
+    "files": [
+      {
+        "path": "kbase-private-draft/index.json",
+        "asset": "kbase-private-draft/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "kbase-private-draft/index.yaml",
+        "asset": "kbase-private-draft/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "kbase-private-draft/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "university-joint-project",
+    "group": "University collaboration",
+    "recommended": true,
+    "title": "Joint university project",
+    "description": "ORNL lead with the University of Tennessee at Knoxville.",
+    "includes": "Two contributors, two organizations, and a replaceable partner",
+    "replace": "People, and UTK if the partner differs",
+    "files": [
+      {
+        "path": "university-joint-project/index.json",
+        "asset": "university-joint-project/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "university-joint-project/index.yaml",
+        "asset": "university-joint-project/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "university-joint-project/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "university-student-project",
+    "group": "University collaboration",
+    "recommended": false,
+    "title": "Student university project",
+    "description": "A university student and an ORNL mentor.",
+    "includes": "Student affiliation and an ORNL contact",
+    "replace": "Names, and UTK if the partner differs",
+    "files": [
+      {
+        "path": "university-student-project/index.json",
+        "asset": "university-student-project/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "university-student-project/index.yaml",
+        "asset": "university-student-project/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "university-student-project/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "university-subaward",
+    "group": "University collaboration",
+    "recommended": false,
+    "title": "University subaward",
+    "description": "A fictional DOE award with ORNL as lead and UTK as partner.",
+    "includes": "Funder, fake award id, and both organizations",
+    "replace": "Award id, and UTK if the partner differs",
+    "files": [
+      {
+        "path": "university-subaward/index.json",
+        "asset": "university-subaward/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "university-subaward/index.yaml",
+        "asset": "university-subaward/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "university-subaward/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "minimal",
+    "group": "General",
+    "recommended": true,
+    "title": "Minimal activity",
+    "description": "The smallest fictional record that still validates.",
+    "includes": "Identifier, title, and contact",
+    "replace": "Title and contact",
+    "files": [
+      {
+        "path": "minimal/index.json",
+        "asset": "minimal/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "minimal/index.yaml",
+        "asset": "minimal/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "minimal/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
     "id": "single-activity",
+    "group": "General",
+    "recommended": false,
     "title": "Single activity",
     "description": "One fictional research activity with the core narrative sections.",
     "includes": "Status, identifiers, contributors, and research narrative",
     "replace": "Title, people, identifiers, and narrative",
     "files": [
-      { "path": "starter/index.json", "asset": "single-activity/index.json" }
+      {
+        "path": "single-activity/index.json",
+        "asset": "single-activity/index.json"
+      }
     ],
     "yaml_files": [
-      { "path": "starter/index.yaml", "asset": "single-activity/index.yaml" }
+      {
+        "path": "single-activity/index.yaml",
+        "asset": "single-activity/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "single-activity/00.svg",
+        "asset": "illustrations/research.svg"
+      }
     ]
   },
   {
     "id": "publication-project",
-    "title": "Publication project",
-    "description": "Two linked fictional activities to organize research outputs.",
-    "includes": "Two activities, publications, contributors, and identifiers",
-    "replace": "Titles, publication details, people, and identifiers",
+    "group": "General",
+    "recommended": false,
+    "title": "Project with papers",
+    "description": "A fictional project in two folders. Papers and people are listed on the project.",
+    "includes": "Two project folders, people, and papers already named",
+    "replace": "Project titles, people, and papers",
     "files": [
-      { "path": "publication/activity-1.json", "asset": "publication-project/activity-1.json" },
-      { "path": "publication/activity-2.json", "asset": "publication-project/activity-2.json" }
+      {
+        "path": "publication-first/index.json",
+        "asset": "publication-project/activity-1.json"
+      },
+      {
+        "path": "publication-second/index.json",
+        "asset": "publication-project/activity-2.json"
+      }
     ],
     "yaml_files": [
-      { "path": "publication/activity-1.yaml", "asset": "publication-project/activity-1.yaml" },
-      { "path": "publication/activity-2.yaml", "asset": "publication-project/activity-2.yaml" }
+      {
+        "path": "publication-first/index.yaml",
+        "asset": "publication-project/activity-1.yaml"
+      },
+      {
+        "path": "publication-second/index.yaml",
+        "asset": "publication-project/activity-2.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "publication-first/00.svg",
+        "asset": "illustrations/research.svg"
+      },
+      {
+        "path": "publication-second/00.svg",
+        "asset": "illustrations/research.svg"
+      }
     ]
   },
   {
     "id": "collaboration-project",
+    "group": "General",
+    "recommended": false,
     "title": "Collaboration project",
     "description": "A fictional team project with contributors and organizations.",
     "includes": "Project narrative, contributors, organizations, and identifiers",
     "replace": "Project details, team, organizations, and identifiers",
     "files": [
-      { "path": "collaboration/index.json", "asset": "collaboration-project/index.json" }
+      {
+        "path": "collaboration-project/index.json",
+        "asset": "collaboration-project/index.json"
+      }
     ],
     "yaml_files": [
-      { "path": "collaboration/index.yaml", "asset": "collaboration-project/index.yaml" }
+      {
+        "path": "collaboration-project/index.yaml",
+        "asset": "collaboration-project/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "collaboration-project/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "minimal-remote-sensing",
+    "group": "Minimal by domain",
+    "recommended": false,
+    "title": "Minimal remote sensing",
+    "description": "The minimal project record for this domain. Keywords and technology are the only difference.",
+    "includes": "Keywords geospatial, remote-sensing, earth-science; technology python, gdal, rasterio",
+    "replace": "Title, contact, keywords, and technology",
+    "files": [
+      {
+        "path": "minimal-remote-sensing/index.json",
+        "asset": "minimal-remote-sensing/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "minimal-remote-sensing/index.yaml",
+        "asset": "minimal-remote-sensing/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "minimal-remote-sensing/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "minimal-biology",
+    "group": "Minimal by domain",
+    "recommended": false,
+    "title": "Minimal biology",
+    "description": "The minimal project record for this domain. Keywords and technology are the only difference.",
+    "includes": "Keywords biology, computational, modeling; technology python, jupyter",
+    "replace": "Title, contact, keywords, and technology",
+    "files": [
+      {
+        "path": "minimal-biology/index.json",
+        "asset": "minimal-biology/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "minimal-biology/index.yaml",
+        "asset": "minimal-biology/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "minimal-biology/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "minimal-materials",
+    "group": "Minimal by domain",
+    "recommended": false,
+    "title": "Minimal materials",
+    "description": "The minimal project record for this domain. Keywords and technology are the only difference.",
+    "includes": "Keywords materials, simulation, computational; technology python, hdf5",
+    "replace": "Title, contact, keywords, and technology",
+    "files": [
+      {
+        "path": "minimal-materials/index.json",
+        "asset": "minimal-materials/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "minimal-materials/index.yaml",
+        "asset": "minimal-materials/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "minimal-materials/00.svg",
+        "asset": "illustrations/research.svg"
+      }
+    ]
+  },
+  {
+    "id": "minimal-computing",
+    "group": "Minimal by domain",
+    "recommended": false,
+    "title": "Minimal computing",
+    "description": "The minimal project record for this domain. Keywords and technology are the only difference.",
+    "includes": "Keywords artificial-intelligence, machine-learning, high-performance-computing; technology python, pytorch, cuda",
+    "replace": "Title, contact, keywords, and technology",
+    "files": [
+      {
+        "path": "minimal-computing/index.json",
+        "asset": "minimal-computing/index.json"
+      }
+    ],
+    "yaml_files": [
+      {
+        "path": "minimal-computing/index.yaml",
+        "asset": "minimal-computing/index.yaml"
+      }
+    ],
+    "images": [
+      {
+        "path": "minimal-computing/00.svg",
+        "asset": "illustrations/research.svg"
+      }
     ]
   }
 ]

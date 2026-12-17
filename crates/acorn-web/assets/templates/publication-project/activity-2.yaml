@@ -2,9 +2,9 @@ meta:
   archive: false
   draft: true
   status: active
-  identifier: publication-project
+  identifier: publication-second
   doi: 10.5072/acorn-template-publication-project-2
-  ror: https://ror.org/052rrw050
+  ror: https://ror.org/01qz5mb56
   contributors:
   - name: Sample Person
     identifiers:
@@ -13,9 +13,9 @@ meta:
     affiliations: []
     roles: []
   organizations:
-  - name: National Astronomical Observatory of Japan
+  - name: Oak Ridge National Laboratory
     identifiers:
-    - value: https://ror.org/052rrw050
+    - value: https://ror.org/01qz5mb56
       scheme: ROR
     roles: []
   keywords:
@@ -24,17 +24,20 @@ meta:
   - visualization
   publications:
   - https://example.org/fictional-publication
-title: 'Publication project: second output'
-subtitle: Fictional starter. Replace names and details with your research.
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+title: Example follow-on project
+subtitle: Fictional project. Replace people and papers.
 sections:
-  mission: A fictional team prepares a follow-up research output.
-  challenge: The follow-up must explain what changed since the first output.
+  mission: A fictional follow-on project keeps its own people and papers.
+  challenge: The later paper still belongs to a project, not to a paper template.
   approach:
-  - Compare the new evidence with the earlier result and draft the update.
+  - Name the project, list the people, and attach the later paper.
   impact:
-  - Readers can follow the sequence of project outputs.
+  - Readers can follow two projects and the papers each one contains.
   research:
-    focus: A fictional follow-up publication activity.
+    focus: A fictional follow-on project that lists its own paper.
     areas:
     - Research metadata
 contact:
@@ -42,6 +45,6 @@ contact:
   givenName: Sample
   familyName: Person
   email: sample.person@example.org
-  organization: National Astronomical Observatory of Japan
+  organization: Oak Ridge National Laboratory
   telephone: 202-555-0101
   url: https://example.org/sample-person

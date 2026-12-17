@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "archive": false,
+    "draft": true,
+    "status": "active",
+    "identifier": "university-joint-project",
+    "keywords": [
+      "biology",
+      "data-science"
+    ],
+    "ror": "https://ror.org/01qz5mb56",
+    "media": [
+      {
+        "caption": "Fictional placeholder. Replace with a project image.",
+        "contentUrl": "00.svg"
+      }
+    ],
+    "contributors": [
+      {
+        "name": "Sample Person",
+        "identifiers": [
+          {
+            "value": "https://orcid.org/0000-0000-0000-0001",
+            "scheme": "ORCID"
+          }
+        ],
+        "affiliations": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      },
+      {
+        "name": "Sample Partner",
+        "identifiers": [
+          {
+            "value": "https://orcid.org/0000-0001-9034-3389",
+            "scheme": "ORCID"
+          }
+        ],
+        "affiliations": [
+          {
+            "value": "https://ror.org/020f3ap87",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "organizations": [
+      {
+        "name": "Oak Ridge National Laboratory",
+        "identifiers": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      },
+      {
+        "name": "University of Tennessee at Knoxville",
+        "identifiers": [
+          {
+            "value": "https://ror.org/020f3ap87",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "outputs": [
+      {
+        "title": "Example joint article",
+        "type": "article",
+        "resourceTypeGeneral": "JournalArticle",
+        "doi": "10.5072/acorn-template-joint-article",
+        "publicationYear": 2024,
+        "keywords": [],
+        "contributors": [
+          {
+            "name": "Sample Person",
+            "orcid": "https://orcid.org/0000-0000-0000-0001",
+            "affiliations": [
+              {
+                "name": "Oak Ridge National Laboratory",
+                "ror": "https://ror.org/01qz5mb56"
+              }
+            ]
+          },
+          {
+            "name": "Sample Partner",
+            "orcid": "https://orcid.org/0000-0001-9034-3389",
+            "affiliations": [
+              {
+                "name": "University of Tennessee at Knoxville",
+                "ror": "https://ror.org/020f3ap87"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "title": "Example joint project",
+  "subtitle": "Fictional. Replace UTK if the partner differs.",
+  "sections": {
+    "mission": "A fictional project is led by ORNL with a university partner.",
+    "challenge": "Both organizations and both contacts need to be named at the start.",
+    "approach": [
+      "Record the ORNL lead and the university co-lead before writing the science."
+    ],
+    "impact": [
+      "A reader can see which laboratory and which university share the work."
+    ],
+    "research": {
+      "focus": "A fictional ORNL and university collaboration.",
+      "areas": [
+        "Joint research"
+      ]
+    }
+  },
+  "contact": {
+    "jobTitle": "Researcher",
+    "givenName": "Sample",
+    "familyName": "Person",
+    "email": "sample.person@example.org",
+    "organization": "Oak Ridge National Laboratory",
+    "telephone": "202-555-0101",
+    "url": "https://example.org/sample-person"
+  }
+}

@@ -1,0 +1,18 @@
+meta:
+  identifier: minimal-materials
+  keywords:
+  - materials
+  - simulation
+  - computational
+  technology:
+  - python
+  - hdf5
+title: Minimal materials
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  telephone: 202-555-0101
+  url: https://example.org/sample-person
+  organization: Oak Ridge National Laboratory

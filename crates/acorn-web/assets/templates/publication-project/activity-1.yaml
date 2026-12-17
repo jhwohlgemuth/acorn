@@ -2,12 +2,12 @@ meta:
   archive: false
   draft: true
   status: active
-  identifier: publication-project
+  identifier: publication-first
   keywords:
   - visualization
   - modeling
   doi: 10.5072/acorn-template-publication-project-1
-  ror: https://ror.org/02kpeqv85
+  ror: https://ror.org/01qz5mb56
   contributors:
   - name: Sample Person
     identifiers:
@@ -16,24 +16,27 @@ meta:
     affiliations: []
     roles: []
   organizations:
-  - name: Kyoto University
+  - name: Oak Ridge National Laboratory
     identifiers:
-    - value: https://ror.org/02kpeqv85
+    - value: https://ror.org/01qz5mb56
       scheme: ROR
     roles: []
   publications:
   - https://example.org/fictional-publication
-title: 'Publication project: first output'
-subtitle: Fictional starter. Replace names and details with your research.
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+title: Example first project
+subtitle: Fictional project. Replace people and papers.
 sections:
-  mission: A fictional team prepares the first research output.
-  challenge: Readers need a clear account of the work behind the first output.
+  mission: A fictional project names its people and the paper that came from the work.
+  challenge: The paper is part of the project, not a separate project of its own.
   approach:
-  - Describe the evidence and draft the first publication.
+  - Record the team, then list the paper on this project.
   impact:
-  - The first output gives readers a traceable summary of the project.
+  - A reader can see the project, its people, and its paper together.
   research:
-    focus: A fictional first publication activity.
+    focus: A fictional project that already lists one paper.
     areas:
     - Research metadata
 contact:
@@ -41,6 +44,6 @@ contact:
   givenName: Sample
   familyName: Person
   email: sample.person@example.org
-  organization: Kyoto University
+  organization: Oak Ridge National Laboratory
   telephone: 202-555-0101
   url: https://example.org/sample-person

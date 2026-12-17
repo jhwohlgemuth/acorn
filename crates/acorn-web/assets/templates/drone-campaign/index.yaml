@@ -1,0 +1,54 @@
+meta:
+  archive: false
+  draft: true
+  status: active
+  identifier: drone-campaign
+  keywords:
+  - geospatial
+  - remote-sensing
+  - earth-science
+  ror: https://ror.org/01qz5mb56
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+  contributors:
+  - name: Sample Person
+    identifiers:
+    - value: https://orcid.org/0000-0000-0000-0001
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  organizations:
+  - name: Oak Ridge National Laboratory
+    identifiers:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  spatialCoverage: Example Ridge, Tennessee
+  typedDates:
+  - dateType: StartDate
+    date: '2024-06-01T00:00:00Z'
+title: Example drone campaign
+subtitle: Fictional. Replace site, sensors, and people.
+sections:
+  mission: A fictional field season records one ridge with a small uncrewed aircraft.
+  challenge: Flights, sensors, and the site need one record before any map or dataset
+    exists.
+  approach:
+  - Fly a planned grid, note the sensor, and keep the raw frames with the campaign.
+  impact:
+  - A reader can see where the flights happened and which sensor was used.
+  research:
+    focus: One fictional drone campaign, before the imagery is processed.
+    areas:
+    - Field observation
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  organization: Oak Ridge National Laboratory
+  telephone: 202-555-0101
+  url: https://example.org/sample-person

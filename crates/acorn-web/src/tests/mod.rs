@@ -970,15 +970,27 @@ mod template_tests {
 
     #[test]
     fn test_template_projects_fit_workspace_and_validate() {
-        assert_eq!(TEMPLATES.len(), 3, "all bundled templates must load");
+        assert_eq!(TEMPLATES.len(), 19, "all bundled templates must load");
         for template in TEMPLATES.iter() {
+            assert!(!template.images.is_empty(), "{} includes the shared placeholder", template.id);
+            assert!(
+                template.images.iter().all(|image| image.path.ends_with("/00.svg")),
+                "{} image path",
+                template.id
+            );
             assert_eq!(template.files.len(), template.yaml_files.len(), "{} format variants", template.id);
             for (json, yaml) in template.files.iter().zip(&template.yaml_files) {
                 let json_value: serde_json::Value = serde_json::from_str(&json.content).expect("JSON template must parse");
                 let yaml_value: serde_json::Value = serde_norway::from_str(&yaml.content).expect("YAML template must parse");
                 assert_eq!(json_value, yaml_value, "{} format variants must match", template.id);
-                let activity: ResearchActivity = serde_json::from_value(yaml_value).expect("template must deserialize");
-                assert!(activity.validate().is_ok(), "{} must validate", yaml.path);
+                let activity: ResearchActivity =
+                    serde_json::from_value(yaml_value).unwrap_or_else(|error| panic!("{} must deserialize: {error}", yaml.path));
+                assert!(
+                    activity.validate().is_ok(),
+                    "{} must validate: {:?}",
+                    yaml.path,
+                    activity.validate().err()
+                );
             }
             for format in [MimeType::Json, MimeType::Yaml] {
                 let files = template.files_for(&format);

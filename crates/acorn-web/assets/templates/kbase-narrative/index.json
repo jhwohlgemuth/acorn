@@ -1,0 +1,94 @@
+{
+  "meta": {
+    "archive": false,
+    "draft": true,
+    "status": "active",
+    "identifier": "kbase-narrative",
+    "keywords": [
+      "biology",
+      "computational",
+      "modeling"
+    ],
+    "ror": "https://ror.org/01qz5mb56",
+    "media": [
+      {
+        "caption": "Fictional placeholder. Replace with a project image.",
+        "contentUrl": "00.svg"
+      }
+    ],
+    "contributors": [
+      {
+        "name": "Sample Person",
+        "identifiers": [
+          {
+            "value": "https://orcid.org/0000-0000-0000-0001",
+            "scheme": "ORCID"
+          }
+        ],
+        "affiliations": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "organizations": [
+      {
+        "name": "Oak Ridge National Laboratory",
+        "identifiers": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "websites": [
+      {
+        "url": "https://example.org/kbase-narrative",
+        "description": "Replace with the KBase Narrative URL"
+      }
+    ],
+    "outputs": [
+      {
+        "title": "KBase Narrative - Example organism",
+        "type": "narrative",
+        "resourceTypeGeneral": "ComputationalNotebook",
+        "resourceType": "KBase Narrative",
+        "doi": "10.5072/acorn-template-kbase-narrative",
+        "publicationYear": 2024,
+        "keywords": []
+      }
+    ]
+  },
+  "title": "Example KBase narrative",
+  "subtitle": "Fictional. Replace the Narrative URL and organism.",
+  "sections": {
+    "mission": "A fictional KBase Narrative records one genome analysis.",
+    "challenge": "The Narrative is the publishable unit, not each object inside it.",
+    "approach": [
+      "Save the Narrative, request a test DOI, and name the organism in the title."
+    ],
+    "impact": [
+      "A reader can open the Narrative from the research record."
+    ],
+    "research": {
+      "focus": "One fictional KBase Narrative ready to describe.",
+      "areas": [
+        "Systems biology"
+      ]
+    }
+  },
+  "contact": {
+    "jobTitle": "Researcher",
+    "givenName": "Sample",
+    "familyName": "Person",
+    "email": "sample.person@example.org",
+    "organization": "Oak Ridge National Laboratory",
+    "telephone": "202-555-0101",
+    "url": "https://example.org/sample-person"
+  }
+}

@@ -1,9 +1,27 @@
 //! Bundled fictional research bucket with an NSSD-style directory layout, its planning wiki, and a standalone sample wiki.
+use acorn_core::util::MimeType;
 use acorn_web::session::{SuppliedFile, Workspace};
+use data_encoding::BASE64;
 
-const FILES: [(&str, &str); 45] = [
+const FILES: [(&str, &str); 49] = [
     (".gitlab-ci.yml", include_str!("../assets/examples/bucket/.gitlab-ci.yml")),
     (".wiki/bamboo-growth.md", include_str!("../assets/examples/bucket/.wiki/bamboo-growth.md")),
+    (
+        ".wiki/illustration-set/_assets/diagram.svg",
+        include_str!("../assets/examples/bucket/.wiki/illustration-set/_assets/diagram.svg"),
+    ),
+    (
+        ".wiki/illustration-set/_assets/map.pikchr",
+        include_str!("../assets/examples/bucket/.wiki/illustration-set/_assets/map.pikchr"),
+    ),
+    (
+        ".wiki/illustration-set/_assets/sites.csv",
+        include_str!("../assets/examples/bucket/.wiki/illustration-set/_assets/sites.csv"),
+    ),
+    (
+        ".wiki/illustration-set/index.md",
+        include_str!("../assets/examples/bucket/.wiki/illustration-set/index.md"),
+    ),
     (".wiki/index.md", include_str!("../assets/examples/bucket/.wiki/index.md")),
     (".wiki/lunar-ledger.md", include_str!("../assets/examples/bucket/.wiki/lunar-ledger.md")),
     (
@@ -174,8 +192,39 @@ pub(crate) fn files() -> Vec<SuppliedFile> {
             path: (*path).into(),
             content: (*content).into(),
         })
+        .chain(wiki_media())
         .chain(crate::planning::sample::files())
         .collect()
+}
+fn wiki_media() -> Vec<SuppliedFile> {
+    [
+        (
+            ".wiki/illustration-set/_assets/figure.png",
+            MimeType::Png,
+            include_bytes!("../assets/examples/bucket/.wiki/illustration-set/_assets/figure.png").as_slice(),
+        ),
+        (
+            ".wiki/illustration-set/_assets/plate.jpg",
+            MimeType::Jpeg,
+            include_bytes!("../assets/examples/bucket/.wiki/illustration-set/_assets/plate.jpg").as_slice(),
+        ),
+        (
+            ".wiki/illustration-set/_assets/sheet.pdf",
+            MimeType::Pdf,
+            include_bytes!("../assets/examples/bucket/.wiki/illustration-set/_assets/sheet.pdf").as_slice(),
+        ),
+        (
+            ".wiki/illustration-set/_assets/thumb.webp",
+            MimeType::Webp,
+            include_bytes!("../assets/examples/bucket/.wiki/illustration-set/_assets/thumb.webp").as_slice(),
+        ),
+    ]
+    .into_iter()
+    .map(|(path, kind, bytes)| SuppliedFile {
+        path: path.into(),
+        content: format!("data:{kind};base64,{}", BASE64.encode(bytes)).into(),
+    })
+    .collect()
 }
 /// Whether the workspace holds exactly the Home sample and nothing else.
 pub(crate) fn is_loaded(workspace: &Workspace) -> bool {

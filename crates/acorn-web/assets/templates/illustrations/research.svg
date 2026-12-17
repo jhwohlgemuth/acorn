@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title description">
+  <title id="title">Research image placeholder</title>
+  <desc id="description">A notebook, a small chart, and a ring on a plain field. Replace this file with a project image.</desc>
+  <rect width="640" height="360" rx="18" fill="#263241"/>
+  <rect x="168" y="58" width="304" height="214" rx="16" fill="#1c2833"/>
+  <rect x="196" y="86" width="248" height="158" rx="8" fill="#e8eff0"/>
+  <path d="M220 196h40l28-52 32 78 24-36h56" fill="none" stroke="#60888b" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="470" cy="96" r="28" fill="none" stroke="#d4b57a" stroke-width="8"/>
+  <circle cx="470" cy="96" r="6" fill="#d4b57a"/>
+  <text x="320" y="318" fill="#e8eff0" font-family="system-ui,sans-serif" font-size="22" text-anchor="middle">Replace with a project image</text>
+</svg>

@@ -1,0 +1,102 @@
+{
+  "meta": {
+    "archive": false,
+    "draft": true,
+    "status": "active",
+    "identifier": "university-student-project",
+    "keywords": [
+      "biology",
+      "data-science"
+    ],
+    "ror": "https://ror.org/01qz5mb56",
+    "media": [
+      {
+        "caption": "Fictional placeholder. Replace with a project image.",
+        "contentUrl": "00.svg"
+      }
+    ],
+    "contributors": [
+      {
+        "name": "Sample Mentor",
+        "identifiers": [
+          {
+            "value": "https://orcid.org/0000-0000-0000-0001",
+            "scheme": "ORCID"
+          }
+        ],
+        "affiliations": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      },
+      {
+        "name": "Sample Student",
+        "identifiers": [
+          {
+            "value": "https://orcid.org/0000-0001-9034-3389",
+            "scheme": "ORCID"
+          }
+        ],
+        "affiliations": [
+          {
+            "value": "https://ror.org/020f3ap87",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "organizations": [
+      {
+        "name": "Oak Ridge National Laboratory",
+        "identifiers": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      },
+      {
+        "name": "University of Tennessee at Knoxville",
+        "identifiers": [
+          {
+            "value": "https://ror.org/020f3ap87",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ]
+  },
+  "title": "Example student project",
+  "subtitle": "Fictional. Replace names, and UTK if the partner differs.",
+  "sections": {
+    "mission": "A fictional student project is supervised by an ORNL mentor.",
+    "challenge": "The student affiliation and the mentor contact should not be swapped.",
+    "approach": [
+      "List the student as investigator and keep the ORNL mentor as the contact."
+    ],
+    "impact": [
+      "A reader can tell who studies at the university and who to contact."
+    ],
+    "research": {
+      "focus": "A fictional student project with an ORNL mentor.",
+      "areas": [
+        "Student research"
+      ]
+    }
+  },
+  "contact": {
+    "jobTitle": "Researcher",
+    "givenName": "Sample",
+    "familyName": "Person",
+    "email": "sample.person@example.org",
+    "organization": "Oak Ridge National Laboratory",
+    "telephone": "202-555-0101",
+    "url": "https://example.org/sample-person"
+  }
+}

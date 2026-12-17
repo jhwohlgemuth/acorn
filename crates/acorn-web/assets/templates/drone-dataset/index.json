@@ -1,0 +1,115 @@
+{
+  "meta": {
+    "archive": false,
+    "draft": true,
+    "status": "active",
+    "identifier": "drone-dataset",
+    "keywords": [
+      "geospatial",
+      "remote-sensing",
+      "data-science"
+    ],
+    "ror": "https://ror.org/01qz5mb56",
+    "media": [
+      {
+        "caption": "Fictional placeholder. Replace with a project image.",
+        "contentUrl": "00.svg"
+      }
+    ],
+    "contributors": [
+      {
+        "name": "Sample Person",
+        "identifiers": [
+          {
+            "value": "https://orcid.org/0000-0000-0000-0001",
+            "scheme": "ORCID"
+          }
+        ],
+        "affiliations": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "organizations": [
+      {
+        "name": "Oak Ridge National Laboratory",
+        "identifiers": [
+          {
+            "value": "https://ror.org/01qz5mb56",
+            "scheme": "ROR"
+          }
+        ],
+        "roles": []
+      }
+    ],
+    "spatialCoverage": "Example Ridge, Tennessee",
+    "outputs": [
+      {
+        "title": "Example Ridge orthomosaic",
+        "type": "dataset",
+        "resourceTypeGeneral": "Dataset",
+        "resourceType": "Orthomosaic",
+        "publicationYear": 2024,
+        "formats": [
+          "image/tiff"
+        ],
+        "geoLocations": [
+          {
+            "geoLocationPlace": "Example Ridge, Tennessee",
+            "geoLocationBox": {
+              "westBoundLongitude": -84.4,
+              "eastBoundLongitude": -84.2,
+              "southBoundLatitude": 35.9,
+              "northBoundLatitude": 36.0
+            }
+          }
+        ],
+        "rightsList": [
+          {
+            "rightsIdentifier": "CC-BY-4.0",
+            "rightsIdentifierScheme": "SPDX",
+            "rightsUri": "https://creativecommons.org/licenses/by/4.0/"
+          }
+        ],
+        "access": {
+          "open": true,
+          "status": "gold",
+          "url": "https://example.org/example-ridge-orthomosaic",
+          "license": "CC-BY-4.0"
+        },
+        "keywords": []
+      }
+    ]
+  },
+  "title": "Example imagery project",
+  "subtitle": "Fictional project. Replace site, people, and papers.",
+  "sections": {
+    "mission": "A fictional project records one field season and the dataset it produced.",
+    "challenge": "Readers need the place, the file format, and a license before they can reuse the imagery.",
+    "approach": [
+      "Process the frames to an orthomosaic and record the bounding box with the dataset."
+    ],
+    "impact": [
+      "The dataset can be found, cited, and distinguished from the field notes."
+    ],
+    "research": {
+      "focus": "A fictional orthomosaic described as a research output.",
+      "areas": [
+        "Geospatial data"
+      ]
+    }
+  },
+  "contact": {
+    "jobTitle": "Researcher",
+    "givenName": "Sample",
+    "familyName": "Person",
+    "email": "sample.person@example.org",
+    "organization": "Oak Ridge National Laboratory",
+    "telephone": "202-555-0101",
+    "url": "https://example.org/sample-person"
+  }
+}

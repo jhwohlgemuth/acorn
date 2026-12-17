@@ -1,0 +1,65 @@
+meta:
+  archive: false
+  draft: true
+  status: active
+  identifier: university-subaward
+  keywords:
+  - biology
+  - data-science
+  ror: https://ror.org/01qz5mb56
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+  contributors:
+  - name: Sample Person
+    identifiers:
+    - value: https://orcid.org/0000-0000-0000-0001
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  - name: Sample Partner
+    identifiers:
+    - value: https://orcid.org/0000-0001-9034-3389
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/020f3ap87
+      scheme: ROR
+    roles: []
+  organizations:
+  - name: Oak Ridge National Laboratory
+    identifiers:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  - name: University of Tennessee at Knoxville
+    identifiers:
+    - value: https://ror.org/020f3ap87
+      scheme: ROR
+    roles: []
+  funders:
+  - name: U.S. Department of Energy
+    awards:
+    - identifier: DE-SC00EXAMPLE
+title: Example university subaward
+subtitle: Fictional. Replace the award id, and UTK if needed.
+sections:
+  mission: A fictional award names ORNL as lead and a university as partner.
+  challenge: The award identifier has to be fictional until the real number is known.
+  approach:
+  - Record the funder, the fake award id, and both organizations.
+  impact:
+  - A reader can see who leads the award and who the partner is.
+  research:
+    focus: A fictional subaward shared with a university.
+    areas:
+    - Sponsored research
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  organization: Oak Ridge National Laboratory
+  telephone: 202-555-0101
+  url: https://example.org/sample-person

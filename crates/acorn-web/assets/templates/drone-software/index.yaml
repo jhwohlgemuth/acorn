@@ -1,0 +1,66 @@
+meta:
+  archive: false
+  draft: true
+  status: active
+  identifier: drone-software
+  keywords:
+  - geospatial
+  - remote-sensing
+  - workflow
+  ror: https://ror.org/01qz5mb56
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+  contributors:
+  - name: Sample Person
+    identifiers:
+    - value: https://orcid.org/0000-0000-0000-0001
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  organizations:
+  - name: Oak Ridge National Laboratory
+    identifiers:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  technology:
+  - python
+  - gdal
+  - rasterio
+  outputs:
+  - title: Example flight processing code
+    type: software
+    resourceTypeGeneral: Software
+    version: 0.1.0
+    publicationYear: 2024
+    websites:
+    - url: https://example.org/example-flight-code
+      description: Replace with the code repository
+    rightsList:
+    - rightsIdentifier: MIT
+      rightsIdentifierScheme: SPDX
+    keywords: []
+title: Example processing project
+subtitle: Fictional. Replace the repository, version, and license.
+sections:
+  mission: A fictional project keeps the code that turns flight frames into a map.
+  challenge: The project needs its people, its code, and room for later papers.
+  approach:
+  - Keep the processing script with the campaign and name the libraries it uses.
+  impact:
+  - Another researcher can find the code that produced the map.
+  research:
+    focus: Fictional software used to process one drone campaign.
+    areas:
+    - Geospatial software
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  organization: Oak Ridge National Laboratory
+  telephone: 202-555-0101
+  url: https://example.org/sample-person

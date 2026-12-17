@@ -1516,7 +1516,10 @@ abbr[title]{text-decoration:underline dotted;text-underline-offset:3px;cursor:he
 .template-sort-buttons .nav-icon{width:15px;height:15px}
 .workspace .template-sort-buttons button[aria-pressed=true]{background:var(--active);color:var(--link)}
 .template-picker-count,.template-picker-empty{margin:0}
-.template-list{display:grid;gap:3px;max-height:240px;overflow-y:scroll;scrollbar-gutter:stable;padding:2px 8px 10px 2px}
+.template-list{display:grid;gap:8px;max-height:360px;overflow-y:scroll;scrollbar-gutter:stable;padding:2px 8px 10px 2px}
+.template-group{display:grid;gap:3px}
+.template-group h4{margin:0;color:var(--muted);font-size:12px;font-weight:600}
+.template-recommended{color:var(--link);font-size:10px;letter-spacing:.02em;text-transform:uppercase}
 .template-option{display:grid;gap:2px;width:100%;padding:7px 9px;border:1px solid transparent;border-radius:7px;background:var(--canvas);color:var(--text);text-align:left;box-shadow:none}
 .template-option:hover:enabled,.template-option:focus-visible{border-color:var(--link);background:var(--hover)}
 .template-option>span{display:flex;justify-content:space-between;gap:8px;align-items:baseline}

@@ -1,0 +1,18 @@
+meta:
+  identifier: minimal-biology
+  keywords:
+  - biology
+  - computational
+  - modeling
+  technology:
+  - python
+  - jupyter
+title: Minimal biology
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  telephone: 202-555-0101
+  url: https://example.org/sample-person
+  organization: Oak Ridge National Laboratory

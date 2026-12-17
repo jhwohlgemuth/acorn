@@ -1,0 +1,19 @@
+meta:
+  identifier: minimal-remote-sensing
+  keywords:
+  - geospatial
+  - remote-sensing
+  - earth-science
+  technology:
+  - python
+  - gdal
+  - rasterio
+title: Minimal remote sensing
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  telephone: 202-555-0101
+  url: https://example.org/sample-person
+  organization: Oak Ridge National Laboratory

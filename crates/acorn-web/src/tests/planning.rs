@@ -189,7 +189,7 @@ fn test_home_sample_attaches_bucket_wiki_and_keeps_planning_sample_standalone() 
     let titles: BTreeSet<&str> = related.iter().map(|plan| plan.title()).collect();
     assert!(titles.contains("Lunar observation ledger") && !titles.contains("Field notebook sync"));
     let bucket_plans = planning.portfolio.plans.iter().filter(|plan| plan.root == ".wiki").collect::<Vec<_>>();
-    assert_eq!(bucket_plans.len(), 4);
+    assert_eq!(bucket_plans.len(), 5);
     let projects = bucket_plans
         .iter()
         .flat_map(|plan| plan.links.iter())
@@ -1387,7 +1387,52 @@ fn test_sample_is_synthetic_bounded_wiki_data() {
     let files = sample::files();
     let prefix = format!("{}/.wiki/", sample::FOLDER);
     assert!(files.iter().all(|file| file.path.starts_with(&prefix) && !file.content.contains("://")));
-    assert!(files.iter().map(|file| file.content.len()).sum::<usize>() < 16 * 1024);
+    assert!(files.iter().map(|file| file.content.len()).sum::<usize>() < 64 * 1024);
+}
+#[test]
+fn test_sample_wiki_assets_are_searchable() {
+    let workspace = Workspace::default().replace(Selection {
+        files: crate::sample::files(),
+        skipped: 0,
+    });
+    let planning = workspace.planning();
+    let sensor = plan(&planning, "Sensor archive retention");
+    let illustration = plan(&planning, "Illustration set");
+    let has = |plan: &Plan, kind: &MimeType| plan.assets.iter().any(|asset| &asset.kind == kind);
+    for kind in [
+        &MimeType::Csv,
+        &MimeType::Jpeg,
+        &MimeType::Pdf,
+        &MimeType::Pikchr,
+        &MimeType::Png,
+        &MimeType::Svg,
+        &MimeType::Webp,
+    ] {
+        assert!(has(sensor, kind), "sensor archive missing {kind}");
+        assert!(has(illustration, kind), "illustration set missing {kind}");
+    }
+    let corpus = Corpus::new(&workspace);
+    let hits = search(
+        &planning.portfolio,
+        &corpus,
+        "field-photo",
+        SearchOptions::default(),
+        &SearchFilters::default(),
+    )
+    .expect("search");
+    assert!(hits
+        .hits
+        .iter()
+        .any(|hit| hit.field == Field::Asset && hit.path.contains("field-photo.jpg")));
+    let plates = search(
+        &planning.portfolio,
+        &corpus,
+        "plate.jpg",
+        SearchOptions::default(),
+        &SearchFilters::default(),
+    )
+    .expect("search");
+    assert!(plates.hits.iter().any(|hit| hit.field == Field::Asset && hit.path.contains("plate.jpg")));
 }
 #[test]
 fn test_supplied_file_stored_size_verifies_data_urls() {

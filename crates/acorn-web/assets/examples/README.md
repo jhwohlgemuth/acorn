@@ -26,7 +26,10 @@ image; the other files remain available in the file tree.
 The same sample adds two synthetic OKF planning wikis. `bucket/.wiki/` belongs
 to the bucket, so Planning treats it as a project wiki and its plans link to the
 neighbouring project records. `planning/.wiki/` loads as the separate folder
-`okf-sample-planning/`, a standalone wiki attached to no project.
+`okf-sample-planning/`, a standalone wiki attached to no project. Both wikis
+include fictional SVG, JPEG, PNG, WebP, PDF, Pikchr, and CSV assets so Planning
+search can filter and preview those types. The standalone wiki also includes
+JSONL, HTML, and a patch.
 
 The inspection example uses a qualified Software Heritage content identifier with
 origin, revision anchor, path and line range. Big-O compares composite growth

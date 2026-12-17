@@ -1,0 +1,56 @@
+meta:
+  archive: false
+  draft: true
+  status: active
+  identifier: example-ridge
+  keywords:
+  - geospatial
+  - remote-sensing
+  - earth-science
+  ror: https://ror.org/01qz5mb56
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+  contributors:
+  - name: Sample Person
+    identifiers:
+    - value: https://orcid.org/0000-0000-0000-0001
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  organizations:
+  - name: Oak Ridge National Laboratory
+    identifiers:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  spatialCoverage: Example Ridge, Tennessee
+  relatedResources:
+  - identifier:
+      value: second-site
+      scheme: local
+    relationType: IsPartOf
+    category: related
+title: Example Ridge campaign
+subtitle: Fictional. Replace this site name.
+sections:
+  mission: A fictional campaign records flights at Example Ridge.
+  challenge: Two sites need two project folders, not two loose files.
+  approach:
+  - Keep this site's notes in its own index and link the other site.
+  impact:
+  - A reader can open each site as its own project.
+  research:
+    focus: The first site in a fictional two-site campaign.
+    areas:
+    - Field observation
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  organization: Oak Ridge National Laboratory
+  telephone: 202-555-0101
+  url: https://example.org/sample-person

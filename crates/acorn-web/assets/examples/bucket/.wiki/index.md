@@ -13,6 +13,7 @@ Synthetic OKF planning wiki for the fictional research bucket bundled with ACORN
 | 1 | [Lunar observation ledger](lunar-ledger.md) | in-progress |
 | 2 | [Bamboo growth comparison](bamboo-growth.md) | ready |
 | 3 | [Route atlas illustrations](route-atlas.md) | planned |
+| 4 | [Illustration set](illustration-set/index.md) | planned |
 
 ## Coordination records
 

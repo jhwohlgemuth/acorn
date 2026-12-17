@@ -1061,14 +1061,16 @@ fn PlanningAbout() -> Element {
 pub(crate) async fn prepare_template(id: &str, format: &MimeType) -> Result<Workspace, String> {
     match templates::find(id) {
         | Some(template) => {
-            let files = template.files_for(format).to_vec();
+            let records = template.files_for(format);
+            let files = template.project_files(format);
             let mut loaded = Workspace::default().replace(Selection { files, skipped: 0 });
-            if loaded.files.len() != template.files_for(format).len() || loaded.skipped != 0 {
+            if loaded.files.len() != records.len() + template.images.len() || loaded.skipped != 0 {
                 Err("This template could not fit in the workspace.".into())
             } else {
                 let checked_files = loaded
                     .files
                     .iter()
+                    .filter(|file| records.iter().any(|record| record.path == file.path))
                     .map(|file| {
                         let content = match MimeType::from(file.path.as_str()) {
                             | MimeType::Yaml => serde_norway::from_str::<Value>(&file.content)
@@ -1479,6 +1481,7 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
                 .iter()
                 .filter(|template| {
                     [
+                        template.group.as_str(),
                         template.title.as_str(),
                         template.description.as_str(),
                         template.includes.as_str(),
@@ -1490,15 +1493,31 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
+    let descending = template_descending();
     visible_templates.sort_by(|left, right| {
-        left.title
+        let title = left
+            .title
             .to_lowercase()
             .cmp(&right.title.to_lowercase())
-            .then_with(|| left.id.cmp(&right.id))
+            .then_with(|| left.id.cmp(&right.id));
+        let recommended = right.recommended.cmp(&left.recommended);
+        if descending {
+            title.reverse()
+        } else {
+            recommended.then(title)
+        }
     });
-    if template_descending() {
-        visible_templates.reverse();
-    }
+    let groups = templates::GROUP_ORDER
+        .iter()
+        .filter_map(|name| {
+            let templates = visible_templates
+                .iter()
+                .copied()
+                .filter(|template| template.group == *name)
+                .collect::<Vec<_>>();
+            (!templates.is_empty()).then_some((*name, templates))
+        })
+        .collect::<Vec<_>>();
     rsx! { div { class: "template-picker", role: "region", "aria-label": "Project templates",
         div { class: "template-picker-controls",
             SearchField { label: "Search templates", visible_label: Some("Search"), placeholder: "Search templates…", query: template_query, options: template_search_options, error: pattern.as_ref().err().cloned(), compact: true }
@@ -1514,10 +1533,16 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
         p { class: "small muted template-picker-count", role: "status", "{visible_templates.len()} of {templates::TEMPLATES.len()} templates" }
         if visible_templates.is_empty() && pattern.is_ok() { p { class: "small muted template-picker-empty", "No templates match your search." } }
         if !visible_templates.is_empty() { div { class: "template-list",
-            for template in visible_templates {
-                button { r#type: "button", class: "template-option", "data-template-id": template.id.as_str(), onclick: move |_| onselect.call((template.id.clone(), template_format())),
-                    span { strong { "{template.title}" } small { if template.files.len() == 1 { "1 file" } else { "{template.files.len()} files" } } }
-                    small { "{template.description}" }
+            for (name, templates) in groups {
+                div { class: "template-group",
+                    h4 { "{name}" }
+                    for template in templates {
+                        button { r#type: "button", class: "template-option", "data-template-id": template.id.as_str(), "data-template-group": name, onclick: move |_| onselect.call((template.id.clone(), template_format())),
+                            span { strong { "{template.title}" } if template.recommended { small { class: "template-recommended", "Recommended" } } small { if template.project_files(&template_format()).len() == 1 { "1 file" } else { "{template.project_files(&template_format()).len()} files" } } }
+                            small { "{template.description}" }
+                            small { "{template.includes}" }
+                        }
+                    }
                 }
             }
         } }
@@ -1548,7 +1573,10 @@ pub(crate) fn TemplatePrompt(
                 p { class: "small", "Includes: {template.includes}. Replace: {template.replace}." }
                 p { class: "muted small", "These fictional details are editable. Creating a project replaces the current workspace." }
                 ChoiceField { label: "Format", value: chosen_format.file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| format.set(MimeType::from(value.as_str())) }
-                ul { for file in template.files_for(&chosen_format) { li { "{file.path}" } } }
+                ul {
+                    for file in template.files_for(&chosen_format) { li { "{file.path}" } }
+                    for file in &template.images { li { "{file.path}" } }
+                }
                 if let Some(file) = template.files_for(&chosen_format).first() { pre { class: "template-preview", Code { text: file.content.clone(), language: chosen_format.file_type() } } }
                 div { class: "actions",
                     button { r#type: "button", class: "primary template-create", disabled: busy, "aria-busy": busy, onclick: move |_| oncreate.call((id.clone(), chosen_format.clone())), if busy { "Creating…" } else { "Create from template" } }

@@ -9,7 +9,7 @@
       "earth-science",
       "visualization"
     ],
-    "ror": "https://ror.org/02hw5fp67",
+    "ror": "https://ror.org/01qz5mb56",
     "contributors": [
       {
         "name": "Sample Person",
@@ -25,14 +25,20 @@
     ],
     "organizations": [
       {
-        "name": "National Institute for Environmental Studies",
+        "name": "Oak Ridge National Laboratory",
         "identifiers": [
           {
-            "value": "https://ror.org/02hw5fp67",
+            "value": "https://ror.org/01qz5mb56",
             "scheme": "ROR"
           }
         ],
         "roles": []
+      }
+    ],
+    "media": [
+      {
+        "caption": "Fictional placeholder. Replace with a project image.",
+        "contentUrl": "00.svg"
       }
     ]
   },
@@ -59,7 +65,7 @@
     "givenName": "Sample",
     "familyName": "Person",
     "email": "sample.person@example.org",
-    "organization": "National Institute for Environmental Studies",
+    "organization": "Oak Ridge National Laboratory",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
   }

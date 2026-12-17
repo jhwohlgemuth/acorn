@@ -1,0 +1,66 @@
+meta:
+  archive: false
+  draft: true
+  status: active
+  identifier: kbase-genome-model
+  keywords:
+  - biology
+  - computational
+  - modeling
+  ror: https://ror.org/01qz5mb56
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+  contributors:
+  - name: Sample Person
+    identifiers:
+    - value: https://orcid.org/0000-0000-0000-0001
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  organizations:
+  - name: Oak Ridge National Laboratory
+    identifiers:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  outputs:
+  - title: Example organism genome
+    resourceTypeGeneral: Dataset
+    resourceType: KBase Genome
+    doi: 10.5072/acorn-template-kbase-genome
+    publicationYear: 2024
+    keywords: []
+  - title: Example organism metabolic model
+    resourceTypeGeneral: Model
+    resourceType: KBase FBAModel
+    publicationYear: 2024
+    relatedIdentifiers:
+    - identifier:
+        value: 10.5072/acorn-template-kbase-genome
+        scheme: DOI
+      relationType: IsDerivedFrom
+    keywords: []
+title: Example modeling project
+subtitle: Fictional project. Replace people, objects, and papers.
+sections:
+  mission: A fictional KBase project holds a genome and a metabolic model.
+  challenge: The model has to point back at the genome it was built from.
+  approach:
+  - Annotate the genome, reconstruct the model, and link the two outputs.
+  impact:
+  - A reader can see which genome the model uses.
+  research:
+    focus: A fictional genome and flux-balance model in one Narrative.
+    areas:
+    - Metabolic modeling
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  organization: Oak Ridge National Laboratory
+  telephone: 202-555-0101
+  url: https://example.org/sample-person

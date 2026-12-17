@@ -4,7 +4,7 @@ meta:
   status: active
   identifier: collaboration-project
   doi: 10.5072/acorn-template-collaboration-project-1
-  ror: https://ror.org/01703db54
+  ror: https://ror.org/01qz5mb56
   contributors:
   - name: Sample Person
     identifiers:
@@ -13,15 +13,18 @@ meta:
     affiliations: []
     roles: []
   organizations:
-  - name: National Institute of Advanced Industrial Science and Technology
+  - name: Oak Ridge National Laboratory
     identifiers:
-    - value: https://ror.org/01703db54
+    - value: https://ror.org/01qz5mb56
       scheme: ROR
     roles: []
   keywords:
   - materials-science
   - simulation
   - visualization
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
 title: Collaboration project
 subtitle: Fictional starter. Replace names and details with your research.
 sections:
@@ -40,6 +43,6 @@ contact:
   givenName: Sample
   familyName: Person
   email: sample.person@example.org
-  organization: National Institute of Advanced Industrial Science and Technology
+  organization: Oak Ridge National Laboratory
   telephone: 202-555-0101
   url: https://example.org/sample-person

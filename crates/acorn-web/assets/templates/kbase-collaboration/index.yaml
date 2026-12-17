@@ -1,0 +1,62 @@
+meta:
+  archive: false
+  draft: true
+  status: active
+  identifier: kbase-collaboration
+  keywords:
+  - biology
+  - computational
+  - modeling
+  ror: https://ror.org/01qz5mb56
+  media:
+  - caption: Fictional placeholder. Replace with a project image.
+    contentUrl: 00.svg
+  contributors:
+  - name: Sample Person
+    identifiers:
+    - value: https://orcid.org/0000-0000-0000-0001
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  - name: Sample Partner
+    identifiers:
+    - value: https://orcid.org/0000-0001-9034-3389
+      scheme: ORCID
+    affiliations:
+    - value: https://ror.org/020f3ap87
+      scheme: ROR
+    roles: []
+  organizations:
+  - name: Oak Ridge National Laboratory
+    identifiers:
+    - value: https://ror.org/01qz5mb56
+      scheme: ROR
+    roles: []
+  - name: University of Tennessee at Knoxville
+    identifiers:
+    - value: https://ror.org/020f3ap87
+      scheme: ROR
+    roles: []
+title: Example KBase team
+subtitle: Fictional. Replace people, and UTK if the partner differs.
+sections:
+  mission: A fictional KBase Narrative is shared by ORNL and a university partner.
+  challenge: Both affiliations need to be on the record before the Narrative is shared.
+  approach:
+  - Name the ORNL contact and the university partner on the same Narrative.
+  impact:
+  - A reader can see who contributed from each organization.
+  research:
+    focus: A fictional university collaboration inside KBase.
+    areas:
+    - Systems biology
+contact:
+  jobTitle: Researcher
+  givenName: Sample
+  familyName: Person
+  email: sample.person@example.org
+  organization: Oak Ridge National Laboratory
+  telephone: 202-555-0101
+  url: https://example.org/sample-person
