@@ -16,7 +16,7 @@ phase_budget_hours: 5
 
 # Currency review — 2026-12-01
 
-Scope: `Existing property tests`, `fuzz/fuzz_targets/`, `diff API`, `Makefile`, `proof-project inventory`; overlapping history through `b8579271` and the existing uncommitted tree. The earlier law-test phases are pruned and their tests remain. Fuzz has RAD/location/PowerPoint targets; the additional codec/Big-O targets and Lean project are absent. INV-13 still depends on DIF-05/08. Passing Rust tests do not substitute for missing proof artifacts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Scope: `Existing property tests`, `fuzz/fuzz_targets/`, `diff API`, `Makefile`, `proof-project inventory`; overlapping history through `b8579271` and the existing uncommitted tree. The earlier law-test phases are pruned and their tests remain. Fuzz has RAD/location/PowerPoint targets; the additional codec/Big-O targets and Lean project are absent. INV-13 was unblocked when DIF-05/08 landed on 2026-12-17. Passing Rust tests do not substitute for missing proof artifacts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 
@@ -78,7 +78,7 @@ Phases are listed in priority order. Their IDs are stable and do not encode orde
 
 | Tier | Phases | What they touch | Runs alongside other plans |
 |---|---|---|---|
-| 1. Test-only, blocked | INV-13 | `acorn-diff` unified tests | Only after DIF-05 and DIF-08, which own the same file |
+| 1. Test-only | INV-13 | `acorn-diff` unified tests | Ready; DIF-05 and DIF-08 have landed |
 | 2. Tooling and proofs | INV-12, INV-14–18 | Fuzz package, `Makefile`, CI, `proofs/lean/` | Serialize on the CI/build lock or the Lean proof project |
 | 3. Retirement | INV-20 | Docs and wiki | Last |
 
@@ -93,7 +93,7 @@ Each phase runs its focused tests. Workspace-wide `make lint` and `make test` st
 # Dependencies
 
 - [ZON codec hardening](../refactors/zon-codec-hardening.md) ZON-06 owns ZON property coverage. Add ZON to the completed codec generator after ZON-06 is removed.
-- [Portable diff hardening](../refactors/acorn-diff-resource-and-api-hardening.md) owns `crates/acorn-diff/src/unified/tests.rs` through DIF-05 and DIF-08. INV-13 waits for both.
+- [Portable diff hardening](../refactors/acorn-diff-resource-and-api-hardening.md) owned `crates/acorn-diff/src/unified/tests.rs` through DIF-05 and DIF-08, which have landed, so INV-13 is ready.
 - [PID verification](pid-verification.md) PID-14 claims the CI/build lock first. INV-12 and INV-14 claim it afterwards and serialize with PID-05 and PID-11.
 - The workspace manifest and lockfile lock is released after INV-09.
 - The Verus proof of `Rational` is [PID-17](pid-verification.md#pid-17--prove-the-rational-arithmetic-core), because it changes production code. Its property-test prerequisite is satisfied.
@@ -137,9 +137,9 @@ Each phase runs its focused tests. Workspace-wide `make lint` and `make test` st
 
 ## INV-13 — Check unified diffs with an apply oracle
 
-- Status: blocked
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: DIF-05 and DIF-08 removed from the diff plan
+- Prerequisites: none
 - Exact write set: `crates/acorn-diff/src/unified/tests.rs`
 - Primary integration lock: none (test leaf)
 - Outcome: For generated multi-line text, including CRLF, a missing final newline, and Unicode, test that:

@@ -63,7 +63,9 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | URL-01 | [Remove TEST ONLY from Sponsor Highlights storage URLs](features/powerapps-jsonl-intake/storage-url-migration/index.md) | Power Platform pilot environment (read-only) |
 | HIL-01 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | documentation generation |
 | HIL-08 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | ASPECT authoring contract |
-| DIF-02 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
+| DIF-06 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | analyzer diff integration |
+| DIF-10 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
+| INV-13 | [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | none (test leaf) |
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
 | BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser release measurements |
@@ -141,4 +143,3 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |
 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-01 (planned) | Retro design evidence |
 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | GSR-02 (blocked) | Windows runner host |
-| [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | INV-13 (blocked) | none (test leaf) |

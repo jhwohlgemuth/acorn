@@ -3,7 +3,7 @@ type: Plan
 title: "Bound and extend portable diff operations"
 description: "Add deterministic resource limits, safe output boundaries, complete patch construction, configurable unified rendering, and bounded sequence-aware array diffs."
 created: "2026-09-30"
-updated: "2026-12-01"
+updated: "2026-12-17"
 difficulty: high
 impact: high
 package: [workspace, acorn-diff, acorn-lib, acorn-cli]
@@ -16,6 +16,19 @@ phase_budget_hours: 5
 # Currency review — 2026-12-01
 
 Scope: `crates/acorn-diff/src/lib.rs and json_patch/`, `benches/diff.rs`, `diff tests`, `docs/src/packages/acorn-diff.md`; overlapping history through `b8579271` and the existing uncommitted tree. Portable deterministic diff/patch and benchmark surfaces exist; typed resource budgets, richer patch/sequence APIs and resource-failure tests remain distinct work. Existing generic test success is not evidence for absent limits. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+
+# Implemented contract — 2026-12-17
+
+DIF-02 to DIF-05, DIF-08 and DIF-09 landed on branch `claude/project-thread-6tjjg4` (commits `344bbf5`..`6130fb5`). Later phases build on this contract:
+
+- `DiffError::{LimitExceeded { limit, maximum }, Sink}` and `Limit::{AlignmentWork, Depth, InputBytes, Lines, Nodes, Operations, OutputBytes}` are `#[non_exhaustive]`. Every limit is an inclusive ceiling; zero rejects any work that needs the resource.
+- `JsonDiffOptions` (const `with_*` setters; no `bon`, so the crate manifest is untouched) defaults to depth 128 (a scalar root has depth 1), 1,000,000 values per document, 100,000 operations, 64 MiB of compact serialized patch including the enclosing `[]`, 1,000,000 alignment-work units and `ArrayDiffStrategy::Positional`. `max_alignment_work` is unused until DIF-10 adds `ArrayDiffStrategy::Sequence`.
+- `JsonDiffOptions::diff(before, after)` preflights both documents iteratively, then counts visited pairs, operations and exact serialized bytes as each operation is emitted. `DiffValue::diff` stays unbounded and shares the traversal.
+- `UnifiedDiffOptions` defaults to 16 MiB and 10,000 lines per input, 64 MiB of output, three context lines and `MissingNewlineHint::Show`. `write` streams to any `core::fmt::Write` sink and never forwards bytes past the ceiling; `diff` returns a `String`. `unified_diff` stays unbounded.
+- The 10,000-line default is deliberate: `similar`'s line alignment is quadratic on interleaved edits, measured at about 4 s for 20,000 lines and 417 s for 200,000 lines (x86_64 Linux container, release). Byte and line limits are the only deterministic bound on that work; DIF-06 and DIF-07 should not raise them without a new measurement.
+- Unified labels are escaped onto one line (`\\`, `\t`, `\n`, `\r`, `\xHH` for other C0 and DEL, `\u{HH}` for C1). Changed content stays raw, so terminal escaping remains DIF-07's host-side job.
+- `Operation` has inherent constructors plus `path`, `source` (the RFC 6902 `from` member) and `value`; `JsonPatch` has `from_operations`, `into_operations`, `len`, `iter`, owned and borrowed `IntoIterator`, `FromIterator` and `Extend`. `Rfc6902` delegates to the inherent constructors and is kept; deprecate it in a later release.
+- Validation on `6130fb5`: `cargo test -p acorn-diff` (44 unit, 5 doc) under default, `--no-default-features --features alloc` and `serde_json/preserve_order`; `cargo clippy -p acorn-diff --no-deps --all-targets` and `cargo fmt -p acorn-diff --check` clean; `cargo check -p acorn-diff --no-default-features --features alloc --target wasm32-unknown-unknown`; `make rubric-check` with `RUBRIC_BASE=origin/main` reported no findings. Workspace `make lint`, `make test` and the fuzz target (DIF-11) were not run.
 
 # Goal
 
@@ -127,55 +140,11 @@ Translate the aligned edit script with one current target index: equal elements 
 
 # Execution phases
 
-## DIF-02 — Add typed errors and option contracts
+## DIF-06 — Migrate library and fix-preview consumers
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-diff/src/lib.rs`
-- Primary integration lock: acorn-diff public API
-- Outcome: Add `DiffError`, JSON options, unified options, limits, context, and positional default.
-- Focused validation: Test defaults, zero limits, builders, display, and alloc-only compilation.
-- Handoff: Remove DIF-02 and freeze the limit semantics.
-
-## DIF-03 — Preflight JSON depth and nodes iteratively
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DIF-02
-- Exact write set: `crates/acorn-diff/src/json_patch/mod.rs`, `crates/acorn-diff/src/json_patch/tests.rs`
-- Primary integration lock: acorn-diff public API
-- Outcome: Reject excessive programmatic values before recursive equality or traversal.
-- Focused validation: Test at/below/above depth and node bounds without panic or stack exhaustion.
-- Handoff: Remove DIF-03 and pass accepted values to bounded comparison.
-
-## DIF-04 — Bound JSON operations and traversal
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DIF-03
-- Exact write set: `crates/acorn-diff/src/json_patch/mod.rs`, `crates/acorn-diff/src/json_patch/tests.rs`
-- Primary integration lock: acorn-diff public API
-- Outcome: Enforce deterministic visited-node, operation, output, and alignment-work ceilings with no partial patch.
-- Focused validation: Run every limit boundary and independent patch-application oracle.
-- Handoff: Remove DIF-04 and expose the bounded JSON entry point.
-
-## DIF-05 — Add bounded sink-based unified rendering
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DIF-02
-- Exact write set: `crates/acorn-diff/src/unified/mod.rs`, `crates/acorn-diff/src/unified/tests.rs`
-- Primary integration lock: acorn-diff public API
-- Outcome: Render through `core::fmt::Write` with input, line, context, and output limits.
-- Focused validation: Test byte/line/output boundaries and prove writers never exceed the ceiling.
-- Handoff: Remove DIF-05 and retain the compatibility string wrapper.
-
-## DIF-06 — Migrate library and fix-preview consumers
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DIF-04, DIF-05
+- Prerequisites: none remaining
 - Exact write set: `crates/acorn-lib/src/analyzer/diff/mod.rs`, `crates/acorn-lib/src/analyzer/fix/preview.rs`, `crates/acorn-lib/src/analyzer/diff/tests.rs`, `crates/acorn-lib/src/analyzer/fix/tests.rs`
 - Primary integration lock: analyzer diff integration
 - Outcome: Use explicit bounded entry points for semantic adapters and fix previews.
@@ -193,33 +162,11 @@ Translate the aligned edit script with one current target index: equal elements 
 - Focused validation: Test files, redirects, terminals, oversize input, raw patch applicability, and exits.
 - Handoff: Remove DIF-07 and preserve raw-versus-terminal behavior.
 
-## DIF-08 — Escape unified header labels
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DIF-05
-- Exact write set: `crates/acorn-diff/src/unified/mod.rs`, `crates/acorn-diff/src/unified/tests.rs`
-- Primary integration lock: acorn-diff public API
-- Outcome: Keep labels on one physical line while preserving ordinary Unicode.
-- Focused validation: Test backslash, tab, CR, LF, escape, NUL, DEL, Unicode, and literal escaped forms.
-- Handoff: Remove DIF-08 and document the machine-output contract.
-
-## DIF-09 — Complete patch construction and iteration
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DIF-02
-- Exact write set: `crates/acorn-diff/src/json_patch/mod.rs`, `crates/acorn-diff/src/json_patch/tests.rs`
-- Primary integration lock: acorn-diff public API
-- Outcome: Add operation constructors/accessors plus patch construction, length, and owned/borrowed iteration.
-- Focused validation: Test all six RFC 6902 operation shapes and compatibility-trait parity.
-- Handoff: Remove DIF-09 and record any retained compatibility trait.
-
 ## DIF-10 — Add bounded sequence-aware arrays
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: DIF-04
+- Prerequisites: none remaining
 - Exact write set: `crates/acorn-diff/src/json_patch/mod.rs`, `crates/acorn-diff/src/json_patch/tests.rs`
 - Primary integration lock: acorn-diff public API
 - Outcome: Add opt-in deterministic sequence alignment with positional fallback at the work ceiling.
@@ -230,7 +177,7 @@ Translate the aligned edit script with one current target index: equal elements 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DIF-07, DIF-08, DIF-09, DIF-10
+- Prerequisites: DIF-07, DIF-10
 - Exact write set: `crates/acorn-diff/benches/diff.rs`, `fuzz/Cargo.toml`, `fuzz/Cargo.lock`, `fuzz/fuzz_targets/diff.rs` (new), `fuzz/corpus/diff/` (new), `.gitlab-ci.yml`, `docs/src/packages/acorn-diff.md`
 - Primary integration lock: CI build entry points
 - Outcome: Measure limits/sequence behavior and prove normal, alloc-only, preserve-order, and WASM compatibility.
