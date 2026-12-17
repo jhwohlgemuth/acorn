@@ -44,7 +44,7 @@ Workspace bucket loading (CFB) is the owner's first priority; ACK follows. ACRE 
 | CFB-03 | Extract the staged single-bucket merge from the remote-loader form. | browser workspace loader |
 | ACK-02 | Bind the selected source and consent to the Oakley panel under the frozen assistant contract. | shared Dioxus selection and consent |
 | ACK-04 | Build the authenticated browser chat service with a fixture provider under the frozen assistant contract. | browser service authentication and provider boundary |
-| GAT-02 | Compile selectors and extract deterministic results. | gather extraction service |
+| GAT-04 | Add CLI `--scrape`/`--selector` composition over the shared fetcher and extractor. | CLI syntax and generated help |
 | AUD-02 | Apply compatible lockfile updates separately. | Workspace graph |
 | DBA-03 / DBA-04 | Verify DuckDB parity and extend the manifest independently. | database fixtures / artifact manifest schema |
 | SPD-07 / SPD-13 | Implement bounded capture and caller confirmation. | Graph file transfer / CLI interactive controls |
@@ -62,7 +62,7 @@ Owner priority places CFB first, then ACK; the remaining order favors capability
 | ---: | --- | --- | --- | --- | --- | --- | --- |
 | 1 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | planned | medium | medium | not-assessed | High | Owner's top priority. CFB-03 staged merge is ready. Portable `acorn-acre` parsing and optional RON have landed, so CFB-01 can classify buckets after the owner confirms its decisions. |
 | 3 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | planned | high | high | A- | High | Service boundary and contract fixed; ACK-02 and ACK-04 ready in parallel. Existing Dioxus Oakley gains opt-in chat, grounded findings and reviewed fixes. |
-| 4 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | planned | high | high | A- | High | The optional parser is qualified. GAT-02 can compile selectors and extract fixture HTML. |
+| 4 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | planned | high | high | A- | High | DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready. |
 | 5 | [Browser workspace runtime performance](refactors/browser-performance.md) | planned | high | high | A- | High | BWP-03 needs paired release measurements only. Observer, ROR, build and cache work remain. |
 | 6 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | planned | high | medium | A- | High | SQLite resolution is implemented. DBA-03 DuckDB parity and DBA-04 manifest work are ready. |
 | 7 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | planned | high | high | A- | High | Browser and device fixtures pass. SPD-07 capture, SPD-13 presentation and SPD-24 cache coordination are ready. Live consent and native acceptance remain open. |

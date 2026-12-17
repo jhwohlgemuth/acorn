@@ -40,7 +40,7 @@ Reviewed 2026-12-01 against the [portfolio evidence scope](index.md#portfolio-re
 
 ## Inference and command boundaries
 
-- [GAT](features/gather-extraction.md) has selector normalization and the optional parser. GAT-02 DOM extraction precedes transport and CLI/TUI composition. The Workspace graph lock is released.
+- [GAT](features/gather-extraction.md) has DOM extraction, bounded fetching, and the typed inference contract with one adapter. GAT-04 CLI composition precedes TUI migration (GAT-05) and fallback ordering (GAT-08).
 - [Needle](features/needle-routing-release.md) PAR-16 → ADP-06 → ADP-07 and GSR-02 → NDL-02 → NDL-06 are indefinitely owner-deferred with Needle. This does not block non-Needle desktop agents/MCP.
 - [Sidecar coordination](features/slm-sidecars.md) links independent [Swift](features/swift-slm-profile.md) license/host/quality and [Julia](features/julia-decision-sidecar.md) protocol/parity/quality feasibility. Their eventual adapter releases wait for ADP-07; no current concrete runner is inferred from the generic Sidecar trait.
 - [Desktop Terminal](features/desktop-terminal.md) consumes the selected-root, fixed companion, review/Save and process-lifecycle boundaries established by [ABW](features/acorn-browser-workspace/index.md), but does not wait for broad ABW acceptance to start its fixed command catalog. It never provides an arbitrary shell.
