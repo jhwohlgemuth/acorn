@@ -88,7 +88,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | CPL-01 | [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | Copilot CLI protocol qualification |
 | ORN-01 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | knowledge graph public contract |
 | AEN-01 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | enrichment capability contract |
-| WDS-03 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | design-system foundation artifacts |
+| WDS-07 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | CI/build |
 
 ## Acceptance and external systems
 

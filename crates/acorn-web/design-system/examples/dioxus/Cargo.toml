@@ -1,0 +1,14 @@
+[package]
+name = "acorn-design-consumer"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Clean-room Dioxus consumer of the ACORN Workspace Design System package; imports no ACORN crate."
+license = "MIT"
+
+# Standalone: not a member of the ACORN workspace.
+[workspace]
+
+[dependencies]
+dioxus = { version = "=0.7.10", default-features = false, features = ["hooks", "html", "macro", "signals"] }
+dioxus-ssr = "=0.7.10"

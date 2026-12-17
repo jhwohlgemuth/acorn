@@ -8,8 +8,7 @@ const page = await readFile(new URL("design-system/index.html", root), "utf8");
 const catalog = JSON.parse(await readFile(new URL("design-system/components.json", root), "utf8"));
 
 test("catalog IDs and specimens have one-to-one coverage", () => {
-    assert.equal(catalog.schemaVersion, 1);
-    assert.deepEqual(catalog.themes, ["dark", "light", "uswds"]);
+    assert.equal(catalog.schemaVersion, "1.0.0");
     const ids = catalog.components.map(({ id }) => id);
     assert.equal(new Set(ids).size, ids.length);
     const sections = [...page.matchAll(/<section class="specimen" id="([a-z-]+)"/g)].map((match) => match[1]);
@@ -18,9 +17,9 @@ test("catalog IDs and specimens have one-to-one coverage", () => {
     assert.deepEqual(references.map(({ href, label }) => ({ href, label })), ids.map((id) => ({ href: id, label: id })));
     for (const { title } of references) assert.match(title, /^Jump to /);
     for (const component of catalog.components) {
-        assert.equal(component.anchor, `#${component.id}`);
-        for (const key of ["name", "category", "source", "selector", "role", "keyboard"]) assert.ok(component[key], `${component.id}: ${key}`);
-        assert.ok(component.states.length, `${component.id}: states`);
+        for (const key of ["name", "category", "summary", "semantics", "keyboard", "responsive", "behavior"]) assert.ok(component[key], `${component.id}: ${key}`);
+        assert.ok(component.states.length && component.selectors.length && component.source.length, component.id);
+        assert.equal(component.recipe.html, "index.html");
     }
 });
 
@@ -28,10 +27,11 @@ test("catalog uses local production assets and existing source paths", async () 
     for (const path of ["assets/app.css", "geospatial/src/map.css", "design-system/catalog.css", "design-system/components.json", "scripts/parity-smoke.mjs", "scripts/acceptance.test.mjs"]) {
         await stat(new URL(path, root));
     }
-    for (const { source } of catalog.components) {
-        const [path, line] = source.split(":");
-        const content = await readFile(new URL(path, root), "utf8");
-        assert.ok(Number(line) > 0 && Number(line) <= content.split("\n").length, source);
+    for (const { source } of [...catalog.components, ...catalog.patterns]) {
+        for (const { path, selector } of source ?? []) {
+            const content = await readFile(new URL(`../../${path}`, root), "utf8");
+            if (selector) assert.ok(content.includes(selector), `${path} ${selector}`);
+        }
     }
     assert.match(page, /href="\.\.\/assets\/app\.css"/);
     assert.match(page, /href="\.\.\/geospatial\/src\/map\.css"/);
@@ -64,7 +64,7 @@ test("catalog renders offline at desktop and mobile widths", async () => {
         const unlabeled = await page.locator(sampleSelectors.map((selector) => `section.specimen .workspace ${selector}`).join(", ")).evaluateAll((elements) => elements.filter((element) => !element.closest(".catalog-item")?.querySelector(":scope > .catalog-item-label")).map((element) => element.outerHTML.slice(0, 80)));
         assert.deepEqual(unlabeled, []);
         assert.equal(await page.locator("section.specimen details").evaluateAll((details) => details.every((item) => item.firstElementChild?.tagName === "SUMMARY")), true);
-        for (const theme of catalog.themes) {
+        for (const theme of ["dark", "light", "uswds"]) {
             await page.locator("#catalog-theme").selectOption(theme);
             assert.equal(await page.locator("#buttons .workspace").getAttribute("data-theme"), theme);
             assert.notEqual(await page.locator("#buttons .workspace").evaluate((element) => getComputedStyle(element).backgroundColor), "rgba(0, 0, 0, 0)");

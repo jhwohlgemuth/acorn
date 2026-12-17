@@ -1,0 +1,255 @@
+/* Clean-room consumer styles. Only package tokens (tokens/tokens.css) are used; no ACORN application CSS is imported. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+}
+
+.workspace :is(h1, h2) {
+  color: var(--heading);
+}
+
+.workspace a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+.workspace :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: var(--focus-outline-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+}
+
+.skip-link:focus {
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+  padding: 8px;
+  background: var(--card);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 8px;
+  background: var(--side);
+  border-right: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  padding-inline: 4px;
+  color: var(--heading) !important;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+
+.nav-item {
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
+  color: var(--muted) !important;
+  text-decoration: none;
+}
+
+.nav-item:hover {
+  background: var(--hover);
+}
+
+.nav-item[aria-current="page"] {
+  background: var(--active);
+  color: var(--text) !important;
+}
+
+main {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  max-width: 960px;
+  padding: 24px;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: end;
+}
+
+.page-header h1 {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.muted,
+caption {
+  color: var(--muted);
+}
+
+.card {
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.card h2 {
+  margin-top: 0;
+}
+
+.status {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--status-active);
+  background: var(--card);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table caption {
+  text-align: start;
+}
+
+.data-table :is(th, td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+
+.badge[data-status="active"] {
+  color: var(--status-active);
+}
+
+.badge[data-status="completed"] {
+  color: var(--status-completed);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  margin-block: 8px 4px;
+}
+
+.workspace :is(input, select, textarea) {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  color: var(--text);
+  font: inherit;
+}
+
+.theme-field {
+  margin: 0;
+}
+
+.workspace [aria-invalid="true"] {
+  border-color: var(--status-canceled);
+}
+
+.field-error {
+  margin: 4px 0;
+  color: var(--status-canceled);
+}
+
+details {
+  margin-block: 12px;
+}
+
+.actions,
+.choice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.workspace button {
+  min-height: var(--control-min-height);
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--button-bg, var(--card));
+  box-shadow: 0 2px 0 var(--button-shadow);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--duration-hover);
+}
+
+.workspace button:hover:enabled {
+  background: var(--hover);
+}
+
+.workspace button.primary {
+  border-color: var(--focus);
+  box-shadow: 0 2px 0 var(--button-accent-shadow);
+  font-weight: 700;
+}
+
+.workspace button.danger {
+  border-color: var(--status-canceled);
+  color: var(--status-canceled);
+}
+
+.workspace button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.workspace button[aria-pressed="true"] {
+  background: var(--active);
+  border-color: var(--focus);
+}
+
+@media (width <= 720px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace button {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .workspace button[aria-pressed="true"] {
+    outline: 2px solid CanvasText;
+  }
+}

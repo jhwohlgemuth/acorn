@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "acorn-design-agent-manifest",
+  "package": { "id": "acorn-workspace-design-system", "version": "0.1.0-candidate" },
+  "contract": "contract.md",
+  "schemas": { "tokens": "1.0.0", "theme": "1.0.0", "component": "1.0.0", "agentManifest": "1.0.0" },
+  "consumers": ["vanilla-html-reference", "dioxus-reference"],
+  "inputs": [
+    { "id": "agent-guide", "kind": "prose", "path": "AGENTS.md" },
+    { "id": "contract", "kind": "contract", "path": "contract.md" },
+    { "id": "foundations", "kind": "foundations", "path": "tokens/foundations.json" },
+    { "id": "tokens-css", "kind": "semantic-css", "path": "tokens/tokens.css" },
+    { "id": "themes", "kind": "themes", "path": "themes/themes.json" },
+    { "id": "components", "kind": "components", "path": "components.json" },
+    { "id": "html-example", "kind": "recipes", "path": "examples/html/index.html" },
+    { "id": "html-example-styles", "kind": "recipes", "path": "examples/html/styles.css" },
+    { "id": "dioxus-example", "kind": "recipes", "path": "examples/dioxus/src/main.rs" },
+    { "id": "assets", "kind": "assets", "path": "assets" },
+    { "id": "licenses", "kind": "licenses", "path": "licenses" }
+  ],
+  "guidance": {
+    "recommendedStructure": [
+      { "id": "workspace-root", "statement": "Wrap the page in one element with class workspace; select a theme with data-theme on that element and omit it for Dark.", "appliesTo": ["*"] },
+      { "id": "sidebar-main-layout", "statement": "Use a skip link, a labeled nav sidebar and one main landmark with a single h1, as in the workspace-navigator pattern.", "appliesTo": ["pattern:workspace-navigator", "component:navigation"] },
+      { "id": "tokens-not-literals", "statement": "Style with the custom properties in tokens/tokens.css instead of copying literal colors, so every theme and Grid accent works.", "appliesTo": ["*"] },
+      { "id": "cards-for-sections", "statement": "Group related content in card sections named by their h2.", "appliesTo": ["component:cards"] },
+      { "id": "home-portfolio-graph-settings", "statement": "Compose Home, Portfolio and Settings pages from the listed patterns; there is no Graph or Terminal recipe yet, so do not invent one as ACORN's.", "appliesTo": ["pattern:portfolio-explorer", "pattern:research-intake-form", "pattern:validation-report"] }
+    ],
+    "requiredAccessibleBehavior": [
+      { "id": "native-controls", "statement": "Use native button, a, input, select, textarea, details and table elements before ARIA roles.", "appliesTo": ["component:buttons", "component:links", "component:fields", "component:disclosure", "component:tables"] },
+      { "id": "visible-focus", "statement": "Keep a visible :focus-visible outline of --focus-outline-width in --focus on every focusable element.", "appliesTo": ["component:buttons#focus", "component:links#focus", "component:fields#focus", "token:focus"] },
+      { "id": "pressed-state", "statement": "Toggle and choice groups expose selection with aria-pressed inside a labeled role=group.", "appliesTo": ["component:choice-bars#selected", "component:slide-controls#selected", "component:search-fields#pressed"] },
+      { "id": "linked-errors", "statement": "Mark invalid fields with aria-invalid and link the message with aria-describedby; never rely on red alone.", "appliesTo": ["component:fields#error"] },
+      { "id": "status-announcements", "statement": "Announce outcomes with role=status, and use role=alert only for errors.", "appliesTo": ["component:status"] },
+      { "id": "drawer-focus", "statement": "A drawer moves focus inside on open, closes on Escape and returns focus to its opener.", "appliesTo": ["component:drawer", "pattern:details-dialog"] },
+      { "id": "chart-equivalent", "statement": "Every chart or map has a text or table equivalent.", "appliesTo": ["component:results#chart", "component:map"] }
+    ],
+    "optionalVisualEffects": [
+      { "id": "button-offset-shadow", "statement": "Buttons may draw a 2px offset shadow in --button-shadow or --button-accent-shadow.", "appliesTo": ["component:buttons"], "reducedMotion": "Shadow is static; no press animation.", "forcedColors": "Shadow is dropped; the system border remains." },
+      { "id": "slide-highlight", "statement": "Slide controls may animate the selected highlight.", "appliesTo": ["component:slide-controls"], "reducedMotion": "The highlight jumps without animation.", "forcedColors": "Selected options gain a system-color outline." },
+      { "id": "grid-glitch", "statement": "The Grid theme may glitch page titles once on navigation.", "appliesTo": ["theme:grid"], "reducedMotion": "No glitch animation.", "forcedColors": "Text renders without shadows." }
+    ],
+    "prohibited": [
+      { "id": "no-acorn-runtime", "kind": "claim", "statement": "Do not claim the page provides ACORN routing, workspace storage, validation, Tauri commands, WebMCP tools or agent chat.", "appliesTo": ["*"] },
+      { "id": "no-official-government", "kind": "claim", "statement": "Do not present the USWDS theme or flag as identifying an official U.S. government website.", "appliesTo": ["theme:uswds", "asset:uswds-flag"] },
+      { "id": "no-network-assets", "kind": "effect", "statement": "Do not load fonts, icons, scripts or styles from the network; use the package files.", "appliesTo": ["*"] },
+      { "id": "no-color-only-state", "kind": "effect", "statement": "Do not convey state, status or errors by color alone.", "appliesTo": ["component:status", "component:tables#selected", "token:status-canceled"] },
+      { "id": "no-private-data", "kind": "effect", "statement": "Do not copy credentials, session contents or real research records into examples; use synthetic data.", "appliesTo": ["*"] }
+    ]
+  }
+}
