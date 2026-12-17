@@ -16,7 +16,11 @@ import {
 
 const here = new URL("./", import.meta.url);
 const readJson = async (url) => JSON.parse(await readFile(url, "utf8"));
-const catalog = await readJson(new URL("../components.json", here));
+const catalog = await readJson(new URL("fixtures/legacy-components.json", here));
+const recipes = await readJson(new URL("../components.json", here));
+const foundations = await readJson(new URL("../tokens/foundations.json", here));
+const themes = await readJson(new URL("../themes/themes.json", here));
+const agent = await readJson(new URL("../agent-manifest.json", here));
 const clone = (value) => structuredClone(value);
 const responsive = {
   constraints: ["Wraps to one column below 390 px."],
@@ -344,19 +348,20 @@ function walk(schema, visit, path = "") {
   }
 }
 
-test("current catalog validates as the legacy catalog shape", () => {
+test("legacy catalog fixture still validates as the legacy shape", () => {
   assert.deepEqual(validate(schemas.component, catalog), []);
   assert.deepEqual(validateDef(schemas.component, "legacyCatalog", catalog), []);
   assert.deepEqual(semanticErrors({ components: catalog }), []);
-});
-test("current catalog is not yet a publishable recipe set", () => {
   const errors = validateDef(schemas.component, "recipeSet", catalog);
   assert.ok(errors.includes("/schemaVersion const"));
-  assert.ok(errors.includes("/kind required"));
   assert.ok(errors.includes("/patterns required"));
-  assert.ok(errors.includes("/components/0/responsive required"));
-  assert.ok(errors.includes("/components/0/tokens required"));
-  assert.ok(errors.includes("/components/0/behavior required"));
+});
+test("published recipe catalog and agent manifest validate against the foundations", () => {
+  assert.deepEqual(validateDef(schemas.component, "recipeSet", recipes), []);
+  assert.deepEqual(validate(schemas.agent, agent), []);
+  assert.deepEqual(semanticErrors({ agent, components: recipes, foundations, themes }), []);
+  assert.equal(recipes.components.length, 20);
+  assert.equal(recipes.patterns.length, 5);
 });
 test("duplicate IDs fail deterministically", () => {
   const cases = [

@@ -1,27 +1,2227 @@
 {
-  "schemaVersion": 1,
-  "baselineRevision": "44cdd382",
-  "themes": ["dark", "light", "uswds"],
+  "schemaVersion": "1.0.0",
+  "kind": "acorn-design-components",
   "components": [
-    {"id":"type-color","name":"Type and color","category":"foundation","source":"assets/app.css:1","selector":".workspace, h1, .muted","states":["heading","body","muted","surface"],"role":"text and decorative swatches","keyboard":"none","anchor":"#type-color"},
-    {"id":"icons","name":"Icons","category":"foundation","source":"src/ui.rs:309","selector":".nav-icon","states":["decorative","labeled"],"role":"image or hidden decoration","keyboard":"none","anchor":"#icons"},
-    {"id":"buttons","name":"Buttons","category":"control","source":"assets/app.css:8","selector":"button, button.primary, button.danger","states":["default","primary","danger","disabled","primary disabled","focus"],"role":"button with visible name","keyboard":"Enter and Space","anchor":"#buttons"},
-    {"id":"links","name":"Links","category":"control","source":"assets/app.css:7","selector":"a, .nav-item","states":["normal","hover","active","focus"],"role":"link with destination","keyboard":"Enter","anchor":"#links"},
-    {"id":"fields","name":"Fields","category":"control","source":"assets/app.css:4","selector":"input, select, textarea, .field","states":["normal","required","disabled","error","focus"],"role":"labeled form controls","keyboard":"Tab, typing, and native selection","anchor":"#fields"},
-    {"id":"search-fields","name":"Search fields","category":"control","source":"src/search/ui.rs:38","selector":".search-control, .search-input, .search-options, .search-option, .cm-search-field, .cm-search-option, .cm-replace-scope","states":["default","match case","regular expression","whole word","compact","invalid regex","editor find","replace one/all"],"role":"search input with a labeled group of pressed-state toggle buttons; editor find uses labeled checkboxes","keyboard":"Tab to the input and each toggle; Enter or Space toggles; editor find uses Enter and Shift+Enter for next and previous","anchor":"#search-fields"},
-    {"id":"choice-bars","name":"Choice bars","category":"control","source":"src/ui.rs:222","selector":".choice-control, .choice-bar, .choice-arrow, .integer-stepper","states":["default","selected","off/on","disabled","chevron overflow","mobile","stepper"],"role":"labeled group of pressed-state buttons with paging arrows","keyboard":"Tab to each option; Enter or Space selects; previous and next arrows page three options at a time in chevron mode","anchor":"#choice-bars"},
-    {"id":"slide-controls","name":"Slide controls","category":"control","source":"src/research_graph.rs:602","selector":".vocabulary-choices, .skip-check-choices, .result-filters, .result-sort, .grid-accent-choices","states":["three options","two-state","icon","sort","filter","multi-select","swatch"],"role":"labeled group of pressed-state buttons with a sliding highlight","keyboard":"Tab to each option; Enter or Space selects or toggles","anchor":"#slide-controls"},
-    {"id":"status","name":"Status and alerts","category":"feedback","source":"assets/app.css:208","selector":".status, .notification, .source-feedback","states":["success","warning","error","busy"],"role":"status or alert with text","keyboard":"dismiss button uses Enter or Space","anchor":"#status"},
-    {"id":"cards","name":"Cards","category":"container","source":"assets/app.css:60","selector":".card, .skill-card","states":["standard","linked","selected"],"role":"section or link","keyboard":"linked card uses Enter","anchor":"#cards"},
-    {"id":"tables","name":"Tables","category":"data","source":"assets/app.css:803","selector":".activity-table, .organization-table","states":["header","row","selected","empty"],"role":"table with column headers","keyboard":"Tab to row actions","anchor":"#tables"},
-    {"id":"navigation","name":"Navigation and tabs","category":"navigation","source":"assets/app.css:37","selector":".nav-item, .tabs [role=tab]","states":["normal","active","focus","tab selected","tab"],"role":"navigation links; tablist with tabs","keyboard":"Tab and Enter for links; Arrow keys, Home and End move between tabs","anchor":"#navigation"},
-    {"id":"disclosure","name":"Disclosure","category":"container","source":"assets/app.css:264","selector":"details, summary","states":["closed","open","focus"],"role":"details with named summary","keyboard":"Enter or Space","anchor":"#disclosure"},
-    {"id":"drawer","name":"Details drawer","category":"overlay","source":"src/details.rs:235","selector":".details-drawer","states":["open","empty","error"],"role":"dialog with close control","keyboard":"Escape closes the production drawer","anchor":"#drawer"},
-    {"id":"workspace-tree","name":"Workspace tree","category":"workspace","source":"assets/app.css:593","selector":".loaded-tree, .file-leaf","states":["folder","file","selected","empty"],"role":"list of files with named buttons","keyboard":"Tab and Enter in production","anchor":"#workspace-tree"},
-    {"id":"portfolio","name":"Portfolio tiles and list","category":"workspace","source":"assets/app.css:803","selector":".catalog-activity-card, .catalog-activity-row","states":["tile","list","empty"],"role":"named activity buttons","keyboard":"Tab and Enter in production","anchor":"#portfolio"},
-    {"id":"results","name":"Results and charts","category":"workspace","source":"assets/app.css:260","selector":".results, .result-controls","states":["success","warning","chart","empty"],"role":"named result with data equivalent","keyboard":"Tab to filters in production","anchor":"#results"},
-    {"id":"editor","name":"Editor diagnostics","category":"workspace","source":"assets/app.css:430","selector":".diagnostic, .code-editor, .editor-toolbar, .editor-issue-nav","states":["controls","mobile controls","new-tab controls","mobile new-tab controls","error","warning","suggestion","empty"],"role":"code editor with labeled control bars and diagnostic text","keyboard":"native buttons in the control bars; Prev and Next issue also take ArrowLeft and ArrowRight in the app; editor keyboard behavior in smoke test","anchor":"#editor"},
-    {"id":"map","name":"Map controls","category":"workspace","source":"geospatial/src/map.css:1","selector":".map-layer-widget, .map-project-legend","states":["layer","selected","attribution","fallback"],"role":"named layer controls and attribution","keyboard":"Tab, Enter, and Space in production","anchor":"#map"},
-    {"id":"agent-avatar","name":"Agent avatar (Oakley)","category":"agent","source":"design-system/oakley/gen-oakley.mjs:1","selector":".oakley, .ok-led, .sample-oakley-launcher","states":["idle","thinking","speaking","news","pixel","favicon","launcher"],"role":"image with state label; launcher is a named button","keyboard":"Enter and Space on the launcher","anchor":"#agent-avatar"}
+    {
+      "id": "type-color",
+      "name": "Type and color",
+      "category": "foundation",
+      "summary": "Workspace typography, text roles and surface colors.",
+      "selectors": [
+        ".workspace",
+        "h1",
+        ".muted"
+      ],
+      "semantics": {
+        "role": "none (text)",
+        "accessibleName": "Not applicable; headings use real heading elements.",
+        "elements": [
+          "h1-h3",
+          "p",
+          "span.muted"
+        ]
+      },
+      "states": [
+        {
+          "id": "heading",
+          "name": "Heading",
+          "communication": "Heading element level and --heading color."
+        },
+        {
+          "id": "body",
+          "name": "Body",
+          "communication": "Default --text color."
+        },
+        {
+          "id": "muted",
+          "name": "Muted",
+          "communication": "Secondary text in --muted; never the only carrier of meaning."
+        },
+        {
+          "id": "surface",
+          "name": "Surface",
+          "communication": "Canvas, side and card backgrounds separated by --border."
+        }
+      ],
+      "keyboard": {
+        "focusable": false,
+        "focusOwner": "none",
+        "interactions": []
+      },
+      "responsive": {
+        "constraints": [
+          "Line length follows the container; no fixed widths."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "canvas",
+        "side",
+        "card",
+        "border",
+        "text",
+        "muted",
+        "heading",
+        "font-family",
+        "font-size-base"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Text tokens meet the contrast recorded for each theme in themes.json.",
+        "Use heading levels in document order."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "foundations-type-and-color--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "icons",
+      "name": "Icons",
+      "category": "foundation",
+      "summary": "Navigation and action icons; USWDS swaps to its sprite.",
+      "selectors": [
+        ".nav-icon",
+        ".nav-icon>.usa-icon"
+      ],
+      "semantics": {
+        "role": "img or decoration",
+        "accessibleName": "Decorative icons are aria-hidden; meaningful icons need an accessible name on the control or the image.",
+        "elements": [
+          "svg[aria-hidden=true]",
+          "img[alt]"
+        ]
+      },
+      "states": [
+        {
+          "id": "decorative",
+          "name": "Decorative",
+          "communication": "aria-hidden=\"true\" beside a visible label."
+        },
+        {
+          "id": "labeled",
+          "name": "Labeled",
+          "communication": "Icon-only control carries aria-label."
+        }
+      ],
+      "keyboard": {
+        "focusable": false,
+        "focusOwner": "none",
+        "interactions": []
+      },
+      "responsive": {
+        "constraints": [
+          "17px square in navigation; scales with font size in buttons."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions."
+      },
+      "tokens": [
+        "text",
+        "muted"
+      ],
+      "assets": [
+        "uswds-sprite"
+      ],
+      "accessibility": [
+        "An icon-only control must have aria-label or visually hidden text."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [],
+        "nonportable": [
+          "Choosing legacy artwork versus USWDS sprite symbols per theme is done by ACORN markup."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".nav-icon"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "foundations-icons--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "buttons",
+      "name": "Buttons",
+      "category": "control",
+      "summary": "Default, primary and danger buttons with a pressed offset shadow.",
+      "selectors": [
+        "button",
+        "button.primary",
+        ".workspace button.danger"
+      ],
+      "semantics": {
+        "role": "button",
+        "accessibleName": "Visible text, or aria-label for icon-only buttons.",
+        "elements": [
+          "button[type=button]"
+        ]
+      },
+      "states": [
+        {
+          "id": "default",
+          "name": "Default",
+          "communication": "Bordered button with visible text."
+        },
+        {
+          "id": "primary",
+          "name": "Primary",
+          "communication": "Filled background plus the main action's wording."
+        },
+        {
+          "id": "danger",
+          "name": "Danger",
+          "communication": "Danger colors plus wording that names the destructive action."
+        },
+        {
+          "id": "hover",
+          "name": "Hover",
+          "communication": "Background changes to --hover.",
+          "selector": ":hover:enabled"
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "communication": "Native disabled attribute; muted text and cursor change.",
+          "selector": ":disabled"
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Enter",
+              "Space"
+            ],
+            "action": "Activates the button."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Minimum target height --control-min-height.",
+          "Long labels wrap."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 44
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "hover",
+        "focus",
+        "button-bg",
+        "button-shadow",
+        "button-accent-shadow",
+        "radius-control",
+        "control-min-height",
+        "focus-outline-width",
+        "duration-hover"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Never convey danger by color alone.",
+        "Disabled buttons stay in the tab order only if the consumer uses aria-disabled instead."
+      ],
+      "behavior": {
+        "native": [
+          "Keyboard activation and disabled state from <button>."
+        ],
+        "consumer": [],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": "button"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".workspace button.danger"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "controls-buttons--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "links",
+      "name": "Links",
+      "category": "control",
+      "summary": "Inline links and navigation item links.",
+      "selectors": [
+        "a",
+        ".nav-item"
+      ],
+      "semantics": {
+        "role": "link",
+        "accessibleName": "Link text names the destination.",
+        "elements": [
+          "a[href]"
+        ]
+      },
+      "states": [
+        {
+          "id": "normal",
+          "name": "Normal",
+          "communication": "Underlined or placed in navigation."
+        },
+        {
+          "id": "hover",
+          "name": "Hover",
+          "communication": "Navigation items take --hover.",
+          "selector": ":hover"
+        },
+        {
+          "id": "active",
+          "name": "Current",
+          "communication": "aria-current=\"page\" plus --active background.",
+          "selector": ".active"
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Enter"
+            ],
+            "action": "Follows the link."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Navigation items truncate with ellipsis only when the full name is exposed elsewhere."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions."
+      },
+      "tokens": [
+        "link",
+        "hover",
+        "active",
+        "focus",
+        "focus-outline-width"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Do not use links for actions; use buttons."
+      ],
+      "behavior": {
+        "native": [
+          "Navigation from <a href>."
+        ],
+        "consumer": [
+          "Set aria-current on the current page link."
+        ],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".nav-item"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "controls-links--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "fields",
+      "name": "Fields",
+      "category": "control",
+      "summary": "Labeled text inputs, selects and text areas.",
+      "selectors": [
+        "input",
+        "select",
+        "textarea",
+        ".field"
+      ],
+      "semantics": {
+        "role": "textbox, combobox",
+        "accessibleName": "<label> or aria-labelledby.",
+        "elements": [
+          "label + input",
+          "select",
+          "textarea"
+        ]
+      },
+      "states": [
+        {
+          "id": "normal",
+          "name": "Normal",
+          "communication": "Bordered field with visible label."
+        },
+        {
+          "id": "required",
+          "name": "Required",
+          "communication": "required attribute and label text."
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "communication": "Native disabled attribute; muted text and cursor change.",
+          "selector": ":disabled"
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "communication": "aria-invalid=\"true\" plus a message linked by aria-describedby."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Moves between fields."
+          },
+          {
+            "keys": [
+              "typing"
+            ],
+            "action": "Edits the value."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Fields fill the container width below 480px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 280
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "muted",
+        "focus",
+        "radius-control",
+        "focus-outline-width"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Error text must be programmatically linked, not only red."
+      ],
+      "behavior": {
+        "native": [
+          "Editing, selection and validation attributes."
+        ],
+        "consumer": [
+          "Validation messages and their timing."
+        ],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".field"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "controls-fields--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "search-fields",
+      "name": "Search fields",
+      "category": "control",
+      "summary": "Search input with match-case, regular-expression and whole-word toggles inside the field.",
+      "selectors": [
+        ".search-control",
+        ".search-input",
+        ".search-options",
+        ".search-option"
+      ],
+      "semantics": {
+        "role": "searchbox with a group of toggle buttons",
+        "accessibleName": "Input label plus aria-label on each toggle.",
+        "elements": [
+          "input[type=search]",
+          "div[role=group] > button[aria-pressed]"
+        ]
+      },
+      "states": [
+        {
+          "id": "default",
+          "name": "Default",
+          "communication": "Empty input with unpressed toggles."
+        },
+        {
+          "id": "pressed",
+          "name": "Toggle pressed",
+          "communication": "aria-pressed=\"true\" plus --focus border and text."
+        },
+        {
+          "id": "invalid-regex",
+          "name": "Invalid regular expression",
+          "communication": "aria-invalid on the input and a text message."
+        },
+        {
+          "id": "compact",
+          "name": "Compact",
+          "communication": "Smaller padding in dense toolbars."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Moves to the input and then each toggle."
+          },
+          {
+            "keys": [
+              "Enter",
+              "Space"
+            ],
+            "action": "Toggles an option."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Toggles stay inside the input; the input shrinks to 160px before wrapping."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 200
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "focus",
+        "radius-control"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Toggles expose state with aria-pressed, not color alone."
+      ],
+      "behavior": {
+        "native": [
+          "Button activation."
+        ],
+        "consumer": [
+          "Matching logic for the combined options."
+        ],
+        "nonportable": [
+          "ACORN's SearchOptions value and editor find/replace integration."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".search-control"
+        },
+        {
+          "kind": "dioxus",
+          "path": "crates/acorn-web/src/search/ui.rs",
+          "symbol": "SearchField"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "controls-search-fields--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "choice-bars",
+      "name": "Choice bars",
+      "category": "control",
+      "summary": "Labeled group of pressed-state buttons with paging arrows and an integer stepper.",
+      "selectors": [
+        ".choice-control",
+        ".choice-bar",
+        ".choice-arrow",
+        ".integer-stepper"
+      ],
+      "semantics": {
+        "role": "group of toggle buttons",
+        "accessibleName": "Group aria-label or visible heading.",
+        "elements": [
+          "div[role=group] > button[aria-pressed]"
+        ]
+      },
+      "states": [
+        {
+          "id": "default",
+          "name": "Default",
+          "communication": "Unselected options bordered."
+        },
+        {
+          "id": "selected",
+          "name": "Selected",
+          "communication": "aria-pressed=\"true\" plus filled highlight."
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "communication": "Native disabled attribute; muted text and cursor change.",
+          "selector": ":disabled"
+        },
+        {
+          "id": "overflow",
+          "name": "Chevron overflow",
+          "communication": "Previous and next arrows with accessible names page three options."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Moves to each option."
+          },
+          {
+            "keys": [
+              "Enter",
+              "Space"
+            ],
+            "action": "Selects the option."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Pages three options at a time on narrow screens."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 280
+      },
+      "tokens": [
+        "card",
+        "border",
+        "active",
+        "focus",
+        "radius-control",
+        "duration-hover"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Selected state is exposed with aria-pressed."
+      ],
+      "behavior": {
+        "native": [
+          "Button activation."
+        ],
+        "consumer": [
+          "Single-selection bookkeeping and paging."
+        ],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".choice-bar"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".integer-stepper"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "controls-choice-bars--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "slide-controls",
+      "name": "Slide controls",
+      "category": "control",
+      "summary": "Segmented options with a sliding highlight for sort, filter and accent choices.",
+      "selectors": [
+        ".vocabulary-choices",
+        ".result-filters",
+        ".grid-accent-choices"
+      ],
+      "semantics": {
+        "role": "group of toggle buttons",
+        "accessibleName": "Group aria-label.",
+        "elements": [
+          "div[role=group] > button[aria-pressed]"
+        ]
+      },
+      "states": [
+        {
+          "id": "default",
+          "name": "Default",
+          "communication": "Unselected segment."
+        },
+        {
+          "id": "selected",
+          "name": "Selected",
+          "communication": "aria-pressed=\"true\" plus the highlight position."
+        },
+        {
+          "id": "multi-select",
+          "name": "Multi-select",
+          "communication": "Several segments may be pressed."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Moves to each option."
+          },
+          {
+            "keys": [
+              "Enter",
+              "Space"
+            ],
+            "action": "Selects or toggles."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Segments wrap to two rows below 390px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "The highlight slide is removed under prefers-reduced-motion.",
+        "minInlineSize": 280
+      },
+      "tokens": [
+        "card",
+        "border",
+        "active",
+        "focus",
+        "duration-hover"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Swatch-only options carry an aria-label naming the color."
+      ],
+      "behavior": {
+        "native": [
+          "Button activation."
+        ],
+        "consumer": [
+          "Highlight positioning script."
+        ],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".vocabulary-choices"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".grid-accent-choices"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "controls-slide-controls--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "status",
+      "name": "Status and alerts",
+      "category": "feedback",
+      "summary": "Status text, notifications and source feedback.",
+      "selectors": [
+        ".status",
+        ".notification",
+        ".source-feedback"
+      ],
+      "semantics": {
+        "role": "status or alert",
+        "accessibleName": "Message text.",
+        "elements": [
+          "p[role=status]",
+          "div[role=alert]"
+        ]
+      },
+      "states": [
+        {
+          "id": "success",
+          "name": "Success",
+          "communication": "Text states the outcome; status-completed color."
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "communication": "Text prefix plus status-paused color."
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "communication": "role=\"alert\" and text; status-canceled color."
+        },
+        {
+          "id": "busy",
+          "name": "Busy",
+          "communication": "aria-busy and progress text."
+        }
+      ],
+      "keyboard": {
+        "focusable": false,
+        "focusOwner": "none",
+        "interactions": []
+      },
+      "responsive": {
+        "constraints": [
+          "Notifications stack at the bottom on narrow screens."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions."
+      },
+      "tokens": [
+        "status-active",
+        "status-canceled",
+        "status-completed",
+        "status-paused",
+        "text",
+        "card"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Use role=status for polite updates and role=alert only for errors."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Dismiss button and timing."
+        ],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".notification"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".source-feedback"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "feedback-status-and-alerts--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "cards",
+      "name": "Cards",
+      "category": "container",
+      "summary": "Bordered content sections, optionally linked or selected.",
+      "selectors": [
+        ".card"
+      ],
+      "semantics": {
+        "role": "region or link",
+        "accessibleName": "Card heading; linked cards use the link text.",
+        "elements": [
+          "section > h2",
+          "a.card"
+        ]
+      },
+      "states": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "communication": "Card border and surface."
+        },
+        {
+          "id": "linked",
+          "name": "Linked",
+          "communication": "Whole card is one link with its heading as the name."
+        },
+        {
+          "id": "selected",
+          "name": "Selected",
+          "communication": "aria-current or aria-selected plus --active background."
+        }
+      ],
+      "keyboard": {
+        "focusable": false,
+        "focusOwner": "consumer",
+        "interactions": [
+          {
+            "keys": [
+              "Enter"
+            ],
+            "action": "Follows a linked card."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Cards stack to one column below 600px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 280
+      },
+      "tokens": [
+        "card",
+        "border",
+        "active",
+        "heading"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Do not nest interactive controls inside a linked card."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".card"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "containers-cards--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "tables",
+      "name": "Tables",
+      "category": "data",
+      "summary": "Activity and organization tables with headers and row actions.",
+      "selectors": [
+        ".activity-table",
+        ".organization-table"
+      ],
+      "semantics": {
+        "role": "table",
+        "accessibleName": "<caption> or aria-label.",
+        "elements": [
+          "table > thead th[scope=col]",
+          "tbody tr"
+        ]
+      },
+      "states": [
+        {
+          "id": "header",
+          "name": "Header",
+          "communication": "th with scope."
+        },
+        {
+          "id": "row",
+          "name": "Row",
+          "communication": "Default row."
+        },
+        {
+          "id": "selected",
+          "name": "Selected",
+          "communication": "aria-selected plus --active background."
+        },
+        {
+          "id": "empty",
+          "name": "Empty",
+          "communication": "A single row with explanatory text."
+        }
+      ],
+      "keyboard": {
+        "focusable": false,
+        "focusOwner": "consumer",
+        "interactions": [
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Moves to row actions."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Tables scroll horizontally inside their container below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "muted",
+        "active"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Keep header cells as th; do not use divs for tabular data."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Sorting and selection."
+        ],
+        "nonportable": [
+          "Opening the details drawer from a row is ACORN routing."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".activity-table"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".organization-table"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "data-tables--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "navigation",
+      "name": "Navigation and tabs",
+      "category": "navigation",
+      "summary": "Sidebar navigation links and tablists.",
+      "selectors": [
+        ".nav-item",
+        ".tabs [role=tab]"
+      ],
+      "semantics": {
+        "role": "navigation; tablist",
+        "accessibleName": "nav aria-label; tabs use their text.",
+        "elements": [
+          "nav > a",
+          "div[role=tablist] > button[role=tab]"
+        ]
+      },
+      "states": [
+        {
+          "id": "normal",
+          "name": "Normal",
+          "communication": "Muted item."
+        },
+        {
+          "id": "active",
+          "name": "Active",
+          "communication": "aria-current=\"page\" or aria-selected=\"true\" plus --active background."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "consumer",
+        "interactions": [
+          {
+            "keys": [
+              "Tab",
+              "Enter"
+            ],
+            "action": "Moves to and follows links."
+          },
+          {
+            "keys": [
+              "ArrowLeft",
+              "ArrowRight",
+              "Home",
+              "End"
+            ],
+            "action": "Moves between tabs."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "The sidebar collapses to icons in compact mode; tabs scroll horizontally."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "side",
+        "hover",
+        "active",
+        "muted",
+        "focus"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Tabs follow the WAI-ARIA tabs pattern with roving tabindex."
+      ],
+      "behavior": {
+        "native": [
+          "Link navigation."
+        ],
+        "consumer": [
+          "Roving tabindex and arrow-key handling for tabs."
+        ],
+        "nonportable": [
+          "Sidebar compact state and routing."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".nav-item"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".tabs"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "navigation-navigation-and-tabs--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "disclosure",
+      "name": "Disclosure",
+      "category": "container",
+      "summary": "Native details and summary sections.",
+      "selectors": [
+        "details",
+        "summary"
+      ],
+      "semantics": {
+        "role": "group",
+        "accessibleName": "Summary text.",
+        "elements": [
+          "details > summary"
+        ]
+      },
+      "states": [
+        {
+          "id": "closed",
+          "name": "Closed",
+          "communication": "Native closed state."
+        },
+        {
+          "id": "open",
+          "name": "Open",
+          "communication": "Native open attribute."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Enter",
+              "Space"
+            ],
+            "action": "Toggles the section."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Content wraps inside the container."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions."
+      },
+      "tokens": [
+        "border",
+        "text",
+        "focus"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Keep the summary short and descriptive."
+      ],
+      "behavior": {
+        "native": [
+          "Open/close and state exposure from <details>."
+        ],
+        "consumer": [],
+        "nonportable": []
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": "summary:focus-visible"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "containers-disclosure--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "drawer",
+      "name": "Details drawer",
+      "category": "overlay",
+      "summary": "Side drawer showing one record with a close control.",
+      "selectors": [
+        ".details-drawer"
+      ],
+      "semantics": {
+        "role": "dialog",
+        "accessibleName": "aria-labelledby pointing at the drawer heading.",
+        "elements": [
+          "aside[role=dialog][aria-modal=true]"
+        ]
+      },
+      "states": [
+        {
+          "id": "open",
+          "name": "Open",
+          "communication": "Dialog visible; background inert."
+        },
+        {
+          "id": "empty",
+          "name": "Empty",
+          "communication": "Explanatory text."
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "communication": "role=alert message."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "consumer",
+        "interactions": [
+          {
+            "keys": [
+              "Escape"
+            ],
+            "action": "Closes the drawer and returns focus to the opener."
+          },
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Cycles within the drawer."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Full width below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "Slide-in is removed under prefers-reduced-motion.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "heading",
+        "focus"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Move focus into the drawer on open and back to the opener on close."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Focus management, Escape and inert background."
+        ],
+        "nonportable": [
+          "ACORN record loading, tabs and source views."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".details-drawer"
+        },
+        {
+          "kind": "dioxus",
+          "path": "crates/acorn-web/src/details.rs",
+          "symbol": "DetailsDrawer"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "overlays-details-drawer--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "workspace-tree",
+      "name": "Workspace tree",
+      "category": "workspace",
+      "summary": "Folder and file list for a loaded workspace.",
+      "selectors": [
+        ".loaded-tree",
+        ".file-leaf"
+      ],
+      "semantics": {
+        "role": "list of buttons",
+        "accessibleName": "File name text.",
+        "elements": [
+          "ul > li > button"
+        ]
+      },
+      "states": [
+        {
+          "id": "folder",
+          "name": "Folder",
+          "communication": "Folder icon plus name; disclosure for children."
+        },
+        {
+          "id": "file",
+          "name": "File",
+          "communication": "File name button."
+        },
+        {
+          "id": "selected",
+          "name": "Selected",
+          "communication": "aria-current plus --active background."
+        },
+        {
+          "id": "empty",
+          "name": "Empty",
+          "communication": "Explanatory text."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab",
+              "Enter"
+            ],
+            "action": "Moves to and opens a file."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Long names wrap; indentation shrinks on narrow screens."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 240
+      },
+      "tokens": [
+        "side",
+        "hover",
+        "active",
+        "muted",
+        "focus"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Names are the accessible names; icons are decorative."
+      ],
+      "behavior": {
+        "native": [
+          "Button activation."
+        ],
+        "consumer": [],
+        "nonportable": [
+          "File access and workspace storage."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".loaded-tree"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".file-leaf"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "workspace-workspace-tree--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "portfolio",
+      "name": "Portfolio tiles and list",
+      "category": "workspace",
+      "summary": "Research activity tiles and list rows.",
+      "selectors": [
+        ".catalog-activity-card",
+        ".catalog-activity-row"
+      ],
+      "semantics": {
+        "role": "list of buttons or links",
+        "accessibleName": "Activity title.",
+        "elements": [
+          "ul > li > button"
+        ]
+      },
+      "states": [
+        {
+          "id": "tile",
+          "name": "Tile",
+          "communication": "Card layout."
+        },
+        {
+          "id": "list",
+          "name": "List",
+          "communication": "Row layout."
+        },
+        {
+          "id": "empty",
+          "name": "Empty",
+          "communication": "Explanatory text."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab",
+              "Enter"
+            ],
+            "action": "Moves to and opens an activity."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Tiles reflow from four columns to one."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 280
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "muted",
+        "hover",
+        "focus",
+        "status-active",
+        "status-completed"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Status shown with text, not only color."
+      ],
+      "behavior": {
+        "native": [
+          "Button activation."
+        ],
+        "consumer": [],
+        "nonportable": [
+          "Portfolio data, search and routing."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".catalog-activity-card"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".catalog-activity-row"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "workspace-portfolio-tiles-and-list--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "results",
+      "name": "Results and charts",
+      "category": "workspace",
+      "summary": "Validation results with filters and a chart that has a data equivalent.",
+      "selectors": [
+        ".results",
+        ".result-controls"
+      ],
+      "semantics": {
+        "role": "region",
+        "accessibleName": "Results heading.",
+        "elements": [
+          "section > h2",
+          "figure > figcaption",
+          "table"
+        ]
+      },
+      "states": [
+        {
+          "id": "success",
+          "name": "Success",
+          "communication": "Text summary."
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "communication": "Text count and status-paused color."
+        },
+        {
+          "id": "chart",
+          "name": "Chart",
+          "communication": "Figure with a caption and a table equivalent."
+        },
+        {
+          "id": "empty",
+          "name": "Empty",
+          "communication": "Explanatory text."
+        }
+      ],
+      "keyboard": {
+        "focusable": false,
+        "focusOwner": "consumer",
+        "interactions": [
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Moves to filters."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Controls wrap above the results below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "status-completed",
+        "status-paused",
+        "status-canceled"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Every chart has a text or table equivalent."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Filtering and sorting."
+        ],
+        "nonportable": [
+          "ACORN validation engine output."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".result-controls"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "workspace-results-and-charts--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "editor",
+      "name": "Editor diagnostics",
+      "category": "workspace",
+      "summary": "Code editor chrome: toolbar, issue navigation and diagnostics.",
+      "selectors": [
+        ".editor-toolbar",
+        ".editor-issue-nav",
+        ".diagnostic"
+      ],
+      "semantics": {
+        "role": "toolbar and list",
+        "accessibleName": "Toolbar aria-label; diagnostics carry severity text.",
+        "elements": [
+          "div[role=toolbar] > button",
+          "ul > li.diagnostic"
+        ]
+      },
+      "states": [
+        {
+          "id": "controls",
+          "name": "Controls",
+          "communication": "Toolbar buttons with names."
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "communication": "Severity word plus status-canceled color."
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "communication": "Severity word plus status-paused color."
+        },
+        {
+          "id": "suggestion",
+          "name": "Suggestion",
+          "communication": "Severity word."
+        },
+        {
+          "id": "empty",
+          "name": "Empty",
+          "communication": "No issues text."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab"
+            ],
+            "action": "Moves through toolbar buttons."
+          },
+          {
+            "keys": [
+              "ArrowLeft",
+              "ArrowRight"
+            ],
+            "action": "Previous and next issue in ACORN."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Toolbar wraps to two rows on mobile."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "code",
+        "border",
+        "text",
+        "focus",
+        "code-selection",
+        "syntax-keyword",
+        "syntax-string",
+        "status-canceled",
+        "status-paused"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Severity is written, not only colored."
+      ],
+      "behavior": {
+        "native": [
+          "Toolbar buttons."
+        ],
+        "consumer": [],
+        "nonportable": [
+          "CodeMirror editor, find/replace and diagnostics engine."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".editor-toolbar"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".editor-issue-nav"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "workspace-editor-diagnostics--docs"
+      },
+      "stability": "experimental"
+    },
+    {
+      "id": "map",
+      "name": "Map controls",
+      "category": "workspace",
+      "summary": "Layer widget and project legend for the geospatial view.",
+      "selectors": [
+        ".map-layer-widget",
+        ".map-project-legend"
+      ],
+      "semantics": {
+        "role": "group of checkboxes; list",
+        "accessibleName": "Widget heading and checkbox labels.",
+        "elements": [
+          "fieldset > label > input[type=checkbox]"
+        ]
+      },
+      "states": [
+        {
+          "id": "layer",
+          "name": "Layer",
+          "communication": "Labeled checkbox."
+        },
+        {
+          "id": "selected",
+          "name": "Selected",
+          "communication": "Native checked state."
+        },
+        {
+          "id": "attribution",
+          "name": "Attribution",
+          "communication": "Visible text."
+        },
+        {
+          "id": "fallback",
+          "name": "Fallback",
+          "communication": "Text when the map cannot initialize."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Tab",
+              "Space"
+            ],
+            "action": "Moves to and toggles a layer."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Widget collapses below the map on narrow screens."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "card",
+        "border",
+        "text",
+        "focus"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Map content needs a non-map equivalent (table or list)."
+      ],
+      "behavior": {
+        "native": [
+          "Checkbox toggling."
+        ],
+        "consumer": [],
+        "nonportable": [
+          "The React map island, tiles and keyboard panning."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/geospatial/src/map.css",
+          "selector": ".map-layer-widget"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "workspace-map-controls--docs"
+      },
+      "stability": "experimental"
+    },
+    {
+      "id": "agent-avatar",
+      "name": "Agent avatar (Oakley)",
+      "category": "agent",
+      "summary": "Oakley avatar states and the corner launcher.",
+      "selectors": [
+        ".oakley",
+        ".sample-oakley-launcher"
+      ],
+      "semantics": {
+        "role": "img; launcher is a button",
+        "accessibleName": "State label text; launcher has a visible or aria label.",
+        "elements": [
+          "button > svg[role=img][aria-label]"
+        ]
+      },
+      "states": [
+        {
+          "id": "idle",
+          "name": "Idle",
+          "communication": "Static drawing with label."
+        },
+        {
+          "id": "thinking",
+          "name": "Thinking",
+          "communication": "Animation plus label text."
+        },
+        {
+          "id": "speaking",
+          "name": "Speaking",
+          "communication": "Animation plus label text."
+        },
+        {
+          "id": "pixel",
+          "name": "Pixel",
+          "communication": "Grid theme pixel drawing."
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "communication": "2px outline in --focus offset by 2px; never removed.",
+          "selector": ":focus-visible"
+        }
+      ],
+      "keyboard": {
+        "focusable": true,
+        "focusOwner": "native",
+        "interactions": [
+          {
+            "keys": [
+              "Enter",
+              "Space"
+            ],
+            "action": "Opens the chat panel."
+          }
+        ]
+      },
+      "responsive": {
+        "constraints": [
+          "Launcher stays in the bottom-right corner; label hides below 390px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "Avatar animations stop under prefers-reduced-motion.",
+        "minInlineSize": 320
+      },
+      "tokens": [
+        "card",
+        "border",
+        "heading",
+        "focus"
+      ],
+      "assets": [
+        "oakley-idle",
+        "oakley-thinking",
+        "oakley-speaking"
+      ],
+      "accessibility": [
+        "Never use the avatar animation as the only sign of progress."
+      ],
+      "behavior": {
+        "native": [
+          "Launcher button."
+        ],
+        "consumer": [],
+        "nonportable": [
+          "Chat panel, model connections and consent."
+        ]
+      },
+      "source": [
+        {
+          "kind": "script",
+          "path": "crates/acorn-web/design-system/oakley/gen-oakley.mjs"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "agent-agent-avatar-oakley--docs"
+      },
+      "stability": "experimental"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "details-dialog",
+      "name": "Details dialog",
+      "summary": "Record details opened from a table row in a modal drawer.",
+      "components": [
+        "tables",
+        "drawer",
+        "buttons",
+        "navigation"
+      ],
+      "structure": [
+        "main: table of records",
+        "dialog: heading, tabs, content, close button"
+      ],
+      "responsive": {
+        "constraints": [
+          "Single column below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "accessibility": [
+        "Focus moves into the dialog and returns to the row on close."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Open, close and focus return."
+        ],
+        "nonportable": [
+          "ACORN record loading."
+        ]
+      },
+      "syntheticData": true,
+      "recipe": {
+        "html": "index.html",
+        "story": "patterns-details-dialog--docs"
+      },
+      "stability": "experimental"
+    },
+    {
+      "id": "portfolio-explorer",
+      "name": "Portfolio explorer",
+      "summary": "Search, filter and browse research activities as tiles or a list.",
+      "components": [
+        "search-fields",
+        "slide-controls",
+        "portfolio",
+        "cards"
+      ],
+      "structure": [
+        "main > h1",
+        "search region",
+        "filter group",
+        "results list"
+      ],
+      "responsive": {
+        "constraints": [
+          "Single column below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "accessibility": [
+        "Result count is announced with role=status."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Search and filtering."
+        ],
+        "nonportable": [
+          "Portfolio data and routing."
+        ]
+      },
+      "syntheticData": true,
+      "recipe": {
+        "html": "index.html",
+        "story": "patterns-portfolio-explorer--docs"
+      },
+      "stability": "experimental"
+    },
+    {
+      "id": "research-intake-form",
+      "name": "Research intake form",
+      "summary": "A labeled form with required fields, validation summary and submit.",
+      "components": [
+        "fields",
+        "buttons",
+        "status"
+      ],
+      "structure": [
+        "main > h1",
+        "form",
+        "status message",
+        "actions"
+      ],
+      "responsive": {
+        "constraints": [
+          "Single column below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "accessibility": [
+        "Errors are listed in a status region and linked to fields."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Validation and submission."
+        ],
+        "nonportable": [
+          "RAD schema validation."
+        ]
+      },
+      "syntheticData": true,
+      "recipe": {
+        "html": "index.html",
+        "story": "patterns-research-intake-form--docs"
+      },
+      "stability": "experimental"
+    },
+    {
+      "id": "validation-report",
+      "name": "Validation report",
+      "summary": "Validation results with severity counts, filters and diagnostics.",
+      "components": [
+        "results",
+        "status",
+        "tables",
+        "disclosure"
+      ],
+      "structure": [
+        "main > h1",
+        "summary",
+        "filters",
+        "result list"
+      ],
+      "responsive": {
+        "constraints": [
+          "Single column below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "accessibility": [
+        "Severity counts are text."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Filtering."
+        ],
+        "nonportable": [
+          "ACORN validation engine."
+        ]
+      },
+      "syntheticData": true,
+      "recipe": {
+        "html": "index.html",
+        "story": "patterns-validation-report--docs"
+      },
+      "stability": "experimental"
+    },
+    {
+      "id": "workspace-navigator",
+      "name": "Workspace navigator",
+      "summary": "Sidebar navigation with a workspace file tree and a content area.",
+      "components": [
+        "navigation",
+        "workspace-tree",
+        "links"
+      ],
+      "structure": [
+        "nav (sidebar)",
+        "file tree",
+        "main content"
+      ],
+      "responsive": {
+        "constraints": [
+          "Single column below 720px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "accessibility": [
+        "Skip link to main content; current file marked with aria-current."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Selection and navigation."
+        ],
+        "nonportable": [
+          "Workspace storage and routing."
+        ]
+      },
+      "syntheticData": true,
+      "recipe": {
+        "html": "index.html",
+        "story": "patterns-workspace-navigator--docs"
+      },
+      "stability": "experimental"
+    }
   ]
 }

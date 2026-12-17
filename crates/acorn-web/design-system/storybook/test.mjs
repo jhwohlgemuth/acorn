@@ -189,6 +189,16 @@ test("all built stories pass interactions; themes, controls, docs and mobile ren
     }
 });
 
+test("every story family resolves to one schema 1.0.0 component or pattern recipe", () => {
+    const recipes = [...catalog.components, ...catalog.patterns];
+    const entryIds = new Set(Object.keys(index.entries));
+    for (const { id, recipe } of recipes) assert.ok(entryIds.has(recipe.story), `${id}: ${recipe.story}`);
+    const families = new Set(Object.values(index.entries).map((entry) => entry.id.split("--")[0]));
+    const covered = new Set(recipes.map(({ recipe }) => recipe.story.split("--")[0]));
+    const orphans = [...families].filter((family) => !covered.has(family) && family !== "agent-oakley-playground");
+    assert.deepEqual(orphans, []);
+});
+
 test("every catalog family has individual state stories and an overview", async () => {
     assert.equal(stories.filter((story) => story.name === "All States").length, catalog.components.length);
     assert.ok(stories.length >= 130);

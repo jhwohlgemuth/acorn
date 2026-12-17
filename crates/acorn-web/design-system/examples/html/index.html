@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACORN design system: static HTML consumer</title>
+<link rel="stylesheet" href="../../tokens/tokens.css">
+<link rel="stylesheet" href="styles.css">
+<script defer src="theme.js"></script>
+</head>
+<body>
+<div class="workspace" id="workspace">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <nav class="sidebar" aria-label="Primary">
+    <a class="brand" href="#main"><img src="../../assets/themes/dark/app-icon.svg" alt="" width="28" height="28"><span>SAMPLE</span></a>
+    <a class="nav-item" href="#main" aria-current="page">Home</a>
+    <a class="nav-item" href="#activities">Activities</a>
+    <a class="nav-item" href="#settings">Settings</a>
+  </nav>
+  <main id="main" tabindex="-1">
+    <header class="page-header">
+      <h1>Research workspace</h1>
+      <label class="field theme-field">Theme
+        <select id="theme" aria-describedby="theme-help">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+          <option value="retro">Retro</option>
+          <option value="uswds">USWDS</option>
+          <option value="grid">Grid</option>
+        </select>
+      </label>
+      <p id="theme-help" class="muted">Sets <code>data-theme</code> on the workspace; nothing is saved.</p>
+    </header>
+    <p class="status" role="status">Two sample activities loaded. No data leaves this page.</p>
+    <section class="card" aria-labelledby="activities-heading" id="activities">
+      <h2 id="activities-heading">Activities</h2>
+      <table class="data-table">
+        <caption class="muted">Synthetic sample activities</caption>
+        <thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead>
+        <tbody>
+          <tr><td>Forest survey</td><td><span class="badge" data-status="active">Active</span></td><td>2026-11-02</td></tr>
+          <tr><td>River observations</td><td><span class="badge" data-status="completed">Completed</span></td><td>2026-10-14</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" aria-labelledby="form-heading">
+      <h2 id="form-heading">New activity</h2>
+      <form id="intake" novalidate>
+        <label class="field" for="title">Title (required)</label>
+        <input id="title" name="title" required aria-describedby="title-error" autocomplete="off">
+        <p id="title-error" class="field-error" hidden>Enter a title.</p>
+        <details>
+          <summary>Optional details</summary>
+          <label class="field" for="notes">Notes</label>
+          <textarea id="notes" name="notes" rows="3"></textarea>
+        </details>
+        <div class="actions">
+          <button type="submit" class="primary">Save draft</button>
+          <button type="reset">Clear</button>
+          <button type="button" class="danger" disabled>Delete activity</button>
+        </div>
+      </form>
+    </section>
+    <section class="card" aria-labelledby="settings-heading" id="settings">
+      <h2 id="settings-heading">Settings</h2>
+      <div class="choice-bar" role="group" aria-label="Density">
+        <button type="button" aria-pressed="true">Comfortable</button>
+        <button type="button" aria-pressed="false">Compact</button>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

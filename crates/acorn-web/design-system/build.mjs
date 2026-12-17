@@ -17,7 +17,7 @@
  *   node crates/acorn-web/design-system/build.mjs --check  # fail when outputs are stale or invalid
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { schemas, semanticErrors, validate } from "./schema/validate.mjs";
@@ -658,6 +658,45 @@ function distributionErrors({ files, foundations, themes }) {
   ];
 }
 
+/** Locator drift: each recipe source must exist and still contain its selector or Dioxus symbol. */
+const locatorError = async ({ path, selector, symbol }) => {
+  const text = await readFile(join(REPO, path), "utf8").catch(() => null);
+  const missing =
+    text === null
+      ? "missing file"
+      : selector && !text.includes(selector)
+        ? `missing selector ${selector}`
+        : symbol && !text.includes(`fn ${symbol}`)
+          ? `missing symbol ${symbol}`
+          : null;
+  return missing && `${path}: ${missing}`;
+};
+
+/** Validates the hand-maintained recipe catalog and agent manifest against the schemas and the generated foundations. */
+async function recipeErrors({ foundations, themes }) {
+  const components = JSON.parse(await readFile(join(HERE, "components.json"), "utf8"));
+  const agent = JSON.parse(await readFile(join(HERE, "agent-manifest.json"), "utf8"));
+  const missingInputs = await Promise.all(
+    agent.inputs.map(async ({ path }) =>
+      (await stat(join(HERE, path)).catch(() => null))
+        ? null
+        : `agent-manifest.json: missing input ${path}`,
+    ),
+  );
+  const records = [...components.components, ...components.patterns];
+  const locators = await Promise.all(
+    records.flatMap(({ source }) => (source ?? []).map(locatorError)),
+  );
+  return [
+    ...(components.schemaVersion === "1.0.0" ? [] : ["components.json: not a 1.0.0 recipe set"]),
+    ...validate(schemas.component, components).map((error) => `components${error}`),
+    ...validate(schemas.agent, agent).map((error) => `agent${error}`),
+    ...semanticErrors({ agent, components, foundations, themes }),
+    ...locators.filter(Boolean),
+    ...missingInputs.filter(Boolean),
+  ];
+}
+
 async function listFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   const nested = await Promise.all(
@@ -700,13 +739,14 @@ async function write(files) {
   }
 }
 
-export { build, distributionErrors, topLevelRules };
+export { build, distributionErrors, recipeErrors, topLevelRules };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");
   const distribution = await build();
   const errors = [
     ...distributionErrors(distribution),
+    ...(await recipeErrors(distribution)),
     ...(check ? await staleErrors(distribution.files) : []),
   ];
   if (!check && errors.length === 0) await write(distribution.files);
