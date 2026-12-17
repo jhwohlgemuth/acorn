@@ -14,14 +14,9 @@ const REFERENCE_LIMIT: usize = 16;
 const REPLY_KEYS: [&str; 5] = ["cards", "grounding", "provenance", "references", "text"];
 const REPLY_TEXT: usize = 16_384;
 const SUMMARY_LIMIT: usize = 512;
-
-/// One proposed text replacement.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub(crate) struct EditView {
-    /// Text that must occur in the source.
-    pub expected: String,
-    /// Proposed replacement.
-    pub replacement: String,
+enum Card {
+    Finding(FindingView),
+    Proposal(ProposalView),
 }
 /// What a reply is based on.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -33,6 +28,14 @@ pub(crate) enum Grounding {
     General,
     /// A request Oakley does not handle.
     Unsupported,
+}
+/// One proposed text replacement.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct EditView {
+    /// Text that must occur in the source.
+    pub expected: String,
+    /// Proposed replacement.
+    pub replacement: String,
 }
 /// A diagnostic the browser sent, with its index in the request.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -69,6 +72,85 @@ pub(crate) struct ReplyView {
     pub references: Vec<FindingView>,
     /// Answer text.
     pub text: String,
+}
+impl Card {
+    fn parse(value: &Value, source: Option<&SharedSource>, finding: &dyn Fn(Option<&Value>) -> Option<FindingView>) -> Option<Self> {
+        let object = value.as_object();
+        let kind = object.and_then(|object| object.get("kind")).and_then(Value::as_str);
+        match (kind, object) {
+            | (Some("finding"), Some(object)) if only(object, &["kind", "diagnostic"], &["kind", "diagnostic"]) => {
+                finding(object.get("diagnostic")).map(Self::Finding)
+            }
+            | (Some("proposal"), Some(object)) => Self::proposal(object, source, finding),
+            | _ => None,
+        }
+    }
+    fn proposal(object: &Map<String, Value>, source: Option<&SharedSource>, finding: &dyn Fn(Option<&Value>) -> Option<FindingView>) -> Option<Self> {
+        let keys = only(
+            object,
+            &["kind", "id", "summary", "fingerprint", "diagnostic", "edits"],
+            &["kind", "id", "summary", "fingerprint", "edits"],
+        );
+        let text = |name: &str| object.get(name).and_then(Value::as_str);
+        let id = text("id").filter(|id| within(id, 1, 64) && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'));
+        let summary = text("summary").filter(|summary| within(summary, 1, SUMMARY_LIMIT));
+        let fingerprint = text("fingerprint").filter(|value| {
+            value.len() == 71
+                && value.starts_with("sha256:")
+                && value.bytes().skip(7).all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        });
+        let linked = object.get("diagnostic").map(|value| finding(Some(value)));
+        let edits = object
+            .get("edits")
+            .and_then(Value::as_array)
+            .filter(|edits| (1..=EDIT_LIMIT).contains(&edits.len()))
+            .and_then(|edits| {
+                edits
+                    .iter()
+                    .map(|edit| {
+                        let edit = edit
+                            .as_object()
+                            .filter(|edit| only(edit, &["expected", "replacement"], &["expected", "replacement"]));
+                        let field = |name: &str, min: usize| {
+                            edit.and_then(|edit| edit.get(name))
+                                .and_then(Value::as_str)
+                                .filter(|value| within(value, min, EDIT_TEXT))
+                                .map(str::to_owned)
+                        };
+                        field("expected", 1)
+                            .zip(field("replacement", 0))
+                            .map(|(expected, replacement)| EditView { expected, replacement })
+                    })
+                    .collect::<Option<Vec<_>>>()
+            });
+        let fits = |source: &SharedSource| {
+            edits
+                .as_ref()
+                .and_then(|edits| apply_edits(&source.content, edits))
+                .is_some_and(|applied| applied != source.content)
+        };
+        let current = source.is_some_and(|source| Some(source.fingerprint.as_str()) == fingerprint && source.format != "other" && fits(source));
+        let linked_ok = linked.as_ref().is_none_or(Option::is_some);
+        match (keys && linked_ok && fingerprint.is_some(), id, summary, edits) {
+            | (true, Some(id), Some(summary), Some(edits)) => {
+                let view = ProposalView {
+                    current,
+                    finding: linked.flatten(),
+                    edits,
+                    id: id.to_owned(),
+                    summary: summary.to_owned(),
+                };
+                Some(Self::Proposal(view))
+            }
+            | _ => None,
+        }
+    }
+    fn proposal_id(&self) -> Option<&str> {
+        match self {
+            | Self::Proposal(view) => Some(view.id.as_str()),
+            | Self::Finding(_) => None,
+        }
+    }
 }
 impl Grounding {
     fn parse(value: Option<&Value>) -> Option<Self> {
@@ -162,88 +244,26 @@ impl ReplyView {
         }
     }
 }
-enum Card {
-    Finding(FindingView),
-    Proposal(ProposalView),
+/// Applies edits in order; each `expected` must occur exactly once in the text at that point.
+pub(crate) fn apply_edits(content: &str, edits: &[EditView]) -> Option<String> {
+    edits.iter().try_fold(content.to_owned(), |text, edit| {
+        (text.matches(edit.expected.as_str()).count() == 1).then(|| text.replacen(edit.expected.as_str(), &edit.replacement, 1))
+    })
 }
-impl Card {
-    fn parse(value: &Value, source: Option<&SharedSource>, finding: &dyn Fn(Option<&Value>) -> Option<FindingView>) -> Option<Self> {
-        let object = value.as_object();
-        let kind = object.and_then(|object| object.get("kind")).and_then(Value::as_str);
-        match (kind, object) {
-            | (Some("finding"), Some(object)) if only(object, &["kind", "diagnostic"], &["kind", "diagnostic"]) => {
-                finding(object.get("diagnostic")).map(Self::Finding)
-            }
-            | (Some("proposal"), Some(object)) => Self::proposal(object, source, finding),
-            | _ => None,
+#[component]
+fn FindingCard(finding: FindingView) -> Element {
+    let number = finding.index.saturating_add(1);
+    let diagnostic = finding.diagnostic;
+    rsx! {
+        article { class: "oakley-card oakley-finding", "data-severity": "{diagnostic.severity}", "aria-label": "Finding {number}, {diagnostic.severity}",
+            p { strong { "Finding {number}" } span { class: "oakley-card-meta", " · {diagnostic.severity} · {diagnostic.category}" } }
+            if let Some(path) = diagnostic.path.as_ref() { p { code { "{path}" } } }
+            p { "{diagnostic.message}" }
         }
     }
-    fn proposal(object: &Map<String, Value>, source: Option<&SharedSource>, finding: &dyn Fn(Option<&Value>) -> Option<FindingView>) -> Option<Self> {
-        let keys = only(
-            object,
-            &["kind", "id", "summary", "fingerprint", "diagnostic", "edits"],
-            &["kind", "id", "summary", "fingerprint", "edits"],
-        );
-        let text = |name: &str| object.get(name).and_then(Value::as_str);
-        let id = text("id").filter(|id| within(id, 1, 64) && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'));
-        let summary = text("summary").filter(|summary| within(summary, 1, SUMMARY_LIMIT));
-        let fingerprint = text("fingerprint").filter(|value| {
-            value.len() == 71
-                && value.starts_with("sha256:")
-                && value.bytes().skip(7).all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        });
-        let linked = object.get("diagnostic").map(|value| finding(Some(value)));
-        let edits = object
-            .get("edits")
-            .and_then(Value::as_array)
-            .filter(|edits| (1..=EDIT_LIMIT).contains(&edits.len()))
-            .and_then(|edits| {
-                edits
-                    .iter()
-                    .map(|edit| {
-                        let edit = edit
-                            .as_object()
-                            .filter(|edit| only(edit, &["expected", "replacement"], &["expected", "replacement"]));
-                        let field = |name: &str, min: usize| {
-                            edit.and_then(|edit| edit.get(name))
-                                .and_then(Value::as_str)
-                                .filter(|value| within(value, min, EDIT_TEXT))
-                                .map(str::to_owned)
-                        };
-                        field("expected", 1)
-                            .zip(field("replacement", 0))
-                            .map(|(expected, replacement)| EditView { expected, replacement })
-                    })
-                    .collect::<Option<Vec<_>>>()
-            });
-        let fits = |source: &SharedSource| {
-            edits
-                .as_ref()
-                .and_then(|edits| apply_edits(&source.content, edits))
-                .is_some_and(|applied| applied != source.content)
-        };
-        let current = source.is_some_and(|source| Some(source.fingerprint.as_str()) == fingerprint && source.format != "other" && fits(source));
-        let linked_ok = linked.as_ref().is_none_or(Option::is_some);
-        match (keys && linked_ok && fingerprint.is_some(), id, summary, edits) {
-            | (true, Some(id), Some(summary), Some(edits)) => {
-                let view = ProposalView {
-                    current,
-                    finding: linked.flatten(),
-                    edits,
-                    id: id.to_owned(),
-                    summary: summary.to_owned(),
-                };
-                Some(Self::Proposal(view))
-            }
-            | _ => None,
-        }
-    }
-    fn proposal_id(&self) -> Option<&str> {
-        match self {
-            | Self::Proposal(view) => Some(view.id.as_str()),
-            | Self::Finding(_) => None,
-        }
-    }
+}
+fn only(object: &Map<String, Value>, allowed: &[&str], required: &[&str]) -> bool {
+    object.keys().all(|key| allowed.contains(&key.as_str())) && required.iter().all(|key| object.contains_key(*key))
 }
 /// Renders a checked reply's grounding label and cards. All text is interpolated, never parsed as markup.
 #[component]
@@ -301,27 +321,6 @@ pub(crate) fn ReplyCards(
             }
         }
     }
-}
-#[component]
-fn FindingCard(finding: FindingView) -> Element {
-    let number = finding.index.saturating_add(1);
-    let diagnostic = finding.diagnostic;
-    rsx! {
-        article { class: "oakley-card oakley-finding", "data-severity": "{diagnostic.severity}", "aria-label": "Finding {number}, {diagnostic.severity}",
-            p { strong { "Finding {number}" } span { class: "oakley-card-meta", " · {diagnostic.severity} · {diagnostic.category}" } }
-            if let Some(path) = diagnostic.path.as_ref() { p { code { "{path}" } } }
-            p { "{diagnostic.message}" }
-        }
-    }
-}
-/// Applies edits in order; each `expected` must occur exactly once in the text at that point.
-pub(crate) fn apply_edits(content: &str, edits: &[EditView]) -> Option<String> {
-    edits.iter().try_fold(content.to_owned(), |text, edit| {
-        (text.matches(edit.expected.as_str()).count() == 1).then(|| text.replacen(edit.expected.as_str(), &edit.replacement, 1))
-    })
-}
-fn only(object: &Map<String, Value>, allowed: &[&str], required: &[&str]) -> bool {
-    object.keys().all(|key| allowed.contains(&key.as_str())) && required.iter().all(|key| object.contains_key(*key))
 }
 fn within(value: &str, min: usize, max: usize) -> bool {
     (min..=max).contains(&value.chars().count())

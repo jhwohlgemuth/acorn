@@ -9,21 +9,20 @@ pub(crate) mod context;
 pub(crate) mod display;
 pub(crate) mod review;
 
+const CATEGORIES: [&str; 8] = ["schema", "link", "prose", "quality", "compute", "fair", "readability", "crosswalk"];
 /// Most diagnostics one request may carry.
 pub(crate) const DIAGNOSTIC_LIMIT: usize = 50;
-/// Largest serialized `source` object, in bytes.
-pub(crate) const SOURCE_LIMIT: usize = 120 * 1024;
-const CATEGORIES: [&str; 8] = ["schema", "link", "prose", "quality", "compute", "fair", "readability", "crosswalk"];
 const KINDS: [&str; 2] = ["parse", "validation"];
 const LABEL_LIMIT: usize = 256;
 const LOOPBACK: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
 /// Largest message, in UTF-8 bytes.
 pub(crate) const MESSAGE_LIMIT: usize = 8 * 1024;
 const REPLY_LIMIT: usize = 16_384;
+const SEVERITIES: [&str; 4] = ["error", "warning", "info", "suggestion"];
+/// Largest serialized `source` object, in bytes.
+pub(crate) const SOURCE_LIMIT: usize = 120 * 1024;
 const TURN_COUNT: usize = 18;
 const TURNS_LIMIT: usize = 24 * 1024;
-const SEVERITIES: [&str; 4] = ["error", "warning", "info", "suggestion"];
-
 /// What one chat reply means for the panel.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ChatOutcome {
@@ -47,6 +46,20 @@ pub(crate) struct Consent {
     pub provider: String,
     /// The shared file, if sharing is on.
     pub source: Option<SourceRef>,
+}
+/// A connected assistant service session, held in page memory only.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Service {
+    /// Operator's data handling statement, shown before consent.
+    pub data_handling: String,
+    /// Configured model.
+    pub model: String,
+    /// Exact service origin.
+    pub origin: String,
+    /// Configured provider kind.
+    pub provider: String,
+    /// Opaque session bearer.
+    pub session: String,
 }
 /// One diagnostic as the contract projects it; free-form parameters are never sent.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -99,19 +112,56 @@ pub(crate) struct SourceRef {
     /// Workspace path.
     pub label: String,
 }
-/// A connected assistant service session, held in page memory only.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct Service {
-    /// Operator's data handling statement, shown before consent.
-    pub data_handling: String,
-    /// Configured model.
-    pub model: String,
-    /// Exact service origin.
-    pub origin: String,
-    /// Configured provider kind.
-    pub provider: String,
-    /// Opaque session bearer.
-    pub session: String,
+impl ChatOutcome {
+    /// Maps a `/v1/chat` status and body, checking a reply against the source that was sent.
+    pub(crate) fn from_reply(status: u16, body: &Value, sent: Option<&SharedSource>, service: &Service) -> Self {
+        let retry = body.get("retry_after").and_then(Value::as_u64).unwrap_or(5);
+        match (status, body.get("error").and_then(Value::as_str)) {
+            | (200, _) => Self::checked(body, sent, service),
+            | (401, _) => Self::Expired,
+            | (413, _) => Self::Failed("The message and shared file are too large for the assistant service.".into()),
+            | (429, Some("busy")) => Self::Failed(format!("Oakley is still answering. Try again in {retry} seconds.")),
+            | (429, _) => Self::Failed(format!("Too many messages. Try again in {retry} seconds.")),
+            | (502, _) => Self::Failed("The model provider failed. Try again later.".into()),
+            | (504, _) => Self::Failed("The assistant service timed out.".into()),
+            | (status, _) => Self::Failed(format!("The assistant service answered with status {status}.")),
+        }
+    }
+    fn checked(body: &Value, sent: Option<&SharedSource>, service: &Service) -> Self {
+        let provenance = json!({"provider": service.provider, "model": service.model});
+        match (body.get("provenance") == Some(&provenance), ReplyView::from_body(body, sent)) {
+            | (false, _) => Self::ServiceChanged,
+            | (true, Ok(view)) => Self::Reply(view),
+            | (true, Err(why)) => Self::Failed(why),
+        }
+    }
+}
+impl Service {
+    /// Checks a `/v1/sessions` reply from `origin`.
+    pub(crate) fn from_reply(origin: &str, status: u16, body: &Value) -> Result<Self, String> {
+        let text = |pointer: &str| body.pointer(pointer).and_then(Value::as_str).unwrap_or_default().to_owned();
+        let service = Self {
+            data_handling: text("/service/data_handling"),
+            model: text("/service/model"),
+            origin: origin.to_owned(),
+            provider: text("/service/provider"),
+            session: text("/session"),
+        };
+        let session_ok = service.session.len() == 43
+            && service
+                .session
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+        let described =
+            ["fixture", "openai-compatible"].contains(&service.provider.as_str()) && !service.model.is_empty() && !service.data_handling.is_empty();
+        match (status, session_ok && described) {
+            | (201, true) => Ok(service),
+            | (201, false) => Err("The assistant service sent an unexpected session reply.".into()),
+            | (401, _) => Err("The access bearer was refused.".into()),
+            | (429, _) => Err("Too many connection attempts. Try again in a minute.".into()),
+            | (status, _) => Err(format!("The assistant service answered with status {status}.")),
+        }
+    }
 }
 impl SharedDiagnostic {
     /// Projects one WASM diagnostic, or `None` when a field is outside the contract's enumerations.
@@ -198,57 +248,6 @@ impl SharedSource {
         Self { validation, ..empty }
     }
 }
-impl ChatOutcome {
-    /// Maps a `/v1/chat` status and body, checking a reply against the source that was sent.
-    pub(crate) fn from_reply(status: u16, body: &Value, sent: Option<&SharedSource>, service: &Service) -> Self {
-        let retry = body.get("retry_after").and_then(Value::as_u64).unwrap_or(5);
-        match (status, body.get("error").and_then(Value::as_str)) {
-            | (200, _) => Self::checked(body, sent, service),
-            | (401, _) => Self::Expired,
-            | (413, _) => Self::Failed("The message and shared file are too large for the assistant service.".into()),
-            | (429, Some("busy")) => Self::Failed(format!("Oakley is still answering. Try again in {retry} seconds.")),
-            | (429, _) => Self::Failed(format!("Too many messages. Try again in {retry} seconds.")),
-            | (502, _) => Self::Failed("The model provider failed. Try again later.".into()),
-            | (504, _) => Self::Failed("The assistant service timed out.".into()),
-            | (status, _) => Self::Failed(format!("The assistant service answered with status {status}.")),
-        }
-    }
-    fn checked(body: &Value, sent: Option<&SharedSource>, service: &Service) -> Self {
-        let provenance = json!({"provider": service.provider, "model": service.model});
-        match (body.get("provenance") == Some(&provenance), ReplyView::from_body(body, sent)) {
-            | (false, _) => Self::ServiceChanged,
-            | (true, Ok(view)) => Self::Reply(view),
-            | (true, Err(why)) => Self::Failed(why),
-        }
-    }
-}
-impl Service {
-    /// Checks a `/v1/sessions` reply from `origin`.
-    pub(crate) fn from_reply(origin: &str, status: u16, body: &Value) -> Result<Self, String> {
-        let text = |pointer: &str| body.pointer(pointer).and_then(Value::as_str).unwrap_or_default().to_owned();
-        let service = Self {
-            data_handling: text("/service/data_handling"),
-            model: text("/service/model"),
-            origin: origin.to_owned(),
-            provider: text("/service/provider"),
-            session: text("/session"),
-        };
-        let session_ok = service.session.len() == 43
-            && service
-                .session
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
-        let described =
-            ["fixture", "openai-compatible"].contains(&service.provider.as_str()) && !service.model.is_empty() && !service.data_handling.is_empty();
-        match (status, session_ok && described) {
-            | (201, true) => Ok(service),
-            | (201, false) => Err("The assistant service sent an unexpected session reply.".into()),
-            | (401, _) => Err("The access bearer was refused.".into()),
-            | (429, _) => Err("Too many connection attempts. Try again in a minute.".into()),
-            | (status, _) => Err(format!("The assistant service answered with status {status}.")),
-        }
-    }
-}
 /// Builds a `/v1/chat` body: the message, the newest turns that fit 18 entries and 24 KiB, and the shared source.
 pub(crate) fn chat_body(message: &str, turns: &[Value], source: Option<&SharedSource>) -> Value {
     let history = turns
@@ -281,25 +280,6 @@ pub(crate) fn chat_body(message: &str, turns: &[Value], source: Option<&SharedSo
         | None => json!({"message": message, "turns": turns}),
     }
 }
-/// The exact service origin the user typed, or `None` when it is not HTTPS (or HTTP on loopback) without a path.
-pub(crate) fn service_origin(value: &str) -> Option<String> {
-    let trimmed = value.trim().trim_end_matches('/');
-    let (scheme, authority) = trimmed.split_once("://").unwrap_or_default();
-    let host = authority
-        .rsplit_once(':')
-        .filter(|(_, port)| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()))
-        .map_or(authority, |(host, _)| host);
-    let plain = !authority.is_empty() && !authority.contains(['/', '?', '#', '@', ' ', '\\']);
-    let allowed = scheme == "https" || (scheme == "http" && LOOPBACK.contains(&host));
-    (plain && allowed && !host.is_empty()).then(|| trimmed.to_ascii_lowercase())
-}
-/// User-facing text for a browser transport failure.
-pub(crate) fn transport_error(why: &str) -> String {
-    match why {
-        | "cancelled" => "Cancelled".into(),
-        | _ => "The assistant service is unavailable. Check its origin and that it allows this page.".into(),
-    }
-}
 fn clip(value: &str, limit: usize) -> String {
     value.chars().take(limit).collect()
 }
@@ -326,6 +306,25 @@ pub(crate) fn format_of(path: &str) -> &'static str {
 fn label_of(path: &str) -> String {
     let count = path.chars().count();
     path.chars().skip(count.saturating_sub(LABEL_LIMIT)).collect()
+}
+/// The exact service origin the user typed, or `None` when it is not HTTPS (or HTTP on loopback) without a path.
+pub(crate) fn service_origin(value: &str) -> Option<String> {
+    let trimmed = value.trim().trim_end_matches('/');
+    let (scheme, authority) = trimmed.split_once("://").unwrap_or_default();
+    let host = authority
+        .rsplit_once(':')
+        .filter(|(_, port)| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()))
+        .map_or(authority, |(host, _)| host);
+    let plain = !authority.is_empty() && !authority.contains(['/', '?', '#', '@', ' ', '\\']);
+    let allowed = scheme == "https" || (scheme == "http" && LOOPBACK.contains(&host));
+    (plain && allowed && !host.is_empty()).then(|| trimmed.to_ascii_lowercase())
+}
+/// User-facing text for a browser transport failure.
+pub(crate) fn transport_error(why: &str) -> String {
+    match why {
+        | "cancelled" => "Cancelled".into(),
+        | _ => "The assistant service is unavailable. Check its origin and that it allows this page.".into(),
+    }
 }
 
 #[cfg(test)]
