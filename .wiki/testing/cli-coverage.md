@@ -4,7 +4,7 @@ type: Plan
 title: Close high-value CLI coverage gaps
 description: Add deterministic coverage for link, serve, SWHID, and stable binary error boundaries while consolidating crate-local test support.
 created: "2026-10-03"
-updated: "2026-12-13"
+updated: "2026-12-17"
 difficulty: medium
 impact: medium
 package: [acorn-cli]
@@ -20,6 +20,8 @@ Scope: `CLI link/serve/SWHID commands`, `crate-local tests and shared test suppo
 
 Maintenance 2026-12-13: COV-01 named the nonexistent `crates/acorn-cli/src/test.rs`. Shared support is the `crates/acorn-cli/src/test/` module, and the duplicated `SharedWriter` tracing writers live in the download, format and import test modules, so its write set now names those files.
 
+COV-01 to COV-03 are done on branch `claude/project-thread-xaqkmy` (PR 11, unmerged) and pruned: `crate::test::util` owns `LogBuffer` and `capture_logs`, and `crates/acorn-cli/src/commands/link/tests/command.rs` holds the compiled-binary link matrix. The three link defects it found are COV-08.
+
 # Goal
 
 Close the remaining high-value command and binary gaps in the current crate-local test layout. Favor behavior and failure boundaries that protect users over a broad line-count target.
@@ -28,7 +30,7 @@ Close the remaining high-value command and binary gaps in the current crate-loca
 
 - Download, check, doctor, export, sync, format, import, create, and gather have substantial command coverage.
 - The outbound MCP command has dedicated compiled-binary interoperability and policy/error tests; it is not a remaining command gap.
-- Link has one compiled-binary gate test but no direct success, dry-run, invalid-input, ignore, or multi-file suite.
+- Link has a compiled-binary matrix (success, dry run, naming, gates, invalid input, `--ignore`, duplicates, determinism). It deliberately leaves three defects untested (COV-08): `acorn link index.json` fails with "workflow destination parent is unavailable or unsafe" because `Path::parent` is empty in `crates/acorn-lib/src/io/workflow/transaction.rs` (`./index.json` works); a nonexistent path exits 0 and writes nothing; and `--ignore` matches paths relative to the given directory, not absolute paths as its help says.
 - Serve and SWHID lack direct command coverage. Skill and TUI gaps are lower value unless another change touches them.
 - Binary coverage exists across the current registry and dedicated MCP binary tests, but several important missing-input and invalid-structured-input exits are not asserted consistently.
 - Download, import, and format tests repeat a tracing buffer writer. Fixture-root helpers are intentionally crate-local and should remain so.
@@ -68,44 +70,11 @@ Leaf command tests may proceed while avoiding shared CLI parser/help files. Test
 
 # Execution phases
 
-## COV-01 — Consolidate crate-local log capture
+## COV-04 — Cover serve target behavior
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-cli/src/test/util.rs`, `crates/acorn-cli/src/commands/download/tests/mod.rs`, `crates/acorn-cli/src/commands/format/tests/mod.rs`, `crates/acorn-cli/src/commands/import/tests/mod.rs`
-- Primary integration lock: CLI test support
-- Outcome: Add one result-preserving tracing capture helper and remove only duplicated writers.
-- Focused validation: Run the migrated focused tests and verify errors/results survive capture.
-- Handoff: Remove COV-01 and expose the helper to later coverage phases.
-
-## COV-02 — Cover link success and dry-run behavior
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: COV-01
-- Exact write set: `crates/acorn-cli/src/commands/link/tests.rs`, `tests/fixtures/cli/link/valid.json`
-- Primary integration lock: link command tests
-- Outcome: Cover JSON/YAML success, dry run, output naming, and configured-gate behavior.
-- Focused validation: Run focused link command tests with network disabled.
-- Handoff: Remove COV-02 and retain deterministic success fixtures.
-
-## COV-03 — Cover link failures and ordering
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: COV-02
-- Exact write set: `crates/acorn-cli/src/commands/link/tests.rs`, `tests/fixtures/cli/link/invalid.json`
-- Primary integration lock: link command tests
-- Outcome: Cover missing/invalid input, ignores, multi-file order, collisions, and actionable errors.
-- Focused validation: Run focused link tests and assert stable status/diagnostic content.
-- Handoff: Remove COV-03 and record the complete link command matrix.
-
-## COV-04 — Cover serve target behavior
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: COV-01
 - Exact write set: `crates/acorn-cli/src/commands/serve/mod.rs`, `crates/acorn-cli/src/commands/serve/rpc.rs`, `crates/acorn-cli/src/commands/serve/grpc/mod.rs`
 - Primary integration lock: serve command tests
 - Outcome: Cover local, SSH/context validation, detach, spawn, and nonzero-exit seams.
@@ -114,9 +83,9 @@ Leaf command tests may proceed while avoiding shared CLI parser/help files. Test
 
 ## COV-05 — Cover the SWHID command
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: COV-01
+- Prerequisites: none
 - Exact write set: `crates/acorn-cli/src/commands/swhid/mod.rs`, `tests/fixtures/swhid/valid-repository.json`
 - Primary integration lock: SWHID command tests
 - Outcome: Cover supported success, missing input, invalid repositories, and stable error paths.
@@ -127,12 +96,23 @@ Leaf command tests may proceed while avoiding shared CLI parser/help files. Test
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: COV-03, COV-04, COV-05
+- Prerequisites: COV-04, COV-05
 - Exact write set: `crates/acorn-cli/tests/errors.rs`, `tests/fixtures/cli/errors/invalid.json`
 - Primary integration lock: CLI binary tests
 - Outcome: Assert status and stable diagnostics for check, export, format, link, serve, and SWHID failures.
 - Focused validation: Run the compiled-binary test target on supported platforms without color/path coupling.
 - Handoff: Remove COV-06 and preserve the shared failure oracle.
+
+## COV-08 — Fix the link defects found by COV-03
+
+- Status: ready
+- Budget: 5 active hours maximum
+- Prerequisites: PR 11 merged
+- Exact write set: `crates/acorn-lib/src/io/workflow/transaction.rs`, `crates/acorn-cli/src/commands/link/mod.rs`, `crates/acorn-cli/src/cli/arguments/mod.rs`, `crates/acorn-cli/src/commands/link/tests/command.rs`
+- Primary integration lock: link command tests
+- Outcome: Treat an empty destination parent as the current directory so `acorn link index.json` works; exit nonzero with a stable diagnostic for a nonexistent path; make `--ignore` and its help text agree (decide whether paths are root-relative or absolute and document it).
+- Focused validation: link command tests in `acorn-cli` and workflow transaction tests in `acorn-lib`, each with a new case pinning the fixed behavior.
+- Handoff: Remove COV-08 and the defect note under Current evidence.
 
 ## COV-07 — Run CI and retire coverage work
 

@@ -612,6 +612,28 @@ test("workspace image URLs retain bytes while text-tool URLs reject binary input
     assert.equal(loaded.content, `data:image/png;base64,${png.toString("base64")}`);
     await assert.rejects(loader.load("https://example.org/cover.png", 262144), /UTF-8/);
 });
+test("acre scope accepts only a configuration file URL", () => {
+    const at = (input) => context.acreBucketSource(context.parseRemoteBucket(input));
+    assert.equal(at("https://github.com/a/b/blob/main/.acorn.ron").path, ".acorn.ron");
+    assert.equal(at("https://gitlab.com/g/p/-/blob/main/config/.acorn.yaml").acre, true);
+    assert.throws(() => at("https://github.com/a/b"), /needs a file URL/);
+    assert.throws(() => at("https://github.com/a/b/blob/main/README.md"), /ACRE configuration file/);
+});
+test("acre scope downloads the configuration file even when the workspace would not accept it", async () => {
+    const source = context.acreBucketSource(context.parseRemoteBucket("https://github.com/a/b/blob/main/.acorn.ron"));
+    const tree = { tree: [
+        { path: ".acorn.ron", type: "blob", sha: "1".repeat(40), size: 30 },
+        { path: "project/index.json", type: "blob", sha: "2".repeat(40), size: 2 },
+    ] };
+    const result = await context.loadRemoteBucket(source, new AbortController().signal, async (url) => {
+        if (url.includes("/git/blobs/")) return response({ encoding: "base64", content: Buffer.from("(schemaVersion: \"2.0.0\")").toString("base64") });
+        if (url.includes("/git/trees/")) return response(tree);
+        if (url.includes("/commits/")) return response({ sha });
+        return response({ default_branch: "main" });
+    });
+    assert.deepEqual(Array.from(result.files, (file) => file.path), [".acorn.ron"]);
+    assert.equal(result.files[0].content, "(schemaVersion: \"2.0.0\")");
+});
 test("wiki scope targets only the .wiki folder at the repository or folder", () => {
     const at = (input) => context.wikiBucketSource(context.parseRemoteBucket(input)).path;
     assert.equal(at("a/b"), ".wiki");

@@ -267,7 +267,7 @@ fn test_archive() {
     let file = File::open(output_file).unwrap();
     let mut zip = ZipArchive::new(file).unwrap();
     let names = (0..zip.len())
-        .filter_map(|index| zip.by_index(index).ok().map(|entry| entry.name().to_string()))
+        .filter_map(|index| zip.by_index(index).ok().map(|entry| entry.name().unwrap().to_string()))
         .collect::<Vec<_>>();
     assert!(names.iter().any(|name| name == "highlight/reference.pptx"));
     assert!(names.iter().all(|name| SafePath::new(name).is_ok()));

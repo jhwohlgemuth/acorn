@@ -1,0 +1,16 @@
+# ACRE configuration for the mocked bucket smoke test (buckets-smoke.mjs).
+# Two hosted buckets load in one batch; the local entry is listed as unsupported and never requested.
+schemaVersion: "2.0.0"
+buckets:
+  - name: github-bucket
+    source: https://github.com/acorn-test/bucket
+  - name: gitlab-bucket
+    repository:
+      provider: gitlab
+      id: 4242
+      location:
+        scheme: https
+        uri: https://gitlab.com/acorn-test/bucket
+        revision: main
+  - name: local-bucket
+    source: file:./local-bucket

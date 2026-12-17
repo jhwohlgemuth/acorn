@@ -40,13 +40,12 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the owner's top priority (2026-12-16); ACK-02 and ACK-04 follow and can also run in parallel. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-02 and ACK-04 are the owner's top priority and can run in parallel; workspace bucket loading (CFB) landed on 2026-12-17. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with AUD-02. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes.
+The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD). Keep the browser source and release directory fixed during BWP-03.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| CFB-03 | [Load buckets from an ACRE configuration in the browser workspace](features/acre-workspace-buckets.md) | browser workspace loader |
 | ACK-02 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | shared Dioxus selection and consent |
 | ACK-04 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser service authentication and provider boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
@@ -54,7 +53,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DBA-04 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | artifact manifest schema |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
-| GAT-02 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | gather extraction service |
+| GAT-04 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | CLI syntax and generated help |
 | SEP-01 | [Add full-page group separators to a combined activity report](features/grouped-report-separators.md) | API/config roots |
 | MOD-03 | [Model acquisition and metadata hardening](features/model-acquisition-hardening.md) | model acquisition API |
 | SPD-24 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host credential cache lifecycle |
@@ -63,18 +62,19 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | URL-01 | [Remove TEST ONLY from Sponsor Highlights storage URLs](features/powerapps-jsonl-intake/storage-url-migration/index.md) | Power Platform pilot environment (read-only) |
 | HIL-01 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | documentation generation |
 | HIL-08 | [Make monthly sponsor highlights easier to interpret and reuse](features/sponsor-highlights-clarity.md) | ASPECT authoring contract |
-| DIF-02 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
+| DIF-06 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | analyzer diff integration |
+| DIF-13 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
 | BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser release measurements |
-| BWP-06 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser syntax assets |
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
-| AUD-02 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | Workspace graph |
 | AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
 | ZON-01 | [Review and harden the ZON codec](refactors/zon-codec-hardening.md) | ZON codec |
-| COV-01 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | CLI test support |
+| COV-04 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | serve command tests |
+| COV-05 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | SWHID command tests |
+| COV-08 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | link command tests |
 | FBQ-01 | [Frontend static analysis and release minification](testing/frontend-build-quality.md) | frontend asset inventory |
 | PID-14 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | CI build entry points |
 | PID-01 | [Consolidate and verify portable PID algorithms](testing/pid-verification.md) | portable PID helpers |
@@ -134,10 +134,10 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Swift SLM capability profile](features/swift-slm-profile.md) | SLM-01 (blocked) | SLM release gate |
 | [Add an optional USWDS theme to the ACORN browser workspace](features/uswds-browser-theme.md) | USW-05 (planned) | browser theme acceptance |
 | [Automated JSONL management with the Vergil GitLab bot](features/vergil-gitlab-jsonl-automation/index.md) | BOT-01 (blocked) | deployment approvals |
+| [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | INV-12 (blocked) | CI build entry points |
 | [Unify development toolchains with mise](migrations/mise-toolchain-integration.md) | MSE-01 (planned) | development tool version contract |
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |
 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-01 (planned) | Retro design evidence |
 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | GSR-02 (blocked) | Windows runner host |
-| [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | INV-13 (blocked) | none (test leaf) |

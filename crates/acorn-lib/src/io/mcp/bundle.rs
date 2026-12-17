@@ -337,9 +337,14 @@ impl Manifest {
                         .by_index(index)
                         .map_err(|why| eyre!("Failed to inspect MCPB entry — {why}"))
                         .and_then(|entry| {
-                            SafePath::new(entry.name())
-                                .map(|path| path.into_path_buf())
-                                .map_err(|why| eyre!("Unsafe MCPB entry name — {why}"))
+                            entry
+                                .name()
+                                .map_err(|why| eyre!("Failed to read MCPB entry name — {why}"))
+                                .and_then(|name| {
+                                    SafePath::new(&*name)
+                                        .map(|path| path.into_path_buf())
+                                        .map_err(|why| eyre!("Unsafe MCPB entry name — {why}"))
+                                })
                         })
                 })
                 .collect::<ApiResult<BTreeSet<_>>>()

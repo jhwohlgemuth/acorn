@@ -46,6 +46,8 @@ acorn-push-savannah: ## Push ACORN images to the Savannah registry.
 	@docker --context $(IMAGE_ARM64_CONTEXT) push $(ACORN_IMAGE_ARM64)
 	@docker buildx imagetools create --tag $(REGISTRY)/acorn/runner:$(VERSION) --tag $(REGISTRY)/acorn/runner:latest $(ACORN_IMAGE_AMD64) $(ACORN_IMAGE_ARM64)
 
+# RUSTSEC-2026-0367/0368/0369/0429/0545/0546/0547/0548: zip 8 via chromiumoxide_fetcher, which only unpacks the pinned
+# Chrome for Testing archive from Google's CDN. Reviewed exception; recheck for a zip 9 fetcher (workspace-dependency-audit AUD-06).
 audit: ## Run dependency and security audits for the project.
 	@cargo +nightly udeps
 	@cargo audit \
@@ -67,7 +69,15 @@ audit: ## Run dependency and security audits for the project.
 		--ignore RUSTSEC-2026-0097 \
 		--ignore RUSTSEC-2026-0098 \
 		--ignore RUSTSEC-2026-0099 \
-		--ignore RUSTSEC-2026-0104
+		--ignore RUSTSEC-2026-0104 \
+		--ignore RUSTSEC-2026-0367 \
+		--ignore RUSTSEC-2026-0368 \
+		--ignore RUSTSEC-2026-0369 \
+		--ignore RUSTSEC-2026-0429 \
+		--ignore RUSTSEC-2026-0545 \
+		--ignore RUSTSEC-2026-0546 \
+		--ignore RUSTSEC-2026-0547 \
+		--ignore RUSTSEC-2026-0548
 # 	@cargo deny check
 
 bench: lint ## Benchmark the library and related crates.
