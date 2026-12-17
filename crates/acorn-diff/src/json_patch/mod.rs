@@ -1,5 +1,5 @@
 //! Deterministic [RFC 6902 JSON Patch](https://www.rfc-editor.org/rfc/rfc6902) primitives.
-use crate::{DiffError, JsonDiffOptions, Limit};
+use crate::{ArrayDiffStrategy, DiffError, JsonDiffOptions, Limit};
 use alloc::{
     collections::BTreeSet,
     format,
@@ -9,6 +9,10 @@ use alloc::{
 use core::{cmp, fmt, slice};
 use serde::{Serialize, Serializer};
 use serde_json::Value;
+use similar::{
+    algorithms::{myers, Capture, Replace},
+    DiffTag,
+};
 
 /// Length of the empty serialized patch, `[]`.
 const EMPTY_PATCH_BYTES: usize = 2;
@@ -117,6 +121,12 @@ impl Collector {
             | true => Err(Limit::OutputBytes.exceeded(limits.max_output_bytes)),
             | false => Ok(collector),
         }
+    }
+    /// Returns the alignment-work ceiling when the sequence strategy is selected.
+    fn alignment_budget(&self) -> Option<usize> {
+        self.limits
+            .filter(|limits| limits.array_strategy == ArrayDiffStrategy::Sequence)
+            .map(|limits| limits.max_alignment_work)
     }
     fn into_patch(self) -> JsonPatch {
         JsonPatch(self.operations)
@@ -503,33 +513,10 @@ impl DiffValueAt for Value {
                         })
                     })
             }
-            | (Ok(()), Value::Array(before), Value::Array(after)) => {
-                let shared = cmp::min(before.len(), after.len());
-                before
-                    .iter()
-                    .zip(after)
-                    .take(shared)
-                    .enumerate()
-                    .try_for_each(|(index, (before, after))| match before == after {
-                        | true => Ok(()),
-                        | false => before.diff_changed_at(after, &format!("{path}/{index}"), collector),
-                    })
-                    .and_then(|()| {
-                        (after.len()..before.len()).rev().try_for_each(|index| {
-                            collector.push(Operation(OperationRepr::Remove {
-                                path: format!("{path}/{index}"),
-                            }))
-                        })
-                    })
-                    .and_then(|()| {
-                        after.iter().skip(shared).try_for_each(|value| {
-                            collector.push(Operation(OperationRepr::Add {
-                                path: format!("{path}/-"),
-                                value: value.clone(),
-                            }))
-                        })
-                    })
-            }
+            | (Ok(()), Value::Array(before), Value::Array(after)) => match collector.alignment_budget() {
+                | Some(budget) if alignment_work(before, after) <= budget => diff_sequence(before, after, path, collector),
+                | _ => diff_positional(before, after, path, collector),
+            },
             | (Ok(()), _, _) => {
                 let operation = Operation(OperationRepr::Replace {
                     path: path.to_string(),
@@ -540,6 +527,23 @@ impl DiffValueAt for Value {
             | (Err(error), _, _) => Err(error),
         }
     }
+}
+/// Returns the worst-case element comparisons Myers alignment needs after trimming the common prefix and suffix.
+fn alignment_work(before: &[Value], after: &[Value]) -> usize {
+    let prefix = before.iter().zip(after).take_while(|(left, right)| left == right).count();
+    let before_rest = before.get(prefix..).unwrap_or_default();
+    let after_rest = after.get(prefix..).unwrap_or_default();
+    let suffix = before_rest
+        .iter()
+        .rev()
+        .zip(after_rest.iter().rev())
+        .take_while(|(left, right)| left == right)
+        .count();
+    let changed = before_rest
+        .len()
+        .saturating_sub(suffix)
+        .saturating_add(after_rest.len().saturating_sub(suffix));
+    changed.saturating_mul(changed)
 }
 fn child_count(value: &Value) -> usize {
     match value {
@@ -555,6 +559,58 @@ fn compact_len(value: &Value) -> usize {
     written.map_or(usize::MAX, |()| count.0)
 }
 /// Returns the length of `text` as a quoted JSON string, escaped as `serde_json` escapes it.
+/// Compares arrays by shared index, then removes the surplus from the end or appends the new tail.
+fn diff_positional(before: &[Value], after: &[Value], path: &str, collector: &mut Collector) -> Result<(), DiffError> {
+    let shared = cmp::min(before.len(), after.len());
+    before
+        .iter()
+        .zip(after)
+        .take(shared)
+        .enumerate()
+        .try_for_each(|(index, (before, after))| match before == after {
+            | true => Ok(()),
+            | false => before.diff_changed_at(after, &format!("{path}/{index}"), collector),
+        })
+        .and_then(|()| {
+            (after.len()..before.len()).rev().try_for_each(|index| {
+                collector.push(Operation(OperationRepr::Remove {
+                    path: format!("{path}/{index}"),
+                }))
+            })
+        })
+        .and_then(|()| {
+            after.iter().skip(shared).try_for_each(|value| {
+                collector.push(Operation(OperationRepr::Add {
+                    path: format!("{path}/-"),
+                    value: value.clone(),
+                }))
+            })
+        })
+}
+/// Aligns arrays with Myers' algorithm and translates the edit script with one target cursor.
+///
+/// Equal runs advance the cursor. Removals happen at the cursor without advancing it, and insertions add at the cursor
+/// and advance it. Paired deletions and insertions (a `Replace` run) are compared element by element first.
+fn diff_sequence(before: &[Value], after: &[Value], path: &str, collector: &mut Collector) -> Result<(), DiffError> {
+    let mut hook = Replace::new(Capture::new());
+    let aligned = myers::diff_deadline_raw(&mut hook, before, 0..before.len(), after, 0..after.len(), None);
+    let operations = match aligned {
+        | Ok(()) => hook.into_inner().into_ops(),
+        | Err(never) => match never {},
+    };
+    operations
+        .iter()
+        .try_fold(0_usize, |cursor, operation| {
+            let (tag, old, new) = operation.as_tag_tuple();
+            let removed = before.get(old).unwrap_or_default();
+            let added = after.get(new).unwrap_or_default();
+            match tag {
+                | DiffTag::Equal => Ok(cursor.saturating_add(added.len())),
+                | DiffTag::Delete | DiffTag::Insert | DiffTag::Replace => replace_run(removed, added, path, cursor, collector),
+            }
+        })
+        .map(|_| ())
+}
 fn escaped_len(text: &str) -> usize {
     let escaped = text
         .chars()
@@ -581,6 +637,32 @@ fn join(path: &str, token: &str) -> String {
         token.replace('~', "~0").replace('/', "~1")
     }
     format!("{path}/{}", escape(token))
+}
+/// Rewrites `removed` at `cursor` into `added`, returning the cursor after the last added element.
+fn replace_run(removed: &[Value], added: &[Value], path: &str, cursor: usize, collector: &mut Collector) -> Result<usize, DiffError> {
+    let shared = cmp::min(removed.len(), added.len());
+    let after_shared = cursor.saturating_add(shared);
+    removed
+        .iter()
+        .zip(added)
+        .enumerate()
+        .try_for_each(|(offset, (before, after))| before.diff_at(after, &format!("{path}/{}", cursor.saturating_add(offset)), collector))
+        .and_then(|()| {
+            removed.iter().skip(shared).try_for_each(|_| {
+                collector.push(Operation(OperationRepr::Remove {
+                    path: format!("{path}/{after_shared}"),
+                }))
+            })
+        })
+        .and_then(|()| {
+            added.iter().skip(shared).enumerate().try_for_each(|(offset, value)| {
+                collector.push(Operation(OperationRepr::Add {
+                    path: format!("{path}/{}", after_shared.saturating_add(offset)),
+                    value: value.clone(),
+                }))
+            })
+        })
+        .map(|()| cursor.saturating_add(added.len()))
 }
 fn validated(pointer: String) -> Result<String, PointerError> {
     match (!pointer.is_empty() && !pointer.starts_with('/'), has_invalid_escape(&pointer)) {

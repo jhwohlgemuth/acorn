@@ -1,5 +1,5 @@
 use super::{DiffValue, JsonPatch, Operation, OperationKind, PointerError, Rfc6902};
-use crate::{DiffError, JsonDiffOptions, Limit};
+use crate::{ArrayDiffStrategy, DiffError, JsonDiffOptions, Limit};
 use alloc::{
     string::{String, ToString},
     vec::Vec,
@@ -15,6 +15,13 @@ fn assert_patch_applies(before: Value, after: &Value) {
     json_patch::patch(&mut actual, &oracle).expect("patch applies");
     assert_eq!(&actual, after);
 }
+fn applied(before: &Value, patch: JsonPatch) -> Value {
+    let encoded = serde_json::to_value(patch).expect("serializable patch");
+    let oracle: json_patch::Patch = serde_json::from_value(encoded).expect("valid RFC 6902 patch");
+    let mut actual = before.clone();
+    json_patch::patch(&mut actual, &oracle).expect("patch applies");
+    actual
+}
 fn deep_array(depth: usize) -> Value {
     (1..depth).fold(json!([]), |inner, _| Value::Array(alloc::vec![inner]))
 }
@@ -29,6 +36,9 @@ fn dismantle(value: Value) {
         }
     }
 }
+fn encoded(patch: &JsonPatch) -> Value {
+    serde_json::to_value(patch).expect("serializable patch")
+}
 fn exceeded(limit: Limit, maximum: usize) -> Result<(), DiffError> {
     Err(DiffError::LimitExceeded { limit, maximum })
 }
@@ -41,6 +51,9 @@ fn every_shape() -> [Operation; 6] {
         Operation::replace("/b", json!(2)).expect("valid pointer"),
         Operation::test("/b", json!(2)).expect("valid pointer"),
     ]
+}
+fn sequence() -> JsonDiffOptions {
+    JsonDiffOptions::new().with_array_strategy(ArrayDiffStrategy::Sequence)
 }
 fn json_key() -> impl Strategy<Value = String> {
     prop_oneof![
@@ -228,6 +241,21 @@ proptest! {
         json_patch::patch(&mut actual, &oracle).expect("generated patch applies");
         prop_assert_eq!(actual, after);
     }
+    #[test]
+    fn test_sequence_patch_conforms_to_oracle(before in json_value(), after in json_value()) {
+        let patch = sequence().with_max_alignment_work(usize::MAX).diff(&before, &after).expect("within limits");
+        prop_assert_eq!(applied(&before, patch), after);
+    }
+    #[test]
+    fn test_sequence_patch_conforms_to_oracle_on_small_arrays(
+        before in vec(0_u8..4, 0..12),
+        after in vec(0_u8..4, 0..12),
+    ) {
+        let before = Value::from(before);
+        let after = Value::from(after);
+        let patch = sequence().diff(&before, &after).expect("within limits");
+        prop_assert_eq!(applied(&before, patch), after);
+    }
 }
 #[test]
 fn test_handles_empty_collections_and_root_replacement() {
@@ -351,6 +379,65 @@ fn test_rejects_invalid_pointers_and_move_descendants() {
     assert!(Operation::move_("/a", "/a").is_ok());
     assert!(Operation::move_("/a", "/ab").is_ok());
     assert!(Operation::move_("/a", "/a~1b").is_ok());
+}
+#[test]
+fn test_sequence_falls_back_to_positional_at_work_ceiling() {
+    let before = json!([1, 2, 3]);
+    let after = json!([0, 1, 2, 3]);
+    let positional = JsonDiffOptions::new().diff(&before, &after).expect("within limits");
+    assert_eq!(
+        sequence().with_max_alignment_work(1).diff(&before, &after),
+        Ok(JsonPatch::from_operations(alloc::vec![Operation::add("/0", json!(0)).expect("valid pointer")]))
+    );
+    assert_eq!(sequence().with_max_alignment_work(0).diff(&before, &after), Ok(positional));
+}
+#[test]
+fn test_sequence_front_insertion_is_one_add() {
+    let before = Value::Array((0..4096).map(Value::from).collect());
+    let after = Value::Array(core::iter::once(Value::from(-1)).chain((0..4096).map(Value::from)).collect());
+    let patch = sequence().diff(&before, &after).expect("within limits");
+    assert_eq!(encoded(&patch), json!([{"op": "add", "path": "/0", "value": -1}]));
+    assert_eq!(applied(&before, patch), after);
+}
+#[test]
+fn test_sequence_handles_repeated_values_and_mixed_runs() {
+    let cases = [
+        (json!([1, 1, 1]), json!([1, 1])),
+        (json!([1, 1]), json!([1, 1, 1, 1])),
+        (json!([1, 2, 1, 2]), json!([2, 1, 2, 1])),
+        (json!([1, 2, 3, 4, 5]), json!([0, 2, 9, 4, 6, 7])),
+        (json!([{"a": 1}, {"b": 2}]), json!([{"a": 2}, {"b": 2}, {"c": 3}])),
+        (json!([[1, 2], [3]]), json!([[3], [1, 2, 4]])),
+        (json!([]), json!([1, 2])),
+        (json!([1, 2]), json!([])),
+    ];
+    cases.into_iter().for_each(|(before, after)| {
+        let patch = sequence().diff(&before, &after).expect("within limits");
+        assert!(patch
+            .iter()
+            .all(|operation| matches!(operation.kind(), OperationKind::Add | OperationKind::Remove | OperationKind::Replace)));
+        assert_eq!(applied(&before, patch), after);
+    });
+}
+#[test]
+fn test_sequence_recurses_into_replaced_elements() {
+    let before = json!({"items": [{"id": 1, "x": true}, {"id": 2}]});
+    let after = json!({"items": [{"id": 1, "x": false}, {"id": 2}]});
+    let patch = sequence().diff(&before, &after).expect("within limits");
+    assert_eq!(encoded(&patch), json!([{"op": "replace", "path": "/items/0/x", "value": false}]));
+}
+#[test]
+fn test_sequence_respects_operation_limit() {
+    let before = json!([1, 2, 3]);
+    let after = json!([4, 5, 6]);
+    let rejected = sequence().with_max_operations(2).diff(&before, &after);
+    assert_eq!(
+        rejected,
+        Err(DiffError::LimitExceeded {
+            limit: Limit::Operations,
+            maximum: 2
+        })
+    );
 }
 #[test]
 fn test_serializes_every_operation_shape() {

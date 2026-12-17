@@ -35,6 +35,12 @@ pub enum ArrayDiffStrategy {
     /// Compare elements that share an index, then remove or append the length difference.
     #[default]
     Positional,
+    /// Align elements with Myers' algorithm and emit index-shifted `add`, `remove` and `replace` operations.
+    ///
+    /// Alignment is attempted only when `(n + m)²`, for the `n` and `m` elements left after trimming the common prefix
+    /// and suffix, fits [`JsonDiffOptions::max_alignment_work`]; otherwise that array is compared positionally. Moves and
+    /// copies are never inferred.
+    Sequence,
 }
 /// A deterministic resource limit was exceeded or an output sink failed.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -125,7 +131,8 @@ impl JsonDiffOptions {
     }
     /// Returns the sequence-alignment work ceiling for one array comparison.
     ///
-    /// The positional strategy performs no alignment work.
+    /// The positional strategy performs no alignment work. With [`ArrayDiffStrategy::Sequence`], an array whose
+    /// worst-case alignment needs more units falls back to positional comparison instead of failing.
     #[must_use]
     pub const fn max_alignment_work(&self) -> usize {
         self.max_alignment_work
