@@ -18,7 +18,7 @@ use crate::{
             spawn_huggingface_model_unavailable_server, spawn_ignored_range_server, spawn_no_range_server, spawn_range_server,
             spawn_retry_resume_server, spawn_sidecar_server,
         },
-        util::{fixture_path, has_any_file, temp_test_dir, TestCleanup},
+        util::{fixture_path, has_any_file, temp_test_dir, LogBuffer, TestCleanup},
     },
 };
 use acorn::{
@@ -68,7 +68,6 @@ use std::{
 use temp_env::{with_var, with_vars};
 use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio_rustls::rustls::{self, ServerConfig, ServerConnection, StreamOwned};
-use tracing_subscriber::fmt::MakeWriter;
 
 static HF_ENDPOINT_TEST_LOCK: Mutex<()> = Mutex::new(());
 const OFFLINE: bool = false;
@@ -144,28 +143,6 @@ fn netrc_download(source: String, output: PathBuf, credentials: PathBuf, format:
         strict: false,
         canonicalize: false,
         verbose: Verbosity::new(4, 0),
-    }
-}
-
-#[derive(Clone)]
-struct SharedWriter(Arc<Mutex<Vec<u8>>>);
-
-struct SharedWriterGuard(Arc<Mutex<Vec<u8>>>);
-
-impl<'a> MakeWriter<'a> for SharedWriter {
-    type Writer = SharedWriterGuard;
-    fn make_writer(&'a self) -> Self::Writer {
-        SharedWriterGuard(self.0.clone())
-    }
-}
-
-impl Write for SharedWriterGuard {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().expect("lock log buffer").extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
     }
 }
 
@@ -2289,17 +2266,17 @@ async fn test_download_netrc_verbose_error_redacts_credential_contents() {
         credentials,
         None,
     );
-    let logs = Arc::new(Mutex::new(Vec::new()));
+    let logs = LogBuffer::default();
     let subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::TRACE)
         .with_ansi(false)
-        .with_writer(SharedWriter(logs.clone()))
+        .with_writer(logs.clone())
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
     let error = super::run(&arguments, &None, TEST_THREADS, false, true)
         .await
         .expect_err("malformed credential file");
-    let recorded = String::from_utf8(logs.lock().expect("log buffer").clone()).expect("UTF-8 logs");
+    let recorded = logs.text();
     assert!(error.to_string().contains("incomplete token"));
     assert!(!format!("{error:?}\n{recorded}").contains("private-secret"));
 }
@@ -2655,8 +2632,8 @@ fn test_hf_token_not_exposed_in_model_download_error_display() {
 #[test]
 fn test_hf_token_not_exposed_in_model_resolution_logs() {
     let token = "test-secret-token-12345";
-    let logs = Arc::new(Mutex::new(Vec::new()));
-    let writer = SharedWriter(logs.clone());
+    let logs = LogBuffer::default();
+    let writer = logs.clone();
     let subscriber = tracing_subscriber::fmt().with_ansi(false).with_writer(writer).finish();
     with_var("HF_TOKEN", Some(token), || {
         tracing::subscriber::with_default(subscriber, || {
@@ -2671,7 +2648,7 @@ fn test_hf_token_not_exposed_in_model_resolution_logs() {
             ));
         });
     });
-    let text = String::from_utf8(logs.lock().expect("lock logs").clone()).unwrap_or_default();
+    let text = logs.text();
     assert!(!text.contains(token));
 }
 
@@ -3065,11 +3042,8 @@ fn test_model_plan_logs_whitelist_rejection() {
     let identifier = "mozilla/test-llama";
     let (endpoint, handle) = spawn_huggingface_model_info_server(identifier, "meta-llama/other");
     let whitelist = HashSet::from(["openai/gpt-oss-20b".to_string()]);
-    let logs = Arc::new(Mutex::new(Vec::new()));
-    let subscriber = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(SharedWriter(logs.clone()))
-        .finish();
+    let logs = LogBuffer::default();
+    let subscriber = tracing_subscriber::fmt().with_ansi(false).with_writer(logs.clone()).finish();
     let matches = with_hf_endpoint(endpoint, || {
         tracing::subscriber::with_default(subscriber, || {
             tokio::runtime::Runtime::new().expect("create runtime").block_on(async {
@@ -3088,7 +3062,7 @@ fn test_model_plan_logs_whitelist_rejection() {
         })
     });
     handle.join().expect("join metadata server");
-    let text = String::from_utf8(logs.lock().expect("lock logs").clone()).unwrap_or_default();
+    let text = logs.text();
     assert!(!matches);
     assert!(text.contains("REJECTED"));
     assert!(text.contains(identifier));
@@ -3360,11 +3334,8 @@ fn test_resolve_models_excludes_fallback_below_minimum_download_count() {
     let base_model = "openai/gpt-oss-20b";
     let fallback = "unsloth/gpt-oss-20b-GGUF";
     let (endpoint, handle) = spawn_huggingface_model_search_server(fallback, base_model, None, 2);
-    let logs = Arc::new(Mutex::new(Vec::new()));
-    let subscriber = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(SharedWriter(logs.clone()))
-        .finish();
+    let logs = LogBuffer::default();
+    let subscriber = tracing_subscriber::fmt().with_ansi(false).with_writer(logs.clone()).finish();
     let resolved = with_hf_endpoint(endpoint, || {
         tracing::subscriber::with_default(subscriber, || {
             tokio::runtime::Runtime::new().expect("create runtime").block_on(async {
@@ -3384,7 +3355,7 @@ fn test_resolve_models_excludes_fallback_below_minimum_download_count() {
         })
     });
     handle.join().expect("join model search server");
-    let text = String::from_utf8(logs.lock().expect("lock logs").clone()).unwrap_or_default();
+    let text = logs.text();
     assert!(resolved.is_empty());
     assert!(text.contains("REJECTED"));
     assert!(text.contains(fallback));

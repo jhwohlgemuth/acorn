@@ -14,7 +14,7 @@ use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::url_intent::{Intent, UrlEntry};
 use crate::view_memory;
 use crate::window_sync::{self, ToolSignals};
-use crate::workspace::{file_format, skipped_folder_names, LoadedFiles, Loader, Portfolio};
+use crate::workspace::{skipped_folder_names, LoadedFiles, Loader, Portfolio};
 use acorn_analysis::readability::ReadabilityType;
 use acorn_core::util::MimeType;
 use acorn_schema::{pid::PID, standard::Standard};
@@ -1817,9 +1817,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                 let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
                     source
                         .as_ref()
-                        .and_then(|file| file_format(&file.path))
-                        .unwrap_or(&previous.format)
-                        .to_owned()
+                        .and_then(|file| MimeType::from(file.path.as_str()).format_name())
+                        .unwrap_or_else(|| previous.format.clone())
                 } else {
                     previous.format.clone()
                 };
@@ -2039,7 +2038,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                         let previous = request();
                         let content = drafts.read().get(&file.path).filter(|(source, _)| **source == *file.content).map(|(_, draft)| draft.clone()).unwrap_or_else(|| file.content.to_string());
                         let format = if matches!(tool, Tool::Standard | Tool::Crosswalk | Tool::Format) {
-                            file_format(&file.path).unwrap_or(&previous.format).to_owned()
+                            MimeType::from(file.path.as_str()).format_name().unwrap_or_else(|| previous.format.clone())
                         } else {
                             previous.format.clone()
                         };
@@ -2235,7 +2234,9 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                                     let source = editor_source_file(&workspace(), editor_source().as_ref());
                                     let saved = source
                                         .as_ref()
-                                        .filter(|file| file_format(&file.path) == Some(submitted.format.as_str()))
+                                        .filter(|file| {
+                                            MimeType::from(file.path.as_str()).format_name().as_deref() == Some(submitted.format.as_str())
+                                        })
                                         .and_then(|file| saved_editor_workspace(&workspace(), Some(file), formatted, limit));
                                     match (saved, source) {
                                         | (Some((next, file)), _) => {

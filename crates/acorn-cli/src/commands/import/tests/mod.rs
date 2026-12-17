@@ -1,9 +1,8 @@
-extern crate alloc;
 use super::model::collect_imported;
 use super::spec::endpoint_from_import;
 use crate::cli::arguments::{ImportModel, ModelResolutionArgs, ModelSourceArgs, ModelSyncArgs, SyncTarget};
 use crate::test::server::spawn_source_server;
-use crate::test::util::{temp_test_dir, TestCleanup};
+use crate::test::util::{capture_logs, temp_test_dir, TestCleanup};
 use acorn::io::adapter::WeightsExt;
 use acorn::io::api::huggingface::{HuggingFaceRepositoryFile, HuggingFaceRepositoryFiles};
 use acorn::io::database::schema::{ModelRow, Table};
@@ -11,14 +10,10 @@ use acorn::io::database::{Database, Row};
 use acorn::io::ModelSelectorsExt;
 use acorn_core::prelude::String;
 use acorn_schema::agent::{ModelList, ModelSelector, ModelSelectors, Weights};
-use alloc::sync::Arc;
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre::eyre;
 use std::fs::write;
-use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Mutex;
-use tracing_subscriber::fmt::MakeWriter;
 
 const SPEC: &str = r#"
 openapi: 3.1.0
@@ -27,30 +22,6 @@ paths:
     get:
       operationId: listWidgets
 "#;
-struct SharedWriter(Arc<Mutex<Vec<u8>>>);
-struct SharedWriterGuard(Arc<Mutex<Vec<u8>>>);
-impl<'a> MakeWriter<'a> for SharedWriter {
-    type Writer = SharedWriterGuard;
-    fn make_writer(&'a self) -> Self::Writer {
-        SharedWriterGuard(self.0.clone())
-    }
-}
-
-impl Write for SharedWriterGuard {
-    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
-        match self.0.lock() {
-            | Ok(mut logs) => {
-                logs.extend_from_slice(buffer);
-                Ok(buffer.len())
-            }
-            | Err(why) => Err(std::io::Error::other(why.to_string())),
-        }
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 async fn execute_model(
     model: &[String],
@@ -334,12 +305,7 @@ async fn test_model_selectors_resolve_http_uri() {
 }
 #[test]
 fn test_model_selectors_warn_for_unresolved_catalog_models() {
-    let logs = Arc::new(Mutex::new(Vec::new()));
-    let subscriber = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(SharedWriter(logs.clone()))
-        .finish();
-    let selectors = tracing::subscriber::with_default(subscriber, || {
+    let (selectors, text) = capture_logs(|| {
         ModelList::parse(
             r#"[
                 {"id":"acme/model"},
@@ -347,9 +313,8 @@ fn test_model_selectors_warn_for_unresolved_catalog_models() {
             ]"#,
         )
         .and_then(ModelList::selectors)
-        .unwrap()
     });
-    let text = String::from_utf8(logs.lock().unwrap().clone()).unwrap();
+    let selectors = selectors.unwrap();
     assert_eq!(selectors.iter().map(ModelSelector::as_ref).collect::<Vec<_>>(), vec!["acme/model"]);
     assert!(text.contains("WARN"));
     assert!(text.contains("openai/gpt-4.1"));

@@ -101,7 +101,7 @@ function createRemoteLoader() {
             let token = "";
             try {
                 const parsed = parseRemoteBucket(input, branch);
-                const source = scope === "wiki" ? wikiBucketSource(parsed) : parsed;
+                const source = scope === "wiki" ? wikiBucketSource(parsed) : scope === "acre" ? acreBucketSource(parsed) : parsed;
                 history.remember(input, branch);
                 const host = source.credentialHost;
                 token = credentials.read(source.kind, host)?.token || "";
@@ -279,7 +279,7 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     const reasons = { unsupported: 0, fileLimit: 0, invalidContent: 0, unavailable: 0, totalLimit: 0 };
     const rejected = [];
     const accepted = candidates.filter((entry) => {
-        if (!window.acornWorkspace.validPath(entry.path)) { reasons.unsupported += 1; return false; }
+        if (!source.acre && !window.acornWorkspace.validPath(entry.path)) { reasons.unsupported += 1; return false; }
         if (entry.size !== undefined && entry.size > remoteLimits.file) { reasons.fileLimit += 1; rejected.push({ path: entry.path, reason: "larger than 16 MiB" }); return false; }
         return true;
     }).sort((a, b) => a.path.localeCompare(b.path));
@@ -435,6 +435,12 @@ function parseRemoteBucket(input, branch = "") {
     const path = tail.slice(consumed).join("/");
     if (route.length && !tail.length) throw new Error("The URL is missing its branch or revision.");
     return { kind: github ? "github" : "gitlab", credentialHost: github ? "github.com" : url.host.toLowerCase(), origin: github ? "https://api.github.com" : url.origin, project, ref, path, file: ["blob", "raw"].includes(route[0]) };
+}
+// ACRE scope reads one configuration file, whose buckets the workspace previews before loading any of them.
+function acreBucketSource(source) {
+    if (!source.file) throw new Error("ACRE needs a file URL (…/blob/… or …/-/blob/…), not a repository or folder URL.");
+    if (!/\.(json|jsonc|ya?ml|toml|ron)$/i.test(source.path)) throw new Error("Choose an ACRE configuration file ending in .json, .jsonc, .yaml, .yml, .toml or .ron.");
+    return { ...source, acre: true };
 }
 // Wiki scope loads only the `.wiki` folder at the target, so the bucket records it as its path and a refresh keeps the scope.
 function wikiBucketSource(source) {

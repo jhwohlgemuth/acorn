@@ -140,6 +140,31 @@ fn test_location_reports_only_configured_revisions() {
     assert_eq!(Location::from("https://github.com/example/project").revision(), None);
 }
 #[test]
+fn test_location_reports_public_hosts_like_the_browser_loader() {
+    let public = [
+        "https://github.com/o/r",
+        "https://GitLab.Example.org/g/p",
+        "https://8.8.8.8/g/p",
+        "https://172.32.0.1/g/p",
+    ];
+    let refused = [
+        "https://localhost/g/p",
+        "https://intranet/g/p",
+        "https://[::1]/g/p",
+        "https://10.0.0.1/g/p",
+        "https://127.0.0.1/g/p",
+        "https://169.254.1.1/g/p",
+        "https://172.16.0.1/g/p",
+        "https://192.168.1.1/g/p",
+        "https://0x7f.0.0.1/g/p",
+        "https://0177.0.0.1/g/p",
+        "https://127.1/g/p",
+        "owner/repo",
+    ];
+    assert!(public.iter().all(|value| Location::from(*value).has_public_host()));
+    assert!(refused.iter().all(|value| !Location::from(*value).has_public_host()));
+}
+#[test]
 fn test_location_round_trips_supported_uri_schemes() {
     [
         ("file:///tmp/acorn.json", "file:/tmp/acorn.json", Scheme::File),

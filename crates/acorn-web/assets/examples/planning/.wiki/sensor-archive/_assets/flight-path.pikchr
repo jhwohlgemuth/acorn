@@ -1,1 +1,36 @@
-box "Fictional sample" fill 0xe8f1fb
+// Oak canopy drone survey (fictional): flight, ingest and retention for the sensor archive.
+// Roles: FIELD TEAM (blue), AUTOMATED (green), DEVELOPER (purple). Dashed = re-fly request.
+scale = 1
+fontscale = 1.15
+color = 0x183C43
+P: box "Plan flight" bold "Oak Ridge, 12 waypoints" wid 2.2in ht 0.8in rad 0.08in fill 0xE8F1FB thickness 0
+D: box "Fly transect" bold "Drone over oak canopy" "60 m above ground" same fill 0xE7F3E9 at P+(2.7in,0)
+O: box "Offload readings" bold "Drone + camera traps" same fill 0xE8F1FB at D+(2.7in,0)
+I: box "Ingest readings" bold "readings.csv + events.jsonl" same fill 0xE7F3E9 at O+(0,-1.3in)
+G: box "Flag gaps" bold "e.g. squirrel-chewed cable" same fill 0xE7F3E9 at D+(0,-1.3in)
+A: box "Archive" bold "Daily partitions" same fill 0xE7F3E9 at P+(0,-1.3in)
+W: box "Define windows" bold "retention.toml" wid 2.2in ht 0.8in rad 0.08in fill 0xF3F0FF thickness 0 at A+(0,-1.3in)
+X: box "Prune expired" bold "Keep 30 days of readings" same fill 0xF3F0FF at W+(2.7in,0)
+R: box "Retention brief" bold "PDF for the plot lead" same fill 0xF3F0FF at X+(2.7in,0)
+arrow from P.e to D.w thick color 0x00662C
+arrow from D.e to O.w thick color 0x00662C
+arrow from O.s to I.n+(0,0.12in) thick color 0x00662C
+arrow from I.w to G.e thick color 0x00662C
+arrow from G.w to A.e thick color 0x00662C
+ToPrune: line from A.s down 0.25in then right 2.7in thick color 0x00662C
+arrow from ToPrune.end to X.n+(0,0.12in) thick color 0x00662C
+arrow from W.e to X.w thick color 0x00662C
+arrow from X.e to R.w thick color 0x00662C
+// Re-fly request: from a flagged gap back to flight planning, routed between the rows.
+Back: line from G.n+(-0.85in,0) up 0.25in then left 1.85in dashed color 0x506A70
+arrow from Back.end to (Back.end.x,P.s.y) dashed color 0x506A70
+text "re-fly gap" italic small color 0x506A70 with .s at (G.n.x-1.8in,G.n.y+0.27in)
+box "FIELD TEAM" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x205795 color 0xFFFFFF thickness 0 at P.n
+box "AUTOMATED" bold small wid 1.2in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at D.n
+box "FIELD TEAM" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x205795 color 0xFFFFFF thickness 0 at O.n
+box "AUTOMATED" bold small wid 1.2in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at I.n
+box "AUTOMATED" bold small wid 1.2in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at G.n
+box "AUTOMATED" bold small wid 1.2in ht 0.24in rad 0.06in fill 0x00662C color 0xFFFFFF thickness 0 at A.n
+box "DEVELOPER" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x62408A color 0xFFFFFF thickness 0 at W.n
+box "DEVELOPER" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x62408A color 0xFFFFFF thickness 0 at X.n
+box "DEVELOPER" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x62408A color 0xFFFFFF thickness 0 at R.n
