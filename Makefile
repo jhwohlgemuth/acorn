@@ -570,6 +570,15 @@ design-preview: ## Serve and open the browser component catalog.
 oakley-preview: ## Serve and open the Oakley agent avatar design preview.
 	@python3 crates/acorn-web/scripts/preview.py crates/acorn-web --port $(DESIGN_SYSTEM_PORT) --path /design-system/oakley/ --open
 
+design-package: ## Build the design-system archive, OCI layout and checksums in target/design-system (nothing is uploaded).
+	@node crates/acorn-web/design-system/build.mjs --check
+	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
+	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(CURDIR)/target/design-system-storybook"
+	@node crates/acorn-web/design-system/scripts/package.mjs --storybook target/design-system-storybook
+
+design-package-check: ## Verify the design-system distributions and a clean install (add DIOXUS_CHECK=1 to build the Dioxus consumer).
+	@node crates/acorn-web/design-system/scripts/check-package.mjs --storybook target/design-system-storybook $(if $(filter 1,$(DIOXUS_CHECK)),--with-dioxus)
+
 storybook: ## Start the component Storybook and Oakley playground on port 6006.
 	@npm --prefix crates/acorn-web/design-system/storybook run dev
 

@@ -1008,7 +1008,8 @@ Git commit message: Complete browser and gather URN support and require mintable
 
 ## Implementation — Published workspace design system
 
-- Plan: `.wiki/refactors/published-workspace-design-system.md`; WDS-01–05 accepted and pruned into its current assessment. WDS-06 needs the owner's release-channel choice (npm, OCI or archive).
+- Plan: `.wiki/refactors/published-workspace-design-system.md`; WDS-01–06 accepted and pruned into its current assessment. WDS-07 (drift and compatibility gates) is ready.
 - WDS-03 (2026-12-17, cloud session): `design-system/build.mjs` generates tokens, themes, assets and licenses from `assets/app.css` without changing it. `build.mjs --check`, the Chromium token parity test, 10 schema tests, Oxlint, Oxfmt and Stylelint passed. Existing-theme screenshots and Pages base-path checks were not run because no page loads `tokens.css` yet.
 - WDS-04/05 (2026-12-17, cloud session): recipe catalog, agent manifest, AGENTS.md and HTML/Dioxus consumers. Design-system Node suite 22 passed, rebuilt Storybook test 3 passed, Dioxus example `cargo test` 3 passed with clippy clean, Oxlint and Stylelint clean.
-- Next action: owner picks the WDS-06 release channel; then build the versioned package.
+- WDS-06 (2026-12-17, cloud session): owner chose OCI plus downloadable archive. `make design-package` and `make design-package-check DIOXUS_CHECK=1` passed; outputs are reproducible and nothing was uploaded.
+- Next action: WDS-07 adds `check-drift.mjs`, semver compatibility checks and the CI job.
