@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use strum::EnumIs;
 use urlencoding::encode;
 
+/// Host prefixes [`Location::has_public_host`] refuses as loopback, private or link-local.
+const PRIVATE_HOST_PREFIXES: [&str; 5] = ["10.", "127.", "169.254.", "192.168.", "localhost"];
 type LocationInput = SimpleOrDetailed<String, LocationDetails>;
 /// Descriptive location reference for configuration and serialization.
 #[derive(Clone, Debug, Deserialize, Display, Eq, JsonSchema, PartialEq, Serialize)]
@@ -169,6 +171,27 @@ impl FromStr for Location {
     }
 }
 impl Location {
+    /// Return whether the URI host is public: a domain name or dotted-decimal IPv4 address that is not loopback, private or link-local.
+    ///
+    /// This is the rule the browser workspace loader applies to repository URLs.
+    /// A host without a dot, an IPv6 literal, a host starting with `localhost`, and IPv4 addresses in `10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12` and `192.168.0.0/16` are refused.
+    /// A host the browser reads as IPv4 (its last label is numeric) must also be written as plain dotted decimal, because the browser normalizes hexadecimal, octal and shortened forms such as `0x7f.0.0.1` to `127.0.0.1` before checking.
+    pub fn has_public_host(&self) -> bool {
+        let host = self.host().unwrap_or_default().to_ascii_lowercase();
+        let labels = host.trim_end_matches('.').split('.').collect::<Vec<_>>();
+        let last = labels.last().copied().unwrap_or_default();
+        let hexadecimal = last.starts_with("0x");
+        let numeric = hexadecimal || (!last.is_empty() && last.bytes().all(|byte| byte.is_ascii_digit()));
+        let octet = |label: &&str| label.parse::<u8>().is_ok() && (*label == "0" || !label.starts_with('0'));
+        let canonical = !numeric || (labels.len() == 4 && labels.iter().all(octet));
+        let private_range = host
+            .strip_prefix("172.")
+            .and_then(|rest| rest.split('.').next())
+            .and_then(|octet| octet.parse::<u8>().ok())
+            .is_some_and(|octet| (16..=31).contains(&octet));
+        let private = PRIVATE_HOST_PREFIXES.iter().any(|prefix| host.starts_with(prefix)) || private_range;
+        host.contains('.') && !host.starts_with('[') && !private && canonical
+    }
     /// Return whether the URI carries user information, such as `user:password@`, before its host.
     pub fn has_userinfo(&self) -> bool {
         self.uri()

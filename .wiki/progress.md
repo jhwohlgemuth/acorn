@@ -6,6 +6,12 @@
 - Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
 - Start ACK-02 and ACK-04 first. The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 45 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
 
+## Implementation — ACRE workspace bucket loading (CFB, complete)
+
+- State: CFB-01 to CFB-06 completed and the plan retired on 2026-12-17 (baseline `b42dab51`, uncommitted). The workspace Load control gained an **ACRE** option that previews the buckets an ACRE file lists, from a GitHub/GitLab file URL or a local file (JSON, JSONC, YAML, TOML, RON), then loads its GitHub and GitLab buckets as one all-or-nothing batch. Durable evidence: `crates/acorn-web/src/tests/{acre_buckets,buckets}.rs`, `crates/acorn-web/assets/remote.test.mjs`, `crates/acorn-web/scripts/buckets-smoke.mjs` with its ACRE fixture, and the "Load configured buckets in the workspace" section of `docs/src/concepts/acre.md`.
+- Verified: `make lint`, `make check-wasm`, `make web-check` and `make rubric-check` (0 findings) pass; the release bucket smoke and 40 remote-loader tests pass; `cargo nextest run --workspace --no-fail-fast` ran 3944 tests with 3910 passed and 34 failed, all `acorn-cli` binary unit tests panicking with `CARGO_BIN_EXE_acorn is unset` (assert_cmd `cargo_bin` in a bin-target unit test; untouched by CFB).
+- Follow-ups outside CFB: the smoke mock now answers GitLab GraphQL with no project (REST fallback) and the current 10,000-file / 256 MiB limits; `make web-build` can fail at `web-map` when `npm ci` hits a Windows file lock on the rolldown binding.
+
 ## Implementation — acorn-acre crate (ACR)
 
 - Plan: retired 2026-12-16; active phase: none; state: complete.
