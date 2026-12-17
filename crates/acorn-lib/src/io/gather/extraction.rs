@@ -10,8 +10,18 @@
 //! first match's document position. Scalar fields reject multiple distinct
 //! values. Missing required fields remain unresolved for explicit later
 //! handling; they do not turn transport or parsing failures into inference.
+//!
+//! With the `scrape` feature, [`Extractor`] compiles every CSS selector before
+//! any document is read and extracts values from supplied HTML. Parsed DOM
+//! values stay local to one synchronous [`Extractor::extract`] call.
 use alloc::collections::BTreeSet;
 use color_eyre::eyre::{eyre, Report};
+#[cfg(feature = "scrape")]
+use scraper::{Html, Selector};
+
+/// Largest supplied HTML document, in bytes, accepted by [`Extractor::extract`].
+#[cfg(feature = "scrape")]
+pub const MAX_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
 
 /// Number of distinct nonempty values accepted for a field.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,11 +70,26 @@ pub enum ValueSource {
     /// Read descendant text in document order.
     Text,
 }
+/// One compiled selector paired with the request it was compiled from.
+#[cfg(feature = "scrape")]
+#[derive(Clone, Debug)]
+struct CompiledRequest {
+    request: SelectorRequest,
+    selector: Selector,
+}
 /// Normalized text and the first matching element that supplied it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExtractedValue {
     match_index: usize,
     text: String,
+}
+/// Selector requests whose CSS compiled before any document was read.
+///
+/// Construct with [`Extractor::compile`]; extraction then performs no I/O.
+#[cfg(feature = "scrape")]
+#[derive(Clone, Debug)]
+pub struct Extractor {
+    compiled: Vec<CompiledRequest>,
 }
 /// One field's values with their supplied-document origin and selector policy.
 ///
@@ -84,6 +109,17 @@ pub struct SelectorRequest {
     selector: String,
     source: ValueSource,
 }
+#[cfg(feature = "scrape")]
+impl CompiledRequest {
+    fn extract(&self, origin: &str, document: &Html) -> Result<FieldValues, Report> {
+        let matches = document.select(&self.selector).map(|element| match &self.request.source {
+            | ValueSource::Attribute(name) => element.value().attr(name).map(ToOwned::to_owned),
+            | ValueSource::Text => Some(element.text().collect::<String>()),
+        });
+        let matches = matches.collect::<Vec<_>>();
+        self.request.normalize_matches(origin, matches.iter().map(Option::as_deref))
+    }
+}
 impl ExtractedValue {
     /// Zero-based position in the selector's document-ordered element matches.
     pub const fn match_index(&self) -> usize {
@@ -92,6 +128,46 @@ impl ExtractedValue {
     /// Nonempty text with Unicode whitespace collapsed to single spaces.
     pub fn text(&self) -> &str {
         &self.text
+    }
+}
+#[cfg(feature = "scrape")]
+impl Extractor {
+    /// Compile every request's CSS before any document is read.
+    ///
+    /// # Errors
+    /// Rejects an empty request list, repeated destination fields, and any
+    /// selector that is not valid CSS. Nothing is compiled partially.
+    pub fn compile(requests: Vec<SelectorRequest>) -> Result<Self, Report> {
+        SelectorRequest::distinct(requests).and_then(|requests| {
+            requests
+                .into_iter()
+                .map(|request| match Selector::parse(&request.selector) {
+                    | Ok(selector) => Ok(CompiledRequest { request, selector }),
+                    | Err(why) => Err(eyre!("Invalid gather CSS selector for {} — {why}", request.field.path())),
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map(|compiled| Self { compiled })
+        })
+    }
+    /// Extract every requested field from one supplied HTML document.
+    ///
+    /// Results follow request order. Malformed markup is parsed with HTML's
+    /// error recovery rules; text values concatenate descendant text nodes.
+    ///
+    /// # Errors
+    /// Rejects an empty origin, a document over [`MAX_DOCUMENT_BYTES`], and
+    /// multiple distinct values for a scalar field. No partial result is returned.
+    pub fn extract(&self, origin: &str, html: &str) -> Result<Vec<FieldValues>, Report> {
+        if html.len() > MAX_DOCUMENT_BYTES {
+            Err(eyre!("Gather HTML document exceeds {MAX_DOCUMENT_BYTES} bytes"))
+        } else {
+            let document = Html::parse_document(html);
+            self.compiled.iter().map(|compiled| compiled.extract(origin, &document)).collect()
+        }
+    }
+    /// Return the requests in caller order.
+    pub fn requests(&self) -> impl Iterator<Item = &SelectorRequest> {
+        self.compiled.iter().map(|compiled| &compiled.request)
     }
 }
 impl core::str::FromStr for Field {
@@ -151,6 +227,16 @@ impl FieldValues {
     }
 }
 impl SelectorRequest {
+    fn distinct(requests: Vec<Self>) -> Result<Vec<Self>, Report> {
+        let unique = requests.iter().map(Self::field).collect::<BTreeSet<_>>();
+        if requests.is_empty() {
+            Err(eyre!("Gather extraction requires at least one selector"))
+        } else if unique.len() == requests.len() {
+            Ok(requests)
+        } else {
+            Err(eyre!("Gather selector mappings must have distinct destination fields"))
+        }
+    }
     /// Return the destination field.
     pub const fn field(&self) -> Field {
         self.field
@@ -224,22 +310,11 @@ impl SelectorRequest {
     /// # Errors
     /// Rejects an empty request, any invalid mapping, or a repeated field.
     pub fn parse_all(mappings: &[impl AsRef<str>]) -> Result<Vec<Self>, Report> {
-        if mappings.is_empty() {
-            Err(eyre!("Gather extraction requires at least one selector"))
-        } else {
-            mappings
-                .iter()
-                .map(|mapping| Self::parse(mapping.as_ref()))
-                .collect::<Result<Vec<_>, _>>()
-                .and_then(|requests| {
-                    let unique = requests.iter().map(Self::field).collect::<BTreeSet<_>>();
-                    if unique.len() == requests.len() {
-                        Ok(requests)
-                    } else {
-                        Err(eyre!("Gather selector mappings must have distinct destination fields"))
-                    }
-                })
-        }
+        mappings
+            .iter()
+            .map(|mapping| Self::parse(mapping.as_ref()))
+            .collect::<Result<Vec<_>, _>>()
+            .and_then(Self::distinct)
     }
     /// Return the policy for an empty result.
     pub const fn requirement(&self) -> Requirement {

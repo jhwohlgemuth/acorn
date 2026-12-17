@@ -68,14 +68,11 @@
 - Next action: record the owner's namespace and stability choices in the plan's Open decisions, then unblock AID-02.
 
 ## Implementation — Gather extraction
-- [Gather extraction](features/gather-extraction.md) has no active phase. GAT-00 and GAT-01 are complete. GAT-02 has normalization and needs CSS/HTML extraction.
-- Authorized scope: Execute as much GAT unattended as possible alongside ABW. Preserve ABW/model-acquisition edits. No dependency changes while ABW owns the workspace manifest lock.
-- Baseline: `234909f1` plus existing dirty ABW, model-acquisition, release/build and wiki changes. This work adds `crates/acorn-lib/src/io/gather/{mod,extraction}.rs`, its registration in `io/mod.rs`, and `crates/acorn-lib/tests/gather_extraction.rs`; only GAT-specific wiki summaries and this checkpoint were reconciled.
-- Implemented: Immutable `FIELD=CSS` requests for text-valued title/subtitle/section fields; separate attribute and requiredness policies; duplicate-field rejection; source-labelled match values with first-match indexes, Unicode whitespace normalization, stable deduplication, scalar ambiguity errors, and missing-required detection. Supplied values remain unvalidated candidates; no HTML parser, transport, inference or CLI behavior is claimed.
-- Verified on the uncommitted tree: `cargo test -p acorn-lib --test gather_extraction --locked` (8 passed); `cargo check -p acorn-lib --features analysis --locked`; `cargo clippy -p acorn-lib --features analysis --lib --locked -- -D warnings`; `cargo check -p acorn-lib --no-default-features --features wasm --target wasm32-unknown-unknown --locked`; changed-file rustfmt; planning wiki validation; `git diff --check`. Test compilation emitted macOS sandbox xcrun/linker cache warnings but exited successfully. `cargo clippy -p acorn-lib --test gather_extraction --locked -- -D warnings` also passed after fixing the alloc import and test indexing.
-- The optional parser passed feature and MSRV checks on December 13. Workspace graph is released.
-- Budget: Approximately 15 active minutes across the contract and normalization slice; each remains below the five-hour ceiling.
-- Next action is GAT-02. Compile selectors and exercise fixture HTML through the existing normalization API before transport work.
+- Plan: [Gather extraction](features/gather-extraction.md); active phase: none; state: GAT-02, GAT-03, GAT-06 and GAT-07 complete (cloud thread, 2026-12-17, branch `claude/project-thread-zhvpvm`, unmerged).
+- Authorized scope: Owner asked for progress on GAT; this slice was GAT-02/03/06/07. No manifest or lockfile changes; ACR files untouched.
+- Baseline: `824f9db`. Commits add `io/gather/{fetch,inference}.rs` with `fetch/tests.rs` and `inference/tests.rs`, `Extractor` in `extraction.rs`, `io/gather/tests.rs`, `tests/fixtures/gather/extraction.html`, and one scrape-gated case in `tests/gather_extraction.rs`.
+- Verified on Linux, Rust 1.100.1: `cargo test -p acorn-lib --features analysis,scrape --lib io::gather` (37 passed); `cargo test -p acorn-lib --features scrape --test gather_extraction` (9 passed); `cargo clippy -p acorn-lib --features analysis,scrape --lib --tests --no-deps` (no gather warnings); `make rubric-check` (0 findings); changed-file rustfmt; `cargo check -p acorn-lib` with `scrape`, with no default features, and with `wasm` on `wasm32-unknown-unknown`. Full `make lint`/`make test` were not run.
+- Next action: GAT-04. Add `--scrape` and `--selector` to `acorn gather` and compose `Fetcher` → `Extractor` → discovery/validation/persistence.
 
 ## Implementation — Shared intake and approval experience
 

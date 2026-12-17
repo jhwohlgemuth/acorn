@@ -53,7 +53,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DBA-04 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | artifact manifest schema |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
-| GAT-02 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | gather extraction service |
+| GAT-04 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | CLI syntax and generated help |
 | SEP-01 | [Add full-page group separators to a combined activity report](features/grouped-report-separators.md) | API/config roots |
 | MOD-03 | [Model acquisition and metadata hardening](features/model-acquisition-hardening.md) | model acquisition API |
 | SPD-24 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | Host credential cache lifecycle |
