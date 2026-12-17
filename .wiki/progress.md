@@ -35,11 +35,9 @@
 
 ## Implementation — Workspace dependency audit (AUD)
 
-- AUD-01 is complete and pruned. AUD-02 complete on branch `claude/project-thread-g7rzdq` (lockfile only), awaiting merge: 57 → 22 unignored audit entries, all 35 compatible entries cleared; `rustls` held at 0.23.47 to avoid the 0.23.48 `ring::default_provider` deprecation. AUD-04, 05, 07, 08 and 09 complete on the same branch (2026-12-17), plus the DuckDB part of AUD-10. AUD-06 is a recorded exception (8 `zip` 8 IDs ignored in `make audit`; recheck for a `zip` 9 fetcher). Remaining: `crypto-bigint`/`curve25519-dalek` via `lychee-lib` → `octocrab` (AUD-10), blocked upstream. AUD-03 ready.
-- Baseline: `0492bffc` plus the uncommitted tree, including a concurrent `scraper` lockfile addition with no advisories. AUD-01 changed only the plan and `.wiki` index/lock/network entries; no manifest, lockfile or Makefile edit.
-- Verified state: advisory database refreshed to commit `9af89d8d` (2026-12-11); `cargo audit --json` (0.22.1) reports 58 vulnerability entries, 57 not ignored, across 23 packages. `cargo update --dry-run -p` reaches patched versions for 35 entries. `cargo tree -i` paths for all 25 package versions, with default and all features, plus a `wasm32-unknown-unknown` check are recorded in the plan. 16 of 19 Makefile ignores match nothing.
-- Budget: AUD-01 about 2 active hours.
-- Next action: merge AUD-02, then AUD-03 (CI/build) and AUD-04/AUD-07 (Workspace graph). Fix the pre-existing `std_instead_of_core` Clippy lint in `acorn-cli` daemon install separately.
+- AUD-02, 04, 05, 07, 08 and 09 plus the DuckDB part of AUD-10 are done on branch `claude/project-thread-g7rzdq` (PR 5, unmerged) and pruned from the plan: 57 → 2 unignored audit entries. AUD-06 is an owner exception (eight `zip` 8 IDs ignored in `make audit`); recheck for a `zip` 9 fetcher. `rustls` is held at 0.23.47.
+- Remaining: AUD-03 ready (CI/build); AUD-06 and AUD-10 blocked upstream; AUD-11 restores the gate.
+- Next action: merge PR 5, then AUD-03. Fix the pre-existing `std_instead_of_core` Clippy lint in `acorn-cli` daemon install separately.
 
 ## Implementation — Planning workspace (complete)
 - State: PWB-13/14 completed and the planning workspace plan retired on 2026-12-15. ACORN, Planning and Praxis Waza v0.42.5 offline suites passed; 12 grader unit tests, three mock runs and 11 Praxis rules passed using ast-grep 0.51.4. Release Chromium smoke passed About, three skill download hashes, sample project/standalone wikis, priority plans, drawer focus, four Planning tabs and 375px emulated forced colors. The cleaned release build passed single-WASM and catalog checks; 70 focused Planning tests, web Clippy/format, `make check-wasm`, mdBook build, wiki validator and diff check passed.

@@ -74,9 +74,10 @@ impl ServerHandler for Server {
             .iter()
             .any(|definition| definition.name == name);
         match known {
-            | true => Ok(CallToolResponse::Complete(
-                self.invoke(&name, request.arguments.unwrap_or_default()).await,
-            )),
+            | true => {
+                let result = self.invoke(&name, request.arguments.unwrap_or_default()).await;
+                Ok(CallToolResponse::Complete(result))
+            }
             | false => Err(ErrorData::invalid_params(format!("Unknown or unavailable tool '{name}'"), None)),
         }
     }

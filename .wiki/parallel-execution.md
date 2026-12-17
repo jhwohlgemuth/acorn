@@ -42,7 +42,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 Each row names its plan-defined primary lock; secondary shared files still require coordination. CFB-03 is the owner's top priority (2026-12-16); ACK-02 and ACK-04 follow and can also run in parallel. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with AUD-02. Keep the browser source and release directory fixed during BWP-03. Serialize AUD-02 with manifest and lockfile changes.
+The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD). Keep the browser source and release directory fixed during BWP-03.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
@@ -71,7 +71,6 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
-| AUD-02 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | Workspace graph |
 | AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
 | ZON-01 | [Review and harden the ZON codec](refactors/zon-codec-hardening.md) | ZON codec |
 | COV-01 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | CLI test support |
