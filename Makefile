@@ -305,13 +305,17 @@ clean: ## Remove build artifacts and generated binaries.
 	@cargo clean
 	@$(CLEAN_BIN_CMD)
 
-cover: ## Run coverage analysis with tarpaulin, reusing instrumented build artifacts.
+cover: ## Run coverage analysis of product crates with tarpaulin, reusing instrumented build artifacts.
+	@cargo build --package acorn-cli --bin acorn --profile coverage
+	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS) $(COVER_SCOPE)
+
+cover-all: ## Run coverage analysis of every workspace member, including xtask and test fixtures.
 	@cargo build --package acorn-cli --bin acorn --profile coverage
 	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS)
 
 cover-clean: ## Run coverage analysis from a clean instrumented build (tarpaulin --force-clean).
 	@cargo build --package acorn-cli --bin acorn --profile coverage
-	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS) --force-clean
+	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS) $(COVER_SCOPE) --force-clean
 
 cover-cli: ## Run scoped coverage analysis for acorn-cli.
 	@cargo tarpaulin $(COVER_JOBS) -p acorn-cli $(COVER_ARGS)
@@ -825,6 +829,8 @@ CLI_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/debug/acorn$(if $(filter Window
 # Shared tarpaulin flags. Default targets omit --force-clean so warm runs reuse instrumented artifacts; use cover-clean for a clean build.
 # tarpaulin otherwise adds -Cdebuginfo=2 to every crate; llvm coverage maps lines without DWARF, and full DWARF overflowed 55 GB of disk.
 COVER_ARGS = --out lcov --line --no-dead-code --engine llvm --profile coverage --locked --timeout 300 --rustflags=-Cdebuginfo=0
+# Default coverage scope: product crates only. The maintenance tool and the downstream-host fixture run under make cover-all.
+COVER_SCOPE = --workspace --exclude acorn-downstream-host-fixture --exclude xtask --exclude-files 'xtask/*' 'tests/downstream-host/*'
 # tarpaulin --force-clean deletes the debug output folder, so coverage runs the CLI built under its own profile.
 COVER_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/coverage/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
 DEFAULT_ARM64_TARGET = aarch64-unknown-linux-musl
@@ -927,6 +933,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	clean \
 	completions \
 	cover \
+	cover-all \
 	cover-clean \
 	design-preview \
 	doc \

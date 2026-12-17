@@ -28,6 +28,7 @@ All timings in this plan come from a Claude Code cloud container (4 vCPU, 15 GiB
 - COVT-01 (forced clean removed, `make cover-clean` keeps it): `make cover-lib` cold 220 s (241 s before, with `--force-clean`), warm 3 s, after touching `crates/acorn-lib/src/lib.rs` 4 s. The warm lcov file is byte-identical to the baseline lcov (same 202 files, same 41/20614 lines).
 - COVT-04 (`[profile.coverage]` `debug = 0` and dependency `opt-level = 0`; `COVER_ARGS` passes `--rustflags=-Cdebuginfo=0`): `cargo tarpaulin --print-rust-flags` shows tarpaulin adds `-Cdebuginfo=2` to every crate unless `--rustflags` sets debuginfo, which is why the profile's `debug = 1` never limited artifact size. A scoped `-p acorn-core` probe went from 237 s and 3.1 GB (tarpaulin defaults) to 144 s and 1.0 GB without DWARF, then 43 s and 1.1 GB with unoptimized dependencies. All three lcov files list the same 158 files and 8421 lines with the same hit/miss state on every line; only execution counts differ between runs. Test runtime rose from 2.2 s to 4.1 s in that probe.
 - Full `make cover` with COVT-01 and COVT-04 now finishes: cold 19m02s (CLI prebuild 5m19s, instrumented build 8m34s, tests about 5 min), 23 GB under `target/coverage`, 3970 passed, 0 failed, 48 ignored, 62.94% (29798/47342 lines, 386 files). Warm rerun 4m31s; it differed by 3 covered lines (29801), from nondeterministic test paths. `make check-dependencies` passes.
+- COVT-02 (`make cover` adds `COVER_SCOPE`: `--workspace --exclude acorn-downstream-host-fixture --exclude xtask` plus `--exclude-files` for their sources; `make cover-all` keeps the unscoped run): warm scoped 4m32s, 380 files, 29388/46384 lines (63.36%); warm `cover-all` 4m34s, 386 files, 29802/47342 (62.95%). The 6 dropped files are `xtask` and the fixture: 958 lines, 410 covered, 33 `xtask` tests. Product-crate lines match line for line except 4 lines in `crates/acorn-cli/src/commands/infer/mod.rs`, within the run-to-run variation seen between two identical full runs. Scoping saves little time because those members are small; its value is that the default report measures product code. GitLab CI's `coverage` job calls `make cover`, so CI now reports the scoped number.
 
 # Goal
 
@@ -39,7 +40,7 @@ November 12 targeted currency check at `6c2a51b8`: the forced-clean recipes and 
 
 - Resolved by COVT-01: `cover`, `cover-cli`, and `cover-lib` no longer pass `--force-clean`; `make cover-clean` keeps the clean-stage run.
 - The workspace has 17 members, including heavy optional dependencies (`duckdb`, `chromiumoxide`, `tonic`, `lychee-lib`) owned by `acorn-cli`, `acorn-lib`, `acorn-schema`, and `acorn-server`.
-- Unscoped `make cover` includes workspace test targets, including the fixture-only `tests/downstream-host` crate and `xtask`. Measure actual instrumented files before changing coverage scope; maintenance-tool tests still provide release-tool correctness value.
+- Resolved by COVT-02: default `make cover` excludes `tests/downstream-host` and `xtask`; `make cover-all` still runs their tests.
 - Wall-clock-bound tests exist in several places and are the most likely test-time cost once rebuilds are removed: `crates/acorn-cmd/tests/execution.rs` sleeps 700ms and 75ms, `crates/acorn-lib/src/io/mcp/tests/client.rs` has 30-second retry sleeps, `crates/acorn-cli/src/commands/download/tests/mod.rs` polls with 150ms sleeps, and `crates/acorn-lib/src/io/api/webhooks/mod.rs` polls at 10ms.
 - Resolved by COVT-04: the coverage profile no longer inherits optimized dependency codegen or DWARF.
 - `.config/nextest.toml` only serializes trybuild suites. `make test` has no per-test timeout, so a hung sleep- or network-bound test can stall a run with no diagnostic.
@@ -86,20 +87,9 @@ Splitting `acorn-lib` is a package-ownership decision owned by the [crate bounda
 
 # Execution phases
 
-## COVT-02 — Scope default coverage to product crates
-
-- Status: in-progress
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `Makefile`, `.wiki/testing/coverage-throughput.md`
-- Primary integration lock: CI/build (`Makefile`)
-- Outcome: The default local coverage target excludes `tests/downstream-host` and `xtask`, an unscoped full-workspace run stays available, and the lcov delta is recorded.
-- Focused validation: `make cover-lib` and the full-scope target; compare lcov line and file totals and record the difference.
-- Handoff: Remove COVT-02 and record the scope boundary for later phases.
-
 ## COVT-03 — Bound sleep- and network-bound test time
 
-- Status: ready
+- Status: in-progress
 - Budget: 5 active hours maximum
 - Prerequisites: none
 - Exact write set: `.config/nextest.toml`, `Makefile`, `crates/acorn-cmd/tests/execution.rs`, `crates/acorn-lib/src/io/mcp/tests/client.rs`, `crates/acorn-cli/src/commands/download/tests/mod.rs`, `.wiki/testing/coverage-throughput.md`
@@ -112,7 +102,7 @@ Splitting `acorn-lib` is a package-ownership decision owned by the [crate bounda
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: COVT-02, COVT-03
+- Prerequisites: COVT-03
 - Exact write set: `docs/src/learn/developer.md`, `.wiki/testing/coverage-throughput.md`, `.wiki/testing/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: developer verification guidance
 - Outcome: Publish cold/warm measurements, coverage scope and line-mapping evidence, the named slow gate, and the recommended inner loop; retire this plan.

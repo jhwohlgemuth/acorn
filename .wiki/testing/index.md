@@ -4,7 +4,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 ## Implementation and design
 
-- [Speed up the local test and coverage loop](coverage-throughput.md) — COVT-01 and COVT-04 done: full coverage 19 min cold, 4.5 min warm; COVT-02 and COVT-03 ready.
+- [Speed up the local test and coverage loop](coverage-throughput.md) — COVT-01, -02 and -04 done: scoped coverage 19 min cold, 4.5 min warm; COVT-03 next.
 - [Close high-value CLI coverage gaps](cli-coverage.md) — Named link/serve/SWHID/binary behavior matrix and shared test support remain; rebaseline coverage inventory.
 - [Frontend static analysis and release minification](frontend-build-quality.md) — Compiler coverage and consistent release-asset minification/ownership remain after accepted lint gates.
 - [Invariant tests and Lean proofs for portable algorithms](invariant-verification.md) — Additional codec/Big-O fuzzing and Lean proofs remain; diff laws wait for DIF-05/08.
