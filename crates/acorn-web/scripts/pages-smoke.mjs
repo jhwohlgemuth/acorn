@@ -825,9 +825,20 @@ try {
         await waitForServices(page);
         assert.equal(await page.getByRole("tablist", { name: "Review type" }).getByRole("tab").count(), 3);
     }
-    const book = await page.goto(`${origin}${prefix}/docs/`);
+    // The book embeds remote badges and MathJax. Keep the app's offline checks scoped to the app.
+    const bookPage = await browser.newPage();
+    await bookPage.route((url) => url.origin !== origin, (route) => route.abort());
+    bookPage.on("pageerror", (error) => failures.push(error.message));
+    bookPage.on("requestfailed", (request) => {
+        if (new URL(request.url()).origin === origin) failures.push(`${request.url()}: ${request.failure()?.errorText}`);
+    });
+    bookPage.on("response", (response) => {
+        if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`);
+    });
+    const book = await bookPage.goto(`${origin}${prefix}/docs/`);
     assert.equal(book.status(), 200, "Pages must publish the mdBook at /docs/");
-    assert.match(await page.title(), /Plant an acorn, grow your science/, "The /docs/ page is the ACORN book");
+    assert.match(await bookPage.title(), /Plant an acorn, grow your science/, "The /docs/ page is the ACORN book");
+    await bookPage.close();
     await page.goto(`${origin}${prefix}/review#readability`);
     await waitForServices(page);
     await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();
