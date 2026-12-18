@@ -1,6 +1,6 @@
 use crate::workspace::{PickedSelection, StagedBucket};
 use acorn_web::research_index::ResearchIndex;
-use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
+use acorn_web::session::{BucketStorage, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
 use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
 use serde_json::{json, Value};
 
@@ -9,6 +9,8 @@ fn bucket(kind: &str, reference: &str) -> WorkspaceBucket {
         source: source(kind),
         reference: reference.into(),
         file: false,
+        storage: Default::default(),
+        manifest: Default::default(),
     }
 }
 fn loaded(content: &str) -> Value {
@@ -124,6 +126,8 @@ fn test_bucket_refresh_urls_keep_selection_and_pinned_links_separate() {
                 },
                 reference: reference.into(),
                 file,
+                storage: Default::default(),
+                manifest: Default::default(),
             };
             let workspace = Workspace::default().with_bucket(selection("original"), bucket.clone()).unwrap();
             let restored = serde_json::from_str::<Workspace>(&serde_json::to_string(&workspace).unwrap())
@@ -358,8 +362,8 @@ fn test_staged_batch_adds_every_bucket_in_order() {
     let github = json!({ "ok": loaded("{}"), "history": {} });
     let gitlab = json!({ "ok": with(with(loaded("{}"), "source", json!(source("gitlab"))), "reference", json!("v1")) });
     let staged = start
-        .fold("Bucket 1 of 2: github", Ok(github))
-        .and_then(|staged| staged.fold("Bucket 2 of 2: gitlab", Ok(gitlab)))
+        .fold("Bucket 1 of 2: github", Ok(github), BucketStorage::Saved)
+        .and_then(|staged| staged.fold("Bucket 2 of 2: gitlab", Ok(gitlab), BucketStorage::Saved))
         .unwrap();
     assert_eq!(staged.downloaded, 2);
     assert_eq!(staged.workspace.buckets.len(), 2);
@@ -379,9 +383,9 @@ fn test_staged_batch_refuses_a_combined_workspace_over_limits() {
     };
     let first = json!({ "ok": with(loaded("{}"), "files", files("one")) });
     let second = json!({ "ok": with(with(loaded("{}"), "files", files("two")), "source", json!(source("gitlab"))) });
-    let staged = start.fold("Bucket 1 of 2: one", Ok(first)).unwrap();
+    let staged = start.fold("Bucket 1 of 2: one", Ok(first), BucketStorage::Saved).unwrap();
     assert_eq!(staged.downloaded, FILE_COUNT / 2 + 1);
-    let refused = staged.fold("Bucket 2 of 2: two", Ok(second));
+    let refused = staged.fold("Bucket 2 of 2: two", Ok(second), BucketStorage::Saved);
     assert!(refused
         .is_err_and(|message| message.starts_with("Loading stopped at Bucket 2 of 2: two.") && message.contains("Existing sources are unchanged")));
 }
@@ -392,24 +396,32 @@ fn test_staged_batch_stops_at_the_first_failure() {
         downloaded: 0,
         workspace: base.clone(),
     };
-    let first = start().fold("Bucket 1 of 2: github", Ok(json!({ "ok": loaded("{}") }))).unwrap();
-    let missing = first
-        .clone()
-        .fold("Bucket 2 of 2: gitlab", Ok(json!({ "error": "Repository not found." })));
+    let first = start()
+        .fold("Bucket 1 of 2: github", Ok(json!({ "ok": loaded("{}") })), BucketStorage::Saved)
+        .unwrap();
+    let missing = first.clone().fold(
+        "Bucket 2 of 2: gitlab",
+        Ok(json!({ "error": "Repository not found." })),
+        BucketStorage::Saved,
+    );
     assert_eq!(
         missing,
         Err("Loading stopped at Bucket 2 of 2: gitlab. No bucket from this configuration was added. Repository not found.".into())
     );
-    let transport = first.fold("Bucket 2 of 2: gitlab", Err("closed".into()));
+    let transport = first.fold("Bucket 2 of 2: gitlab", Err("closed".into()), BucketStorage::Saved);
     assert!(transport.is_err_and(|message| message.ends_with("Could not load this repository.")));
-    let refused = start().fold("Bucket 1 of 1: empty", Ok(json!({ "ok": with(loaded("{}"), "files", json!([])) })));
+    let refused = start().fold(
+        "Bucket 1 of 1: empty",
+        Ok(json!({ "ok": with(loaded("{}"), "files", json!([])) })),
+        BucketStorage::Saved,
+    );
     assert!(refused.is_err_and(|message| message.contains("No supported files were found in this bucket.")));
     assert_eq!(base.content(), "original");
 }
 #[test]
 fn test_staged_bucket_merges_complete_download() {
     let base = Workspace::default().with_bucket(selection("original"), bucket("gitlab", "main")).unwrap();
-    let staged = StagedBucket::stage(&base, &loaded("{}")).unwrap();
+    let staged = StagedBucket::stage(&base, &loaded("{}"), &Value::Null, BucketStorage::Saved).unwrap();
     assert_eq!(staged.downloaded, 1);
     assert_eq!(staged.workspace.buckets.len(), 2);
     assert_eq!(staged.workspace, base.with_bucket(selection("{}"), bucket("github", "main")).unwrap());
@@ -422,10 +434,11 @@ fn test_staged_bucket_refuses_combined_limit() {
     let expected = base
         .with_bucket(selection(&"x".repeat(FILE_LIMIT + 1)), bucket("github", "main"))
         .unwrap_err();
-    assert_eq!(StagedBucket::stage(&base, &oversized), Err(expected));
+    assert_eq!(StagedBucket::stage(&base, &oversized, &Value::Null, BucketStorage::Saved), Err(expected));
     let files = (0..FILE_COUNT).map(|i| json!({"path": format!("{i}.json"), "content": "{}"})).collect();
     let many = with(loaded("{}"), "files", files);
-    assert!(StagedBucket::stage(&base, &many).is_err_and(|message| message.contains("Existing sources are unchanged")));
+    assert!(StagedBucket::stage(&base, &many, &Value::Null, BucketStorage::Saved)
+        .is_err_and(|message| message.contains("Existing sources are unchanged")));
     assert_eq!(base.content(), "original");
 }
 #[test]
@@ -448,7 +461,10 @@ fn test_staged_bucket_refuses_empty_invalid_and_unattributed_results() {
         (unattributed, "Repository provenance or refresh selection is missing"),
     ];
     for (result, message) in cases {
-        assert_eq!(StagedBucket::stage(&base, &result), Err(message.to_string()));
+        assert_eq!(
+            StagedBucket::stage(&base, &result, &Value::Null, BucketStorage::Saved),
+            Err(message.to_string())
+        );
     }
 }
 #[test]
@@ -459,7 +475,7 @@ fn test_staged_bucket_refuses_incomplete_and_over_limit_downloads() {
     let limited = ["fileLimit", "invalidContent", "totalLimit"].map(|reason| with(loaded("{}"), "reasons", json!({ reason: 1 })));
     let refused = core::iter::once(unavailable)
         .chain(limited)
-        .map(|result| StagedBucket::stage(&base, &result).unwrap_err())
+        .map(|result| StagedBucket::stage(&base, &result, &Value::Null, BucketStorage::Saved).unwrap_err())
         .collect::<Vec<_>>();
     assert_eq!(refused.len(), 4);
     assert!(refused

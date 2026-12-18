@@ -40,6 +40,8 @@ for (let offset = 0, index = 0; index < listing.length; index += 1) {
 }
 const project = "acorn-test/scale";
 const apiBase = `https://api.github.com/repos/${project}`;
+const rawBase = `https://raw.githubusercontent.com/${project}/${commit}/`;
+const paths = new Map(listing.map(entry => [entry.path, entry.sha]));
 const server = createServer(async (request, response) => {
     const path = resolve(root, `.${decodeURIComponent(new URL(request.url, "http://localhost").pathname)}`);
     if (path !== root && !path.startsWith(root + sep)) response.writeHead(403).end();
@@ -180,6 +182,12 @@ try {
             const url = route.request().url();
             const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization,accept,content-type", "Access-Control-Allow-Methods": "GET,OPTIONS" };
             if (url.startsWith(origin + "/")) await route.continue();
+            else if (url.startsWith(rawBase)) {
+                // Tokenless GitHub loads read each body at the commit from raw.githubusercontent.com.
+                const sha = paths.get(decodeURIComponent(url.slice(rawBase.length)));
+                if (sha && blobs.has(sha)) await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/octet-stream", body: Buffer.from(blobs.get(sha), "base64") });
+                else await route.fulfill({ status: 404, headers: { "Access-Control-Allow-Origin": "*" }, body: "" });
+            }
             else if (url.startsWith(apiBase)) {
                 const path = url.slice(apiBase.length);
                 const sha = /\/git\/blobs\/([0-9a-f]+)/.exec(path)?.[1];
@@ -203,15 +211,17 @@ try {
         await repository.fill(`https://github.com/${project}/tree/${commit}/.wiki`);
         const row = {};
         const loadStart = await now(page);
+        let status = "";
         row.load = await measure(page, () => page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click(), async () => {
-            await page.locator('.bucket-success[role="status"]').waitFor({ timeout: 300000 });
+            const notice = page.locator(".notifications .notification-text").filter({ hasText: /files/ });
+            await notice.waitFor({ timeout: 300000 });
+            status = await notice.innerText();
         });
         await settled(page);
         const firstSave = await callsSince(page, "saveChanges", loadStart);
         const firstSaved = firstSave.find(call => call.result === "saved");
         row.firstSave = { ms: firstSaved.end - firstSaved.start, payloadKiB: firstSaved.bytes / 1024 };
         row.heapLoaded = await heap(page, session);
-        const status = await page.locator('.bucket-success[role="status"]').innerText();
         row.files = Number(/(\d[\d,]*) files/.exec(status)?.[1].replace(/,/g, ""));
 
         await page.locator('nav a[title="Review"]').click();

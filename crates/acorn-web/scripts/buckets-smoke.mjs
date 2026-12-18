@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
@@ -9,7 +10,12 @@ const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascrip
 const content = await readFile("crates/acorn-web/assets/examples/publications.json", "utf8");
 const configuration = "crates/acorn-web/scripts/fixtures/acre-buckets.acorn.yaml";
 const acre = await readFile(configuration, "utf8");
-const acreSha = "c".repeat(40);
+// Repository bodies are checked against their git blob ids, so the listing carries the real ones.
+const gitBlob = (text) => createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest("hex");
+const contentSha = gitBlob(content);
+const acreSha = gitBlob(acre);
+const notes = "# Notes\n\nKept beside the activity.\n";
+const notesSha = gitBlob(notes);
 const server = createServer(async (request, response) => {
     const path = resolve(root, `.${new URL(request.url, "http://localhost").pathname}`);
     if (path !== root && !path.startsWith(root + sep)) response.writeHead(403).end();
@@ -29,10 +35,20 @@ try {
     let revision = "a".repeat(40);
     let failGitLab = false;
     let serveAcre = false;
+    let serveNotes = false;
+    let offline = false;
+    const raws = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.route("**/*", async route => {
         const url = route.request().url();
         if (url.startsWith(origin + "/")) await route.continue();
+        else if (url.startsWith("https://raw.githubusercontent.com/acorn-test/bucket/")) {
+            // Tokenless GitHub loads read each file at the commit from raw.githubusercontent.com.
+            requests.push(url);
+            raws.push(url);
+            if (offline) await route.abort("internetdisconnected");
+            else await route.fulfill({ status: 200, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: url.endsWith("/.acorn.yaml") ? acre : url.endsWith("/notes.md") ? notes : content });
+        }
         else if (url.startsWith("https://api.github.com/repos/acorn-test/bucket") || url.startsWith("https://gitlab.com/api/v4/projects/acorn-test%2Fbucket") || url === "https://gitlab.com/api/graphql") {
             requests.push(url);
             const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization,accept,content-type", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
@@ -40,7 +56,7 @@ try {
             const body = url.endsWith("/api/graphql") ? { data: { project: null } }
                 : url.endsWith("/bucket") || url.endsWith("%2Fbucket") ? { default_branch: "main" }
                 : url.includes("/commits/") ? { sha: revision, id: revision }
-                : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "activity.json", sha: revision, size: Buffer.byteLength(content) }, ...serveAcre ? [{ type: "blob", path: ".acorn.yaml", sha: acreSha, size: Buffer.byteLength(acre) }] : []] }
+                : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "activity.json", sha: contentSha, size: Buffer.byteLength(content) }, ...serveAcre ? [{ type: "blob", path: ".acorn.yaml", sha: acreSha, size: Buffer.byteLength(acre) }] : [], ...serveNotes ? [{ type: "blob", path: "notes.md", sha: notesSha, size: Buffer.byteLength(notes) }] : []] }
                 : url.includes(`/git/blobs/${acreSha}`) ? { encoding: "base64", content: Buffer.from(acre).toString("base64") }
                 : url.includes("/git/blobs/") ? { encoding: "base64", content: Buffer.from(content).toString("base64") }
                 : url.includes("/repository/tree?") ? [{ type: "blob", path: "activity.json" }]
@@ -60,7 +76,7 @@ try {
     const sources = page.locator(".bucket-sources");
     const persisted = async (count, revision = null) => page.waitForFunction(async ({ count, revision }) => {
         const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open("acorn.workspace", 2);
+            const request = indexedDB.open("acorn.workspace", 3);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
@@ -78,7 +94,7 @@ try {
         await repository.fill(source);
         await reference.fill("main");
         await load.click();
-        await page.locator('.bucket-success[role="status"]').getByText(`${index + 1} buckets · ${index + 1} files · 0 entries skipped · 0 downloads unavailable.`, { exact: true }).waitFor();
+        await page.locator(".notifications .notification-text").getByText(`${index + 1} buckets · ${index + 1} files · 0 entries skipped · 0 downloads unavailable.`, { exact: true }).waitFor();
     }
     const github = rows.filter({ hasText: "api.github.com/acorn-test/bucket" });
     const gitlab = rows.filter({ hasText: "gitlab.com/acorn-test/bucket" });
@@ -169,7 +185,7 @@ try {
     failGitLab = false;
     const batchStart = requests.length;
     await loadConfigured.click();
-    await page.locator('.bucket-success[role="status"]').getByText("Loaded 2 configured entries · 2 buckets · 2 files · 0 entries skipped · 1 unsupported entries not loaded.", { exact: true }).waitFor();
+    await page.locator(".notifications .notification-text").getByText("Loaded 2 configured entries · 2 buckets · 2 files · 0 entries skipped · 1 unsupported entries not loaded.", { exact: true }).waitFor();
     await page.locator(".sidebar-session").getByText("2 activities · 2 files", { exact: true }).waitFor();
     assert.equal(await rows.count(), 2);
     assert.equal(await preview.count(), 0, "A committed batch clears the preview");
@@ -178,9 +194,75 @@ try {
     assert.ok(requests.slice(batchStart).some(url => url.startsWith("https://api.github.com/repos/acorn-test/bucket")), "The configured GitHub bucket is requested in the batch");
     assert.ok(requests.every(url => !url.includes("local-bucket")), "The local entry is never requested");
     assert.ok(requests.some(url => url.includes("/raw?ref=" + "b".repeat(40))));
+    // Storage modes: load as "Fetch each visit", edit, reload online, promote to a local copy, reload offline, demote again.
+    // The edit is kept locally in every mode; only a kept mode stores repository bodies.
+    for (let remaining = await rows.count(); remaining > 0; remaining -= 1) {
+        await rows.first().getByRole("button", { name: "Remove bucket", exact: true }).click();
+        await page.waitForFunction((count) => document.querySelectorAll(".bucket-source").length === count, remaining - 1);
+    }
+    await persisted(0);
+    const stored = () => page.evaluate(async () => {
+        const db = await new Promise((resolve, reject) => { const request = indexedDB.open("acorn.workspace", 3); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+        const all = (name) => new Promise((resolve, reject) => { const request = db.transaction(name).objectStore(name).getAll(); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+        try {
+            const [files, blobs, manifests] = await Promise.all([all("files"), all("blobs"), all("manifests")]);
+            return { files: Object.fromEntries(files.map((file) => [file.path.split("/").slice(1).join("/"), file.blob ? "pointer" : file.content])), blobs: blobs.length, modes: manifests.map((manifest) => manifest.mode) };
+        } finally { db.close(); }
+    });
+    const until = async (check, message) => {
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+            const state = await stored();
+            if (check(state)) return state;
+            await page.waitForTimeout(100);
+        }
+        const state = await stored();
+        assert.fail(`${message}: ${JSON.stringify({ ...state, files: Object.fromEntries(Object.entries(state.files).map(([path, body]) => [path, body.length > 40 ? `${body.length} chars` : body])) })}`);
+    };
+    const keep = (row, mode) => row.getByRole("group", { name: "Keep" }).getByRole("button", { name: mode, exact: true });
+    const twoFiles = page.locator(".sidebar-session").getByText(/ · 2 files$/);
+    if (await page.locator(".remote-entry").getAttribute("open") === null) await page.locator(".remote-entry > summary").click();
+    await page.getByRole("group", { name: "Load" }).getByRole("button", { name: "Bucket", exact: true }).click();
+    await keep(page.locator(".remote-storage"), "Fetch each visit").click();
+    serveNotes = true;
+    await repository.fill("acorn-test/bucket");
+    await load.click();
+    await page.locator(".notifications .notification-text").getByText("1 buckets · 2 files · 0 entries skipped · 0 downloads unavailable.", { exact: true }).waitFor();
+    const bucket = rows.first();
+    assert.equal(await keep(bucket, "Fetch each visit").getAttribute("aria-pressed"), "true", "the bucket shows the mode it was loaded with");
+    await until((state) => state.modes[0] === "remote" && Object.keys(state.files).length === 0 && state.blobs === 0, "a remote bucket stores no body");
+    assert.match(await selection(), /\/activity\.json$/);
+    await page.locator('nav a[title="Review"]').click();
+    await page.locator(".code-editor.cm-ready").first().waitFor();
+    await page.locator("#content-editor").press("ControlOrMeta+End");
+    await page.keyboard.insertText("\n");
+    await page.locator("#tool-save:not([disabled])").click();
+    const edited = await page.locator("#content").inputValue();
+    assert.notEqual(edited, content);
+    await until((state) => state.files["activity.json"] === edited && state.blobs === 0, "the edit is stored in the overlay");
+    await page.locator('nav a[title="Home"]').click();
+    let fetched = raws.length;
+    await page.reload();
+    await twoFiles.waitFor();
+    assert.deepEqual(raws.slice(fetched).map((url) => url.split("/").at(-1)), ["notes.md"], "a reload fetches only unchanged bodies");
+    await bucket.getByText(/\d+ KiB kept locally/).waitFor();
+    await keep(bucket, "Keep a local copy").click();
+    await until((state) => state.modes[0] === "saved" && state.files["notes.md"] === "pointer" && state.files["activity.json"] === edited && state.blobs === 1, "promotion stores every body and keeps the edit");
+    offline = true;
+    fetched = raws.length;
+    await page.reload();
+    await twoFiles.waitFor();
+    assert.equal(raws.length - fetched, 0, "a kept bucket reloads without the network");
+    assert.equal(await page.locator(".startup-recovery-warning").count(), 0);
+    await keep(bucket, "Fetch each visit").click();
+    await until((state) => state.modes[0] === "remote" && JSON.stringify(state.files) === JSON.stringify({ "activity.json": edited }) && state.blobs === 0, "demotion collects bodies and keeps the edit");
+    await page.reload();
+    await page.locator(".startup-recovery-warning").getByText(/^1 files in bucket-\d+ are unavailable\./).waitFor();
+    await page.locator(".sidebar-session").getByText(/ · 1 file$/).waitFor();
+    offline = false;
+    serveNotes = false;
     assert.deepEqual(unexpected, []);
     assert.deepEqual(errors, []);
-    console.log("Multi-bucket Chromium: add two providers, refresh pinned revision, preserve sibling selection, reload, remove one/all, persist empty workspace, preview an ACRE file URL, offer an opened ACRE file, refuse a failed ACRE batch unchanged and load an ACRE batch once passed.");
+    console.log("Multi-bucket Chromium: add two providers, refresh pinned revision, preserve sibling selection, reload, remove one/all, persist empty workspace, preview an ACRE file URL, offer an opened ACRE file, refuse a failed ACRE batch unchanged, load an ACRE batch once passed, and move a bucket from remote to saved and back with its edit kept and an offline reload.");
 } finally {
     await browser.close();
     await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });

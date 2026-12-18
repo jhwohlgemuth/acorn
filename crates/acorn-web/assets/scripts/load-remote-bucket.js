@@ -5,7 +5,9 @@ if (!window.acornRemote) {
 const [url, reference, scope] = __acornArgs;
 let result;
 try {
-    result = { ok: await window.acornRemote.load(url, reference, progress => dioxus.send({ progress }), scope) };
+    // The manifest travels beside the loaded selection, which accepts only files and the download summary.
+    const { manifest, ...ok } = await window.acornRemote.load(url, reference, progress => dioxus.send({ progress }), scope);
+    result = { ok, manifest };
 } catch (error) {
     result = { diagnostic: error.diagnostic ?? null, error: error.message };
 }

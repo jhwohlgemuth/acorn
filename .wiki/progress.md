@@ -2,7 +2,6 @@
 
 - Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.
 - GAT-00, DBA-02, SPD-04, PWB-06 through PWB-09 and WDS-01/02 have code and fixture evidence. Browser authentication remains memory-only. Tenant consent and native cache acceptance remain external.
-- BWP-03 has direct Rust operations, 17 passing real WASM tests and ten release exports. Paired bundled Discover/Validate timings and raw, gzip and Brotli measurements remain open. Keep the comparison independent of other browser edits.
 - Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
 - ACK-02 to ACK-07 are done; ACK-09 is the next ACK phase. The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 45 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
 
@@ -263,10 +262,10 @@
 - Authorized scope and decisions: Operations run in a module worker over the single shared release WASM; in-thread fallback when the worker cannot load; WebMCP unchanged on the main thread.
 - Baseline and local work: `dc5d79c7`; changed `crates/acorn-web/{Cargo.toml,README.md,src/main.rs,src/operations.rs,src/ui.rs,src/workspace.rs,assets/effects.js,assets/effects.test.mjs,assets/worker.js,scripts/pages-smoke.mjs}`, `Cargo.lock`, and the plan/index/network/lane wiki files.
 - Verified state (uncommitted tree): clippy native+wasm clean; `cargo test -p acorn-web` 22 passed; `node --test crates/acorn-web/assets/effects.test.mjs` 17 passed; `make web-pages`, `make web-test-pages` (5 worker operations, 16 KiB discovery 63 ms, longest frame gap 17 ms) and `make web-test-wasm` (8 passed) at `/acorn`; wiki validator passed.
-- Remaining work: BWP-03 is ready; see the plan. BWP-06 (scoped line-number observer) completed 2026-12-17 and pruned.
+- Remaining work: none for BWP-01/02/03/06; BWP-03 paired measurements completed 2026-12-18 and are in the browser README. BWP-06 (scoped line-number observer) completed 2026-12-17 and pruned.
 - Budget: about 2.5 active hours across BWP-01/02 (estimate).
 - Blockers / failed approaches: none. Known trade-off: first operation waits for the worker's WASM instance (about 90 ms) and each operation adds about 20 ms of message overhead.
-- Next action is BWP-03 paired measurements on the same bundled examples. The worker already uses Rust-returning operations.
+- Next action: none here; remaining BWP phases are planned in the plan.
 
 ## Implementation — Browser workspace persistence and repository tokens (ABW-39/41/38/40 accepted)
 
@@ -1022,10 +1021,12 @@ Git commit message: Complete browser and gather URN support and require mintable
 - WDS-06 (2026-12-17, cloud session): owner chose OCI plus downloadable archive. `make design-package` and `make design-package-check DIOXUS_CHECK=1` passed; outputs are reproducible and nothing was uploaded.
 - Next action: WDS-07 adds `check-drift.mjs`, semver compatibility checks and the CI job.
 
-## Implementation — Remote-backed buckets scale work (RWB-01..06, complete)
-- Plan: [features/remote-backed-buckets.md](features/remote-backed-buckets.md); active phase: none; state: RWB-01..06 complete and pruned, RWB-07 ready.
-- Authorized scope and decisions: owner asked to execute RWB-01..06 on 2026-12-18. RWB-05 and RWB-06 landed together (no `data:` shim). Write sets grew beyond the plan: RWB-04 added `session.rs` (`StoredChanges`, `with_stored_changes`), `script/mod.rs` and `assets/scripts/subscribe-storage-channel.js`; RWB-05/06 added `session.rs`, `media.rs` display sites (`details.rs`, `planning/detail/{panel,render,slideshow}.rs`, `planning/search.rs`, `workspace.rs`), snapshot byte counts and the desktop host wrappers in `script/mod.rs`. `effects.js` now skips `installFullscreen` without `document.addEventListener`, which also fixed 32 `effects.test.mjs` failures present at `a790d9ca`.
-- Baseline and local work: `a790d9ca`, uncommitted changes in `crates/acorn-web`, `ARCHITECTURE.md` and `.wiki`.
-- Verified state (uncommitted tree): `cargo nextest run -p acorn-web` 288 passed; asset node tests 83 passed; `workspace-storage-browser.test.mjs` 6 passed; clippy native and wasm32 add no warnings; `make rubric-check` 0 findings on changed lines. Release build at `/`: scale, editor-app, tab-sync, buckets, template and pages (mdBook staged) smokes passed. `workspace-storage-smoke`, `indexeddb-smoke` and `graph-smoke` fail identically on the `a790d9ca` build. Scale medians are in the plan and the `acorn-web` README.
-- Remaining work: RWB-07 onward. Not rebuilt for `/acorn`; `make lint`/`make test` workspace-wide not run.
-- Next action: implement RWB-07 (schema 3 manifests and `blobs`), keeping asset Blob records and change notices.
+## Implementation — Remote-backed buckets (RWB-01..10 complete)
+- Plan: [features/remote-backed-buckets.md](features/remote-backed-buckets.md); active phase: none; state: RWB-01..10 complete and pruned; RWB-11 and RWB-12 ready (serialized on `buckets-smoke.mjs`). BWP-03 was pruned from [refactors/browser-performance.md](refactors/browser-performance.md) earlier the same day.
+- Authorized scope and decisions: on 2026-12-18 the owner accepted D1–D4, moved D5 write-back to Later work, and asked to execute BWP-03, RWB-07/08, then RWB-09 and RWB-10. Write sets grew beyond the plan. RWB-09 also changed `workspace.rs` (`StagedBucket` reads the loader manifest), `workspace-storage.js` (manifests key, `remote` storage without bodies, `adopt`, `stageUpstream`), `remote.js` (`hydrate`), the new `scripts/hydrate-remote-bucket.js`, six Rust test files (new `WorkspaceBucket` fields), the storage browser and remote node tests, and the README/ARCHITECTURE persistence text. RWB-10 also changed `session.rs` (`BucketStorage` names/labels, `Workspace::with_storage`), `script/mod.rs` (`stored_bucket_bytes`), `workspace-storage.js` (`bucketBytes`, restaging only across the `remote` boundary) and `app.css`.
+- Baseline and local work: `a889fee4`; everything since is uncommitted in `crates/acorn-web`, `ARCHITECTURE.md` and `.wiki`.
+- Verified state (uncommitted tree): `cargo nextest run -p acorn-web` all 266 passed (76 in the workspace/bucket/storage filter); asset node tests 91 passed; `workspace-storage-browser.test.mjs` 8 passed; `cargo fmt -p acorn-web --check` clean; clippy shows only the pre-existing `planning.rs:1471/1473` and `host/export.rs:38` warnings; `make rubric-check` 0 findings on changed lines. `make web-build` passed for both phases. Against the build at `/`: `buckets-smoke` (now with the remote → reload → saved → offline reload → remote cycle), `tab-sync-smoke`, the scratch hydration end-to-end check and `workspace-scale-smoke` (RWB-09 medians in the plan) passed; the RWB-10 promotion timing is in the plan.
+- Remaining work: RWB-11 onward. Not rebuilt for `/acorn` (`buckets-smoke` serves only at `/`; RWB-15 owns `/acorn` acceptance). `make lint` and `make test` workspace-wide not run; `indexeddb-smoke`, `workspace-storage-smoke` and `parity-smoke` not rerun (they timed out at a pre-existing step on `a889fee4`).
+- Budget: RWB-09 about 4 hours and RWB-10 about 3 hours active (estimates).
+- Blockers / failed approaches: running a smoke while `make web-build` ran `npm ci` locked `node_modules` (EBUSY), so run browser tests only after the build. In `buckets-smoke` the Reference field sits in a collapsed details element and the load form closes after an ACRE batch.
+- Next action: RWB-11 (refresh a remote bucket to a newer commit with local edits), or commit the RWB-07..10 work first.

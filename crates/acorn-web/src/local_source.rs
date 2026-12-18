@@ -3,7 +3,7 @@
 //! The browser remembers each loaded folder's name and load mode. Where it supports directory handles (Chromium), it
 //! also keeps read access, so **Refresh** re-reads the folder in one click, asking once for permission after a reload.
 //! Elsewhere **Refresh…** asks the user to choose the folder again. Either way only that folder's files are replaced;
-//! other folders and repository buckets stay loaded.
+//! other folders and repository buckets stay loaded. Success and failure are notifications, not text on the page.
 use crate::script;
 use crate::ui::{validate_files, Icon};
 use acorn_core::util::MimeType;
@@ -54,8 +54,6 @@ pub(crate) fn LocalSources() -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
     let mut busy = use_signal(String::new);
-    let mut message = use_signal(String::new);
-    let mut failed = use_signal(|| false);
     let remembered = use_resource(move || async move {
         let _files = workspace.read().files.len();
         script::local_sources().await
@@ -71,7 +69,6 @@ pub(crate) fn LocalSources() -> Element {
     };
     let refresh = move |root: String| async move {
         busy.set(root.clone());
-        message.set(String::new());
         let result = match script::refresh_local_source(&root).await {
             | Ok(fresh) => {
                 let checked = workspace.peek().with_refreshed_folder(&root, fresh.selection);
@@ -93,13 +90,14 @@ pub(crate) fn LocalSources() -> Element {
                     .collect::<Vec<_>>();
                 let count = next.files.iter().filter(|file| file.path.starts_with(&format!("{name}/"))).count();
                 let skipped = next.skipped;
-                input.set(next.content());
-                workspace.set(next);
-                failed.set(false);
-                message.set(match skipped {
+                let text = match skipped {
                     | 0 => format!("Refreshed {name}: {count} files."),
                     | _ => format!("Refreshed {name}: {count} files; {skipped} entries skipped."),
-                });
+                };
+                let kind = if skipped == 0 { "success" } else { "warning" };
+                input.set(next.content());
+                workspace.set(next);
+                script::notify_dashboard(&text, kind);
                 let validations = validate_files(pending).await;
                 let mut current = workspace.write();
                 validations.into_iter().for_each(|(path, result)| {
@@ -107,10 +105,7 @@ pub(crate) fn LocalSources() -> Element {
                     current.validations.insert(path, value);
                 });
             }
-            | Err(error) => {
-                failed.set(true);
-                message.set(error);
-            }
+            | Err(error) => script::notify_dashboard(&error, "error"),
         }
         busy.set(String::new());
     };
@@ -146,9 +141,6 @@ pub(crate) fn LocalSources() -> Element {
                                 }
                             }
                         }
-                    }
-                    if !message().is_empty() {
-                        p { class: if failed() { "error" } else { "small muted" }, role: if failed() { "alert" } else { "status" }, "{message}" }
                     }
                 }
             }

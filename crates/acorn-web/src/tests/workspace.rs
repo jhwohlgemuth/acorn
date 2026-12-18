@@ -7,10 +7,13 @@ use acorn_schema::planning::SourceMode;
 use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
-use acorn_web::session::{FileSet, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
+use acorn_web::session::{
+    BucketStorage, FileSet, ManifestEntry, Selection, StorageBaseline, StoredChanges, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource,
+};
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::{BTreeMap, BTreeSet};
-use serde_json::json;
+use alloc::sync::Arc;
+use serde_json::{json, Value};
 
 fn planning_workspace() -> Workspace {
     let file = |path: &str| SuppliedFile {
@@ -38,9 +41,65 @@ fn planning_workspace() -> Workspace {
                 source,
                 reference: "main".into(),
                 file: false,
+                storage: Default::default(),
+                manifest: Default::default(),
             },
         )]),
         ..Workspace::default()
+    }
+}
+/// A `remote` bucket loaded with a manifest that also lists a file the loader refused and an entry with an invalid blob id.
+fn remote_workspace() -> Workspace {
+    let entry = |path: &str, digit: &str| ManifestEntry {
+        path: path.into(),
+        size: 2,
+        blob: digit.repeat(40),
+        mime: "text/plain".into(),
+    };
+    let source = WorkspaceSource {
+        kind: "github".into(),
+        host: "api.github.com".into(),
+        project: "org/repo".into(),
+        path: String::new(),
+        revision: "b".repeat(40),
+    };
+    let bucket = WorkspaceBucket {
+        source,
+        reference: "main".into(),
+        file: false,
+        storage: BucketStorage::Remote,
+        manifest: Arc::from(vec![
+            entry("b.json", "b"),
+            entry("a.json", "a"),
+            entry("missing.json", "c"),
+            ManifestEntry {
+                blob: "not-a-blob-id".into(),
+                ..entry("c.json", "d")
+            },
+        ]),
+    };
+    let selection = Selection {
+        files: vec![supplied("a.json", "{}"), supplied("b.json", "[]"), supplied("c.json", "{}")],
+        skipped: 0,
+    };
+    Workspace::default().with_bucket(selection, bucket).unwrap()
+}
+fn supplied(path: &str, content: &str) -> SuppliedFile {
+    SuppliedFile {
+        path: path.into(),
+        content: content.into(),
+    }
+}
+/// `workspace` as storage restores it: the given files only, and buckets whose manifests come back separately.
+fn without_bodies(workspace: &Workspace, kept: &[&str]) -> Workspace {
+    Workspace {
+        files: workspace
+            .files
+            .iter()
+            .filter(|file| kept.contains(&file.path.as_str()))
+            .cloned()
+            .collect(),
+        ..workspace.clone()
     }
 }
 
@@ -59,6 +118,20 @@ fn test_batch_files_keep_only_json_files() {
     let files = [file("a/index.json"), file("a/index.yaml"), file("a/notes.md"), file("b/index.json")];
     let paths = batch_files(&files).into_iter().map(|file| file.path).collect::<Vec<_>>();
     assert_eq!(paths, ["a/index.json", "b/index.json"]);
+}
+#[test]
+fn test_bucket_storage_names_round_trip_and_default_to_saved() {
+    for mode in BucketStorage::ALL {
+        assert_eq!(BucketStorage::named(mode.name()), mode);
+        assert_eq!(
+            serde_json::to_value(mode).unwrap(),
+            json!(mode.name()),
+            "interface values spell the stored names"
+        );
+        assert!(!mode.label().is_empty() && !mode.description().is_empty());
+    }
+    assert_eq!(BucketStorage::ALL.first(), Some(&BucketStorage::Saved), "the default is offered first");
+    assert_eq!(BucketStorage::named("unknown"), BucketStorage::Saved);
 }
 #[test]
 fn test_file_format_for_loaded_content() {
@@ -197,6 +270,23 @@ fn test_pdf_planning_assets_are_not_loaded_into_text_tools() {
     assert!(file_loadable(&pikchr, Tool::Diff));
 }
 #[test]
+fn test_pending_bodies_list_missing_manifest_entries_relative_to_their_bucket() {
+    let workspace = remote_workspace();
+    assert!(workspace.pending_bodies().is_empty(), "a loaded bucket holds every body");
+    let restored = without_bodies(&workspace, &["bucket-1/a.json"]);
+    let pending = restored.pending_bodies();
+    assert_eq!(pending.len(), 1);
+    let first = pending.first().unwrap();
+    assert_eq!(first.prefix, "bucket-1");
+    assert_eq!(first.source, workspace.buckets.get("bucket-1").unwrap().source);
+    assert_eq!(
+        first.entries.iter().map(|entry| entry.path.as_str()).collect::<Vec<_>>(),
+        ["b.json"],
+        "entries name files as the repository does"
+    );
+    assert_eq!(first.entries.first().unwrap().blob, "b".repeat(40));
+}
+#[test]
 fn test_planning_folder_matches_only_exact_wiki_names() {
     assert!(planning_folder(".wiki"));
     for name in [".wiki-other", ".wiki-backup", "wiki", ".Wiki", "a.wiki"] {
@@ -215,6 +305,56 @@ fn test_planning_summary_counts_wikis_and_source_modes() {
     assert_eq!(SourceMode::StandaloneWiki.to_string(), "standalone-wiki");
 }
 #[test]
+fn test_remote_bucket_restores_from_its_manifest_without_bodies() {
+    let workspace = remote_workspace();
+    let stored = Workspace {
+        selected: Some("bucket-1/b.json".into()),
+        ..without_bodies(&workspace, &[])
+    };
+    let value = serde_json::to_value(&stored).unwrap();
+    assert_eq!(value.pointer("/buckets/bucket-1/storage"), Some(&json!("remote")));
+    let restored = serde_json::from_value::<Workspace>(value).unwrap().restored();
+    assert_eq!(
+        restored.map(|restored| restored.pending_bodies().first().unwrap().entries.len()),
+        Some(2),
+        "a bucket with no body left restores from its manifest, selecting a file it lists"
+    );
+    let unlisted = Workspace {
+        selected: Some("bucket-1/c.json".into()),
+        ..stored.clone()
+    };
+    assert_eq!(unlisted.restored(), None, "the selection must name a held or listed file");
+    let bare = Workspace {
+        buckets: stored
+            .buckets
+            .iter()
+            .map(|(prefix, bucket)| {
+                let manifest = Arc::default();
+                (prefix.clone(), WorkspaceBucket { manifest, ..bucket.clone() })
+            })
+            .collect(),
+        selected: None,
+        ..stored.clone()
+    };
+    assert_eq!(bare.restored(), None, "a bucket needs files or a manifest");
+    let escaped = Workspace {
+        buckets: stored
+            .buckets
+            .iter()
+            .map(|(prefix, bucket)| {
+                let manifest = Arc::from(vec![ManifestEntry {
+                    path: "elsewhere/b.json".into(),
+                    ..bucket.manifest.first().unwrap().clone()
+                }]);
+                (prefix.clone(), WorkspaceBucket { manifest, ..bucket.clone() })
+            })
+            .collect(),
+        selected: None,
+        ..stored
+    };
+    assert_eq!(escaped.restored(), None, "manifest entries stay inside their bucket");
+}
+#[test]
 fn test_skipped_folder_names_trim_dedupe_and_reject_paths() {
     assert_eq!(skipped_folder_names(DEFAULT_SKIPPED_FOLDERS), [".git", "node_modules", "target"]);
     assert_eq!(
@@ -226,6 +366,68 @@ fn test_skipped_folder_names_trim_dedupe_and_reject_paths() {
         32
     );
     assert!(skipped_folder_names("").is_empty());
+}
+#[test]
+fn test_storage_update_sends_manifests_apart_from_metadata_once() {
+    let workspace = remote_workspace();
+    let full = workspace.storage_update(&StorageBaseline::default()).unwrap();
+    assert_eq!(
+        full.pointer("/manifests/bucket-1")
+            .and_then(Value::as_array)
+            .map(|entries| entries.iter().map(|entry| entry["path"].clone()).collect::<Vec<_>>()),
+        Some(vec![json!("bucket-1/a.json"), json!("bucket-1/b.json")])
+    );
+    assert_eq!(full.pointer("/workspace/buckets/bucket-1/storage"), Some(&json!("remote")));
+    assert_eq!(
+        full.pointer("/workspace/buckets/bucket-1/manifest"),
+        None,
+        "metadata never carries a manifest"
+    );
+    let saved = StorageBaseline::from(&workspace);
+    let selected = Workspace {
+        selected: Some("bucket-1/b.json".into()),
+        ..workspace.clone()
+    };
+    assert_eq!(
+        selected.storage_update(&saved).unwrap().pointer("/manifests"),
+        None,
+        "an unchanged manifest is not sent again"
+    );
+    let kept = Workspace {
+        buckets: workspace
+            .buckets
+            .iter()
+            .map(|(prefix, bucket)| {
+                let storage = BucketStorage::Saved;
+                (prefix.clone(), WorkspaceBucket { storage, ..bucket.clone() })
+            })
+            .collect(),
+        ..workspace.clone()
+    };
+    let promoted = kept.storage_update(&saved).unwrap();
+    assert_eq!(
+        promoted.pointer("/workspace/buckets/bucket-1/storage"),
+        None,
+        "the default mode is omitted"
+    );
+    assert_eq!(promoted.pointer("/manifests"), None, "a mode change keeps the manifest");
+    let restored = without_bodies(&workspace, &["bucket-1/a.json", "bucket-1/c.json"]);
+    let baseline = StorageBaseline::from(&restored);
+    let hydrated = restored
+        .with_bodies(restored.pending_bodies().first().unwrap(), vec![supplied("b.json", "[]")])
+        .unwrap();
+    assert_eq!(
+        hydrated.storage_update(&baseline).unwrap().pointer("/changed/0/path"),
+        Some(&json!("bucket-1/b.json")),
+        "a body storage did not adopt is saved"
+    );
+    let adopted = baseline.with_files(hydrated.files.iter().filter(|file| file.path == "bucket-1/b.json"));
+    assert_eq!(hydrated.storage_update(&adopted), None, "an adopted body counts as stored");
+    let unknown = StorageBaseline::default().with_files(&hydrated.files);
+    assert!(
+        hydrated.storage_update(&unknown).unwrap().pointer("/paths").is_some(),
+        "an unknown baseline stays unknown"
+    );
 }
 #[test]
 fn test_tag_colors_repeat_after_palette_and_ignore_project_order() {
@@ -321,4 +523,91 @@ fn test_visible_file_paths_preserve_matching_hierarchy() {
         vec!["Gold/index.json", "Other/notes.txt"]
     );
     assert!(visible_file_paths(&files, &all, &BTreeSet::new(), None).is_empty());
+}
+#[test]
+fn test_with_bodies_adds_only_listed_missing_files_and_keeps_edits() {
+    let workspace = remote_workspace();
+    let edited = workspace.with_file(supplied("bucket-1/a.json", r#"{"edited":true}"#)).unwrap();
+    let restored = without_bodies(&edited, &["bucket-1/a.json", "bucket-1/c.json"]);
+    let pending = restored.pending_bodies().remove(0);
+    let fetched = vec![supplied("a.json", "{}"), supplied("b.json", "[]"), supplied("unlisted.json", "{}")];
+    let next = restored.with_bodies(&pending, fetched.clone()).unwrap();
+    assert_eq!(
+        next.files.iter().map(|file| (file.path.as_str(), &*file.content)).collect::<Vec<_>>(),
+        [
+            ("bucket-1/a.json", r#"{"edited":true}"#),
+            ("bucket-1/b.json", "[]"),
+            ("bucket-1/c.json", "{}")
+        ],
+        "an edit made while fetching is kept, and an unlisted path is ignored"
+    );
+    assert_eq!(next.selected, restored.selected);
+    let refreshed = Workspace {
+        buckets: restored
+            .buckets
+            .iter()
+            .map(|(prefix, bucket)| {
+                let source = WorkspaceSource {
+                    revision: "c".repeat(40),
+                    ..bucket.source.clone()
+                };
+                (prefix.clone(), WorkspaceBucket { source, ..bucket.clone() })
+            })
+            .collect(),
+        ..restored.clone()
+    };
+    assert_eq!(
+        refreshed.with_bodies(&pending, fetched.clone()),
+        None,
+        "a bucket moved to another commit takes no old bodies"
+    );
+    assert_eq!(restored.without_bucket("bucket-1").with_bodies(&pending, fetched), None);
+}
+#[test]
+fn test_with_bucket_namespaces_the_loader_manifest() {
+    let workspace = remote_workspace();
+    let bucket = workspace.buckets.get("bucket-1").unwrap();
+    assert_eq!(bucket.storage, BucketStorage::Remote);
+    assert_eq!(
+        bucket.manifest.iter().map(|entry| entry.path.as_str()).collect::<Vec<_>>(),
+        ["bucket-1/a.json", "bucket-1/b.json"],
+        "entries for refused files and invalid blob ids are dropped, and the rest sorted into the namespace"
+    );
+}
+#[test]
+fn test_with_storage_changes_only_the_named_bucket() {
+    let workspace = remote_workspace();
+    let saved = workspace.with_storage("bucket-1", BucketStorage::Saved).unwrap();
+    let bucket = saved.buckets.get("bucket-1").unwrap();
+    assert_eq!(bucket.storage, BucketStorage::Saved);
+    assert!(Arc::ptr_eq(&bucket.manifest, &workspace.buckets.get("bucket-1").unwrap().manifest));
+    assert_eq!((&saved.files, &saved.selected), (&workspace.files, &workspace.selected));
+    let update = saved.storage_update(&StorageBaseline::from(&workspace)).unwrap();
+    assert_eq!(update.pointer("/changed"), Some(&json!([])), "a mode change sends metadata alone");
+    assert_eq!(update.pointer("/workspace/buckets/bucket-1/storage"), None);
+    assert_eq!(workspace.with_storage("bucket-9", BucketStorage::Cached), None);
+}
+#[test]
+fn test_with_stored_changes_keeps_the_held_manifest() {
+    let workspace = remote_workspace();
+    let metadata = Workspace {
+        files: Vec::new(),
+        buckets: workspace
+            .buckets
+            .iter()
+            .map(|(prefix, bucket)| {
+                let manifest = Arc::default();
+                (prefix.clone(), WorkspaceBucket { manifest, ..bucket.clone() })
+            })
+            .collect(),
+        ..workspace.clone()
+    };
+    let changes = StoredChanges {
+        changed: vec![supplied("bucket-1/a.json", r#"{"x":1}"#)],
+        removed: Vec::new(),
+        workspace: metadata,
+    };
+    let next = workspace.with_stored_changes(changes).unwrap();
+    let manifest = |workspace: &Workspace| Arc::clone(&workspace.buckets.get("bucket-1").unwrap().manifest);
+    assert!(Arc::ptr_eq(&manifest(&next), &manifest(&workspace)));
 }

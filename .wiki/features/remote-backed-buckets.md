@@ -28,13 +28,14 @@ All three modes share one manifest and one content-addressed file store, so chan
 
 # Current evidence
 
-Source inspection at `ce76430d` on 2026-12-18, then RWB-01..06 implemented on the same day on top of `a790d9ca`.
+Source inspection at `ce76430d` on 2026-12-18. RWB-01..06 were implemented the same day on top of `a790d9ca` and committed as `a889fee4`; RWB-07..10 were implemented on top of `a889fee4`.
 
-- **Loading.** `loadRemoteBucket` in [remote.js](../../crates/acorn-web/assets/remote.js) lists the tree (GitHub `git/trees` recursive, GitLab `repository/tree` keyset pages), filters supported paths, then downloads every file: GitHub one `git/blobs/{sha}` request per file, GitLab GraphQL batches of 50 with REST fallback. Text becomes UTF-8 strings. PNG, JPEG, WebP and `.wiki` PDF bytes are registered as Blobs in the `window.acornAssets` registry ([effects.js](../../crates/acorn-web/assets/effects.js)), and the file content is a `workspace-asset:<mime>;<size>;<hash>` reference. Limits: 10,000 files, 16 MiB per file, 256 MiB total. The result records `source` (provider, host, project, path, commit `revision`), and [session.rs](../../crates/acorn-web/src/session.rs) keeps it as `WorkspaceSource`/`WorkspaceBucket`. Git blob ids (`sha`/`id`) are read but not kept.
-- **Saving.** The save effect in [main.rs](../../crates/acorn-web/src/main.rs) compares the workspace with a `StorageBaseline` and sends only new file contents, plus metadata or the path list when they changed; it skips saves that persist nothing. [workspace-storage.js](../../crates/acorn-web/assets/workspace-storage.js) keeps the last metadata and paths, writes changed files to IndexedDB `acorn.workspace` schema 2 (`files` keyed by path; assets as `Blob` with their reference), writes `state`, and falls back to one localStorage key below 33 MiB, with assets inlined as `data:` URLs. There is still no way to opt out of saving.
+- **Loading.** `loadRemoteBucket` in [remote.js](../../crates/acorn-web/assets/remote.js) lists the tree (GitHub `git/trees` recursive, GitLab GraphQL `blobs` with `sha`, or REST `repository/tree` keyset pages), filters supported paths, then downloads every file. GitHub reads go through `fetchRemoteBlobs`: `raw.githubusercontent.com` at the commit without a token, `git/blobs/{sha}` with one, `cache: "no-store"`, shared in-flight requests, and each body checked against its git blob id. GitLab uses GraphQL batches of 50 (checked, with a mismatch read again by path) and REST fallback (LFS reads unchecked). Text becomes UTF-8 strings. PNG, JPEG, WebP and `.wiki` PDF bytes are registered as Blobs in the `window.acornAssets` registry ([effects.js](../../crates/acorn-web/assets/effects.js)), and the file content is a `workspace-asset:<mime>;<size>;<hash>` reference. Limits: 10,000 files, 16 MiB per file, 256 MiB total. The result records `source` (provider, host, project, path, commit `revision`), and [session.rs](../../crates/acorn-web/src/session.rs) keeps it as `WorkspaceSource`/`WorkspaceBucket`. The result also has a `manifest` (path, size, blob id, mime per stored file); [load-remote-bucket.js](../../crates/acorn-web/assets/scripts/load-remote-bucket.js) sends it beside `ok`, because `Selection` denies unknown fields, and `StagedBucket::stage` namespaces it into `WorkspaceBucket.manifest` with the `BucketStorage` mode chosen in the load dialog (default `Saved`, remembered for the session). Rate-limited responses raise `RemoteRateLimitError` with the reset time. `acornRemote.hydrate` fetches manifest entries again from the pinned commit through `fetchRemoteBlobs` and reports each failure per file.
+- **Saving.** The save effect in [main.rs](../../crates/acorn-web/src/main.rs) compares the workspace with a `StorageBaseline` and sends only new file contents, plus metadata or the path list when they changed; it skips saves that persist nothing. [workspace-storage.js](../../crates/acorn-web/assets/workspace-storage.js) keeps the last metadata and paths, writes IndexedDB `acorn.workspace` schema 3: `files` (one record per path: an overlay body, or a pointer `{ path, blob }`), `blobs` (bodies by git blob id, written once), `manifests` (per bucket: source, mode, upstream entries) and `state`. Rust sends a bucket's loader manifest under `manifests` only when it changes and never in saved metadata; a bucket without one is described from its files (SHA-1, or SHA-256 for 64-digit ids). An unchanged file of a `remote` bucket has no record; its verified body stays in memory by blob id, so a revert in another window needs no fetch. Moving a bucket into or out of `remote` rewrites its files in one transaction with the mode; `saved` ↔ `cached` changes only the manifest. The localStorage fallback stores the same way. Each bucket row offers the three modes and shows the bytes it keeps (`bucketBytes`); promotion to `saved` fetches missing bodies first and keeps the mode unless all arrive.
+- **Restore.** A restore returns `remote` buckets with their manifests and without unchanged bodies. `Workspace::pending_bodies` lists what is missing, [main.rs](../../crates/acorn-web/src/main.rs) fetches it per bucket with a progress panel, merges it with `Workspace::with_bodies` (never replacing an edit), and storage adopts `remote` bodies (`StorageBaseline::with_files`) so saving neither hashes nor writes them. Unreadable bodies are listed with their reason and the bucket stays loaded. The selection may name a file still being fetched.
 - **Cross-window sync.** A save stores a notice (previous and new revision, changed, removed and, when the set changed, all paths) under `acorn.workspace.changed.v1`. Other windows read only those records and apply them with `Workspace::with_stored_changes`; a revision gap or unusable notice falls back to a full restore.
 - **Derived views.** Planning, planning search, planning sources and the research graph read a `FileSet` memo (paths and content pointers, plus sources and buckets), so selection changes do not rebuild them.
-- **Repository facts checked 2026-12-18.** `raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}` answers a simple GET with `access-control-allow-origin: *`, but answers the `Authorization` preflight with 403, so token-authenticated reads must stay on the API. GitHub's REST limit is 60 requests an hour without a token and 5,000 with one ([rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)). The current loader exceeds 60 requests for any bucket over about 58 files without a token. GitHub tree `sha` and GitLab tree `id` are git blob ids, so file bodies can be verified and keyed by them.
+- **Repository facts checked 2026-12-18.** `raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}` answers a simple GET with `access-control-allow-origin: *`, but answers the `Authorization` preflight with 403, so token-authenticated reads must stay on the API. GitHub's REST limit is 60 requests an hour without a token and 5,000 with one ([rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)). Since RWB-08 a tokenless public bucket uses three API requests regardless of size. GitHub tree `sha` and GitLab tree `id` are git blob ids, so file bodies can be verified and keyed by them.
 
 ## Scale measurements
 
@@ -50,6 +51,12 @@ Source inspection at `ce76430d` on 2026-12-18, then RWB-01..06 implemented on th
 | Planning open | 437 ms | 630 ms; profiled side by side both builds spend about 600 ms in Rust |
 | Reload restore | 2,750 ms, longest task 1,184 ms | 1,201 ms, 499 ms |
 | WASM memory, loaded / reloaded | 782 / 284 MiB | 141 / 52 MiB |
+
+After RWB-07/08 (5 runs, same machine): first save 527 ms (SHA-1 over 54 MiB added about 70 ms), edit save 321 ms with a 64 ms longest task, second-window sync 59 ms, reload restore 977 ms, memory unchanged. Load measured 1.66 s, but the fixture now serves raw bytes rather than base64 API JSON, so it is not comparable.
+
+After RWB-09 (5 runs, `saved` mode): load 1.83 s, first save 605 ms, selection 154 ms (longest task 60 ms), edit save 332 ms (67 ms), second-window sync 67 ms, Planning 461 ms, reload 1,004 ms, WASM 143 / 53 MiB.
+
+After RWB-10, `remote` mode (3 runs, scratch harness on the same fixture): load 1.71 s, first save 221 ms storing 2 files and no blobs, reload to all 1,140 files 1,454 ms with 1,138 raw fetches, promotion to `saved` 410 ms writing 1,140 records and 1,114 blobs (55,694 KiB kept). The two files kept as overlay bodies in `remote` mode are CSVs that begin with a UTF-8 byte-order mark: decoding drops it, so their text no longer matches the blob id and they are stored as edits, which is safe but costs 10 KB.
 
 Remaining costs, not planned here: opening Planning spends about 0.6 s building the portfolio on first view; a selection change still sends about 190 KB of metadata (validation results); the first save still sends 11.7 MB of text. Eager hydration of all bodies (D4) is therefore within budget for this repository.
 
@@ -94,20 +101,19 @@ Planning, search, validation and the graph assume every body is present. The fir
 
 # Decisions
 
-Recommended defaults. The owner may change them before the phase that uses each one starts.
+The owner accepted D1–D4 and rejected D5 on 2026-12-18.
 
-- **D1, default mode.** New loads default to **Keep a local copy** (today's behavior, local-first). The load dialog offers the other two modes, and the choice is remembered for the session only.
-- **D2, `cached` rung.** Included, opt-in. It is the gradual path from `remote` to `saved`.
-- **D3, no hidden copies in `remote`.** Requests use `cache: "no-store"`, and nothing is written to the Cache API or a service worker cache (coordinate with [BWP-08](../refactors/browser-performance.md#bwp-08--cache-hashed-assets-for-repeat-visits), which must exclude repository hosts).
-- **D4, eager hydration first.** Lazy per-view hydration is gated on measurements.
-- **D5, no write-back.** Pushing edits to GitHub or GitLab is out of scope.
+- **D1, default mode (accepted).** New loads default to **Keep a local copy** (today's behavior, local-first). The load dialog offers the other two modes, and the choice is remembered for the session only.
+- **D2, `cached` rung (accepted).** Included, opt-in. It is the gradual path from `remote` to `saved`.
+- **D3, no hidden copies in `remote` (accepted).** Requests use `cache: "no-store"`, and nothing is written to the Cache API or a service worker cache (coordinate with [BWP-08](../refactors/browser-performance.md#bwp-08--cache-hashed-assets-for-repeat-visits), which must exclude repository hosts).
+- **D4, eager hydration first (accepted).** Lazy per-view hydration is gated on measurements.
+- **D5, write-back (rejected as out of scope).** Pushing local edits back to GitHub or GitLab belongs on the long-term plan. These phases do not build it, but they must not prevent it: manifests keep the pinned commit and upstream blob ids, and the overlay keeps every edited path, which together are the base a later commit or merge request needs. Write-back gets its own plan once RWB-11 lands; see Later work.
 
 # Dependencies and boundaries
 
-- RWB-15 shares the browser release measurement lock with [BWP-03](../refactors/browser-performance.md#bwp-03--measure-the-rust-operation-path-on-bundled-examples). Run them one after the other on the same build.
-- RWB-07 builds on the incremental save protocol and asset references already in place; it must keep `changeNotice`/`restoreChanges` and asset Blobs working.
-- RWB-08 changes the GitHub read path. The CLI's [authenticated bucket downloads](repository-bucket-credentials.md) (RBC) are native and do not share files.
-- Storage schema changes (RWB-07) must keep migration from schema 2 and the localStorage fallback. They serialize with any [ABW](acorn-browser-workspace/index.md) phase that writes `workspace-storage-smoke.mjs`.
+- RWB-15 holds the browser release measurement lock while it measures; other release measurements, such as [BWP-05](../refactors/browser-performance.md#bwp-05--measure-web-release-optimization-settings), run before or after it, not alongside.
+- The CLI's [authenticated bucket downloads](repository-bucket-credentials.md) (RBC) are native and do not share files with the browser read path.
+- Storage schema changes (RWB-12) must keep migration from schemas 2 and 3 and the localStorage fallback. They serialize with any [ABW](acorn-browser-workspace/index.md) phase that writes `workspace-storage-smoke.mjs`.
 - WebMCP tools see the same in-memory workspace. An unavailable body is reported as unavailable rather than as empty content.
 
 # Validation
@@ -127,57 +133,17 @@ Recommended defaults. The owner may change them before the phase that uses each 
 - With the ACORN `.wiki` loaded, an edit or selection change still has no main-thread task over 100 ms, and second-window sync stays under 250 ms (met after RWB-06 with 90, 72 and 85 ms; RWB-15 rechecks).
 - The `acorn-web` README describes the modes, the privacy guarantees and the measured budgets.
 
+# Later work
+
+- **Write-back (D5, long-term).** Commit local edits to GitHub or open a GitLab merge request from the browser. It needs a token with write scope, the pinned commit and upstream blob ids kept by manifests, and the overlay's edited paths. It gets its own plan after RWB-11 lands, so conflicts with upstream changes are already detected.
+
 # Execution phases
-
-## RWB-07 — Store manifests and content-addressed file bodies
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none (the incremental save protocol it builds on has landed)
-- Exact write set: `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/scripts/workspace-storage-browser.test.mjs`, `crates/acorn-web/scripts/indexeddb-smoke.mjs`
-- Primary integration lock: IndexedDB workspace schema
-- Outcome: Schema 3 adds `manifests` (per bucket: source, mode, entries) and `blobs` (by git blob id). `files` holds the overlay only. Saving writes a body only when its blob id is new. Migration from schema 2 moves repository files into `blobs` when their bucket has a source, and leaves the rest in the overlay. The localStorage fallback stores the manifest and overlay only.
-- Focused validation: node tests for migration, deduplication across buckets, overlay precedence and garbage collection of unreferenced blobs, plus the browser storage test and the IndexedDB smoke.
-- Handoff: Document the schema in the README storage section.
-
-## RWB-08 — Return a manifest and fetch bodies by blob id
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: none (the loader contract is independent of storage)
-- Exact write set: `crates/acorn-web/assets/remote.js`, `crates/acorn-web/assets/remote.test.mjs`, `crates/acorn-web/assets/scripts/load-remote-bucket.js`
-- Primary integration lock: remote loader contract
-- Outcome: `loadRemoteBucket` also returns the manifest (path, size, blob id, mime). A new `fetchRemoteBlobs(source, entries, options)` verifies git blob ids, shares in-flight requests, honors `cache: "no-store"`, uses `raw.githubusercontent.com` by commit for tokenless public GitHub reads, and reports rate-limit resets. The existing eager load is built on it.
-- Focused validation: `node --test crates/acorn-web/assets/remote.test.mjs` with fixtures for raw and API paths, a hash mismatch, a 403 rate limit with reset headers, GitLab batches, and a 61-file tokenless GitHub bucket.
-- Handoff: Record that tokenless GitHub loading is no longer bound by the API limit.
-
-## RWB-09 — Keep remote buckets in memory and rehydrate them on reload
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-07, RWB-08
-- Exact write set: `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/scripts/restore-workspace-snapshot.js`, `crates/acorn-web/src/tests/workspace.rs`
-- Primary integration lock: workspace signal model
-- Outcome: `WorkspaceBucket` gains `storage` (`Remote`, `Cached`, `Saved`) and its manifest. Saving a `Remote` bucket sends its manifest and edited files only. Restore shows the tree from the manifest at once, then fetches the bodies from the pinned commit with progress. Unavailable bodies are marked per file, and the bucket stays loaded.
-- Focused validation: Rust tests for update contents per mode. A browser test where a `remote` bucket reloads from fixtures and IndexedDB holds no body for it.
-- Handoff: RWB-10 adds the controls. Until then the mode is set only by the loader option.
-
-## RWB-10 — Choose and change a bucket's storage mode
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-09
-- Exact write set: `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/scripts/buckets-smoke.mjs`
-- Primary integration lock: workspace bucket controls
-- Outcome: The load dialog offers the three modes (default per D1). Each bucket shows its mode and offers the other two. Promotion writes bodies in memory, fetches the missing ones with progress, and flips the mode at the end. Demotion flips the mode and then collects unreferenced bodies. Storage status shows bytes per bucket.
-- Focused validation: `buckets-smoke.mjs` covering `remote` → `saved` → offline reload → `remote`, with edits kept throughout, at `/` and `/acorn`.
-- Handoff: Record the promotion time for the ACORN wiki.
 
 ## RWB-11 — Refresh a remote bucket to a newer commit with local edits
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: RWB-10
+- Prerequisites: none (storage modes and rehydration landed 2026-12-18)
 - Exact write set: `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/remote.js`, `crates/acorn-web/src/tests/workspace.rs`, `crates/acorn-web/scripts/buckets-smoke.mjs`
 - Primary integration lock: workspace bucket controls
 - Outcome: Refresh compares blob ids, fetches only changed bodies, and lists edited files whose upstream changed, with keep local, take upstream, or download both. Edited files are marked "changed locally" in the tree.
@@ -186,12 +152,12 @@ Recommended defaults. The owner may change them before the phase that uses each 
 
 ## RWB-12 — Keep fetched files for partial offline use
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: RWB-10; D2 confirmed
-- Exact write set: `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/scripts/buckets-smoke.mjs`
+- Prerequisites: none (D2 accepted; `cached` mode landed 2026-12-18)
+- Exact write set: `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/scripts/buckets-smoke.mjs`
 - Primary integration lock: IndexedDB workspace schema
-- Outcome: In `cached` mode each fetched body is written to `blobs` in batches. Offline reload shows cached files and marks the rest as unavailable.
+- Outcome: A `cached` bucket already keeps every body it holds at its next save, and an offline reload shows them and lists the rest as unavailable. This phase writes fetched bodies to `blobs` in batches while a fetch runs, so an interrupted or partly failed fetch keeps what arrived, and covers the offline reload in a smoke.
 - Focused validation: storage tests for batched writes, and a buckets smoke offline reload after opening a subset.
 - Handoff: none.
 
@@ -199,7 +165,7 @@ Recommended defaults. The owner may change them before the phase that uses each 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RWB-09, and scale-smoke or RWB-15 numbers showing eager hydration over budget for a real repository (the ACORN `.wiki` is within budget; see Scale measurements)
+- Prerequisites: scale-smoke or RWB-15 numbers showing eager hydration over budget for a real repository (the ACORN `.wiki` is within budget; see Scale measurements)
 - Exact write set: `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/details.rs`, `crates/acorn-web/src/media.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/src/tests/workspace.rs`
 - Primary integration lock: workspace file content model
 - Outcome: `remote` buckets hydrate `.wiki` Markdown first and every other body when a file is opened. File views show a loading state, and memory is bounded by an LRU that never evicts edited files.
@@ -221,7 +187,7 @@ Recommended defaults. The owner may change them before the phase that uses each 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RWB-10, RWB-11; RWB-12 if D2 holds
+- Prerequisites: RWB-11, RWB-12
 - Exact write set: `crates/acorn-web/scripts/workspace-scale-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/remote-backed-buckets.md`
 - Primary integration lock: browser release measurements
 - Outcome: The scale smoke runs the ACORN wiki in each mode. The privacy check from Validation passes. The README documents modes, guarantees, rate limits and budgets.

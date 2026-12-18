@@ -25,6 +25,8 @@ fn workspace() -> Workspace {
                         },
                         reference: "main".into(),
                         file: false,
+                        storage: Default::default(),
+                        manifest: Default::default(),
                     },
                 )
             })

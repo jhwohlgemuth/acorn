@@ -18,7 +18,7 @@ use acorn_web::{
     presentation::{items, text},
     research_index::{CatalogSort, Project, ResearchIndex},
     search::{SearchOptions, SearchPattern},
-    session::{self, FileSet, Selection, SuppliedFile, Workspace, WorkspaceBucket},
+    session::{self, BucketStorage, FileSet, ManifestEntry, Selection, SuppliedFile, Workspace, WorkspaceBucket},
 };
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
@@ -39,6 +39,8 @@ const FILE_KIND_FILTERS: [(Option<MimeType>, &str, &str, &str); 7] = [
     (None, "other", "Other", "Other files"),
 ];
 const IDENTIFIER_COLOR_COUNT: usize = 8;
+/// Storage mode the load dialog offers first: the default until a person chooses another, then that choice for the rest of the session.
+static LOAD_STORAGE: GlobalSignal<BucketStorage> = Signal::global(BucketStorage::default);
 pub(crate) const TAG_COLOR_COUNT: usize = 8;
 /// Outcome shown by the home loader status banner.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -131,32 +133,38 @@ impl PickedSelection {
 impl StagedBucket {
     /// Add the next bucket of a configured batch to this staged workspace.
     ///
-    /// `response` is the bucket loader's reply: an object with an `error` message, an object whose `ok` result is merged with [`StagedBucket::stage`], or a transport failure.
+    /// `response` is the bucket loader's reply: an object with an `error` message, an object whose `ok` result and `manifest` are merged with
+    /// [`StagedBucket::stage`] in `storage` mode, or a transport failure.
     /// Any refusal names `label` and says that nothing from the batch was added, so the first failure ends the batch with the live workspace unchanged.
-    pub(crate) fn fold(self, label: &str, response: Result<Value, String>) -> Result<Self, String> {
+    pub(crate) fn fold(self, label: &str, response: Result<Value, String>, storage: BucketStorage) -> Result<Self, String> {
         let loaded =
             response
                 .map_err(|_| "Could not load this repository.".to_string())
                 .and_then(|value| match value.get("error").and_then(Value::as_str) {
                     | Some(error) => Err(error.to_owned()),
-                    | None => Ok(value.get("ok").cloned().unwrap_or(Value::Null)),
+                    | None => Ok(value),
                 });
         loaded
-            .and_then(|loaded| Self::stage(&self.workspace, &loaded))
+            .and_then(|value| {
+                let ok = value.get("ok").unwrap_or(&Value::Null);
+                Self::stage(&self.workspace, ok, value.get("manifest").unwrap_or(&Value::Null), storage)
+            })
             .map(|next| Self {
                 downloaded: self.downloaded.saturating_add(next.downloaded),
                 workspace: next.workspace,
             })
             .map_err(|reason| format!("Loading stopped at {label}. No bucket from this configuration was added. {reason}"))
     }
-    /// Merge one remote-loader `ok` result onto `base`.
+    /// Merge one remote-loader `ok` result onto `base` as a bucket kept in `storage` mode, described by the loader's `manifest`.
     ///
+    /// An invalid or missing manifest leaves the bucket without one, and storage then describes it from its files.
     /// The result is refused when it lists no files, is not a valid [`Selection`], reports an unavailable download or a
     /// limit or content rejection, lacks repository provenance, or would push the combined workspace over its limits.
     /// Each refusal is the message the bucket loader shows, and `base` is never changed.
-    pub(crate) fn stage(base: &Workspace, loaded: &Value) -> Result<Self, String> {
+    pub(crate) fn stage(base: &Workspace, loaded: &Value, manifest: &Value, storage: BucketStorage) -> Result<Self, String> {
+        let entries = serde_json::from_value::<Vec<ManifestEntry>>(manifest.clone()).unwrap_or_default();
         let bucket = serde_json::from_value::<WorkspaceBucket>(
-            json!({"source":loaded.get("source"),"reference":loaded.get("reference"),"file":loaded.get("file")}),
+            json!({"source":loaded.get("source"),"reference":loaded.get("reference"),"file":loaded.get("file"),"storage":storage,"manifest":entries}),
         );
         let unavailable = loaded.get("unavailable").and_then(Value::as_u64).unwrap_or(0);
         let reasons = loaded.get("reasons");
@@ -253,9 +261,71 @@ async fn batch_results(tool: Tool, template: Request, files: &[SuppliedFile]) ->
     results
 }
 #[component]
-fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> Element {
+fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketStorage)>) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
+    let storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
+    // Bytes each bucket keeps in browser storage, read again after every save.
+    let kept = use_resource(move || async move {
+        let _saved = storage_status.read();
+        script::stored_bucket_bytes().await.unwrap_or_default()
+    });
+    let mut changing = use_signal(|| None::<(String, String)>);
+    let mut mode_error = use_signal(String::new);
+    // A kept copy needs every body, so promotion to `Saved` fetches the missing ones first and keeps the mode unless all arrive.
+    // Storage then writes or drops the bucket's bodies on the next save, in one transaction with the mode.
+    let change = move |prefix: String, storage: BucketStorage| {
+        spawn(async move {
+            mode_error.set(String::new());
+            let pending = workspace
+                .peek()
+                .pending_bodies()
+                .into_iter()
+                .find(|bucket| bucket.prefix == prefix && storage == BucketStorage::Saved);
+            let fetched = match pending {
+                | Some(pending) => {
+                    let total = pending.entries.len();
+                    changing.set(Some((prefix.clone(), format!("Fetching 0 of {total} files from the pinned commit…"))));
+                    let shown = prefix.clone();
+                    let answer = script::hydrate_bucket(&pending, move |progress| {
+                        let completed = progress.get("completed").and_then(Value::as_u64).unwrap_or(0);
+                        changing.set(Some((
+                            shown.clone(),
+                            format!("Fetching {completed} of {total} files from the pinned commit…"),
+                        )));
+                    })
+                    .await
+                    .unwrap_or_default();
+                    let files = serde_json::from_value::<Vec<SuppliedFile>>(answer.get("files").cloned().unwrap_or_default()).unwrap_or_default();
+                    let failures = answer.get("unavailable").and_then(Value::as_array).cloned().unwrap_or_default();
+                    let reason = failures
+                        .first()
+                        .and_then(|failure| failure.get("reason"))
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned();
+                    if failures.is_empty() {
+                        workspace.peek().with_bodies(&pending, files)
+                    } else {
+                        mode_error.set(format!(
+                            "{} files could not be fetched, so {prefix} keeps its mode. {reason}",
+                            failures.len()
+                        ));
+                        None
+                    }
+                }
+                | None => Some(workspace.peek().clone()),
+            };
+            if let Some(next) = fetched.and_then(|next| next.with_storage(&prefix, storage)) {
+                let content = next.content();
+                if next.selected_file().is_some() && *input.peek() != content {
+                    input.set(content);
+                }
+                workspace.set(next);
+            }
+            changing.set(None);
+        });
+    };
     let snapshot = workspace();
     let sources = snapshot.planning_sources();
     let buckets = snapshot
@@ -273,7 +343,8 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
                 .fold((0_usize, 0_usize), |(count, bytes), file| {
                     (count.saturating_add(1), bytes.saturating_add(file.size()))
                 });
-            (prefix, bucket, count, bytes, wikis)
+            let stored = kept.read().as_ref().and_then(|kept| kept.get(&prefix).copied());
+            (prefix, bucket, count, bytes, wikis, stored)
         })
         .collect::<Vec<_>>();
     let bucket_count = buckets.len();
@@ -300,7 +371,8 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
                         div { dt { span { "Files" } span { class: "bucket-capacity-value", "{file_usage}" } } dd { progress { value: "{file_count}", max: "{file_limit}", title: "{file_usage}", "aria-label": "Files: {file_usage}" } } }
                         div { dt { span { "Storage" } span { class: "bucket-capacity-value", "{storage_usage}" } } dd { progress { value: "{storage_bytes}", max: "{storage_limit}", title: "{storage_usage}", "aria-label": "Storage: {storage_usage}" } } }
                     }
-                    for (prefix, bucket, count, bytes, wikis) in buckets {
+                    if !mode_error().is_empty() { p { class: "error", role: "alert", "{mode_error}" } }
+                    for (prefix, bucket, count, bytes, wikis, stored) in buckets {
                         div { class: "bucket-source", key: "{prefix}",
                             div { class: "bucket-source-heading",
                                 div { class: "bucket-source-identity",
@@ -312,12 +384,20 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
                                 }
                                 span { class: "bucket-source-size", "{count} files · {bytes / 1024} KiB"
                                     if wikis > 0 { span { class: "bucket-source-planning", " · " Icon { name: "planning" } "{wikis} planning " if wikis == 1 { "wiki" } else { "wikis" } } }
+                                    if let Some(stored) = stored { span { class: "bucket-source-kept", " · {stored / 1024} KiB kept locally" } }
                                 }
+                            }
+                            div { class: "bucket-source-mode",
+                                ChoiceField { label: "Keep", value: bucket.storage.name().to_owned(), disabled: loading || changing().is_some(), choices: BucketStorage::ALL.iter().map(|mode| (mode.name().to_owned(), mode.label().to_owned(), mode.description())).collect(), width: 140, widths: Vec::new(), onchange: {
+                                    let prefix = prefix.clone();
+                                    move |value: String| change(prefix.clone(), BucketStorage::named(&value))
+                                } }
+                                if let Some((busy, progress)) = changing() { if busy == prefix { p { class: "small muted", role: "status", "{progress}" } } }
                             }
                             crate::snapshot::SnapshotSave { source: Some(bucket.source.clone()), disabled: loading }
                             div { class: "actions bucket-source-actions",
                                 button { disabled: loading || bucket.load_url().is_none(), title: if bucket.load_url().is_none() { "Reload the original URL to restore this older bucket's branch selection" } else { "Review and refresh this source" }, onclick: move |_| {
-                                    if let Some(url) = bucket.load_url() { onrefresh.call((url, bucket.reference.clone())); }
+                                    if let Some(url) = bucket.load_url() { onrefresh.call((url, bucket.reference.clone(), bucket.storage)); }
                                 }, "Refresh…" }
                                 button { class: "danger", disabled: loading, onclick: move |_| {
                                     let next = workspace().without_bucket(&prefix); input.set(next.content()); workspace.set(next);
@@ -571,9 +651,9 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     let mut remote_url = use_signal(String::new);
     let mut remote_ref = use_signal(String::new);
     let mut remote_scope = use_signal(|| "bucket");
+    let mut remote_storage = use_signal(|| *LOAD_STORAGE.peek());
     let mut remote_diagnostic = use_signal(|| Value::Null);
     let mut remote_error = use_signal(String::new);
-    let mut remote_success = use_signal(String::new);
     let mut remote_loading = use_signal(|| false);
     let mut remote_progress = use_signal(|| json!({"stage":"Connecting to repository…"}));
     let mut credential_host = use_signal(String::new);
@@ -617,7 +697,6 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     use_future(move || async move {
         let mut channel = script::workspace_picker_channel();
         while let Ok(picked) = channel.recv::<PickedSelection>().await {
-            remote_success.set(String::new());
             let (recognized, batch) = picked.split();
             if let Some((name, buckets)) = recognized {
                 let text = format!(
@@ -714,7 +793,6 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 button { r#type: "button", class: "source-close", "aria-label": "Close content loader", onclick: move |_| close_url(), "×" }
             }
             UrlFileInput { limit: FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
-                remote_success.set(String::new());
                 let next = workspace().replace(Selection { files: vec![file], skipped: 0 });
                 input.set(next.content()); workspace.set(next); report_load(message, message_tone, "File loaded. Choose Portfolio to validate and explore activities.".into(), LoadTone::Success); close_url();
             } }
@@ -727,7 +805,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
         form { class: "remote-loader", onsubmit: move |event| async move {
             event.prevent_default();
             if !remote_loading() {
-            remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); remote_success.set(String::new()); message.set(String::new());
+            remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); message.set(String::new());
             remote_progress.set(json!({"stage":"Connecting to repository…"}));
             let before = workspace();
             let requested_ref = remote_ref();
@@ -748,7 +826,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                         acre_file.set(name); acre_preview.set(Some(read));
                     }
                     else {
-                        match StagedBucket::stage(&before, value.get("ok").unwrap_or(&Value::Null)) {
+                        match StagedBucket::stage(&before, value.get("ok").unwrap_or(&Value::Null), value.get("manifest").unwrap_or(&Value::Null), remote_storage()) {
                             Ok(staged) => {
                                 remote_progress.set(json!({"stage":format!("Validating {} downloaded files…", staged.downloaded)}));
                                 let mut next = staged.validated().await;
@@ -756,7 +834,9 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                     remote_error.set("Workspace changed while loading. Existing data was preserved; try again.".into());
                                 } else {
                                     next.selected = workspace.read().selected.clone().filter(|path| next.files.iter().any(|file| &file.path == path)).or(next.selected);
-                                    remote_success.set(format!("{} buckets · {} files · {} entries skipped · 0 downloads unavailable.", next.buckets.len(), next.files.len(), next.skipped));
+                                    let loaded = format!("{} buckets · {} files · {} entries skipped · 0 downloads unavailable.", next.buckets.len(), next.files.len(), next.skipped);
+                                    let kind = if next.skipped == 0 { "success" } else { "warning" };
+                                    script::notify_dashboard(&loaded, kind);
                                     input.set(next.content()); workspace.set(next);
                                 }
                             },
@@ -772,6 +852,14 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             div { class: "remote-scope",
                 ChoiceField { label: "Load", value: remote_scope().to_owned(), disabled: remote_loading(), choices: vec![("bucket".to_owned(), "Bucket".to_owned(), "Projects and any planning wiki"), ("wiki".to_owned(), "Wiki only".to_owned(), "Only the .wiki folder at the target"), ("acre".to_owned(), "ACRE".to_owned(), "The buckets an ACRE configuration file lists")], width: 96, widths: Vec::new(), onchange: move |value: String| remote_scope.set(match value.as_str() { "wiki" => "wiki", "acre" => "acre", _ => "bucket" }) }
                 p { class: "small muted", if remote_scope() == "wiki" { "Loads only the .wiki folder at the repository or folder URL; projects stay out." } else if remote_scope() == "acre" { "Lists the buckets an ACRE configuration file declares, then loads its GitHub and GitLab buckets together once you confirm." } else { "Loads research projects and any .wiki planning folders at the target." } }
+            }
+            div { class: "remote-storage",
+                ChoiceField { label: "Keep", value: remote_storage().name().to_owned(), disabled: remote_loading(), choices: BucketStorage::ALL.iter().map(|mode| (mode.name().to_owned(), mode.label().to_owned(), mode.description())).collect(), width: 140, widths: Vec::new(), onchange: move |value: String| {
+                    let storage = BucketStorage::named(&value);
+                    remote_storage.set(storage);
+                    *LOAD_STORAGE.write() = storage;
+                } }
+                p { class: "small muted", "{remote_storage().description()}" }
             }
             label { class: "field", "Repository or URL" input { r#type: "text", required: true, disabled: remote_loading(), value: remote_url(), oninput: move |event| remote_url.set(event.value()), list: "bucket-repositories", autocomplete: "off", placeholder: if remote_scope() == "acre" { "https://github.com/owner/repo/blob/main/.acorn.yaml" } else { "owner/repo or https://gitlab.example.org/group/project" }, spellcheck: "false" } }
             datalist { id: "bucket-repositories", for repository in &history.read().repositories { option { value: repository.clone() } } }
@@ -851,7 +939,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                 let requests = acre_requests.clone();
                                 async move {
                                     if !remote_loading() && !requests.is_empty() {
-                                        remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); remote_success.set(String::new()); message.set(String::new());
+                                        remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); message.set(String::new());
                                         let before = workspace();
                                         let total = requests.len();
                                         let mut staged = Ok(StagedBucket { downloaded: 0, workspace: before.clone() });
@@ -868,7 +956,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                                         remote_progress.set(value);
                                                     }).await;
                                                     if let Some(saved) = response.as_ref().ok().and_then(|value| serde_json::from_value::<BucketHistory>(value.get("history").cloned().unwrap_or(Value::Null)).ok()) { history.set(saved); }
-                                                    current.fold(&label, response)
+                                                    current.fold(&label, response, remote_storage())
                                                 },
                                                 Err(reason) => Err(reason),
                                             };
@@ -882,7 +970,9 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                                 } else {
                                                     next.selected = workspace.read().selected.clone().filter(|path| next.files.iter().any(|file| &file.path == path)).or(next.selected);
                                                     let unsupported = acre_unsupported;
-                                                    remote_success.set(format!("Loaded {total} configured entries · {} buckets · {} files · {} entries skipped · {unsupported} unsupported entries not loaded.", next.buckets.len(), next.files.len(), next.skipped));
+                                                    let loaded = format!("Loaded {total} configured entries · {} buckets · {} files · {} entries skipped · {unsupported} unsupported entries not loaded.", next.buckets.len(), next.files.len(), next.skipped);
+                                                    let kind = if next.skipped == 0 && unsupported == 0 { "success" } else { "warning" };
+                                                    script::notify_dashboard(&loaded, kind);
                                                     input.set(next.content()); workspace.set(next); acre_preview.set(None);
                                                 }
                                             },
@@ -897,7 +987,6 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                     }
                 }
             }
-            if !remote_success().is_empty() { div { class: "status bucket-success", role: "status", span { "{remote_success}" } } }
             div { class: "actions small muted remote-history", span { "Recent inputs are remembered in this browser." }
                 button { r#type: "button", class: "small danger", disabled: remote_loading() || (history.read().repositories.is_empty() && history.read().refs.is_empty()), onclick: move |_| {
                     script::clear_remote_history(); history.set(BucketHistory::default());
@@ -931,9 +1020,9 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
         }
         if !message().is_empty() { LoadStatus { text: message(), tone: message_tone(), ondismiss: move |_| message.set(String::new()) } }
         crate::local_source::LocalSources {}
-        BucketSources { loading: remote_loading(), onrefresh: move |(url, reference): (String, String)| {
-            remote_url.set(url); remote_ref.set(reference); remote_open.set(true);
-            remote_success.set("Review the source and ref below, then choose Add / refresh bucket.".into());
+        BucketSources { loading: remote_loading(), onrefresh: move |(url, reference, storage): (String, String, BucketStorage)| {
+            remote_url.set(url); remote_ref.set(reference); remote_storage.set(storage); remote_open.set(true);
+            script::notify_dashboard("Review the source and ref below, then choose Add / refresh bucket.", "info");
         } }
         if !workspace().files.is_empty() { LoadedFiles { summary: format!("{} loaded files", workspace().files.len()) } Link { to: Route::Page { page: "portfolio".into() }, "Explore Portfolio →" } }
     }

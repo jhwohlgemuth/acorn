@@ -29,6 +29,15 @@ try {
     const saved = await page.evaluate(async () => ({ status: await window.acornWorkspaceStorage.status(), legacy: localStorage.getItem("acorn.workspace.v1") }));
     assert.ok(saved.status.bytes > 0);
     assert.equal(saved.legacy, null);
+    // Schema 3: sample data has no repository bucket, so every file stays in the overlay and no body is stored by blob id.
+    const schema = await page.evaluate(async () => {
+        const db = await new Promise((resolve, reject) => { const request = indexedDB.open("acorn.workspace"); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+        const count = (store) => new Promise((resolve, reject) => { const request = db.transaction(store).objectStore(store).count(); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+        const result = { version: db.version, stores: Array.from(db.objectStoreNames).sort(), blobs: await count("blobs"), manifests: await count("manifests") };
+        db.close();
+        return result;
+    });
+    assert.deepEqual(schema, { version: 3, stores: ["blobs", "files", "manifests", "state"], blobs: 0, manifests: 0 });
     await page.reload();
     await page.locator(".sidebar-session").getByText(label, { exact: true }).waitFor();
     await page.locator('nav a[title="Settings"]').click();

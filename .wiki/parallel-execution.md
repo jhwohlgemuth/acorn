@@ -42,7 +42,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-09 is the owner's top priority; workspace bucket loading (CFB) landed on 2026-12-17. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD). Keep the browser source and release directory fixed during BWP-03.
+The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
@@ -65,8 +65,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | DIF-13 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
-| BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser release measurements |
-| RWB-07 | [Read repository buckets on demand and scale local saving](features/remote-backed-buckets.md) | IndexedDB workspace schema |
+| RWB-11 | [Read repository buckets on demand and scale local saving](features/remote-backed-buckets.md) | workspace bucket controls |
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
@@ -138,6 +137,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Unify development toolchains with mise](migrations/mise-toolchain-integration.md) | MSE-01 (planned) | development tool version contract |
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |
+| [Browser workspace runtime performance](refactors/browser-performance.md) | BWP-04 (planned; not concurrent with ABW-18) | ROR location dataset |
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |
 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-01 (planned) | Retro design evidence |
 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | GSR-02 (blocked) | Windows runner host |
