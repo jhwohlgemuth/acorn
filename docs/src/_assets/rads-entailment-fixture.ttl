@@ -1,0 +1,83 @@
+@prefix ex: <https://acorn.ornl.gov/ontology/rads/example/> .
+@prefix rads: <https://acorn.ornl.gov/ontology/rads/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:activity a rads:ResearchActivity ;
+    rads:activity_activityId "activity-1" ;
+    rads:activity_title "Entailment fixture activity" ;
+    rads:activity_startDate "2025-02-01"^^xsd:date ;
+    rads:hasActivityStatus rads:ActiveStatus ;
+    rads:hasParticipation ex:investigator-participation ;
+    rads:hasEvent ex:workshop ;
+    rads:fundedBy ex:award ;
+    rads:hasCreatorParticipation ex:creator-participation ;
+    rads:hasStatement ex:mission ;
+    rads:hasSubject ex:machine-learning ;
+    rads:produces ex:output ;
+    rads:usesDataset ex:dataset .
+
+ex:output a rads:ResearchOutput ;
+    rads:output_outputId "output-1" ;
+    rads:citesOutput ex:prior ;
+    rads:output_title "Entailment fixture output" .
+ex:award a rads:FundingAward ;
+    rads:award_awardId "award-1" ;
+    rads:award_title "Entailment fixture award" .
+ex:mission a rads:ResearchStatement ;
+    rads:statement_statementId "statement-1" ;
+    rads:statement_text "Demonstrate the RADS v1 entailment contract." ;
+    rads:hasStatementKind rads:MissionStatementKind .
+ex:dataset a rads:Dataset ;
+    rads:resourceMaintainedBy ex:group ;
+    rads:dataset_datasetId "dataset-1" ;
+    rads:resource_resourceId "resource-1" ;
+    rads:resource_name "Entailment fixture dataset" .
+ex:creator a rads:Person ;
+    rads:person_personId "person-1" ;
+    rads:person_displayName "Fixture Creator" ;
+    rads:affiliatedWith ex:group .
+ex:creator-participation a rads:Participation ;
+    rads:participation_participationId "participation-1" ;
+    rads:hasParticipationRole rads:CreatorRole ;
+    rads:involvesPerson ex:creator .
+# Local identifiers may repeat across data sources.
+ex:investigator a rads:Person ;
+    rads:person_personId "person-1" ;
+    rads:person_displayName "Fixture Investigator" .
+ex:investigator-participation a rads:Participation ;
+    rads:participation_participationId "participation-2" ;
+    rads:hasParticipationRole rads:InvestigatorRole ;
+    rads:involvesPerson ex:investigator .
+ex:prior a rads:ResearchOutput ;
+    rads:output_outputId "output-2" ;
+    rads:output_title "Earlier results" .
+ex:workshop a rads:ResearchEvent ;
+    rads:event_eventId "event-1" ;
+    rads:event_timestamp "2025-04-01T09:00:00Z"^^xsd:dateTime ;
+    rads:event_summary "Present the dataset." ;
+    rads:hasEventType rads:WorkshopEventType ;
+    rads:hasEventCategory rads:ResearchEventCategory ;
+    rads:hasEventState rads:CompletedEventState ;
+    rads:eventReportedBy ex:investigator .
+ex:machine-learning a rads:Subject ;
+    rads:subject_subjectId "subject-ml" ;
+    rads:subject_label "Machine learning" ;
+    rads:broaderSubject ex:computer-science .
+ex:computer-science a rads:Subject ;
+    rads:subject_subjectId "subject-cs" ;
+    rads:subject_label "Computer science" ;
+    rads:broaderSubject ex:science .
+ex:science a rads:Subject ;
+    rads:subject_subjectId "subject-science" ;
+    rads:subject_label "Science" .
+ex:group a rads:Organization ;
+    rads:organization_organizationId "organization-group" ;
+    rads:organization_name "Fixture Group" ;
+    rads:parentOrganization ex:division .
+ex:division a rads:Organization ;
+    rads:organization_organizationId "organization-division" ;
+    rads:organization_name "Fixture Division" ;
+    rads:parentOrganization ex:laboratory .
+ex:laboratory a rads:Organization ;
+    rads:organization_organizationId "organization-laboratory" ;
+    rads:organization_name "Fixture Laboratory" .

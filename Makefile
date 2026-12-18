@@ -414,6 +414,20 @@ mcpb: ## Build the MCP bundle artifacts for release packaging.
 	@$(call WRITE_SHA256,./bin/acorn-v$(VERSION)-x86_64-unknown-linux-musl.mcpb)
 	@$(call WRITE_SHA256,./bin/acorn-v$(VERSION)-x86_64-pc-windows-gnu.mcpb)
 
+ontology: ontology-check ontology-test ontology-validate ontology-migrate ## Run all RADS v1 ontology checks.
+
+ontology-check: ## Check RADS v1 metadata and the OWL 2 RL profile.
+	@uv run --locked --script scripts/qa/ontology.py check
+
+ontology-test: ## Test expected and forbidden RADS inferences.
+	@uv run --locked --script scripts/qa/ontology.py test
+
+ontology-validate: ## Validate inferred RADS data and negative cases with SHACL.
+	@uv run --locked --script scripts/qa/ontology.py validate
+
+ontology-migrate: ## Test all 66 RADS v1 vocabulary mappings in memory.
+	@uv run --locked --script scripts/qa/ontology.py migrate
+
 protolint: ## Lint protobuf definitions with buf.
 	@command -v buf >/dev/null 2>&1 || (echo "buf not found; install it from https://buf.build/docs/cli/installation/" >&2; exit 1)
 	@buf lint
@@ -988,6 +1002,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	linux-packages \
 	mcpb \
 	oakley-preview \
+	ontology ontology-check ontology-test ontology-validate ontology-migrate \
 	publish-book \
 	release-checksums \
 	release-download \

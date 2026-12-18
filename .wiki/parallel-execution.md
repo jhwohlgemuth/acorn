@@ -40,12 +40,14 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. ACK-09 is the owner's top priority; workspace bucket loading (CFB) landed on 2026-12-17. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+RDO has first priority. RDO-01 and RDO-02 can proceed independently under their respective locks. Prioritize ORN-01 and ORN-02 when scheduling the shared types needed for RDO. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD). Keep the browser source and release directory fixed during BWP-03.
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
+| RDO-01 | [RADS v1 guide and worked questions](features/rads-ontology-reasoning.md) | Documentation generation |
+| RDO-02 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | CI/build |
 | ACK-09 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser assistant acceptance |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
@@ -112,7 +114,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Rust browser and Tauri desktop workspace for ACORN tools](features/acorn-browser-workspace/index.md) | ABW-50 (planned) | reviewed local write contract |
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
-| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | Child phases own locks |
+| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | ORN-02 supplies shared types and RDO-06 owns the evaluator. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-12 (blocked) | Workspace graph |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |

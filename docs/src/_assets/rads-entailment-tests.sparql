@@ -1,0 +1,38 @@
+# Expect true after OWL 2 RL materialization of rads.owl and rads-entailment-fixture.ttl.
+# The negative checks concern this fixture only. Missing facts are unknown in OWL.
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX schema: <https://schema.org/>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX ex: <https://acorn.ornl.gov/ontology/rads/example/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
+
+ASK {
+    ex:output prov:wasGeneratedBy ex:activity ;
+        rads:attributedToAward ex:award ;
+        rads:outputHasSubject ex:machine-learning ;
+        rads:generatedUsingResource ex:dataset ;
+        rads:addressesStatement ex:mission ;
+        rads:outputCreatedByAgent ex:creator .
+    ex:prior rads:citedByOutput ex:output .
+    ex:workshop rads:eventReportedByAgent ex:investigator .
+    ex:investigator a rads:Agent ; rads:reportsEvent ex:workshop .
+    ex:creator rads:affiliatedWithAncestor ex:laboratory .
+    ex:group rads:ancestorOrganization ex:laboratory .
+    ex:machine-learning rads:broaderSubjectTransitive ex:science .
+    ex:science skos:narrowerTransitive ex:machine-learning .
+    ex:dataset a rads:ResearchResource ;
+        rads:resourceMaintainedByAgent ex:group ;
+        rads:hasResourceType rads:DataResourceType .
+    FILTER NOT EXISTS { ex:output rads:supportsStatement ex:mission }
+    FILTER NOT EXISTS { ex:output rads:derivedFromResource ex:dataset }
+    FILTER NOT EXISTS { ex:output prov:wasInfluencedBy ex:dataset }
+    FILTER NOT EXISTS { ex:creator owl:sameAs ex:investigator }
+    FILTER NOT EXISTS { ex:output rads:outputCreatedByAgent ex:investigator }
+    FILTER NOT EXISTS { ex:output rads:outputFunding ex:award }
+    FILTER NOT EXISTS { ex:output schema:funding ex:award }
+    FILTER NOT EXISTS { ex:creator rads:affiliatedWith ex:laboratory }
+    FILTER NOT EXISTS { ex:group rads:parentOrganization ex:laboratory }
+    FILTER NOT EXISTS { ex:group schema:parentOrganization ex:laboratory }
+    FILTER NOT EXISTS { ex:machine-learning rads:broaderSubject ex:science }
+}

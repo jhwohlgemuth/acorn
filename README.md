@@ -50,3 +50,14 @@ To keep completions across sessions, put the file in your shell's completion dir
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md). Run `make help` to list the development tasks.
+
+### RADS ontology tests
+
+Run `make ontology` from the repository root to check the [RADS v1 ontology](./docs/src/_assets/rads.owl). Install [uv](https://docs.astral.sh/uv/) and put `java` on your PATH. The first run needs network access. uv provisions the locked Python dependencies in an isolated environment. The profile check downloads ROBOT 1.9.11 into `target/ontology/` and verifies its SHA-256 before each use.
+
+| Target | What it checks |
+| --- | --- |
+| `make ontology-check` | The v1 identifiers, standalone vocabulary and OWL 2 RL profile. Only this check needs Java. |
+| `make ontology-test` | The SPARQL query must fail before reasoning and pass after reasoning, including checks for unintended inferences. |
+| `make ontology-validate` | The SHACL shapes, the inferred example graph and eight deliberately invalid cases. |
+| `make ontology-migrate` | All 66 vocabulary mappings, unknown values and repeat application. Runs in memory and leaves source files untouched. |

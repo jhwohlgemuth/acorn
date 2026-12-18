@@ -1,0 +1,1987 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF
+    xml:base="https://acorn.ornl.gov/ontology/rads/"
+    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+    xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+    xmlns:owl="http://www.w3.org/2002/07/owl#"
+    xmlns:dcterms="http://purl.org/dc/terms/"
+    xmlns:op="https://microsoft.github.io/Ontology-Playground/ns/metadata#"
+    xmlns:rads="https://acorn.ornl.gov/ontology/rads/"
+    xmlns:skos="http://www.w3.org/2004/02/skos/core#">
+    <owl:Ontology rdf:about="https://acorn.ornl.gov/ontology/rads/">
+        <rdfs:label xml:lang="en">Research Activity Data Schema (RADS)</rdfs:label>
+        <rdfs:comment xml:lang="en">Research activities, agents, awards, outputs, subjects and resources. This standalone ontology includes the external vocabulary axioms used by RADS v1. Validate the inferred graph with rads-shapes.ttl.</rdfs:comment>
+        <owl:versionIRI rdf:resource="https://acorn.ornl.gov/ontology/rads/1"/>
+        <owl:versionInfo>1.0.0</owl:versionInfo>
+        <dcterms:creator>ACORN project</dcterms:creator>
+        <dcterms:license rdf:resource="https://opensource.org/license/mit"/>
+        <dcterms:conformsTo rdf:resource="https://www.w3.org/TR/owl2-profiles/#OWL_2_RL"/>
+        <rads:entailmentProfile>OWL 2 RL</rads:entailmentProfile>
+        <rads:identityPolicy>Resource IRIs provide identity. Literal identifier properties are descriptive and do not merge individuals.</rads:identityPolicy>
+        <rads:validationShapes rdf:resource="rads-shapes.ttl"/>
+        <rads:v1MigrationRules rdf:resource="rads-v1-migration.sparql"/>
+        <rads:entailmentTests rdf:resource="rads-entailment-tests.sparql"/>
+    </owl:Ontology>
+    <owl:AnnotationProperty rdf:about="https://acorn.ornl.gov/ontology/rads/entailmentProfile"/>
+    <owl:AnnotationProperty rdf:about="https://acorn.ornl.gov/ontology/rads/entailmentTests"/>
+    <owl:AnnotationProperty rdf:about="https://acorn.ornl.gov/ontology/rads/identityPolicy"/>
+    <owl:AnnotationProperty rdf:about="https://acorn.ornl.gov/ontology/rads/v1MigrationRules"/>
+    <owl:AnnotationProperty rdf:about="https://acorn.ornl.gov/ontology/rads/validationShapes"/>
+    <owl:AnnotationProperty rdf:about="https://microsoft.github.io/Ontology-Playground/ns/metadata#cardinality"/>
+    <owl:AnnotationProperty rdf:about="https://microsoft.github.io/Ontology-Playground/ns/metadata#color"/>
+    <owl:AnnotationProperty rdf:about="https://microsoft.github.io/Ontology-Playground/ns/metadata#enumValues"/>
+    <owl:AnnotationProperty rdf:about="https://microsoft.github.io/Ontology-Playground/ns/metadata#icon"/>
+    <owl:AnnotationProperty rdf:about="https://microsoft.github.io/Ontology-Playground/ns/metadata#isIdentifier"/>
+    <owl:AnnotationProperty rdf:about="https://microsoft.github.io/Ontology-Playground/ns/metadata#propertyType"/>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ResearchActivity">
+        <rdfs:label xml:lang="en">Research Activity</rdfs:label>
+        <rdfs:comment xml:lang="en">An identifiable package of organized, systematic research work.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Activity"/>
+        <owl:disjointWith rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <owl:disjointWith rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <owl:disjointWith rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <owl:disjointWith rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <op:icon>🔬</op:icon>
+        <op:color>#0078D4</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Agent">
+        <rdfs:label xml:lang="en">Agent</rdfs:label>
+        <rdfs:comment xml:lang="en">A person or organization capable of participating in, creating, maintaining, publishing, or reporting research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Agent"/>
+        <op:icon>🧑‍🔬</op:icon>
+        <op:color>#0F6CBD</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Person">
+        <rdfs:label xml:lang="en">Person</rdfs:label>
+        <rdfs:comment xml:lang="en">A person who contributes to, leads, or serves as a contact for a research activity.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://xmlns.com/foaf/0.1/Person"/>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Agent"/>
+        <rdfs:subClassOf rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <owl:disjointWith rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <op:icon>👤</op:icon>
+        <op:color>#107C10</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Organization">
+        <rdfs:label xml:lang="en">Organization</rdfs:label>
+        <rdfs:comment xml:lang="en">An institution, funder, publisher, sponsor, or other organization associated with research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://xmlns.com/foaf/0.1/Organization"/>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Agent"/>
+        <rdfs:subClassOf rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <op:icon>🏛️</op:icon>
+        <op:color>#5C2D91</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Participation">
+        <rdfs:label xml:lang="en">Participation</rdfs:label>
+        <rdfs:comment xml:lang="en">A dated assignment connecting a person or organization to a research activity with a defined role.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Association"/>
+        <op:icon>🤝</op:icon>
+        <op:color>#D83B01</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ParticipationRole">
+        <rdfs:label xml:lang="en">Participation Role</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled semantic role performed by an agent in a research activity.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🎭</op:icon>
+        <op:color>#CA5010</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/FundingAward">
+        <rdfs:label xml:lang="en">Funding Award</rdfs:label>
+        <rdfs:comment xml:lang="en">A grant, contract, or other award that supports research activity or a research output.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="https://schema.org/Grant"/>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Entity"/>
+        <op:icon>💰</op:icon>
+        <op:color>#00A9E0</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ResearchOutput">
+        <rdfs:label xml:lang="en">Research Output</rdfs:label>
+        <rdfs:comment xml:lang="en">A publication, dataset, software package, model, presentation, or other product of research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork"/>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Entity"/>
+        <op:icon>📄</op:icon>
+        <op:color>#008272</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Subject">
+        <rdfs:label xml:lang="en">Subject</rdfs:label>
+        <rdfs:comment xml:lang="en">A research topic, field, keyword, or controlled classification concept.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🏷️</op:icon>
+        <op:color>#FFB900</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ResearchResource">
+        <rdfs:label xml:lang="en">Research Resource</rdfs:label>
+        <rdfs:comment xml:lang="en">Data, software, hardware, compute infrastructure, a model, or another resource used by research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Entity"/>
+        <op:icon>🧰</op:icon>
+        <op:color>#E81123</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ResearchStatement">
+        <rdfs:label xml:lang="en">Research Statement</rdfs:label>
+        <rdfs:comment xml:lang="en">A structured mission, challenge, approach, impact, or research-focus statement.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Entity"/>
+        <rdfs:subClassOf rdf:resource="https://schema.org/CreativeWork"/>
+        <op:icon>🧭</op:icon>
+        <op:color>#8661C5</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ResearchEvent">
+        <rdfs:label xml:lang="en">Research Event</rdfs:label>
+        <rdfs:comment xml:lang="en">A time-coded development, milestone, risk, decision, discovery, delivery, or status update in a research activity.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Activity"/>
+        <rdfs:subClassOf rdf:resource="https://schema.org/Event"/>
+        <op:icon>🗓️</op:icon>
+        <op:color>#C239B3</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Dataset">
+        <rdfs:label xml:lang="en">Dataset</rdfs:label>
+        <rdfs:comment xml:lang="en">A real, synthetic, or model-derived data resource used or produced by research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/dcat#Dataset"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="https://acorn.ornl.gov/ontology/rads/hasResourceType"/>
+                <owl:hasValue rdf:resource="https://acorn.ornl.gov/ontology/rads/DataResourceType"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <op:icon>🗃️</op:icon>
+        <op:color>#00B7C3</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Software">
+        <rdfs:label xml:lang="en">Software</rdfs:label>
+        <rdfs:comment xml:lang="en">A software package, source-code repository, library, workflow, or executable used by research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:subClassOf rdf:resource="https://schema.org/SoftwareSourceCode"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="https://acorn.ornl.gov/ontology/rads/hasResourceType"/>
+                <owl:hasValue rdf:resource="https://acorn.ornl.gov/ontology/rads/SoftwareResourceType"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <op:icon>💻</op:icon>
+        <op:color>#4F6BED</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/Model">
+        <rdfs:label xml:lang="en">Model</rdfs:label>
+        <rdfs:comment xml:lang="en">A computational, statistical, simulation, or machine-learning model used or produced by research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="https://acorn.ornl.gov/ontology/rads/hasResourceType"/>
+                <owl:hasValue rdf:resource="https://acorn.ornl.gov/ontology/rads/ModelResourceType"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <op:icon>🧠</op:icon>
+        <op:color>#8E8CD8</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ComputeEnvironment">
+        <rdfs:label xml:lang="en">Compute Environment</rdfs:label>
+        <rdfs:comment xml:lang="en">A workstation, cluster, cloud environment, accelerator, or other execution environment used by research.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="https://acorn.ornl.gov/ontology/rads/hasResourceType"/>
+                <owl:hasValue rdf:resource="https://acorn.ornl.gov/ontology/rads/ComputeEnvironmentResourceType"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <op:icon>🖥️</op:icon>
+        <op:color>#498205</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ActivityStatus">
+        <rdfs:label xml:lang="en">Activity Status</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled lifecycle state for a research activity.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🚦</op:icon>
+        <op:color>#107C10</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/SecurityClassification">
+        <rdfs:label xml:lang="en">Security Classification</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled information-security classification.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🔐</op:icon>
+        <op:color>#A4262C</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/OrganizationKind">
+        <rdfs:label xml:lang="en">Organization Kind</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled kind of research organization.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🏢</op:icon>
+        <op:color>#5C2D91</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/ResourceType">
+        <rdfs:label xml:lang="en">Resource Type</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled kind of research resource.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🧰</op:icon>
+        <op:color>#E81123</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/StatementKind">
+        <rdfs:label xml:lang="en">Statement Kind</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled kind of structured research statement.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🧭</op:icon>
+        <op:color>#8661C5</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/EventCategory">
+        <rdfs:label xml:lang="en">Event Category</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled subject category for a research event.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🗂️</op:icon>
+        <op:color>#C239B3</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/EventType">
+        <rdfs:label xml:lang="en">Event Type</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled form of research event.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>📅</op:icon>
+        <op:color>#C239B3</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/EventState">
+        <rdfs:label xml:lang="en">Event State</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled lifecycle state for a research event.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>⏱️</op:icon>
+        <op:color>#C239B3</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/EventOrigin">
+        <rdfs:label xml:lang="en">Event Origin</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled provenance category for how a research event was recorded.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🧾</op:icon>
+        <op:color>#C239B3</op:color>
+    </owl:Class>
+    <owl:Class rdf:about="https://acorn.ornl.gov/ontology/rads/DataOrigin">
+        <rdfs:label xml:lang="en">Data Origin</rdfs:label>
+        <rdfs:comment xml:lang="en">A controlled provenance category for dataset contents.</rdfs:comment>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2004/02/skos/core#Concept"/>
+        <op:icon>🧬</op:icon>
+        <op:color>#00B7C3</op:color>
+    </owl:Class>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/CreatorRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">creator</rdfs:label>
+        <skos:prefLabel xml:lang="en">creator</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ContributorRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">contributor</rdfs:label>
+        <skos:prefLabel xml:lang="en">contributor</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/InvestigatorRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">investigator</rdfs:label>
+        <skos:prefLabel xml:lang="en">investigator</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/LeaderRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">leader</rdfs:label>
+        <skos:prefLabel xml:lang="en">leader</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ContactRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">contact</rdfs:label>
+        <skos:prefLabel xml:lang="en">contact</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/MaintainerRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">maintainer</rdfs:label>
+        <skos:prefLabel xml:lang="en">maintainer</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ReporterRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">reporter</rdfs:label>
+        <skos:prefLabel xml:lang="en">reporter</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/PublisherRole">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:label xml:lang="en">publisher</rdfs:label>
+        <skos:prefLabel xml:lang="en">publisher</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/CanceledStatus">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ActivityStatus"/>
+        <rdfs:label xml:lang="en">canceled</rdfs:label>
+        <skos:prefLabel xml:lang="en">canceled</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/CompletedStatus">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ActivityStatus"/>
+        <rdfs:label xml:lang="en">completed</rdfs:label>
+        <skos:prefLabel xml:lang="en">completed</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/PausedStatus">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ActivityStatus"/>
+        <rdfs:label xml:lang="en">paused</rdfs:label>
+        <skos:prefLabel xml:lang="en">paused</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ActiveStatus">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ActivityStatus"/>
+        <rdfs:label xml:lang="en">active</rdfs:label>
+        <skos:prefLabel xml:lang="en">active</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/UnclassifiedClassification">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/SecurityClassification"/>
+        <rdfs:label xml:lang="en">unclassified</rdfs:label>
+        <skos:prefLabel xml:lang="en">unclassified</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ConfidentialClassification">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/SecurityClassification"/>
+        <rdfs:label xml:lang="en">confidential</rdfs:label>
+        <skos:prefLabel xml:lang="en">confidential</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/SecretClassification">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/SecurityClassification"/>
+        <rdfs:label xml:lang="en">secret</rdfs:label>
+        <skos:prefLabel xml:lang="en">secret</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/TopSecretClassification">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/SecurityClassification"/>
+        <rdfs:label xml:lang="en">top secret</rdfs:label>
+        <skos:prefLabel xml:lang="en">top secret</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/AgencyOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">agency</rdfs:label>
+        <skos:prefLabel xml:lang="en">agency</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/CenterOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">center</rdfs:label>
+        <skos:prefLabel xml:lang="en">center</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ConsortiumOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">consortium</rdfs:label>
+        <skos:prefLabel xml:lang="en">consortium</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/DirectorateOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">directorate</rdfs:label>
+        <skos:prefLabel xml:lang="en">directorate</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/DivisionOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">division</rdfs:label>
+        <skos:prefLabel xml:lang="en">division</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/FacilityOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">facility</rdfs:label>
+        <skos:prefLabel xml:lang="en">facility</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/FFRDCOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">FFRDC</rdfs:label>
+        <skos:prefLabel xml:lang="en">FFRDC</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/GroupOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">group</rdfs:label>
+        <skos:prefLabel xml:lang="en">group</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/InstituteOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">institute</rdfs:label>
+        <skos:prefLabel xml:lang="en">institute</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/OfficeOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">office</rdfs:label>
+        <skos:prefLabel xml:lang="en">office</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ProgramOrganizationKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:label xml:lang="en">program</rdfs:label>
+        <skos:prefLabel xml:lang="en">program</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/DataResourceType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ResourceType"/>
+        <rdfs:label xml:lang="en">data</rdfs:label>
+        <skos:prefLabel xml:lang="en">data</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/SoftwareResourceType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ResourceType"/>
+        <rdfs:label xml:lang="en">software</rdfs:label>
+        <skos:prefLabel xml:lang="en">software</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/HardwareResourceType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ResourceType"/>
+        <rdfs:label xml:lang="en">hardware</rdfs:label>
+        <skos:prefLabel xml:lang="en">hardware</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ComputeEnvironmentResourceType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ResourceType"/>
+        <rdfs:label xml:lang="en">compute environment</rdfs:label>
+        <skos:prefLabel xml:lang="en">compute environment</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ModelResourceType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ResourceType"/>
+        <rdfs:label xml:lang="en">model</rdfs:label>
+        <skos:prefLabel xml:lang="en">model</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/OtherResourceType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/ResourceType"/>
+        <rdfs:label xml:lang="en">other</rdfs:label>
+        <skos:prefLabel xml:lang="en">other</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/MissionStatementKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/StatementKind"/>
+        <rdfs:label xml:lang="en">mission</rdfs:label>
+        <skos:prefLabel xml:lang="en">mission</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ChallengeStatementKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/StatementKind"/>
+        <rdfs:label xml:lang="en">challenge</rdfs:label>
+        <skos:prefLabel xml:lang="en">challenge</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ApproachStatementKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/StatementKind"/>
+        <rdfs:label xml:lang="en">approach</rdfs:label>
+        <skos:prefLabel xml:lang="en">approach</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ImpactStatementKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/StatementKind"/>
+        <rdfs:label xml:lang="en">impact</rdfs:label>
+        <skos:prefLabel xml:lang="en">impact</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/FocusStatementKind">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/StatementKind"/>
+        <rdfs:label xml:lang="en">focus</rdfs:label>
+        <skos:prefLabel xml:lang="en">focus</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/AdministrationEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">administration</rdfs:label>
+        <skos:prefLabel xml:lang="en">administration</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/CollaborationEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">collaboration</rdfs:label>
+        <skos:prefLabel xml:lang="en">collaboration</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/DataEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">data</rdfs:label>
+        <skos:prefLabel xml:lang="en">data</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/EngagementEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">engagement</rdfs:label>
+        <skos:prefLabel xml:lang="en">engagement</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/FundingEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">funding</rdfs:label>
+        <skos:prefLabel xml:lang="en">funding</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/InfrastructureEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">infrastructure</rdfs:label>
+        <skos:prefLabel xml:lang="en">infrastructure</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/MethodEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">method</rdfs:label>
+        <skos:prefLabel xml:lang="en">method</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/OtherEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">other</rdfs:label>
+        <skos:prefLabel xml:lang="en">other</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/PersonnelEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">personnel</rdfs:label>
+        <skos:prefLabel xml:lang="en">personnel</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/PublicationEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">publication</rdfs:label>
+        <skos:prefLabel xml:lang="en">publication</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ResearchEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">research</rdfs:label>
+        <skos:prefLabel xml:lang="en">research</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/SoftwareEventCategory">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:label xml:lang="en">software</rdfs:label>
+        <skos:prefLabel xml:lang="en">software</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ConferenceEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">conference</rdfs:label>
+        <skos:prefLabel xml:lang="en">conference</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ExhibitionEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">exhibition</rdfs:label>
+        <skos:prefLabel xml:lang="en">exhibition</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/MeetingEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">meeting</rdfs:label>
+        <skos:prefLabel xml:lang="en">meeting</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/OtherEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">other</rdfs:label>
+        <skos:prefLabel xml:lang="en">other</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/PresentationEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">presentation</rdfs:label>
+        <skos:prefLabel xml:lang="en">presentation</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/TourEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">tour</rdfs:label>
+        <skos:prefLabel xml:lang="en">tour</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/TrainingEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">training</rdfs:label>
+        <skos:prefLabel xml:lang="en">training</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/WorkshopEventType">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:label xml:lang="en">workshop</rdfs:label>
+        <skos:prefLabel xml:lang="en">workshop</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/CompletedEventState">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventState"/>
+        <rdfs:label xml:lang="en">completed</rdfs:label>
+        <skos:prefLabel xml:lang="en">completed</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/InProgressEventState">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventState"/>
+        <rdfs:label xml:lang="en">in-progress</rdfs:label>
+        <skos:prefLabel xml:lang="en">in-progress</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/UpcomingEventState">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventState"/>
+        <rdfs:label xml:lang="en">upcoming</rdfs:label>
+        <skos:prefLabel xml:lang="en">upcoming</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ManualEventOrigin">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventOrigin"/>
+        <rdfs:label xml:lang="en">manual</rdfs:label>
+        <skos:prefLabel xml:lang="en">manual</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/DiscoveredEventOrigin">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/EventOrigin"/>
+        <rdfs:label xml:lang="en">discovered</rdfs:label>
+        <skos:prefLabel xml:lang="en">discovered</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/RealDataOrigin">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/DataOrigin"/>
+        <rdfs:label xml:lang="en">real</rdfs:label>
+        <skos:prefLabel xml:lang="en">real</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/SyntheticDataOrigin">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/DataOrigin"/>
+        <rdfs:label xml:lang="en">synthetic</rdfs:label>
+        <skos:prefLabel xml:lang="en">synthetic</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:NamedIndividual rdf:about="https://acorn.ornl.gov/ontology/rads/ModelDataOrigin">
+        <rdf:type rdf:resource="https://acorn.ornl.gov/ontology/rads/DataOrigin"/>
+        <rdfs:label xml:lang="en">model</rdfs:label>
+        <skos:prefLabel xml:lang="en">model</skos:prefLabel>
+    </owl:NamedIndividual>
+    <owl:AllDifferent>
+        <owl:distinctMembers rdf:parseType="Collection">
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/CreatorRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ContributorRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/InvestigatorRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/LeaderRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ContactRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/MaintainerRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ReporterRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/PublisherRole"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/CanceledStatus"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/CompletedStatus"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/PausedStatus"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ActiveStatus"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/UnclassifiedClassification"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ConfidentialClassification"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/SecretClassification"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/TopSecretClassification"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/AgencyOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/CenterOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ConsortiumOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/DirectorateOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/DivisionOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/FacilityOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/FFRDCOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/GroupOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/InstituteOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/OfficeOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ProgramOrganizationKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/DataResourceType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/SoftwareResourceType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/HardwareResourceType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ComputeEnvironmentResourceType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ModelResourceType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/OtherResourceType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/MissionStatementKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ChallengeStatementKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ApproachStatementKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ImpactStatementKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/FocusStatementKind"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/AdministrationEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/CollaborationEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/DataEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/EngagementEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/FundingEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/InfrastructureEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/MethodEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/OtherEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/PersonnelEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/PublicationEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ResearchEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/SoftwareEventCategory"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ConferenceEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ExhibitionEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/MeetingEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/OtherEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/PresentationEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/TourEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/TrainingEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/WorkshopEventType"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/CompletedEventState"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/InProgressEventState"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/UpcomingEventState"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ManualEventOrigin"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/DiscoveredEventOrigin"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/RealDataOrigin"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/SyntheticDataOrigin"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ModelDataOrigin"/>
+        </owl:distinctMembers>
+    </owl:AllDifferent>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_activityId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>activityId</rdfs:label>
+        <rdfs:comment>A local identifier, RAiD, or other persistent identifier for the research activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_title">
+        <rdfs:label>title</rdfs:label>
+        <rdfs:comment>The human-readable title of the research activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/title"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_description">
+        <rdfs:label>description</rdfs:label>
+        <rdfs:comment>The mission, challenge, approach, or other summary of the research activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/description"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_status">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>status</rdfs:label>
+        <rdfs:comment>The lifecycle status of the research activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>canceled,completed,paused,active</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_startDate">
+        <rdfs:label>startDate</rdfs:label>
+        <rdfs:comment>The date on which the research activity began.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2000/01/rdf-schema#Literal"/>
+        <op:propertyType>date</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_endDate">
+        <rdfs:label>endDate</rdfs:label>
+        <rdfs:comment>The actual or planned completion date of the research activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2000/01/rdf-schema#Literal"/>
+        <op:propertyType>date</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_language">
+        <rdfs:label>language</rdfs:label>
+        <rdfs:comment>An ISO 639 language code for the research activity record.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/language"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/activity_classification">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>classification</rdfs:label>
+        <rdfs:comment>The sensitivity or access classification applied to the activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>unclassified,confidential,secret,top secret</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/person_personId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>personId</rdfs:label>
+        <rdfs:comment>An ORCID, ISNI, or stable local identifier for a person.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/person_displayName">
+        <rdfs:label>displayName</rdfs:label>
+        <rdfs:comment>The preferred display name of the person.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://xmlns.com/foaf/0.1/name"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/person_orcid">
+        <rdfs:label>orcid</rdfs:label>
+        <rdfs:comment>The person's normalized ORCID identifier.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/person_email">
+        <rdfs:label>email</rdfs:label>
+        <rdfs:comment>An email address for the person.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/email"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/organization_organizationId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>organizationId</rdfs:label>
+        <rdfs:comment>A ROR, ISNI, Crossref Funder ID, or stable local organization identifier.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/organization_name">
+        <rdfs:label>name</rdfs:label>
+        <rdfs:comment>The official or preferred name of the organization.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://xmlns.com/foaf/0.1/name"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/organization_type">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>organizationType</rdfs:label>
+        <rdfs:comment>The controlled category of the organization.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>agency,center,consortium,directorate,division,facility,FFRDC,group,institute,office,program</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/organization_country">
+        <rdfs:label>country</rdfs:label>
+        <rdfs:comment>The ISO 3166 country code for the organization.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/organization_website">
+        <rdfs:label>website</rdfs:label>
+        <rdfs:comment>The canonical website URL for the organization.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/url"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participation_participationId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>participationId</rdfs:label>
+        <rdfs:comment>A stable identifier for this role assignment.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participation_role">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>role</rdfs:label>
+        <rdfs:comment>A CRediT, DataCite, RAiD, or locally defined role.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participation_roleSchemeUri">
+        <rdfs:label>roleSchemeUri</rdfs:label>
+        <rdfs:comment>The URI of the vocabulary defining the role.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participation_startDate">
+        <rdfs:label>startDate</rdfs:label>
+        <rdfs:comment>The date and time at which the role became active.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#dateTime"/>
+        <op:propertyType>datetime</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participation_endDate">
+        <rdfs:label>endDate</rdfs:label>
+        <rdfs:comment>The date and time at which the role ceased to be active.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#dateTime"/>
+        <op:propertyType>datetime</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participation_isContact">
+        <rdfs:label>isContact</rdfs:label>
+        <rdfs:comment>Whether the participant is a designated activity contact.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+        <op:propertyType>boolean</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participation_isLeader">
+        <rdfs:label>isLeader</rdfs:label>
+        <rdfs:comment>Whether the participant is a designated leader or principal investigator.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+        <op:propertyType>boolean</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/award_awardId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>awardId</rdfs:label>
+        <rdfs:comment>A globally resolvable or stable local award identifier.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/award_awardNumber">
+        <rdfs:label>awardNumber</rdfs:label>
+        <rdfs:comment>The award number assigned by the funding organization.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/award_title">
+        <rdfs:label>title</rdfs:label>
+        <rdfs:comment>The title or name of the funding award.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/title"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/award_startDate">
+        <rdfs:label>startDate</rdfs:label>
+        <rdfs:comment>The beginning of the award period.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2000/01/rdf-schema#Literal"/>
+        <op:propertyType>date</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/award_endDate">
+        <rdfs:label>endDate</rdfs:label>
+        <rdfs:comment>The end of the award period.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2000/01/rdf-schema#Literal"/>
+        <op:propertyType>date</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/award_amount">
+        <rdfs:label>amount</rdfs:label>
+        <rdfs:comment>The monetary value of the funding award.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#decimal"/>
+        <op:propertyType>decimal</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/award_currency">
+        <rdfs:label>currency</rdfs:label>
+        <rdfs:comment>The ISO 4217 currency code for the award amount.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_outputId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>outputId</rdfs:label>
+        <rdfs:comment>A DOI, SWHID, accession, provider identifier, or stable local identifier.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_doi">
+        <rdfs:label>doi</rdfs:label>
+        <rdfs:comment>The normalized Digital Object Identifier of the output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_title">
+        <rdfs:label>title</rdfs:label>
+        <rdfs:comment>The human-readable title of the research output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/title"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_type">
+        <rdfs:label>outputType</rdfs:label>
+        <rdfs:comment>The controlled general or provider-specific type of the output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_publicationYear">
+        <rdfs:label>publicationYear</rdfs:label>
+        <rdfs:comment>The four-digit year in which the output was published.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+        <op:propertyType>integer</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_language">
+        <rdfs:label>language</rdfs:label>
+        <rdfs:comment>The ISO 639 language code of the output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/language"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_version">
+        <rdfs:label>version</rdfs:label>
+        <rdfs:comment>The semantic or provider-defined version of the output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/output_openAccess">
+        <rdfs:label>openAccess</rdfs:label>
+        <rdfs:comment>Whether the output is openly accessible.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+        <op:propertyType>boolean</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/subject_subjectId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>subjectId</rdfs:label>
+        <rdfs:comment>A vocabulary URI, classification code, or stable local identifier for the subject.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/subject_label">
+        <rdfs:label>label</rdfs:label>
+        <rdfs:comment>The preferred human-readable label of the subject.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/subject_schemeUri">
+        <rdfs:label>schemeUri</rdfs:label>
+        <rdfs:comment>The URI of the vocabulary or classification scheme.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/subject_classificationCode">
+        <rdfs:label>classificationCode</rdfs:label>
+        <rdfs:comment>The code assigned to the subject within its classification scheme.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2004/02/skos/core#notation"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resource_resourceId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>resourceId</rdfs:label>
+        <rdfs:comment>A stable identifier for the research resource.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resource_name">
+        <rdfs:label>name</rdfs:label>
+        <rdfs:comment>The human-readable name of the resource.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/title"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resource_category">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>resourceCategory</rdfs:label>
+        <rdfs:comment>The category of resource: data, software, hardware, compute environment, model, or other.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>data,software,hardware,compute environment,model,other</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resource_description">
+        <rdfs:label>description</rdfs:label>
+        <rdfs:comment>A short description of the resource and its research use.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/description"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resource_uri">
+        <rdfs:label>resourceUri</rdfs:label>
+        <rdfs:comment>A resolvable URI for the resource or its documentation.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/statement_statementId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>statementId</rdfs:label>
+        <rdfs:comment>A stable identifier for the structured research statement.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/statement_kind">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>statementKind</rdfs:label>
+        <rdfs:comment>The RADS prose section represented by the statement.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>mission,challenge,approach,impact,focus</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/statement_text">
+        <rdfs:label>text</rdfs:label>
+        <rdfs:comment>The prose content of the structured research statement.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/description"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/statement_sequence">
+        <rdfs:label>sequence</rdfs:label>
+        <rdfs:comment>The presentation order of statements of the same kind.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#integer"/>
+        <op:propertyType>integer</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_eventId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>eventId</rdfs:label>
+        <rdfs:comment>A stable identifier for the research event or logbook entry.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_category">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>category</rdfs:label>
+        <rdfs:comment>The RADS logbook subject category of the event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>administration,collaboration,data,engagement,funding,infrastructure,method,other,personnel,publication,research,software</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_type">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>eventType</rdfs:label>
+        <rdfs:comment>The format of the event when it represents a convening or engagement.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>conference,exhibition,meeting,other,presentation,tour,training,workshop</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_state">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>state</rdfs:label>
+        <rdfs:comment>The temporal interpretation of the event timestamp.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>completed,in-progress,upcoming</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_origin">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>origin</rdfs:label>
+        <rdfs:comment>Whether the event was authored manually or accepted from discovery.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>manual,discovered</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_timestamp">
+        <rdfs:label>timestamp</rdfs:label>
+        <rdfs:comment>The temporal anchor of the research event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#dateTime"/>
+        <op:propertyType>datetime</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_summary">
+        <rdfs:label>summary</rdfs:label>
+        <rdfs:comment>A concise description of the research development.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/description"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/event_archived">
+        <rdfs:label>archived</rdfs:label>
+        <rdfs:comment>Whether the event has been graduated into canonical activity metadata.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+        <op:propertyType>boolean</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/dataset_datasetId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>datasetId</rdfs:label>
+        <rdfs:comment>A DOI, accession, repository identifier, or stable local dataset identifier.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/dataset_dataOrigin">
+        <owl:deprecated rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</owl:deprecated>
+        <rdfs:label>dataOrigin</rdfs:label>
+        <rdfs:comment>Whether the dataset is real, synthetic, or model-derived.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:enumValues>real,synthetic,model</op:enumValues>
+        <op:propertyType>enum</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/dataset_availability">
+        <rdfs:label>availability</rdfs:label>
+        <rdfs:comment>The availability category of the dataset.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/dataset_license">
+        <rdfs:label>license</rdfs:label>
+        <rdfs:comment>The SPDX or other license identifier governing the dataset.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/dataset_modality">
+        <rdfs:label>modality</rdfs:label>
+        <rdfs:comment>The modality or representation of the dataset.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/dataset_quality">
+        <rdfs:label>quality</rdfs:label>
+        <rdfs:comment>The assessed quality or readiness of the dataset.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/software_softwareId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>softwareId</rdfs:label>
+        <rdfs:comment>A SWHID, repository URI, package identifier, or stable local software identifier.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Software"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/software_version">
+        <rdfs:label>version</rdfs:label>
+        <rdfs:comment>The semantic or provider-defined software version.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Software"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/software_repositoryUri">
+        <rdfs:label>repositoryUri</rdfs:label>
+        <rdfs:comment>The canonical source-code repository URI.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Software"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/software_license">
+        <rdfs:label>license</rdfs:label>
+        <rdfs:comment>The SPDX or other license identifier governing the software.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Software"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/model_modelId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>modelId</rdfs:label>
+        <rdfs:comment>A DOI, model registry identifier, or stable local identifier.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Model"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/model_type">
+        <rdfs:label>modelType</rdfs:label>
+        <rdfs:comment>The computational or scientific category of the model.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Model"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/model_version">
+        <rdfs:label>version</rdfs:label>
+        <rdfs:comment>The semantic or provider-defined model version.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Model"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/model_repositoryUri">
+        <rdfs:label>repositoryUri</rdfs:label>
+        <rdfs:comment>The repository or registry URI from which the model can be obtained.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Model"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/compute_computeEnvironmentId">
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/identifier"/>
+        <rdfs:label>computeEnvironmentId</rdfs:label>
+        <rdfs:comment>A stable identifier for the execution environment.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ComputeEnvironment"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:isIdentifier rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</op:isIdentifier>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/compute_architecture">
+        <rdfs:label>architecture</rdfs:label>
+        <rdfs:comment>The processor or system architecture of the compute environment.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ComputeEnvironment"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/compute_accelerator">
+        <rdfs:label>accelerator</rdfs:label>
+        <rdfs:comment>The GPU, TPU, or other accelerator used by the environment.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ComputeEnvironment"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#string"/>
+        <op:propertyType>string</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:DatatypeProperty rdf:about="https://acorn.ornl.gov/ontology/rads/compute_memoryGiB">
+        <rdfs:label>memoryGiB</rdfs:label>
+        <rdfs:comment>The addressable memory capacity in gibibytes.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ComputeEnvironment"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#decimal"/>
+        <op:propertyType>decimal</op:propertyType>
+    </owl:DatatypeProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasParticipation">
+        <rdfs:label>has participation</rdfs:label>
+        <rdfs:comment>Connects a research activity to a dated role assignment.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/participationOf"/>
+        <op:cardinality>one-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/involvesPerson">
+        <rdfs:label>involves person</rdfs:label>
+        <rdfs:comment>Identifies the person assigned through a participation record.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#agent"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/involvesAgent"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/involvesOrganization">
+        <rdfs:label>involves organization</rdfs:label>
+        <rdfs:comment>Identifies the organization assigned through a participation record.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#agent"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/involvesAgent"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/affiliatedWith">
+        <rdfs:label>affiliated with</rdfs:label>
+        <rdfs:comment>Connects a person to an organization with which the person is affiliated.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/affiliation"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/fundedBy">
+        <rdfs:label>funded by</rdfs:label>
+        <rdfs:comment>Connects a research activity to a supporting funding award.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/funding"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/fundsActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/awardedBy">
+        <rdfs:label>awarded by</rdfs:label>
+        <rdfs:comment>Identifies the organization that issued a funding award.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/funder"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/awards"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/produces">
+        <rdfs:label>produces</rdfs:label>
+        <rdfs:comment>Connects a research activity to an output it generated.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#generated"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/producedByActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/publishedBy">
+        <rdfs:label>published by</rdfs:label>
+        <rdfs:comment>Identifies the publisher or repository responsible for the research output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/publisher"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/outputPublishedByAgent"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/publishes"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/outputFunding">
+        <rdfs:label>supported by</rdfs:label>
+        <rdfs:comment>Connects a research output to funding acknowledged specifically by that output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/funding"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/attributedToAward"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/supportsOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasSubject">
+        <rdfs:label>investigates</rdfs:label>
+        <rdfs:comment>Connects a research activity to a topic or controlled subject it investigates.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/subject"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/subjectOfActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/usesResource">
+        <rdfs:label>uses</rdfs:label>
+        <rdfs:comment>Connects a research activity to a data, software, hardware, compute, or model resource it uses.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#used"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/resourceUsedByActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/usesDataset">
+        <rdfs:label>uses dataset</rdfs:label>
+        <rdfs:comment>Connects a research activity to a real, synthetic, or model-derived dataset it uses.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/usesResource"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#used"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/datasetUsedByActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/usesSoftware">
+        <rdfs:label>uses software</rdfs:label>
+        <rdfs:comment>Connects a research activity to software it executes, extends, or depends upon.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Software"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/usesResource"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#used"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/softwareUsedByActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/usesModel">
+        <rdfs:label>uses model</rdfs:label>
+        <rdfs:comment>Connects a research activity to a computational, statistical, simulation, or machine-learning model.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Model"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/usesResource"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#used"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/modelUsedByActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/executesIn">
+        <rdfs:label>executes in</rdfs:label>
+        <rdfs:comment>Connects a research activity to the compute environment in which its work executes.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ComputeEnvironment"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/usesResource"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#used"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/executesActivity"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/involvesAgent">
+        <rdfs:label>involves agent</rdfs:label>
+        <rdfs:comment>Connects a participation to the person or organization acting in that participation.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#agent"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/agentInParticipation"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasParticipationRole">
+        <rdfs:label>has participation role</rdfs:label>
+        <rdfs:comment>Assigns a controlled semantic role to a participation.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ParticipationRole"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/roleOfParticipation"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasCreatorParticipation">
+        <rdfs:label>has creator participation</rdfs:label>
+        <rdfs:comment>Credits this participation’s agent on every output of the activity. Use outputCreatedByAgent for credit on an individual output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Participation"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/hasParticipation"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/creatorParticipationOf"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasActivityStatus">
+        <rdfs:label>has activity status</rdfs:label>
+        <rdfs:comment>Assigns a controlled lifecycle status to a research activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ActivityStatus"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/statusOfActivity"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasSecurityClassification">
+        <rdfs:label>has security classification</rdfs:label>
+        <rdfs:comment>Assigns a controlled security classification to a research activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/SecurityClassification"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/classificationOfActivity"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasOrganizationKind">
+        <rdfs:label>has organization kind</rdfs:label>
+        <rdfs:comment>Assigns a controlled organization kind.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/OrganizationKind"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/kindOfOrganization"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasResourceType">
+        <rdfs:label>has resource type</rdfs:label>
+        <rdfs:comment>Assigns a controlled resource type.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResourceType"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/typeOfResource"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasStatementKind">
+        <rdfs:label>has statement kind</rdfs:label>
+        <rdfs:comment>Assigns a controlled kind to a research statement.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/StatementKind"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/kindOfStatement"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasEventCategory">
+        <rdfs:label>has event category</rdfs:label>
+        <rdfs:comment>Assigns a controlled subject category to a research event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/EventCategory"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/subject"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/categoryOfEvent"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasEventType">
+        <rdfs:label>has event type</rdfs:label>
+        <rdfs:comment>Assigns a controlled event form to a research event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/EventType"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/typeOfEvent"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasEventState">
+        <rdfs:label>has event state</rdfs:label>
+        <rdfs:comment>Assigns a controlled lifecycle state to a research event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/EventState"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/type"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/stateOfEvent"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasEventOrigin">
+        <rdfs:label>has event origin</rdfs:label>
+        <rdfs:comment>Assigns a controlled provenance origin to a research event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/EventOrigin"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/provenance"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/originOfEvent"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasDataOrigin">
+        <rdfs:label>has data origin</rdfs:label>
+        <rdfs:comment>Assigns a controlled provenance category to a dataset.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Dataset"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/DataOrigin"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/provenance"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/originOfDataset"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/outputCreatedByAgent">
+        <rdfs:label>created by agent</rdfs:label>
+        <rdfs:comment>Identifies an agent credited with creating a research output, including agents inferred through creator participation.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasAttributedTo"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/agentCreatedOutput"/>
+        <owl:propertyChainAxiom rdf:parseType="Collection">
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/producedByActivity"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/hasCreatorParticipation"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/involvesAgent"/>
+        </owl:propertyChainAxiom>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/outputPublishedByAgent">
+        <rdfs:label>published by agent</rdfs:label>
+        <rdfs:comment>Identifies an agent that published a research output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/publisher"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/agentPublishedOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resourceMaintainedByAgent">
+        <rdfs:label>maintained by agent</rdfs:label>
+        <rdfs:comment>Identifies an agent responsible for maintaining a research resource.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/maintainer"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/agentMaintainsResource"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/eventReportedByAgent">
+        <rdfs:label>reported by agent</rdfs:label>
+        <rdfs:comment>Identifies an agent that reported or recorded a research event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Agent"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasAssociatedWith"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/agentReportsEvent"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/attributedToAward">
+        <rdfs:label>attributed to award</rdfs:label>
+        <rdfs:comment>Associates an output with an award either explicitly or through the funded activity that generated it.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/FundingAward"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/awardAttributedOutput"/>
+        <owl:propertyChainAxiom rdf:parseType="Collection">
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/producedByActivity"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/fundedBy"/>
+        </owl:propertyChainAxiom>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/generatedUsingResource">
+        <rdfs:label>generated using resource</rdfs:label>
+        <rdfs:comment>Relates an output to a resource used by the activity that generated the output without asserting derivation.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/resourceContributedToOutput"/>
+        <owl:propertyChainAxiom rdf:parseType="Collection">
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/producedByActivity"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/usesResource"/>
+        </owl:propertyChainAxiom>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/addressesStatement">
+        <rdfs:label>addresses statement</rdfs:label>
+        <rdfs:comment>Relates an output to a statement articulated by its generating activity without claiming evidentiary support.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/relation"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/statementAddressedByOutput"/>
+        <owl:propertyChainAxiom rdf:parseType="Collection">
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/producedByActivity"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/hasStatement"/>
+        </owl:propertyChainAxiom>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/affiliatedWithAncestor">
+        <rdfs:label>affiliated with ancestor organization</rdfs:label>
+        <rdfs:comment>Relates a person to an ancestor organization of an organization with which the person is directly affiliated.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/ancestorOrganizationHasAffiliate"/>
+        <owl:propertyChainAxiom rdf:parseType="Collection">
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/affiliatedWith"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/ancestorOrganization"/>
+        </owl:propertyChainAxiom>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/ancestorOrganization">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#TransitiveProperty"/>
+        <rdfs:label>has ancestor organization</rdfs:label>
+        <rdfs:comment>Relates an organization to any direct or indirect parent organization.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/descendantOrganization"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/broaderSubjectTransitive">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#TransitiveProperty"/>
+        <rdfs:label>has broader subject transitively</rdfs:label>
+        <rdfs:comment>Relates a subject to every broader concept reachable through one or more direct broader-subject links.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2004/02/skos/core#broaderTransitive"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/narrowerSubjectTransitive"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/relatedActivity">
+        <rdfs:label>relates to activity</rdfs:label>
+        <rdfs:comment>Connects a research activity to another activity through a typed RADS or DataCite relation.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/relation"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/relatedOutput">
+        <rdfs:label>relates to output</rdfs:label>
+        <rdfs:comment>Connects one research output to another through a typed Dublin Core or DataCite relation.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/relation"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/outputCreatedByPerson">
+        <rdfs:label>created by person</rdfs:label>
+        <rdfs:comment>Credits a person who created or materially contributed to a research output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasAttributedTo"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/outputCreatedByAgent"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/personCreatedOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/outputCreatedByOrganization">
+        <rdfs:label>created by organization</rdfs:label>
+        <rdfs:comment>Credits an organization that created or materially contributed to a research output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasAttributedTo"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/outputCreatedByAgent"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/organizationCreatedOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/outputHasSubject">
+        <rdfs:label>addresses subject</rdfs:label>
+        <rdfs:comment>Includes subjects assigned to the output and those inherited from its generating activity.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/subject"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/subjectOfOutput"/>
+        <owl:propertyChainAxiom rdf:parseType="Collection">
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/producedByActivity"/>
+            <rdf:Description rdf:about="https://acorn.ornl.gov/ontology/rads/hasSubject"/>
+        </owl:propertyChainAxiom>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/derivedFromResource">
+        <rdfs:label>derived from</rdfs:label>
+        <rdfs:comment>Connects a research output to data, software, a model, or compute provenance from which it was derived.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasDerivedFrom"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/resourceSourceOfOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resourceProvidedBy">
+        <rdfs:label>provided by</rdfs:label>
+        <rdfs:comment>Identifies an organization that supplied or made a research resource available.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasAttributedTo"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/providesResource"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resourceMaintainedBy">
+        <rdfs:label>maintained by</rdfs:label>
+        <rdfs:comment>Identifies an organization responsible for maintaining a research resource.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/maintainer"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/resourceMaintainedByAgent"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/maintainsResource"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/parentOrganization">
+        <rdfs:label>belongs to organization</rdfs:label>
+        <rdfs:comment>Connects an organizational unit to its immediate parent organization.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Organization"/>
+        <rdfs:subPropertyOf rdf:resource="https://schema.org/parentOrganization"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/ancestorOrganization"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/childOrganization"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/broaderSubject">
+        <rdfs:label>has broader subject</rdfs:label>
+        <rdfs:comment>Connects a subject to its immediate broader concept in the same or another controlled vocabulary.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Subject"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2004/02/skos/core#broader"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/broaderSubjectTransitive"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/narrowerSubject"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasStatement">
+        <rdfs:label>articulates</rdfs:label>
+        <rdfs:comment>Connects a research activity to its mission, challenge, approach, impact, or focus statement.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/hasPart"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/statementOf"/>
+        <op:cardinality>one-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/supportsStatement">
+        <rdfs:label>supports statement</rdfs:label>
+        <rdfs:comment>Connects a research output to a research statement it substantiates or demonstrates.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchStatement"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/relation"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/addressesStatement"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/supportedByOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasEvent">
+        <rdfs:label>records event</rdfs:label>
+        <rdfs:comment>Connects a research activity to a time-coded event in its logbook.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchActivity"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/hasPart"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/eventOf"/>
+        <op:cardinality>one-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/eventReferencesOutput">
+        <rdfs:label>references output</rdfs:label>
+        <rdfs:comment>Connects a research event to an output discussed, released, or otherwise referenced by the event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/references"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/referencedByEvent"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/eventUsesResource">
+        <rdfs:label>uses resource</rdfs:label>
+        <rdfs:comment>Connects a research event to a resource used during that development.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchResource"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#used"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/resourceUsedByEvent"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/eventReportedBy">
+        <rdfs:label>reported by</rdfs:label>
+        <rdfs:comment>Identifies the person who reported or accepted the research event.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchEvent"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/Person"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasAssociatedWith"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/eventReportedByAgent"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/reportsEvent"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/citesOutput">
+        <rdfs:label>cites</rdfs:label>
+        <rdfs:comment>Indicates that one research output cites or references another.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/relatedOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/references"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/citedByOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/isVersionOfOutput">
+        <rdfs:label>is version of</rdfs:label>
+        <rdfs:comment>Indicates that one research output is a version, edition, or adaptation of another.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/relatedOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/isVersionOf"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/hasVersionOutput"/>
+        <op:cardinality>many-to-one</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/isDerivedFromOutput">
+        <rdfs:label>is derived from output</rdfs:label>
+        <rdfs:comment>Indicates that one research output was derived from another output.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/relatedOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasDerivedFrom"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/source"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/sourceOfDerivedOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/documentsOutput">
+        <rdfs:label>documents</rdfs:label>
+        <rdfs:comment>Indicates that one research output documents another output, dataset, software package, or model.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/relatedOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/relation"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/documentedByOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/requiresOutput">
+        <rdfs:label>requires</rdfs:label>
+        <rdfs:comment>Indicates that one research output requires another output to function, reproduce, or be interpreted.</rdfs:comment>
+        <rdfs:domain rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:range rdf:resource="https://acorn.ornl.gov/ontology/rads/ResearchOutput"/>
+        <rdfs:subPropertyOf rdf:resource="https://acorn.ornl.gov/ontology/rads/relatedOutput"/>
+        <rdfs:subPropertyOf rdf:resource="http://purl.org/dc/terms/requires"/>
+        <owl:inverseOf rdf:resource="https://acorn.ornl.gov/ontology/rads/requiredByOutput"/>
+        <op:cardinality>many-to-many</op:cardinality>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/agentCreatedOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/agentInParticipation"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/agentMaintainsResource"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/agentPublishedOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/agentReportsEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/ancestorOrganizationHasAffiliate"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/awardAttributedOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/awards"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/categoryOfEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/childOrganization"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/citedByOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/classificationOfActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/creatorParticipationOf"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/datasetUsedByActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/descendantOrganization"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/documentedByOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/eventOf"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/executesActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/fundsActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/hasVersionOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/kindOfOrganization"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/kindOfStatement"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/maintainsResource"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/modelUsedByActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/narrowerSubject"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/narrowerSubjectTransitive"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/organizationCreatedOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/originOfDataset"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/originOfEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/participationOf"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/personCreatedOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/producedByActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/providesResource"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/publishes"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/referencedByEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/reportsEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/requiredByOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resourceContributedToOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resourceSourceOfOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resourceUsedByActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/resourceUsedByEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/roleOfParticipation"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/softwareUsedByActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/sourceOfDerivedOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/statementAddressedByOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/statementOf"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/stateOfEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/statusOfActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/subjectOfActivity"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/subjectOfOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/supportedByOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/supportsOutput"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/typeOfEvent"/>
+    <owl:ObjectProperty rdf:about="https://acorn.ornl.gov/ontology/rads/typeOfResource"/>
+    <owl:Class rdf:about="http://www.w3.org/ns/prov#Activity">
+        <rdfs:label xml:lang="en">PROV Activity</rdfs:label>
+        <owl:disjointWith rdf:resource="http://www.w3.org/ns/prov#Entity"/>
+    </owl:Class>
+    <owl:Class rdf:about="http://www.w3.org/ns/prov#Entity">
+        <rdfs:label xml:lang="en">PROV Entity</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://www.w3.org/ns/prov#Agent">
+        <rdfs:label xml:lang="en">PROV Agent</rdfs:label>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Entity"/>
+    </owl:Class>
+    <owl:Class rdf:about="http://www.w3.org/ns/prov#Association">
+        <rdfs:label xml:lang="en">PROV Association</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://www.w3.org/2004/02/skos/core#Concept">
+        <rdfs:label xml:lang="en">SKOS Concept</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="http://xmlns.com/foaf/0.1/Person">
+        <rdfs:label xml:lang="en">FOAF Person</rdfs:label>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Agent"/>
+    </owl:Class>
+    <owl:Class rdf:about="http://xmlns.com/foaf/0.1/Organization">
+        <rdfs:label xml:lang="en">FOAF Organization</rdfs:label>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Agent"/>
+    </owl:Class>
+    <owl:Class rdf:about="http://www.w3.org/ns/dcat#Dataset">
+        <rdfs:label xml:lang="en">DCAT Dataset</rdfs:label>
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/ns/prov#Entity"/>
+    </owl:Class>
+    <owl:Class rdf:about="https://schema.org/CreativeWork">
+        <rdfs:label xml:lang="en">Schema.org CreativeWork</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="https://schema.org/Event">
+        <rdfs:label xml:lang="en">Schema.org Event</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="https://schema.org/Grant">
+        <rdfs:label xml:lang="en">Schema.org Grant</rdfs:label>
+    </owl:Class>
+    <owl:Class rdf:about="https://schema.org/SoftwareSourceCode">
+        <rdfs:label xml:lang="en">Schema.org SoftwareSourceCode</rdfs:label>
+    </owl:Class>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#agent"/>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#generated">
+        <owl:inverseOf rdf:resource="http://www.w3.org/ns/prov#wasGeneratedBy"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#used">
+        <owl:inverseOf rdf:resource="http://www.w3.org/ns/prov#wasUsedBy"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#wasAssociatedWith"/>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#wasAttributedTo">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasInfluencedBy"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#wasDerivedFrom">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/ns/prov#wasInfluencedBy"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#wasGeneratedBy"/>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#wasInfluencedBy"/>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/ns/prov#wasUsedBy"/>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/2004/02/skos/core#broader">
+        <rdfs:subPropertyOf rdf:resource="http://www.w3.org/2004/02/skos/core#broaderTransitive"/>
+        <owl:inverseOf rdf:resource="http://www.w3.org/2004/02/skos/core#narrower"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/2004/02/skos/core#broaderTransitive">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#TransitiveProperty"/>
+        <owl:inverseOf rdf:resource="http://www.w3.org/2004/02/skos/core#narrowerTransitive"/>
+    </owl:ObjectProperty>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/2004/02/skos/core#narrower"/>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/2004/02/skos/core#narrowerTransitive">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#TransitiveProperty"/>
+    </owl:ObjectProperty>
+    <owl:AnnotationProperty rdf:about="http://purl.org/dc/terms/conformsTo"/>
+    <owl:AnnotationProperty rdf:about="http://purl.org/dc/terms/creator"/>
+    <owl:AnnotationProperty rdf:about="http://purl.org/dc/terms/license"/>
+    <owl:AnnotationProperty rdf:about="http://www.w3.org/2004/02/skos/core#prefLabel"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/hasPart"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/isVersionOf"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/provenance"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/publisher"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/references"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/relation"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/requires"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/source"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/subject"/>
+    <owl:ObjectProperty rdf:about="http://purl.org/dc/terms/type"/>
+    <owl:ObjectProperty rdf:about="https://schema.org/affiliation"/>
+    <owl:ObjectProperty rdf:about="https://schema.org/funder"/>
+    <owl:ObjectProperty rdf:about="https://schema.org/funding"/>
+    <owl:ObjectProperty rdf:about="https://schema.org/maintainer"/>
+    <owl:ObjectProperty rdf:about="https://schema.org/parentOrganization"/>
+    <owl:DatatypeProperty rdf:about="http://purl.org/dc/terms/description"/>
+    <owl:DatatypeProperty rdf:about="http://purl.org/dc/terms/identifier"/>
+    <owl:DatatypeProperty rdf:about="http://purl.org/dc/terms/language"/>
+    <owl:DatatypeProperty rdf:about="http://purl.org/dc/terms/title"/>
+    <owl:DatatypeProperty rdf:about="http://www.w3.org/2004/02/skos/core#notation"/>
+    <owl:DatatypeProperty rdf:about="http://xmlns.com/foaf/0.1/name"/>
+    <owl:DatatypeProperty rdf:about="https://schema.org/email"/>
+    <owl:DatatypeProperty rdf:about="https://schema.org/url"/>
+</rdf:RDF>
