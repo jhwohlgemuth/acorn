@@ -494,7 +494,9 @@ function installNavHighlight() {
         const nextNav = document.querySelector("#workspace-navigation nav");
         const nextWorkspace = document.querySelector(".workspace");
         const nextMarkers = Array.from(nextNav?.querySelectorAll(".nav-slide-highlight") ?? []);
-        if (nextNav && nextWorkspace && nextMarkers.length === 3 && nextNav !== nav) {
+        // One marker per section heading; wait until the nav has rendered them all.
+        const sections = nextNav?.querySelectorAll(".nav-heading").length ?? 0;
+        if (nextNav && nextWorkspace && sections > 0 && nextMarkers.length === sections && nextNav !== nav) {
             observer.disconnect();
             resizeObserver?.disconnect();
             nav = nextNav;
@@ -1068,6 +1070,40 @@ function spawnOperationWorker(url, loader) {
     worker?.postMessage({ loader });
     return worker;
 }
+// Fullscreen for the graph canvases and the globe. iPhone Safari cannot make an element fullscreen and older iPadOS only
+// has the webkit-prefixed API, so when the request is missing, disabled or rejected the element fills the window instead
+// (`.is-pseudo-fullscreen`). Every change fires `acorn-fullscreenchange` on document.
+function installFullscreen() {
+    const native = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+    const announce = () => document.dispatchEvent(new Event("acorn-fullscreenchange"));
+    const fill = (element, on) => {
+        element.classList.toggle("is-pseudo-fullscreen", on);
+        document.documentElement.classList.toggle("pseudo-fullscreen-open", on);
+        announce();
+        window.dispatchEvent(new Event("resize"));
+    };
+    const active = (element) => Boolean(element) && (native() === element || element.classList.contains("is-pseudo-fullscreen"));
+    const enter = (element) => {
+        const request = element.requestFullscreen ?? element.webkitRequestFullscreen;
+        const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? false;
+        // The prefixed API reports failure only through an event, so also fall back if nothing went fullscreen.
+        const fallback = () => { if (native() !== element) fill(element, true); };
+        if (!request || !enabled) fill(element, true);
+        else { Promise.resolve().then(() => request.call(element)).catch(fallback); setTimeout(fallback, 600); }
+    };
+    const exit = (element) => {
+        if (element.classList.contains("is-pseudo-fullscreen")) fill(element, false);
+        else Promise.resolve().then(() => (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)).catch(() => {});
+    };
+    document.addEventListener("fullscreenchange", announce);
+    document.addEventListener("webkitfullscreenchange", announce);
+    document.addEventListener("keydown", (event) => {
+        const open = event.key === "Escape" && document.querySelector(".is-pseudo-fullscreen");
+        if (open) { event.preventDefault(); fill(open, false); }
+    });
+    window.acornFullscreen = { active, exit, toggle: (element) => { if (element) (active(element) ? exit : enter)(element); } };
+}
+if (typeof document !== "undefined") installFullscreen();
 const operationWorker = typeof document !== "undefined" ? document.currentScript?.dataset?.worker : undefined;
 window.acornOperations = createOperations(() => spawnOperationWorker(operationWorker, document.querySelector('script[src*="acorn-web"]')?.src));
 

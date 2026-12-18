@@ -10,10 +10,12 @@
 //! - [`phase`]: phase links, parsed facts and phase sections.
 //! - [`panel`]: the drawer components.
 //! - [`render`]: drawing nodes, links and assets.
+//! - [`slideshow`]: the full-screen asset slideshow.
 pub(crate) mod markdown;
 mod panel;
 pub(crate) mod phase;
 pub(crate) mod render;
+mod slideshow;
 
 use acorn_schema::planning::{Kind, Plan};
 use acorn_web::session::{SuppliedFile, Workspace};

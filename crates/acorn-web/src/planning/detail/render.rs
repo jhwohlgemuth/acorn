@@ -31,8 +31,8 @@ pub(super) fn asset_view(
             (_, None) => rsx! { p { class: "small muted", "Not loaded in this workspace." } },
             (MimeType::Pdf, Some(stored)) => rsx! {
                 div { class: "actions",
-                    button { r#type: "button", class: "copy-code", "aria-expanded": open, onclick: move |_| { let mut next = shown(); if !next.remove(&key) { next.insert(key.clone()); } shown.set(next); }, Icon { name: "file" } if open { "Hide PDF" } else { "Show PDF" } }
-                    a { class: "copy-code", href: "{stored.content}", download: path.rsplit('/').next().unwrap_or("document.pdf"), Icon { name: "download" } "Download" }
+                    button { r#type: "button", class: "copy-code", "aria-expanded": open, onclick: move |event| { event.stop_propagation(); let mut next = shown(); if !next.remove(&key) { next.insert(key.clone()); } shown.set(next); }, Icon { name: "file" } if open { "Hide PDF" } else { "Show PDF" } }
+                    a { class: "copy-code", href: "{stored.content}", download: path.rsplit('/').next().unwrap_or("document.pdf"), onclick: move |event: MouseEvent| event.stop_propagation(), Icon { name: "download" } "Download" }
                 }
                 if open { object { class: "plan-detail-pdf", data: "{stored.content}", r#type: "application/pdf", "aria-label": "PDF {path}", p { class: "small muted", "This browser cannot show the PDF inline; use Download." } } }
             },

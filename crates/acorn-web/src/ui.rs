@@ -683,7 +683,7 @@ fn Home() -> Element {
                     }
                 }
             }
-            if !desktop_chat::available() { Link { to: Route::Page { page: "install".into() }, "Prefer a desktop app? View install options →" } }
+            if !desktop_chat::available() { p { class: "home-desktop-note", "The desktop app adds PDF and PowerPoint export, native saves, local models and integrations. " Link { to: Route::Page { page: "install".into() }, "View install options →" } } }
             Footer {}
         }
     }
@@ -1386,6 +1386,8 @@ fn Shell() -> Element {
                         Link { to: Route::Home {}, class: if current == "home" { "nav-item active" } else { "nav-item" }, title: "Home", "aria-label": "Home", "aria-current": if current == "home" { "page" } else { "false" }, Icon { name: "home" } span { class: "nav-label", "Home" } }
                         Link { to: Route::Page { page: "portfolio".into() }, class: if current == "portfolio" { "nav-item active" } else { "nav-item" }, title: "Portfolio", "aria-label": "Portfolio", "aria-current": if current == "portfolio" { "page" } else { "false" }, Icon { name: "portfolio" } span { class: "nav-label", "Portfolio" } }
                         Link { to: Route::Page { page: "planning".into() }, class: if current == "planning" { "nav-item active" } else { "nav-item" }, title: "Planning", "aria-label": "Planning", "aria-current": if current == "planning" { "page" } else { "false" }, Icon { name: "planning" } span { class: "nav-label", "Planning" } }
+                        span { class: "nav-slide-highlight", "data-nav-section": "1", "aria-hidden": "true" }
+                        p { class: "nav-heading", "METADATA" }
                         Link { to: Route::Page { page: "review".into() }, class: if review_active { "nav-item active" } else { "nav-item" }, title: "Review", "aria-label": "Review", "aria-current": if review_active { "page" } else { "false" }, Icon { name: "filecheck" } span { class: "nav-label", "Review" } }
                         for (tool, label) in [(Tool::Format, "Format"), (Tool::Discover, "Discover"), (Tool::Inspect, "Inspect"), (Tool::Diff, "Compare"), (Tool::Crosswalk, "Convert")] {
                             Link { to: Route::Page { page: tool.slug().into() }, class: if current == tool.slug() { "nav-item active" } else { "nav-item" }, title: tool.to_string(), "aria-label": tool.to_string(), "aria-current": if current == tool.slug() { "page" } else { "false" }, Icon { name: tool.icon() } span { class: "nav-label", "{label}" } }
@@ -1393,13 +1395,13 @@ fn Shell() -> Element {
                         if desktop_chat::available() {
                             Link { to: Route::Page { page: "export".into() }, class: if current == "export" { "nav-item active" } else { "nav-item" }, title: "Export", "aria-label": "Export", "aria-current": if current == "export" { "page" } else { "false" }, Icon { name: "download" } span { class: "nav-label", "Export" } }
                         }
-                        span { class: "nav-slide-highlight", "data-nav-section": "1", "aria-hidden": "true" }
+                        span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
                         p { class: "nav-heading", "ANALYZE" }
                         for (slug, name, icon) in [("geospatial", "Geospatial", "globe"), ("graph", "Graph", "graph")] {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
                         }
                         Link { to: Route::Page { page: "software".into() }, class: if software_active { "nav-item active" } else { "nav-item" }, title: "Code", "aria-label": "Code", "aria-current": if software_active { "page" } else { "false" }, Icon { name: "code" } span { class: "nav-label", "Code" } }
-                        span { class: "nav-slide-highlight", "data-nav-section": "2", "aria-hidden": "true" }
+                        span { class: "nav-slide-highlight", "data-nav-section": "3", "aria-hidden": "true" }
                         p { class: "nav-heading", "APPLICATION" }
                         for (slug, name, icon) in [("host", "Desktop", "settings"), ("bot", "Bot", "bot"), ("install", "Install", "download"), ("skills", "Skills", "book"), ("settings", "Settings", "settings"), ("about", "About", "info")].into_iter().filter(|(slug, _, _)| match *slug { "host" | "bot" => desktop_chat::available(), "install" => !desktop_chat::available(), _ => true }) {
                             Link { to: Route::Page { page: slug.into() }, class: if current == slug { "nav-item active" } else { "nav-item" }, title: name, "aria-label": name, "aria-current": if current == slug { "page" } else { "false" }, Icon { name: icon } span { class: "nav-label", "{name}" } }
@@ -1594,25 +1596,23 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
         div { class: "template-picker-controls",
             SearchField { label: "Search templates", visible_label: Some("Search"), placeholder: "Search templates…", query: template_query, options: template_search_options, error: pattern.as_ref().err().cloned(), compact: true }
             ChoiceField { label: "Format", value: template_format().file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| template_format.set(MimeType::from(value.as_str())) }
-            div { class: "template-sort", role: "group", "aria-label": "Sort templates",
-                span { "Sort" }
-                div { class: "template-sort-buttons",
-                    button { r#type: "button", "aria-label": "Name A to Z", title: "Name A–Z", "aria-pressed": !template_descending(), onclick: move |_| template_descending.set(false), Icon { name: "sort-asc" } }
-                    button { r#type: "button", "aria-label": "Name Z to A", title: "Name Z–A", "aria-pressed": template_descending(), onclick: move |_| template_descending.set(true), Icon { name: "sort-desc" } }
-                }
-            }
+            ChoiceField { label: "Sort", value: if template_descending() { "desc" } else { "asc" }, choices: vec![("asc".into(), "Name A to Z".into(), "Name A–Z"), ("desc".into(), "Name Z to A".into(), "Name Z–A")], width: 36, widths: Vec::new(), icons: vec!["sort-asc", "sort-desc"], onchange: move |value: String| template_descending.set(value == "desc") }
         }
         p { class: "small muted template-picker-count", role: "status", "{visible_templates.len()} of {templates::TEMPLATES.len()} templates" }
         if visible_templates.is_empty() && pattern.is_ok() { p { class: "small muted template-picker-empty", "No templates match your search." } }
         if !visible_templates.is_empty() { div { class: "template-list",
             for (name, templates) in groups {
                 div { class: "template-group",
-                    h4 { "{name}" }
+                    h4 { span { "{name}" } span { class: "template-group-count", "{templates.len()}" } }
                     for template in templates {
-                        button { r#type: "button", class: "template-option", "data-template-id": template.id.as_str(), "data-template-group": name, onclick: move |_| onselect.call((template.id.clone(), template_format())),
-                            span { strong { "{template.title}" } if template.recommended { small { class: "template-recommended", "Recommended" } } small { if template.project_files(&template_format()).len() == 1 { "1 file" } else { "{template.project_files(&template_format()).len()} files" } } }
-                            small { "{template.description}" }
-                            small { "{template.includes}" }
+                        button { r#type: "button", class: if template.recommended { "template-option recommended" } else { "template-option" }, "data-template-id": template.id.as_str(), "data-template-group": name, onclick: move |_| onselect.call((template.id.clone(), template_format())),
+                            span { class: "template-icon", "aria-hidden": "true", Icon { name: template.icon() } }
+                            span { class: "template-body",
+                                span { class: "template-title", strong { "{template.title}" } if template.recommended { small { class: "template-recommended", "Recommended" } } }
+                                span { class: "template-description", "{template.description}" }
+                                small { class: "template-includes", "{template.includes}" }
+                            }
+                            small { class: "template-files", if template.project_files(&template_format()).len() == 1 { "1 file" } else { "{template.project_files(&template_format()).len()} files" } }
                         }
                     }
                 }

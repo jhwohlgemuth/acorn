@@ -59,7 +59,8 @@
             resize(panel, (width ?? preferredWidth()) + (event.key === 'ArrowLeft' ? 24 : -24));
         });
         panel.addEventListener("keydown", event => {
-            if (event.key === "Escape") {
+            // The asset slideshow handles its own Escape, closing only itself.
+            if (event.key === "Escape" && !event.target.closest?.(".asset-slideshow")) {
                 event.preventDefault();
                 event.stopPropagation();
                 panel.close();

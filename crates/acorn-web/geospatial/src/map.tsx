@@ -5,7 +5,7 @@ import type { State } from "./bridge";
 import { LocalCzml } from "./czml";
 import { Checkbox } from "./components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
-import { configureHome, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition } from "./home";
+import { configureHome, fitTilt, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition } from "./home";
 
 const layers = [
     { id: "black-marble", label: "Black Marble", detail: "Offline · NASA night imagery" },
@@ -42,6 +42,23 @@ function createImagery(id: LayerId, base: string, onError: (message: string) => 
     layer.errorEvent.addEventListener(() => onError(`${layers.find((item) => item.id === id)?.label ?? "Map"} imagery could not load. Choose another layer or use the organization table.`));
     return layer;
 }
+/** Window helper from `effects.js` that falls back to filling the window where element fullscreen is unavailable. */
+type Fullscreen = { active(element: Element | null): boolean; toggle(element: Element | null): void };
+const fullscreen = () => (window as unknown as { acornFullscreen?: Fullscreen }).acornFullscreen;
+/** Fullscreen toggle in Cesium's button slot; Cesium's own button stays disabled on iPhone and older iPadOS. */
+function FullscreenButton() {
+    const map = () => document.getElementById("geospatial-map");
+    const [active, setActive] = useState(false);
+    useEffect(() => {
+        const sync = () => setActive(fullscreen()?.active(map()) ?? false);
+        document.addEventListener("acorn-fullscreenchange", sync);
+        return () => document.removeEventListener("acorn-fullscreenchange", sync);
+    }, []);
+    const label = active ? "Exit full screen" : "Full screen";
+    return <div className="cesium-viewer-fullscreenContainer"><button type="button" className="cesium-button cesium-fullscreenButton" title={label} aria-label={label} aria-pressed={active} onClick={() => fullscreen()?.toggle(map())}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">{active ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
+    </button></div>;
+}
 export function MapView({ state, base, select, error }: { state: State; base: string; select: (id: string) => void; error: (message: string) => void }) {
     const [layerId, setLayerId] = useState<LayerId>("natural-earth");
     const [ionToken, setIonToken] = useState("");
@@ -72,6 +89,15 @@ export function MapView({ state, base, select, error }: { state: State; base: st
             if (buildings && !buildings.isDestroyed()) viewer.scene.primitives.remove(buildings);
         };
     }, [buildingsEnabled, ionToken]);
+    // After entering or leaving fullscreen, resize at once and keep the taller frame on the map.
+    useEffect(() => {
+        const refit = () => requestAnimationFrame(() => {
+            const viewer = viewerRef.current?.cesiumElement;
+            if (viewer && !viewer.isDestroyed()) { viewer.resize(); fitTilt(viewer); }
+        });
+        document.addEventListener("acorn-fullscreenchange", refit);
+        return () => document.removeEventListener("acorn-fullscreenchange", refit);
+    }, []);
     const chosen = state.markers.find((marker) => marker.id === state.selected)?.location;
     useEffect(() => {
         const viewer = viewerRef.current && viewerRef.current.cesiumElement;
@@ -80,7 +106,7 @@ export function MapView({ state, base, select, error }: { state: State; base: st
     const selectedLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
     return <><LocalCzml viewerRef={viewerRef} /><Viewer ref={viewerRef} full extend={configureHome} animation={false} timeline={false} baseLayer={imagery} terrain={ionTerrain} terrainProvider={ionTerrain ? undefined : terrain}
         baseLayerPicker={false} geocoder={false} homeButton={true} sceneMode={SceneMode.COLUMBUS_VIEW} sceneModePicker={true} navigationHelpButton={false}
-        infoBox={false} selectionIndicator={true} fullscreenButton={true} fullscreenElement="geospatial-map" requestRenderMode={true}
+        infoBox={false} selectionIndicator={true} fullscreenButton={false} requestRenderMode={true}
         onSelectedEntityChange={(entity) => { if (entity && viewerRef.current?.cesiumElement?.entities.contains(entity)) select(entity.id); }}
         >
         <Scene onRenderError={() => error("WebGL rendering stopped. Use the organization table.")} />
@@ -94,6 +120,7 @@ export function MapView({ state, base, select, error }: { state: State; base: st
             position={Cartesian3.fromDegrees(marker.location!.longitude, marker.location!.latitude)}
             point={{ pixelSize: marker.id === state.selected ? 15 : Math.min(12, 8 + marker.project_ids.length), color: Color.fromCssColorString(marker.project_ids.length > 1 ? "#f0b84b" : "#39ab68"), outlineColor: Color.WHITE, outlineWidth: 2 }} />)}
     </Viewer>
+    <FullscreenButton />
     <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: ACORN (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>
     {state.markers.some((marker) => marker.location) && <div className="map-project-legend" aria-label="Map marker legend">
         <span><i className="map-marker-single" aria-hidden="true" />One project or added location</span>

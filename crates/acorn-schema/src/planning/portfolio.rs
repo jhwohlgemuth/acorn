@@ -150,6 +150,35 @@ impl Portfolio {
                 keys
             })
     }
+    /// This portfolio without the `hidden` wikis: their plans, ranking entries, sources and diagnostics are left out
+    /// and edges are rebuilt from the remaining plans, so every derived view agrees on what is shown.
+    pub fn without_wikis(&self, hidden: &BTreeSet<WikiKey>) -> Self {
+        let shown = |bucket: Option<&str>, root: &str| !hidden.iter().any(|key| key.bucket.as_deref() == bucket && key.root == root);
+        let within = |diagnostic: &Diagnostic| {
+            hidden.iter().any(|key| {
+                let path = diagnostic.path.as_deref().unwrap_or_default();
+                let inside = path == key.root || path.starts_with(&format!("{}/", key.root));
+                key.bucket == diagnostic.source && inside
+            })
+        };
+        let plans: Vec<Plan> = self.plans.iter().filter(|plan| !hidden.contains(&plan.wiki_key())).cloned().collect();
+        let kept: BTreeSet<&str> = plans.iter().map(|plan| plan.id.as_str()).collect();
+        Self {
+            diagnostics: self.diagnostics.iter().filter(|diagnostic| !within(diagnostic)).cloned().collect(),
+            edges: Edges::new(&plans),
+            ranking: self.ranking.iter().filter(|rank| kept.contains(rank.plan.as_str())).cloned().collect(),
+            sources: self
+                .sources
+                .iter()
+                .filter(|source| {
+                    let bucket = source.bucket.as_ref().map(|bucket| bucket.name.as_str());
+                    source.wiki.as_deref().is_none_or(|root| shown(bucket, root))
+                })
+                .cloned()
+                .collect(),
+            plans,
+        }
+    }
 }
 fn accepted(files: &[WorkspaceFile]) -> (Vec<Entry<'_>>, Vec<Diagnostic>) {
     let normalized: BTreeMap<(Option<&Bucket>, String), &WorkspaceFile> = files

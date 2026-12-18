@@ -3,7 +3,7 @@ use acorn_core::util::{MimeType, StringConversion};
 use acorn_schema::bucket::{Bucket, BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::pid::{Identifier, PID};
 use acorn_schema::planning::projection::is_related;
-use acorn_schema::planning::{wiki_root, Plan, Portfolio, PortfolioSummary, Source, WorkspaceFile};
+use acorn_schema::planning::{wiki_root, Plan, Portfolio, PortfolioSummary, Source, WikiKey, WorkspaceFile};
 use acorn_schema::util::constants::app::MAX_PLANNING_DOCUMENT_BYTES;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
@@ -125,6 +125,14 @@ impl From<&WorkspaceSource> for BucketSourceKind {
             | "gitlab" => Self::GitLab,
             | _ => Self::Git,
         }
+    }
+}
+impl Planning {
+    /// This projection without the `hidden` wikis, with dashboard totals recomputed for the wikis that remain.
+    pub fn without_wikis(&self, hidden: &BTreeSet<WikiKey>) -> Self {
+        let portfolio = self.portfolio.without_wikis(hidden);
+        let summary = PortfolioSummary::new(&portfolio);
+        Self { portfolio, summary }
     }
 }
 impl SuppliedFile {

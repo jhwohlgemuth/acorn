@@ -29,6 +29,7 @@ pub(crate) enum IconName {
     FolderOpen,
     FontBig,
     FontSmall,
+    Format,
     Globe,
     Graph,
     GraphContributor,
@@ -114,6 +115,7 @@ impl IconName {
             }
             | Self::FontBig => r#"<path class="s" d="M2 19 8 5l6 14M4 14h8M18 18V7m-3 3 3-3 3 3"/>"#,
             | Self::FontSmall => r#"<path class="s" d="M2 19 8 5l6 14M4 14h8M18 7v11m-3-3 3 3 3-3"/>"#,
+            | Self::Format => r#"<path d="M3 5h18M11 10h10M11 14h10M3 19h18M3 9l4 3-4 3"/>"#,
             | Self::Globe => {
                 r#"<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
       <ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.5" />
@@ -217,6 +219,7 @@ impl IconName {
             | Self::Fold => Some("unfold_less"),
             | Self::FolderOpen => Some("folder_open"),
             | Self::FontBig | Self::FontSmall => Some("format_size"),
+            | Self::Format => Some("text_fields"),
             | Self::Globe => Some("public"),
             | Self::Graph => Some("share"),
             | Self::Help => Some("help_outline"),

@@ -14,7 +14,7 @@ use crate::tabs::active_name;
 use crate::ui::Route;
 use acorn_core::util::MimeType;
 use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
-use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, SourceMode, Status, WikiKey};
+use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, PortfolioSummary, SourceMode, Status, WikiKey};
 use acorn_web::search::SearchOptions;
 use acorn_web::session::{
     valid_path, FileMode, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspacePath, WorkspaceSource, FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT,
@@ -1287,14 +1287,6 @@ fn test_planning_search_links_phases_to_the_tracker_and_plans_to_overview() {
         (Field::Phase, Some("ALP-01".into()))
     );
     assert_eq!(hit.location(), "alpha/.wiki/alpha.md:32");
-    assert_eq!(
-        hit.route(),
-        Route::Planning {
-            ptab: TabType::Phases.name().into(),
-            pplan: hit.plan.id.to_string(),
-            pphase: "ALP-01".into()
-        }
-    );
     let goal = search(
         &planning.portfolio,
         &corpus,
@@ -1305,15 +1297,6 @@ fn test_planning_search_links_phases_to_the_tracker_and_plans_to_overview() {
     .unwrap();
     let section = goal.hits.first().unwrap();
     assert_eq!((section.field, section.phase), (Field::Section, None));
-    assert_eq!(
-        section.route(),
-        Route::Planning {
-            ptab: TabType::Overview.name().into(),
-            pplan: section.plan.id.to_string(),
-            pphase: String::new()
-        }
-    );
-    assert!(Route::from_str(&section.route().to_string()).is_ok());
 }
 #[test]
 fn test_planning_search_list_phases_end_at_their_last_item_line() {
@@ -1474,6 +1457,22 @@ fn test_wiki_colors_follow_queue_order_and_stay_neutral_for_one_wiki() {
         .plans
         .iter()
         .all(|plan| plan.wiki_color(&roots, WIKI_COLORS) == roots.iter().position(|key| key.root == plan.root)));
+}
+#[test]
+fn test_wiki_hiding_drops_plans_and_recounts_the_summary() {
+    let both = Workspace::default()
+        .replace(Selection {
+            files: crate::sample::files(),
+            skipped: 0,
+        })
+        .planning();
+    let roots = both.portfolio.wikis();
+    let hidden = BTreeSet::from([roots[1].clone()]);
+    let shown = both.without_wikis(&hidden);
+    assert_eq!(shown.portfolio.wikis(), vec![roots[0].clone()]);
+    assert!(shown.portfolio.plans.len() < both.portfolio.plans.len());
+    assert_eq!(shown.summary, PortfolioSummary::new(&shown.portfolio));
+    assert_eq!(both.without_wikis(&BTreeSet::new()), both);
 }
 #[test]
 fn test_workspace_path_composes_safety_format_and_planning_rules() {

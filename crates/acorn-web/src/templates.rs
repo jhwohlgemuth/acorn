@@ -96,6 +96,16 @@ impl Template {
             &self.files
         }
     }
+    /// Icon name for this starter's picker group; unknown groups use the generic file icon.
+    pub fn icon(&self) -> &'static str {
+        match self.group.as_str() {
+            | "KBase" => "database",
+            | "Minimal" => "list",
+            | "Remote sensing and drones" => "globe",
+            | "University collaboration" => "building",
+            | _ => "file",
+        }
+    }
     /// Records for `format`, then the shared images. Images are not validated as activities.
     pub fn project_files(&self, format: &MimeType) -> Vec<SuppliedFile> {
         self.files_for(format).iter().chain(&self.images).cloned().collect()

@@ -6,7 +6,11 @@
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{EmptyPage, Icon, Route, APP_NAME};
 use crate::view_memory;
+use acorn_schema::planning::WikiKey;
 use acorn_web::search::SearchOptions;
+use acorn_web::session::{Planning as Projection, Workspace};
+use acorn_web::util::constants::planning::WIKI_COLORS;
+use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 pub(crate) use network::PlanNetwork;
 pub(crate) use overview::Overview;
@@ -22,6 +26,14 @@ pub(crate) mod phases;
 pub(crate) mod sample;
 pub(crate) mod search;
 
+/// Every loaded wiki's projection and the wikis hidden across all Planning tabs; [`Planning`] provides it.
+#[derive(Clone, Copy)]
+pub(crate) struct WikiScope {
+    /// Projection over every loaded wiki.
+    all: Memo<Projection>,
+    /// Wikis left out of every tab; empty shows them all.
+    hidden: Signal<BTreeSet<WikiKey>>,
+}
 /// Key of the Planning page in saved tab settings.
 const PAGE: &str = "planning";
 /// One Planning tab; [`TabType::name`] is the stable `ptab` URL value.
@@ -81,6 +93,12 @@ impl TabType {
             .collect()
     }
 }
+impl WikiScope {
+    /// Every loaded wiki in palette order, so wiki colours stay put while some are hidden.
+    pub(crate) fn palette(&self) -> Vec<WikiKey> {
+        self.all.read().portfolio.wikis()
+    }
+}
 /// Shared empty state; the bundled sample loads from Home.
 #[component]
 fn EmptyPlanning(icon: &'static str) -> Element {
@@ -89,6 +107,17 @@ fn EmptyPlanning(icon: &'static str) -> Element {
             p { "Open a project with a " code { ".wiki" } " folder from " Link { to: Route::Home {}, "Home" } ", or choose Try Sample Data there." }
         }
     }
+}
+/// Planning projection limited to the wikis the page shows, recomputed when the workspace or the selection changes.
+pub(crate) fn use_shown_planning() -> Memo<Projection> {
+    let scope = use_context::<WikiScope>();
+    use_memo(move || scope.all.read().without_wikis(&scope.hidden.read()))
+}
+/// Lowercase file extension of `path`'s last segment, or `file` when it has none; labels and colors asset format tiles.
+pub(crate) fn file_format(path: &str) -> String {
+    let name = path.rsplit('/').next().unwrap_or_default();
+    name.rsplit_once('.')
+        .map_or_else(|| "file".to_owned(), |(_, extension)| extension.to_lowercase())
 }
 /// `one` when `count` is one, otherwise `many`.
 pub(crate) fn noun(count: usize, one: &'static str, many: &'static str) -> &'static str {
@@ -114,6 +143,10 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
     let query = use_signal(String::new);
     let options = use_signal(SearchOptions::default);
     let filters = use_signal(Filters::default);
+    let workspace = use_context::<Signal<Workspace>>();
+    let all = use_memo(move || workspace.read().planning());
+    let hidden = use_signal(BTreeSet::<WikiKey>::new);
+    use_context_provider(|| WikiScope { all, hidden });
     rsx! {
         document::Title { "Planning · {APP_NAME}" }
         section { class: "page tool-page planning-page", "data-page": "planning",
@@ -122,6 +155,7 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
             Tabs { label: "Planning views", prefix: "planning", class: "review-modes", items, selected, panels: TabPanels::PerTab("planning-panel".into()),
                 onselect: move |name: String| { view_memory::remember(PAGE, &name); nav.replace(Route::Planning { ptab: name, pplan: plan.clone(), pphase: String::new() }); },
             }
+            WikiFilter {}
             div { id: "planning-panel-{selected}", class: "planning-panel", role: "tabpanel", "aria-labelledby": tab_id("planning", selected),
                 match tab {
                     | TabType::Network => rsx! { PlanNetwork { selected: pplan } },
@@ -129,6 +163,45 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
                     | TabType::Phases => rsx! { Phases { plan: pplan, phase: pphase } },
                     | TabType::Search => rsx! { Search { query, options, filters } },
                 }
+            }
+        }
+    }
+}
+/// Wiki toggles shown above every Planning tab when more than one wiki is loaded. Each toggle hides or shows one wiki's
+/// plans in all tabs and doubles as its colour key; the last shown wiki cannot be hidden.
+#[component]
+fn WikiFilter() -> Element {
+    let scope = use_context::<WikiScope>();
+    let mut hidden = scope.hidden;
+    let wikis = scope.palette();
+    let counts = wikis
+        .iter()
+        .map(|wiki| scope.all.read().portfolio.plans.iter().filter(|plan| plan.wiki_key() == *wiki).count())
+        .collect::<Vec<_>>();
+    let shown = wikis.iter().filter(|wiki| !hidden.read().contains(*wiki)).count();
+    let filtered = shown < wikis.len();
+    rsx! {
+        if wikis.len() > 1 {
+            div { class: "planning-wiki-filter", role: "group", "aria-label": "Wikis shown in every Planning view",
+                span { class: "planning-wiki-filter-label", "Wikis" }
+                for (index, (wiki, count)) in wikis.iter().zip(counts).enumerate() {
+                    {
+                        let on = !hidden.read().contains(wiki);
+                        let last = on && shown == 1;
+                        let label = wiki.label();
+                        let title = if last { format!("{label} is the only wiki shown") } else if on { format!("Hide {label}") } else { format!("Show {label}") };
+                        let key = wiki.clone();
+                        rsx! {
+                            button { key: "{label}", r#type: "button", class: "planning-wiki-chip", "data-wiki": "{index % WIKI_COLORS}", "aria-pressed": on, disabled: last, title,
+                                onclick: move |_| hidden.with_mut(|set| { if !set.remove(&key) { set.insert(key.clone()); } }),
+                                span { class: "planning-wiki-swatch", "aria-hidden": "true" }
+                                span { class: "planning-wiki-chip-name", "{label}" }
+                                span { class: "planning-wiki-chip-count", "aria-label": "{count} {noun(count, \"plan\", \"plans\")}", "{count}" }
+                            }
+                        }
+                    }
+                }
+                if filtered { button { r#type: "button", class: "planning-wiki-all", onclick: move |_| hidden.set(BTreeSet::new()), "Show all" } }
             }
         }
     }

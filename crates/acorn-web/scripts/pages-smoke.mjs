@@ -517,7 +517,7 @@ try {
     await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
     await waitForServices(page);
     assert.equal(new URL(page.url()).pathname, `${prefix}/review`);
-    assert.deepEqual(await page.locator("#workspace-navigation nav > .nav-heading").allTextContents(), ["WORKSPACE", "ANALYZE", "APPLICATION"]);
+    assert.deepEqual(await page.locator("#workspace-navigation nav > .nav-heading").allTextContents(), ["WORKSPACE", "METADATA", "ANALYZE", "APPLICATION"]);
     assert.deepEqual(await page.locator("#workspace-navigation nav > a.nav-item .nav-label").evaluateAll((labels) => labels.slice(0, 9).map((label) => label.textContent)), ["Home", "Portfolio", "Planning", "Review", "Format", "Discover", "Inspect", "Compare", "Convert"]);
     const editorLicense = await page.locator('link[title="CodeMirror dependency licenses"]').first().getAttribute("href");
     assert.ok(editorLicense, "The bundled editor exposes its dependency licenses");
@@ -825,6 +825,9 @@ try {
         await waitForServices(page);
         assert.equal(await page.getByRole("tablist", { name: "Review type" }).getByRole("tab").count(), 3);
     }
+    const book = await page.goto(`${origin}${prefix}/docs/`);
+    assert.equal(book.status(), 200, "Pages must publish the mdBook at /docs/");
+    assert.match(await page.title(), /Plant an acorn, grow your science/, "The /docs/ page is the ACORN book");
     await page.goto(`${origin}${prefix}/review#readability`);
     await waitForServices(page);
     await page.getByRole("tab", { name: "Readability", exact: true, selected: true }).waitFor();

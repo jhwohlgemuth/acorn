@@ -318,20 +318,20 @@ try {
                 await motionNav.getByRole("link", { name: "Portfolio" }).click();
                 assert.equal(await slide, true, `${theme} nav highlight slides within Workspace`);
                 await motionNav.getByRole("link", { name: "Geospatial" }).click();
-                await motionNav.locator('[data-nav-section="1"].is-active').waitFor();
+                await motionNav.locator('[data-nav-section="2"].is-active').waitFor();
                 assert.equal(await motionNav.locator(".nav-slide-highlight.is-active").count(), 1, `${theme} nav highlight jumps between sections`);
-                assert.equal(await motionNav.locator('[data-nav-section="1"]').evaluate((node) => node.getAnimations().some((animation) => animation.playState === "running")), false);
+                assert.equal(await motionNav.locator('[data-nav-section="2"]').evaluate((node) => node.getAnimations().some((animation) => animation.playState === "running")), false);
                 const resumedSlide = motionPage.evaluate(() => new Promise((done) => {
-                    const marker = document.querySelector('[data-nav-section="1"]');
+                    const marker = document.querySelector('[data-nav-section="2"]');
                     marker.addEventListener("transitionrun", (event) => { if (event.propertyName === "transform") done(true); }, { once: true });
                     setTimeout(() => done(false), 600);
                 }));
                 await motionNav.getByRole("link", { name: "Graph" }).click();
                 assert.equal(await resumedSlide, true, `${theme} nav highlight resumes sliding within Analyze`);
                 await motionNav.getByRole("link", { name: "Settings" }).click();
-                await motionNav.locator('[data-nav-section="2"].is-active').waitFor();
+                await motionNav.locator('[data-nav-section="3"].is-active').waitFor();
                 const applicationSlide = motionPage.evaluate(() => new Promise((done) => {
-                    const marker = document.querySelector('[data-nav-section="2"]');
+                    const marker = document.querySelector('[data-nav-section="3"]');
                     marker.addEventListener("transitionrun", (event) => { if (event.propertyName === "transform") done(true); }, { once: true });
                     setTimeout(() => done(false), 600);
                 }));
@@ -359,7 +359,7 @@ try {
                     replacement.querySelectorAll(".nav-slide-highlight").forEach((marker) => { marker.classList.remove("is-active"); marker.removeAttribute("style"); });
                     replacement.querySelector("#workspace-navigation nav").removeAttribute("data-nav-highlight-ready");
                     replacement.querySelector('.nav-item.active').classList.remove("active");
-                    replacement.querySelector('a[aria-label="Review"]').classList.add("active");
+                    replacement.querySelector('a[aria-label="Planning"]').classList.add("active");
                     workspace.replaceWith(replacement);
                 });
                 await motionNav.locator('[data-nav-section="0"].is-active').waitFor();

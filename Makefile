@@ -97,6 +97,11 @@ book: ## Build the documentation site with mdBook.
 	@mdbook clean docs
 	@mdbook build docs
 
+book-pages: ## Build the documentation site into the Pages artifact's docs directory.
+	@rm -rf $(WEB_PUBLIC)/docs
+	@mdbook build docs --dest-dir "$(CURDIR)/$(WEB_PUBLIC)/docs"
+	@test -f $(WEB_PUBLIC)/docs/index.html
+
 book-write: ## Serve the documentation site locally for preview.
 	@mdbook serve --open docs
 
@@ -761,8 +766,9 @@ web-map: web-lint ## Build and stage the pinned offline organization map.
 web-package: web-build ## Package the browser release archive and SHA-256 sidecar.
 	@cargo xtask package-web
 
-web-pages: web-build ## Build static Pages assets, the design Storybook, and the SPA fallback.
+web-pages: web-build ## Build static Pages assets, the design Storybook, the mdBook, and the SPA fallback.
 	@$(MAKE) storybook-build
+	@$(MAKE) book-pages
 	@cp $(WEB_PUBLIC)/index.html $(WEB_PUBLIC)/404.html
 	@touch $(WEB_PUBLIC)/.nojekyll
 

@@ -320,7 +320,7 @@ impl Tool {
             | Self::Readability => "book",
             | Self::Diff => "diff",
             | Self::Discover => "search",
-            | Self::Format => "code",
+            | Self::Format => "format",
             | Self::Inspect => "eye",
             | Self::BigO => "chart",
         }

@@ -383,15 +383,12 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             if (action === 'zoom-out') zoom(1.25);
             if (action === 'fit') fit();
             if (action === 'reset') reset();
-            if (action === 'fullscreen') {
-                if (document.fullscreenElement === controls) document.exitFullscreen().catch(() => {});
-                else controls.requestFullscreen?.().catch(() => {});
-            }
+            if (action === 'fullscreen') window.acornFullscreen?.toggle(controls);
             if (['zoom-in', 'zoom-out', 'fit'].includes(action)) scheduleSave();
         };
 
         const onFullscreenChange = () => {
-            const fullscreen = document.fullscreenElement === controls;
+            const fullscreen = window.acornFullscreen?.active(controls) ?? false;
             fullscreenButton.setAttribute('aria-label', fullscreen ? 'Exit fullscreen graph' : 'Fullscreen graph');
             fullscreenButton.title = fullscreen ? 'Exit fullscreen graph' : 'Fullscreen graph';
         };
@@ -404,7 +401,7 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
         svg.addEventListener('mouseover', onNodeEnter);
         svg.addEventListener('mouseout', onNodeLeave);
         controls.addEventListener('click', onControl);
-        document.addEventListener('fullscreenchange', onFullscreenChange);
+        document.addEventListener('acorn-fullscreenchange', onFullscreenChange);
         panel.addEventListener('mouseover', onPanelEnter);
         panel.addEventListener('mouseout', onPanelLeave);
         panel.addEventListener('focusin', onPanelEnter);
@@ -443,7 +440,8 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
                 svg.removeEventListener('mouseover', onNodeEnter);
                 svg.removeEventListener('mouseout', onNodeLeave);
                 controls.removeEventListener('click', onControl);
-                document.removeEventListener('fullscreenchange', onFullscreenChange);
+                document.removeEventListener('acorn-fullscreenchange', onFullscreenChange);
+                if (controls.classList.contains('is-pseudo-fullscreen')) window.acornFullscreen?.exit(controls);
                 panel.removeEventListener('mouseover', onPanelEnter);
                 panel.removeEventListener('mouseout', onPanelLeave);
                 panel.removeEventListener('focusin', onPanelEnter);

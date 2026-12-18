@@ -875,6 +875,19 @@ fn test_wiki_key_label_prefixes_the_bucket() {
     assert_eq!(bucketed.label(), "lab: project/.wiki");
 }
 #[test]
+fn test_wiki_removal_keeps_only_shown_wikis() {
+    let portfolio = Portfolio::new(&fixtures(&["project-with-wiki", "standalone-wiki"]));
+    let wikis = portfolio.wikis();
+    assert!(wikis.len() >= 2, "fixtures must load two wikis: {wikis:?}");
+    let hidden = wikis.iter().skip(1).cloned().collect::<BTreeSet<_>>();
+    let shown = portfolio.without_wikis(&hidden);
+    assert_eq!(shown.wikis(), vec![wikis[0].clone()]);
+    assert!(shown.plans.iter().all(|plan| plan.wiki_key() == wikis[0]));
+    assert!(shown.ranking.iter().all(|rank| shown.plans.iter().any(|plan| plan.id == rank.plan)));
+    assert!(shown.edges.iter().all(|edge| shown.plans.iter().any(|plan| plan.id == edge.source)));
+    assert_eq!(portfolio.without_wikis(&BTreeSet::new()), portfolio);
+}
+#[test]
 fn test_wiki_root_requires_exact_component() {
     assert_eq!(wiki_root(".wiki/plan.md"), Some(".wiki".to_string()));
     assert_eq!(wiki_root("project/.wiki/beta/index.md"), Some("project/.wiki".to_string()));

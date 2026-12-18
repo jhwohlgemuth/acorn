@@ -3,11 +3,12 @@
 //!
 //! Results follow the authoritative plan queue; within a plan they follow front matter in [`Field`] order, the entrypoint
 //! Markdown in line order, each adjacent document and then each asset. The first [`MATCH_LIMIT`] matches are therefore
-//! stable for the same files, query and filters. Plan matches link to Overview and phase matches to the Phase Tracker.
+//! stable for the same files, query and filters. Each match opens its plan's details; asset matches show an image or
+//! format thumbnail.
 use super::detail::OpenPlanDetail;
 use super::overview::{provenance, queue};
-use super::{noun, TabType};
-use crate::ui::{Icon, Route};
+use super::{file_format, noun, use_shown_planning};
+use crate::ui::Icon;
 use acorn_core::util::{stable_deduplicate, MimeType};
 use acorn_schema::planning::{Phase, Plan, Portfolio};
 use acorn_web::search::ui::SearchField;
@@ -188,17 +189,13 @@ impl Hit<'_> {
     pub(crate) fn location(&self) -> String {
         self.line.map_or_else(|| self.path.to_string(), |line| format!("{}:{line}", self.path))
     }
-    /// Phase Tracker deep link for a phase match, else the plan in Overview.
-    pub(crate) fn route(&self) -> Route {
-        let (ptab, pphase) = match self.phase {
-            | Some(phase) => (TabType::Phases, phase.id.to_string()),
-            | None => (TabType::Overview, String::new()),
-        };
-        Route::Planning {
-            ptab: ptab.name().into(),
-            pplan: self.plan.id.to_string(),
-            pphase,
-        }
+    /// Image source for an asset match that is a loaded raster or SVG image; other matches have none.
+    pub(crate) fn thumbnail(&self, workspace: &Workspace) -> Option<String> {
+        let prefix = format!("{}/", self.plan.root);
+        let relative = (self.field == Field::Asset).then(|| self.path.strip_prefix(prefix.as_str())).flatten();
+        relative
+            .and_then(|relative| super::detail::file(workspace, self.plan, relative))
+            .and_then(|stored| workspace.image_file(&stored.path))
     }
 }
 impl Results<'_> {
@@ -445,13 +442,14 @@ pub(crate) fn search<'a>(
 #[component]
 pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filters: Signal<Filters>) -> Element {
     let workspace = use_context::<Signal<Workspace>>();
-    let planning = use_memo(move || workspace.read().planning());
+    let planning = use_shown_planning();
     let corpus = use_memo(move || Corpus::new(&workspace.read()));
     let mut filters = filters;
     let mut query = query;
     let mut options = options;
     let projection = planning.read();
     let documents = corpus.read();
+    let snapshot = workspace.read();
     let portfolio = &projection.portfolio;
     let chosen = filters();
     let text = query();
@@ -543,17 +541,28 @@ pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filt
                             ol { class: "planning-search-results", "aria-label": "Search results",
                                 for (index, hit) in results.hits.iter().take(RESULT_LIMIT).enumerate() {
                                     li { key: "{index}-{hit.plan.id}-{hit.location()}-{hit.field.name()}", class: "planning-search-hit", "data-field": hit.field.name(),
-                                        div { class: "planning-search-head",
-                                            span { class: "planning-kind", "{hit.field.label()}" }
-                                            OpenPlanDetail { id: hit.plan.id.to_string(), class: "planning-search-plan", title: "Open plan details", "{hit.plan.title()}" }
-                                            if let Some(phase) = hit.phase { Link { class: "planning-search-phase", to: hit.route(), "{phase.id} — {phase.title}" } }
+                                        OpenPlanDetail { id: hit.plan.id.to_string(), class: "planning-search-open", title: "Open plan details",
+                                            if hit.field == Field::Asset {
+                                                match hit.thumbnail(&snapshot) {
+                                                    | Some(src) => rsx! { span { class: "planning-search-thumbnail", img { src, alt: "Preview of {hit.path}", loading: "lazy" } } },
+                                                    | None => rsx! { span { class: "planning-search-thumbnail planning-search-format", "data-format": file_format(&hit.path), "aria-hidden": "true", "{file_format(&hit.path).to_uppercase()}" } },
+                                                }
+                                            }
+                                            span { class: "planning-search-body",
+                                                span { class: "planning-search-head",
+                                                    span { class: "planning-kind", "{hit.field.label()}" }
+                                                    if hit.field == Field::Asset { span { class: "format-pill", "data-format": file_format(&hit.path), "{file_format(&hit.path).to_uppercase()}" } }
+                                                    strong { class: "planning-search-plan", "{hit.plan.title()}" }
+                                                    if let Some(phase) = hit.phase { span { class: "planning-search-phase", "{phase.id} — {phase.title}" } }
+                                                }
+                                                span { class: "planning-search-snippet",
+                                                    "{hit.snippet.before}"
+                                                    if !hit.snippet.matched.is_empty() { mark { "{hit.snippet.matched}" } }
+                                                    "{hit.snippet.after}"
+                                                }
+                                                span { class: "planning-search-source small muted", code { "{hit.location()}" } " · {provenance(hit.plan)}" }
+                                            }
                                         }
-                                        p { class: "planning-search-snippet",
-                                            "{hit.snippet.before}"
-                                            if !hit.snippet.matched.is_empty() { mark { "{hit.snippet.matched}" } }
-                                            "{hit.snippet.after}"
-                                        }
-                                        p { class: "planning-search-source small muted", code { "{hit.location()}" } " · {provenance(hit.plan)}" }
                                     }
                                 }
                             }

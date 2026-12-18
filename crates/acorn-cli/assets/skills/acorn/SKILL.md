@@ -27,7 +27,7 @@ To check a local RAD file without network access, inspect `acorn check --help`, 
 ## References
 
 - [CLI workflows](./references/cli.md): invocation, source selection, schema, check, format, link, export, downloads, gather, import, create, serve, and TUI.
-- [Browser and desktop](./references/browser.md): workspace operations, boundaries, limits, and skill distribution.
+- [Browser and desktop](./references/browser.md): workspace operations, hosted WebMCP tools, boundaries, limits, and skill distribution.
 - [Troubleshooting and installation](./references/troubleshooting.md): common failures, diagnostics, and installation.
 
 Install the complete skill archive, not just `SKILL.md`, so these references are available.

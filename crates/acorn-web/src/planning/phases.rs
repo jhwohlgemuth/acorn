@@ -2,7 +2,7 @@
 //! records.
 use super::detail::OpenPlanDetail;
 use super::overview::{queue, status, status_label};
-use super::{noun, TabType};
+use super::{noun, use_shown_planning, TabType, WikiScope};
 use crate::details::{self, Detail};
 use crate::script;
 use crate::syntax::CopyButton;
@@ -397,8 +397,8 @@ fn PhaseCard(
 /// Phase Tracker tab; `plan` and `phase` are the deep-linked selection.
 #[component]
 pub(crate) fn Phases(plan: String, phase: String) -> Element {
-    let workspace = use_context::<Signal<acorn_web::session::Workspace>>();
-    let planning = use_memo(move || workspace.read().planning());
+    let planning = use_shown_planning();
+    let scope = use_context::<WikiScope>();
     let mut items = use_signal(ItemStyle::default);
     let mut layout = use_signal(Layout::default);
     let mut sort = use_signal(PhaseSort::default);
@@ -411,8 +411,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let plan_count = portfolio.plans.iter().filter(|plan| plan.kind == Kind::Plan).count();
     let is_selected = |card: &Card<'_>| card.plan.id.as_str() == plan && card.phase.id.as_str() == phase;
     let known = phase.is_empty() || all.iter().any(is_selected);
-    let roots = portfolio.wikis();
-    let colored = roots.len() > 1;
+    let roots = scope.palette();
     let card_view = |card: &Card<'_>, board: bool| {
         rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}-{card.phase.line}", plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: is_selected(card), board, compact: items() == ItemStyle::List, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
     };
@@ -435,13 +434,6 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                 }
             }
             p { role: "status", class: "planning-count", "{all.len()} remaining {noun(all.len(), \"phase\", \"phases\")} in {plan_count} {noun(plan_count, \"plan\", \"plans\")}" }
-            if colored {
-                ul { class: "planning-wiki-legend", "aria-label": "Phase identifier colours by wiki",
-                    for (index, root) in roots.iter().enumerate() {
-                        li { key: "{index}", "data-wiki": "{index % WIKI_COLORS}", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{root.label()}" }
-                    }
-                }
-            }
             if !known { p { role: "status", class: "status", "The linked phase is not among the remaining phases." } }
             details { class: "planning-group planning-epic-group planning-epics", "aria-label": "Epic coordination: {coordination.len()} {noun(coordination.len(), \"Epic\", \"Epics\")}",
                 summary { title: "Show or hide Epic coordination",

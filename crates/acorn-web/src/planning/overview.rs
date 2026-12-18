@@ -1,6 +1,6 @@
 //! Planning Overview: the authoritative plan queue.
-use super::noun;
 use super::phases::{choice_width, ImpactMeter};
+use super::{noun, use_shown_planning, WikiScope};
 use crate::details::{self, Detail};
 use crate::ui::{ChoiceField, Icon, Route, ToggleField};
 use crate::workspace::{matches_tags, tag_palette, ModeLabel, TagFilter};
@@ -195,7 +195,8 @@ fn haystack(plan: &Plan) -> String {
 pub(crate) fn Overview(selected: String) -> Element {
     let workspace = use_context::<Signal<Workspace>>();
     let nav = use_navigator();
-    let planning = use_memo(move || workspace.read().planning());
+    let planning = use_shown_planning();
+    let scope = use_context::<WikiScope>();
     let drawer = use_context::<Signal<Option<Detail>>>();
     let linked = selected.clone();
     // A deep-linked plan opens its details once per link, unless the drawer already shows it.
@@ -255,7 +256,7 @@ pub(crate) fn Overview(selected: String) -> Element {
     let (epic_rows, plan_rows): (Vec<Row<'_>>, Vec<Row<'_>>) = shown.iter().cloned().partition(|row| row.plan.kind == Kind::Epic);
     let chosen = portfolio.plans.iter().find(|plan| plan.id.as_str() == selected);
     let diagnostics = Diagnostics::new(portfolio);
-    let roots = portfolio.wikis();
+    let roots = scope.palette();
     let row_view = |row: &Row<'_>| {
         let plan = row.plan;
         let id = plan.id.to_string();
@@ -342,7 +343,7 @@ pub(crate) fn Overview(selected: String) -> Element {
             }
             if shown.is_empty() { p { class: "muted", "No plans match the current Settings." } }
             if !epic_rows.is_empty() {
-                details { class: "planning-group planning-epic-group", open: true,
+                details { class: "planning-group planning-epic-group",
                     summary { title: "Show or hide Epics",
                         h3 { span { class: "planning-group-name", "Epics" } span { class: "planning-column-count", "{epic_rows.len()}" } }
                     }

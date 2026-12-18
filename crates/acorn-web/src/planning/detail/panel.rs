@@ -2,6 +2,7 @@
 use super::markdown::{anchors, markdown};
 use super::phase::{phase_facts, phase_links, phases_section, prose, segments, PhaseLinks, Segment};
 use super::render::{asset_view, view};
+use super::slideshow::{AssetSlide, AssetSlideshow};
 use super::{commands, file, kind_name};
 use crate::details::{self, Detail, DetailTab};
 use crate::label::{Label, TagLabel};
@@ -41,11 +42,13 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
     let mut document = use_signal(String::new);
     let mut shown_pdf = use_signal(BTreeSet::<String>::new);
     let mut copied = use_signal(String::new);
+    let mut slide = use_signal(|| None::<usize>);
     let key = id.clone();
     use_effect(use_reactive((&key,), move |(_key,)| {
         document.set(String::new());
         shown_pdf.set(BTreeSet::new());
         copied.set(String::new());
+        slide.set(None);
     }));
     let snapshot = workspace();
     let projection = planning();
@@ -137,8 +140,15 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                         let after = section.map(|(index, _)| index);
                         rsx! {
                             div { class: "plan-detail",
-                                if let Some(jump) = jump {
-                                    button { r#type: "button", class: "plan-markdown-link plan-detail-jump", onclick: move |_| script::focus_element(&jump), "Jump to phases" Icon { name: "chevron-down" } }
+                                if jump.is_some() || !plan.assets.is_empty() {
+                                    div { class: "plan-detail-jumps",
+                                        if let Some(jump) = jump {
+                                            button { r#type: "button", class: "plan-markdown-link plan-detail-jump", onclick: move |_| script::focus_element(&jump), "Jump to phases" Icon { name: "chevron-down" } }
+                                        }
+                                        if !plan.assets.is_empty() {
+                                            button { r#type: "button", class: "plan-markdown-link plan-detail-jump", onclick: move |_| script::focus_element("plan-detail-assets"), "Jump to assets" Icon { name: "chevron-down" } }
+                                        }
+                                    }
                                 }
                                 if !front.description.is_empty() {
                                     blockquote { class: "plan-detail-summary", span { class: "plan-detail-summary-label", Icon { name: "info" } "Summary" } "{front.description}" }
@@ -239,14 +249,20 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                     None => rsx! { p { class: "small muted", role: "status", "The text of {current} is not loaded, usually because it is over the 2 MiB planning document limit." } },
                                 }
                                 if !plan.assets.is_empty() {
-                                    h3 { class: "details-section-title", Icon { name: "folder-open" } "Assets" }
+                                    h3 { class: "details-section-title", id: "plan-detail-assets", tabindex: "-1", Icon { name: "folder-open" } "Assets" }
                                     ul { class: "plan-detail-assets",
                                         for (index, asset) in plan.assets.iter().enumerate() {
-                                            li { key: "{asset.path}", id: "plan-asset-{index}", tabindex: "-1",
-                                                strong { code { "{asset.path}" } }
+                                            li { key: "{asset.path}", id: "plan-asset-{index}", tabindex: "-1", title: "Open {asset.path} full screen", onclick: move |_| slide.set(Some(index)),
+                                                div { class: "plan-detail-asset-head",
+                                                    strong { code { "{asset.path}" } }
+                                                    button { r#type: "button", class: "editor-icon-action plan-detail-asset-expand", "aria-label": "Open {asset.path} full screen", title: "Full screen", onclick: move |event| { event.stop_propagation(); slide.set(Some(index)); }, Icon { name: "maximize" } }
+                                                }
                                                 {asset_view(&asset.kind, &asset.path, file(&snapshot, plan, &asset.path), file(&snapshot, plan, &asset.path).and_then(|stored| snapshot.image_file(&stored.path)), shown_pdf)}
                                             }
                                         }
+                                    }
+                                    if let Some(start) = slide() {
+                                        AssetSlideshow { slides: plan.assets.iter().map(|asset| AssetSlide::new(asset, plan, &snapshot)).collect::<Vec<_>>(), label: plan.title(), start, index: slide }
                                     }
                                 }
                             }

@@ -13,14 +13,34 @@
         if (next) next.disabled = index === slides.length - 1;
         if (count) count.textContent = `${index + 1} / ${slides.length}`;
     };
+    const step = (carousel, direction) => {
+        const track = carousel?.querySelector(".carousel-track");
+        if (!track) return;
+        track.scrollTo({ left: (current(carousel) + direction) * track.clientWidth, behavior: "smooth" });
+    };
+    const within = id => document.getElementById(id)?.querySelector("[data-carousel]");
+    window.acornCarousel = {
+        // Jump the carousel inside element `id` to slide `index`, then refresh its buttons and count.
+        show(id, index) {
+            const carousel = within(id);
+            const track = carousel?.querySelector(".carousel-track");
+            if (!track) return;
+            track.scrollTo({ left: index * track.clientWidth, behavior: "instant" });
+            update(carousel);
+        },
+    };
     document.addEventListener("click", event => {
         const button = event.target.closest?.("[data-carousel-action]");
         if (!button) return;
-        const carousel = button.closest("[data-carousel]");
-        const track = carousel?.querySelector(".carousel-track");
-        if (!track) return;
-        const direction = button.dataset.carouselAction === "next" ? 1 : -1;
-        track.scrollTo({ left: (current(carousel) + direction) * track.clientWidth, behavior: "smooth" });
+        step(button.closest("[data-carousel]"), button.dataset.carouselAction === "next" ? 1 : -1);
+    });
+    // Inside an element marked data-carousel-keys, the left and right arrows step its carousel.
+    document.addEventListener("keydown", event => {
+        const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        const scope = direction && event.target.closest?.("[data-carousel-keys]");
+        if (!scope || event.target.closest("input, textarea, select, [contenteditable]")) return;
+        event.preventDefault();
+        step(scope.querySelector("[data-carousel]"), direction);
     });
     document.addEventListener("scroll", event => {
         if (event.target.classList?.contains("carousel-track")) update(event.target.closest("[data-carousel]"));

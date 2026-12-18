@@ -159,29 +159,43 @@ impl Workspace {
         }
     }
 }
-/// Accessible image carousel for a project or activity.
+/// Accessible carousel frame shared by project images and plan assets: a swipeable, scroll-snapping track of
+/// `children` (each a `figure.carousel-slide`), previous and next buttons and a `1 / count` status that `carousel.js`
+/// keeps in step with the track. `item` names one slide in the labels, such as `image` or `asset`; `class` adds to
+/// `image-carousel`.
 #[component]
-pub fn ImageCarousel(slides: Vec<Slide>, label: String, compact: bool) -> Element {
-    let count = slides.len();
+pub fn Carousel(label: String, count: usize, item: &'static str, #[props(default)] class: String, children: Element) -> Element {
+    let mut letters = item.chars();
+    let items = letters
+        .next()
+        .map(|first| format!("{}{}s", first.to_uppercase(), letters.as_str()))
+        .unwrap_or_default();
     rsx! {
-        div { class: if compact { "image-carousel compact" } else { "image-carousel" }, "data-carousel": "true", role: "region", "aria-roledescription": "carousel", "aria-label": "Images for {label}",
-            div { class: "carousel-track",
-                for (index, slide) in slides.iter().enumerate() {
-                    figure { class: "carousel-slide", "data-slide-index": index,
-                        img { class: "catalog-image", src: "{slide.src}", alt: "{slide.alt}", loading: "lazy" }
-                        if !compact { figcaption { "{slide.caption}" } }
-                    }
-                }
-            }
+        div { class: "image-carousel {class}", "data-carousel": "true", role: "region", "aria-roledescription": "carousel", "aria-label": "{items} for {label}",
+            div { class: "carousel-track", {children} }
             if count > 1 { div { class: "carousel-controls",
-                button { r#type: "button", "data-carousel-action": "previous", "aria-label": "Previous image for {label}", disabled: true,
+                button { r#type: "button", "data-carousel-action": "previous", "aria-label": "Previous {item} for {label}", disabled: true,
                     svg { view_box: "0 0 24 24", "aria-hidden": "true", path { d: "m15 18-6-6 6-6" } }
                 }
                 span { class: "carousel-count", role: "status", "aria-live": "polite", "1 / {count}" }
-                button { r#type: "button", "data-carousel-action": "next", "aria-label": "Next image for {label}",
+                button { r#type: "button", "data-carousel-action": "next", "aria-label": "Next {item} for {label}",
                     svg { view_box: "0 0 24 24", "aria-hidden": "true", path { d: "m9 18 6-6-6-6" } }
                 }
             } }
+        }
+    }
+}
+/// Accessible image carousel for a project or activity.
+#[component]
+pub fn ImageCarousel(slides: Vec<Slide>, label: String, compact: bool) -> Element {
+    rsx! {
+        Carousel { label, count: slides.len(), item: "image", class: if compact { "compact" } else { "" },
+            for (index, slide) in slides.iter().enumerate() {
+                figure { class: "carousel-slide", "data-slide-index": index,
+                    img { class: "catalog-image", src: "{slide.src}", alt: "{slide.alt}", loading: "lazy" }
+                    if !compact { figcaption { "{slide.caption}" } }
+                }
+            }
         }
     }
 }

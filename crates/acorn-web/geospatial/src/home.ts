@@ -1,4 +1,4 @@
-import { BoundingSphere, Cartesian3, HeadingPitchRange, HeadingPitchRoll, Matrix4, SceneMode, Transforms, type Viewer } from "cesium";
+import { BoundingSphere, Cartesian2, Cartesian3, HeadingPitchRange, HeadingPitchRoll, Math as CesiumMath, Matrix4, SceneMode, Transforms, type Viewer } from "cesium";
 
 // ORNL's location in the bundled ROR 2.15 index (https://ror.org/01qz5mb56).
 export const ornlHome = { latitude: 36.01036, longitude: -84.26964, height: 8000000 };
@@ -27,4 +27,29 @@ export function focusLocation(viewer: Viewer, location: { latitude: number; long
         destination: Cartesian3.fromDegrees(location.longitude, location.latitude, 500000),
         duration,
     });
+}
+// Tilt step and limit used when steepening the view until its top edge is back on the map.
+const tiltStep = CesiumMath.toRadians(2.5);
+const steepestTilt = -CesiumMath.toRadians(85);
+/** Steepen the tilt about the view's centre after the map changes shape, such as entering fullscreen on a tall or portrait
+ * screen, until the top edge of the frame shows map again instead of the black space beyond the Columbus-view plane.
+ * Views that already show map at the top, and 2D, are left alone. */
+export function fitTilt(viewer: Viewer) {
+    const { camera, scene } = viewer;
+    const canvas = scene.canvas;
+    const pick = (y: number) => {
+        const ray = camera.getPickRay(new Cartesian2(canvas.clientWidth / 2, y));
+        return ray ? scene.globe.pick(ray, scene) : undefined;
+    };
+    const centre = scene.mode === SceneMode.SCENE2D ? undefined : pick(canvas.clientHeight / 2);
+    const range = centre ? Cartesian3.distance(camera.positionWC, centre) : 0;
+    let pitch = camera.pitch;
+    viewer.render();
+    while (centre && !pick(2) && pitch > steepestTilt) {
+        pitch = Math.max(steepestTilt, pitch - tiltStep);
+        camera.lookAt(centre, new HeadingPitchRange(camera.heading, pitch, range));
+        camera.lookAtTransform(Matrix4.IDENTITY);
+        viewer.render();
+    }
+    scene.requestRender();
 }

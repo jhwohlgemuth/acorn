@@ -4,7 +4,7 @@
 //! The diagram reuses the research graph's view script, controls and minimap through [`crate::graph_view`].
 use super::detail::OpenPlanDetail;
 use super::overview::{provenance, queue, status, status_label};
-use super::{noun, TabType};
+use super::{noun, use_shown_planning, TabType};
 use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap, PLANNING_VIEW_STORAGE};
 use crate::research_graph::{metric_spectrum, AnalysisView, GraphMetricCard, GraphParametersPanel, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::script;
@@ -319,9 +319,8 @@ fn PlanAnalysis(analysis: Result<AnalysisView, String>, plan: String) -> Element
 /// Planning Graph tab; `selected` is the deep-linked plan identifier.
 #[component]
 pub(crate) fn PlanNetwork(selected: String) -> Element {
-    let workspace = use_context::<Signal<acorn_web::session::Workspace>>();
     let nav = use_navigator();
-    let planning = use_memo(move || workspace.read().planning());
+    let planning = use_shown_planning();
     let measured = use_memo(move || analysis(&planning().portfolio));
     let mut kind_filter = use_signal(|| None::<LinkKind>);
     let mut focused = use_signal(|| false);
