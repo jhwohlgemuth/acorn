@@ -3,6 +3,8 @@
 pub mod graph;
 /// Planning workspace constants.
 pub mod planning;
+/// Workspace session limits and asset references.
+pub mod session;
 /// Bundled agent skill constants.
 pub mod skills;
 

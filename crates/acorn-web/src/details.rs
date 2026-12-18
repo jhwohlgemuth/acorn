@@ -289,7 +289,7 @@ pub(crate) fn DetailsDrawer() -> Element {
     let image_src = detail
         .as_ref()
         .and_then(|detail| detail.path.as_deref())
-        .and_then(|path| snapshot.image_file(path));
+        .and_then(|path| snapshot.image_src(path));
     let image = image_src.is_some();
     let standalone = detail.as_ref().is_some_and(|detail| detail.project.is_some() || detail.plan.is_some()) || image;
     let planned = detail.as_ref().is_some_and(|detail| detail.plan.is_some());

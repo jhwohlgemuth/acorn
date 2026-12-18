@@ -18,7 +18,7 @@ use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
 use acorn_web::geospatial::LocationIndex;
-use acorn_web::session::SuppliedFile;
+use acorn_web::session::{SuppliedFile, Workspace};
 use alloc::collections::BTreeSet;
 use core::future::Future;
 use dioxus::prelude::{document, spawn};
@@ -329,8 +329,11 @@ pub(crate) fn download_workflow_prompt(prompt: &str, filename: &str) {
         js!("const [prompt, filename, mime] = {args}; window.acornDownload(prompt, filename, mime); document.querySelectorAll('.workflow-menu[open]').forEach(menu => menu.removeAttribute('open'))"),
     );
 }
-pub(crate) fn download_workspace(content: &str) {
-    EventName::from(["download", "workspace"]).fire(js!("window.acornDownload({content}, 'acorn-workspace.json')"));
+/// Download the open workspace as JSON, with image and PDF asset references written out as `data:` URLs.
+pub(crate) fn download_workspace(workspace: &Workspace) {
+    EventName::from(["download", "workspace"]).fire(js!(
+        "const value = {workspace}; window.acornDownload(JSON.stringify(await (window.acornAssets?.inline(value) ?? value)), 'acorn-workspace.json')"
+    ));
 }
 pub(crate) fn expand_editor(id: &'static str) {
     EventName::from(["expand", "editor"]).fire(js!("window.acornEditors?.expand({id})"));
@@ -508,6 +511,10 @@ pub(crate) fn notify_sample_loaded() {
 pub(crate) fn notify_storage(key: &str) {
     EventName::from(["notify", "storage"]).fire( js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.notifyStorage({key});"));
 }
+/// Tell other windows what the last workspace save wrote, so each reads only those records from storage.
+pub(crate) fn notify_workspace_changed() {
+    EventName::from(["notify", "workspace", "changed"]).fire(js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.notifyStorage('acorn.workspace.changed.v1', window.acornWorkspaceStorage.changeNotice());"));
+}
 pub(crate) fn notify_workspace_deleted() {
     EventName::from(["notify", "workspace", "deleted"]).fire(js!("window.acornChrome?.notifications.notify('Workspace data deleted.', 'success')"));
 }
@@ -574,7 +581,7 @@ pub(crate) async fn prepare_desktop_bag_export() -> Result<serde_json::Value, St
     .and_then(core::convert::identity)
 }
 pub(crate) async fn prepare_desktop_export(request: &serde_json::Value) -> Result<serde_json::Value, String> {
-    query::<Result<serde_json::Value, String>>("prepare_desktop_export", js!("try { return {Ok: await window.__TAURI__.core.invoke('prepare_export', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
+    query::<Result<serde_json::Value, String>>("prepare_desktop_export", js!("const value = {request}; try { return {Ok: await window.__TAURI__.core.invoke('prepare_export', { request: await (window.acornAssets?.inline(value) ?? value) })}; } catch (error) { return {Err: String(error)}; }"))
         .await.and_then(core::convert::identity)
 }
 pub(crate) fn publish_json(topic: &str, payload: &str) {
@@ -638,6 +645,14 @@ pub(crate) fn restore_scroll(x: f64, y: f64) {
         "const keep = () => window.scrollTo({x}, {y}); keep(); requestAnimationFrame(() => { keep(); requestAnimationFrame(keep); });"
     ));
 }
+/// Apply another window's change `notice`: `{workspace, changed, removed}` with only its records, or `{full}` with a snapshot.
+pub(crate) async fn restore_workspace_changes(notice: &str) -> Result<serde_json::Value, String> {
+    query(
+        "restore_workspace_changes",
+        js!("return await window.acornWorkspaceStorage.restoreChanges({notice})"),
+    )
+    .await
+}
 pub(crate) async fn restore_workspace_snapshot() -> Result<serde_json::Value, String> {
     query("restore_workspace_snapshot", js_file!("restore-workspace-snapshot.js", ())).await
 }
@@ -689,7 +704,7 @@ pub(crate) async fn run_desktop_repository_checks(request: &serde_json::Value, r
         .and_then(core::convert::identity)
 }
 pub(crate) async fn run_desktop_snapshot_checks(request: &serde_json::Value, snapshot: &serde_json::Value) -> Result<serde_json::Value, String> {
-    query::<Result<serde_json::Value, String>>("run_desktop_snapshot_checks", js!("try { return {Ok: await window.__TAURI__.core.invoke('run_local', { request: {request}, snapshot: {snapshot} })}; } catch (error) { return {Err: String(error)}; }"))
+    query::<Result<serde_json::Value, String>>("run_desktop_snapshot_checks", js!("const value = {snapshot}; try { return {Ok: await window.__TAURI__.core.invoke('run_local', { request: {request}, snapshot: await (window.acornAssets?.inline(value) ?? value) })}; } catch (error) { return {Err: String(error)}; }"))
         .await.and_then(core::convert::identity)
 }
 pub(crate) fn run_editor_tool() {
@@ -715,7 +730,7 @@ pub(crate) async fn save_desktop_export(id: u64) -> Result<bool, String> {
     .and_then(core::convert::identity)
 }
 pub(crate) async fn save_desktop_snapshot(files: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
-    query::<Result<Option<serde_json::Value>, String>>("save_desktop_snapshot", js!("try { return {Ok: await window.__TAURI__.core.invoke('save_snapshot', { files: {files} })}; } catch (error) { return {Err: String(error)}; }"))
+    query::<Result<Option<serde_json::Value>, String>>("save_desktop_snapshot", js!("const value = {files}; try { return {Ok: await window.__TAURI__.core.invoke('save_snapshot', { files: await (window.acornAssets?.inline(value) ?? value) })}; } catch (error) { return {Err: String(error)}; }"))
         .await.and_then(core::convert::identity)
 }
 pub(crate) fn save_editor_tool() {
@@ -767,6 +782,10 @@ pub(crate) fn set_skills_fragment(id: &str) {
 }
 pub(crate) async fn set_workspace_credential(url: &str) -> Result<serde_json::Value, String> {
     query("set_workspace_credential", js!("try { const field = document.getElementById('repository-token'); const status = window.acornRemote.setCredential({url}, field.value); field.value = ''; return {status: status}; } catch(error) { return {error: error.message}; }")).await
+}
+/// Tell the asset registry which references the open workspace holds, so it releases Blobs no view or save still needs.
+pub(crate) fn settle_assets(references: &[&str]) {
+    EventName::from(["settle", "assets"]).fire(js!("window.acornAssets?.settle(new Set({references}))"));
 }
 pub(crate) fn share_template_link(id: &str) {
     EventName::from(["share", "template", "link"]).fire(js!(

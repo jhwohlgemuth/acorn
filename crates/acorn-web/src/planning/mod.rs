@@ -8,7 +8,7 @@ use crate::ui::{EmptyPage, Icon, Route, APP_NAME};
 use crate::view_memory;
 use acorn_schema::planning::WikiKey;
 use acorn_web::search::SearchOptions;
-use acorn_web::session::{Planning as Projection, Workspace};
+use acorn_web::session::{FileSet, Planning as Projection};
 use acorn_web::util::constants::planning::WIKI_COLORS;
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
@@ -143,8 +143,8 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
     let query = use_signal(String::new);
     let options = use_signal(SearchOptions::default);
     let filters = use_signal(Filters::default);
-    let workspace = use_context::<Signal<Workspace>>();
-    let all = use_memo(move || workspace.read().planning());
+    let files = use_context::<Memo<FileSet>>();
+    let all = use_memo(move || files.read().planning());
     let hidden = use_signal(BTreeSet::<WikiKey>::new);
     use_context_provider(|| WikiScope { all, hidden });
     rsx! {

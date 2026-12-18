@@ -31,7 +31,7 @@ pub(crate) fn SnapshotSave(source: Option<WorkspaceSource>, disabled: bool) -> E
         .as_ref()
         .is_some_and(|(origin, reviewed)| origin == &source && reviewed == &files);
     let reviewed = (source.clone(), files.clone());
-    let bytes = files.iter().map(|file| file.content.len()).sum::<usize>();
+    let bytes = files.iter().map(SuppliedFile::size).fold(0, usize::saturating_add);
     rsx! {
         details {
             summary { "Review snapshot files" }

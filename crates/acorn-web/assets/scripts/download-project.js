@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 const files = __acornArgs;
 const encoder = new TextEncoder();
+// Images and PDFs are written as their bytes: from the asset registry, or decoded from a `data:` URL.
+const binaryPath = /\.(?:png|jpe?g|webp|pdf)$/i;
+const dataUrl = /^data:(?:image\/(?:png|jpeg|webp)|application\/pdf);base64,/;
+const bytesOf = async (file) => {
+    const blob = binaryPath.test(file.path) ? window.acornAssets?.blob(file.content) ?? null : null;
+    const match = binaryPath.test(file.path) && !blob ? dataUrl.exec(file.content) : null;
+    const decoded = match ? Uint8Array.from(atob(file.content.slice(match[0].length)), (character) => character.charCodeAt(0)) : null;
+    return blob ? new Uint8Array(await blob.arrayBuffer()) : decoded ?? encoder.encode(file.content);
+};
 const checksum = (bytes) => {
     let crc = 0xffffffff;
     for (const byte of bytes) {
@@ -21,7 +30,7 @@ const directory = [];
 let offset = 0;
 for (const file of files) {
     const name = encoder.encode(file.path);
-    const data = encoder.encode(file.content);
+    const data = await bytesOf(file);
     const crc = checksum(data);
     const local = [number(0x04034b50, 4), number(20, 2), number(0x0800, 2), number(0, 2), number(0, 2), number(0, 2), number(crc, 4), number(data.length, 4), number(data.length, 4), number(name.length, 2), number(0, 2), name, data];
     parts.push(...local);

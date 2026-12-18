@@ -32,7 +32,7 @@ impl AssetSlide {
         let stored = file(workspace, plan, &asset.path);
         Self {
             content: stored.map(|stored| stored.content.to_string()),
-            image: stored.and_then(|stored| workspace.image_file(&stored.path)),
+            image: stored.and_then(|stored| workspace.image_src(&stored.path)),
             kind: asset.kind.clone(),
             path: asset.path.clone(),
         }
@@ -44,7 +44,7 @@ impl AssetSlide {
             | (_, None, _) => rsx! { p { class: "asset-slideshow-note", "Not loaded in this workspace." } },
             | (_, Some(_), Some(src)) => rsx! { img { class: "asset-slideshow-image", src: src.clone(), alt: "{path}" } },
             | (MimeType::Pdf, Some(content), None) => rsx! {
-                object { class: "asset-slideshow-pdf", data: content.clone(), r#type: "application/pdf", "aria-label": "PDF {path}",
+                object { class: "asset-slideshow-pdf", data: crate::media::asset_url(content), r#type: "application/pdf", "aria-label": "PDF {path}",
                     p { class: "asset-slideshow-note", "This browser cannot show the PDF inline." }
                 }
             },

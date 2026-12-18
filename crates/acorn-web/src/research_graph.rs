@@ -14,7 +14,7 @@ use acorn_schema::{
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
     search::{SearchOptions, SearchPattern},
-    session::Workspace,
+    session::{FileSet, Workspace},
 };
 use alloc::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -348,7 +348,13 @@ pub(crate) fn ResearchGraphPage() -> Element {
     use_future(move || async move {
         restored_url.set(script::graph_url_state().await.ok());
     });
-    let graph_memo = use_memo(move || project(&workspace()));
+    let files = use_context::<Memo<FileSet>>();
+    // Files and validation results only, so a selection change does not rebuild the graph or its keywords.
+    let activity_inputs = use_memo(move || Workspace {
+        validations: workspace.read().validations.clone(),
+        ..Workspace::clone(&files.read())
+    });
+    let graph_memo = use_memo(move || project(&activity_inputs.read()));
     let analysis_resource = use_resource(move || async move {
         let prepared = graph_memo.read().as_ref().ok().map(|graph| (signature(graph), analysis_request(graph)));
         match prepared {
@@ -375,7 +381,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
             .zip(graph)
             .map(|((_, result), graph)| result.clone().and_then(|analysis| analysis_view(graph, analysis)).map(Rc::new))
     });
-    let keyword_memo = use_memo(move || keywords(&workspace()));
+    let keyword_memo = use_memo(move || keywords(&activity_inputs.read()));
     let graph_result = graph_memo();
     let graph = graph_result.as_ref().ok();
     let analysis = analysis_memo();

@@ -29,13 +29,15 @@ pub(super) fn asset_view(
     rsx! {
         match (kind, stored) {
             (_, None) => rsx! { p { class: "small muted", "Not loaded in this workspace." } },
-            (MimeType::Pdf, Some(stored)) => rsx! {
+            (MimeType::Pdf, Some(stored)) => {
+                let url = crate::media::asset_url(&stored.content);
+                rsx! {
                 div { class: "actions",
                     button { r#type: "button", class: "copy-code", "aria-expanded": open, onclick: move |event| { event.stop_propagation(); let mut next = shown(); if !next.remove(&key) { next.insert(key.clone()); } shown.set(next); }, Icon { name: "file" } if open { "Hide PDF" } else { "Show PDF" } }
-                    a { class: "copy-code", href: "{stored.content}", download: path.rsplit('/').next().unwrap_or("document.pdf"), onclick: move |event: MouseEvent| event.stop_propagation(), Icon { name: "download" } "Download" }
+                    a { class: "copy-code", href: "{url}", download: path.rsplit('/').next().unwrap_or("document.pdf"), onclick: move |event: MouseEvent| event.stop_propagation(), Icon { name: "download" } "Download" }
                 }
-                if open { object { class: "plan-detail-pdf", data: "{stored.content}", r#type: "application/pdf", "aria-label": "PDF {path}", p { class: "small muted", "This browser cannot show the PDF inline; use Download." } } }
-            },
+                if open { object { class: "plan-detail-pdf", data: "{url}", r#type: "application/pdf", "aria-label": "PDF {path}", p { class: "small muted", "This browser cannot show the PDF inline; use Download." } } }
+            }},
             (MimeType::Pikchr, Some(stored)) => rsx! { PikchrDiagram { source: stored.content.to_string(), label: path.to_owned() } },
             (_, Some(_)) if kind.is_text_asset() => rsx! {
                 pre { class: "plan-detail-source", tabindex: "0", code { "{preview}" } }
@@ -148,7 +150,7 @@ pub(super) fn view(
         | Node::Html(html) => rsx! { code { class: "plan-markdown-html", title: "Raw HTML is shown as text", "{html}" } },
         | Node::Image(href, alt) => {
             let source = match href {
-                | Href::Asset(path) => file(workspace, plan, path).and_then(|stored| workspace.image_file(&stored.path)),
+                | Href::Asset(path) => file(workspace, plan, path).and_then(|stored| workspace.image_src(&stored.path)),
                 | _ => None,
             };
             match (source, href) {

@@ -58,6 +58,23 @@ test("changed-file saves merge onto the last saved or restored files and ask for
     assert.equal(await reloaded.delete(), true);
     assert.equal(await reloaded.saveChanges({ workspace: {}, paths: ["b.json"], changed: [] }), "incomplete", "deletion clears the baseline");
 });
+test("updates without metadata or paths reuse the last saved ones and need a baseline", async () => {
+    const { storage } = memory();
+    const saved = create(storage);
+    const restored = (value) => JSON.parse(JSON.stringify(value));
+    assert.equal(await saved.saveChanges({ changed: [{ path: "a.json", content: "{}" }] }), "incomplete", "no paths or metadata are known yet");
+    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json", skipped: 0 }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }] }), "saved");
+    assert.equal(await saved.saveChanges({ workspace: { selected: "b.json", skipped: 0 }, changed: [] }), "saved", "metadata-only update");
+    assert.equal(await saved.saveChanges({ changed: [{ path: "b.json", content: "[2]" }] }), "saved", "content-only update");
+    assert.equal(await saved.saveChanges({ paths: ["b.json"], changed: [] }), "saved", "paths-only update");
+    const snapshot = await create(storage).restore();
+    assert.deepEqual(restored(snapshot.files), [{ path: "b.json", content: "[2]" }]);
+    assert.equal(snapshot.selected, "b.json", "metadata from the earlier update is kept");
+    const reloaded = create(storage);
+    await reloaded.restore();
+    assert.equal(await reloaded.saveChanges({ changed: [{ path: "b.json", content: "[3]" }] }), "saved", "a restore provides paths and metadata");
+    assert.equal((await create(storage).restore()).selected, "b.json");
+});
 test("localStorage fallback retains the previous copy on quota failure", async () => {
     const { values, storage } = memory();
     let quota = false;

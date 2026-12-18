@@ -6,12 +6,19 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     let pending = Promise.resolve();
     let knownFiles = new Map();
     let knownRevision = null;
-    // Contents of the last workspace saved or restored; changed-file updates are applied on top of it.
+    // Contents, path order and metadata of the last workspace saved or restored; updates are applied on top of them.
     let baseline = new Map();
+    let baselinePaths = null;
+    let baselineMetadata = null;
     let fallbackActive = false;
     let bytes = 0;
     let failed = false;
     let recoveryTimedOut = false;
+    // What the last successful IndexedDB save changed, so other windows can read only those records.
+    let lastChange = null;
+    // A legacy localStorage workspace read during restore, saved to IndexedDB once the read leaves the queue.
+    let legacyMigration = null;
+    const noticeLimit = 256 * 1024;
     const complete = (transaction) => new Promise((resolve, reject) => {
         transaction.oncomplete = () => resolve();
         transaction.onabort = () => reject(transaction.error);
@@ -25,8 +32,24 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         }
         return `data:${blob.type};base64,${parts.join("")}`;
     };
+    // The asset registry from effects.js; absent in isolated tests, where content stays as `data:` URLs.
+    const assets = () => globalThis.window?.acornAssets ?? null;
+    const contentBytes = (content) => assets()?.parse(content)?.size ?? content.length;
+    // Only raster images and PDFs hold asset bytes; text that happens to look like a `data:` URL stays text.
+    const binaryPath = (path) => /\.(?:png|jpe?g|webp|pdf)$/i.test(String(path ?? ""));
+    // A stored Blob or legacy `data:` URL becomes an asset reference again, keeping the bytes out of the update payload.
+    const restoredContent = async (file) => {
+        const registry = assets();
+        if (!(file.content instanceof Blob)) return registry && binaryPath(file.path) ? registry.fromDataUrl(file.content) : file.content;
+        if (!registry) return imageContent(file.content);
+        const adopted = file.reference ? registry.adopt(file.reference, file.content) : null;
+        const registered = adopted ?? registry.register(file.content.type, new Uint8Array(await file.content.arrayBuffer()));
+        return registry.parse(registered) ? registered : imageContent(file.content);
+    };
     const imageRecord = (file) => {
-        const match = /^data:(image\/(?:png|jpeg|webp));base64,(.*)$/s.exec(file.content);
+        const blob = assets()?.is(file.content) ? assets().blob(file.content) : null;
+        if (blob) return { path: file.path, content: blob, reference: file.content };
+        const match = binaryPath(file.path) ? /^data:(image\/(?:png|jpeg|webp));base64,(.*)$/s.exec(file.content) : null;
         if (!match) return file;
         const data = Uint8Array.from(atob(match[2]), (character) => character.charCodeAt(0));
         return { path: file.path, content: new Blob([data], { type: match[1] }) };
@@ -61,14 +84,21 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         return workspace;
     };
     const remember = (workspace) => {
-        baseline = new Map((Array.isArray(workspace?.files) ? workspace.files : []).map((file) => [file.path, file.content]));
+        const files = Array.isArray(workspace?.files) ? workspace.files : [];
+        baseline = new Map(files.map((file) => [file.path, file.content]));
+        baselinePaths = workspace ? files.map((file) => file.path) : null;
+        const { files: _omitted, ...metadata } = workspace ?? {};
+        baselineMetadata = workspace ? metadata : null;
+        assets()?.retain(new Set(files.map((file) => file.content).filter((content) => assets().is(content))));
         return workspace;
     };
+    // An update omits `workspace` (metadata) or `paths` when they are unchanged; without a baseline for them it is incomplete.
     const resolveChanges = (update) => {
         const changed = new Map((Array.isArray(update?.changed) ? update.changed : []).map((file) => [file.path, file.content]));
-        const paths = Array.isArray(update?.paths) ? update.paths : [];
-        const files = paths.map((path) => ({ path, content: changed.has(path) ? changed.get(path) : baseline.get(path) }));
-        return files.every((file) => typeof file.content === "string") ? { ...update.workspace, files } : null;
+        const paths = Array.isArray(update?.paths) ? update.paths : baselinePaths;
+        const metadata = update?.workspace ?? baselineMetadata;
+        const files = (paths ?? []).map((path) => ({ path, content: changed.has(path) ? changed.get(path) : baseline.get(path) }));
+        return paths && metadata && files.every((file) => typeof file.content === "string") ? { ...metadata, files } : null;
     };
     const enqueue = (resolve) => {
         const work = pending.then(async () => {
@@ -78,12 +108,12 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             else if (workspace === null) saved = null;
             else if (Array.isArray(workspace?.files)) {
                 try {
-                    if (fallbackActive) saveFallback(workspace);
+                    if (fallbackActive) await saveFallback(workspace);
                     else {
                         let db;
                         try { if (indexedDB()) db = await open(); } catch {}
                         if (db) await saveIndexed(workspace, db);
-                        else saveFallback(workspace);
+                        else await saveFallback(workspace);
                     }
                     failed = false;
                     saved = true;
@@ -95,13 +125,21 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         pending = work.then(() => {});
         return work;
     };
+    // Run `task` after every queued save and before any later one, so reads never interleave with this window's writes.
+    const serialized = (task) => {
+        const work = pending.then(task);
+        pending = work.then(() => {}, () => {});
+        return work;
+    };
     const save = (workspace) => enqueue(() => workspace).then((saved) => saved === true);
     const saveChanges = async (update) => {
         const saved = await enqueue(() => resolveChanges(update));
         return saved === null ? "incomplete" : saved ? "saved" : "failed";
     };
-    const saveFallback = (workspace) => {
-        const raw = JSON.stringify({ schema: 1, workspace });
+    // The localStorage copy cannot hold Blobs, so asset references are written out as `data:` URLs.
+    const saveFallback = async (workspace) => {
+        lastChange = null;
+        const raw = JSON.stringify({ schema: 1, workspace: assets() ? await assets().inline(workspace) : workspace });
         if (raw.length > legacyLimit) throw new Error("Workspace snapshot exceeds the storage limit.");
         storage().setItem(fallbackKey, raw);
         fallbackActive = true;
@@ -110,7 +148,7 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     };
     const saveIndexed = async (workspace, db) => {
         const files = new Map(workspace.files.map((file) => [file.path, file.content]));
-        const nextBytes = workspace.files.reduce((total, file) => total + file.content.length, 0);
+        const nextBytes = workspace.files.reduce((total, file) => total + contentBytes(file.content), 0);
         const transaction = db.transaction(["state", "files"], "readwrite");
         const done = complete(transaction);
         const state = transaction.objectStore("state");
@@ -124,9 +162,11 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             throw new Error("Workspace changed in another tab.");
         }
         const nextRevision = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}:${Math.random()}`;
+        const removed = [...knownFiles.keys()].filter((path) => !files.has(path));
+        const changed = workspace.files.filter((file) => knownFiles.get(file.path) !== file.content).map((file) => file.path);
         try {
             const stored = transaction.objectStore("files");
-            for (const path of knownFiles.keys()) if (!files.has(path)) stored.delete(path);
+            for (const path of removed) stored.delete(path);
             for (const file of workspace.files) if (knownFiles.get(file.path) !== file.content) stored.put(imageRecord(file));
             const { files: _omitted, ...metadata } = workspace;
             state.put({ schema: 2, revision: nextRevision, workspace: metadata, bytes: nextBytes }, "workspace");
@@ -136,6 +176,8 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             throw error;
         }
         await done;
+        const added = changed.some((path) => !knownFiles.has(path));
+        lastChange = { previous: revision, revision: nextRevision, changed, removed, paths: added || removed.length ? workspace.files.map((file) => file.path) : null };
         knownFiles = files;
         knownRevision = nextRevision;
         bytes = nextBytes;
@@ -148,8 +190,53 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             return saved?.schema === 1 ? saved.workspace : null;
         } catch { return null; }
     };
+    // Read only the records another window's save wrote; `null` when this window must restore in full instead.
+    const applyChanges = async (text) => {
+        let notice = null;
+        try { notice = JSON.parse(text); } catch {}
+        const usable = notice && typeof notice === "object" && !fallbackActive && !recoveryTimedOut && Boolean(indexedDB()) && knownRevision !== null
+            && notice.previous === knownRevision && typeof notice.revision === "string" && Array.isArray(notice.changed) && Array.isArray(notice.removed)
+            && (notice.paths === null || Array.isArray(notice.paths));
+        let saved = null;
+        let entries = [];
+        try {
+            if (usable) {
+                const db = await open();
+                const transaction = db.transaction(["state", "files"], "readonly");
+                const done = complete(transaction);
+                const files = transaction.objectStore("files");
+                const state = request(transaction.objectStore("state").get("workspace"));
+                const records = Promise.all(notice.changed.map((path) => request(files.get(path))));
+                [saved, entries] = await Promise.all([state, records, done]);
+            }
+        } catch { saved = null; }
+        const current = usable && saved?.schema === 2 && saved.revision === notice.revision && entries.every((entry) => entry);
+        const changed = current ? await Promise.all(entries.map(async (file) => ({ path: file.path, content: await restoredContent(file) }))) : [];
+        if (current) {
+            for (const path of notice.removed) { knownFiles.delete(path); baseline.delete(path); }
+            for (const file of changed) { knownFiles.set(file.path, file.content); baseline.set(file.path, file.content); }
+            knownRevision = saved.revision ?? "unversioned";
+            bytes = saved.bytes;
+            baselinePaths = notice.paths ?? baselinePaths;
+            baselineMetadata = saved.workspace;
+            assets()?.retain(new Set([...baseline.values()].filter((content) => assets().is(content))));
+        }
+        return current ? { workspace: { ...saved.workspace, files: [] }, changed, removed: notice.removed } : null;
+    };
     return {
         get recoveryTimedOut() { return recoveryTimedOut; },
+        // The notice other windows receive after a save: JSON naming the revisions and the paths it wrote, or a bare
+        // token (a full restore) when the change is unknown or too large to describe.
+        changeNotice() {
+            const notice = lastChange ? JSON.stringify(lastChange) : "";
+            return notice && notice.length <= noticeLimit ? notice : globalThis.crypto?.randomUUID?.() ?? String(Date.now());
+        },
+        // Apply another window's save. Returns `{ workspace, changed, removed }` with only the changed records when this
+        // window holds the notice's previous revision, or `{ full }` with a complete restore otherwise.
+        async restoreChanges(text) {
+            const applied = await serialized(() => applyChanges(text));
+            return applied ?? { full: await this.restore() };
+        },
         async status() {
             await pending;
             let usage = null;
@@ -159,8 +246,20 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             quota = Number.isSafeInteger(quota) && quota > 0 ? quota : null;
             return { bytes, failed, usage, quota };
         },
-        async restore() { return remember(await this.restoreSnapshot()); },
+        // Reads run in the save queue; a legacy workspace found by the read is migrated after it, since saving queues too.
+        async restore() {
+            const workspace = await serialized(() => this.restoreSnapshot());
+            const migration = legacyMigration;
+            legacyMigration = null;
+            if (migration) await save(migration);
+            return remember(workspace);
+        },
         async restoreSnapshot() {
+            const workspace = await this.readSnapshot();
+            const registry = assets();
+            return registry && Array.isArray(workspace?.files) ? { ...workspace, files: workspace.files.map((file) => ({ path: file.path, content: binaryPath(file.path) ? registry.fromDataUrl(file.content) : file.content })) } : workspace;
+        },
+        async readSnapshot() {
             const fallback = restoreLocal(fallbackKey);
             if (fallback) {
                 fallbackActive = true;
@@ -185,7 +284,7 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
                 finally { clearTimeout(timer); }
                 if (recoveryTimedOut) return null;
                 if (saved?.schema === 2) {
-                    const restored = await Promise.all(entries.map(async (file) => ({ path: file.path, content: file.content instanceof Blob ? await imageContent(file.content) : file.content })));
+                    const restored = await Promise.all(entries.map(async (file) => ({ path: file.path, content: await restoredContent(file) })));
                     knownFiles = new Map(restored.map((file) => [file.path, file.content]));
                     knownRevision = saved.revision ?? "unversioned";
                     bytes = saved.bytes;
@@ -196,7 +295,7 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
                 bytes = 0;
                 fallbackActive = false;
                 const workspace = restoreLocal(legacyKey);
-                if (workspace?.files?.length) await save(workspace);
+                if (workspace?.files?.length) legacyMigration = workspace;
                 return workspace;
             } catch (error) {
                 if (error === timeoutError) {
@@ -234,6 +333,8 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
                     knownFiles = new Map();
                     knownRevision = null;
                     baseline = new Map();
+                    baselinePaths = null;
+                    baselineMetadata = null;
                     fallbackActive = false;
                     bytes = 0;
                     failed = false;

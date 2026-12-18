@@ -68,6 +68,8 @@ test("direct messages are origin checked and storage listeners match their key",
     source.dispatch("storage", { key: "workspace", newValue: "ignored" });
     sync.notifyStorage("workspace");
     assert.ok(source.stored.has("workspace"));
+    sync.notifyStorage("workspace", '{"revision":"b"}');
+    assert.equal(source.stored.get("workspace"), '{"revision":"b"}', "a change notice is stored as given");
     assert.deepEqual(storedChanges, ["updated"]);
     assert.deepEqual(messages, [[{ type: "opened" }, source.location.origin], "accepted"]);
     assert.equal(peer.stored.size, 0);

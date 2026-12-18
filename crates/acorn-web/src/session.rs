@@ -1,4 +1,5 @@
 //! Bounded supplied files and projections of explicitly validated activities.
+use crate::util::constants::session::{ASSET_PREFIX, FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
 use acorn_core::util::{MimeType, StringConversion};
 use acorn_schema::bucket::{Bucket, BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::pid::{Identifier, PID};
@@ -12,15 +13,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use strum::IntoEnumIterator;
 
-/// Maximum accepted files in a session.
-pub const FILE_COUNT: usize = 10_000;
-/// Largest accepted individual file, in source bytes.
-pub const FILE_LIMIT: usize = 16 * 1024 * 1024;
-/// Text-like extensions accepted as planning assets inside a `.wiki` directory; their content is only ever shown as text.
-/// Human-readable workspace limits shared by loaders and error messages.
-pub const LIMITS_LABEL: &str = "16 MiB per file · 10,000 files · 256 MiB stored total";
-/// Total encoded content bytes accepted per session.
-pub const TOTAL_LIMIT: usize = 256 * 1024 * 1024;
 /// How much of each workspace file a planning projection reads.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FileMode {
@@ -29,6 +21,11 @@ pub enum FileMode {
     /// Paths, sizes, and the text of bounded `.wiki` Markdown documents.
     Read,
 }
+/// The files, repository sources and buckets of a [`Workspace`], without its selection, validations or skip count.
+///
+/// Equality compares paths and shared content pointers, so views derived from files alone are not rebuilt when only the selection or validation results change, and an unchanged file set compares in time linear in its file count.
+#[derive(Clone, Debug, Default)]
+pub struct FileSet(Arc<Workspace>);
 /// Planning portfolio derived from immutable workspace files; never stored or edited separately.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Planning {
@@ -46,13 +43,43 @@ pub struct Selection {
     /// Rejections reported before content crossed the browser bridge.
     pub skipped: usize,
 }
+/// What browser storage last persisted for this window, so the next [`Workspace::storage_update`] carries only differences.
+///
+/// `None` parts are unknown, as after a failed or incomplete save, and are sent in full.
+#[derive(Clone, Debug, Default)]
+pub struct StorageBaseline {
+    /// Shared contents keyed by path, compared by pointer.
+    files: Option<BTreeMap<String, Arc<str>>>,
+    /// Everything except files; its `files` list is always empty.
+    metadata: Option<Workspace>,
+}
+/// Another window's save as read back from browser storage: metadata and only the records it wrote or removed.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredChanges {
+    /// Files written by the save, with their stored content.
+    pub changed: Vec<SuppliedFile>,
+    /// Paths the save removed.
+    pub removed: Vec<String>,
+    /// Saved metadata with an empty file list.
+    pub workspace: Workspace,
+}
+/// Borrowed workspace metadata as browser storage keeps it, beside the files stored one record each.
+#[derive(Serialize)]
+struct StoredMetadata<'a> {
+    buckets: &'a BTreeMap<String, WorkspaceBucket>,
+    selected: &'a Option<String>,
+    skipped: usize,
+    source: &'a Option<WorkspaceSource>,
+    validations: &'a BTreeMap<String, Value>,
+}
 /// A selected file, with no absolute path or reusable directory authority.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SuppliedFile {
     /// Normalized relative path.
     pub path: String,
-    /// UTF-8 source text, or a canonical data URL for a supported raster image.
+    /// UTF-8 source text; for a raster image or PDF, an asset reference ([`ASSET_PREFIX`]) or a canonical data URL.
     ///
     /// Shared so that cloning a workspace (as signal reads do) does not copy file bytes.
     pub content: Arc<str>,
@@ -127,6 +154,33 @@ impl From<&WorkspaceSource> for BucketSourceKind {
         }
     }
 }
+impl core::ops::Deref for FileSet {
+    type Target = Workspace;
+    fn deref(&self) -> &Workspace {
+        &self.0
+    }
+}
+impl From<&Workspace> for FileSet {
+    fn from(workspace: &Workspace) -> Self {
+        Self(Arc::new(Workspace {
+            files: workspace.files.clone(),
+            source: workspace.source.clone(),
+            buckets: workspace.buckets.clone(),
+            ..Workspace::default()
+        }))
+    }
+}
+impl PartialEq for FileSet {
+    fn eq(&self, other: &Self) -> bool {
+        let files = self.files.len() == other.files.len()
+            && self
+                .files
+                .iter()
+                .zip(&other.files)
+                .all(|(left, right)| left.path == right.path && Arc::ptr_eq(&left.content, &right.content));
+        files && self.source == other.source && self.buckets == other.buckets
+    }
+}
 impl Planning {
     /// This projection without the `hidden` wikis, with dashboard totals recomputed for the wikis that remain.
     pub fn without_wikis(&self, hidden: &BTreeSet<WikiKey>) -> Self {
@@ -135,7 +189,47 @@ impl Planning {
         Self { portfolio, summary }
     }
 }
+impl From<&Workspace> for StorageBaseline {
+    fn from(workspace: &Workspace) -> Self {
+        Self {
+            files: Some(workspace.file_contents()),
+            metadata: Some(workspace.metadata()),
+        }
+    }
+}
+impl<'a> From<&'a Workspace> for StoredMetadata<'a> {
+    fn from(workspace: &'a Workspace) -> Self {
+        Self {
+            buckets: &workspace.buckets,
+            selected: &workspace.selected,
+            skipped: workspace.skipped,
+            source: &workspace.source,
+            validations: &workspace.validations,
+        }
+    }
+}
 impl SuppliedFile {
+    /// Declared type and byte size of an asset reference, `workspace-asset:<mime>;<size>;<32 lowercase hex digits>`.
+    pub fn asset(&self) -> Option<(&str, usize)> {
+        let parts = self
+            .content
+            .strip_prefix(ASSET_PREFIX)
+            .map(|reference| reference.split(';').collect::<Vec<_>>())
+            .unwrap_or_default();
+        match parts.as_slice() {
+            | [mime, size, id] => {
+                let identity = id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+                size.parse::<usize>().ok().filter(|_| identity).map(|size| (*mime, size))
+            }
+            | _ => None,
+        }
+    }
+    /// Byte size of an asset reference declaring one of `kinds` within [`FILE_LIMIT`].
+    fn asset_size(&self, kinds: &[MimeType]) -> Option<usize> {
+        self.asset()
+            .filter(|(mime, size)| *size <= FILE_LIMIT && kinds.iter().any(|kind| kind.to_string() == *mime))
+            .map(|(_, size)| size)
+    }
     /// Stored bytes for a data URL whose decoded bytes carry one declared kind's signature within [`FILE_LIMIT`].
     fn data_url_size(&self, kinds: &[MimeType]) -> Option<usize> {
         kinds
@@ -149,14 +243,23 @@ impl SuppliedFile {
             })
             .map(|_| self.content.len())
     }
-    /// Stored bytes when the file fits [`FILE_LIMIT`]; raster images and PDFs must be verified base64 data URLs.
+    /// Content bytes, or the bytes a raster image's or PDF's asset reference stands for.
     ///
-    /// A raster data URL declares the sniffed format, which may differ from a mislabeled extension.
+    /// Text that happens to look like a reference counts as text, so it cannot declare its own size.
+    pub fn size(&self) -> usize {
+        let mime = MimeType::from(self.path.as_str());
+        let binary = matches!(mime, MimeType::Pdf) || mime.is_raster_image();
+        self.asset().filter(|_| binary).map_or(self.content.len(), |(_, size)| size)
+    }
+    /// Stored bytes when the file fits [`FILE_LIMIT`]; raster images and PDFs must be asset references or verified base64 data URLs.
+    ///
+    /// The browser registers an asset only after checking its byte signature, so a reference declares the sniffed format, which may differ from a mislabeled extension, as a raster data URL does.
     pub fn stored_size(&self) -> Option<usize> {
         let mime = MimeType::from(self.path.as_str());
+        let rasters = [MimeType::Jpeg, MimeType::Png, MimeType::Webp];
         match mime {
-            | MimeType::Pdf => self.data_url_size(&[MimeType::Pdf]),
-            | _ if mime.is_raster_image() => self.data_url_size(&[MimeType::Jpeg, MimeType::Png, MimeType::Webp]),
+            | MimeType::Pdf => self.asset_size(&[MimeType::Pdf]).or_else(|| self.data_url_size(&[MimeType::Pdf])),
+            | _ if mime.is_raster_image() => self.asset_size(&rasters).or_else(|| self.data_url_size(&rasters)),
             | _ => (self.content.len() <= FILE_LIMIT).then_some(self.content.len()),
         }
     }
@@ -199,9 +302,9 @@ impl Workspace {
             },
         )
     }
-    /// Total encoded content bytes.
+    /// Total stored content bytes, counting each asset reference as the bytes it stands for.
     pub fn bytes(&self) -> usize {
-        self.files.iter().map(|file| file.content.len()).sum()
+        self.files.iter().map(SuppliedFile::size).fold(0, usize::saturating_add)
     }
     /// Content of the selected source file.
     pub fn content(&self) -> String {
@@ -215,6 +318,34 @@ impl Workspace {
     /// Shared contents keyed by path, used as the baseline for the next storage update.
     pub fn file_contents(&self) -> BTreeMap<String, Arc<str>> {
         self.files.iter().map(|file| (file.path.clone(), Arc::clone(&file.content))).collect()
+    }
+    /// Everything except files, compared and kept as the storage baseline without copying file contents.
+    fn metadata(&self) -> Self {
+        Self {
+            files: Vec::new(),
+            validations: self.validations.clone(),
+            selected: self.selected.clone(),
+            source: self.source.clone(),
+            buckets: self.buckets.clone(),
+            skipped: self.skipped,
+        }
+    }
+    /// Whether the selection names a loaded file and every repository source and bucket is well formed.
+    fn metadata_valid(&self) -> bool {
+        let selected_exists = self.selected.as_ref().is_none_or(|path| self.files.iter().any(|file| &file.path == path));
+        let sources_valid = self.buckets.len() <= FILE_COUNT
+            && (self.source.is_none() || self.buckets.is_empty())
+            && self.source.as_ref().is_none_or(|source| source.link("index.json").is_some())
+            && self.buckets.iter().all(|(prefix, bucket)| {
+                !prefix.is_empty()
+                    && prefix.len() <= 64
+                    && prefix.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                    && bucket.reference.len() <= 1024
+                    && !bucket.reference.chars().any(char::is_control)
+                    && bucket.source.link("index.json").is_some()
+                    && self.files.iter().any(|file| file.path.starts_with(&format!("{prefix}/")))
+            });
+        selected_exists && sources_valid
     }
     fn namespaced(&self) -> Self {
         match &self.source {
@@ -274,7 +405,7 @@ impl Workspace {
             .iter()
             .map(|file| {
                 let (bucket, path) = self.planning_location(&file.path);
-                let size = u64::try_from(file.content.len()).unwrap_or(u64::MAX);
+                let size = u64::try_from(file.size()).unwrap_or(u64::MAX);
                 let markdown = MimeType::from(path.as_str()).is_markdown() && wiki_root(&path).is_some();
                 let readable = mode == FileMode::Read && markdown && size <= MAX_PLANNING_DOCUMENT_BYTES;
                 WorkspaceFile {
@@ -367,23 +498,15 @@ impl Workspace {
             skipped: self.skipped,
         };
         let checked = Self::default().replace(selection);
-        let selected_exists = self
-            .selected
-            .as_ref()
-            .is_none_or(|path| checked.files.iter().any(|file| &file.path == path));
-        let sources_valid = self.buckets.len() <= FILE_COUNT
-            && (self.source.is_none() || self.buckets.is_empty())
-            && self.source.as_ref().is_none_or(|source| source.link("index.json").is_some())
-            && self.buckets.iter().all(|(prefix, bucket)| {
-                !prefix.is_empty()
-                    && prefix.len() <= 64
-                    && prefix.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-                    && bucket.reference.len() <= 1024
-                    && !bucket.reference.chars().any(char::is_control)
-                    && bucket.source.link("index.json").is_some()
-                    && self.files.iter().any(|file| file.path.starts_with(&format!("{prefix}/")))
-            });
-        (checked.files == self.files && selected_exists && sources_valid).then_some(self)
+        (checked.files == self.files && self.metadata_valid()).then_some(self)
+    }
+    /// Whether everything except files equals `other`.
+    fn same_metadata(&self, other: &Self) -> bool {
+        self.skipped == other.skipped
+            && self.selected == other.selected
+            && self.source == other.source
+            && self.buckets == other.buckets
+            && self.validations == other.validations
     }
     /// The selected file, if one is selected and still loaded.
     pub fn selected_file(&self) -> Option<&SuppliedFile> {
@@ -400,19 +523,39 @@ impl Workspace {
     pub fn source_link(&self, path: &str) -> Option<String> {
         self.source_for(path).and_then(|(source, relative)| source.link(relative))
     }
-    /// Storage update with metadata, every path in order, and only files whose shared content differs from `saved`.
-    pub fn storage_update(&self, saved: &BTreeMap<String, Arc<str>>) -> Value {
-        let metadata = Self {
-            files: Vec::new(),
-            ..self.clone()
-        };
-        let paths = self.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>();
+    /// Storage update against `saved`, or `None` when storage already holds this workspace.
+    ///
+    /// The update always lists files whose shared content differs from `saved` under `changed`;
+    /// it adds the metadata under `workspace` only when the metadata differs, and every path in order under `paths` only when the file set differs.
+    /// Nothing is cloned: the update borrows this workspace while it is serialized.
+    pub fn storage_update(&self, saved: &StorageBaseline) -> Option<Value> {
+        let stored = saved.files.as_ref();
+        let metadata_changed = saved.metadata.as_ref().is_none_or(|metadata| !self.same_metadata(metadata));
+        let paths_changed =
+            stored.is_none_or(|files| files.len() != self.files.len() || !files.keys().zip(&self.files).all(|(path, file)| *path == file.path));
         let changed = self
             .files
             .iter()
-            .filter(|file| saved.get(&file.path).is_none_or(|content| !Arc::ptr_eq(content, &file.content)))
+            .filter(|file| {
+                stored
+                    .and_then(|files| files.get(&file.path))
+                    .is_none_or(|content| !Arc::ptr_eq(content, &file.content))
+            })
             .collect::<Vec<_>>();
-        serde_json::json!({"workspace": metadata, "paths": paths, "changed": changed})
+        let persisted = metadata_changed || paths_changed || !changed.is_empty();
+        persisted.then(|| {
+            let entries = [
+                Some(("changed", serde_json::json!(changed))),
+                metadata_changed.then(|| ("workspace", serde_json::json!(StoredMetadata::from(self)))),
+                paths_changed.then(|| {
+                    (
+                        "paths",
+                        serde_json::json!(self.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>()),
+                    )
+                }),
+            ];
+            Value::Object(entries.into_iter().flatten().map(|(key, value)| (key.to_owned(), value)).collect())
+        })
     }
     /// Previously valid activities edited since validation, with their current content when it still parses.
     pub fn unvalidated_activities(&self) -> Vec<(&SuppliedFile, Value)> {
@@ -598,6 +741,27 @@ impl Workspace {
             })
             .collect();
         Self { validations, ..self }
+    }
+    /// This workspace with another window's save applied: its metadata, then only the files it wrote or removed.
+    ///
+    /// Unchanged files keep their shared content. `None` when a written file or the result breaks a path, size, count or source rule, so the caller restores from storage in full instead.
+    pub fn with_stored_changes(&self, changes: StoredChanges) -> Option<Self> {
+        let StoredChanges { changed, removed, workspace } = changes;
+        let changed_valid = workspace.files.is_empty() && changed.iter().all(|file| valid_path(&file.path) && file.stored_size().is_some());
+        let removed = removed.iter().map(String::as_str).collect::<BTreeSet<_>>();
+        let files = self
+            .files
+            .iter()
+            .filter(|file| !removed.contains(file.path.as_str()))
+            .cloned()
+            .chain(changed)
+            .map(|file| (file.path.clone(), file))
+            .collect::<BTreeMap<_, _>>()
+            .into_values()
+            .collect();
+        let next = Self { files, ..workspace };
+        let within = next.files.len() <= FILE_COUNT && next.bytes() <= TOTAL_LIMIT;
+        (changed_valid && within && next.metadata_valid()).then_some(next)
     }
     /// Record a validation for a file whose content still matches, adding the parsed record that Portfolio lists when a valid result has none.
     pub fn with_validation(&self, path: &str, content: &str, result: Value) -> Self {

@@ -22,8 +22,9 @@ use acorn_web::operations::{self, Mode, Request, Tool};
 use acorn_web::presentation;
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
-use acorn_web::session::{Selection, SuppliedFile, Workspace, FILE_LIMIT, TOTAL_LIMIT};
+use acorn_web::session::{Selection, SuppliedFile, Workspace};
 use acorn_web::templates;
+use acorn_web::util::constants::session::{FILE_LIMIT, TOTAL_LIMIT};
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::BTreeMap;
 use core::iter::once;
@@ -899,9 +900,7 @@ fn InfoPage(page: String) -> Element {
                         p { class: "small muted", "Download includes the workspace currently open in this tab. It cannot include saved files that browser storage could not recover." }
                         div { class: "actions",
                             button { disabled: workspace.read().files.is_empty(), onclick: move |_| {
-                                if let Ok(content) = serde_json::to_string(&workspace()) {
-                                    script::download_workspace(&content);
-                                }
+                                script::download_workspace(&workspace.read());
                             }, "Download open workspace" }
                             button { disabled: workspace.read().files.is_empty() || workspace.read().bytes() > 2 * 1024 * 1024, title: "Export project files as ZIP (up to 2 MiB)", onclick: move |_| script::download_project(&workspace().files), "Download current project ZIP" }
                         }

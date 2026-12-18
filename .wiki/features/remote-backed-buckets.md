@@ -28,26 +28,30 @@ All three modes share one manifest and one content-addressed file store, so chan
 
 # Current evidence
 
-Source inspection at `ce76430d` (main, clean tree) on 2026-12-18, plus the storage measurements below.
+Source inspection at `ce76430d` on 2026-12-18, then RWB-01..06 implemented on the same day on top of `a790d9ca`.
 
-- **Loading.** `loadRemoteBucket` in [remote.js](../../crates/acorn-web/assets/remote.js) lists the tree (GitHub `git/trees` recursive, GitLab `repository/tree` keyset pages), filters supported paths, then downloads every file: GitHub one `git/blobs/{sha}` request per file, GitLab GraphQL batches of 50 with REST fallback. Contents become UTF-8 strings or, for PNG/JPEG/WebP/PDF, base64 `data:` URLs. Limits: 10,000 files, 16 MiB per file, 256 MiB total. The result records `source` (provider, host, project, path, commit `revision`), and [session.rs](../../crates/acorn-web/src/session.rs) keeps it as `WorkspaceSource`/`WorkspaceBucket`. Blob ids (`sha`/`id`) are read but not kept.
-- **Saving.** A `use_effect` in [main.rs](../../crates/acorn-web/src/main.rs) runs on every change to the `workspace` signal, including selection-only changes, once restore has finished. It clones the `Workspace`, builds `storage_update` (another clone of everything except `files`, including all `validations`, plus every path and the files whose `Arc` changed), and passes the update to `save_workspace` in [script/mod.rs](../../crates/acorn-web/src/script/mod.rs) as a JSON literal inside the evaluated script (`js!`). [workspace-storage.js](../../crates/acorn-web/assets/workspace-storage.js) rebuilds the full file list from its baseline, writes changed files to IndexedDB `acorn.workspace` (`files` keyed by path; images as `Blob`), writes `state` (all metadata), and falls back to one localStorage key below 33 MiB. A successful save sends `acorn.workspace.changed.v1`; every other window then runs a **full** `restore()` and deserializes the whole workspace again. There is no way to opt out of saving.
-- **Derived views.** `use_memo` over the whole workspace recomputes planning (`planning/mod.rs`, `planning/detail/panel.rs`), the planning search corpus (`planning/search.rs`), planning sources (`workspace.rs`) and the research graph and keywords (`research_graph.rs`) on any workspace change, selection included.
-- **Repository facts checked 2026-12-18.** `raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}` answers a simple GET with `access-control-allow-origin: *`, but answers the `Authorization` preflight with 403, so token-authenticated reads must stay on the API. GitHub's REST limit is 60 requests an hour without a token and 5,000 with one ([rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)). The current loader already exceeds 60 requests for any bucket over about 58 files without a token. GitHub tree `sha` and GitLab tree `id` are git blob ids, so file bodies can be verified and keyed by them.
+- **Loading.** `loadRemoteBucket` in [remote.js](../../crates/acorn-web/assets/remote.js) lists the tree (GitHub `git/trees` recursive, GitLab `repository/tree` keyset pages), filters supported paths, then downloads every file: GitHub one `git/blobs/{sha}` request per file, GitLab GraphQL batches of 50 with REST fallback. Text becomes UTF-8 strings. PNG, JPEG, WebP and `.wiki` PDF bytes are registered as Blobs in the `window.acornAssets` registry ([effects.js](../../crates/acorn-web/assets/effects.js)), and the file content is a `workspace-asset:<mime>;<size>;<hash>` reference. Limits: 10,000 files, 16 MiB per file, 256 MiB total. The result records `source` (provider, host, project, path, commit `revision`), and [session.rs](../../crates/acorn-web/src/session.rs) keeps it as `WorkspaceSource`/`WorkspaceBucket`. Git blob ids (`sha`/`id`) are read but not kept.
+- **Saving.** The save effect in [main.rs](../../crates/acorn-web/src/main.rs) compares the workspace with a `StorageBaseline` and sends only new file contents, plus metadata or the path list when they changed; it skips saves that persist nothing. [workspace-storage.js](../../crates/acorn-web/assets/workspace-storage.js) keeps the last metadata and paths, writes changed files to IndexedDB `acorn.workspace` schema 2 (`files` keyed by path; assets as `Blob` with their reference), writes `state`, and falls back to one localStorage key below 33 MiB, with assets inlined as `data:` URLs. There is still no way to opt out of saving.
+- **Cross-window sync.** A save stores a notice (previous and new revision, changed, removed and, when the set changed, all paths) under `acorn.workspace.changed.v1`. Other windows read only those records and apply them with `Workspace::with_stored_changes`; a revision gap or unusable notice falls back to a full restore.
+- **Derived views.** Planning, planning search, planning sources and the research graph read a `FileSet` memo (paths and content pointers, plus sources and buckets), so selection changes do not rebuild them.
+- **Repository facts checked 2026-12-18.** `raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}` answers a simple GET with `access-control-allow-origin: *`, but answers the `Authorization` preflight with 403, so token-authenticated reads must stay on the API. GitHub's REST limit is 60 requests an hour without a token and 5,000 with one ([rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)). The current loader exceeds 60 requests for any bucket over about 58 files without a token. GitHub tree `sha` and GitLab tree `id` are git blob ids, so file bodies can be verified and keyed by them.
 
-## Storage-layer measurements
+## Scale measurements
 
-Chromium (Playwright, headless, 4-vCPU cloud container) loaded `workspace-storage.js` alone on a blank page and replayed the app's `saveChanges` calls on the real ACORN `.wiki` at `ce76430d`: **1,140 supported files, 54.4 MiB on disk (289 images, 38.5 MiB; 11 PDFs, 4.9 MiB), 72.2 M characters once images and PDFs are base64.**
+[`workspace-scale-smoke.mjs`](../../crates/acorn-web/scripts/workspace-scale-smoke.mjs) loads the ACORN `.wiki` at `ce76430d` (1,140 supported files, 54.4 MiB; 289 images, 11 PDFs) through a GitHub API fixture route into a Chromium release build. Medians of 5 runs on a Windows workstation; three baseline sets agreed within 4%.
 
-| Operation | Result |
-| --- | --- |
-| First save (all files) | 1.93 s; update payload 70.0 MiB of JSON |
-| One edited Markdown file | 3–6 ms (5 runs); payload 234 KiB, almost all paths and metadata |
-| Selection change only | 2–3 ms (5 runs) |
-| Restore in a new storage instance | 1.15 s |
-| Evaluating the 70 MiB update as a script literal | 235 ms (`JSON.parse` 98 ms) |
+| Action | Baseline (`a790d9ca`) | After RWB-02..06 |
+| --- | --- | --- |
+| Load bucket | 7.9 s, longest task 1,585 ms | 5.9 s, 544 ms |
+| First save | 2,038 ms, 70.9 MB update | 454 ms, 11.7 MB |
+| Edit save | 607 ms, 70.9 MB, longest task 306 ms | 351 ms, 32 KB, 90 ms |
+| Second-window sync | 2,199 ms, longest task 1,371 ms | 85 ms, 82 ms |
+| Selection change | 178 ms, 302 KB | 168 ms, 191 KB |
+| Planning open | 437 ms | 630 ms; profiled side by side both builds spend about 600 ms in Rust |
+| Reload restore | 2,750 ms, longest task 1,184 ms | 1,201 ms, 499 ms |
+| WASM memory, loaded / reloaded | 782 / 284 MiB | 141 / 52 MiB |
 
-**Inference, not yet measured in the app:** steady-state IndexedDB writes are not the slowdown seen after loading the ACORN wiki. The likely costs are on the Rust/WASM side and in cross-window sync: whole-workspace clones and the ~234 KiB metadata round trip on every change (selection included); planning, search and graph memos rebuilding over 1,140 files on every change; 72 M characters of content held in WASM memory and again in the JS baseline map; and a full 70 MiB restore and deserialize in every other open window after each save. RWB-01 attributes the time before any of RWB-02..06 change code.
+Remaining costs, not planned here: opening Planning spends about 0.6 s building the portfolio on first view; a selection change still sends about 190 KB of metadata (validation results); the first save still sends 11.7 MB of text. Eager hydration of all bodies (D4) is therefore within budget for this repository.
 
 # Local-first principles applied
 
@@ -86,15 +90,7 @@ Mode changes:
 
 ## First release hydrates eagerly
 
-Planning, search, validation and the graph assume every body is present. The first `remote` release therefore fetches every body into memory on load and on reload, exactly as today, but stores none of them. RWB-13/14 add per-view on-demand fetching only if RWB-01 and RWB-15 show eager hydration over budget for real repositories.
-
-## Saving 1,000+ files
-
-- **Derived views** depend on a cheap file-set identity (paths plus content `Arc` pointers) rather than the whole workspace, so selection and validation changes stop rebuilding planning, search and graph data.
-- **Save path** borrows instead of cloning. It sends metadata only when metadata changed and paths only when the file set changed, and skips the save when nothing persisted changed.
-- **Cross-window sync** sends the new revision and changed paths. Other windows read just those records instead of a full restore.
-- **Binary assets** stay as `Blob`s in JS, with Rust holding a small reference (blob id, mime, size). This removes about 51 MiB of base64 from WASM memory and the save and restore payloads for the ACORN wiki. Viewers use object URLs.
-- **Content-addressed saving** (RWB-07) makes a refresh or a second bucket write only new bodies.
+Planning, search, validation and the graph assume every body is present. The first `remote` release therefore fetches every body into memory on load and on reload, exactly as today, but stores none of them. RWB-13/14 add per-view on-demand fetching only if scale-smoke or RWB-15 numbers show eager hydration over budget for real repositories.
 
 # Decisions
 
@@ -108,15 +104,15 @@ Recommended defaults. The owner may change them before the phase that uses each 
 
 # Dependencies and boundaries
 
-- RWB-01 shares the browser release measurement lock with [BWP-03](../refactors/browser-performance.md#bwp-03--measure-the-rust-operation-path-on-bundled-examples). Run them one after the other on the same build.
-- RWB-02..06 (saving performance) do not depend on RWB-07..12 (storage modes) and can land first. RWB-07 assumes RWB-03's save protocol.
+- RWB-15 shares the browser release measurement lock with [BWP-03](../refactors/browser-performance.md#bwp-03--measure-the-rust-operation-path-on-bundled-examples). Run them one after the other on the same build.
+- RWB-07 builds on the incremental save protocol and asset references already in place; it must keep `changeNotice`/`restoreChanges` and asset Blobs working.
 - RWB-08 changes the GitHub read path. The CLI's [authenticated bucket downloads](repository-bucket-credentials.md) (RBC) are native and do not share files.
 - Storage schema changes (RWB-07) must keep migration from schema 2 and the localStorage fallback. They serialize with any [ABW](acorn-browser-workspace/index.md) phase that writes `workspace-storage-smoke.mjs`.
 - WebMCP tools see the same in-memory workspace. An unavailable body is reported as unavailable rather than as empty content.
 
 # Validation
 
-- Scale smoke (RWB-01, then each performance phase): ACORN `.wiki` at a fixed commit served through a GitHub API fixture route, release build, Chromium. It records load, first save, edit save, selection, Planning open, reload restore and second-window sync, each as the median of 5, plus WASM and JS heap size.
+- Scale smoke (`node crates/acorn-web/scripts/workspace-scale-smoke.mjs`) after any phase that changes loading, saving or restore: compare its medians with the table above.
 - `node --test crates/acorn-web/assets/workspace-storage.test.mjs crates/acorn-web/assets/remote.test.mjs` and `scripts/workspace-storage-browser.test.mjs` for storage and loader changes.
 - `cargo test -p acorn-web --bins -- workspace` for Rust model changes.
 - `scripts/buckets-smoke.mjs` and `scripts/tab-sync-smoke.mjs` against `make web-pages`, at `/` and `/acorn`.
@@ -128,82 +124,16 @@ Recommended defaults. The owner may change them before the phase that uses each 
 - Any bucket moves between the three modes in place. Edits survive every change and every reload. Promotion to `saved` then works offline.
 - Refreshing to a newer commit fetches only changed bodies and reports conflicts with local edits.
 - Public GitHub buckets of more than 60 files load without a token. Rate-limit and token errors name the cause and the reset time.
-- With the ACORN `.wiki` loaded, an edit or selection change has no main-thread task over 100 ms, and second-window sync stays under 250 ms (target budgets; RWB-01 may revise them with recorded numbers).
+- With the ACORN `.wiki` loaded, an edit or selection change still has no main-thread task over 100 ms, and second-window sync stays under 250 ms (met after RWB-06 with 90, 72 and 85 ms; RWB-15 rechecks).
 - The `acorn-web` README describes the modes, the privacy guarantees and the measured budgets.
 
 # Execution phases
 
-## RWB-01 — Record a 1,000+ file workspace scale baseline
+## RWB-07 — Store manifests and content-addressed file bodies
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: not concurrent with BWP-03 (same release build lock)
-- Exact write set: `crates/acorn-web/scripts/workspace-scale-smoke.mjs` (new), `crates/acorn-web/README.md`, `.wiki/features/remote-backed-buckets.md`
-- Primary integration lock: browser release measurements
-- Outcome: A release-build smoke loads the ACORN `.wiki` at a fixed commit through a GitHub API fixture route, then records the medians listed under Validation. A Chromium performance trace attributes the largest main-thread tasks to save effect, memo recomputation, script evaluation, restore and rendering. Budgets in the acceptance criteria are confirmed or revised with numbers.
-- Focused validation: run the smoke 3 times and check that the medians are stable to within 20%. Commit the trace summary, not the trace.
-- Handoff: Record the attribution table in this plan's evidence and README. Mark RWB-02..06 ready or remove any phase the trace shows is negligible.
-
-## RWB-02 — Stop rebuilding planning, search and graph data on selection changes
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-01 shows memo recomputation as a measurable cost
-- Exact write set: `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/planning/mod.rs`, `crates/acorn-web/src/planning/detail/panel.rs`, `crates/acorn-web/src/planning/search.rs`, `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/src/tests/workspace.rs`
-- Primary integration lock: workspace signal model
-- Outcome: A `FileSet` memo (paths and content `Arc` pointers, compared by pointer) is provided in context. Expensive memos read it instead of the whole workspace, so selection and validation changes do not recompute them.
-- Focused validation: `cargo test -p acorn-web --bins -- workspace planning`. A unit test shows that a selection change leaves the `FileSet` equal. Run the scale smoke for the selection and edit medians.
-- Handoff: Record before and after medians.
-
-## RWB-03 — Send only what changed when saving
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-01
-- Exact write set: `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/src/tests/workspace.rs`
-- Primary integration lock: workspace storage protocol
-- Outcome: `storage_update` borrows the workspace. The update carries metadata only when it changed and the path list only when the file set changed. `saveChanges` keeps the last metadata and paths. Saves that would persist nothing are skipped.
-- Focused validation: storage node tests for metadata-only, paths-only and no-op updates. The workspace-storage browser test. The scale smoke edit and selection medians, and payload size.
-- Handoff: Record payload sizes before and after.
-
-## RWB-04 — Sync other windows by changed paths
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-03
-- Exact write set: `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/window_sync.rs`, `crates/acorn-web/assets/window-sync.js`, `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/window-sync.test.mjs`, `crates/acorn-web/scripts/tab-sync-smoke.mjs`
-- Primary integration lock: workspace storage protocol
-- Outcome: The change notice carries the new revision and changed paths. Other windows read only those records and apply them. A revision gap falls back to a full restore.
-- Focused validation: window-sync node tests, `tab-sync-smoke.mjs`, and the scale smoke second-window median.
-- Handoff: Record the second-window median.
-
-## RWB-05 — Keep image and PDF bytes out of WASM memory
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-01 attributes measurable time or memory to base64 content
-- Exact write set: `crates/acorn-web/src/session.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/assets/remote.js`, `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/src/tests/workspace.rs`
-- Primary integration lock: workspace file content model
-- Outcome: Binary files are held as JS `Blob`s in an asset registry. `SuppliedFile` content for them becomes a short `workspace-asset:` reference (blob id or digest, mime, size). Storage writes the `Blob` directly. `data:` URLs from older saves are converted when restored.
-- Focused validation: storage and loader node tests, and Rust workspace tests for reference round trips. Scale smoke heap size and restore median.
-- Handoff: Hand the reference format to RWB-06. Until RWB-06 lands, viewers resolve references through a compatibility shim that returns a `data:` URL.
-
-## RWB-06 — Show and export binary assets from references
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-05
-- Exact write set: `crates/acorn-web/src/media.rs`, `crates/acorn-web/src/details.rs`, `crates/acorn-web/src/planning/detail/slideshow.rs`, `crates/acorn-web/src/presentation/mod.rs`, `crates/acorn-web/src/host/export.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/scripts/pages-smoke.mjs`
-- Primary integration lock: workspace file content model
-- Outcome: Image, slideshow, PDF and export paths use object URLs or bytes from the asset registry. The compatibility shim is removed and object URLs are revoked when a file is removed.
-- Focused validation: `pages-smoke.mjs` image, slideshow and PDF views at `/` and `/acorn`, and an export round trip.
-- Handoff: Record the heap size with the ACORN wiki loaded.
-
-## RWB-07 — Store manifests and content-addressed file bodies
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: RWB-03
+- Prerequisites: none (the incremental save protocol it builds on has landed)
 - Exact write set: `crates/acorn-web/assets/workspace-storage.js`, `crates/acorn-web/assets/workspace-storage.test.mjs`, `crates/acorn-web/scripts/workspace-storage-browser.test.mjs`, `crates/acorn-web/scripts/indexeddb-smoke.mjs`
 - Primary integration lock: IndexedDB workspace schema
 - Outcome: Schema 3 adds `manifests` (per bucket: source, mode, entries) and `blobs` (by git blob id). `files` holds the overlay only. Saving writes a body only when its blob id is new. Migration from schema 2 moves repository files into `blobs` when their bucket has a source, and leaves the rest in the overlay. The localStorage fallback stores the manifest and overlay only.
@@ -269,7 +199,7 @@ Recommended defaults. The owner may change them before the phase that uses each 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RWB-09, and RWB-01 or RWB-15 numbers showing eager hydration over budget for a real repository
+- Prerequisites: RWB-09, and scale-smoke or RWB-15 numbers showing eager hydration over budget for a real repository (the ACORN `.wiki` is within budget; see Scale measurements)
 - Exact write set: `crates/acorn-web/src/session.rs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/details.rs`, `crates/acorn-web/src/media.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/src/tests/workspace.rs`
 - Primary integration lock: workspace file content model
 - Outcome: `remote` buckets hydrate `.wiki` Markdown first and every other body when a file is opened. File views show a loading state, and memory is bounded by an LRU that never evicts edited files.

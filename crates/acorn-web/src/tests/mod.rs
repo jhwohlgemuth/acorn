@@ -624,7 +624,8 @@ mod search_tests {
 }
 mod session_tests {
     use acorn_web::session::*;
-    use alloc::collections::BTreeMap;
+    use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
+    use alloc::sync::Arc;
     use data_encoding::BASE64;
     use serde_json::{json, Value};
 
@@ -635,6 +636,47 @@ mod session_tests {
         }
     }
 
+    #[test]
+    fn test_asset_references_count_their_bytes_and_must_match_the_file_kind() {
+        let id = "0123456789abcdef0123456789abcdef";
+        let png = file("cover.png", &format!("workspace-asset:image/png;2048;{id}"));
+        let misnamed = file("cover.jpg", &format!("workspace-asset:image/png;10;{id}"));
+        let pdf = file(".wiki/plan/_assets/brief.pdf", &format!("workspace-asset:application/pdf;4096;{id}"));
+        assert_eq!(png.asset(), Some(("image/png", 2048)));
+        assert_eq!(png.stored_size(), Some(2048));
+        assert_eq!(misnamed.stored_size(), Some(10), "a reference declares the sniffed raster type");
+        assert_eq!(pdf.stored_size(), Some(4096));
+        let rejected = [
+            file("cover.png", &format!("workspace-asset:application/pdf;10;{id}")),
+            file("brief.pdf", &format!("workspace-asset:image/png;10;{id}")),
+            file("cover.png", "workspace-asset:image/png;10;not-a-hash"),
+            file("cover.png", &format!("workspace-asset:image/png;10;{}", id.to_uppercase())),
+            file("cover.png", &format!("workspace-asset:image/png;{};{id}", 16 * 1024 * 1024 + 1)),
+            file("cover.png", &format!("workspace-asset:image/png;10;{id};extra")),
+        ];
+        assert!(
+            rejected.iter().all(|file| file.stored_size().is_none()),
+            "malformed or mismatched references are rejected"
+        );
+        let workspace = Workspace::default().replace(Selection {
+            files: vec![png.clone(), file("a.json", "{}")],
+            skipped: 0,
+        });
+        assert_eq!(workspace.files.len(), 2);
+        assert_eq!(workspace.bytes(), 2048 + 2, "a reference counts the bytes it stands for");
+        assert_eq!(file("a.json", "{}").size(), 2);
+        let text = format!("workspace-asset:image/png;{};{id}", usize::MAX);
+        assert_eq!(
+            file("notes.txt", &text).size(),
+            text.len(),
+            "text that looks like a reference counts as text"
+        );
+        let oversized = Workspace {
+            files: vec![file("a.png", &text), file("b.png", &text)],
+            ..Workspace::default()
+        };
+        assert_eq!(oversized.bytes(), usize::MAX, "declared sizes saturate instead of wrapping");
+    }
     #[test]
     fn test_document_parses_yaml_by_path_and_json_otherwise() {
         assert_eq!(
@@ -879,35 +921,43 @@ mod session_tests {
         assert!(revalidated.unvalidated_activities().is_empty());
     }
     #[test]
-    fn test_storage_update_sends_only_files_with_new_content() {
+    fn test_storage_update_sends_only_what_changed_and_skips_no_op_saves() {
         let workspace = Workspace::default().replace(Selection {
             files: vec![file("a.json", "{}"), file("b.json", "[]")],
             skipped: 0,
         });
-        let full = workspace.storage_update(&BTreeMap::new());
+        let full = workspace.storage_update(&StorageBaseline::default()).unwrap();
         assert_eq!(full.pointer("/paths"), Some(&json!(["a.json", "b.json"])));
         assert_eq!(full.pointer("/changed").and_then(Value::as_array).map(Vec::len), Some(2));
-        assert_eq!(full.pointer("/workspace/files"), Some(&json!([])));
+        assert_eq!(full.pointer("/workspace/files"), None, "metadata never carries files");
         assert_eq!(full.pointer("/workspace/selected"), Some(&json!("a.json")));
-        let saved = workspace.file_contents();
+        let saved = StorageBaseline::from(&workspace);
+        assert_eq!(workspace.storage_update(&saved), None, "an unchanged workspace persists nothing");
         let selected = Workspace {
             selected: Some("b.json".into()),
             ..workspace.clone()
         };
-        assert_eq!(selected.storage_update(&saved).pointer("/changed"), Some(&json!([])));
-        let edited = selected.with_file(file("b.json", "[]")).unwrap();
+        let metadata_only = selected.storage_update(&saved).unwrap();
+        assert_eq!(metadata_only.pointer("/changed"), Some(&json!([])));
+        assert_eq!(metadata_only.pointer("/paths"), None, "an unchanged file set sends no paths");
+        assert_eq!(metadata_only.pointer("/workspace/selected"), Some(&json!("b.json")));
+        let edited = workspace.with_file(file("b.json", "[]")).unwrap();
+        let content_only = edited.storage_update(&saved).unwrap();
         assert_eq!(
-            edited.storage_update(&saved).pointer("/changed"),
+            content_only.pointer("/changed"),
             Some(&json!([{"path": "b.json", "content": "[]"}])),
             "new content is sent even when its text is equal"
         );
+        assert_eq!(content_only.pointer("/workspace"), None, "unchanged metadata is not sent");
         let removed = Workspace {
             files: workspace.files.iter().take(1).cloned().collect(),
             ..workspace.clone()
         }
-        .storage_update(&saved);
+        .storage_update(&saved)
+        .unwrap();
         assert_eq!(removed.pointer("/paths"), Some(&json!(["a.json"])));
         assert_eq!(removed.pointer("/changed"), Some(&json!([])));
+        assert_eq!(removed.pointer("/workspace"), None);
     }
     #[test]
     fn test_with_file_adds_or_replaces_in_path_order_within_limits() {
@@ -937,6 +987,61 @@ mod session_tests {
         assert!(!replaced.validations.contains_key("c.json"));
         assert!(workspace.with_file(file("../escape.json", "{}")).is_err());
         assert!(workspace.with_file(file("large.json", &"x".repeat(FILE_LIMIT + 1))).is_err());
+    }
+    #[test]
+    fn test_with_stored_changes_keeps_unchanged_content_and_rejects_invalid_changes() {
+        let workspace = Workspace::default().replace(Selection {
+            files: vec![file("a.json", "{}"), file("b.json", "[]"), file("c.json", "1")],
+            skipped: 0,
+        });
+        let metadata = Workspace {
+            selected: Some("d.json".into()),
+            ..Workspace::default()
+        };
+        let changes = StoredChanges {
+            changed: vec![file("d.json", "2"), file("b.json", "[1]")],
+            removed: vec!["c.json".into()],
+            workspace: metadata.clone(),
+        };
+        let next = workspace.with_stored_changes(changes).unwrap();
+        assert_eq!(
+            next.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(),
+            ["a.json", "b.json", "d.json"]
+        );
+        assert!(
+            next.files
+                .first()
+                .zip(workspace.files.first())
+                .is_some_and(|(left, right)| Arc::ptr_eq(&left.content, &right.content)),
+            "unchanged files keep their shared content"
+        );
+        assert_eq!(next.files.get(1).map(|file| &*file.content), Some("[1]"));
+        assert_eq!(next.selected.as_deref(), Some("d.json"), "metadata comes from the save");
+        let unsafe_path = StoredChanges {
+            changed: vec![file("../d.json", "2")],
+            removed: Vec::new(),
+            workspace: Workspace::default(),
+        };
+        assert_eq!(workspace.with_stored_changes(unsafe_path), None);
+        let missing_selection = StoredChanges {
+            changed: Vec::new(),
+            removed: vec!["a.json".into()],
+            workspace: Workspace {
+                selected: Some("a.json".into()),
+                ..Workspace::default()
+            },
+        };
+        assert_eq!(
+            workspace.with_stored_changes(missing_selection),
+            None,
+            "a selection must name a remaining file"
+        );
+        let with_files = StoredChanges {
+            changed: Vec::new(),
+            removed: Vec::new(),
+            workspace: workspace.clone(),
+        };
+        assert_eq!(workspace.with_stored_changes(with_files), None, "metadata never carries files");
     }
     #[test]
     fn test_with_validation_adds_parsed_value_only_for_matching_content() {

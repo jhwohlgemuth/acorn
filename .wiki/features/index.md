@@ -7,7 +7,7 @@ Currency reviewed 2026-12-01, with ACK priority refreshed 2026-12-05; scope, che
 ## Implementation and design
 
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
-- [Read repository buckets on demand and scale local saving](remote-backed-buckets.md) — RWB-01 records a 1,000+ file scale baseline; leaner saving, then remote/cached/saved storage modes per bucket follow.
+- [Read repository buckets on demand and scale local saving](remote-backed-buckets.md) — Lean saving, path-level window sync and binary assets outside WASM landed (RWB-01..06); RWB-07 content-addressed storage is ready, then remote/cached/saved storage modes per bucket follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Browser chat, grounding, checked proposals and the review draft are implemented against the fixture service (2026-12-17); ACK-09 browser acceptance is ready, and Desktop save and acceptance follow.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — SQLite resolution is implemented. DBA-03 DuckDB parity and DBA-04 manifest work are ready.

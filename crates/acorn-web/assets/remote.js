@@ -308,7 +308,7 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
             rejected.push({ path: entry.path, reason: binary === "application/pdf" ? "not a PDF document" : binary ? "not a PNG, JPEG or WebP image" : "not UTF-8 text" });
         }
         if (content !== undefined) {
-            const storedBytes = binary ? content.length : bytes.byteLength;
+            const storedBytes = bytes.byteLength;
             if (total + storedBytes > remoteLimits.total) throw new RemoteSizeError("Repository exceeds the stored total size limit.");
             total += storedBytes;
             slots[index] = { path: entry.path, content };

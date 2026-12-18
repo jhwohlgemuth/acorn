@@ -63,7 +63,7 @@ pub(super) fn SnapshotChecks(request: Value, disabled: bool) -> Element {
             p { "Use the check standard and categories above. Checks run offline against a private copy of the loaded files, including sibling documents and images. No repository fetch or write occurs. Unloaded or filtered files and Git history are excluded; local workspace edits are included." }
             ChoiceField { label:"Source", value:bucket(), disabled:disabled||busy(), choices, width:100, widths:Vec::new(), onchange:move|value|bucket.set(value) }
             if let Some(selected)=&selected {
-                p { "{selected.files.len()} loaded files · {selected.files.iter().map(|file|file.content.len()).sum::<usize>()} stored bytes" }
+                p { "{selected.files.len()} loaded files · {selected.files.iter().map(|file|file.size()).fold(0, usize::saturating_add)} stored bytes" }
                 if let Some(source)=&selected.source { p { "Loaded revision: {source.revision}" } }
                 details { summary { Icon { name: "folder-open" } "Included files" } ul { for file in &selected.files { li { "{file.path}" } } } }
             }

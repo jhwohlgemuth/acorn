@@ -12,7 +12,7 @@ use crate::syntax::CodeEditor;
 use crate::ui::Icon;
 use crate::workspace::ModeLabel;
 use acorn_schema::planning::{Kind, LinkKind, Plan, Portfolio};
-use acorn_web::session::Workspace;
+use acorn_web::session::{FileSet, Workspace};
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
 
@@ -38,7 +38,8 @@ pub(crate) fn OpenPlanDetail(id: String, class: String, title: String, children:
 pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
     let workspace = use_context::<Signal<Workspace>>();
     let drawer = use_context::<Signal<Option<Detail>>>();
-    let planning = use_memo(move || workspace.read().planning());
+    let files = use_context::<Memo<FileSet>>();
+    let planning = use_memo(move || files.read().planning());
     let mut document = use_signal(String::new);
     let mut shown_pdf = use_signal(BTreeSet::<String>::new);
     let mut copied = use_signal(String::new);
@@ -257,7 +258,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                                     strong { code { "{asset.path}" } }
                                                     button { r#type: "button", class: "editor-icon-action plan-detail-asset-expand", "aria-label": "Open {asset.path} full screen", title: "Full screen", onclick: move |event| { event.stop_propagation(); slide.set(Some(index)); }, Icon { name: "maximize" } }
                                                 }
-                                                {asset_view(&asset.kind, &asset.path, file(&snapshot, plan, &asset.path), file(&snapshot, plan, &asset.path).and_then(|stored| snapshot.image_file(&stored.path)), shown_pdf)}
+                                                {asset_view(&asset.kind, &asset.path, file(&snapshot, plan, &asset.path), file(&snapshot, plan, &asset.path).and_then(|stored| snapshot.image_src(&stored.path)), shown_pdf)}
                                             }
                                         }
                                     }

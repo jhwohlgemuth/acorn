@@ -11,13 +11,14 @@ use acorn_schema::planning::{Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
 use acorn_web::acre_buckets::ConfiguredBucket;
 use acorn_web::search::ui::SearchField;
+use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
 use acorn_web::util::constants::SKIPPED_FOLDER_LIMIT;
 use acorn_web::{
     operations::{Request, Tool},
     presentation::{items, text},
     research_index::{CatalogSort, Project, ResearchIndex},
     search::{SearchOptions, SearchPattern},
-    session::{self, Selection, SuppliedFile, Workspace, WorkspaceBucket},
+    session::{self, FileSet, Selection, SuppliedFile, Workspace, WorkspaceBucket},
 };
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
@@ -166,7 +167,7 @@ impl StagedBucket {
         let rejected = rejected_summary(loaded.get("rejected"));
         let refusal = format!(
             "The download was incomplete or exceeded limits ({}). Existing buckets are unchanged; resolve these files before retrying: {rejected}",
-            session::LIMITS_LABEL
+            LIMITS_LABEL
         );
         let fields = loaded.as_object().map(|object| {
             object
@@ -270,7 +271,7 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
                 .iter()
                 .filter(|file| snapshot.source_for(&file.path).is_some_and(|(source, _)| source == &bucket.source))
                 .fold((0_usize, 0_usize), |(count, bytes), file| {
-                    (count.saturating_add(1), bytes.saturating_add(file.content.len()))
+                    (count.saturating_add(1), bytes.saturating_add(file.size()))
                 });
             (prefix, bucket, count, bytes, wikis)
         })
@@ -281,10 +282,10 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String)>) -> El
         | count => format!("{count} buckets"),
     };
     let file_count = snapshot.files.len();
-    let file_limit = session::FILE_COUNT;
+    let file_limit = FILE_COUNT;
     let file_usage = format!("{file_count} / {file_limit}");
     let storage_bytes = snapshot.bytes();
-    let storage_limit = session::TOTAL_LIMIT;
+    let storage_limit = TOTAL_LIMIT;
     let storage_usage = format!("{:.1} / {} MiB", storage_bytes as f64 / 1_048_576.0, storage_limit / 1_048_576);
     rsx! {
         if !buckets.is_empty() {
@@ -375,7 +376,7 @@ fn FileTree(
     let children = tree_children(&paths, &prefix, descending);
     rsx! { ul { class: "file-tree", for (is_file, name) in children {
         {let path = format!("{prefix}{name}");
-        let thumbnail = workspace.read().image_file(&path);
+        let thumbnail = workspace.read().image_src(&path);
         let viewable = !MimeType::from(path.as_str()).is_pdf();
         let loadable = viewable && workspace.read().files.iter().find(|file| file.path == path).is_some_and(|file| tool.is_none_or(|tool| file_loadable(file, tool)));
         let wiki = planning_folder(&name);
@@ -485,7 +486,8 @@ pub(crate) fn LoadedFiles(
             .collect::<BTreeSet<_>>()
     });
     let mut descending = use_signal(|| false);
-    let sources = use_memo(move || workspace.read().planning_sources());
+    let files = use_context::<Memo<FileSet>>();
+    let sources = use_memo(move || files.read().planning_sources());
     let snapshot = workspace();
     let modes = folder_modes(&snapshot, &sources());
     let planning = planning_summary(&sources());
@@ -711,13 +713,13 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             div { class: "source-tray-heading", span { Icon { name: "link" } "Bring a link" }
                 button { r#type: "button", class: "source-close", "aria-label": "Close content loader", onclick: move |_| close_url(), "×" }
             }
-            UrlFileInput { limit: session::FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
+            UrlFileInput { limit: FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
                 remote_success.set(String::new());
                 let next = workspace().replace(Selection { files: vec![file], skipped: 0 });
                 input.set(next.content()); workspace.set(next); report_load(message, message_tone, "File loaded. Choose Portfolio to validate and explore activities.".into(), LoadTone::Success); close_url();
             } }
         } }
-        p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "{session::LIMITS_LABEL}" }
+        p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "{LIMITS_LABEL}" }
         details { class: "remote-entry", open: remote_open(), summary {
             "Open a " span { class: "repository-name repository-github", img { src: asset!("/assets/generated/github.svg"), alt: "", width: "16", height: "16" } "GitHub" }
             " or " span { class: "repository-name", img { src: asset!("/assets/generated/gitlab.svg"), alt: "", width: "16", height: "16" } "GitLab" } " bucket"
@@ -1020,7 +1022,8 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     });
     use_future(move || async move {
         let mut changes = window_sync::subscribe_storage("acorn.dashboard.layout.v1");
-        while changes.recv::<bool>().await.is_ok() {
+        // The storage event carries the new value; the layout is read back from storage instead.
+        while changes.recv::<serde_json::Value>().await.is_ok() {
             let layout = script::reload_dashboard_layout().await;
             match layout {
                 | Ok(Some(saved)) => tile_layout.set(saved.normalized()),

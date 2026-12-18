@@ -7,7 +7,7 @@ use acorn_schema::planning::SourceMode;
 use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
-use acorn_web::session::{SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
+use acorn_web::session::{FileSet, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::{BTreeMap, BTreeSet};
 use serde_json::json;
@@ -69,6 +69,38 @@ fn test_file_format_for_loaded_content() {
     assert_eq!(MimeType::from("record.toml").format_name().as_deref(), Some("toml"));
     assert_eq!(MimeType::from("project/.acorn.toml").format_name().as_deref(), Some("toml"));
     assert_eq!(MimeType::from("cover.svg").format_name().as_deref(), None);
+}
+#[test]
+fn test_file_set_ignores_selection_and_validations_but_not_new_content() {
+    let workspace = planning_workspace();
+    let files = FileSet::from(&workspace);
+    let first = workspace.files.first().unwrap().clone();
+    let path = first.path.clone();
+    let selected = Workspace {
+        selected: Some(path.clone()),
+        validations: BTreeMap::from([(path.clone(), json!({"valid": true}))]),
+        skipped: 3,
+        ..workspace.clone()
+    };
+    assert_eq!(
+        FileSet::from(&selected),
+        files,
+        "selection, validations and skip count leave the file set equal"
+    );
+    assert!(
+        files.validations.is_empty() && files.selected.is_none(),
+        "the file set carries files and sources only"
+    );
+    let edited = workspace.with_file(SuppliedFile {
+        path: path.clone(),
+        content: first.content.to_string().into(),
+    });
+    assert_ne!(FileSet::from(&edited.unwrap()), files, "new content with equal text is a new file set");
+    let unbucketed = Workspace {
+        buckets: BTreeMap::new(),
+        ..workspace.clone()
+    };
+    assert_ne!(FileSet::from(&unbucketed), files, "bucket changes are part of the file set");
 }
 #[test]
 fn test_folder_modes_label_project_standalone_and_no_wiki_folders() {

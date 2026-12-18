@@ -45,7 +45,7 @@ impl Workspace {
             })
             .map(|(url, item)| {
                 let caption = item.get("caption").and_then(Value::as_str).unwrap_or(url);
-                self.media_path(folder, url).and_then(|path| self.image_file(&path)).map_or_else(
+                self.media_path(folder, url).and_then(|path| self.image_src(&path)).map_or_else(
                     || Slide::placeholder(caption),
                     |src| Slide {
                         src,
@@ -61,7 +61,7 @@ impl Workspace {
                 .iter()
                 .filter(|file| file.path.strip_prefix(&prefix).is_some_and(|suffix| !suffix.contains('/')))
                 .filter_map(|file| {
-                    self.image_file(&file.path).map(|src| Slide {
+                    self.image_src(&file.path).map(|src| Slide {
                         src,
                         caption: file.path.rsplit('/').next().unwrap_or(&file.path).to_owned(),
                         alt: format!("Illustration for {record_path}"),
@@ -94,7 +94,9 @@ impl Workspace {
                     .transpose()
             })
     }
-    /// Data URL for a loaded raster or SVG image.
+    /// Content of a loaded raster image (an asset reference or data URL), or a data URL for an SVG image.
+    ///
+    /// Use [`Workspace::image_src`] to display it; this form is what crosses export and snapshot boundaries.
     pub fn image_file(&self, path: &str) -> Option<String> {
         self.files.iter().find(|file| file.path == path).and_then(|file| {
             let mime = MimeType::from(path);
@@ -106,6 +108,10 @@ impl Workspace {
                 None
             }
         })
+    }
+    /// Displayable URL for a loaded raster or SVG image: an object URL for an asset reference, else a data URL.
+    pub fn image_src(&self, path: &str) -> Option<String> {
+        self.image_file(path).map(|content| asset_url(&content))
     }
     fn media_path(&self, folder: &str, url: &str) -> Option<String> {
         let reference = url.split(['?', '#']).next().unwrap_or(url);
@@ -163,6 +169,12 @@ impl Workspace {
 /// `children` (each a `figure.carousel-slide`), previous and next buttons and a `1 / count` status that `carousel.js`
 /// keeps in step with the track. `item` names one slide in the labels, such as `image` or `asset`; `class` adds to
 /// `image-carousel`.
+/// Browser URL for file content: an object URL for an asset reference ([`ASSET_PREFIX`](crate::util::constants::session::ASSET_PREFIX)), else the content.
+///
+/// Outside a browser, or when the asset registry no longer holds the bytes, the content is returned unchanged.
+pub fn asset_url(content: &str) -> String {
+    registered_url(content).unwrap_or_else(|| content.to_owned())
+}
 #[component]
 pub fn Carousel(label: String, count: usize, item: &'static str, #[props(default)] class: String, children: Element) -> Element {
     let mut letters = item.chars();
@@ -202,4 +214,27 @@ pub fn ImageCarousel(slides: Vec<Slide>, label: String, compact: bool) -> Elemen
 fn is_image_reference(item: &Value, url: &str) -> bool {
     let path = url.split(['?', '#']).next().unwrap_or(url);
     item.get("caption").and_then(Value::as_str).is_some() && MimeType::from(path).is_image()
+}
+/// Object URL the browser's asset registry gives for an asset reference it holds.
+#[cfg(target_arch = "wasm32")]
+fn registered_url(content: &str) -> Option<String> {
+    use crate::util::constants::session::ASSET_PREFIX;
+    use wasm_bindgen::JsCast;
+    content
+        .starts_with(ASSET_PREFIX)
+        .then(|| js_sys::Reflect::get(&js_sys::global(), &"acornAssets".into()).ok())
+        .flatten()
+        .and_then(|assets| {
+            js_sys::Reflect::get(&assets, &"url".into())
+                .ok()
+                .and_then(|url| url.dyn_into::<js_sys::Function>().ok())
+                .and_then(|url| url.call1(&assets, &content.into()).ok())
+        })
+        .and_then(|url| url.as_string())
+        .filter(|url| !url.is_empty())
+}
+/// No asset registry exists outside a browser.
+#[cfg(not(target_arch = "wasm32"))]
+fn registered_url(_content: &str) -> Option<String> {
+    None
 }

@@ -759,7 +759,7 @@ async function readWorkspaceFiles(candidates, skipped = 0) {
             if (buffer.byteLength > workspaceLimits.file || bytes + buffer.byteLength > workspaceLimits.total) { skipped += 1; continue; }
             const binary = workspaceAssetMime(path);
             const content = binary ? workspaceAssetContent(path, buffer) : new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-            const storedBytes = binary ? content.length : buffer.byteLength;
+            const storedBytes = buffer.byteLength;
             if (bytes + storedBytes > workspaceLimits.total) { skipped += 1; continue; }
             files.push({ path, content }); paths.add(path); bytes += storedBytes;
         } catch { skipped += 1; }
@@ -805,26 +805,130 @@ function validWorkspacePath(path) {
 function workspacePlanningAsset(path) {
     return /\.(pdf|pikchr|jsonl|ndjson|csv|py|sh|diff|patch|html?)$/i.test(path) && inWiki(path);
 }
+// Image and PDF bytes stay in JS as Blobs. Workspace files carry a short `workspace-asset:<mime>;<size>;<hash>`
+// reference instead, so the bytes never cross into WASM memory or the storage update payload.
+// `settle` receives the open workspace's references from Rust and `retain` those storage last held. A reference registered
+// by a load that never reaches the workspace (a rejected or abandoned load) is released once `graceMs` has passed.
+function createWorkspaceAssets(urls = globalThis.URL, { graceMs = 5 * 60 * 1000, now = () => Date.now(), schedule = null } = {}) {
+    const prefix = "workspace-asset:";
+    const assets = new Map();
+    // References registered but not yet seen in the workspace or storage, with when they were registered, so an in-flight load survives.
+    const pending = new Map();
+    let live = null;
+    let retained = new Set();
+    const pattern = /^workspace-asset:(image\/(?:png|jpeg|webp)|application\/pdf);(\d+);([0-9a-f]{32})$/;
+    // Two seeded 64-bit-state mixes of the bytes: a content identity, not a security boundary.
+    const mix = (bytes, seed) => {
+        let left = 0xdeadbeef ^ seed;
+        let right = 0x41c6ce57 ^ seed;
+        for (let index = 0; index < bytes.length; index += 1) {
+            left = Math.imul(left ^ bytes[index], 2654435761);
+            right = Math.imul(right ^ bytes[index], 1597334677);
+        }
+        left = Math.imul(left ^ (left >>> 16), 2246822507) ^ Math.imul(right ^ (right >>> 13), 3266489909);
+        right = Math.imul(right ^ (right >>> 16), 2246822507) ^ Math.imul(left ^ (left >>> 13), 3266489909);
+        return (right >>> 0).toString(16).padStart(8, "0") + (left >>> 0).toString(16).padStart(8, "0");
+    };
+    const parse = (reference) => {
+        const match = typeof reference === "string" ? pattern.exec(reference) : null;
+        return match ? { mime: match[1], size: Number(match[2]) } : null;
+    };
+    const base64 = (bytes) => {
+        const parts = [];
+        for (let start = 0; start < bytes.length; start += 32768) parts.push(String.fromCharCode(...bytes.subarray(start, start + 32768)));
+        return btoa(parts.join(""));
+    };
+    const registry = {
+        prefix,
+        parse,
+        is: (content) => typeof content === "string" && content.startsWith(prefix),
+        register(mime, data) {
+            const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+            const reference = `${prefix}${mime};${bytes.length};${mix(bytes, 0)}${mix(bytes, 1)}`;
+            if (!assets.has(reference)) assets.set(reference, { blob: new Blob([bytes], { type: mime }), url: "" });
+            pending.set(reference, now());
+            return reference;
+        },
+        // Register a stored Blob under the reference saved with it, without reading its bytes.
+        adopt(reference, blob) {
+            const parsed = parse(reference);
+            if (!parsed || !(blob instanceof Blob) || blob.size !== parsed.size) return null;
+            if (!assets.has(reference)) assets.set(reference, { blob: blob.type === parsed.mime ? blob : blob.slice(0, blob.size, parsed.mime), url: "" });
+            pending.set(reference, now());
+            return reference;
+        },
+        blob: (reference) => assets.get(reference)?.blob ?? null,
+        url(reference) {
+            const asset = assets.get(reference);
+            if (asset && !asset.url) asset.url = urls.createObjectURL(asset.blob);
+            return asset?.url ?? "";
+        },
+        async dataUrl(reference) {
+            const blob = assets.get(reference)?.blob;
+            return blob ? `data:${blob.type};base64,${base64(new Uint8Array(await blob.arrayBuffer()))}` : reference;
+        },
+        // Convert a stored or legacy `data:` URL for a supported kind into a reference; other content is returned unchanged.
+        fromDataUrl(content) {
+            const match = typeof content === "string" ? /^data:(image\/(?:png|jpeg|webp)|application\/pdf);base64,/.exec(content) : null;
+            if (!match) return content;
+            try { return registry.register(match[1], Uint8Array.from(atob(content.slice(match[0].length)), (character) => character.charCodeAt(0))); }
+            catch { return content; }
+        },
+        // A copy of `value` with every reference replaced by a `data:` URL, for boundaries that need the bytes.
+        async inline(value) {
+            if (registry.is(value)) return registry.dataUrl(value);
+            if (Array.isArray(value)) return Promise.all(value.map((item) => registry.inline(item)));
+            if (value && typeof value === "object") return Object.fromEntries(await Promise.all(Object.entries(value).map(async ([key, item]) => [key, await registry.inline(item)])));
+            return value;
+        },
+        // Drop assets no longer referenced by the saved workspace and revoke their object URLs.
+        // Storage holds `references`; release what neither storage, the open workspace nor a recent load still uses.
+        retain(references) {
+            retained = references;
+            registry.release();
+        },
+        // The open workspace holds `references`.
+        settle(references) {
+            live = references;
+            registry.release();
+        },
+        release() {
+            const time = now();
+            for (const [reference, registered] of pending) {
+                const claimed = retained.has(reference) || Boolean(live?.has(reference));
+                if (claimed || time - registered > graceMs) pending.delete(reference);
+            }
+            for (const [reference, asset] of assets) {
+                if (retained.has(reference) || live?.has(reference) || pending.has(reference)) continue;
+                if (asset.url) urls.revokeObjectURL(asset.url);
+                assets.delete(reference);
+            }
+        },
+        get size() { return assets.size; },
+    };
+    schedule?.(() => registry.release(), graceMs);
+    return registry;
+}
+// Only a real page releases abandoned loads on a timer; test harnesses stub `document` without event listeners.
+const workspaceAssets = createWorkspaceAssets(globalThis.URL, {
+    schedule: typeof document !== "undefined" && document.addEventListener && typeof setInterval === "function" ? (release, ms) => setInterval(release, ms) : null,
+});
+window.acornAssets = workspaceAssets;
 function workspaceAssetContent(path, buffer) {
     if (workspaceImageMime(path)) return workspaceImageContent(path, buffer);
     const bytes = new Uint8Array(buffer);
     if (![37, 80, 68, 70, 45].every((byte, index) => bytes[index] === byte)) throw new Error("PDF bytes do not start with a PDF header.");
-    return `data:application/pdf;base64,${workspaceBase64(bytes)}`;
+    return workspaceAssets.register("application/pdf", bytes);
 }
 function workspaceAssetMime(path) {
     return workspaceImageMime(path) || (workspacePlanningAsset(path) && /\.pdf$/i.test(path) ? "application/pdf" : "");
-}
-function workspaceBase64(bytes) {
-    const parts = [];
-    for (let start = 0; start < bytes.length; start += 32768) parts.push(String.fromCharCode(...bytes.subarray(start, start + 32768)));
-    return btoa(parts.join(""));
 }
 function workspaceImageContent(path, buffer) {
     const bytes = new Uint8Array(buffer);
     // Trust the bytes, not the extension: repositories often hold JPEGs named .png and vice versa.
     const mime = workspaceImageMime(path) ? workspaceImageSniff(bytes) : "";
     if (!mime) throw new Error("Image bytes are not a PNG, JPEG or WebP image.");
-    return `data:${mime};base64,${workspaceBase64(bytes)}`;
+    return workspaceAssets.register(mime, bytes);
 }
 function workspaceImageSniff(bytes) {
     const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
@@ -1103,7 +1207,7 @@ function installFullscreen() {
     });
     window.acornFullscreen = { active, exit, toggle: (element) => { if (element) (active(element) ? exit : enter)(element); } };
 }
-if (typeof document !== "undefined") installFullscreen();
+if (typeof document !== "undefined" && document.addEventListener) installFullscreen();
 const operationWorker = typeof document !== "undefined" ? document.currentScript?.dataset?.worker : undefined;
 window.acornOperations = createOperations(() => spawnOperationWorker(operationWorker, document.querySelector('script[src*="acorn-web"]')?.src));
 

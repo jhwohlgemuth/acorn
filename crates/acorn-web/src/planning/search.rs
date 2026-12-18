@@ -13,7 +13,7 @@ use acorn_core::util::{stable_deduplicate, MimeType};
 use acorn_schema::planning::{Phase, Plan, Portfolio};
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
-use acorn_web::session::{FileMode, Workspace};
+use acorn_web::session::{FileMode, FileSet, Workspace};
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
@@ -195,7 +195,7 @@ impl Hit<'_> {
         let relative = (self.field == Field::Asset).then(|| self.path.strip_prefix(prefix.as_str())).flatten();
         relative
             .and_then(|relative| super::detail::file(workspace, self.plan, relative))
-            .and_then(|stored| workspace.image_file(&stored.path))
+            .and_then(|stored| workspace.image_src(&stored.path))
     }
 }
 impl Results<'_> {
@@ -443,7 +443,8 @@ pub(crate) fn search<'a>(
 pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filters: Signal<Filters>) -> Element {
     let workspace = use_context::<Signal<Workspace>>();
     let planning = use_shown_planning();
-    let corpus = use_memo(move || Corpus::new(&workspace.read()));
+    let files = use_context::<Memo<FileSet>>();
+    let corpus = use_memo(move || Corpus::new(&files.read()));
     let mut filters = filters;
     let mut query = query;
     let mut options = options;

@@ -1,6 +1,7 @@
 use crate::workspace::{PickedSelection, StagedBucket};
 use acorn_web::research_index::ResearchIndex;
-use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource, FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
+use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
+use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
 use serde_json::{json, Value};
 
 fn bucket(kind: &str, reference: &str) -> WorkspaceBucket {

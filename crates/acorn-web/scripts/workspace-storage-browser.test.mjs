@@ -143,3 +143,100 @@ test("a local fallback remains authoritative after IndexedDB access recovers", a
         assert.equal(await page.evaluate(() => window.acornWorkspaceStorage.restore()), null);
     } finally { await browser.close(); }
 });
+
+test("another window applies a save from only its changed records and falls back to a full restore on a revision gap", async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.route("http://127.0.0.1:7899/**", route => route.fulfill({ body: "<!doctype html><title>storage test</title>", contentType: "text/html" }));
+        await page.goto("http://127.0.0.1:7899/");
+        await page.addScriptTag({ content: script });
+        const result = await page.evaluate(async () => {
+            const image = "data:image/png;base64,iVBORw0KGgo=";
+            const writer = createWorkspaceStorage();
+            const reader = createWorkspaceStorage();
+            const stale = createWorkspaceStorage();
+            await writer.restore();
+            await writer.save({ files: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }], selected: "a.json", validations: {}, skipped: 0 });
+            await reader.restore();
+            await stale.restore();
+            await writer.saveChanges({ workspace: { selected: "c.png", validations: {}, skipped: 0 }, paths: ["b.json", "c.png"], changed: [{ path: "b.json", content: "[1]" }, { path: "c.png", content: image }] });
+            const notice = JSON.parse(writer.changeNotice());
+            const delta = await reader.restoreChanges(writer.changeNotice());
+            await writer.saveChanges({ changed: [{ path: "b.json", content: "[2]" }] });
+            const second = await reader.restoreChanges(writer.changeNotice());
+            const gap = await stale.restoreChanges(writer.changeNotice());
+            const unknown = await reader.restoreChanges("token");
+            const followUp = await reader.saveChanges({ changed: [{ path: "b.json", content: "[3]" }] });
+            return { notice, delta, second, gap, unknown: Object.keys(unknown), followUp, files: (await createWorkspaceStorage().restore()).files };
+        });
+        assert.deepEqual(result.notice.changed, ["b.json", "c.png"]);
+        assert.deepEqual(result.notice.removed, ["a.json"]);
+        assert.deepEqual(result.notice.paths, ["b.json", "c.png"]);
+        assert.deepEqual(result.delta, { workspace: { selected: "c.png", validations: {}, skipped: 0, files: [] }, changed: [{ path: "b.json", content: "[1]" }, { path: "c.png", content: "data:image/png;base64,iVBORw0KGgo=" }], removed: ["a.json"] });
+        assert.deepEqual(result.second.changed, [{ path: "b.json", content: "[2]" }], "a content-only save sends one record");
+        assert.deepEqual(result.second.removed, []);
+        assert.deepEqual(result.gap.full.files.map(file => file.path), ["b.json", "c.png"], "a window behind by more than one save restores in full");
+        assert.deepEqual(result.unknown, ["full"], "an unknown notice restores in full");
+        assert.equal(result.followUp, "saved", "the applied change becomes the reader's baseline");
+        assert.deepEqual(result.files.map(file => file.content), ["[3]", "data:image/png;base64,iVBORw0KGgo="]);
+    } finally { await browser.close(); }
+});
+
+test("asset references store their Blob, restore without re-encoding, convert legacy data URLs and inline for the local fallback", async () => {
+    const effects = await readFile(new URL("../assets/effects.js", import.meta.url), "utf8");
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.route("http://127.0.0.1:7899/**", route => route.fulfill({ body: "<!doctype html><title>storage test</title>", contentType: "text/html" }));
+        await page.goto("http://127.0.0.1:7899/");
+        await page.addScriptTag({ content: effects });
+        await page.addScriptTag({ content: script });
+        const result = await page.evaluate(async () => {
+            const assets = window.acornAssets;
+            const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+            const pdf = new TextEncoder().encode("%PDF-1.4 legacy");
+            const reference = assets.register("image/png", png);
+            const writer = createWorkspaceStorage();
+            await writer.restore();
+            const legacyPdf = `data:application/pdf;base64,${btoa(String.fromCharCode(...pdf))}`;
+            const textDataUrl = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
+            await writer.save({ files: [{ path: "a.json", content: "{}" }, { path: "cover.png", content: reference }, { path: "brief.pdf", content: legacyPdf }, { path: "notes.txt", content: textDataUrl }], validations: {}, selected: "a.json", skipped: 0 });
+            const db = await new Promise((resolve, reject) => { const request = indexedDB.open("acorn.workspace", 2); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+            const record = await new Promise((resolve, reject) => { const request = db.transaction("files").objectStore("files").get("cover.png"); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+            const state = await new Promise((resolve, reject) => { const request = db.transaction("state").objectStore("state").get("workspace"); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+            db.close();
+            const restored = await createWorkspaceStorage().restore();
+            const content = (path) => restored.files.find((file) => file.path === path).content;
+            const restoredPdf = new Uint8Array(await assets.blob(content("brief.pdf")).arrayBuffer());
+            const fallback = createWorkspaceStorage(() => localStorage, () => undefined);
+            await fallback.save({ files: [{ path: "cover.png", content: reference }], validations: {}, selected: null, skipped: 0 });
+            const local = JSON.parse(localStorage.getItem("acorn.workspace.fallback.v1")).workspace.files[0].content;
+            const relocal = (await createWorkspaceStorage(() => localStorage, () => undefined).restore()).files[0].content;
+            return {
+                reference,
+                blobStored: record.content instanceof Blob,
+                recordReference: record.reference,
+                bytes: state.bytes,
+                cover: content("cover.png"),
+                pdf: content("brief.pdf"),
+                pdfBytes: Array.from(restoredPdf),
+                expectedPdf: Array.from(pdf),
+                legacyLength: legacyPdf.length,
+                text: content("notes.txt"),
+                textDataUrl,
+                local,
+                relocal,
+            };
+        });
+        assert.equal(result.blobStored, true, "a referenced asset is stored as its Blob");
+        assert.equal(result.recordReference, result.reference, "the reference is kept beside the Blob");
+        assert.equal(result.text, result.textDataUrl, "a text file that looks like a data URL stays text");
+        assert.equal(result.bytes, 2 + 11 + result.legacyLength + result.textDataUrl.length, "stored bytes count an asset's size, not its reference length");
+        assert.equal(result.cover, result.reference, "restore adopts the Blob under its saved reference");
+        assert.match(result.pdf, /^workspace-asset:application\/pdf;15;[0-9a-f]{32}$/, "a legacy PDF data URL becomes a reference");
+        assert.deepEqual(result.pdfBytes, result.expectedPdf);
+        assert.match(result.local, /^data:image\/png;base64,/, "the local fallback stores bytes, not a reference");
+        assert.equal(result.relocal, result.reference, "restoring the local fallback converts it back to the same reference");
+    } finally { await browser.close(); }
+});

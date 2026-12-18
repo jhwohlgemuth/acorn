@@ -66,7 +66,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
 | BWP-03 | [Browser workspace runtime performance](refactors/browser-performance.md) | browser release measurements |
-| RWB-01 | [Read repository buckets on demand and scale local saving](features/remote-backed-buckets.md) | browser release measurements (after BWP-03 or before it, not concurrently) |
+| RWB-07 | [Read repository buckets on demand and scale local saving](features/remote-backed-buckets.md) | IndexedDB workspace schema |
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |

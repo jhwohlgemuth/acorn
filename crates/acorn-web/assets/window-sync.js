@@ -18,8 +18,9 @@ export function createWindowSync(environment) {
             };
             return () => connection.close();
         },
-        notifyStorage(key) {
-            try { environment.localStorage.setItem(key, uniqueId(environment.crypto)); } catch {}
+        // Other windows receive `value` as the storage event's new value; without one they receive a unique token.
+        notifyStorage(key, value = "") {
+            try { environment.localStorage.setItem(key, value || uniqueId(environment.crypto)); } catch {}
         },
         subscribeStorage(key, listener) {
             const changed = event => {

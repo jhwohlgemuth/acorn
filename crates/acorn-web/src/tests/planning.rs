@@ -16,10 +16,9 @@ use acorn_core::util::MimeType;
 use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, PortfolioSummary, SourceMode, Status, WikiKey};
 use acorn_web::search::SearchOptions;
-use acorn_web::session::{
-    valid_path, FileMode, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspacePath, WorkspaceSource, FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT,
-};
+use acorn_web::session::{valid_path, FileMode, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspacePath, WorkspaceSource};
 use acorn_web::util::constants::planning::WIKI_COLORS;
+use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::str::FromStr;
 use serde_json::json;
