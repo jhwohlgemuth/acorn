@@ -15,6 +15,7 @@ from pathlib import Path
 from owlrl import DeductiveClosure, OWLRL_Semantics
 from owlrl.Namespaces import ERRNS
 from pyshacl import validate
+from rdflib.namespace import DCTERMS, PROV, XSD
 from rdflib import OWL, RDF, RDFS, SH, Graph, Literal, Namespace, URIRef
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,12 +89,87 @@ def infer(graph):
     require(not errors, f"OWL 2 RL inconsistencies: {errors}")
 
 
+def view(ontology):
+    """Print the query surface with inverse pairs shown once."""
+    shapes = Graph().parse(ASSETS / "rads-shapes.ttl")
+    vocabulary = set(shapes.objects(RADS.ControlledVocabularyShape, SH.targetClass))
+    classes = set(ontology.subjects(RDF.type, OWL.Class))
+    inverse = set(ontology.objects(None, OWL.inverseOf))
+    for title, group in (("Domain", classes - vocabulary), ("Controlled values", vocabulary)):
+        print(title)
+        for term in sorted(group):
+            if term.startswith(RADS):
+                if term in vocabulary:
+                    fields = sorted(ontology.subjects(RDF.type, term))
+                else:
+                    fields = sorted(p for p in ontology.subjects(RDFS.domain, term) if p not in inverse)
+                print(f"  {term[len(RADS):]}: " + ", ".join(p[len(RADS):] for p in fields))
+    generic = sorted(p for p in ontology.subjects(RDF.type, OWL.ObjectProperty)
+                     if p.startswith(RADS) and p not in inverse and not ontology.value(p, RDFS.domain))
+    print("General properties: " + ", ".join(p[len(RADS):] for p in generic))
+    print("Property chains")
+    for prop, head in sorted(ontology.subject_objects(OWL.propertyChainAxiom)):
+        path = " / ".join(step[len(RADS):] for step in ontology.items(head))
+        print(f"  {path} -> {prop[len(RADS):]}")
+
+
+def projection(ontology):
+    """Exercise the native serializer and reference semantics together."""
+    example = subprocess.run(
+        ["cargo", "run", "--locked", "--quiet", "-p", "acorn-schema", "--example", "rads_ontology"],
+        cwd=ROOT, stdout=subprocess.PIPE, check=True,
+    )
+    asserted = Graph().parse(data=example.stdout, format="nt")
+    terms = {t for _, p, o in asserted for t in (p, o) if isinstance(t, URIRef) and t.startswith(RADS)}
+    require(terms <= set(ontology.subjects(RDF.type, None)), "Undeclared term in Rust export")
+    require(b"example.json" not in example.stdout, "Source path leaked")
+    graph = ontology + asserted
+    infer(graph)
+    shapes = Graph().parse(ASSETS / "rads-shapes.ttl")
+    conforms, _, report = validate(graph, shacl_graph=shapes)
+    require(conforms, report)
+    query = """
+        PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
+        ASK {
+            ?activity rads:hasActivityPID ?project ; rads:produces ?work ; rads:producedOutputPID ?doi .
+            ?work rads:creatorPID ?author ; rads:attributedToAward ?award .
+            ?award rads:awardedBy/rads:hasAgentPID/rads:pid_scheme "ROR" .
+            ?project rads:pid_scheme "RAiD" .
+            ?doi rads:pid_scheme "DOI" .
+            ?author rads:pid_scheme "ORCID" .
+            FILTER NOT EXISTS { ?activity rads:hasPersistentIdentifier ?doi }
+            FILTER NOT EXISTS { ?work rads:outputFunding ?award }
+        }
+    """
+    require(not asserted.query(query).askAnswer and graph.query(query).askAnswer, "Unexpected Rust entailments")
+    print(f"PASS  Rust projection, {len(asserted)} assertions, OWL RL answers and SHACL")
+
+
 def test(ontology):
     graph = fixture(ontology)
     query = (ASSETS / "rads-entailment-tests.sparql").read_text(encoding="utf-8")
     require(graph.query(query).askAnswer is False, "Expected ASK to fail before reasoning")
     infer(graph)
     require(graph.query(query).askAnswer is True, "RADS entailment ASK failed after reasoning")
+    # These direct mappings are redundant only if the entire closure is unchanged.
+    shortcuts = Graph()
+    for name in ("Person", "Organization"):
+        shortcuts.add((RADS[name], RDFS.subClassOf, PROV.Agent))
+    for parent, children in (
+        (PROV.agent, "involvesPerson involvesOrganization"),
+        (DCTERMS.publisher, "publishedBy"),
+        (PROV.used, "usesDataset usesSoftware usesModel executesIn"),
+        (PROV.wasAttributedTo, "outputCreatedByPerson outputCreatedByOrganization"),
+        (URIRef("https://schema.org/maintainer"), "resourceMaintainedBy"),
+        (PROV.wasAssociatedWith, "eventReportedBy"),
+        (DCTERMS.relation, "supportsStatement documentsOutput"),
+    ):
+        for name in children.split():
+            shortcuts.add((RADS[name], RDFS.subPropertyOf, parent))
+    require(not (shortcuts & ontology), "Redundant direct mappings reintroduced")
+    baseline = fixture(ontology) + shortcuts
+    infer(baseline)
+    require(set(graph) == set(baseline), "Removing the 15 shortcuts changed the RL closure")
     print("PASS  Entailment ASK changed from false to true with OWL 2 RL reasoning")
 
 
@@ -104,6 +180,14 @@ def validate_shapes(ontology):
     conforms, _, report = validate(graph, shacl_graph=shapes, meta_shacl=True)
     require(conforms, report)
 
+    sparse = graph + Graph()
+    sparse.remove((EX.award, RADS.award_title, None))
+    sparse.remove((EX.output, RADS.output_outputId, None))
+    strict, warnings, _ = validate(sparse, shacl_graph=shapes)
+    authoring, _, report = validate(sparse, shacl_graph=shapes, allow_warnings=True)
+    paths = set(warnings.objects(None, SH.resultPath))
+    require(authoring and not strict and paths == {RADS.award_title, RADS.output_outputId}, report)
+
     # Introduce distinct violations after reasoning to isolate the SHACL constraints.
     graph.add((EX.activity, RADS.activity_status, Literal("unknown")))
     graph.add((EX.activity, RADS.hasActivityStatus, RADS.CompletedStatus))
@@ -113,7 +197,21 @@ def validate_shapes(ontology):
     graph.set((EX["creator-participation"], RADS.hasParticipationRole, RADS.InvestigatorRole))
     graph.set((EX.dataset, RADS.hasDataOrigin, RADS.ActiveStatus))
     graph.remove((EX.workshop, RADS.hasEventState, None))
+    graph.add((EX.laboratory, RADS.parentOrganization, EX.group))
+    graph.add((EX.science, RADS.broaderSubject, EX["machine-learning"]))
+    graph.add((EX["investigator-participation"], RADS.participation_endDate, Literal("2024-01-01T00:00:00Z", datatype=XSD.dateTime)))
+    graph.set((EX.doi, RADS.pid_scheme, Literal("Unknown")))
+    graph.set((EX.raid, RADS.pid_value, Literal("  ")))
+    graph.add((EX.orcid, RADS.pid_value, Literal("duplicate")))
+    graph.set((EX.output, RADS.output_outputId, Literal(" ")))
     expected = {
+        (EX.group, SH.SPARQLConstraintComponent),
+        (EX.science, SH.SPARQLConstraintComponent),
+        (EX["investigator-participation"], SH.LessThanOrEqualsConstraintComponent),
+        (EX.doi, SH.InConstraintComponent),
+        (EX.raid, SH.PatternConstraintComponent),
+        (EX.orcid, SH.MaxCountConstraintComponent),
+        (EX.output, SH.PatternConstraintComponent),
         (EX.activity, SH.InConstraintComponent),
         (EX.activity, SH.MaxCountConstraintComponent),
         (EX.award, SH.DatatypeConstraintComponent),
@@ -169,7 +267,7 @@ def migrate(ontology):
 
 
 if __name__ == "__main__":
-    tasks = {"check": check, "test": test, "validate": validate_shapes, "migrate": migrate}
+    tasks = {"projection": projection, "view": view, "check": check, "test": test, "validate": validate_shapes, "migrate": migrate}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=tasks)
     tasks[parser.parse_args().task](Graph().parse(ONTOLOGY, format="xml"))

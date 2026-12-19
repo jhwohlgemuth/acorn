@@ -416,6 +416,12 @@ mcpb: ## Build the MCP bundle artifacts for release packaging.
 
 ontology: ontology-check ontology-test ontology-validate ontology-migrate ## Run all RADS v1 ontology checks.
 
+ontology-projection: ## Materialize and validate the Rust example with the reference tools.
+	@uv run --locked --script scripts/qa/ontology.py projection
+
+ontology-view: ## Show RADS classes, fields and chains with inverse pairs collapsed.
+	@uv run --locked --script scripts/qa/ontology.py view
+
 ontology-check: ## Check RADS v1 metadata and the OWL 2 RL profile.
 	@uv run --locked --script scripts/qa/ontology.py check
 
@@ -1002,7 +1008,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	linux-packages \
 	mcpb \
 	oakley-preview \
-	ontology ontology-check ontology-test ontology-validate ontology-migrate \
+	ontology ontology-check ontology-test ontology-validate ontology-migrate ontology-view ontology-projection \
 	publish-book \
 	release-checksums \
 	release-download \

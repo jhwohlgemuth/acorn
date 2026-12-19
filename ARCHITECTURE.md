@@ -53,6 +53,8 @@ acorn-host -------------------------------+----> acorn-cli    +----> acorn-wasm
 
 `acorn-core`, `acorn-diff`, `acorn-schema`, `acorn-analysis`, and `acorn-service` are portable packages consumed directly by first-party crates. `acorn-lib` remains the public library crate named `acorn` and owns native implementations that have not been extracted.
 
+In `acorn_schema::standard::rads`, validated `graph::GraphRecord` inputs feed two views. `ResearchGraph` aggregates connections for display. `ontology::Projection` preserves typed assertions and local evidence for reasoning. Both reject duplicate source paths within a scope. Their Turtle writers hash length-delimited identity components with SHA-256. This prevents direct decoding of paths, though predictable names can still be guessed. The PID key includes the scheme and full normalized value. Record subjects remain separate. The reference reasoner and SHACL validator run in development through `scripts/qa/ontology.py`.
+
 ## Portability spectrum
 
 Portability is a capability spectrum, not a native-versus-WASM switch. Both `acorn-core` and `acorn-lib` use `#![no_std]` when their `std` feature is disabled.

@@ -29,7 +29,9 @@ Let authors inspect how RAD records, external research concepts and nanopublicat
 
 # Coordination
 
-Local RADS v1 reasoning runs by default on applicable check, format, gather and direct RAD Turtle export paths. Use `--skip ontology` or `-S ontology` to opt out. Keep network enrichment opt-in and require explicit review for any promotion. Preserve the current graph export and default metrics.
+Start with the [RDO diagrams and worked questions](../rads-ontology-reasoning.md#how-to-read-the-graph). The shared Rust projection emits asserted facts and indexes local evidence. Use `make ontology-projection` for the reference inference and validation check.
+
+The planned CLI rollout will run local RADS v1 reasoning by default on applicable check, format, gather and direct RAD Turtle export paths. Support `--skip ontology` or `-S ontology` to opt out. Keep network enrichment opt-in and require explicit review for any promotion. Preserve the display graph vocabulary and default metrics.
 
 ORN-01/02 own portable statement and evidence types. RDO-06 owns the shared bounded evaluator in `acorn-analysis`. ORN-04 adapts imported graphs to it. Neither external RDF import nor nanopublication verification gates the local RADS path. Serialize edits to the same Graph and CLI files.
 

@@ -81,3 +81,30 @@ ex:division a rads:Organization ;
 ex:laboratory a rads:Organization ;
     rads:organization_organizationId "organization-laboratory" ;
     rads:organization_name "Fixture Laboratory" .
+
+# Illustrative associations using test values. No registry or authorship claims.
+ex:activity rads:hasActivityPID ex:raid .
+ex:creator rads:hasAgentPID ex:orcid .
+ex:group rads:hasAgentPID ex:ror .
+ex:output rads:hasOutputPID ex:doi .
+ex:second-record a rads:ResearchOutput ;
+    rads:output_outputId "second-record" ;
+    rads:output_title "Another record for review" ;
+    rads:hasOutputPID ex:doi .
+ex:raid a rads:PersistentIdentifier ; rads:pid_scheme "RAiD" ; rads:pid_value "10.83962/fb5be317" .
+ex:orcid a rads:PersistentIdentifier ; rads:pid_scheme "ORCID" ; rads:pid_value "https://orcid.org/0000-0002-2057-9115" .
+ex:ror a rads:PersistentIdentifier ; rads:pid_scheme "ROR" ; rads:pid_value "https://ror.org/01qz5mb56" .
+ex:doi a rads:PersistentIdentifier ; rads:pid_scheme "DOI" ; rads:pid_value "10.1000/182" .
+
+ex:activity rads:requiresResource ex:minimum ;
+    rads:activity_endTime "2026-01-02T03:04:05.123Z"^^xsd:dateTime ;
+    rads:referencesPID ex:doi .
+ex:minimum rads:resource_resourceId "minimum" ; rads:resource_name "GPU" ;
+    rads:hasResourceType rads:HardwareResourceType .
+ex:workshop rads:hasEventClassification rads:TopSecretClassification .
+ex:prior rads:outputAssignedSubject ex:science .
+ex:investigator-participation rads:participation_startDate "2025-01-02T00:00:00Z"^^xsd:dateTime .
+ex:dataset rads:hasResourcePID ex:rrid .
+ex:rrid rads:pid_scheme "RRID" ; rads:pid_value "RRID:SCR_001905" .
+ex:award rads:hasAwardPID ex:award-doi .
+ex:award-doi rads:pid_scheme "DOI" ; rads:pid_value "10.1000/example-award" .

@@ -71,6 +71,7 @@ pub mod graph;
 mod graph_rdf;
 pub mod logbook;
 mod markdown;
+pub mod ontology;
 pub mod output;
 pub mod s3a;
 type ValidationResult = core::result::Result<(), ValidationError>;

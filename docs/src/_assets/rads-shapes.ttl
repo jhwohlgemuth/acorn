@@ -6,6 +6,8 @@
 # the migration CONSTRUCT result with the data before reasoning.
 rads:ResearchActivityShape a sh:NodeShape ;
     sh:targetClass rads:ResearchActivity ;
+    sh:property [ sh:path rads:activity_startTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:activity_endTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:activity_startDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:activity_endDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:activity_activityId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
@@ -25,6 +27,8 @@ rads:PersonShape a sh:NodeShape ;
 
 rads:OrganizationShape a sh:NodeShape ;
     sh:targetClass rads:Organization ;
+    sh:sparql [ sh:message "Cycle in parentOrganization." ;
+        sh:select "SELECT $this WHERE { $this <https://acorn.ornl.gov/ontology/rads/parentOrganization>+ $this }" ] ;
     sh:property [ sh:path rads:organization_organizationId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:organization_name ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:organization_type ; sh:in ( "agency" "center" "consortium" "directorate" "division" "facility" "FFRDC" "group" "institute" "office" "program" ) ; sh:maxCount 1 ] ;
@@ -36,6 +40,9 @@ rads:OrganizationShape a sh:NodeShape ;
 
 rads:ParticipationShape a sh:NodeShape ;
     sh:targetClass rads:Participation ;
+    sh:property [ sh:path rads:participation_startDate ; sh:datatype xsd:dateTime ; sh:maxCount 1 ;
+        sh:lessThanOrEquals rads:participation_endDate ] ;
+    sh:property [ sh:path rads:participation_endDate ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:participation_participationId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path [ sh:inversePath rads:hasParticipation ] ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path [ sh:alternativePath ( rads:participation_role rads:hasParticipationRole ) ] ; sh:minCount 1 ] ;
@@ -58,15 +65,21 @@ rads:FundingAwardShape a sh:NodeShape ;
     sh:property [ sh:path rads:award_startDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:award_endDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:award_awardId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
-    sh:property [ sh:path rads:award_title ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+    sh:property [ sh:path rads:award_title ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "Supply award_title for a complete export." ] ;
+    sh:property [ sh:path rads:award_title ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] .
 
 rads:ResearchOutputShape a sh:NodeShape ;
     sh:targetClass rads:ResearchOutput ;
-    sh:property [ sh:path rads:output_outputId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:output_outputId ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "Supply output_outputId for a complete export." ] ;
+    sh:property [ sh:path rads:output_outputId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:output_title ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 rads:SubjectShape a sh:NodeShape ;
     sh:targetClass rads:Subject ;
+    sh:sparql [ sh:message "Cycle in broaderSubject." ;
+        sh:select "SELECT $this WHERE { $this <https://acorn.ornl.gov/ontology/rads/broaderSubject>+ $this }" ] ;
     sh:property [ sh:path rads:subject_subjectId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:subject_label ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
 
@@ -92,6 +105,9 @@ rads:ResearchStatementShape a sh:NodeShape ;
 
 rads:ResearchEventShape a sh:NodeShape ;
     sh:targetClass rads:ResearchEvent ;
+    sh:property [ sh:path rads:hasEventClassification ; sh:nodeKind sh:IRI ; sh:class rads:SecurityClassification ; sh:maxCount 1 ;
+        sh:in ( rads:UnclassifiedClassification rads:ConfidentialClassification rads:SecretClassification
+               rads:TopSecretClassification ) ] ;
     sh:property [ sh:path rads:event_eventId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:event_timestamp ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path rads:event_summary ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
@@ -139,3 +155,11 @@ rads:ControlledVocabularyShape a sh:NodeShape ;
     sh:targetClass rads:ParticipationRole, rads:ActivityStatus, rads:SecurityClassification, rads:OrganizationKind,
         rads:ResourceType, rads:StatementKind, rads:EventCategory, rads:EventType, rads:EventState, rads:EventOrigin, rads:DataOrigin ;
     sh:property [ sh:path <http://www.w3.org/2000/01/rdf-schema#label> ; sh:minLength 1 ; sh:minCount 1 ] .
+
+rads:PersistentIdentifierShape a sh:NodeShape ;
+    sh:targetClass rads:PersistentIdentifier ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rads:pid_scheme ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( "ARK" "arXiv" "DOI" "Handle" "ISBN" "ISNI" "ORCID" "Patent" "RAiD" "ROR" "RRID" "SWHID" "URN" ) ] ;
+    sh:property [ sh:path rads:pid_value ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] .

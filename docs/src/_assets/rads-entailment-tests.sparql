@@ -8,6 +8,23 @@ PREFIX owl: <http://www.w3.org/2002/07/owl#>
 PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
 
 ASK {
+    ex:rrid rads:identifies ex:dataset .
+    ex:award-doi rads:identifies ex:award .
+    ex:prior rads:outputHasSubject ex:science .
+    FILTER NOT EXISTS { ex:output rads:outputAssignedSubject ex:machine-learning }
+    FILTER NOT EXISTS { ex:workshop a rads:ResearchActivity }
+    FILTER NOT EXISTS { ex:activity rads:hasSecurityClassification rads:TopSecretClassification }
+    FILTER NOT EXISTS { ex:activity prov:used ex:minimum }
+    FILTER NOT EXISTS { ex:output rads:generatedUsingResource ex:minimum }
+    FILTER NOT EXISTS { ex:activity rads:produces ex:second-record }
+    ex:activity rads:producedOutputPID ex:doi ; rads:hasPersistentIdentifier ex:raid .
+    ex:output rads:creatorPID ex:orcid ; rads:hasPersistentIdentifier ex:doi .
+    ex:ror rads:identifies ex:group .
+    ex:doi rads:identifies ex:output, ex:second-record .
+    FILTER NOT EXISTS { ex:activity rads:hasPersistentIdentifier ex:doi }
+    FILTER NOT EXISTS { ex:output rads:hasPersistentIdentifier ex:orcid }
+    FILTER NOT EXISTS { ex:output owl:sameAs ex:second-record }
+    FILTER NOT EXISTS { ex:second-record rads:creatorPID ex:orcid }
     ex:output prov:wasGeneratedBy ex:activity ;
         rads:attributedToAward ex:award ;
         rads:outputHasSubject ex:machine-learning ;

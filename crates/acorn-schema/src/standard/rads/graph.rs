@@ -118,29 +118,35 @@ impl AsRef<str> for GraphNodeKind {
         }
     }
 }
-impl ResearchGraph {
-    /// Project validated records without mutating their RAD
-    pub fn from_records(records: &[GraphRecord<'_>]) -> Result<Self, String> {
+impl<'a> GraphRecord<'a> {
+    pub(super) fn ordered(records: &[Self]) -> Result<Vec<Self>, String> {
         let mut ordered = records.to_vec();
         ordered.sort_by(|left, right| (left.source, left.path).cmp(&(right.source, right.path)));
         let duplicate = ordered.windows(2).find_map(|pair| match pair {
             | [first, second] if first.source == second.source && first.path == second.path => Some((first.source, first.path)),
             | _ => None,
         });
-        duplicate.map_or_else(
-            || {
-                let aliases = aliases(&ordered);
-                let (nodes, edges) = ordered.iter().fold((BTreeMap::new(), BTreeMap::new()), |(mut nodes, mut edges), record| {
-                    add_record(record, &aliases, &mut nodes, &mut edges);
-                    (nodes, edges)
-                });
-                Ok(Self {
-                    nodes: nodes.into_values().collect(),
-                    edges: edges.into_values().collect(),
-                })
-            },
-            |(source, path)| Err(format!("duplicate RAD source path: {source}:{path}")),
-        )
+        match duplicate {
+            | None => Ok(ordered),
+            | Some((source, path)) => Err(format!("duplicate RAD source path: {source}:{path}")),
+        }
+    }
+}
+impl ResearchGraph {
+    /// Project validated records without mutating their RAD
+    pub fn from_records(records: &[GraphRecord<'_>]) -> Result<Self, String> {
+        GraphRecord::ordered(records).map(|ordered| {
+            let aliases = aliases(&ordered);
+            let mut nodes = BTreeMap::new();
+            let mut edges = BTreeMap::new();
+            for record in &ordered {
+                add_record(record, &aliases, &mut nodes, &mut edges);
+            }
+            Self {
+                nodes: nodes.into_values().collect(),
+                edges: edges.into_values().collect(),
+            }
+        })
     }
 }
 fn add_edge(
