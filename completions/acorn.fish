@@ -1,6 +1,6 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_acorn_global_optspecs
-	string join \n database-backend= P/database-path= N/no-local-database i/interactive X/offline w/watch watch-mode= p/poll-interval= t/threads= clear-cache clear-logs reset-database no-clear-cache cache-ttl= v/verbose q/quiet markdown-help generate-completions= h/help V/version
+	string join \n database-backend= P/database-path= N/no-local-database i/interactive X/offline w/watch watch-mode= p/poll-interval= t/threads= clear-cache clear-logs reset-database no-clear-cache cache-ttl= v/verbose q/quiet markdown-help show-completions= h/help V/version
 end
 
 function __fish_acorn_needs_command
@@ -33,7 +33,7 @@ poll\t'Poll local and network sources'"
 complete -c acorn -n "__fish_acorn_needs_command" -s p -l poll-interval -d 'Set the interval used by watch polling and Vale sync retries' -r
 complete -c acorn -n "__fish_acorn_needs_command" -s t -l threads -d 'Limit concurrent work used for parallel processing' -r
 complete -c acorn -n "__fish_acorn_needs_command" -l cache-ttl -d 'Override default cache TTL (in seconds). Default is 2592000 (30 days)' -r
-complete -c acorn -n "__fish_acorn_needs_command" -l generate-completions -d 'Write a shell completion script to standard output' -r -f -a "bash\t'Bash shell'
+complete -c acorn -n "__fish_acorn_needs_command" -l show-completions -d 'Write a shell completion script to standard output' -r -f -a "bash\t'Bash shell'
 fish\t'Fish shell'
 powershell\t'PowerShell'
 zsh\t'Zsh shell'"

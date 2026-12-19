@@ -77,7 +77,7 @@ try {
     page.setDefaultTimeout(20000);
     if (process.env.ACORN_REVIEW_CSS) await page.route(/\/app[^/]*\.css$/, async (route) => route.fulfill({ contentType: "text/css", body: await readFile(process.env.ACORN_REVIEW_CSS, "utf8") }));
     page.on("pageerror", (error) => failures.push(error.message));
-    const mockedRemote = (url) => url.startsWith("https://api.github.com/repos/acorn-test/bucket") || url.startsWith("https://gitlab.com/api/v4/projects/acorn-test%2Fbucket") || url === "https://gitlab.com/api/graphql";
+    const mockedRemote = (url) => url.startsWith("https://raw.githubusercontent.com/acorn-test/bucket/") || url.startsWith("https://api.github.com/repos/acorn-test/bucket") || url.startsWith("https://gitlab.com/api/v4/projects/acorn-test%2Fbucket") || url === "https://gitlab.com/api/graphql";
     const mockedFile = (url) => url.startsWith("https://files.acorn.test/") || url.startsWith("https://raw.githubusercontent.com/acorn-test/files/");
     let fileContent = "";
     let releaseFile;
@@ -1559,7 +1559,7 @@ try {
         if (url.includes("/commits/pending")) { pendingRemote = route; return; }
         const body = url.endsWith("/bucket") || url.endsWith("%2Fbucket") ? { default_branch: "main" }
             : url.includes("/commits/") ? { sha, id: sha }
-            : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "activity.json", sha, size: remoteContent.length }] }
+            : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "activity.json", sha: createHash("sha1").update(`blob ${Buffer.byteLength(remoteContent)}\0`).update(remoteContent).digest("hex"), size: remoteContent.length }] }
             : url.includes("/git/blobs/") ? { encoding: "base64", content: Buffer.from(remoteContent).toString("base64") }
             : url.includes("/repository/tree?") ? [{ type: "blob", path: "activity.json" }]
             : remoteContent;
@@ -1575,7 +1575,7 @@ try {
         await page.getByText(`Token •••••••• stored for ${host}.`).waitFor();
         await page.getByRole("combobox", { name: "Reference (optional)", exact: true }).fill(source.startsWith("https") ? "release/v1" : "main");
         await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click();
-        await page.locator('.bucket-success[role="status"]').getByText(`${index + 1} buckets · ${index + 1} files · 0 entries skipped · 0 downloads unavailable.`, { exact: true }).waitFor();
+        await page.locator(".notifications .notification-text").getByText(`${index + 1} buckets · ${index + 1} files · 0 entries skipped · 0 downloads unavailable.`, { exact: true }).waitFor();
         await page.getByRole("button", { name: "Add / refresh bucket", exact: true }).waitFor();
     }
     await page.locator(".sidebar-session").getByText("2 activities · 2 files", { exact: true }).waitFor();

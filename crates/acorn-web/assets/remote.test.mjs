@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
@@ -23,6 +24,9 @@ const context = { window: { isSecureContext: true, sessionStorage, acornWorkspac
 runInNewContext(await readFile(new URL("remote.js", import.meta.url), "utf8"), context);
 const sha = "a".repeat(40);
 const response = (data, status = 200) => new Response(typeof data === "string" ? data : JSON.stringify(data), { status });
+// Tokenless GitHub reads come from raw.githubusercontent.com at the commit; token reads return API blob JSON.
+const raw = (url) => url.startsWith("https://raw.githubusercontent.com/");
+const githubBlob = (url, bytes) => raw(url) ? new Response(bytes) : response({ encoding: "base64", content: Buffer.from(bytes).toString("base64") });
 test("legacy app credentials are ignored until replaced with a host-scoped token", async () => {
     sessionStorage.setItem("acorn.repository-credential.v1", JSON.stringify({ scope: "app", token: "legacy-token" }));
     context.window.acornWorkspace.cancel = () => {};
@@ -116,9 +120,9 @@ test("bucket refresh retains effective references and file routes while download
                     const entries = [{ type: "blob", path: "data/project.json", sha }];
                     result = response(provider === "github" ? { tree: entries } : entries);
                 }
-                else if (url.includes("/git/blobs/") || url.includes("/repository/files/")) {
+                else if (url.includes("/git/blobs/") || url.includes("/repository/files/") || raw(url)) {
                     fileRequests.push(url);
-                    result = response(provider === "github" ? { encoding: "base64", content: Buffer.from(revision).toString("base64") } : revision);
+                    result = provider === "github" ? githubBlob(url, revision) : response(revision);
                 }
                 else result = response({ default_branch: defaultBranch });
                 return result;
@@ -189,9 +193,10 @@ test("GitHub loads bounded supported files at the resolved commit without creden
         if (url.endsWith("/a/b")) return response({ default_branch: "main" });
         if (url.endsWith("/commits/main")) return response({ sha });
         if (url.includes("/git/trees/")) return response({ tree: [{ type: "blob", path: "rad.json", sha, size: 2 }, { type: "blob", path: "ignored.bin", sha }] });
-        return response({ encoding: "base64", content: "e30=" });
+        return githubBlob(url, "{}");
     });
     assert.equal(result.files[0].content, "{}"); assert.equal(result.skipped, 1); assert.ok(seen[2].includes(sha));
+    assert.equal(seen[3], `https://raw.githubusercontent.com/a/b/${sha}/rad.json`, "tokenless files are read at the commit outside the API");
     assert.equal(result.reasons.unsupported, 1);
 });
 test("GitLab accepts only same-host tree cursors from the next link", () => {
@@ -459,8 +464,8 @@ test("pinned GitHub and GitLab imports keep PDF and Pikchr planning assets only 
             if (url.includes("/git/trees/")) return response({ tree: paths.map((path, index) => ({ type: "blob", path, sha: shas[index] })) });
             if (url.includes("/repository/tree?")) return response(paths.map((path) => ({ type: "blob", path })));
             if (url.includes("/graphql")) return response({});
-            const path = kind === "github" ? paths[shas.findIndex((value) => url.includes(value))] : decodeURIComponent(url.split("/repository/files/")[1].split("/raw")[0]);
-            return kind === "github" ? response({ encoding: "base64", content: contents[path].toString("base64") }) : new Response(contents[path]);
+            const path = kind === "github" ? decodeURIComponent(url.split(`/${sha}/`)[1]) : decodeURIComponent(url.split("/repository/files/")[1].split("/raw")[0]);
+            return kind === "github" ? githubBlob(url, contents[path]) : new Response(contents[path]);
         });
         const loaded = Object.fromEntries(result.files.map((file) => [file.path, file.content]));
         assert.deepEqual(Object.keys(loaded).sort(), ["project/.wiki/_assets/brief.pdf", "project/.wiki/_assets/flow.pikchr", "project/.wiki/plan.md"], kind);
@@ -480,7 +485,7 @@ test("pinned GitHub and GitLab imports retain image bytes for the catalog", asyn
             if (url.includes("/commits/")) return response(kind === "github" ? { sha } : { id: sha });
             if (url.includes("/git/trees/")) return response({ tree: [{ type: "blob", path: "project/cover.png", sha }] });
             if (url.includes("/repository/tree?")) return response([{ type: "blob", path: "project/cover.png" }]);
-            return kind === "github" ? response({ encoding: "base64", content: png.toString("base64") }) : new Response(png);
+            return kind === "github" ? githubBlob(url, png) : new Response(png);
         });
         assert.equal(result.files[0].path, "project/cover.png");
         assert.equal(result.files[0].content, `data:image/png;base64,${png.toString("base64")}`);
@@ -626,7 +631,7 @@ test("acre scope downloads the configuration file even when the workspace would 
         { path: "project/index.json", type: "blob", sha: "2".repeat(40), size: 2 },
     ] };
     const result = await context.loadRemoteBucket(source, new AbortController().signal, async (url) => {
-        if (url.includes("/git/blobs/")) return response({ encoding: "base64", content: Buffer.from("(schemaVersion: \"2.0.0\")").toString("base64") });
+        if (url.includes("/git/blobs/") || raw(url)) return githubBlob(url, "(schemaVersion: \"2.0.0\")");
         if (url.includes("/git/trees/")) return response(tree);
         if (url.includes("/commits/")) return response({ sha });
         return response({ default_branch: "main" });
@@ -643,18 +648,165 @@ test("wiki scope targets only the .wiki folder at the repository or folder", () 
 });
 test("wiki scope downloads only files inside the target .wiki folder", async () => {
     const source = context.wikiBucketSource(context.parseRemoteBucket("a/b"));
-    const blob = (text) => ({ encoding: "base64", content: Buffer.from(text).toString("base64") });
     const tree = { tree: [
         { path: ".wiki/plan.md", type: "blob", sha: "1".repeat(40), size: 10 },
         { path: "project/index.json", type: "blob", sha: "2".repeat(40), size: 2 },
         { path: "nested/.wiki/other.md", type: "blob", sha: "3".repeat(40), size: 10 },
     ] };
     const result = await context.loadRemoteBucket(source, new AbortController().signal, async (url) => {
-        if (url.includes("/git/blobs/")) return response(blob("# Plan"));
+        if (url.includes("/git/blobs/") || raw(url)) return githubBlob(url, "# Plan");
         if (url.includes("/git/trees/")) return response(tree);
         if (url.includes("/commits/")) return response({ sha });
         return response({ default_branch: "main" });
     });
     assert.deepEqual(Array.from(result.files, (file) => file.path), [".wiki/plan.md"]);
     assert.equal(result.source.path, ".wiki");
+});
+// A second context with Web Crypto checks bodies against real git blob ids.
+const verified = { ...context, window: { ...context.window, location: { origin: "https://acorn.test" } }, crypto: globalThis.crypto, Date, Number, Error };
+runInNewContext(await readFile(new URL("remote.js", import.meta.url), "utf8"), verified);
+const gitBlob = (bytes) => createHash("sha1").update(`blob ${Buffer.byteLength(bytes)}\0`).update(bytes).digest("hex");
+const githubBucket = (files, onRequest = () => {}) => async (url, options) => {
+    onRequest(url, options);
+    if (url.endsWith("/repos/a/b")) return response({ default_branch: "main" });
+    if (url.includes("/commits/")) return response({ sha });
+    if (url.includes("/git/trees/")) return response({ tree: Object.entries(files).map(([path, body]) => ({ type: "blob", path, sha: gitBlob(body.upstream ?? body), size: Buffer.byteLength(body.upstream ?? body) })) });
+    const path = raw(url) ? decodeURIComponent(url.split(`/${sha}/`)[1]) : Object.keys(files).find((key) => url.endsWith(`/git/blobs/${gitBlob(files[key].upstream ?? files[key])}`));
+    const body = files[path];
+    return githubBlob(url, body.served ?? body);
+};
+test("a tokenless GitHub bucket over 60 files reads bodies at the commit and returns a manifest", async () => {
+    const files = Object.fromEntries(Array.from({ length: 61 }, (_, index) => [`data/rad-${String(index).padStart(2, "0")}.json`, JSON.stringify({ index })]));
+    const seen = [];
+    const result = await verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, githubBucket(files, (url, options) => seen.push({ url, options })));
+    const api = seen.filter(({ url }) => url.startsWith("https://api.github.com/"));
+    const reads = seen.filter(({ url }) => raw(url));
+    assert.equal(api.length, 3, "only details, the commit and the listing use the API");
+    assert.equal(reads.length, 61);
+    assert.ok(reads.every(({ url, options }) => url.startsWith(`https://raw.githubusercontent.com/a/b/${sha}/data/`) && options.cache === "no-store" && options.credentials === "omit" && !Object.keys(options.headers).length));
+    assert.equal(result.files.length, 61);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.manifest[0])), { path: "data/rad-00.json", size: Buffer.byteLength(files["data/rad-00.json"]), blob: gitBlob(files["data/rad-00.json"]), mime: "text/plain" });
+    assert.equal(result.manifest.length, 61);
+});
+test("a refresh fetches only files whose blob id changed and reports the rest as reused", async () => {
+    const files = { "data/same.json": "{}", "data/changed.json": '{"b":2}', "data/new.json": '{"c":3}' };
+    const seen = [];
+    const known = new Map([
+        ["data/same.json", { path: "data/same.json", size: 2, blob: gitBlob("{}"), mime: "text/plain" }],
+        ["data/changed.json", { path: "data/changed.json", size: 7, blob: gitBlob('{"b":1}'), mime: "text/plain" }],
+        ["data/gone.json", { path: "data/gone.json", size: 2, blob: gitBlob("[]"), mime: "text/plain" }],
+    ]);
+    const result = await verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, githubBucket(files, (url) => seen.push(url)), "", () => {}, known);
+    assert.deepEqual(seen.filter(raw).map((url) => url.split("/").at(-1)).sort(), ["changed.json", "new.json"]);
+    assert.deepEqual(Array.from(result.files, (file) => file.path), ["data/changed.json", "data/new.json"]);
+    assert.deepEqual(Array.from(result.reused), ["data/same.json"]);
+    assert.deepEqual(Array.from(result.manifest, (entry) => entry.path), ["data/changed.json", "data/new.json", "data/same.json"]);
+    const unchanged = await verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, githubBucket({ "data/same.json": "{}" }), "", () => {}, known);
+    assert.deepEqual([unchanged.files.length, Array.from(unchanged.reused)], [0, ["data/same.json"]], "a reload with nothing changed fetches nothing");
+});
+test("a body that does not match its blob id is rejected and the rest load", async () => {
+    const files = { "data/good.json": "{}", "data/bad.json": { upstream: '{"a":1}', served: '{"a":2}' } };
+    const result = await verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, githubBucket(files));
+    assert.deepEqual(Array.from(result.files, (file) => file.path), ["data/good.json"]);
+    assert.equal(result.reasons.invalidContent, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(result.rejected)), [{ path: "data/bad.json", reason: "does not match its repository blob id" }]);
+    assert.deepEqual(Array.from(result.manifest, (entry) => entry.path), ["data/good.json"]);
+});
+test("rate limits name the reset time from GitHub headers or Retry-After", async () => {
+    const reset = Date.UTC(2026, 11, 18, 18, 30) / 1000;
+    const limited = new Response(JSON.stringify({ message: "API rate limit exceeded" }), { status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) } });
+    await assert.rejects(verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, async () => limited.clone()), /GitHub rate limit reached\. It resets at 2026-12-18T18:30:00\.000Z\./);
+    const source = { kind: "github", host: "api.github.com", project: "a/b", revision: sha };
+    const [result] = await verified.fetchRemoteBlobs(source, [{ path: "rad.json", blob: gitBlob("{}") }], { fetcher: async () => new Response("", { status: 429, headers: { "retry-after": "60" } }) });
+    assert.equal(result.error.name, "RemoteRateLimitError");
+    assert.ok(Date.parse(result.error.reset) > Date.now());
+});
+test("blob fetches share in-flight requests, use the API with a token and stop after a transport failure", async () => {
+    const source = { kind: "github", host: "api.github.com", project: "a/b", revision: sha };
+    const entry = { path: "rad.json", blob: gitBlob("{}") };
+    const seen = [];
+    const fetcher = async (url, options) => { seen.push({ url, options }); await new Promise((resolve) => setTimeout(resolve, 5)); return githubBlob(url, "{}"); };
+    const [first, second] = await Promise.all([verified.fetchRemoteBlobs(source, [entry], { fetcher, token: "secret" }), verified.fetchRemoteBlobs(source, [entry], { fetcher, token: "secret" })]);
+    assert.equal(seen.length, 1, "one request serves both callers");
+    assert.equal(seen[0].url, `https://api.github.com/repos/a/b/git/blobs/${entry.blob}`);
+    assert.equal(seen[0].options.headers.Authorization, "Bearer secret");
+    assert.equal(seen[0].options.cache, "no-store");
+    assert.equal(Buffer.from(first[0].bytes).toString(), "{}");
+    assert.equal(Buffer.from(second[0].bytes).toString(), "{}");
+    let calls = 0;
+    const offline = await verified.fetchRemoteBlobs(source, [entry, { path: "b.json", blob: gitBlob("[]") }, { path: "c.json", blob: gitBlob("1") }], { concurrency: 1, fetcher: async () => { calls += 1; throw new TypeError("Failed to fetch"); } });
+    assert.equal(calls, 1, "no request follows a transport failure");
+    assert.ok(offline.every((result) => result.error?.name === "RemoteTransportError"));
+});
+test("GitLab batches check blob ids and read a mismatched body again by path", async () => {
+    const listing = [{ path: "data/a.json", type: "blob", mode: "100644", sha: gitBlob('{"a":1}') }, { path: "data/b.json", type: "blob", mode: "100644", sha: gitBlob('{"b":1}') }];
+    const raws = [];
+    const result = await verified.loadRemoteBucket(verified.parseRemoteBucket("https://code.ornl.gov/group/repo/-/tree/main/data"), new AbortController().signal, async (url, options) => {
+        if (!url.endsWith("/api/graphql")) { raws.push(url); return response('{"b":1}'); }
+        const body = JSON.parse(options.body);
+        if (body.query.includes("commit(ref")) {
+            assert.match(body.query, /nodes \{ path mode type sha \}/);
+            return response({ data: { project: { id: "gid://gitlab/Project/42", repository: { rootRef: "main", commit: { sha }, tree: { blobs: { pageInfo: { hasNextPage: false, endCursor: "end" }, nodes: listing } } } } } });
+        }
+        return response({ data: { project: { repository: { text: { nodes: [{ path: "data/a.json", rawSize: "7", rawTextBlob: '{"a":1}' }, { path: "data/b.json", rawSize: "7", rawTextBlob: '{"b":2}' }] }, images: { nodes: [] } } } } });
+    });
+    assert.deepEqual(Array.from(result.files, (file) => file.content), ['{"a":1}', '{"b":1}']);
+    assert.deepEqual(raws, [`https://code.ornl.gov/api/v4/projects/42/repository/files/data%2Fb.json/raw?ref=${sha}&lfs=true`]);
+    assert.deepEqual(Array.from(result.manifest, (entry) => entry.blob), [listing[0].sha, listing[1].sha]);
+});
+test("hydrate refetches a restored bucket's bodies at the pinned commit, uncached, and marks each failure per file", async () => {
+    const seen = [];
+    verified.fetch = async (url, options) => {
+        seen.push({ url, options });
+        if (url.endsWith("/b.json")) return new Response("[1]");
+        if (url.endsWith("/c.json")) return new Response("", { status: 404 });
+        return new Response("{}");
+    };
+    const revision = "e".repeat(40);
+    const source = { kind: "github", host: "api.github.com", project: "o/r", path: "data", revision };
+    const entries = [{ path: "data/a.json", blob: gitBlob("{}") }, { path: "data/b.json", blob: gitBlob("[]") }, { path: "data/c.json", blob: gitBlob("1") }];
+    const progress = [];
+    const result = await verified.createRemoteLoader().hydrate(source, entries, (update) => progress.push(update));
+    assert.deepEqual(Array.from(result.files, (file) => [file.path, file.content, file.blob]), [["data/a.json", "{}", gitBlob("{}")]]);
+    assert.deepEqual(Array.from(result.unavailable, (file) => file.path), ["data/b.json", "data/c.json"]);
+    assert.match(result.unavailable[0].reason, /does not match its repository blob id/);
+    assert.match(result.unavailable[1].reason, /not found at the pinned commit/);
+    assert.ok(seen.every(({ url, options }) => url.startsWith(`https://raw.githubusercontent.com/o/r/${revision}/data/`) && options.cache === "no-store" && options.credentials === "omit"));
+    assert.deepEqual({ ...progress.at(0) }, { completed: 0, total: 3 });
+    assert.deepEqual({ ...progress.at(-1) }, { completed: 3, total: 3 });
+});
+test("hydrate hands verified bodies to onBodies in batches of 50 and answers after every batch is kept", async () => {
+    verified.fetch = async (url) => (url.endsWith("/bad.json") ? new Response("", { status: 404 }) : new Response(`{"n":"${url.split("/").at(-1)}"}`));
+    const body = (index) => `{"n":"f${String(index).padStart(2, "0")}.json"}`;
+    const entries = [...Array.from({ length: 51 }, (_, index) => ({ path: `f${String(index).padStart(2, "0")}.json`, blob: gitBlob(body(index)) })), { path: "bad.json", blob: gitBlob("{}") }];
+    const source = { kind: "github", host: "api.github.com", project: "o/r", path: "", revision: "e".repeat(40) };
+    const batches = [];
+    let kept = 0;
+    const result = await verified.createRemoteLoader().hydrate(source, entries, () => {}, async (batch) => {
+        batches.push(batch.length);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        kept += batch.length;
+    });
+    assert.deepEqual(batches, [50, 1], "a full batch is handed over as soon as it fills, the rest when fetching ends");
+    assert.equal(kept, 51, "the answer waits for every batch");
+    assert.equal(result.files.length, 51);
+    assert.deepEqual(Array.from(result.unavailable, (file) => file.path), ["bad.json"]);
+});
+test("hydrate hands over a partial batch after a second, so a stalled file does not hold back what arrived", async () => {
+    let release;
+    const stalled = new Promise((resolve) => { release = resolve; });
+    verified.fetch = async (url) => {
+        if (url.endsWith("/slow.json")) { await stalled; return new Response("{}"); }
+        return new Response("[]");
+    };
+    const entries = [{ path: "fast.json", blob: gitBlob("[]") }, { path: "slow.json", blob: gitBlob("{}") }];
+    const source = { kind: "github", host: "api.github.com", project: "o/r", path: "", revision: "e".repeat(40) };
+    const batches = [];
+    const hydrated = verified.createRemoteLoader().hydrate(source, entries, () => {}, (batch) => { batches.push(Array.from(batch, (file) => file.path)); });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    assert.deepEqual(batches, [["fast.json"]], "the fast body is handed over while the slow one is still pending");
+    release();
+    const result = await hydrated;
+    assert.deepEqual(batches, [["fast.json"], ["slow.json"]]);
+    assert.equal(result.files.length, 2);
 });

@@ -10,7 +10,7 @@
 //! - [`phase`]: phase links, parsed facts and phase sections.
 //! - [`panel`]: the drawer components.
 //! - [`render`]: drawing nodes, links and assets.
-//! - [`slideshow`]: the full-screen asset slideshow.
+//! - [`slideshow`]: plan assets as slides of the shared full-screen slideshow.
 pub(crate) mod markdown;
 mod panel;
 pub(crate) mod phase;

@@ -684,7 +684,7 @@ fn Home() -> Element {
                     }
                 }
             }
-            if !desktop_chat::available() { p { class: "home-desktop-note", "The desktop app adds PDF and PowerPoint export, native saves, local models and integrations. " Link { to: Route::Page { page: "install".into() }, "View install options →" } } }
+            if !desktop_chat::available() { p { class: "home-desktop-note", "The desktop app adds PDF and PowerPoint export, native saves, local models and integrations." br {} Link { to: Route::Page { page: "install".into() }, "View install options →" } } }
             Footer {}
         }
     }
@@ -886,12 +886,13 @@ fn InfoPage(page: String) -> Element {
                     }
                     details { class: "card settings-section", id: "assistant-settings", summary { class: "settings-section-summary", h2 { Icon { name: "bot" } "Oakley assistant" } }
                         p { class: "small muted", "Oakley is the AI chat assistant in the corner of each page. It starts hidden in the browser and shown in the desktop app. Your choice is saved until you change it or clear saved settings." }
-                        div { class: "syntax-theme-field",
-                            div { class: "syntax-theme-choices", role: "group", "aria-label": "Oakley visibility",
-                                for (hidden, label) in [(false, "Show Oakley"), (true, "Hide Oakley")] {
-                                    button { r#type: "button", "aria-pressed": oakley_hidden() == hidden, onclick: move |_| { oakley_hidden.set(hidden); script::set_oakley_hidden(hidden); }, "{label}" }
-                                }
-                            }
+                        div { class: "oakley-visibility",
+                            desktop_chat::OakleyToggle { icon: "bot", label: "Show Oakley", checked: !oakley_hidden(), disabled: false, onchange: move |shown: bool| { oakley_hidden.set(!shown); script::set_oakley_hidden(!shown); } }
+                        }
+                        if oakley_hidden() {
+                            p { class: "small muted", "Show Oakley to set up its connection, research context and permissions." }
+                        } else {
+                            desktop_chat::OakleySettings {}
                         }
                     }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }
@@ -1306,10 +1307,18 @@ pub(crate) fn saved_editor_workspace(
                 })
         })
 }
+/// "Scroll to top" icon button for a scrolling details panel. Place it last inside the element that scrolls: it sticks
+/// to that panel's lower right corner, and `scroll-top.js` shows it once the panel has scrolled down and scrolls the
+/// panel back to the top when clicked.
+#[component]
+pub(crate) fn ScrollTopButton() -> Element {
+    rsx! { button { r#type: "button", class: "scroll-top", "data-shown": "false", "aria-label": "Scroll to top", title: "Scroll to top", Icon { name: "chevron-up" } } }
+}
 #[component]
 fn Shell() -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
     let oakley_hidden = use_context::<OakleyHidden>().0;
+    desktop_chat::OakleyState::provide();
     let mut drawer = use_signal(|| false);
     let initial_theme = js_sys::Reflect::get(&js_sys::global(), &"acornInitialTheme".into())
         .ok()

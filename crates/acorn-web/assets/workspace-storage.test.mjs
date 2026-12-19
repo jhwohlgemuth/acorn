@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
@@ -108,4 +109,24 @@ test("storage status preserves large estimates and distinguishes unavailable val
     const unavailable = await context.createWorkspaceStorage(() => storage, () => undefined, () => ({estimate:async () => {throw Error("unavailable");}})).status();
     assert.equal(unavailable.usage, null);
     assert.equal(unavailable.quota, null);
+});
+test("git blob ids match git for text and bytes, and are absent without Web Crypto", async () => {
+    const context = { window: {}, JSON, Event, Promise, Map, TextEncoder, Uint8Array, Array, crypto: globalThis.crypto };
+    runInNewContext(script, context);
+    assert.equal(await context.gitBlobId(new TextEncoder().encode("")), "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
+    assert.equal(await context.gitBlobId(new TextEncoder().encode("hello\n")), "ce013625030ba8dba906f756967f9e9ca394464a");
+    const png = Buffer.from([137, 80, 78, 71]);
+    assert.equal(await context.gitBlobId(new Uint8Array(png)), createHash("sha1").update(Buffer.concat([Buffer.from("blob 4\0"), png])).digest("hex"));
+    const insecure = { window: {}, JSON, Event, Promise, Map, TextEncoder, Uint8Array, Array };
+    runInNewContext(script, insecure);
+    assert.equal(await insecure.gitBlobId(new TextEncoder().encode("hello\n")), null);
+});
+test("a path belongs to the longest bucket namespace that holds it", () => {
+    const context = { window: {}, JSON, Event, Promise, Map };
+    runInNewContext(script, context);
+    const prefixes = ["acorn-wiki", "acorn"].sort((left, right) => right.length - left.length);
+    assert.equal(context.workspaceBucketOf("acorn-wiki/.wiki/index.md", prefixes), "acorn-wiki");
+    assert.equal(context.workspaceBucketOf("acorn/data/rad.json", prefixes), "acorn");
+    assert.equal(context.workspaceBucketOf("acornish/rad.json", prefixes), null, "a shared name prefix is not a namespace");
+    assert.equal(context.workspaceBucketOf("local.json", prefixes), null);
 });

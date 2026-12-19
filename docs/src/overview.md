@@ -1,17 +1,18 @@
 <style>
-    .ayu img.banner,
-    .coal img.banner,
-    .navy img.banner {
-        color-scheme: dark;
+    img.banner {
+        width: 240px;
+        height: auto;
     }
-    .light img.banner,
-    .rust img.banner {
-        color-scheme: light;
+    :is(.ayu, .coal, .navy) img.banner-light,
+    :is(.light, .rust) img.banner-dark,
+    html:not(.ayu, .coal, .navy, .light, .rust) img.banner-dark {
+        display: none;
     }
 </style>
 <div align="center">
     <p>
-        <img class="banner" src="_assets/banner-docs.svg" alt="ACORN Banner" height="150" />
+        <img class="banner banner-light" src="_assets/banner-light.svg" alt="ACORN Banner" width="240" />
+        <img class="banner banner-dark" src="_assets/banner-dark.svg" alt="ACORN Banner" width="240" />
     </p>
 </div>
 

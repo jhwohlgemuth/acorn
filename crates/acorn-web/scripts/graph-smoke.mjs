@@ -447,13 +447,16 @@ try {
             pointerEvents: getComputedStyle(bar).pointerEvents,
             height: getComputedStyle(bar).height,
             markerWidth: getComputedStyle(bar.querySelector('.graph-spectrum-marker')).width,
+            markerHeight: getComputedStyle(bar.querySelector('.graph-spectrum-marker')).height,
+            edge: bar.querySelector('.graph-spectrum-marker').dataset.edge,
         };
     }));
     assert.equal(spectra.length, 4);
-    assert.ok(await page.locator('.graph-spectrum-scale span').evaluateAll(labels => labels.every(label => /^\w+ \d+\.\d{2}$/.test(label.textContent))), 'spectrum endpoints show two decimals');
+    assert.ok(await page.locator('.graph-spectrum-scale span').evaluateAll(labels => labels.every(label => /^\d+\.\d{2}$/.test(label.textContent))), 'spectrum endpoints show only their values, to two decimals');
     assert.ok(spectra.every(({ score, minimum, maximum, position, description }) => minimum <= score + 0.001 && score <= maximum + 0.001 && position >= 0 && position <= 100 && description.includes('Smallest') && description.includes('largest')), `selected scores sit on their loaded-graph spectra: ${JSON.stringify(spectra)}`);
     assert.equal(new Set(spectra.map(({ color }) => color)).size, 4, 'each graph metric has a distinct colored bar');
-    assert.ok(spectra.every(({ pointerEvents, height, markerWidth }) => pointerEvents === 'none' && height === '12px' && markerWidth === '3px'), 'spectrum bars are prominent static indicators');
+    assert.ok(spectra.every(({ pointerEvents, height, markerWidth, markerHeight, edge }) => pointerEvents === 'none' && height === '12px' && markerWidth === (edge === 'inside' ? '16px' : '8px') && markerHeight === '32px'), 'spectrum bars are prominent static indicators with an hourglass marker, halved into right triangles at either end');
+    assert.ok(spectra.every(({ position, minimum, maximum, edge }) => edge === (maximum > minimum && position <= 0 ? 'min' : maximum > minimum && position >= 100 ? 'max' : 'inside')), `markers at an end name it: ${JSON.stringify(spectra)}`);
     if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/, '-analysis.png'), fullPage: true });
     assert.equal(await page.locator('.graph-direct-relationships').evaluate(element => element.open), false, 'direct relationships start collapsed');
     await page.locator('.graph-direct-relationships > summary').click();

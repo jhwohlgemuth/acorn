@@ -39,6 +39,8 @@ fn bucket(kind: &str, project: &str) -> WorkspaceBucket {
         },
         reference: "main".into(),
         file: false,
+        storage: Default::default(),
+        manifest: Default::default(),
     }
 }
 fn drawn(network: &Network<'_>) -> Vec<String> {

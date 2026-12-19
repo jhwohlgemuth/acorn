@@ -1,8 +1,10 @@
 //! ACORN's Dioxus browser composition root
 extern crate alloc;
 pub(crate) use acorn_web::media;
-use acorn_web::session::{FileSet, StorageBaseline, StoredChanges};
+use acorn_web::session::{BucketStorage, FileSet, StorageBaseline, StoredChanges, SuppliedFile, Workspace};
 pub(crate) use acorn_web::url_intent;
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::sync::Arc;
 use dioxus::prelude::*;
 
 mod assistant;
@@ -23,6 +25,7 @@ mod results;
 mod sample;
 mod script;
 mod skill;
+mod slideshow;
 mod snapshot;
 mod software;
 mod syntax;
@@ -32,6 +35,13 @@ mod view_memory;
 mod window_sync;
 mod workspace;
 
+/// Progress of fetching one restored bucket's missing bodies, and the files that could not be read with the reason for each.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct BodyFetch {
+    completed: usize,
+    total: usize,
+    unavailable: Vec<(String, String)>,
+}
 #[derive(Clone, Copy)]
 struct RecoveryTimedOut(Signal<bool>);
 fn app() -> Element {
@@ -68,6 +78,7 @@ fn app() -> Element {
     // What storage last persisted, so each save sends only what changed and skips saves that would persist nothing.
     let mut persisted = use_signal(StorageBaseline::default);
     let mut recovery_timed_out = use_context_provider(|| RecoveryTimedOut(Signal::new(false))).0;
+    let mut body_fetches = use_signal(BTreeMap::<String, BodyFetch>::new);
     use_future(move || async move {
         let mut channel = script::url_entry_channel();
         while let Ok(entry) = channel.recv::<url_intent::UrlEntry>().await {
@@ -114,6 +125,8 @@ fn app() -> Element {
             workspace.set(checked);
         }
         restored.set(true);
+        // `remote` buckets restore from their manifests alone; their bodies are fetched again from the pinned commits.
+        hydrate(workspace, session, persisted, body_fetches).await;
     });
     use_effect(move || {
         if restored() {
@@ -213,9 +226,13 @@ fn app() -> Element {
                     }
                 }
                 persisted.set(StorageBaseline::from(&next));
+                let pending = !next.pending_bodies().is_empty();
                 if *workspace.peek() != next {
                     skip_save.set(true);
                     workspace.set(next);
+                }
+                if pending {
+                    spawn(hydrate(workspace, session, persisted, body_fetches));
                 }
             } else if matches!(saved, Ok(serde_json::Value::Null)) {
                 persisted.set(StorageBaseline::default());
@@ -260,6 +277,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/details.js") }
         document::Script { src: asset!("/assets/carousel.js") }
         document::Script { src: asset!("/assets/remote.js") }
+        document::Script { src: asset!("/assets/scroll-top.js") }
         document::Script { src: asset!("/assets/workspace-storage.js") }
         document::Script { src: asset!("/assets/dashboard-layout.js") }
         document::Script { src: asset!("/assets/graph.js"), "data-layout": asset!("/assets/graph-force.js") }
@@ -271,10 +289,171 @@ fn app() -> Element {
                 div { class: "startup-recovery-warning error", role: "alert",
                     p { "Browser storage did not finish loading. Your saved data was left untouched, and this session cannot save changes. See Browser storage in Settings." }
                 }
+            } else if !body_fetches.read().is_empty() {
+                div { class: "startup-recovery-warning", role: "status", "aria-live": "polite",
+                    for (prefix, fetch) in body_fetches.read().clone() {
+                        if fetch.completed < fetch.total {
+                            p { key: "{prefix}", "Fetching {fetch.completed} of {fetch.total} files for {prefix} from its pinned commit…" }
+                        } else {
+                            div { key: "{prefix}",
+                                p { "{fetch.unavailable.len()} files in {prefix} are unavailable. The bucket stays loaded; reload or refresh it to try again." }
+                                details {
+                                    summary { "Unavailable files" }
+                                    ul {
+                                        for (path, reason) in fetch.unavailable.clone() {
+                                            li { key: "{path}", "{path}: {reason}" }
+                                        }
+                                    }
+                                }
+                                button { r#type: "button", onclick: move |_| { body_fetches.write().remove(&prefix); }, "Dismiss" }
+                            }
+                        }
+                    }
+                }
             }
             Router::<ui::Route> {}
         } else {
             main { class: "page", role: "status", "Restoring saved workspace…" }
+        }
+    }
+}
+/// Fetch the bodies restored buckets lack from their pinned commits, one bucket at a time, adding each bucket's bodies when it finishes.
+///
+/// Bodies of `remote` buckets that storage adopts count as stored, so saving neither hashes nor writes them; any other fetched body (as for
+/// a kept bucket whose stored body went missing) is saved as usual. A file that cannot be read stays listed as unavailable, the bucket stays
+/// loaded, and an edit made while the fetch ran is kept.
+async fn hydrate(
+    mut workspace: Signal<Workspace>,
+    mut session: Signal<String>,
+    mut persisted: Signal<StorageBaseline>,
+    mut fetches: Signal<BTreeMap<String, BodyFetch>>,
+) {
+    let running = |prefix: &str| fetches.peek().get(prefix).is_some_and(|fetch| fetch.completed < fetch.total);
+    let pending = workspace
+        .peek()
+        .pending_bodies()
+        .into_iter()
+        .filter(|bucket| !running(&bucket.prefix))
+        .collect::<Vec<_>>();
+    for bucket in pending {
+        let prefix = bucket.prefix.clone();
+        let scope = format!("{prefix}/");
+        let total = bucket.entries.len();
+        fetches.write().insert(
+            prefix.clone(),
+            BodyFetch {
+                total,
+                ..BodyFetch::default()
+            },
+        );
+        let reported = prefix.clone();
+        let keep = workspace
+            .peek()
+            .buckets
+            .get(&prefix)
+            .is_some_and(|held| held.storage != BucketStorage::Remote);
+        let answer = script::hydrate_bucket(&bucket, keep, move |progress| {
+            let completed = progress
+                .get("completed")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|count| usize::try_from(count).ok())
+                .unwrap_or(0);
+            if let Some(fetch) = fetches.write().get_mut(&reported) {
+                fetch.completed = completed.min(fetch.total.saturating_sub(1));
+            }
+        })
+        .await
+        .unwrap_or_default();
+        let files = serde_json::from_value::<Vec<SuppliedFile>>(answer.get("files").cloned().unwrap_or_default()).unwrap_or_default();
+        let reported_unavailable = answer
+            .get("unavailable")
+            .and_then(serde_json::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .map(|item| {
+                        let text = |key: &str| item.get(key).and_then(serde_json::Value::as_str).unwrap_or_default().to_owned();
+                        (format!("{scope}{}", text("path")), text("reason"))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        // Restored validation results are checked again against the fetched bodies, as restore does for stored ones.
+        let checked = files
+            .iter()
+            .map(|file| SuppliedFile {
+                path: format!("{scope}{}", file.path),
+                content: Arc::clone(&file.content),
+            })
+            .filter(|file| workspace.peek().validations.contains_key(&file.path))
+            .collect::<Vec<_>>();
+        let contents = checked
+            .iter()
+            .map(|file| (file.path.clone(), Arc::clone(&file.content)))
+            .collect::<BTreeMap<_, _>>();
+        let validations = ui::validate_files(checked).await;
+        let absent = {
+            let current = workspace.peek();
+            let present = current.files.iter().map(|file| file.path.as_str()).collect::<BTreeSet<_>>();
+            files
+                .iter()
+                .map(|file| format!("{scope}{}", file.path))
+                .filter(|path| !present.contains(path.as_str()))
+                .collect::<Vec<_>>()
+        };
+        let adopted = script::adopt_workspace_files(&absent.iter().map(String::as_str).collect::<Vec<_>>())
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .collect::<BTreeSet<_>>();
+        let next = workspace.peek().with_bodies(&bucket, files);
+        let unavailable = match next {
+            | Some(mut next) => {
+                // A result applies only while the file still holds the body it was computed for.
+                validations.into_iter().for_each(|(path, result)| {
+                    let current = next
+                        .files
+                        .iter()
+                        .any(|file| file.path == path && contents.get(&path).is_some_and(|content| Arc::ptr_eq(content, &file.content)));
+                    if current {
+                        next.validations.insert(
+                            path,
+                            result.unwrap_or_else(|message| serde_json::json!({"valid": false, "error": message})),
+                        );
+                    }
+                });
+                let baseline = persisted.peek().with_files(next.files.iter().filter(|file| adopted.contains(&file.path)));
+                persisted.set(baseline);
+                let content = next.content();
+                if next.selected_file().is_some() && *session.peek() != content {
+                    session.set(content);
+                }
+                workspace.set(next);
+                reported_unavailable
+            }
+            // A bucket removed or refreshed meanwhile needs nothing; otherwise the bodies would exceed the workspace limits.
+            | None => {
+                let kept = workspace.peek().buckets.get(&prefix).is_some_and(|kept| kept.source == bucket.source);
+                let reason = "Adding this file would exceed the workspace limits.";
+                bucket
+                    .entries
+                    .iter()
+                    .filter(|_| kept)
+                    .map(|entry| (format!("{scope}{}", entry.path), reason.to_owned()))
+                    .collect()
+            }
+        };
+        if unavailable.is_empty() {
+            fetches.write().remove(&prefix);
+        } else {
+            fetches.write().insert(
+                prefix,
+                BodyFetch {
+                    completed: total,
+                    total,
+                    unavailable,
+                },
+            );
         }
     }
 }

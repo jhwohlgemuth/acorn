@@ -20,11 +20,20 @@
     };
     const within = id => document.getElementById(id)?.querySelector("[data-carousel]");
     window.acornCarousel = {
-        // Jump the carousel inside element `id` to slide `index`, then refresh its buttons and count.
-        show(id, index) {
+        // Index of the slide the carousel inside element `id` shows; 0 when there is none.
+        index(id) {
+            const carousel = within(id);
+            return carousel ? current(carousel) : 0;
+        },
+        // Jump the carousel inside element `id` to slide `index`, then refresh its buttons and count. A carousel that
+        // was just added may not be on the page or laid out yet, so this retries on the next frames until it has a width.
+        show(id, index, attempts = 30) {
             const carousel = within(id);
             const track = carousel?.querySelector(".carousel-track");
-            if (!track) return;
+            if (!track?.clientWidth) {
+                if (attempts > 0) requestAnimationFrame(() => window.acornCarousel.show(id, index, attempts - 1));
+                return;
+            }
             track.scrollTo({ left: index * track.clientWidth, behavior: "instant" });
             update(carousel);
         },

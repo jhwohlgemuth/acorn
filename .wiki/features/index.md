@@ -7,8 +7,8 @@ RDO is the highest-priority plan as of 2026-12-18. See the [portfolio review](..
 ## Implementation and design
 
 - [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — RDO-01 and RDO-02 cover the guide and reference CI. The shared evaluator powers default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph.
+- [Run the assistant service from the acorn CLI and acornd](assistant-service-hosting.md) — **High priority.** ASV-01 is ready: freeze the Rust service (no Node or npm), the ACRE `assistant` and `daemon.assistant` sections and secret handling; then the `acorn-assistant` crate, `acorn serve assistant`, acornd supervision, Node retirement and Oakley setup follow.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
-- [Read repository buckets on demand and scale local saving](remote-backed-buckets.md) — Lean saving, path-level window sync and binary assets outside WASM landed (RWB-01..06); RWB-07 content-addressed storage is ready, then remote/cached/saved storage modes per bucket follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Browser chat, grounding, checked proposals and the review draft are implemented against the fixture service (2026-12-17); ACK-09 browser acceptance is ready, and Desktop save and acceptance follow.
 - [Database-backed artifact generation](database-backed-artifact-generation.md) — SQLite resolution is implemented. DBA-03 DuckDB parity and DBA-04 manifest work are ready.

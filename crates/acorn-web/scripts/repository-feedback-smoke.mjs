@@ -62,7 +62,7 @@ try {
             assert.equal(await page.getByRole("progressbar", { name: "Repository files downloaded" }).getAttribute("value"), "1");
             await page.screenshot({ path: resolve(output, `${engine}-progress.png`) });
             releaseFile();
-            await page.locator(".bucket-success").getByText(/Bucket loaded: 32 files/).waitFor({ timeout: 60000 });
+            await page.locator(".notifications .notification-text").getByText(/32 files/).waitFor({ timeout: 60000 });
             await page.locator('nav a[title="Graph"]').click();
             await page.getByText("Overview:", { exact: false }).waitFor();
             assert.equal(await page.locator(".graph-node").count(), 80);

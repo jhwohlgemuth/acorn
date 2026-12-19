@@ -400,6 +400,7 @@ mod research_graph_tests {
         assert_eq!(smallest.position, 0.0);
         assert!((middle.position - 50.0).abs() < 1e-12);
         assert_eq!(largest.position, 100.0);
+        assert_eq!((smallest.edge(), middle.edge(), largest.edge()), ("min", "inside", "max"));
         let equal = BTreeMap::from([
             (
                 "one".into(),
@@ -418,6 +419,7 @@ mod research_graph_tests {
         ]);
         let equal_spectrum = metric_spectrum(&equal, 0.5, |metrics| metrics.degree);
         assert_eq!((equal_spectrum.min, equal_spectrum.max, equal_spectrum.position), (0.5, 0.5, 50.0));
+        assert_eq!(equal_spectrum.edge(), "inside", "equal scores mark the middle, not an end");
     }
     #[test]
     fn test_graph_diagram_respects_budget() {

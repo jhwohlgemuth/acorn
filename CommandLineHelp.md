@@ -168,6 +168,18 @@ This document contains the help content for the `acorn-cli` command-line program
    Set to 0 to disable caching
 * `-v`, `--verbose` — Increase logging verbosity
 * `-q`, `--quiet` — Decrease logging verbosity
+* `--show-completions <SHELL>` — Write a shell completion script to standard output
+
+  Possible values:
+  - `bash`:
+    Bash shell
+  - `fish`:
+    Fish shell
+  - `powershell`:
+    PowerShell
+  - `zsh`:
+    Zsh shell
+
 
 
 

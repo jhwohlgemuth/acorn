@@ -368,15 +368,15 @@ help-cli: ## Regenerate the ACORN CLI markdown help reference.
 
 completions: ## Regenerate checked-in ACORN shell completion files.
 	@mkdir -p completions
-	@cargo run --quiet --bin acorn -- --generate-completions bash > completions/acorn.bash
-	@cargo run --quiet --bin acorn -- --generate-completions fish > completions/acorn.fish
-	@cargo run --quiet --bin acorn -- --generate-completions powershell > completions/_acorn.ps1
-	@cargo run --quiet --bin acorn -- --generate-completions zsh > completions/_acorn
+	@cargo run --quiet --bin acorn -- --show-completions bash > completions/acorn.bash
+	@cargo run --quiet --bin acorn -- --show-completions fish > completions/acorn.fish
+	@cargo run --quiet --bin acorn -- --show-completions powershell > completions/_acorn.ps1
+	@cargo run --quiet --bin acorn -- --show-completions zsh > completions/_acorn
 
 check-completions: ## Check ACORN shell completion files against the CLI.
 	@set -eu; for entry in 'bash acorn.bash' 'fish acorn.fish' 'powershell _acorn.ps1' 'zsh _acorn'; do \
 		set -- $$entry; \
-		cargo run --quiet --bin acorn -- --generate-completions "$$1" | cmp -s "completions/$$2" - || { echo "Outdated completion: completions/$$2" >&2; exit 1; }; \
+		cargo run --quiet --bin acorn -- --show-completions "$$1" | cmp -s "completions/$$2" - || { echo "Outdated completion: completions/$$2" >&2; exit 1; }; \
 	done
 
 homebrew-formula: ## Generate the Homebrew formula for the CLI.

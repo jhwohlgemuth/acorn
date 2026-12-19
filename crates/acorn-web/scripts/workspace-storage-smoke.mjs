@@ -147,12 +147,18 @@ try {
         const url = request.url();
         const body = url.endsWith("/owner/repo") ? { default_branch: "main" }
             : url.endsWith("/commits/main") ? { sha: revision }
-            : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "rad.json", sha: revision }] }
+            // The git blob id of "{}", which the loader checks the body against.
+            : url.includes("/git/trees/") ? { tree: [{ type: "blob", path: "rad.json", sha: "9e26dfeeb6e641a33dae4961196235bdb965b21b" }] }
             : { encoding: "base64", content: "e30=" };
         await route.fulfill({ status: 200, contentType: "application/json", headers, body: JSON.stringify(body) });
     });
+    // Without a token GitHub files are read at the commit from raw.githubusercontent.com.
+    await page.route("https://raw.githubusercontent.com/owner/repo/**", async route => {
+        requests.push({ url: route.request().url(), method: route.request().method(), headers: route.request().headers() });
+        await route.fulfill({ status: 200, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" }, body: "{}" });
+    });
     await page.getByRole("button", { name: "Load bucket" }).click();
-    await page.locator('.bucket-success[role="status"]').getByText(/Bucket loaded: 1 file/).waitFor();
+    await page.locator(".notifications .notification-text").getByText(/\d+ buckets · .+ files ·/).waitFor();
     await page.locator('.home').getByRole("link", { name: "Explore Portfolio" }).waitFor();
     assert.equal(await page.locator('.home').getByRole("link", { name: "Explore Portfolio" }).count(), 1);
     assert.ok(requests.filter(request => request.method === "GET").every(request => request.headers.authorization === "Bearer browser-test-secret" && !request.url.includes("browser-test-secret")));
@@ -160,7 +166,7 @@ try {
     assert.equal(await page.evaluate(() => window.acornRemote.credentialStatus()), "");
     requests.length = 0;
     await page.getByRole("button", { name: "Load bucket" }).click();
-    await page.locator('.bucket-success[role="status"]').getByText(/Bucket loaded: 1 file/).waitFor();
+    await page.locator(".notifications .notification-text").getByText(/\d+ buckets · .+ files ·/).waitFor();
     assert.ok(requests.filter(request => request.method === "GET").every(request => !request.headers.authorization));
     const gitlabRequests = [];
     await page.route("https://code.ornl.gov/api/v4/projects/group%2F**", async route => {
@@ -183,17 +189,17 @@ try {
     await page.getByRole("button", { name: "Save token for code.ornl.gov", exact: true }).click();
     await page.getByText("Token •••••••• stored for code.ornl.gov.").waitFor();
     await page.getByRole("button", { name: "Load bucket" }).click();
-    await page.locator('.bucket-success[role="status"]').getByText(/Bucket loaded: 1 file/).waitFor();
+    await page.locator(".notifications .notification-text").getByText(/\d+ buckets · .+ files ·/).waitFor();
     assert.ok(gitlabRequests.some(request => request.method === "GET" && request.headers.authorization === "Bearer gitlab-test-secret"));
     assert.ok(gitlabRequests.filter(request => request.method === "GET" && request.headers.authorization).every(request => !request.url.includes("gitlab-test-secret") && !request.redirect));
     gitlabRequests.length = 0;
     await page.getByRole("combobox", { name: "Repository or URL" }).fill("https://code.ornl.gov/group/other");
     await page.getByRole("button", { name: "Load bucket" }).click();
-    await page.locator('.bucket-success[role="status"]').getByText(/Bucket loaded: 1 file/).waitFor();
+    await page.locator(".notifications .notification-text").getByText(/\d+ buckets · .+ files ·/).waitFor();
     assert.ok(gitlabRequests.some(request => request.url.includes("group%2Fother") && request.method === "GET" && request.headers.authorization === "Bearer gitlab-test-secret"), "the app token loads a second project");
     await page.getByRole("combobox", { name: "Repository or URL" }).fill("https://code.ornl.gov/group/repo");
     await page.getByRole("button", { name: "Load bucket" }).click();
-    await page.locator('.bucket-success[role="status"]').getByText(/Bucket loaded: 1 file/).waitFor();
+    await page.locator(".notifications .notification-text").getByText(/\d+ buckets · .+ files ·/).waitFor();
     await page.locator('nav a[title="Portfolio"]').click();
     await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "1 activity in 1 project" }).waitFor();
@@ -327,7 +333,7 @@ try {
         await route.fulfill({ status: 200, headers, body });
     });
     await imagePage.getByRole("button", { name: "Load bucket" }).click();
-    await imagePage.locator('.bucket-success[role="status"]').getByText(/Bucket loaded: 2 files/).waitFor();
+    await imagePage.locator(".notifications .notification-text").getByText(/2 files/).waitFor();
     await imagePage.locator('nav a[title="Portfolio"]').click();
     await imagePage.getByRole("button", { name: "Validate", exact: true }).click();
     await imagePage.locator(".catalog-project .catalog-image").first().evaluate(image => image.decode());

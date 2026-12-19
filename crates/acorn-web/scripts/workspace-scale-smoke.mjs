@@ -1,16 +1,20 @@
-// Scale smoke for a 1,000+ file workspace (RWB-01): loads a repository `.wiki` at a fixed commit through a GitHub API
-// fixture route, then records medians for load, first save, selection, edit save, second-window sync, Planning open and
-// reload restore, plus main-thread long tasks, JS heap and WASM memory.
+// Scale smoke for a 1,000+ file workspace (RWB-01, RWB-15): loads a repository `.wiki` at a fixed commit through a GitHub
+// API fixture route in each storage mode (`saved`, `cached`, `remote`), then records medians for load, first save,
+// selection, edit save, second-window sync, Planning open and reload restore (until every body is back), plus main-thread
+// long tasks, JS heap, WASM memory and repository fetches. After each reload it checks what the browser keeps: `saved` and
+// `cached` hold every body; `remote` holds no body for the bucket in IndexedDB `blobs`, only edited paths in `files`, no
+// file content in localStorage and nothing from the repository hosts in the Cache API.
 //
-// Usage: node crates/acorn-web/scripts/workspace-scale-smoke.mjs [public-root] [--commit <rev>] [--runs <n>] [--profile] [--json <path>]
+// Usage: node crates/acorn-web/scripts/workspace-scale-smoke.mjs [public-root] [--commit <rev>] [--runs <n>] [--modes saved,cached,remote] [--profile] [--json <path>]
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
 
-const options = { commit: "ce76430d", runs: "5", profile: false, json: "" };
+const options = { commit: "ce76430d", runs: "5", modes: "saved,cached,remote", profile: false, json: "" };
 const positional = [];
 for (let index = 2; index < process.argv.length; index += 1) {
     const argument = process.argv[index];
@@ -20,6 +24,10 @@ for (let index = 2; index < process.argv.length; index += 1) {
 }
 const root = resolve(positional[0] || "target/dx/acorn-web/release/web/public");
 const runs = Number(options.runs);
+// Storage modes by the label the load dialog's "Keep" choice gives them.
+const labels = { saved: "Keep a local copy", cached: "Keep fetched files", remote: "Fetch each visit" };
+const modes = options.modes.split(",").map(mode => mode.trim()).filter(Boolean);
+assert.ok(modes.length > 0 && modes.every(mode => labels[mode]), `--modes names only ${Object.keys(labels).join(", ")}`);
 const commit = execFileSync("git", ["rev-parse", `${options.commit}^{commit}`], { encoding: "utf8" }).trim();
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 
@@ -40,6 +48,8 @@ for (let offset = 0, index = 0; index < listing.length; index += 1) {
 }
 const project = "acorn-test/scale";
 const apiBase = `https://api.github.com/repos/${project}`;
+const rawBase = `https://raw.githubusercontent.com/${project}/${commit}/`;
+const paths = new Map(listing.map(entry => [entry.path, entry.sha]));
 const server = createServer(async (request, response) => {
     const path = resolve(root, `.${decodeURIComponent(new URL(request.url, "http://localhost").pathname)}`);
     if (path !== root && !path.startsWith(root + sep)) response.writeHead(403).end();
@@ -167,12 +177,56 @@ async function profiled(session, enabled, work) {
     return { result, profile: categories(profile) };
 }
 
+// What the browser keeps: IndexedDB `files` (overlay bodies and pointers), `blobs` keys and manifest modes, every
+// localStorage value, and Cache API request URLs.
+const kept = page => page.evaluate(async () => {
+    const db = await new Promise((done, fail) => { const request = indexedDB.open("acorn.workspace", 3); request.onsuccess = () => done(request.result); request.onerror = () => fail(request.error); });
+    const read = (name, method) => new Promise((done, fail) => { const request = db.transaction(name).objectStore(name)[method](); request.onsuccess = () => done(request.result); request.onerror = () => fail(request.error); });
+    try {
+        const [files, blobs, manifests] = await Promise.all([read("files", "getAll"), read("blobs", "getAllKeys"), read("manifests", "getAll")]);
+        const local = Object.keys(localStorage).map(key => [key, localStorage.getItem(key) || ""]);
+        const cached = [];
+        for (const name of await caches.keys()) cached.push(...(await (await caches.open(name)).keys()).map(request => request.url));
+        return {
+            overlay: files.filter(file => !file.blob).map(file => ({ path: file.path, content: typeof file.content === "string" ? file.content : null })),
+            pointers: files.filter(file => file.blob).length,
+            blobs: blobs.map(String),
+            modes: manifests.map(manifest => manifest.mode),
+            local,
+            cached,
+        };
+    } finally { db.close(); }
+});
+const gitBlob = text => { const bytes = Buffer.from(text, "utf8"); return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex"); };
+// Up to three 48-character excerpts per text body, to look for in localStorage.
+const excerpts = [...blobs.values()]
+    .map(base64 => Buffer.from(base64, "base64"))
+    .filter(bytes => bytes.length >= 256 && !bytes.subarray(0, 1024).includes(0))
+    .flatMap(bytes => { const text = bytes.toString("utf8"); return [0.25, 0.5, 0.75].map(at => text.slice(Math.floor(text.length * at), Math.floor(text.length * at) + 48)); })
+    .filter(excerpt => excerpt.trim().length >= 32 && !excerpt.includes("�"));
+// The plan's Validation privacy check for `remote`, after a load, an edit and a reload.
+function checkRemotePrivacy(state, prefix, marker) {
+    const bucketBlobs = new Set(listing.map(entry => entry.sha));
+    assert.deepEqual(state.modes, ["remote"], "the bucket is stored as remote");
+    assert.deepEqual(state.blobs.filter(blob => bucketBlobs.has(blob)), [], "IndexedDB blobs hold no body for the bucket");
+    assert.equal(state.pointers, 0, "IndexedDB files hold no pointer to a kept body");
+    const unedited = state.overlay.filter(file => file.content === null || paths.get(file.path.slice(prefix.length + 1)) === gitBlob(file.content));
+    assert.deepEqual(unedited.map(file => file.path), [], "IndexedDB files hold only bodies that differ from upstream");
+    assert.ok(state.overlay.some(file => file.content.includes(marker)), "IndexedDB files hold the edit");
+    const values = state.local.map(([, value]) => value);
+    const leaked = excerpts.filter(excerpt => values.some(value => value.includes(excerpt)));
+    assert.deepEqual(leaked, [], "localStorage holds no file content");
+    assert.ok(!values.some(value => value.includes(marker)), "localStorage holds no edited content");
+    assert.deepEqual(state.cached.filter(url => /github(usercontent)?\.com/.test(url)), [], "the Cache API holds nothing from the repository");
+}
+
 const browser = await chromium.launch();
 const results = [];
 const profiles = {};
 const supported = listing.length;
+let fetches = 0;
 try {
-    for (let run = 1; run <= runs; run += 1) {
+    for (const [mode, run] of modes.flatMap(mode => Array.from({ length: runs }, (_, index) => [mode, index + 1]))) {
         const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
         await context.addInitScript(instrument);
         const errors = [];
@@ -180,9 +234,17 @@ try {
             const url = route.request().url();
             const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization,accept,content-type", "Access-Control-Allow-Methods": "GET,OPTIONS" };
             if (url.startsWith(origin + "/")) await route.continue();
+            else if (url.startsWith(rawBase)) {
+                // Tokenless GitHub loads read each body at the commit from raw.githubusercontent.com.
+                const sha = paths.get(decodeURIComponent(url.slice(rawBase.length)));
+                fetches += 1;
+                if (sha && blobs.has(sha)) await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/octet-stream", body: Buffer.from(blobs.get(sha), "base64") });
+                else await route.fulfill({ status: 404, headers: { "Access-Control-Allow-Origin": "*" }, body: "" });
+            }
             else if (url.startsWith(apiBase)) {
                 const path = url.slice(apiBase.length);
                 const sha = /\/git\/blobs\/([0-9a-f]+)/.exec(path)?.[1];
+                if (sha) fetches += 1;
                 const body = path === "" ? { default_branch: "main" }
                     : path.startsWith("/commits/") ? { sha: commit }
                     : path.startsWith("/git/trees/") ? { sha: commit, truncated: false, tree: listing }
@@ -200,18 +262,23 @@ try {
         await page.goto(origin);
         await page.locator(".remote-entry > summary").click();
         const repository = page.getByRole("combobox", { name: "Repository or URL", exact: true });
+        await page.locator(".remote-storage").getByRole("group", { name: "Keep" }).getByRole("button", { name: labels[mode], exact: true }).click();
         await repository.fill(`https://github.com/${project}/tree/${commit}/.wiki`);
-        const row = {};
+        const row = { mode, run };
         const loadStart = await now(page);
+        const loadFetches = fetches;
+        let status = "";
         row.load = await measure(page, () => page.getByRole("button", { name: "Add / refresh bucket", exact: true }).click(), async () => {
-            await page.locator('.bucket-success[role="status"]').waitFor({ timeout: 300000 });
+            const notice = page.locator(".notifications .notification-text").filter({ hasText: /files/ });
+            await notice.waitFor({ timeout: 300000 });
+            status = await notice.innerText();
         });
+        row.load.fetches = fetches - loadFetches;
         await settled(page);
         const firstSave = await callsSince(page, "saveChanges", loadStart);
         const firstSaved = firstSave.find(call => call.result === "saved");
         row.firstSave = { ms: firstSaved.end - firstSaved.start, payloadKiB: firstSaved.bytes / 1024 };
         row.heapLoaded = await heap(page, session);
-        const status = await page.locator('.bucket-success[role="status"]').innerText();
         row.files = Number(/(\d[\d,]*) files/.exec(status)?.[1].replace(/,/g, ""));
 
         await page.locator('nav a[title="Review"]').click();
@@ -227,7 +294,7 @@ try {
         }));
         row.selection = selection.result;
         row.selection.payloadKiB = ((await callsSince(page, "saveChanges", 0)).at(-1)?.bytes ?? 0) / 1024;
-        if (selection.profile) profiles.selection = selection.profile;
+        if (selection.profile) (profiles[mode] ??= {}).selection = selection.profile;
         await selectFile(page, first);
         await page.waitForFunction(() => document.getElementById("content")?.value.startsWith("---") || document.getElementById("content")?.value.startsWith("#"));
         await settled(page);
@@ -252,7 +319,7 @@ try {
         }));
         edit.result.payloadKiB = payload / 1024;
         row.editSave = edit.result;
-        if (edit.profile) profiles.editSave = edit.profile;
+        if (edit.profile) (profiles[mode] ??= {}).editSave = edit.profile;
         const pageOrigin = await page.evaluate(() => performance.timeOrigin);
         const otherOrigin = await other.evaluate(() => performance.timeOrigin);
         await other.waitForFunction(start => window.__scale.calls.some(call => (call.name === "restore" || call.name === "restoreChanges") && call.start >= start && call.end !== null), otherStart, { timeout: 120000 });
@@ -265,46 +332,62 @@ try {
             await page.locator(".planning-plans li").first().waitFor({ state: "attached" });
         }));
         row.planning = planning.result;
-        if (planning.profile) profiles.planning = planning.profile;
+        if (planning.profile) (profiles[mode] ??= {}).planning = planning.profile;
         if (process.env.SCALE_DEBUG) console.log(JSON.stringify(await page.evaluate(() => window.__scale.calls.map(({ name, start, end, result, bytes }) => ({ name, start: Math.round(start), ms: Math.round(end - start), result: String(result), kib: Math.round(bytes / 1024) })))));
         const reloadStart = Date.now();
+        const reloadFetches = fetches;
         await page.reload();
         await page.locator(".planning-plans li").first().waitFor({ state: "attached" });
+        // Restored once every file is back: a `remote` bucket fetches its unchanged bodies after the restore.
+        await page.waitForFunction(count => document.querySelector(".sidebar-session")?.title.includes(` · ${count} files.`) && ![...document.querySelectorAll(".startup-recovery-warning")].some(node => node.textContent.includes("Fetching")), row.files, { timeout: 300000 });
         const reloadReady = Date.now();
         const reloadOrigin = await page.evaluate(() => performance.timeOrigin);
         const reloadEnd = await settled(page);
         const reloadTasks = await tasksBetween(page, 0, reloadEnd);
         row.reload = { ms: reloadReady - reloadStart, busyMs: reloadOrigin + reloadEnd - reloadStart, maxTask: Math.max(0, ...reloadTasks), longTasks: reloadTasks.filter(duration => duration > 100).length };
+        row.reload.fetches = fetches - reloadFetches;
         row.heapReloaded = await heap(page, session);
+        const state = await kept(page);
+        row.kept = { pointers: state.pointers, overlay: state.overlay.length, blobs: state.blobs.length, localKiB: state.local.reduce((total, [key, value]) => total + key.length + value.length, 0) / 1024 };
+        if (mode === "remote") checkRemotePrivacy(state, prefix, `<!-- scale smoke run ${run} -->`);
+        else assert.ok(state.pointers + state.overlay.length >= row.files && state.blobs.length > 0, `a ${mode} bucket keeps every body`);
+        assert.equal(row.reload.fetches, mode === "remote" ? row.files - state.overlay.length : 0, `a ${mode} reload fetches only bodies it does not keep`);
         row.errors = errors;
         results.push(row);
         console.log(`run ${run}: ${JSON.stringify(row)}`);
         await context.close();
     }
-    const metric = (key, field = "ms") => median(results.map(row => row[key]?.[field]));
+    const describe = rows => {
+        const metric = (key, field = "ms") => median(rows.map(row => row[key]?.[field]));
+        return {
+            files: median(rows.map(row => row.files)),
+            medians: Object.fromEntries(["load", "firstSave", "selection", "editSave", "secondWindow", "planning", "reload"].map(key => [key, {
+                ms: Math.round(metric(key)),
+                busyMs: Math.round(metric(key, "busyMs")),
+                payloadKiB: Math.round(metric(key, "payloadKiB")),
+                maxTask: Math.round(metric(key, "maxTask")),
+                longTasks: metric(key, "longTasks"),
+                fetches: metric(key, "fetches"),
+            }])),
+            heap: {
+                loadedJsMiB: Math.round(median(rows.map(row => row.heapLoaded.jsHeapMiB))),
+                loadedWasmMiB: Math.round(median(rows.map(row => row.heapLoaded.wasmMiB))),
+                reloadedJsMiB: Math.round(median(rows.map(row => row.heapReloaded.jsHeapMiB))),
+                reloadedWasmMiB: Math.round(median(rows.map(row => row.heapReloaded.wasmMiB))),
+            },
+            kept: Object.fromEntries(["pointers", "overlay", "blobs", "localKiB"].map(key => [key, Math.round(median(rows.map(row => row.kept[key])))])),
+        };
+    };
     const summary = {
         commit,
         listedBlobs: supported,
-        files: median(results.map(row => row.files)),
         runs,
-        medians: Object.fromEntries(["load", "firstSave", "selection", "editSave", "secondWindow", "planning", "reload"].map(key => [key, {
-            ms: Math.round(metric(key)),
-            busyMs: Math.round(metric(key, "busyMs")),
-            payloadKiB: Math.round(metric(key, "payloadKiB")),
-            maxTask: Math.round(metric(key, "maxTask")),
-            longTasks: metric(key, "longTasks"),
-        }])),
-        heap: {
-            loadedJsMiB: Math.round(median(results.map(row => row.heapLoaded.jsHeapMiB))),
-            loadedWasmMiB: Math.round(median(results.map(row => row.heapLoaded.wasmMiB))),
-            reloadedJsMiB: Math.round(median(results.map(row => row.heapReloaded.jsHeapMiB))),
-            reloadedWasmMiB: Math.round(median(results.map(row => row.heapReloaded.wasmMiB))),
-        },
+        modes: Object.fromEntries(modes.map(mode => [mode, describe(results.filter(row => row.mode === mode))])),
         profiles,
     };
     console.log(JSON.stringify(summary, null, 2));
     if (options.json) await writeFile(options.json, JSON.stringify({ summary, results }, null, 2));
-    assert.ok(summary.files >= 1000, "the scale workspace holds at least 1,000 files");
+    assert.ok(Object.values(summary.modes).every(mode => mode.files >= 1000), "the scale workspace holds at least 1,000 files in every mode");
     assert.deepEqual(results.flatMap(row => row.errors), [], "no page errors");
 } finally {
     await browser.close();

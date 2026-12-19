@@ -27,7 +27,7 @@ poll\:"Poll local and network sources"))' \
 '-t+[Limit concurrent work used for parallel processing]:N:_default' \
 '--threads=[Limit concurrent work used for parallel processing]:N:_default' \
 '--cache-ttl=[Override default cache TTL (in seconds). Default is 2592000 (30 days)]:SECONDS:_default' \
-'--generate-completions=[Write a shell completion script to standard output]:SHELL:((bash\:"Bash shell"
+'--show-completions=[Write a shell completion script to standard output]:SHELL:((bash\:"Bash shell"
 fish\:"Fish shell"
 powershell\:"PowerShell"
 zsh\:"Zsh shell"))' \

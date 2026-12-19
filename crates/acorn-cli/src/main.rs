@@ -68,8 +68,8 @@ fn main() -> Void {
     color_eyre::install().and_then(|()| {
         dotenv().ok();
         let args = Arguments::parse();
-        if args.markdown_help || args.generate_completions.is_some() {
-            match args.generate_completions {
+        if args.markdown_help || args.show_completions.is_some() {
+            match args.show_completions {
                 | Some(shell) => write_completions(shell, &mut std::io::stdout().lock()),
                 | None => clap_markdown::print_help_markdown::<Arguments>(),
             }

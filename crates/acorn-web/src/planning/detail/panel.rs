@@ -2,12 +2,13 @@
 use super::markdown::{anchors, markdown};
 use super::phase::{phase_facts, phase_links, phases_section, prose, segments, PhaseLinks, Segment};
 use super::render::{asset_view, view};
-use super::slideshow::{AssetSlide, AssetSlideshow};
+use super::slideshow::AssetSlide;
 use super::{commands, file, kind_name};
 use crate::details::{self, Detail, DetailTab};
 use crate::label::{Label, TagLabel};
 use crate::planning::overview::{provenance, related_research, source_mode, status, status_label, Diagnostics};
 use crate::script;
+use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::CodeEditor;
 use crate::ui::Icon;
 use crate::workspace::ModeLabel;
@@ -256,14 +257,16 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                             li { key: "{asset.path}", id: "plan-asset-{index}", tabindex: "-1", title: "Open {asset.path} full screen", onclick: move |_| slide.set(Some(index)),
                                                 div { class: "plan-detail-asset-head",
                                                     strong { code { "{asset.path}" } }
-                                                    button { r#type: "button", class: "editor-icon-action plan-detail-asset-expand", "aria-label": "Open {asset.path} full screen", title: "Full screen", onclick: move |event| { event.stop_propagation(); slide.set(Some(index)); }, Icon { name: "maximize" } }
+                                                    FullScreenButton { id: "plan-asset-expand-{index}", label: asset.path.clone(), class: "editor-icon-action plan-detail-asset-expand", onclick: move |event: MouseEvent| { event.stop_propagation(); slide.set(Some(index)); } }
                                                 }
                                                 {asset_view(&asset.kind, &asset.path, file(&snapshot, plan, &asset.path), file(&snapshot, plan, &asset.path).and_then(|stored| snapshot.image_src(&stored.path)), shown_pdf)}
                                             }
                                         }
                                     }
                                     if let Some(start) = slide() {
-                                        AssetSlideshow { slides: plan.assets.iter().map(|asset| AssetSlide::new(asset, plan, &snapshot)).collect::<Vec<_>>(), label: plan.title(), start, index: slide }
+                                        Slideshow { id: "asset-slideshow", label: plan.title(), item: "asset", count: plan.assets.len(), start, shown: slide, return_focus: "plan-asset-{start}",
+                                            for (position, asset) in plan.assets.iter().enumerate() { {AssetSlide::new(asset, plan, &snapshot).figure(position)} }
+                                        }
                                     }
                                 }
                             }

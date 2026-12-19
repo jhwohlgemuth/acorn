@@ -52,6 +52,8 @@ fn test_projection_resolves_each_bucket_and_local_file() {
                         source: source(name),
                         reference: "main".into(),
                         file: false,
+                        storage: Default::default(),
+                        manifest: Default::default(),
                     },
                 )
             })
