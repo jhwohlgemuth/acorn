@@ -14,9 +14,17 @@ pub struct Slide {
     pub(crate) alt: String,
 }
 impl Slide {
+    /// Alternative text for the slide image.
+    pub fn alt(&self) -> &str {
+        &self.alt
+    }
     /// Caption displayed with the slide image.
     pub fn caption(&self) -> &str {
         &self.caption
+    }
+    /// Whether the slide shows the placeholder image instead of a real one.
+    pub fn is_placeholder(&self) -> bool {
+        self.src == asset!("/assets/project-placeholder.svg").to_string()
     }
     /// URL or data URL used to display the slide image.
     pub fn src(&self) -> &str {
@@ -165,23 +173,19 @@ impl Workspace {
         }
     }
 }
-/// Accessible carousel frame shared by project images and plan assets: a swipeable, scroll-snapping track of
-/// `children` (each a `figure.carousel-slide`), previous and next buttons and a `1 / count` status that `carousel.js`
-/// keeps in step with the track. `item` names one slide in the labels, such as `image` or `asset`; `class` adds to
-/// `image-carousel`.
 /// Browser URL for file content: an object URL for an asset reference ([`ASSET_PREFIX`](crate::util::constants::session::ASSET_PREFIX)), else the content.
 ///
 /// Outside a browser, or when the asset registry no longer holds the bytes, the content is returned unchanged.
 pub fn asset_url(content: &str) -> String {
     registered_url(content).unwrap_or_else(|| content.to_owned())
 }
+/// Accessible carousel frame shared by project images, plan assets and the full-screen slideshow: a swipeable,
+/// scroll-snapping track of `children` (each a `figure.carousel-slide`), previous and next buttons and a `1 / count`
+/// status that `carousel.js` keeps in step with the track. `item` names one slide in the labels, such as `image` or
+/// `asset`; `class` adds to `image-carousel`.
 #[component]
 pub fn Carousel(label: String, count: usize, item: &'static str, #[props(default)] class: String, children: Element) -> Element {
-    let mut letters = item.chars();
-    let items = letters
-        .next()
-        .map(|first| format!("{}{}s", first.to_uppercase(), letters.as_str()))
-        .unwrap_or_default();
+    let items = plural_title(item);
     rsx! {
         div { class: "image-carousel {class}", "data-carousel": "true", role: "region", "aria-roledescription": "carousel", "aria-label": "{items} for {label}",
             div { class: "carousel-track", {children} }
@@ -199,13 +203,13 @@ pub fn Carousel(label: String, count: usize, item: &'static str, #[props(default
 }
 /// Accessible image carousel for a project or activity.
 #[component]
-pub fn ImageCarousel(slides: Vec<Slide>, label: String, compact: bool) -> Element {
+pub fn ImageCarousel(slides: Vec<Slide>, label: String) -> Element {
     rsx! {
-        Carousel { label, count: slides.len(), item: "image", class: if compact { "compact" } else { "" },
+        Carousel { label, count: slides.len(), item: "image",
             for (index, slide) in slides.iter().enumerate() {
                 figure { class: "carousel-slide", "data-slide-index": index,
                     img { class: "catalog-image", src: "{slide.src}", alt: "{slide.alt}", loading: "lazy" }
-                    if !compact { figcaption { "{slide.caption}" } }
+                    figcaption { "{slide.caption}" }
                 }
             }
         }
@@ -214,6 +218,14 @@ pub fn ImageCarousel(slides: Vec<Slide>, label: String, compact: bool) -> Elemen
 fn is_image_reference(item: &Value, url: &str) -> bool {
     let path = url.split(['?', '#']).next().unwrap_or(url);
     item.get("caption").and_then(Value::as_str).is_some() && MimeType::from(path).is_image()
+}
+/// Capitalized plural of a slide noun for labels, such as `Images` for `image`.
+pub fn plural_title(item: &str) -> String {
+    let mut letters = item.chars();
+    letters
+        .next()
+        .map(|first| format!("{}{}s", first.to_uppercase(), letters.as_str()))
+        .unwrap_or_default()
 }
 /// Object URL the browser's asset registry gives for an asset reference it holds.
 #[cfg(target_arch = "wasm32")]

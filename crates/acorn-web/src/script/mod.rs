@@ -18,7 +18,7 @@ use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
 use acorn_web::geospatial::LocationIndex;
-use acorn_web::session::{PendingBodies, SuppliedFile, Workspace};
+use acorn_web::session::{BucketEntries, SuppliedFile, Workspace};
 use alloc::collections::{BTreeMap, BTreeSet};
 use core::future::Future;
 use dioxus::prelude::{document, spawn};
@@ -88,6 +88,10 @@ pub(crate) fn cancel_remote_load() {
 }
 pub(crate) fn cancel_service_ask() {
     EventName::from(["cancel", "service", "ask"]).fire(js!("window.acornOakley?.abort()"));
+}
+/// Index of the slide the carousel inside element `id` shows; 0 when there is none.
+pub(crate) async fn carousel_index(id: &str) -> Result<usize, String> {
+    query("carousel_index", js!("return window.acornCarousel?.index({id}) ?? 0;")).await
 }
 pub(crate) fn change_editor_font_size(id: &'static str, change: i8) {
     EventName::from(["change", "editor", "font", "size"]).fire(js!("window.acornEditors?.changeFontSize({id}, {change})"));
@@ -341,6 +345,10 @@ pub(crate) fn download_workspace(workspace: &Workspace) {
         "const value = {workspace}; window.acornDownload(JSON.stringify(await (window.acornAssets?.inline(value) ?? value)), 'acorn-workspace.json')"
     ));
 }
+/// Saved workspace paths of repository buckets that differ from their upstream body or have none (edits and local additions).
+pub(crate) async fn edited_workspace_paths() -> Result<BTreeSet<String>, String> {
+    query("edited_workspace_paths", js!("if (!window.acornWorkspaceStorage) await new Promise(resolve => window.addEventListener('acorn-workspace-storage-ready', resolve, {once:true})); return await window.acornWorkspaceStorage.edited()")).await
+}
 pub(crate) fn expand_editor(id: &'static str) {
     EventName::from(["expand", "editor"]).fire(js!("window.acornEditors?.expand({id})"));
 }
@@ -451,8 +459,14 @@ pub(crate) async fn highlight(text: &str, language: &str) -> Result<String, Stri
 /// Fetch the bodies of `pending` from its pinned commit, reporting `{ completed, total }` progress.
 ///
 /// Answers `{ files, unavailable }`: files with paths relative to the bucket, and `{ path, reason }` for each body that could not be read.
-pub(crate) async fn hydrate_bucket(pending: &PendingBodies, mut progress: impl FnMut(serde_json::Value)) -> Result<serde_json::Value, String> {
-    let args = (&pending.source, &pending.entries);
+///
+/// A bucket that `keep`s its bodies (`cached` or `saved`) has them written to storage in batches as they arrive.
+pub(crate) async fn hydrate_bucket(
+    pending: &BucketEntries,
+    keep: bool,
+    mut progress: impl FnMut(serde_json::Value),
+) -> Result<serde_json::Value, String> {
+    let args = (&pending.source, &pending.entries, &pending.prefix, keep);
     let mut channel = bound_channel("hydrate_bucket", js_file!("hydrate-remote-bucket.js", args));
     loop {
         match channel.recv::<serde_json::Value>().await {
@@ -470,13 +484,16 @@ pub(crate) async fn hydrate_bucket(pending: &PendingBodies, mut progress: impl F
 pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
     query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
 }
+/// Load the repository bucket at `url`, reporting progress;
+/// `held` lists `{ source, entries }` per loaded bucket whose bodies the workspace holds, so a refresh fetches only files whose blob id changed and answers the rest as `reused`.
 pub(crate) async fn load_remote_bucket(
     url: &str,
     reference: &str,
     scope: &str,
+    held: &serde_json::Value,
     mut progress: impl FnMut(serde_json::Value),
 ) -> Result<serde_json::Value, String> {
-    let args = (url, reference, scope);
+    let args = (url, reference, scope, held);
     let mut channel = bound_channel("load_remote_bucket", js_file!("load-remote-bucket.js", args));
     loop {
         match channel.recv::<serde_json::Value>().await {
@@ -568,10 +585,10 @@ pub(crate) fn open_file_picker(slug: &'static str) {
         "const picker = document.getElementById('source-file-' + {slug}); if (picker) { picker.value = ''; picker.click(); }"
     ));
 }
-/// Expand Oakley settings and focus their disclosure without navigating away.
+/// Expand the Settings page's Oakley section once it renders, then focus and scroll to its heading, again for two frames so the router's scroll to the top does not undo it.
 pub(crate) fn open_oakley_settings() {
     EventName::from(["open", "oakley", "settings"]).fire(js!(
-        "const settings = document.getElementById('oakley-settings'); if (settings) { settings.open = true; const summary = settings.querySelector('summary'); summary?.focus({preventScroll:true}); summary?.scrollIntoView({block:'nearest'}); }"
+        "const show = (settings) => { settings.open = true; settings.querySelector('summary')?.focus({preventScroll:true}); settings.scrollIntoView({block:'start'}); }; const reveal = (frames) => { const settings = document.getElementById('assistant-settings'); if (settings) { show(settings); requestAnimationFrame(() => { show(settings); requestAnimationFrame(() => show(settings)); }); } else if (frames > 0) { requestAnimationFrame(() => reveal(frames - 1)); } }; reveal(120);"
     ));
 }
 pub(crate) fn operation_channel() -> document::Eval {
@@ -898,15 +915,6 @@ pub(crate) fn warm_operations() {
 }
 pub(crate) fn workspace_picker_channel() -> document::Eval {
     bound_channel("workspace_picker_channel", js!("if (!window.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); window.acornWorkspace.connect(batch => dioxus.send(batch)); await dioxus.recv();"))
-}
-pub(crate) async fn yield_main_thread() -> Result<serde_json::Value, String> {
-    query(
-        "yield_main_thread",
-        js!("await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve))); return null"),
-    )
-    .await
-}
-ow.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); window.acornWorkspace.connect(batch => dioxus.send(batch)); await dioxus.recv();"))
 }
 pub(crate) async fn yield_main_thread() -> Result<serde_json::Value, String> {
     query(

@@ -35,6 +35,27 @@ pub enum FileMode {
     /// Paths, sizes, and the text of bounded `.wiki` Markdown documents.
     Read,
 }
+/// How a person settles a [`RefreshConflict`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Resolution {
+    /// Keep the local file in the workspace; the person also downloads both versions to compare them.
+    Both,
+    /// Keep the local file, as a refresh does until the person chooses.
+    Local,
+    /// Replace the local file with the upstream version, or remove it when upstream removed it.
+    Upstream,
+}
+/// Manifest entries of one bucket, with paths relative to the bucket:
+/// the bodies a restore still needs ([`Workspace::pending_bodies`]), or the bodies the workspace holds, which a refresh need not fetch again ([`Workspace::held_bodies`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BucketEntries {
+    /// Bucket namespace.
+    pub prefix: String,
+    /// Pinned repository the bodies come from.
+    pub source: WorkspaceSource,
+    /// Entries with paths relative to the bucket, as the repository names them.
+    pub entries: Vec<ManifestEntry>,
+}
 /// The files, repository sources and buckets of a [`Workspace`], without its selection, validations or skip count.
 ///
 /// Equality compares paths and shared content pointers, so views derived from files alone are not rebuilt when only the selection or validation results change, and an unchanged file set compares in time linear in its file count.
@@ -53,16 +74,6 @@ pub struct ManifestEntry {
     /// Media type of the stored body.
     pub mime: String,
 }
-/// Manifest entries of one bucket whose bodies the workspace does not hold, as [`Workspace::pending_bodies`] lists them.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PendingBodies {
-    /// Bucket namespace.
-    pub prefix: String,
-    /// Pinned repository the bodies are fetched from.
-    pub source: WorkspaceSource,
-    /// Missing entries with paths relative to the bucket, as the repository names them.
-    pub entries: Vec<ManifestEntry>,
-}
 /// Planning portfolio derived from immutable workspace files; never stored or edited separately.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Planning {
@@ -70,6 +81,16 @@ pub struct Planning {
     pub portfolio: Portfolio,
     /// Dashboard totals for [`Planning::portfolio`].
     pub summary: PortfolioSummary,
+}
+/// A file edited locally whose upstream body changed or disappeared in a bucket refresh.
+///
+/// The workspace keeps the local file until the person settles it with [`Workspace::with_resolution`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct RefreshConflict {
+    /// Workspace path of the edited file.
+    pub path: String,
+    /// The new upstream body, or `None` when upstream removed the file.
+    pub upstream: Option<Arc<str>>,
 }
 /// Result of a user-mediated browser selection.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -403,6 +424,33 @@ impl Workspace {
             })
             .collect()
     }
+    /// Manifest entries of each bucket listed in its manifest, either those whose bodies this workspace `held` or the rest.
+    fn bucket_entries(&self, held: bool) -> Vec<BucketEntries> {
+        let present = self.files.iter().map(|file| file.path.as_str()).collect::<BTreeSet<_>>();
+        self.buckets
+            .iter()
+            .filter_map(|(prefix, bucket)| {
+                let scope = format!("{prefix}/");
+                let entries = bucket
+                    .manifest
+                    .iter()
+                    .filter(|entry| present.contains(entry.path.as_str()) == held)
+                    .filter_map(|entry| {
+                        entry.path.strip_prefix(&scope).map(|relative| ManifestEntry {
+                            path: relative.to_owned(),
+                            ..entry.clone()
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                let pending = BucketEntries {
+                    prefix: prefix.clone(),
+                    source: bucket.source.clone(),
+                    entries,
+                };
+                (!pending.entries.is_empty()).then_some(pending)
+            })
+            .collect()
+    }
     /// Repository list including an older single-bucket workspace.
     pub fn bucket_list(&self) -> BTreeMap<String, WorkspaceBucket> {
         self.source.as_ref().map_or_else(
@@ -445,6 +493,12 @@ impl Workspace {
     /// Shared contents keyed by path, used as the baseline for the next storage update.
     pub fn file_contents(&self) -> BTreeMap<String, Arc<str>> {
         self.files.iter().map(|file| (file.path.clone(), Arc::clone(&file.content))).collect()
+    }
+    /// Manifest entries whose bodies this workspace holds, per bucket, which a refresh need not fetch while their blob id is unchanged.
+    ///
+    /// Entry paths are relative to the bucket, as the repository names them.
+    pub fn held_bodies(&self) -> Vec<BucketEntries> {
+        self.bucket_entries(true)
     }
     /// Everything except files, compared and kept as the storage baseline without copying file contents.
     fn metadata(&self) -> Self {
@@ -533,31 +587,8 @@ impl Workspace {
     /// Manifest entries whose bodies this workspace does not hold, per bucket, as after restoring a `remote` bucket.
     ///
     /// Entry paths are relative to the bucket, as the repository names them.
-    pub fn pending_bodies(&self) -> Vec<PendingBodies> {
-        let present = self.files.iter().map(|file| file.path.as_str()).collect::<BTreeSet<_>>();
-        self.buckets
-            .iter()
-            .filter_map(|(prefix, bucket)| {
-                let scope = format!("{prefix}/");
-                let entries = bucket
-                    .manifest
-                    .iter()
-                    .filter(|entry| !present.contains(entry.path.as_str()))
-                    .filter_map(|entry| {
-                        entry.path.strip_prefix(&scope).map(|relative| ManifestEntry {
-                            path: relative.to_owned(),
-                            ..entry.clone()
-                        })
-                    })
-                    .collect::<Vec<_>>();
-                let pending = PendingBodies {
-                    prefix: prefix.clone(),
-                    source: bucket.source.clone(),
-                    entries,
-                };
-                (!pending.entries.is_empty()).then_some(pending)
-            })
-            .collect()
+    pub fn pending_bodies(&self) -> Vec<BucketEntries> {
+        self.bucket_entries(false)
     }
     /// Planning portfolio parsed from the current files, recomputed rather than persisted.
     ///
@@ -758,7 +789,7 @@ impl Workspace {
     ///
     /// Only paths the bucket's manifest lists and the workspace still lacks are added, so an edit made while the fetch ran is never replaced.
     /// `None` when the bucket was removed or moved to another commit meanwhile, or when a body is invalid or would exceed the workspace limits.
-    pub fn with_bodies(&self, pending: &PendingBodies, files: Vec<SuppliedFile>) -> Option<Self> {
+    pub fn with_bodies(&self, pending: &BucketEntries, files: Vec<SuppliedFile>) -> Option<Self> {
         let scope = format!("{}/", pending.prefix);
         let bucket = self.buckets.get(&pending.prefix).filter(|bucket| bucket.source == pending.source);
         let listed = bucket
@@ -796,12 +827,7 @@ impl Workspace {
         let existing = base
             .buckets
             .iter()
-            .find(|(_, bucket)| {
-                bucket.source.kind == source.kind
-                    && bucket.source.host == source.host
-                    && bucket.source.project == source.project
-                    && bucket.source.path == source.path
-            })
+            .find(|(_, bucket)| bucket.source.same_place(&source))
             .map(|(prefix, _)| prefix.clone());
         let prefix = existing.clone().unwrap_or_else(|| base.next_bucket_prefix());
         let scope = format!("{prefix}/");
@@ -964,6 +990,141 @@ impl Workspace {
                     })
                 }
             })
+    }
+    /// Refresh a loaded bucket from `selection`, the files a reload fetched because they are new or their blob id changed.
+    ///
+    /// `reused` names bucket-relative files the reload did not fetch because their blob id is unchanged;
+    /// they keep their current content, edited or not.
+    /// `edited` holds workspace paths whose content differs from their upstream body or that have none.
+    /// An edited file whose upstream changed keeps its local content and is returned as a [`RefreshConflict`], as is an edited file removed upstream;
+    /// an unedited file removed upstream is dropped, and files added locally stay.
+    /// Validation results of files whose content did not change are kept.
+    /// A bucket not loaded yet, or saved before manifests existed, is replaced through [`Workspace::with_bucket`] with no conflicts.
+    pub fn with_refresh(
+        &self,
+        selection: Selection,
+        bucket: WorkspaceBucket,
+        reused: &[String],
+        edited: &BTreeSet<String>,
+    ) -> Result<(Self, Vec<RefreshConflict>), String> {
+        let base = self.namespaced();
+        let held = base
+            .buckets
+            .iter()
+            .find(|(_, held)| held.source.same_place(&bucket.source) && !held.manifest.is_empty())
+            .map(|(prefix, held)| (format!("{prefix}/"), held.manifest.clone()));
+        match held {
+            | Some((scope, manifest)) => {
+                let current = base
+                    .files
+                    .iter()
+                    .filter_map(|file| file.path.strip_prefix(&scope).map(|path| (path, file)))
+                    .collect::<BTreeMap<_, _>>();
+                let upstream = manifest
+                    .iter()
+                    .filter_map(|entry| entry.path.strip_prefix(&scope))
+                    .collect::<BTreeSet<_>>();
+                let changed = |path: &str| edited.contains(&format!("{scope}{path}"));
+                let listed = selection
+                    .files
+                    .iter()
+                    .map(|file| file.path.as_str())
+                    .chain(reused.iter().map(String::as_str))
+                    .collect::<BTreeSet<_>>();
+                let missing = reused.iter().any(|path| !current.contains_key(path.as_str()));
+                let held_file = |path: &str, file: &SuppliedFile| SuppliedFile {
+                    path: path.to_owned(),
+                    content: file.content.clone(),
+                };
+                // A fetched file takes its upstream body unless it was edited locally into something else.
+                let (mut conflicts, fetched) = selection.files.iter().fold((Vec::new(), Vec::new()), |(mut conflicts, mut files), file| {
+                    let local = current
+                        .get(file.path.as_str())
+                        .filter(|local| changed(&file.path) && local.content != file.content);
+                    match local {
+                        | Some(local) => {
+                            conflicts.push(RefreshConflict {
+                                path: local.path.clone(),
+                                upstream: Some(file.content.clone()),
+                            });
+                            files.push(held_file(&file.path, local));
+                        }
+                        | None => files.push(file.clone()),
+                    }
+                    (conflicts, files)
+                });
+                // Files the reload no longer lists: edited files and local additions stay, unedited upstream files go.
+                let remaining = current
+                    .iter()
+                    .filter(|(path, _)| !listed.contains(*path) && (changed(path) || !upstream.contains(*path)))
+                    .collect::<Vec<_>>();
+                conflicts.extend(
+                    remaining
+                        .iter()
+                        .filter(|(path, _)| upstream.contains(*path))
+                        .map(|(_, file)| RefreshConflict {
+                            path: file.path.clone(),
+                            upstream: None,
+                        }),
+                );
+                let files = fetched
+                    .into_iter()
+                    .chain(
+                        reused
+                            .iter()
+                            .filter_map(|path| current.get(path.as_str()).map(|file| held_file(path, file))),
+                    )
+                    .chain(remaining.iter().map(|(path, file)| held_file(path, file)))
+                    .collect::<Vec<_>>();
+                let before = base.file_contents();
+                let refreshed = Selection {
+                    files,
+                    skipped: selection.skipped,
+                };
+                if missing {
+                    Err("The workspace changed while the bucket refreshed. Existing sources are unchanged; refresh again.".into())
+                } else {
+                    base.with_bucket(refreshed, bucket).map(|mut next| {
+                        let unchanged = next
+                            .files
+                            .iter()
+                            .filter(|file| {
+                                file.path.starts_with(&scope) && before.get(&file.path).is_some_and(|content| Arc::ptr_eq(content, &file.content))
+                            })
+                            .filter_map(|file| base.validations.get(&file.path).map(|result| (file.path.clone(), result.clone())))
+                            .collect::<Vec<_>>();
+                        next.validations.extend(unchanged);
+                        (next, conflicts)
+                    })
+                }
+            }
+            | None => base.with_bucket(selection, bucket).map(|next| (next, Vec::new())),
+        }
+    }
+    /// Settle one refresh `conflict`: keep the local file, or take the upstream body, removing the file when upstream removed it.
+    ///
+    /// Selection and other files are kept. Fails only when the upstream body would break the workspace limits.
+    pub fn with_resolution(&self, conflict: &RefreshConflict, resolution: Resolution) -> Result<Self, String> {
+        match (resolution, conflict.upstream.clone()) {
+            | (Resolution::Upstream, Some(content)) => {
+                let file = SuppliedFile {
+                    path: conflict.path.clone(),
+                    content,
+                };
+                self.with_file(file)
+            }
+            | (Resolution::Upstream, None) => {
+                let mut next = self.clone();
+                next.files.retain(|file| file.path != conflict.path);
+                next.validations.remove(&conflict.path);
+                next.selected = next
+                    .selected
+                    .filter(|path| *path != conflict.path)
+                    .or_else(|| next.files.first().map(|file| file.path.clone()));
+                Ok(next)
+            }
+            | (Resolution::Both | Resolution::Local, _) => Ok(self.clone()),
+        }
     }
     /// Keep a changed file's last validation only as a stale marker, so Portfolio lists it as not validated.
     pub fn with_stale_validation(self, path: &str) -> Self {
@@ -1246,6 +1407,10 @@ impl WorkspaceSource {
                 | "gitlab" => Some(format!("https://{host}/{project}/-/blob/{}/{path}", self.revision)),
                 | _ => None,
             })
+    }
+    /// Whether `other` names the same repository location at any revision, so loading it refreshes this bucket.
+    pub fn same_place(&self, other: &Self) -> bool {
+        self.kind == other.kind && self.host == other.host && self.project == other.project && self.path == other.path
     }
 }
 /// Current status, without inferring one from missing metadata.

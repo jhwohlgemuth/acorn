@@ -1,7 +1,7 @@
 //! ACORN's Dioxus browser composition root
 extern crate alloc;
 pub(crate) use acorn_web::media;
-use acorn_web::session::{FileSet, StorageBaseline, StoredChanges, SuppliedFile, Workspace};
+use acorn_web::session::{BucketStorage, FileSet, StorageBaseline, StoredChanges, SuppliedFile, Workspace};
 pub(crate) use acorn_web::url_intent;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
@@ -25,6 +25,7 @@ mod results;
 mod sample;
 mod script;
 mod skill;
+mod slideshow;
 mod snapshot;
 mod software;
 mod syntax;
@@ -276,6 +277,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/details.js") }
         document::Script { src: asset!("/assets/carousel.js") }
         document::Script { src: asset!("/assets/remote.js") }
+        document::Script { src: asset!("/assets/scroll-top.js") }
         document::Script { src: asset!("/assets/workspace-storage.js") }
         document::Script { src: asset!("/assets/dashboard-layout.js") }
         document::Script { src: asset!("/assets/graph.js"), "data-layout": asset!("/assets/graph-force.js") }
@@ -345,7 +347,12 @@ async fn hydrate(
             },
         );
         let reported = prefix.clone();
-        let answer = script::hydrate_bucket(&bucket, move |progress| {
+        let keep = workspace
+            .peek()
+            .buckets
+            .get(&prefix)
+            .is_some_and(|held| held.storage != BucketStorage::Remote);
+        let answer = script::hydrate_bucket(&bucket, keep, move |progress| {
             let completed = progress
                 .get("completed")
                 .and_then(serde_json::Value::as_u64)

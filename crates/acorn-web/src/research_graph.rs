@@ -54,6 +54,17 @@ pub(crate) struct MetricSpectrum {
     pub(crate) max: f64,
     pub(crate) position: f64,
 }
+impl MetricSpectrum {
+    /// Which end of the track the score sits at: `min`, `max`, or `inside` between them, including when every score is equal.
+    pub(crate) fn edge(&self) -> &'static str {
+        let spread = self.max > self.min;
+        match (spread, self.position) {
+            | (true, position) if position <= 0.0 => "min",
+            | (true, position) if position >= 100.0 => "max",
+            | _ => "inside",
+        }
+    }
+}
 /// Undirected analysis input: relationship endpoints as indices into the graph's node order.
 pub(crate) fn analysis_request(graph: &ResearchGraph) -> GraphAnalysisRequest {
     let indices: BTreeMap<&str, usize> = graph.nodes.iter().enumerate().map(|(index, node)| (node.id.as_str(), index)).collect();
@@ -168,7 +179,7 @@ fn focus_radius_limit(graph: Option<&ResearchGraph>, parameters: Option<GraphPar
         |parameters| parameters.diameter.max(1),
     )
 }
-/// One score with a bar placing it between the smallest and largest score of its kind.
+/// One score with a bar placing it between the smallest and largest score of its kind, labeled at each end by value only.
 #[component]
 pub(crate) fn GraphMetricCard(label: &'static str, metric: &'static str, score: f64, spectrum: MetricSpectrum) -> Element {
     let value = format!("{score:.2}");
@@ -182,11 +193,11 @@ pub(crate) fn GraphMetricCard(label: &'static str, metric: &'static str, score: 
             dd {
                 span { class: "graph-score", "{value}" }
                 div { class: "graph-spectrum-track", role: "img", "aria-label": "{description}", style: "{position}",
-                    span { class: "graph-spectrum-marker", "aria-hidden": "true" }
+                    span { class: "graph-spectrum-marker", "data-edge": spectrum.edge(), "aria-hidden": "true" }
                 }
                 div { class: "graph-spectrum-scale", "aria-hidden": "true",
-                    span { "Smallest {minimum}" }
-                    span { "Largest {maximum}" }
+                    span { "{minimum}" }
+                    span { "{maximum}" }
                 }
             }
         }
@@ -822,6 +833,7 @@ pub(crate) fn ResearchGraphPage() -> Element {
                 } } }
                 }
                 }
+                    ui::ScrollTopButton {}
                 }
                 }
             }

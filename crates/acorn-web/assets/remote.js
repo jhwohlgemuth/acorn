@@ -1,5 +1,5 @@
 // Keep file, files and total in step with FILE_LIMIT, FILE_COUNT and TOTAL_LIMIT in src/session.rs.
-const remoteLimits = { batch: 50, concurrency: 6, entries: 100000, file: 16 * 1024 * 1024, files: 10000, gitlabConcurrency: 2, idle: 90000, listing: 64 * 1024 * 1024, total: 256 * 1024 * 1024 };
+const remoteLimits = { batch: 50, concurrency: 6, entries: 100000, file: 16 * 1024 * 1024, files: 10000, gitlabConcurrency: 2, idle: 90000, keptBatch: 50, keptDelay: 1000, listing: 64 * 1024 * 1024, total: 256 * 1024 * 1024 };
 class RemoteAccessError extends Error {}
 class RemoteIntegrityError extends Error {}
 class RemoteRateLimitError extends RemoteAccessError {
@@ -199,19 +199,49 @@ function createRemoteLoader() {
         // Fetch the manifest `entries` ({ path, blob }, paths as the repository names them) of a pinned `source` again, as a
         // restored `remote` bucket needs. Returns `{ files: [{ path, content, blob }], unavailable: [{ path, reason }] }`;
         // a failure marks its file unavailable and never drops the others.
-        async hydrate(source, entries, onProgress = () => {}) {
+        // `onBodies`, when given, receives decoded bodies ({ path, content, blob }) in batches as they arrive: when a batch
+        // fills, or a second after its first body, so a caller keeps them even if a slow file holds up the rest. The answer
+        // waits until every batch it returned has settled.
+        async hydrate(source, entries, onProgress = () => {}, onBodies = null) {
             const token = credentials.read(source.kind, source.kind === "github" ? "github.com" : source.host)?.token || "";
             let completed = 0;
+            const decoded = Array.from({ length: entries.length });
+            const decode = (index, bytes) => {
+                const entry = entries[index];
+                const binary = window.acornWorkspace.assetMime(entry.path);
+                decoded[index] ??= binary ? window.acornWorkspace.assetContent(entry.path, bytes) : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+                return decoded[index];
+            };
+            let batch = [];
+            let timer;
+            const delivered = [];
+            const flush = () => {
+                clearTimeout(timer);
+                timer = undefined;
+                const ready = batch;
+                batch = [];
+                if (onBodies && ready.length) delivered.push(Promise.resolve().then(() => onBodies(ready)));
+            };
+            const settled = (result, index) => {
+                completed += 1;
+                onProgress({ completed, total: entries.length });
+                if (onBodies && result?.bytes) {
+                    try { batch.push({ path: entries[index].path, content: decode(index, result.bytes), blob: entries[index].blob }); } catch {}
+                    if (batch.length >= remoteLimits.keptBatch) flush();
+                    else timer ??= setTimeout(flush, remoteLimits.keptDelay);
+                }
+            };
             onProgress({ completed, total: entries.length });
-            const fetched = await fetchRemoteBlobs(source, entries, { token, onSettled: () => { completed += 1; onProgress({ completed, total: entries.length }); } });
+            const fetched = await fetchRemoteBlobs(source, entries, { token, onSettled: settled });
+            flush();
+            await Promise.allSettled(delivered);
             const files = [];
             const unavailable = [];
             fetched.forEach((result, index) => {
                 const entry = entries[index];
                 try {
                     if (result.error) throw result.error;
-                    const binary = window.acornWorkspace.assetMime(entry.path);
-                    const content = binary ? window.acornWorkspace.assetContent(entry.path, result.bytes) : new TextDecoder("utf-8", { fatal: true }).decode(result.bytes);
+                    const content = decode(index, result.bytes);
                     files.push({ path: entry.path, content, blob: entry.blob });
                 } catch (error) {
                     const reason = String(error?.message || "The file could not be read.");
@@ -220,7 +250,9 @@ function createRemoteLoader() {
             });
             return { files, unavailable };
         },
-        async load(input, branch, onProgress = () => {}, scope = "bucket") {
+        // `held` lists, per loaded bucket, the manifest entries whose bodies the workspace holds ({ source, entries }); a
+        // refresh of that bucket does not fetch them again while their blob id is unchanged.
+        async load(input, branch, onProgress = () => {}, scope = "bucket", held = []) {
             window.acornWorkspace.cancel();
             const controller = new AbortController();
             active = controller;
@@ -235,9 +267,12 @@ function createRemoteLoader() {
                 history.remember(input, branch);
                 const host = source.credentialHost;
                 token = credentials.read(source.kind, host)?.token || "";
+                const origin = new URL(source.origin).host;
+                const match = (Array.isArray(held) ? held : []).find((bucket) => bucket?.source?.kind === source.kind && bucket.source.host === origin && bucket.source.project === source.project && bucket.source.path === source.path);
+                const known = new Map((Array.isArray(match?.entries) ? match.entries : []).map((entry) => [entry.path, entry]));
                 return await loadRemoteBucket(source, controller.signal, fetch, token, progress => {
                     if (active === controller && !controller.signal.aborted) { arm(); onProgress(progress); }
-                });
+                }, known);
             }
             catch (error) {
                 const message = controller.signal.aborted ? "Remote load cancelled or stalled without progress. Your previous session is unchanged." : error instanceof TypeError ? "Could not load this repository. Check the URL, network connection and the server’s CORS settings." : error instanceof SyntaxError ? "The repository returned invalid data." : error.message;
@@ -302,7 +337,9 @@ function createRepositoryCredentials(storage = () => window.sessionStorage, secu
         },
     };
 }
-async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onProgress = () => {}) {
+// `known` maps repository paths to manifest entries whose bodies the caller holds: an entry whose blob id is unchanged is not
+// fetched again, and its path is returned in `reused` with its entry in the manifest.
+async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onProgress = () => {}, known = new Map()) {
     let base = source.kind === "github" ? `${source.origin}/repos/${source.project.split("/").map(encodeURIComponent).join("/")}` : `${source.origin}/api/v4/projects/${encodeURIComponent(source.project)}`;
     const json = async (path) => JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode((await request(path)).bytes));
 
@@ -410,23 +447,31 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     const candidates = entries.filter((entry) => entry.type === "blob" && entry.mode !== "120000" && typeof entry.path === "string" && inside(entry.path));
     const reasons = { unsupported: 0, fileLimit: 0, invalidContent: 0, unavailable: 0, totalLimit: 0 };
     const rejected = [];
-    const accepted = candidates.filter((entry) => {
+    const listed = candidates.filter((entry) => {
         if (!source.acre && !window.acornWorkspace.validPath(entry.path)) { reasons.unsupported += 1; return false; }
         if (entry.size !== undefined && entry.size > remoteLimits.file) { reasons.fileLimit += 1; rejected.push({ path: entry.path, reason: "larger than 16 MiB" }); return false; }
         return true;
     }).sort((a, b) => a.path.localeCompare(b.path));
-    if (accepted.length > remoteLimits.files) throw new Error(`More than ${remoteLimits.files.toLocaleString("en-US")} supported files. Choose a smaller folder.`);
-    const slots = Array.from({ length: accepted.length });
-    // Manifest entries for the stored files: workspace-relative path, byte size, git blob id from the listing and media type.
-    const described = Array.from({ length: accepted.length });
+    if (listed.length > remoteLimits.files) throw new Error(`More than ${remoteLimits.files.toLocaleString("en-US")} supported files. Choose a smaller folder.`);
     const identity = (entry) => {
         const id = entry.sha || entry.id || "";
         return /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/i.test(id) ? id.toLowerCase() : null;
     };
-    let skipped = candidates.length - accepted.length;
+    const held = (entry) => {
+        const entryId = identity(entry);
+        const kept = known.get(entry.path);
+        return entryId !== null && kept?.blob === entryId && Number.isSafeInteger(kept.size) && typeof kept.mime === "string" ? kept : null;
+    };
+    const reusedEntries = listed.map(held).filter(Boolean).map((entry) => ({ path: entry.path, size: entry.size, blob: entry.blob, mime: entry.mime }));
+    const accepted = listed.filter((entry) => !held(entry));
+    const slots = Array.from({ length: accepted.length });
+    // Manifest entries for the stored files: workspace-relative path, byte size, git blob id from the listing and media type.
+    const described = Array.from({ length: accepted.length });
+    let skipped = candidates.length - listed.length;
     let unavailable = 0;
     let failedRequest;
-    let total = 0;
+    let total = reusedEntries.reduce((sum, entry) => sum + entry.size, 0);
+    if (total > remoteLimits.total) throw new Error("Repository exceeds the stored total size limit.");
     let completed = 0;
     let downloaded = 0;
     const report = () => onProgress({ stage: "Downloading research files", completed, total: accepted.length, bytes: Math.max(total, downloaded) });
@@ -533,8 +578,9 @@ async function loadRemoteBucket(source, signal, fetcher = fetch, token = "", onP
     const files = slots.filter(Boolean);
     rejected.sort((a, b) => a.path.localeCompare(b.path));
     signal.throwIfAborted();
-    if (!files.length) throw failedRequest || new Error("No supported research files found at this location.");
-    return { files, manifest: described.filter(Boolean), skipped, unavailable, reasons, rejected, reference: source.ref, file: source.file, source: { kind: source.kind, host: new URL(source.origin).host, project: source.project, path: source.path, revision } };
+    if (!files.length && !reusedEntries.length) throw failedRequest || new Error("No supported research files found at this location.");
+    const manifest = [...described.filter(Boolean), ...reusedEntries].sort((a, b) => a.path.localeCompare(b.path));
+    return { files, manifest, reused: reusedEntries.map((entry) => entry.path), skipped, unavailable, reasons, rejected, reference: source.ref, file: source.file, source: { kind: source.kind, host: new URL(source.origin).host, project: source.project, path: source.path, revision } };
 }
 async function loadRemoteFile(input, maximum, signal, fetcher = fetch, workspaceFile = false) {
     const url = parseFileUrl(input);

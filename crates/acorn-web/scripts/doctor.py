@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -15,8 +16,11 @@ WASM_TARGET = "wasm32-unknown-unknown"
 
 
 def command_output(command):
+    # Resolve the program as dev.py does, so Windows shims such as npm.cmd are found.
+    executable = shutil.which(command[0])
+    resolved = [executable or command[0], *command[1:]]
     try:
-        completed = subprocess.run(command, capture_output=True, check=False, text=True)
+        completed = subprocess.run(resolved, capture_output=True, check=False, text=True)
     except OSError:
         return None
     return completed.stdout.strip() if completed.returncode == 0 else None
@@ -71,6 +75,11 @@ def is_managed_dioxus(dioxus):
 
 
 def is_port_available(port):
+    # Windows lets 127.0.0.1 bind while another process listens on 0.0.0.0, so a server that answers counts as in use.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            return False
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         try:
             listener.bind(("127.0.0.1", port))

@@ -174,11 +174,23 @@ try {
   const picker = page.waitForEvent("filechooser");
   await page.getByRole("button", {name: "Files", exact: true}).click();
   await (await picker).setFiles({name: "example.json", mimeType: "application/json", buffer: Buffer.from("{}")});
+  const defaultViewport = page.viewportSize();
+  // The open chat panel covers part of the centered Settings column on narrower windows.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const oakleySettings = page.locator("#assistant-settings");
+  const openOakleySettings = async () => {
+    await page.locator(".sidebar").getByRole("link", {name: "Settings", exact: true}).click();
+    await oakleySettings.waitFor();
+    if (!(await oakleySettings.evaluate((node) => node.open))) await oakleySettings.locator(":scope > summary").click();
+    await oakleySettings.locator(".oakley-settings").waitFor();
+  };
+  await openOakleySettings();
+  assert.equal(await page.locator("#oakley-chat").count(), 0, "Opening Settings leaves the chat closed");
   await launcher.click();
-  await page.locator("#oakley-settings > summary").click();
+  assert.equal(await page.locator("#oakley-chat .oakley-settings, #oakley-settings").count(), 0, "The chat panel has no settings of its own");
   await page.getByRole("group", {name: "Share selected file and its validation findings", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
   await page.getByText("Review content to share", { exact: true }).click();
-  await page.locator("#oakley-chat pre").filter({ hasText: "example.json" }).waitFor();
+  await oakleySettings.locator("pre").filter({ hasText: "example.json" }).waitFor();
   await page.getByRole("group", {name: "Share selected file and its validation findings", exact: true}).getByRole("button", {name: "OFF", exact: true}).click();
   await page.locator("#oakley-message").fill("Explain my metadata");
   const send = page.getByRole("button", { name: "Send", exact: true });
@@ -204,23 +216,16 @@ try {
   );
   await launcher.getByText("New reply").waitFor();
   await launcher.click();
-  await page.locator("#oakley-settings > summary").click();
   await page.getByText("Fixture grounded response", { exact: false }).waitFor();
   const chatViewport = page.viewportSize();
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 500 }]) {
     await page.setViewportSize(viewport);
-    await page.locator("#oakley-settings > summary").click();
     const conversation = page.locator(".oakley-conversation");
-    const bounds = await conversation.boundingBox();
-    await page.locator("#oakley-settings > summary").click();
-    assert.deepEqual(await conversation.boundingBox(), bounds, "Expanding Settings keeps the reply area in place");
-    assert.ok((await page.locator(".oakley-chat-body").boundingBox()).height >= 70, "Settings retain usable scrolling space on short screens");
+    assert.ok((await conversation.boundingBox()).height >= 70, "The reply area keeps usable scrolling space on short screens");
     assert.equal(await conversation.evaluate(element => {
       const bounds = element.getBoundingClientRect();
       return element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + 8));
     }), true, "Conversation with replies stays visible");
-    await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).scrollIntoViewIfNeeded();
-    assert.deepEqual(await conversation.boundingBox(), bounds, "Scrolling to the last setting keeps replies in place");
   }
   await page.setViewportSize(chatViewport);
   await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).click();
@@ -235,6 +240,9 @@ try {
   await page.getByRole("alert").filter({ hasText: "Cancelled" }).waitFor();
   await choice("Agent", "codex").click();
   assert.equal(await send.isDisabled(), true, "Changing agent resets consent");
+  await page.locator("#oakley-chat").getByRole("group", {name: "Allow Oakley to receive messages", exact: true}).getByRole("button", {name: "Allow", exact: true}).click();
+  assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "true", "Allowing in the chat grants the same consent as Settings");
+  assert.equal(await page.locator("#oakley-chat").getByRole("group", {name: "Allow Oakley to receive messages", exact: true}).count(), 0, "The chat stops asking once allowed");
   await page.getByRole("button", { name: "Clear conversation" }).click();
   assert.equal(await page.locator('[role="log"]').textContent(), "");
   await page.getByRole("group", {name: "Oakley connection", exact: true}).getByRole("button", {name: "Endpoint", exact: true}).click();
@@ -281,6 +289,7 @@ try {
   }
   await page.locator("#oakley-message").press("Escape");
   assert.equal(await launcher.getAttribute("aria-expanded"), "false");
+  await page.setViewportSize(defaultViewport);
   const navigation = await page.locator(".sidebar a.nav-item").evaluateAll(nodes => nodes.map(node => node.getAttribute("aria-label")));
   assert.equal(navigation[navigation.indexOf("Desktop") + 1], "Bot");
   const botLink = page.locator(".sidebar").getByRole("link", {name:"Bot",exact:true});

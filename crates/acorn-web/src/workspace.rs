@@ -18,7 +18,7 @@ use acorn_web::{
     presentation::{items, text},
     research_index::{CatalogSort, Project, ResearchIndex},
     search::{SearchOptions, SearchPattern},
-    session::{self, BucketStorage, FileSet, ManifestEntry, Selection, SuppliedFile, Workspace, WorkspaceBucket},
+    session::{self, BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, SuppliedFile, Workspace, WorkspaceBucket},
 };
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
@@ -73,6 +73,8 @@ pub(crate) struct PickedSelection {
 /// One downloaded repository bucket merged into a copy of a workspace, before JSON validation and commit.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct StagedBucket {
+    /// Edited files whose upstream changed or disappeared in a refresh; each keeps its local content until settled.
+    pub(crate) conflicts: Vec<RefreshConflict>,
     /// Number of files the repository returned for this bucket.
     pub(crate) downloaded: usize,
     /// The base workspace with the bucket added or refreshed; the live workspace is untouched.
@@ -150,6 +152,7 @@ impl StagedBucket {
                 Self::stage(&self.workspace, ok, value.get("manifest").unwrap_or(&Value::Null), storage)
             })
             .map(|next| Self {
+                conflicts: Vec::new(),
                 downloaded: self.downloaded.saturating_add(next.downloaded),
                 workspace: next.workspace,
             })
@@ -162,6 +165,19 @@ impl StagedBucket {
     /// limit or content rejection, lacks repository provenance, or would push the combined workspace over its limits.
     /// Each refusal is the message the bucket loader shows, and `base` is never changed.
     pub(crate) fn stage(base: &Workspace, loaded: &Value, manifest: &Value, storage: BucketStorage) -> Result<Self, String> {
+        Self::parsed(loaded, manifest, storage, false).and_then(|(selection, bucket)| {
+            let downloaded = selection.files.len();
+            base.with_bucket(selection, bucket).map(|workspace| Self {
+                conflicts: Vec::new(),
+                downloaded,
+                workspace,
+            })
+        })
+    }
+    /// The selection and bucket of one remote-loader `ok` result, or the refusal [`StagedBucket::stage`] describes.
+    ///
+    /// `reused` accepts a result with no fetched file, as a refresh that found every blob id unchanged returns.
+    fn parsed(loaded: &Value, manifest: &Value, storage: BucketStorage, reused: bool) -> Result<(Selection, WorkspaceBucket), String> {
         let entries = serde_json::from_value::<Vec<ManifestEntry>>(manifest.clone()).unwrap_or_default();
         let bucket = serde_json::from_value::<WorkspaceBucket>(
             json!({"source":loaded.get("source"),"reference":loaded.get("reference"),"file":loaded.get("file"),"storage":storage,"manifest":entries}),
@@ -185,20 +201,31 @@ impl StagedBucket {
                 .collect()
         });
         let selection = fields.map_or_else(|| loaded.clone(), Value::Object);
+        let bucket = bucket.map_err(|_| "Repository provenance or refresh selection is missing".to_string());
         match serde_json::from_value::<Selection>(selection) {
-            | Ok(selection) if selection.files.is_empty() => {
+            | Ok(selection) if selection.files.is_empty() && !reused => {
                 Err("No supported files were found in this bucket. Your previous session is unchanged.".into())
             }
             | Ok(_) if incomplete => Err(refusal),
-            | Ok(selection) => {
-                let downloaded = selection.files.len();
-                bucket
-                    .map_err(|_| "Repository provenance or refresh selection is missing".to_string())
-                    .and_then(|bucket| base.with_bucket(selection, bucket))
-                    .map(|workspace| Self { downloaded, workspace })
-            }
+            | Ok(selection) => bucket.map(|bucket| (selection, bucket)),
             | Err(_) => Err("The repository returned an invalid file selection. Your previous session is unchanged.".into()),
         }
+    }
+    /// Merge a remote-loader `reply` (`ok`, `manifest` and `reused`) onto `base`, refreshing the bucket in place when it is loaded.
+    ///
+    /// Files the reload did not fetch keep their content, and `edited` (saved paths that differ from upstream) decides which
+    /// changed files become conflicts, as [`Workspace::with_refresh`] describes. Refusals are those of [`StagedBucket::stage`].
+    pub(crate) fn refresh(base: &Workspace, reply: &Value, storage: BucketStorage, edited: &BTreeSet<String>) -> Result<Self, String> {
+        let reused = serde_json::from_value::<Vec<String>>(reply.get("reused").cloned().unwrap_or_default()).unwrap_or_default();
+        let loaded = reply.get("ok").unwrap_or(&Value::Null);
+        Self::parsed(loaded, reply.get("manifest").unwrap_or(&Value::Null), storage, !reused.is_empty()).and_then(|(selection, bucket)| {
+            let downloaded = selection.files.len();
+            base.with_refresh(selection, bucket, &reused, edited).map(|(workspace, conflicts)| Self {
+                conflicts,
+                downloaded,
+                workspace,
+            })
+        })
     }
     /// Validate the staged JSON files that have no validation yet, and return the workspace ready to commit.
     pub(crate) async fn validated(self) -> Workspace {
@@ -287,7 +314,7 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketS
                     let total = pending.entries.len();
                     changing.set(Some((prefix.clone(), format!("Fetching 0 of {total} files from the pinned commit…"))));
                     let shown = prefix.clone();
-                    let answer = script::hydrate_bucket(&pending, move |progress| {
+                    let answer = script::hydrate_bucket(&pending, false, move |progress| {
                         let completed = progress.get("completed").and_then(Value::as_u64).unwrap_or(0);
                         changing.set(Some((
                             shown.clone(),
@@ -449,6 +476,7 @@ fn FileTree(
     tool: Option<Tool>,
     onselect: Option<EventHandler<SuppliedFile>>,
     #[props(default)] modes: BTreeMap<String, SourceMode>,
+    #[props(default)] edited: BTreeSet<String>,
 ) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
@@ -473,7 +501,9 @@ fn FileTree(
                         if !MimeType::from(file.path.as_str()).is_media() { workspace.write().selected = Some(path.clone()); }
                     }
                 }
-            }, if let Some(thumbnail) = thumbnail { img { class: "file-thumb", src: thumbnail, alt: "" } } else { Icon { name: "file" } } "{name}" } }
+            }, if let Some(thumbnail) = thumbnail { img { class: "file-thumb", src: thumbnail, alt: "" } } else { Icon { name: "file" } } "{name}"
+                if edited.contains(&path) { span { class: "file-changed", title: "Edited here; differs from the repository", "changed locally" } }
+            } }
             else { details { class: if wiki { "tree-folder wiki-folder" } else { "tree-folder" }, "data-source-mode": mode.map(|mode| mode.to_string()).unwrap_or_default(),
                 summary { title: "{folder_title}",
                     if wiki { Icon { name: "planning" } } else { Icon { name: "folder-open" } }
@@ -481,7 +511,7 @@ fn FileTree(
                     if wiki { span { class: "wiki-badge", "Planning wiki" } }
                     if let Some(mode) = mode { span { class: "source-mode-badge", "{ModeLabel(mode)}" } }
                 }
-                FileTree { paths: paths.clone(), prefix: format!("{path}/"), descending, tool, onselect, modes: modes.clone() }
+                FileTree { paths: paths.clone(), prefix: format!("{path}/"), descending, tool, onselect, modes: modes.clone(), edited: edited.clone() }
             } }
         }}}
     } } }
@@ -568,6 +598,12 @@ pub(crate) fn LoadedFiles(
     let mut descending = use_signal(|| false);
     let files = use_context::<Memo<FileSet>>();
     let sources = use_memo(move || files.read().planning_sources());
+    let storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
+    // Repository files saved with content other than their upstream body, read again after every save.
+    let edited = use_resource(move || async move {
+        let _saved = storage_status.read();
+        script::edited_workspace_paths().await.unwrap_or_default()
+    });
     let snapshot = workspace();
     let modes = folder_modes(&snapshot, &sources());
     let planning = planning_summary(&sources());
@@ -620,17 +656,14 @@ pub(crate) fn LoadedFiles(
                         button { r#type: "button", title: "Only files this tool can load", "aria-pressed": available_only(), onclick: move |_| available_only.toggle(), "Available here" }
                     }
                 }
-                div { class: "result-filters loaded-files-sort", role: "group", "aria-label": "Sort files",
-                    span { class: "muted", "Sort" }
-                    for (reverse, label, title) in [(false, "A–Z", "Name A–Z"), (true, "Z–A", "Name Z–A")] {
-                        button { r#type: "button", title, "aria-pressed": descending() == reverse, onclick: move |_| descending.set(reverse), "{label}" }
-                    }
+                div { class: "loaded-files-sort",
+                    ChoiceField { label: "Sort", value: if descending() { "desc" } else { "asc" }, choices: vec![("asc".into(), "A–Z".into(), "Name A–Z"), ("desc".into(), "Z–A".into(), "Name Z–A")], width: 44, widths: Vec::new(), onchange: move |value: String| descending.set(value == "desc") }
                 }
             }
             p { class: "loaded-files-count small muted", role: "status", "{paths.len()} of {snapshot.files.len()} files shown" }
             if let Some(planning) = planning { p { class: "planning-sources small", Icon { name: "planning" } "{planning}" } }
             if paths.is_empty() { p { class: "loaded-files-empty small muted", "No matching files." } }
-            else { FileTree { paths, prefix: String::new(), descending: descending(), tool, onselect, modes } }
+            else { FileTree { paths, prefix: String::new(), descending: descending(), tool, onselect, modes, edited: edited.read().clone().unwrap_or_default() } }
         }
     } }
 }
@@ -654,6 +687,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
     let mut remote_storage = use_signal(|| *LOAD_STORAGE.peek());
     let mut remote_diagnostic = use_signal(|| Value::Null);
     let mut remote_error = use_signal(String::new);
+    let mut conflicts = use_signal(Vec::<RefreshConflict>::new);
     let mut remote_loading = use_signal(|| false);
     let mut remote_progress = use_signal(|| json!({"stage":"Connecting to repository…"}));
     let mut credential_host = use_signal(String::new);
@@ -783,7 +817,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                     button { onclick: move |_| { choose.set(false); url_open.set(true); script::focus_url_loader(); }, Icon { name: "link" } "URL" }
                 } }
             }
-            div { class: "load-tile", button { r#type: "button", class: "tile-action", "data-template-trigger": "true", "aria-expanded": templates_open(), onclick: move |_| { choose.set(false); url_open.set(false); templates_open.toggle(); }, span { class: "tile-icon", "aria-hidden": "true", Icon { name: "filecheck" } } strong { "Start from template" } small { "JSON or YAML" } } }
+            div { class: "load-tile", button { r#type: "button", class: "tile-action", "data-template-trigger": "true", "aria-expanded": templates_open(), onclick: move |_| { choose.set(false); url_open.set(false); templates_open.toggle(); }, span { class: "tile-icon template-tile-icon", "aria-hidden": "true", Icon { name: "filecheck" } } strong { "Start from template" } small { "JSON or YAML" } } }
             div { class: "load-tile", "data-workspace-drop": "true", button { class: "tile-action", onclick: move |_| { templates_open.set(false); script::pick_workspace_file(); }, span { class: "tile-icon upload-icon", "aria-hidden": "true", Icon { name: "download" } } strong { "Drop content" } small { "Drop files or folders" } } }
             if templates_open() { div { class: "home-template-picker", TemplatePicker { onselect: move |template| { templates_open.set(false); ontemplate.call(template); } } } }
         }
@@ -807,9 +841,11 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             if !remote_loading() {
             remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); message.set(String::new());
             remote_progress.set(json!({"stage":"Connecting to repository…"}));
+            let edited = script::edited_workspace_paths().await.unwrap_or_default();
             let before = workspace();
             let requested_ref = remote_ref();
-            let result = script::load_remote_bucket(&remote_url(), &requested_ref, remote_scope(), move |value| remote_progress.set(value)).await;
+            let held = Value::Array(before.held_bodies().into_iter().map(|bucket| json!({"source": bucket.source, "entries": bucket.entries})).collect());
+            let result = script::load_remote_bucket(&remote_url(), &requested_ref, remote_scope(), &held, move |value| remote_progress.set(value)).await;
             match result {
                 Ok(value) => {
                     if let Ok(saved) = serde_json::from_value::<BucketHistory>(value.get("history").cloned().unwrap_or(Value::Null)) { history.set(saved); }
@@ -826,9 +862,10 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                         acre_file.set(name); acre_preview.set(Some(read));
                     }
                     else {
-                        match StagedBucket::stage(&before, value.get("ok").unwrap_or(&Value::Null), value.get("manifest").unwrap_or(&Value::Null), remote_storage()) {
+                        match StagedBucket::refresh(&before, &value, remote_storage(), &edited) {
                             Ok(staged) => {
                                 remote_progress.set(json!({"stage":format!("Validating {} downloaded files…", staged.downloaded)}));
+                                let found = staged.conflicts.clone();
                                 let mut next = staged.validated().await;
                                 if workspace.read().files != before.files || workspace.read().buckets != before.buckets || workspace.read().source != before.source {
                                     remote_error.set("Workspace changed while loading. Existing data was preserved; try again.".into());
@@ -837,7 +874,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                     let loaded = format!("{} buckets · {} files · {} entries skipped · 0 downloads unavailable.", next.buckets.len(), next.files.len(), next.skipped);
                                     let kind = if next.skipped == 0 { "success" } else { "warning" };
                                     script::notify_dashboard(&loaded, kind);
-                                    input.set(next.content()); workspace.set(next);
+                                    input.set(next.content()); workspace.set(next); conflicts.set(found);
                                 }
                             },
                             Err(message) => remote_error.set(message),
@@ -942,7 +979,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                         remote_loading.set(true); remote_diagnostic.set(Value::Null); remote_error.set(String::new()); message.set(String::new());
                                         let before = workspace();
                                         let total = requests.len();
-                                        let mut staged = Ok(StagedBucket { downloaded: 0, workspace: before.clone() });
+                                        let mut staged = Ok(StagedBucket { conflicts: Vec::new(), downloaded: 0, workspace: before.clone() });
                                         for (index, request) in requests.iter().enumerate() {
                                             staged = match staged {
                                                 Ok(current) => {
@@ -950,7 +987,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                                     let label = format!("Bucket {} of {total}: {shown}", index.saturating_add(1));
                                                     remote_progress.set(json!({"stage": format!("{label}…")}));
                                                     let prefix = label.clone();
-                                                    let response = script::load_remote_bucket(&request.url, &request.reference, "bucket", move |mut value: Value| {
+                                                    let response = script::load_remote_bucket(&request.url, &request.reference, "bucket", &Value::Null, move |mut value: Value| {
                                                         let stage = value.get("stage").and_then(Value::as_str).unwrap_or("Loading repository…").to_owned();
                                                         if let Some(object) = value.as_object_mut() { object.insert("stage".into(), json!(format!("{prefix} · {stage}"))); }
                                                         remote_progress.set(value);
@@ -1018,6 +1055,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             } else if !remote_error().is_empty() { p { class: "error", role: "alert", "{remote_error}" } }
         }
         }
+        if !conflicts().is_empty() { RefreshConflicts { conflicts } }
         if !message().is_empty() { LoadStatus { text: message(), tone: message_tone(), ondismiss: move |_| message.set(String::new()) } }
         crate::local_source::LocalSources {}
         BucketSources { loading: remote_loading(), onrefresh: move |(url, reference, storage): (String, String, BucketStorage)| {
@@ -1432,6 +1470,63 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
 
         }
     }
+}
+/// Edited files a bucket refresh found changed or removed upstream, each with its choices; the local file stays until one is made.
+#[component]
+fn RefreshConflicts(conflicts: Signal<Vec<RefreshConflict>>) -> Element {
+    let mut workspace = use_context::<Signal<Workspace>>();
+    let mut input = use_context::<Signal<String>>();
+    let mut failure = use_signal(String::new);
+    // "Download both" saves the local and upstream text beside each other for comparison and keeps the local file.
+    let mut settle = move |conflict: RefreshConflict, resolution: Resolution| {
+        let snapshot = workspace.peek().clone();
+        let local = snapshot
+            .files
+            .iter()
+            .find(|file| file.path == conflict.path)
+            .map(|file| file.content.clone());
+        let name = conflict.path.rsplit('/').next().unwrap_or_default().to_owned();
+        let (stem, extension) = name.rsplit_once('.').unwrap_or((name.as_str(), "txt"));
+        if let (Resolution::Both, Some(local), Some(upstream)) = (resolution, local, conflict.upstream.as_deref()) {
+            script::download_result(&local, &format!("{stem}.local.{extension}"), "text/plain");
+            script::download_result(upstream, &format!("{stem}.upstream.{extension}"), "text/plain");
+        }
+        match snapshot.with_resolution(&conflict, resolution) {
+            | Ok(next) => {
+                let content = next.content();
+                if next.selected_file().is_some() && *input.peek() != content {
+                    input.set(content);
+                }
+                workspace.set(next);
+                conflicts.write().retain(|held| held.path != conflict.path);
+                failure.set(String::new());
+            }
+            | Err(message) => failure.set(message),
+        }
+    };
+    // Styled as a warning load message; dismissing it keeps every local version.
+    rsx! { div { class: "load-status refresh-conflicts", "data-tone": LoadTone::Warning.name(), role: "region", "aria-label": "Refresh conflicts",
+        span { class: "load-status-icon", "aria-hidden": "true", Icon { name: LoadTone::Warning.icon() } }
+        div { class: "load-status-body",
+        strong { "Changed here and upstream" }
+        span { "These files were edited here and changed in the repository. Your version stays until you choose." }
+        if !failure().is_empty() { p { class: "error", role: "alert", "{failure}" } }
+        ul { class: "refresh-conflict-list", for conflict in conflicts() {
+            {let removed = conflict.upstream.is_none();
+            let media = MimeType::from(conflict.path.as_str()).is_media();
+            let (keep, take, both) = (conflict.clone(), conflict.clone(), conflict.clone());
+            rsx! { li { key: "{conflict.path}", class: "refresh-conflict",
+                div { code { "{conflict.path}" } span { class: "refresh-conflict-change", if removed { " · removed upstream" } else { " · changed upstream" } } }
+                div { class: "actions refresh-conflict-actions",
+                    button { r#type: "button", onclick: move |_| settle(keep.clone(), Resolution::Local), "Keep local" }
+                    button { r#type: "button", onclick: move |_| settle(take.clone(), Resolution::Upstream), if removed { "Remove file" } else { "Take upstream" } }
+                    if !removed && !media { button { r#type: "button", onclick: move |_| settle(both.clone(), Resolution::Both), "Download both" } }
+                }
+            } }}
+        } }
+        }
+        button { r#type: "button", class: "load-status-close", "aria-label": "Dismiss refresh conflicts and keep local versions", title: "Keep all local versions", onclick: move |_| conflicts.write().clear(), Icon { name: "x" } }
+    } }
 }
 /// Readable list of repository files the remote loader rejected, capped for display.
 fn rejected_summary(rejected: Option<&Value>) -> String {

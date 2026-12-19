@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { makeDocsBanner } from "../../../scripts/generate-docs-banner.mjs";
+import { docsBanners, makeDocsBanner } from "../../../scripts/generate-docs-banner.mjs";
 
 const assets = new URL("../assets/", import.meta.url);
 const css = await readFile(new URL("app.css", assets), "utf8");
@@ -11,11 +11,16 @@ const tokens = (selector) => Object.fromEntries([...css.match(selector)[1].match
 const luminance = (color) => color.slice(1).match(/../g).map((hex) => parseInt(hex, 16) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
 
-test("documentation banner is self-contained and up to date", async () => {
-    const banner = await readFile(new URL("../../../docs/src/_assets/banner-docs.svg", assets), "utf8");
-    assert.equal(banner, await makeDocsBanner());
-    assert.match(banner, /@media \(prefers-color-scheme: dark\)/);
-    assert.doesNotMatch(banner, /href="(?!data:)/);
+test("documentation banners are self-contained and up to date", async () => {
+    for (const [variant, file] of Object.entries(docsBanners)) {
+        const banner = await readFile(new URL(`../../../docs/src/_assets/${file}`, assets), "utf8");
+        assert.equal(banner, await makeDocsBanner(variant), `${file} is regenerated`);
+        assert.doesNotMatch(banner, /href="(?!data:)/);
+    }
+    const [auto, dark, light] = await Promise.all(["auto", "dark", "light"].map((variant) => readFile(new URL(`../../../docs/src/_assets/${docsBanners[variant]}`, assets), "utf8")));
+    assert.match(auto, /@media \(prefers-color-scheme: dark\)/, "the README banner follows the system scheme");
+    assert.match(dark, /<style>\.banner-text \{ fill: #fff; \}<\/style>/, "the dark book banner always has white text");
+    assert.doesNotMatch(light, /<style>/, "the light book banner keeps its dark text");
 });
 
 test("both themes retain readable normal, hover, selected and disabled text and visible focus", () => {

@@ -36,6 +36,8 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
 | CI/build | `Makefile`, `.gitlab-ci.yml`, reusable job templates | One owner wires targets/jobs after tool-specific leaves are ready. |
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
+| assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | ASV-01 freezes it and ASV-12 retires the Node service; ACK acceptance consumes the contract unchanged. |
+| assistant service crate | `crates/acorn-assistant/` config, server and provider modules | ASV-03, ASV-10 and ASV-11 serialize on it after ASV-04 creates the crate under the Workspace graph lock. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
 ## Ready phase inventory
@@ -47,6 +49,7 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | ACK-09 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser assistant acceptance |
+| ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
@@ -65,7 +68,6 @@ The December 14 inventory has 45 ready phases and no active implementation locks
 | DIF-13 | [Bound and extend portable diff operations](refactors/acorn-diff-resource-and-api-hardening.md) | acorn-diff public API |
 | API-01 | [Complete the shared API client contract](refactors/api/shared-client-contract.md) | shared API contract |
 | BLZ-01 | [Coordinate incremental builds and reload development](refactors/blaze-development-pilot/index.md) | Blaze pilot tooling |
-| RWB-11 | [Read repository buckets on demand and scale local saving](features/remote-backed-buckets.md) | workspace bucket controls |
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |

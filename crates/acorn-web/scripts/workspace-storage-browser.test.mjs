@@ -316,6 +316,65 @@ test("schema 3 migrates schema 2, stores unchanged repository files once by blob
     } finally { await browser.close(); }
 });
 
+test("a kept bucket writes fetched bodies as they arrive, keeps them after an interruption and adopts them without a rewrite", async () => {
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.route("http://127.0.0.1:7899/**", route => route.fulfill({ body: "<!doctype html><title>storage test</title>", contentType: "text/html" }));
+        await page.goto("http://127.0.0.1:7899/");
+        await page.addScriptTag({ content: script });
+        const result = await page.evaluate(async () => {
+            const read = async () => {
+                const db = await new Promise((resolve, reject) => { const request = indexedDB.open("acorn.workspace", 3); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+                const all = (name) => new Promise((resolve, reject) => { const request = db.transaction(name).objectStore(name).getAll(); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+                const state = await new Promise((resolve, reject) => { const request = db.transaction("state").objectStore("state").get("workspace"); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+                const [files, blobs] = await Promise.all([all("files"), all("blobs")]);
+                db.close();
+                return { files: files.map((file) => `${file.path}:${file.blob ? "pointer" : "overlay"}`).sort(), blobs: blobs.length, revision: state.revision };
+            };
+            const text = (value) => new TextEncoder().encode(value);
+            const upstream = { "bucket-1/a.json": "{\"a\":1}", "bucket-1/b.json": "{\"b\":2}", "bucket-1/c.json": "{\"c\":3}" };
+            const entries = await Promise.all(Object.entries(upstream).map(async ([path, content]) => ({ path, size: text(content).byteLength, blob: await gitBlobId(text(content)), mime: "text/plain" })));
+            const blob = (path) => entries.find((entry) => entry.path === path).blob;
+            const source = { kind: "github", host: "api.github.com", project: "o/r", path: "", revision: "d".repeat(40) };
+            const metadata = (storage) => ({ buckets: { "bucket-1": { source, reference: "main", file: false, storage } }, selected: "bucket-1/a.json", validations: {}, skipped: 0 });
+            const storage = window.acornWorkspaceStorage;
+            // A restored `cached` bucket holds a.json; b.json and c.json are still being fetched.
+            await storage.saveChanges({ changed: [{ path: "bucket-1/a.json", content: upstream["bucket-1/a.json"] }], workspace: metadata("cached"), paths: ["bucket-1/a.json"], manifests: { "bucket-1": entries } });
+            const before = await read();
+            const written = await storage.keepFetched([
+                { path: "bucket-1/b.json", blob: blob("bucket-1/b.json"), content: upstream["bucket-1/b.json"] },
+                { path: "bucket-1/c.json", blob: blob("bucket-1/a.json"), content: upstream["bucket-1/c.json"] },
+                { path: "bucket-1/a.json", blob: blob("bucket-1/a.json"), content: upstream["bucket-1/a.json"] },
+            ]);
+            const afterKeep = await read();
+            // The fetch stops here (a closed tab); the next visit restores what arrived.
+            const interrupted = await createWorkspaceStorage().restore();
+            const adopted = await storage.adopt(["bucket-1/b.json"]);
+            const writes = { files: 0, blobs: 0 };
+            const put = IDBObjectStore.prototype.put;
+            IDBObjectStore.prototype.put = function (value, ...args) { if (this.name in writes) writes[this.name] += 1; return put.call(this, value, ...args); };
+            const saved = await storage.saveChanges({ changed: [], workspace: metadata("cached"), paths: ["bucket-1/a.json", "bucket-1/b.json"] });
+            IDBObjectStore.prototype.put = put;
+            // A `remote` bucket never writes bodies.
+            await storage.saveChanges({ changed: [], workspace: metadata("remote") });
+            const remote = await storage.keepFetched([{ path: "bucket-1/c.json", blob: blob("bucket-1/c.json"), content: upstream["bucket-1/c.json"] }]);
+            return { before, written, afterKeep, interrupted: interrupted.files.map((file) => file.path).sort(), adopted, saved, writes, remote };
+        });
+        assert.deepEqual(result.before.files, ["bucket-1/a.json:pointer"]);
+        assert.deepEqual(result.written, ["bucket-1/b.json"], "only a manifest file with its own blob id and no record is written");
+        assert.deepEqual(result.afterKeep.files, ["bucket-1/a.json:pointer", "bucket-1/b.json:pointer"]);
+        assert.equal(result.afterKeep.blobs, 2);
+        assert.equal(result.afterKeep.revision, result.before.revision, "a kept batch does not start a new revision");
+        assert.deepEqual(result.interrupted, ["bucket-1/a.json", "bucket-1/b.json"]);
+        assert.deepEqual(result.adopted, ["bucket-1/b.json"]);
+        assert.equal(result.saved, "saved");
+        assert.deepEqual(result.writes, { files: 0, blobs: 0 }, "an adopted body is not written again");
+        assert.deepEqual(result.remote, []);
+    } finally {
+        await browser.close();
+    }
+});
 test("a remote bucket stores only its manifest and edits, restores without bodies, adopts fetched bodies and serves reverts from memory", async () => {
     const browser = await chromium.launch();
     try {
@@ -343,6 +402,7 @@ test("a remote bucket stores only its manifest and edits, restores without bodie
             const first = window.acornWorkspaceStorage;
             const saved = await first.saveChanges({ changed: files, workspace: metadata("remote"), paths, manifests: { "bucket-1": entries } });
             const loaded = await read();
+            const editedFirst = await first.edited();
             // A reload: a new window with no bodies in memory.
             const second = createWorkspaceStorage();
             const restored = await second.restore();
@@ -361,6 +421,7 @@ test("a remote bucket stores only its manifest and edits, restores without bodie
             const reverted = await first.saveChanges({ changed: [{ path: "bucket-1/c.json", content: upstream["bucket-1/c.json"] }] });
             const notice = first.changeNotice();
             const afterRevert = await read();
+            const editedAfterRevert = await first.edited();
             const applied = await second.restoreChanges(notice);
             const cold = await createWorkspaceStorage().restore();
             // Promotion writes every body; moving between kept modes changes only the manifest; demotion collects bodies again.
@@ -368,6 +429,7 @@ test("a remote bucket stores only its manifest and edits, restores without bodie
             const promoted = await first.saveChanges({ changed: [], workspace: metadata("saved") });
             const kept = await read();
             const keptBytes = await first.bucketBytes();
+            const editedKept = await first.edited();
             IDBObjectStore.prototype.put = function (value, ...args) { if (this.name in writes) writes[this.name] += 1; return put.call(this, value, ...args); };
             writes.files = 0;
             writes.blobs = 0;
@@ -387,7 +449,7 @@ test("a remote bucket stores only its manifest and edits, restores without bodie
                 saved, loaded, restoredPaths, manifest, adopted, unchanged, writes, caughtUp: Boolean(caughtUp.full), reverted, afterRevert,
                 applied: { full: Boolean(applied.full), changed: applied.changed?.map((file) => [file.path, file.content]) },
                 coldPaths: cold.files.map((file) => file.path),
-                remoteBytes, promoted, kept, keptBytes, cached, cachedWrites, cachedMode, demoted, collected, fallbackSaved,
+                editedFirst, editedAfterRevert, editedKept, remoteBytes, promoted, kept, keptBytes, cached, cachedWrites, cachedMode, demoted, collected, fallbackSaved,
                 fallbackFiles: raw.workspace.files.map((file) => file.path), fallbackManifest: raw.workspace.buckets["bucket-1"].manifest ?? null, fallbackManifests: raw.manifests.map((entry) => [entry.bucket, entry.mode, entry.entries.length]),
                 fallbackRestored: [fallbackRestored.files.map((file) => file.path), fallbackRestored.buckets["bucket-1"].manifest.length],
             };
@@ -411,6 +473,9 @@ test("a remote bucket stores only its manifest and edits, restores without bodie
         assert.deepEqual(result.coldPaths, ["local.json"], "a cold window holds no remote body until it fetches");
         assert.equal(result.promoted, "saved");
         assert.deepEqual([result.kept.files, result.kept.blobs, result.kept.manifests[0].mode], [["bucket-1/a.json", "bucket-1/b.json", "bucket-1/c.json", "local.json"], 3, "saved"]);
+        assert.deepEqual(result.editedFirst, ["bucket-1/c.json"], "only the edited bucket file is changed locally; local files are not listed");
+        assert.deepEqual(result.editedAfterRevert, []);
+        assert.deepEqual(result.editedKept, [], "pointers of a kept bucket are not edits");
         assert.deepEqual(result.remoteBytes, { "bucket-1": 0 }, "an unchanged remote bucket keeps nothing");
         assert.deepEqual(result.keptBytes, { "bucket-1": 21 });
         assert.equal(result.cached, "saved");

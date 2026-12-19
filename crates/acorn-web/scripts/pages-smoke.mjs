@@ -147,7 +147,7 @@ try {
     await touchPage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     await touchPage.locator("#assistant-settings > summary").tap();
     await touchPage.locator("#assistant-settings[open]").waitFor();
-    assert.ok(await touchPage.locator("#assistant-settings .syntax-theme-choices button").evaluateAll((buttons) => buttons.length === 2 && buttons.every((button) => button.getBoundingClientRect().bottom + 2 < document.querySelector("#assistant-settings").getBoundingClientRect().bottom)), "Oakley visibility buttons fit inside the open section on touch screens");
+    assert.ok(await touchPage.locator("#assistant-settings .oakley-visibility button").evaluateAll((buttons) => buttons.length === 2 && buttons.every((button) => button.getBoundingClientRect().bottom + 2 < document.querySelector("#assistant-settings").getBoundingClientRect().bottom)), "Oakley visibility buttons fit inside the open section on touch screens");
     await touchPage.locator("#nav-toggle").tap();
     await touchPage.locator('#workspace-navigation nav a[title="Review"]').tap();
     await touchPage.getByRole("heading", { name: "Review", exact: true }).waitFor();

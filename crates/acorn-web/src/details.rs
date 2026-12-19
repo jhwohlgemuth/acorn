@@ -3,14 +3,16 @@ use crate::media::ImageCarousel;
 use crate::planning;
 use crate::results::ResultView;
 use crate::script;
+use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::{CodeBlock, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
-use crate::ui::{Icon, Route};
+use crate::ui::{Icon, Route, ScrollTopButton};
 use acorn_core::util::MimeType;
 use acorn_schema::planning::Plan;
 use acorn_web::research_index::{Project, ResearchIndex};
 use acorn_web::{
     geospatial::Marker,
+    media::Slide,
     operations::Tool,
     presentation::text,
     session::{self, SuppliedFile, Workspace},
@@ -20,6 +22,12 @@ use bon::Builder;
 use dioxus::prelude::*;
 use serde_json::Value;
 
+/// Element ID of the full-screen button over the drawer's images, refocused when the slideshow closes.
+const EXPAND_ID: &str = "details-images-expand";
+/// Element ID wrapping the drawer's inline image carousel, read for the image to open full screen.
+const IMAGES_ID: &str = "details-images";
+/// Element ID of the full-screen image overlay, focused when it opens so keyboard controls work at once.
+const SLIDESHOW_ID: &str = "image-slideshow";
 /// One details drawer tab; [`DetailTab::name`] is the stable element ID suffix.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum DetailTab {
@@ -358,7 +366,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                         | _ => rsx! {
                             if let Some(finding) = &detail.finding { FindingOverview { finding: finding.clone(), value: detail.value.clone() } }
                             else if let Some(project) = &detail.project {
-                                ImageCarousel { slides: snapshot.project_slides(&project.paths), label: project.title.clone(), compact: false }
+                                ImageGallery { slides: snapshot.project_slides(&project.paths), label: project.title.clone() }
                                 if !project.summary.is_empty() { p { class: "details-description", "{project.summary}" } }
                                 dl { class: "details-facts", div { dt { "Identifier" } dd { "{project.id}" } } div { dt { "Activities" } dd { "{project.paths.len()}" } } }
                                 h3 { class: "details-section-title", "Organizations" }
@@ -389,7 +397,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                                     }
                                 }
                             } else if let Some(value) = &detail.value {
-                                if let Some(path) = detail.path.as_deref() { ImageCarousel { slides: snapshot.slides(path, value), label: detail.title.clone(), compact: false } }
+                                if let Some(path) = detail.path.as_deref() { ImageGallery { slides: snapshot.slides(path, value), label: detail.title.clone() } }
                                 ActivityOverview { value: value.clone() }
                                 if let Some(path) = detail.path.as_deref() { if !index.related(path).is_empty() {
                                     h3 { class: "details-section-title", "Related activities" }
@@ -403,6 +411,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                             } else { div { class: "details-empty", Icon { name: "code" } h3 { "File preview" } p { "Open Source to read this file. Its original content is preserved." } } }
                         },
                     } }
+                    ScrollTopButton {}
                 }
                 if detail.marker.is_none() && !standalone {
                     footer { class: "details-footer", button { class: "primary", onclick: move |_| {
@@ -496,6 +505,35 @@ fn identifier_href(identifier: &str) -> Option<String> {
         Some(format!("https://doi.org/{identifier}"))
     } else {
         None
+    }
+}
+/// A project's or activity's image carousel with a [`FullScreenButton`] over it, which opens every image in the shared
+/// [`Slideshow`] at the image showing. Placeholder-only carousels get no button.
+#[component]
+fn ImageGallery(slides: Vec<Slide>, label: String) -> Element {
+    let mut shown = use_signal(|| None::<usize>);
+    let expandable = slides.iter().any(|slide| !slide.is_placeholder());
+    let expand = move |_| {
+        spawn(async move {
+            let index = script::carousel_index(IMAGES_ID).await.unwrap_or_default();
+            shown.set(Some(index));
+        });
+    };
+    rsx! {
+        div { id: IMAGES_ID, class: "details-images",
+            ImageCarousel { slides: slides.clone(), label: label.clone() }
+            if expandable { FullScreenButton { id: EXPAND_ID, label: "images of {label}", class: "details-images-expand", onclick: expand } }
+        }
+        if let Some(start) = shown() {
+            Slideshow { id: SLIDESHOW_ID, label: label.clone(), item: "image", count: slides.len(), start, shown, return_focus: EXPAND_ID,
+                for (index, slide) in slides.iter().enumerate() {
+                    figure { class: "carousel-slide", "data-slide-index": index,
+                        div { class: "slideshow-stage", img { class: "slideshow-image", src: "{slide.src()}", alt: "{slide.alt()}" } }
+                        figcaption { "{slide.caption()}" }
+                    }
+                }
+            }
+        }
     }
 }
 fn metadata<'a>(value: &'a Value, field: &str) -> &'a Value {

@@ -8,7 +8,8 @@ use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
 use acorn_web::session::{
-    BucketStorage, FileSet, ManifestEntry, Selection, StorageBaseline, StoredChanges, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource,
+    BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, StorageBaseline, StoredChanges, SuppliedFile, Workspace,
+    WorkspaceBucket, WorkspaceSource,
 };
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -49,6 +50,35 @@ fn planning_workspace() -> Workspace {
     }
 }
 /// A `remote` bucket loaded with a manifest that also lists a file the loader refused and an entry with an invalid blob id.
+/// A bucket at revision `revision` listing `entries` (path, blob digit), loaded as a manifest with those bodies.
+fn refreshable(revision: &str, entries: &[(&str, &str)]) -> (Selection, WorkspaceBucket) {
+    let selection = Selection {
+        files: entries.iter().map(|(path, digit)| supplied(path, &format!("{path}@{digit}"))).collect(),
+        skipped: 0,
+    };
+    let bucket = WorkspaceBucket {
+        source: WorkspaceSource {
+            kind: "github".into(),
+            host: "api.github.com".into(),
+            project: "org/repo".into(),
+            path: String::new(),
+            revision: revision.repeat(40),
+        },
+        reference: "main".into(),
+        file: false,
+        storage: BucketStorage::Saved,
+        manifest: entries
+            .iter()
+            .map(|(path, digit)| ManifestEntry {
+                path: (*path).into(),
+                size: 4,
+                blob: digit.repeat(40),
+                mime: "text/plain".into(),
+            })
+            .collect(),
+    };
+    (selection, bucket)
+}
 fn remote_workspace() -> Workspace {
     let entry = |path: &str, digit: &str| ManifestEntry {
         path: path.into(),
@@ -192,6 +222,18 @@ fn test_folder_modes_label_project_standalone_and_no_wiki_folders() {
         ..workspace.clone()
     };
     assert!(folder_modes(&research, &research.planning_sources()).is_empty());
+}
+#[test]
+fn test_held_bodies_list_present_manifest_entries_relative_to_their_bucket() {
+    let held = without_bodies(&remote_workspace(), &["bucket-1/a.json"]).held_bodies();
+    assert_eq!(held.len(), 1);
+    let bucket = held.first().unwrap();
+    assert_eq!(bucket.prefix, "bucket-1");
+    assert_eq!(bucket.entries.iter().map(|entry| entry.path.as_str()).collect::<Vec<_>>(), ["a.json"]);
+    assert!(remote_workspace()
+        .pending_bodies()
+        .iter()
+        .all(|pending| pending.entries.iter().all(|entry| entry.path == "missing.json")));
 }
 #[test]
 fn test_loaded_file_matches_page_input() {
@@ -573,6 +615,134 @@ fn test_with_bucket_namespaces_the_loader_manifest() {
         ["bucket-1/a.json", "bucket-1/b.json"],
         "entries for refused files and invalid blob ids are dropped, and the rest sorted into the namespace"
     );
+}
+#[test]
+fn test_with_refresh_keeps_edits_and_reused_files_and_reports_conflicts() {
+    let (selection, bucket) = refreshable(
+        "a",
+        &[
+            ("same.md", "1"),
+            ("edited.md", "2"),
+            ("gone-edited.md", "3"),
+            ("gone.md", "4"),
+            ("plain.md", "5"),
+        ],
+    );
+    let loaded = Workspace::default().with_bucket(selection, bucket).unwrap();
+    let edited = ["bucket-1/edited.md", "bucket-1/gone-edited.md", "bucket-1/local.md"]
+        .map(String::from)
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    let mut base = ["edited.md", "gone-edited.md", "local.md"].iter().fold(loaded, |next, path| {
+        next.with_file(supplied(&format!("bucket-1/{path}"), "mine")).unwrap()
+    });
+    base.validations.insert("bucket-1/same.md".into(), json!({"valid": true}));
+    base.selected = Some("bucket-1/edited.md".into());
+    let same = base.files.iter().find(|file| file.path == "bucket-1/same.md").unwrap().content.clone();
+    // The new commit changes edited.md and plain.md, removes both gone files, adds new.md and keeps same.md.
+    let (fetched, next_bucket) = refreshable("b", &[("edited.md", "6"), ("plain.md", "7"), ("new.md", "8"), ("same.md", "1")]);
+    let fetched = Selection {
+        files: fetched.files.into_iter().filter(|file| file.path != "same.md").collect(),
+        skipped: 0,
+    };
+    let (next, conflicts) = base.with_refresh(fetched, next_bucket, &["same.md".into()], &edited).unwrap();
+    let contents = next
+        .files
+        .iter()
+        .map(|file| (file.path.as_str(), &*file.content))
+        .collect::<BTreeMap<_, _>>();
+    assert_eq!(
+        contents,
+        BTreeMap::from([
+            ("bucket-1/edited.md", "mine"),
+            ("bucket-1/gone-edited.md", "mine"),
+            ("bucket-1/local.md", "mine"),
+            ("bucket-1/new.md", "new.md@8"),
+            ("bucket-1/plain.md", "plain.md@7"),
+            ("bucket-1/same.md", "same.md@1"),
+        ])
+    );
+    assert!(
+        Arc::ptr_eq(&next.files.iter().find(|file| file.path == "bucket-1/same.md").unwrap().content, &same),
+        "reused files keep their content"
+    );
+    assert_eq!(
+        next.validations.get("bucket-1/same.md"),
+        Some(&json!({"valid": true})),
+        "unchanged files keep their validation"
+    );
+    assert_eq!(next.selected.as_deref(), Some("bucket-1/edited.md"));
+    assert_eq!(next.buckets.get("bucket-1").unwrap().source.revision, "b".repeat(40));
+    assert_eq!(
+        conflicts,
+        [
+            RefreshConflict {
+                path: "bucket-1/edited.md".into(),
+                upstream: Some("edited.md@6".into()),
+            },
+            RefreshConflict {
+                path: "bucket-1/gone-edited.md".into(),
+                upstream: None,
+            },
+        ]
+    );
+}
+#[test]
+fn test_with_refresh_refuses_when_a_reused_file_is_gone() {
+    let (selection, bucket) = refreshable("a", &[("same.md", "1")]);
+    let base = Workspace::default().with_bucket(selection, bucket).unwrap();
+    let (_, next_bucket) = refreshable("b", &[("same.md", "1"), ("other.md", "2")]);
+    let refused = base.with_refresh(Selection::default(), next_bucket, &["other.md".into()], &BTreeSet::new());
+    assert!(refused.unwrap_err().contains("changed while the bucket refreshed"));
+}
+#[test]
+fn test_with_refresh_replaces_a_bucket_without_a_manifest() {
+    let (selection, bucket) = refreshable("a", &[("old.md", "1")]);
+    let base = Workspace::default()
+        .with_bucket(
+            selection,
+            WorkspaceBucket {
+                manifest: Arc::default(),
+                ..bucket
+            },
+        )
+        .unwrap();
+    let (fetched, next_bucket) = refreshable("b", &[("new.md", "2")]);
+    let edited = BTreeSet::from(["bucket-1/old.md".to_owned()]);
+    let (next, conflicts) = base.with_refresh(fetched, next_bucket, &[], &edited).unwrap();
+    assert_eq!(next.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(), ["bucket-1/new.md"]);
+    assert!(conflicts.is_empty());
+}
+#[test]
+fn test_with_resolution_takes_or_keeps_the_local_file() {
+    let (selection, bucket) = refreshable("a", &[("a.md", "1"), ("b.md", "2")]);
+    let base = Workspace::default()
+        .with_bucket(selection, bucket)
+        .unwrap()
+        .with_file(supplied("bucket-1/a.md", "mine"))
+        .unwrap();
+    let changed = RefreshConflict {
+        path: "bucket-1/a.md".into(),
+        upstream: Some("theirs".into()),
+    };
+    let removed = RefreshConflict {
+        path: "bucket-1/b.md".into(),
+        upstream: None,
+    };
+    let content = |workspace: &Workspace, path: &str| workspace.files.iter().find(|file| file.path == path).map(|file| file.content.to_string());
+    let taken = base.with_resolution(&changed, Resolution::Upstream).unwrap();
+    assert_eq!(content(&taken, "bucket-1/a.md").as_deref(), Some("theirs"));
+    assert_eq!(
+        content(&base.with_resolution(&changed, Resolution::Local).unwrap(), "bucket-1/a.md").as_deref(),
+        Some("mine")
+    );
+    assert_eq!(
+        content(&base.with_resolution(&changed, Resolution::Both).unwrap(), "bucket-1/a.md").as_deref(),
+        Some("mine")
+    );
+    let dropped = base.with_resolution(&removed, Resolution::Upstream).unwrap();
+    assert_eq!(content(&dropped, "bucket-1/b.md"), None);
+    assert!(dropped.selected.as_deref().is_none_or(|path| path != "bucket-1/b.md"));
 }
 #[test]
 fn test_with_storage_changes_only_the_named_bucket() {

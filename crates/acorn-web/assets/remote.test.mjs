@@ -688,6 +688,22 @@ test("a tokenless GitHub bucket over 60 files reads bodies at the commit and ret
     assert.deepEqual(JSON.parse(JSON.stringify(result.manifest[0])), { path: "data/rad-00.json", size: Buffer.byteLength(files["data/rad-00.json"]), blob: gitBlob(files["data/rad-00.json"]), mime: "text/plain" });
     assert.equal(result.manifest.length, 61);
 });
+test("a refresh fetches only files whose blob id changed and reports the rest as reused", async () => {
+    const files = { "data/same.json": "{}", "data/changed.json": '{"b":2}', "data/new.json": '{"c":3}' };
+    const seen = [];
+    const known = new Map([
+        ["data/same.json", { path: "data/same.json", size: 2, blob: gitBlob("{}"), mime: "text/plain" }],
+        ["data/changed.json", { path: "data/changed.json", size: 7, blob: gitBlob('{"b":1}'), mime: "text/plain" }],
+        ["data/gone.json", { path: "data/gone.json", size: 2, blob: gitBlob("[]"), mime: "text/plain" }],
+    ]);
+    const result = await verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, githubBucket(files, (url) => seen.push(url)), "", () => {}, known);
+    assert.deepEqual(seen.filter(raw).map((url) => url.split("/").at(-1)).sort(), ["changed.json", "new.json"]);
+    assert.deepEqual(Array.from(result.files, (file) => file.path), ["data/changed.json", "data/new.json"]);
+    assert.deepEqual(Array.from(result.reused), ["data/same.json"]);
+    assert.deepEqual(Array.from(result.manifest, (entry) => entry.path), ["data/changed.json", "data/new.json", "data/same.json"]);
+    const unchanged = await verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, githubBucket({ "data/same.json": "{}" }), "", () => {}, known);
+    assert.deepEqual([unchanged.files.length, Array.from(unchanged.reused)], [0, ["data/same.json"]], "a reload with nothing changed fetches nothing");
+});
 test("a body that does not match its blob id is rejected and the rest load", async () => {
     const files = { "data/good.json": "{}", "data/bad.json": { upstream: '{"a":1}', served: '{"a":2}' } };
     const result = await verified.loadRemoteBucket(verified.parseRemoteBucket("a/b"), new AbortController().signal, githubBucket(files));
@@ -758,4 +774,39 @@ test("hydrate refetches a restored bucket's bodies at the pinned commit, uncache
     assert.ok(seen.every(({ url, options }) => url.startsWith(`https://raw.githubusercontent.com/o/r/${revision}/data/`) && options.cache === "no-store" && options.credentials === "omit"));
     assert.deepEqual({ ...progress.at(0) }, { completed: 0, total: 3 });
     assert.deepEqual({ ...progress.at(-1) }, { completed: 3, total: 3 });
+});
+test("hydrate hands verified bodies to onBodies in batches of 50 and answers after every batch is kept", async () => {
+    verified.fetch = async (url) => (url.endsWith("/bad.json") ? new Response("", { status: 404 }) : new Response(`{"n":"${url.split("/").at(-1)}"}`));
+    const body = (index) => `{"n":"f${String(index).padStart(2, "0")}.json"}`;
+    const entries = [...Array.from({ length: 51 }, (_, index) => ({ path: `f${String(index).padStart(2, "0")}.json`, blob: gitBlob(body(index)) })), { path: "bad.json", blob: gitBlob("{}") }];
+    const source = { kind: "github", host: "api.github.com", project: "o/r", path: "", revision: "e".repeat(40) };
+    const batches = [];
+    let kept = 0;
+    const result = await verified.createRemoteLoader().hydrate(source, entries, () => {}, async (batch) => {
+        batches.push(batch.length);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        kept += batch.length;
+    });
+    assert.deepEqual(batches, [50, 1], "a full batch is handed over as soon as it fills, the rest when fetching ends");
+    assert.equal(kept, 51, "the answer waits for every batch");
+    assert.equal(result.files.length, 51);
+    assert.deepEqual(Array.from(result.unavailable, (file) => file.path), ["bad.json"]);
+});
+test("hydrate hands over a partial batch after a second, so a stalled file does not hold back what arrived", async () => {
+    let release;
+    const stalled = new Promise((resolve) => { release = resolve; });
+    verified.fetch = async (url) => {
+        if (url.endsWith("/slow.json")) { await stalled; return new Response("{}"); }
+        return new Response("[]");
+    };
+    const entries = [{ path: "fast.json", blob: gitBlob("[]") }, { path: "slow.json", blob: gitBlob("{}") }];
+    const source = { kind: "github", host: "api.github.com", project: "o/r", path: "", revision: "e".repeat(40) };
+    const batches = [];
+    const hydrated = verified.createRemoteLoader().hydrate(source, entries, () => {}, (batch) => { batches.push(Array.from(batch, (file) => file.path)); });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    assert.deepEqual(batches, [["fast.json"]], "the fast body is handed over while the slow one is still pending");
+    release();
+    const result = await hydrated;
+    assert.deepEqual(batches, [["fast.json"], ["slow.json"]]);
+    assert.equal(result.files.length, 2);
 });

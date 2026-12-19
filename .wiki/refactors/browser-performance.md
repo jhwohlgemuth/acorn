@@ -93,6 +93,6 @@ WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any 
 - Prerequisites: not concurrent with ABW-18/35 or FBQ-04 asset assembly
 - Exact write set: `crates/acorn-web/assets/service-worker.js` (new), `crates/acorn-web/assets/effects.js`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/README.md`
 - Primary integration lock: final static-asset assembly
-- Outcome: A cache-first service worker for content-hashed assets and network-first `index.html`, scoped to the deployment base path, with old caches cleared on activation. It adds no network destinations.
+- Outcome: A cache-first service worker for content-hashed assets and network-first `index.html`, scoped to the deployment base path, with old caches cleared on activation. It adds no network destinations and never caches repository responses (`raw.githubusercontent.com`, GitHub and GitLab APIs), which `remote` buckets require to stay out of every cache.
 - Focused validation: `make web-test-pages` with a second visit served from cache and a base-path deployment; confirm no unexpected requests.
 - Handoff: Record repeat-visit timing and the update/rollback behavior; retire the plan when no phases remain.

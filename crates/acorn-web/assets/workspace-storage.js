@@ -33,6 +33,10 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     let knownBlobs = new Set();
     // Paths of unchanged `remote` files, which storage holds no record for.
     let remotePaths = new Set();
+    // Paths `keepFetched` wrote that Rust has not adopted yet.
+    let keptFetched = new Set();
+    // Path to [content, git blob id] for `edited`, so a body is hashed once while it is unchanged.
+    let editedHashes = new Map();
     // Verified bodies of `remote` files by blob id, kept in memory only so a restore or another window's revert needs no fetch.
     let upstreamBodies = new Map();
     let knownRevision = null;
@@ -451,15 +455,85 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         adopt(paths) {
             return serialized(() => {
                 const upstream = remoteBlobs();
-                const adopted = (Array.isArray(paths) ? paths : []).filter((path) => !knownFiles.has(path) && upstreamBodies.has(upstream.get(path)));
+                const asked = Array.isArray(paths) ? paths : [];
+                const adopted = asked.filter((path) => !knownFiles.has(path) && upstreamBodies.has(upstream.get(path)));
                 for (const path of adopted) {
                     const content = upstreamBodies.get(upstream.get(path));
                     knownFiles.set(path, content);
                     baseline.set(path, content);
                     remotePaths.add(path);
                 }
-                if (adopted.length && baselinePaths) baselinePaths = [...new Set([...baselinePaths, ...adopted])].sort();
-                return adopted;
+                // Bodies `keepFetched` already stored are adopted as they are.
+                const kept = asked.filter((path) => keptFetched.has(path) && knownFiles.has(path));
+                for (const path of kept) {
+                    keptFetched.delete(path);
+                    baseline.set(path, knownFiles.get(path));
+                }
+                const all = [...adopted, ...kept];
+                if (all.length && baselinePaths) baselinePaths = [...new Set([...baselinePaths, ...all])].sort();
+                return all;
+            });
+        },
+        // Write verified bodies ({ path, blob, content }) of a `cached` or `saved` bucket as a fetch delivers them, one
+        // transaction per call, so an interrupted fetch keeps what arrived. Only manifest files with no record are written: the
+        // body into `blobs` and a pointer into `files`, without a new revision, as the save that follows would write them. A
+        // later `adopt` returns these paths, so that save neither hashes nor writes them. Answers the paths written.
+        keepFetched(bodies) {
+            return serialized(async () => {
+                const upstream = new Map([...knownManifests.values()].filter((manifest) => manifest.mode !== "remote").flatMap((manifest) => manifest.entries.map((entry) => [entry.path, entry.blob])));
+                const fresh = (Array.isArray(bodies) ? bodies : []).filter((file) => typeof file?.path === "string" && typeof file.content === "string" && upstream.get(file.path) === file.blob && !knownFiles.has(file.path));
+                const writable = fresh.length > 0 && !fallbackActive && knownRevision !== null && Boolean(indexedDB());
+                let written = [];
+                if (writable) {
+                    try {
+                        const db = await open();
+                        const prepared = await Promise.all(fresh.map(async (file) => ({ file, ...(await body(file)) })));
+                        const transaction = db.transaction(["files", "blobs"], "readwrite");
+                        const done = complete(transaction);
+                        const added = new Set();
+                        for (const { file, record, data } of prepared) {
+                            transaction.objectStore("files").put({ path: file.path, blob: file.blob, ...(record.reference ? { reference: record.reference } : {}) });
+                            if (!knownBlobs.has(file.blob) && !added.has(file.blob)) {
+                                transaction.objectStore("blobs").put({ id: file.blob, content: record.content, bytes: data.byteLength });
+                                added.add(file.blob);
+                            }
+                        }
+                        await done;
+                        for (const { file } of prepared) {
+                            knownFiles.set(file.path, file.content);
+                            knownPointers.set(file.path, file.blob);
+                            keptFetched.add(file.path);
+                        }
+                        knownBlobs = new Set([...knownBlobs, ...added]);
+                        bytes += prepared.reduce((total, { data }) => total + data.byteLength, 0);
+                        written = prepared.map(({ file }) => file.path);
+                    } catch {
+                        written = [];
+                    }
+                }
+                return written;
+            });
+        },
+        // Saved paths of repository buckets that differ from their upstream body or have none (edits and local additions),
+        // sorted. A body whose id cannot be computed counts as edited, so a refresh never overwrites it unasked.
+        edited() {
+            return serialized(async () => {
+                const prefixes = [...knownManifests.keys()].sort((left, right) => right.length - left.length);
+                const upstream = new Map([...knownManifests.values()].flatMap((manifest) => manifest.entries.map((entry) => [entry.path, entry.blob])));
+                const hashes = new Map();
+                const edited = [];
+                for (const [path, content] of knownFiles) {
+                    const blob = upstream.get(path);
+                    const unchanged = remotePaths.has(path) || (blob !== undefined && knownPointers.get(path) === blob);
+                    if (workspaceBucketOf(path, prefixes) !== null && !unchanged) {
+                        const memo = editedHashes.get(path);
+                        const id = blob === undefined ? null : memo?.[0] === content ? memo[1] : await gitBlobId((await body({ path, content })).data, blob.length);
+                        if (blob !== undefined) hashes.set(path, [content, id]);
+                        if (id === null || id !== blob) edited.push(path);
+                    }
+                }
+                editedHashes = hashes;
+                return edited.sort();
             });
         },
         // Bytes each bucket keeps in storage, keyed by bucket; an unchanged `remote` file keeps none.

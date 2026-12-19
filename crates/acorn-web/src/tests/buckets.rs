@@ -2,6 +2,7 @@ use crate::workspace::{PickedSelection, StagedBucket};
 use acorn_web::research_index::ResearchIndex;
 use acorn_web::session::{BucketStorage, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspaceSource};
 use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, TOTAL_LIMIT};
+use alloc::collections::BTreeSet;
 use serde_json::{json, Value};
 
 fn bucket(kind: &str, reference: &str) -> WorkspaceBucket {
@@ -356,6 +357,7 @@ fn test_refreshed_folder_replaces_only_that_folder() {
 fn test_staged_batch_adds_every_bucket_in_order() {
     let base = Workspace::default().with_bucket(selection("original"), bucket("gitlab", "main")).unwrap();
     let start = StagedBucket {
+        conflicts: Vec::new(),
         downloaded: 0,
         workspace: base.clone(),
     };
@@ -378,6 +380,7 @@ fn test_staged_batch_refuses_a_combined_workspace_over_limits() {
             .collect::<Value>()
     };
     let start = StagedBucket {
+        conflicts: Vec::new(),
         downloaded: 0,
         workspace: Workspace::default(),
     };
@@ -393,6 +396,7 @@ fn test_staged_batch_refuses_a_combined_workspace_over_limits() {
 fn test_staged_batch_stops_at_the_first_failure() {
     let base = Workspace::default().with_bucket(selection("original"), bucket("gitlab", "main")).unwrap();
     let start = || StagedBucket {
+        conflicts: Vec::new(),
         downloaded: 0,
         workspace: base.clone(),
     };
@@ -426,6 +430,39 @@ fn test_staged_bucket_merges_complete_download() {
     assert_eq!(staged.workspace.buckets.len(), 2);
     assert_eq!(staged.workspace, base.with_bucket(selection("{}"), bucket("github", "main")).unwrap());
     assert_eq!(base.buckets.len(), 1);
+}
+#[test]
+fn test_staged_bucket_refresh_keeps_unchanged_files_when_nothing_was_fetched() {
+    let manifest = json!([{"path": "activity.json", "size": 2, "blob": "a".repeat(40), "mime": "text/plain"}]);
+    let first = StagedBucket::refresh(
+        &Workspace::default(),
+        &json!({"ok": loaded("{}"), "manifest": manifest}),
+        BucketStorage::Saved,
+        &BTreeSet::new(),
+    )
+    .unwrap();
+    assert!(first.conflicts.is_empty());
+    let moved = WorkspaceSource {
+        revision: "c".repeat(40),
+        ..source("github")
+    };
+    let unchanged = with(with(loaded("{}"), "files", json!([])), "source", json!(moved));
+    let reply = json!({"ok": unchanged, "manifest": manifest, "reused": ["activity.json"]});
+    let refreshed = StagedBucket::refresh(&first.workspace, &reply, BucketStorage::Saved, &BTreeSet::new()).unwrap();
+    assert_eq!(refreshed.downloaded, 0);
+    assert_eq!(refreshed.workspace.files, first.workspace.files);
+    assert_eq!(
+        refreshed.workspace.buckets.get("bucket-1").map(|bucket| bucket.source.revision.clone()),
+        Some("c".repeat(40))
+    );
+    let empty = with(with(loaded("{}"), "files", json!([])), "source", json!(moved));
+    assert!(StagedBucket::refresh(
+        &first.workspace,
+        &json!({"ok": empty, "manifest": manifest}),
+        BucketStorage::Saved,
+        &BTreeSet::new()
+    )
+    .is_err());
 }
 #[test]
 fn test_staged_bucket_refuses_combined_limit() {

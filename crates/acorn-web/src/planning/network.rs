@@ -9,7 +9,7 @@ use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap, PLANNING_V
 use crate::research_graph::{metric_spectrum, AnalysisView, GraphMetricCard, GraphParametersPanel, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::script;
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
-use crate::ui::{Icon, NumberStepper, Route};
+use crate::ui::{Icon, NumberStepper, Route, ScrollTopButton};
 use acorn_core::graph_analysis::GraphMetrics;
 use acorn_schema::planning::{Edge, Kind, LinkKind, LinkTarget, Plan, Portfolio, Status};
 use acorn_web::util::constants::graph::{CANVAS_CENTER, LABEL_LIMIT, ROW, SEED_RADIUS_MAX, SEED_RADIUS_MIN};
@@ -613,6 +613,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                                 } else { p { class: "graph-empty", "Select a plan in the diagram or the Plans list to inspect its source and direct relationships." } }
                             }
                         }
+                        ScrollTopButton {}
                     }
                 }
             }
