@@ -116,7 +116,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
 | [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | ORN-02 supplies shared types and RDO-06 owns the evaluator. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
-| [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-12 (blocked) | Workspace graph |
+| [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-26 (ready) | Local daemon control transport |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
 | [Release-gated Beam inference integration](features/beam-inference-integration.md) | BEAM-01 (blocked) | Beam adoption decision |
 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | browser and desktop template acceptance |

@@ -187,11 +187,14 @@ dependencies = [
  "acorn-store",
  "clap",
  "command-group",
+ "data-encoding",
  "directories",
+ "exitcode",
  "notify",
  "plist",
  "reqwest 0.13.4",
  "rusqlite",
+ "same-file",
  "schemars 1.2.1",
  "serde",
  "serde_json",
@@ -200,6 +203,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "windows-services",
 ]
 
 [[package]]
@@ -14497,6 +14501,15 @@ name = "windows-result"
 version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a02baed928b12dbc90e3a37d1504af179d275e13427510f6bcded0607c9251a7"
+dependencies = [
+ "windows-link 0.101.0",
+]
+
+[[package]]
+name = "windows-services"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c11b8cd9d8a81a6de02eb504bc58edf3c870f0bb171dc12552863f2f8cfcf7bd"
 dependencies = [
  "windows-link 0.101.0",
 ]

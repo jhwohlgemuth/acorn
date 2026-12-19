@@ -14,6 +14,14 @@ metadata:
 
 Load only the reference section the task needs. The root `AGENTS.md` holds the always-on rules; every checkable rule has a `PRX-*` ID in the [rubric](references/rubric.md).
 
+## Operating contract
+
+These hold for every topic.
+
+- **Never get a pass by weakening a check**, unless the user asked you to. That covers loosening or deleting an assertion, adding `#[ignore]` to a test, narrowing a test's input until it passes, adding `#[expect]`, `#[allow]` or `// ast-grep-ignore` just to quiet a finding in new code, raising a count in `baseline.json`, and editing a rule or its test case. If something can't be fixed, say which check still fails and why.
+- **Done means the gates pass**, not that the code looks right. Follow [the loop](references/rust.md#the-loop).
+- **Never guess a name: copy it** from the compiler's output, the rubric's output or a `grep` of the code.
+
 ## Topics
 
 The topic is the word after the skill's name, however the harness invokes skills: `/praxis sort` (Claude Code), `$praxis sort` (Codex), or "use praxis sort". Harnesses that substitute arguments fill it in here: $ARGUMENTS
@@ -52,7 +60,7 @@ Checks [the change](#the-change) before it is committed. Report findings; don't 
 1. **Rubric:** run `make rubric-check`. Every `error` on a changed line blocks the commit; list `warning` and `hint` findings too.
 2. **Scope:** list the changed Rust files. With none, say so and stop after step 1.
 3. **Format and lint:** per affected crate, run `cargo fmt -p <crate> --check` and `cargo clippy -p <crate> --no-deps --all-targets`. Never format the whole workspace.
-4. **Review:** read the changed lines with enough context to judge them against [Review](references/rubric.md#review) in its priority order, [Sorting](references/rust.md#sorting) within the changed scope, and the rubric's `prose` rules that tools cannot check.
+4. **Review:** read the changed lines with enough context to judge them against [Review](references/rubric.md#review) in its priority order, [Sorting](references/rust.md#sorting) within the changed scope, and the rubric's `prose` rules that tools cannot check. Flag any check the change weakens, as the [operating contract](#operating-contract) defines it, as **Must fix**.
 5. **Report:** a one-line verdict (**ready to commit**, or **not ready** with the blocking count) and command results, then **Must fix** (rubric errors, clippy or fmt failures, bugs, reachable panics), **Should fix** and **Consider**, each with `file:line`, the `PRX-*` ID or lint, and the smallest fix as code. End with two or three strengths.
 
 ## Building on ACORN
