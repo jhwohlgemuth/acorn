@@ -59,3 +59,20 @@ Regenerate the script after upgrading `acorn` so it matches the new commands. Co
 ## Contributing
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md). Run `make help` to list the development tasks.
+
+### RADS ontology tests
+
+Run `make ontology` from the repository root to check the [RADS v1 ontology](./docs/src/_assets/rads.owl). Install [uv](https://docs.astral.sh/uv/) and put `java` on your PATH. The first run needs network access. uv provisions the locked Python dependencies in an isolated environment. The profile check downloads ROBOT 1.9.11 into `target/ontology/` and verifies its SHA-256 before each use.
+
+| Target | What it checks |
+| --- | --- |
+| `make ontology-check` | The v1 identifiers, standalone vocabulary and OWL 2 RL profile. Only this check needs Java. |
+| `make ontology-test` | The SPARQL query must fail before reasoning and pass after reasoning, including checks for unintended inferences. |
+| `make ontology-validate` | SHACL, the inferred example, 15 invalid cases and two completeness warnings. |
+| `make ontology-migrate` | All 66 vocabulary mappings, unknown values and repeat application. Runs in memory and leaves source files untouched. |
+| `make ontology-view` | List domain classes, controlled values and the eight inference chains. Show each inverse pair once. |
+| `make ontology-projection` | Build a Rust example and check its Turtle with the same reasoner and shapes. Requires Cargo. |
+
+The last two tasks run separately from `make ontology`. To see the asserted facts, run `cargo run --quiet -p acorn-schema --example rads_ontology`. The [example](./crates/acorn-schema/examples/rads_ontology.rs) connects an activity RAiD to an output DOI, creator ORCID and funder ROR. A shared DOI lets you find both records. It does not merge them or transfer credit.
+
+The [Rust projection](./crates/acorn-schema/src/standard/rads/ontology.rs) keeps local evidence separate from exported facts. Both RDF exports use opaque node IDs. Regenerate saved display-graph exports before comparing node IDs with a new export. Authored titles, identifiers and labels remain visible. See the [diagrams and worked questions](./.wiki/features/rads-ontology-reasoning.md#how-to-read-the-graph) for current coverage and the planned CLI and browser integration.

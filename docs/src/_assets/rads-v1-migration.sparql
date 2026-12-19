@@ -1,0 +1,141 @@
+# Add the constructed triples to the source data before reasoning. Unrecognized
+# values remain in the original data for review. A creator role alone does
+# not grant credit for every output of an activity.
+PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
+
+CONSTRUCT {
+    ?activity rads:hasActivityStatus ?activityStatus ;
+        rads:hasSecurityClassification ?classification .
+    ?organization rads:hasOrganizationKind ?organizationKind .
+    ?participation rads:hasParticipationRole ?participationRole .
+    ?resource rads:hasResourceType ?resourceType .
+    ?statement rads:hasStatementKind ?statementKind .
+    ?event rads:hasEventCategory ?eventCategory ;
+        rads:hasEventType ?eventType ;
+        rads:hasEventState ?eventState ;
+        rads:hasEventOrigin ?eventOrigin .
+    ?dataset rads:hasDataOrigin ?dataOrigin .
+}
+WHERE {
+    {
+        ?activity rads:activity_status ?activityStatusLiteral .
+        VALUES (?activityStatusLiteral ?activityStatus) {
+            ("canceled" rads:CanceledStatus)
+            ("completed" rads:CompletedStatus)
+            ("paused" rads:PausedStatus)
+            ("active" rads:ActiveStatus)
+        }
+    }
+    UNION {
+        ?activity rads:activity_classification ?classificationLiteral .
+        VALUES (?classificationLiteral ?classification) {
+            ("unclassified" rads:UnclassifiedClassification)
+            ("confidential" rads:ConfidentialClassification)
+            ("secret" rads:SecretClassification)
+            ("top secret" rads:TopSecretClassification)
+        }
+    }
+    UNION {
+        ?organization rads:organization_type ?organizationKindLiteral .
+        VALUES (?organizationKindLiteral ?organizationKind) {
+            ("agency" rads:AgencyOrganizationKind)
+            ("center" rads:CenterOrganizationKind)
+            ("consortium" rads:ConsortiumOrganizationKind)
+            ("directorate" rads:DirectorateOrganizationKind)
+            ("division" rads:DivisionOrganizationKind)
+            ("facility" rads:FacilityOrganizationKind)
+            ("FFRDC" rads:FFRDCOrganizationKind)
+            ("group" rads:GroupOrganizationKind)
+            ("institute" rads:InstituteOrganizationKind)
+            ("office" rads:OfficeOrganizationKind)
+            ("program" rads:ProgramOrganizationKind)
+        }
+    }
+    UNION {
+        ?participation rads:participation_role ?participationRoleLiteral .
+        VALUES (?participationRoleLiteral ?participationRole) {
+            ("creator" rads:CreatorRole)
+            ("contributor" rads:ContributorRole)
+            ("investigator" rads:InvestigatorRole)
+            ("leader" rads:LeaderRole)
+            ("contact" rads:ContactRole)
+            ("maintainer" rads:MaintainerRole)
+            ("reporter" rads:ReporterRole)
+            ("publisher" rads:PublisherRole)
+        }
+    }
+    UNION {
+        ?resource rads:resource_category ?resourceTypeLiteral .
+        VALUES (?resourceTypeLiteral ?resourceType) {
+            ("data" rads:DataResourceType)
+            ("software" rads:SoftwareResourceType)
+            ("hardware" rads:HardwareResourceType)
+            ("compute environment" rads:ComputeEnvironmentResourceType)
+            ("model" rads:ModelResourceType)
+            ("other" rads:OtherResourceType)
+        }
+    }
+    UNION {
+        ?statement rads:statement_kind ?statementKindLiteral .
+        VALUES (?statementKindLiteral ?statementKind) {
+            ("mission" rads:MissionStatementKind)
+            ("challenge" rads:ChallengeStatementKind)
+            ("approach" rads:ApproachStatementKind)
+            ("impact" rads:ImpactStatementKind)
+            ("focus" rads:FocusStatementKind)
+        }
+    }
+    UNION {
+        ?event rads:event_category ?eventCategoryLiteral .
+        VALUES (?eventCategoryLiteral ?eventCategory) {
+            ("administration" rads:AdministrationEventCategory)
+            ("collaboration" rads:CollaborationEventCategory)
+            ("data" rads:DataEventCategory)
+            ("engagement" rads:EngagementEventCategory)
+            ("funding" rads:FundingEventCategory)
+            ("infrastructure" rads:InfrastructureEventCategory)
+            ("method" rads:MethodEventCategory)
+            ("other" rads:OtherEventCategory)
+            ("personnel" rads:PersonnelEventCategory)
+            ("publication" rads:PublicationEventCategory)
+            ("research" rads:ResearchEventCategory)
+            ("software" rads:SoftwareEventCategory)
+        }
+    }
+    UNION {
+        ?event rads:event_type ?eventTypeLiteral .
+        VALUES (?eventTypeLiteral ?eventType) {
+            ("conference" rads:ConferenceEventType)
+            ("exhibition" rads:ExhibitionEventType)
+            ("meeting" rads:MeetingEventType)
+            ("other" rads:OtherEventType)
+            ("presentation" rads:PresentationEventType)
+            ("tour" rads:TourEventType)
+            ("training" rads:TrainingEventType)
+            ("workshop" rads:WorkshopEventType)
+        }
+    }
+    UNION {
+        ?event rads:event_state ?eventStateLiteral .
+        VALUES (?eventStateLiteral ?eventState) {
+            ("completed" rads:CompletedEventState)
+            ("in-progress" rads:InProgressEventState)
+            ("upcoming" rads:UpcomingEventState)
+        }
+    }
+    UNION {
+        ?event rads:event_origin ?eventOriginLiteral .
+        VALUES (?eventOriginLiteral ?eventOrigin) {
+            ("manual" rads:ManualEventOrigin)
+            ("discovered" rads:DiscoveredEventOrigin)
+        }
+    }
+    UNION {
+        ?dataset rads:dataset_dataOrigin ?dataOriginLiteral .
+        VALUES (?dataOriginLiteral ?dataOrigin) {
+            ("real" rads:RealDataOrigin)
+            ("synthetic" rads:SyntheticDataOrigin)
+            ("model" rads:ModelDataOrigin)
+        }
+    }
+}

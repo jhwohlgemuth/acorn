@@ -1,8 +1,9 @@
 //! Turtle serialization of the source-backed RAD graph projection.
 use super::graph::ResearchGraph;
 use acorn_core::prelude::{format, String, ToString, Vec};
+use sha2::{Digest, Sha256};
 
-const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+pub(super) const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const RDFS_LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
 
 impl ResearchGraph {
@@ -12,22 +13,24 @@ impl ResearchGraph {
     /// are omitted; this is not a lossless RAD serialization.
     pub fn to_turtle(&self) -> String {
         let node_lines = self.nodes.iter().flat_map(|node| {
+            let id = opaque_id("graph", &[&node.id]);
             [
-                format!("<{}> <{RDF_TYPE}> <urn:acorn:graph:class:{}> .", node.id, node.kind.as_ref()),
-                format!("<{}> <{RDFS_LABEL}> \"{}\" .", node.id, escape_literal(&node.label)),
+                format!("<{}> <{RDF_TYPE}> <urn:acorn:graph:class:{}> .", id, node.kind.as_ref()),
+                format!("<{}> <{RDFS_LABEL}> \"{}\" .", id, escape_literal(&node.label)),
             ]
         });
-        let edge_lines = self
-            .edges
-            .iter()
-            .map(|edge| format!("<{}> <urn:acorn:graph:predicate:{}> <{}> .", edge.source, edge.kind.as_ref(), edge.target));
+        let edge_lines = self.edges.iter().map(|edge| {
+            let source = opaque_id("graph", &[&edge.source]);
+            let target = opaque_id("graph", &[&edge.target]);
+            format!("<{source}> <urn:acorn:graph:predicate:{}> <{target}> .", edge.kind.as_ref())
+        });
         let mut lines = node_lines.chain(edge_lines).collect::<Vec<_>>();
         lines.sort();
         lines.dedup();
         format!("{}\n", lines.join("\n"))
     }
 }
-fn escape_literal(value: &str) -> String {
+pub(super) fn escape_literal(value: &str) -> String {
     value
         .chars()
         .map(|character| match character {
@@ -40,6 +43,15 @@ fn escape_literal(value: &str) -> String {
             | character => character.to_string(),
         })
         .collect()
+}
+pub(super) fn opaque_id(kind: &str, parts: &[&str]) -> String {
+    let mut hash = Sha256::new();
+    for part in parts {
+        hash.update((part.len() as u64).to_be_bytes());
+        hash.update(part.as_bytes());
+    }
+    let hex = data_encoding::HEXLOWER.encode(&hash.finalize());
+    format!("urn:acorn:{kind}:{hex}")
 }
 
 #[cfg(test)]

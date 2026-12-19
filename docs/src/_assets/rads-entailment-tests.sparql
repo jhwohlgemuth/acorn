@@ -1,0 +1,55 @@
+# Expect true after OWL 2 RL materialization of rads.owl and rads-entailment-fixture.ttl.
+# The negative checks concern this fixture only. Missing facts are unknown in OWL.
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX schema: <https://schema.org/>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX ex: <https://acorn.ornl.gov/ontology/rads/example/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
+
+ASK {
+    ex:rrid rads:identifies ex:dataset .
+    ex:award-doi rads:identifies ex:award .
+    ex:prior rads:outputHasSubject ex:science .
+    FILTER NOT EXISTS { ex:output rads:outputAssignedSubject ex:machine-learning }
+    FILTER NOT EXISTS { ex:workshop a rads:ResearchActivity }
+    FILTER NOT EXISTS { ex:activity rads:hasSecurityClassification rads:TopSecretClassification }
+    FILTER NOT EXISTS { ex:activity prov:used ex:minimum }
+    FILTER NOT EXISTS { ex:output rads:generatedUsingResource ex:minimum }
+    FILTER NOT EXISTS { ex:activity rads:produces ex:second-record }
+    ex:activity rads:producedOutputPID ex:doi ; rads:hasPersistentIdentifier ex:raid .
+    ex:output rads:creatorPID ex:orcid ; rads:hasPersistentIdentifier ex:doi .
+    ex:ror rads:identifies ex:group .
+    ex:doi rads:identifies ex:output, ex:second-record .
+    FILTER NOT EXISTS { ex:activity rads:hasPersistentIdentifier ex:doi }
+    FILTER NOT EXISTS { ex:output rads:hasPersistentIdentifier ex:orcid }
+    FILTER NOT EXISTS { ex:output owl:sameAs ex:second-record }
+    FILTER NOT EXISTS { ex:second-record rads:creatorPID ex:orcid }
+    ex:output prov:wasGeneratedBy ex:activity ;
+        rads:attributedToAward ex:award ;
+        rads:outputHasSubject ex:machine-learning ;
+        rads:generatedUsingResource ex:dataset ;
+        rads:addressesStatement ex:mission ;
+        rads:outputCreatedByAgent ex:creator .
+    ex:prior rads:citedByOutput ex:output .
+    ex:workshop rads:eventReportedByAgent ex:investigator .
+    ex:investigator a rads:Agent ; rads:reportsEvent ex:workshop .
+    ex:creator rads:affiliatedWithAncestor ex:laboratory .
+    ex:group rads:ancestorOrganization ex:laboratory .
+    ex:machine-learning rads:broaderSubjectTransitive ex:science .
+    ex:science skos:narrowerTransitive ex:machine-learning .
+    ex:dataset a rads:ResearchResource ;
+        rads:resourceMaintainedByAgent ex:group ;
+        rads:hasResourceType rads:DataResourceType .
+    FILTER NOT EXISTS { ex:output rads:supportsStatement ex:mission }
+    FILTER NOT EXISTS { ex:output rads:derivedFromResource ex:dataset }
+    FILTER NOT EXISTS { ex:output prov:wasInfluencedBy ex:dataset }
+    FILTER NOT EXISTS { ex:creator owl:sameAs ex:investigator }
+    FILTER NOT EXISTS { ex:output rads:outputCreatedByAgent ex:investigator }
+    FILTER NOT EXISTS { ex:output rads:outputFunding ex:award }
+    FILTER NOT EXISTS { ex:output schema:funding ex:award }
+    FILTER NOT EXISTS { ex:creator rads:affiliatedWith ex:laboratory }
+    FILTER NOT EXISTS { ex:group rads:parentOrganization ex:laboratory }
+    FILTER NOT EXISTS { ex:group schema:parentOrganization ex:laboratory }
+    FILTER NOT EXISTS { ex:machine-learning rads:broaderSubject ex:science }
+}

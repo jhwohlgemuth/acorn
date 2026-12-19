@@ -1,0 +1,165 @@
+@prefix rads: <https://acorn.ornl.gov/ontology/rads/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Run on the OWL RL closure of the ontology and data. For v1 literals, union
+# the migration CONSTRUCT result with the data before reasoning.
+rads:ResearchActivityShape a sh:NodeShape ;
+    sh:targetClass rads:ResearchActivity ;
+    sh:property [ sh:path rads:activity_startTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:activity_endTime ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:activity_startDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:activity_endDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:activity_activityId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:activity_title ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:activity_status ; sh:in ( "canceled" "completed" "paused" "active" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasActivityStatus ; sh:nodeKind sh:IRI ; sh:class rads:ActivityStatus ; sh:maxCount 1 ;
+        sh:in ( rads:CanceledStatus rads:CompletedStatus rads:PausedStatus rads:ActiveStatus ) ] ;
+    sh:property [ sh:path rads:activity_classification ; sh:in ( "unclassified" "confidential" "secret" "top secret" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasSecurityClassification ; sh:nodeKind sh:IRI ; sh:class rads:SecurityClassification ; sh:maxCount 1 ;
+        sh:in ( rads:UnclassifiedClassification rads:ConfidentialClassification rads:SecretClassification
+               rads:TopSecretClassification ) ] .
+
+rads:PersonShape a sh:NodeShape ;
+    sh:targetClass rads:Person ;
+    sh:property [ sh:path rads:person_personId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:person_displayName ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rads:OrganizationShape a sh:NodeShape ;
+    sh:targetClass rads:Organization ;
+    sh:sparql [ sh:message "Cycle in parentOrganization." ;
+        sh:select "SELECT $this WHERE { $this <https://acorn.ornl.gov/ontology/rads/parentOrganization>+ $this }" ] ;
+    sh:property [ sh:path rads:organization_organizationId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:organization_name ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:organization_type ; sh:in ( "agency" "center" "consortium" "directorate" "division" "facility" "FFRDC" "group" "institute" "office" "program" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasOrganizationKind ; sh:nodeKind sh:IRI ; sh:class rads:OrganizationKind ; sh:maxCount 1 ;
+        sh:in ( rads:AgencyOrganizationKind rads:CenterOrganizationKind rads:ConsortiumOrganizationKind
+               rads:DirectorateOrganizationKind rads:DivisionOrganizationKind
+               rads:FacilityOrganizationKind rads:FFRDCOrganizationKind rads:GroupOrganizationKind
+               rads:InstituteOrganizationKind rads:OfficeOrganizationKind rads:ProgramOrganizationKind ) ] .
+
+rads:ParticipationShape a sh:NodeShape ;
+    sh:targetClass rads:Participation ;
+    sh:property [ sh:path rads:participation_startDate ; sh:datatype xsd:dateTime ; sh:maxCount 1 ;
+        sh:lessThanOrEquals rads:participation_endDate ] ;
+    sh:property [ sh:path rads:participation_endDate ; sh:datatype xsd:dateTime ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:participation_participationId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:inversePath rads:hasParticipation ] ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:alternativePath ( rads:participation_role rads:hasParticipationRole ) ] ; sh:minCount 1 ] ;
+    sh:property [ sh:path rads:participation_role ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasParticipationRole ; sh:nodeKind sh:IRI ; sh:class rads:ParticipationRole ; sh:maxCount 1 ;
+        sh:in ( rads:CreatorRole rads:ContributorRole rads:InvestigatorRole rads:LeaderRole
+               rads:ContactRole rads:MaintainerRole rads:ReporterRole rads:PublisherRole ) ] ;
+    sh:property [ sh:path rads:involvesAgent ; sh:class rads:Agent ; sh:maxCount 1 ] ;
+    sh:xone (
+        [ sh:property [ sh:path rads:involvesPerson ; sh:minCount 1 ; sh:maxCount 1 ] ; sh:property [ sh:path rads:involvesOrganization ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path rads:involvesOrganization ; sh:minCount 1 ; sh:maxCount 1 ] ; sh:property [ sh:path rads:involvesPerson ; sh:maxCount 0 ] ]
+    ) .
+
+rads:CreatorParticipationShape a sh:NodeShape ;
+    sh:targetObjectsOf rads:hasCreatorParticipation ;
+    sh:property [ sh:path rads:hasParticipationRole ; sh:hasValue rads:CreatorRole ] .
+
+rads:FundingAwardShape a sh:NodeShape ;
+    sh:targetClass rads:FundingAward ;
+    sh:property [ sh:path rads:award_startDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:award_endDate ; sh:datatype xsd:date ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:award_awardId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:award_title ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "Supply award_title for a complete export." ] ;
+    sh:property [ sh:path rads:award_title ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] .
+
+rads:ResearchOutputShape a sh:NodeShape ;
+    sh:targetClass rads:ResearchOutput ;
+    sh:property [ sh:path rads:output_outputId ; sh:minCount 1 ; sh:severity sh:Warning ;
+        sh:message "Supply output_outputId for a complete export." ] ;
+    sh:property [ sh:path rads:output_outputId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:output_title ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rads:SubjectShape a sh:NodeShape ;
+    sh:targetClass rads:Subject ;
+    sh:sparql [ sh:message "Cycle in broaderSubject." ;
+        sh:select "SELECT $this WHERE { $this <https://acorn.ornl.gov/ontology/rads/broaderSubject>+ $this }" ] ;
+    sh:property [ sh:path rads:subject_subjectId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:subject_label ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rads:ResearchResourceShape a sh:NodeShape ;
+    sh:targetClass rads:ResearchResource ;
+    sh:property [ sh:path rads:resource_resourceId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:resource_name ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:resource_category ; sh:in ( "data" "software" "hardware" "compute environment" "model" "other" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasResourceType ; sh:nodeKind sh:IRI ; sh:class rads:ResourceType ; sh:maxCount 1 ;
+        sh:in ( rads:DataResourceType rads:SoftwareResourceType rads:HardwareResourceType
+               rads:ComputeEnvironmentResourceType rads:ModelResourceType rads:OtherResourceType ) ] .
+
+rads:ResearchStatementShape a sh:NodeShape ;
+    sh:targetClass rads:ResearchStatement ;
+    sh:property [ sh:path rads:statement_statementId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:statement_text ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:inversePath rads:hasStatement ] ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:alternativePath ( rads:statement_kind rads:hasStatementKind ) ] ; sh:minCount 1 ] ;
+    sh:property [ sh:path rads:statement_kind ; sh:in ( "mission" "challenge" "approach" "impact" "focus" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasStatementKind ; sh:nodeKind sh:IRI ; sh:class rads:StatementKind ; sh:maxCount 1 ;
+        sh:in ( rads:MissionStatementKind rads:ChallengeStatementKind rads:ApproachStatementKind
+               rads:ImpactStatementKind rads:FocusStatementKind ) ] .
+
+rads:ResearchEventShape a sh:NodeShape ;
+    sh:targetClass rads:ResearchEvent ;
+    sh:property [ sh:path rads:hasEventClassification ; sh:nodeKind sh:IRI ; sh:class rads:SecurityClassification ; sh:maxCount 1 ;
+        sh:in ( rads:UnclassifiedClassification rads:ConfidentialClassification rads:SecretClassification
+               rads:TopSecretClassification ) ] ;
+    sh:property [ sh:path rads:event_eventId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:event_timestamp ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:event_summary ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:inversePath rads:hasEvent ] ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path [ sh:alternativePath ( rads:event_category rads:hasEventCategory ) ] ; sh:minCount 1 ] ;
+    sh:property [ sh:path rads:event_category ; sh:in ( "administration" "collaboration" "data" "engagement" "funding" "infrastructure" "method" "other" "personnel" "publication" "research" "software" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasEventCategory ; sh:nodeKind sh:IRI ; sh:class rads:EventCategory ; sh:maxCount 1 ;
+        sh:in ( rads:AdministrationEventCategory rads:CollaborationEventCategory rads:DataEventCategory
+               rads:EngagementEventCategory rads:FundingEventCategory rads:InfrastructureEventCategory
+               rads:MethodEventCategory rads:OtherEventCategory rads:PersonnelEventCategory
+               rads:PublicationEventCategory rads:ResearchEventCategory rads:SoftwareEventCategory ) ] ;
+    sh:property [ sh:path [ sh:alternativePath ( rads:event_state rads:hasEventState ) ] ; sh:minCount 1 ] ;
+    sh:property [ sh:path rads:event_state ; sh:in ( "completed" "in-progress" "upcoming" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasEventState ; sh:nodeKind sh:IRI ; sh:class rads:EventState ; sh:maxCount 1 ;
+        sh:in ( rads:CompletedEventState rads:InProgressEventState rads:UpcomingEventState ) ] ;
+    sh:property [ sh:path rads:event_type ; sh:in ( "conference" "exhibition" "meeting" "other" "presentation" "tour" "training" "workshop" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:event_origin ; sh:in ( "manual" "discovered" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasEventType ; sh:nodeKind sh:IRI ; sh:class rads:EventType ; sh:maxCount 1 ;
+        sh:in ( rads:ConferenceEventType rads:ExhibitionEventType rads:MeetingEventType
+               rads:OtherEventType rads:PresentationEventType rads:TourEventType rads:TrainingEventType
+               rads:WorkshopEventType ) ] ;
+    sh:property [ sh:path rads:hasEventOrigin ; sh:nodeKind sh:IRI ; sh:class rads:EventOrigin ; sh:maxCount 1 ;
+        sh:in ( rads:ManualEventOrigin rads:DiscoveredEventOrigin ) ] .
+
+rads:DatasetShape a sh:NodeShape ;
+    sh:targetClass rads:Dataset ;
+    sh:property [ sh:path rads:dataset_datasetId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:dataset_dataOrigin ; sh:in ( "real" "synthetic" "model" ) ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasDataOrigin ; sh:nodeKind sh:IRI ; sh:class rads:DataOrigin ; sh:maxCount 1 ;
+        sh:in ( rads:RealDataOrigin rads:SyntheticDataOrigin rads:ModelDataOrigin ) ] .
+
+rads:SoftwareShape a sh:NodeShape ;
+    sh:targetClass rads:Software ;
+    sh:property [ sh:path rads:software_softwareId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rads:ModelShape a sh:NodeShape ;
+    sh:targetClass rads:Model ;
+    sh:property [ sh:path rads:model_modelId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rads:ComputeEnvironmentShape a sh:NodeShape ;
+    sh:targetClass rads:ComputeEnvironment ;
+    sh:property [ sh:path rads:compute_computeEnvironmentId ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+rads:ControlledVocabularyShape a sh:NodeShape ;
+    sh:targetClass rads:ParticipationRole, rads:ActivityStatus, rads:SecurityClassification, rads:OrganizationKind,
+        rads:ResourceType, rads:StatementKind, rads:EventCategory, rads:EventType, rads:EventState, rads:EventOrigin, rads:DataOrigin ;
+    sh:property [ sh:path <http://www.w3.org/2000/01/rdf-schema#label> ; sh:minLength 1 ; sh:minCount 1 ] .
+
+rads:PersistentIdentifierShape a sh:NodeShape ;
+    sh:targetClass rads:PersistentIdentifier ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rads:pid_scheme ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( "ARK" "arXiv" "DOI" "Handle" "ISBN" "ISNI" "ORCID" "Patent" "RAiD" "ROR" "RRID" "SWHID" "URN" ) ] ;
+    sh:property [ sh:path rads:pid_value ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:datatype xsd:string ; sh:pattern "\\S" ] .
