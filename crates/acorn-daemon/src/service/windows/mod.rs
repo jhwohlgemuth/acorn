@@ -167,3 +167,6 @@ fn run_daemon(config: PathBuf, shutdown: oneshot::Receiver<()>) -> HostResult<()
                 .map_err(HostError::Daemon)
         })
 }
+
+#[cfg(test)]
+mod tests;

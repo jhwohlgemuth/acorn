@@ -42,7 +42,6 @@ plist = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 exitcode = { version = "1.1.2", default-features = false }
-windows-permissions = "0.2.4"
 windows-services = "0.101.0"
 
 [dev-dependencies]

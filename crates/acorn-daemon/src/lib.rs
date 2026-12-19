@@ -9,16 +9,22 @@ use core::future::Future;
 pub use install::{TargetPathError, TargetPaths};
 use runner::RunLimits;
 use scheduler::{Scheduler, SchedulerError};
-use std::fs::{self, File, Metadata};
+use std::fs;
+#[cfg(not(windows))]
+use std::fs::{File, Metadata};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio::sync::oneshot;
 use tracing::info;
+#[cfg(windows)]
+use tracing::warn;
 
 pub mod config;
 pub mod control;
 pub mod install;
+#[cfg(any(windows, test))]
+mod protection;
 pub mod reload;
 pub mod runner;
 pub mod scheduler;
@@ -82,10 +88,13 @@ pub enum DaemonError {
 fn prepare_data_directory(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     let result = acorn_server::local::prepare_private_dir(path);
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    let result = fs::create_dir_all(path).and_then(|()| protection::windows::protect_directory(path));
+    #[cfg(not(any(unix, windows)))]
     let result = fs::create_dir_all(path);
     result
 }
+#[cfg(not(windows))]
 fn read_token(path: &Path) -> DaemonResult<String> {
     File::open(path).map_err(|source| DaemonError::TokenRead { source }).and_then(|mut file| {
         fs::symlink_metadata(path)
@@ -99,21 +108,18 @@ fn read_token(path: &Path) -> DaemonResult<String> {
                 let mut contents = String::new();
                 file.read_to_string(&mut contents)
                     .map_err(|source| DaemonError::TokenRead { source })
-                    .and_then(|_| {
-                        let token = contents.trim();
-                        (!token.is_empty() && !token.chars().any(char::is_control))
-                            .then(|| token.to_string())
-                            .ok_or(DaemonError::TokenProtection)
-                    })
+                    .and_then(|_| token_value(&contents))
             })
     })
 }
+#[cfg(not(windows))]
 fn token_file_identity_matches(file: &File, path: &Path) -> bool {
     file.try_clone()
         .and_then(same_file::Handle::from_file)
         .and_then(|file_handle| same_file::Handle::from_path(path).map(|path_handle| file_handle == path_handle))
         .unwrap_or(false)
 }
+#[cfg(not(windows))]
 fn token_file_is_private(file: &File, path: &Path, path_metadata: &Metadata) -> bool {
     file.metadata().is_ok_and(|file_metadata| {
         let regular = path_metadata.file_type().is_file() && file_metadata.file_type().is_file();
@@ -126,47 +132,27 @@ fn token_file_permissions_are_private(_file: &File, metadata: &Metadata) -> bool
 
     metadata.permissions().mode() & 0o077 == 0
 }
-#[cfg(windows)]
-fn token_file_permissions_are_private(file: &File, _metadata: &Metadata) -> bool {
-    use windows_permissions::constants::{SeObjectType, SecurityInformation};
-    use windows_permissions::utilities::current_process_sid;
-    use windows_permissions::wrappers::GetSecurityInfo as get_security_info;
-
-    let information = SecurityInformation::Owner | SecurityInformation::Dacl;
-    get_security_info(file, SeObjectType::SE_FILE_OBJECT, information)
-        .ok()
-        .and_then(|descriptor| {
-            current_process_sid()
-                .ok()
-                .map(|process_sid| token_security_descriptor_is_private(&descriptor, &process_sid))
-        })
-        == Some(true)
-}
-#[cfg(windows)]
-fn token_security_descriptor_is_private(descriptor: &windows_permissions::SecurityDescriptor, process_sid: &windows_permissions::Sid) -> bool {
-    use windows_permissions::constants::AceType;
-
-    descriptor.owner().is_some_and(|owner| {
-        owner == process_sid
-            && descriptor.dacl().is_some_and(|dacl| {
-                (0..dacl.len()).all(|index| {
-                    dacl.get_ace(index).is_some_and(|ace| {
-                        let allowed = matches!(
-                            ace.ace_type(),
-                            AceType::ACCESS_ALLOWED_ACE_TYPE
-                                | AceType::ACCESS_ALLOWED_CALLBACK_ACE_TYPE
-                                | AceType::ACCESS_ALLOWED_CALLBACK_OBJECT_ACE_TYPE
-                                | AceType::ACCESS_ALLOWED_OBJECT_ACE_TYPE
-                        );
-                        !allowed || ace.sid().is_some_and(|sid| sid == owner)
-                    })
-                })
-            })
-    })
-}
 #[cfg(not(any(unix, windows)))]
 fn token_file_permissions_are_private(_file: &File, _metadata: &Metadata) -> bool {
     false
+}
+/// Read the token through a handle opened before its protection and its directory's are verified.
+#[cfg(windows)]
+fn read_token(path: &Path) -> DaemonResult<String> {
+    protection::windows::open_owner_only(path)
+        .map_err(|source| match source.kind() {
+            | io::ErrorKind::PermissionDenied => {
+                warn!(error = %source, "Daemon token protection could not be verified");
+                DaemonError::TokenProtection
+            }
+            | _ => DaemonError::TokenRead { source },
+        })
+        .and_then(|mut file| {
+            let mut contents = String::new();
+            file.read_to_string(&mut contents)
+                .map_err(|source| DaemonError::TokenRead { source })
+                .and_then(|_| token_value(&contents))
+        })
 }
 
 async fn run_composed<F>(
@@ -328,5 +314,13 @@ async fn shutdown_signal() -> io::Result<()> {
         | Err(error) => Err(error),
     }
 }
+/// Trimmed token text, rejecting empty values and control characters.
+fn token_value(contents: &str) -> DaemonResult<String> {
+    let token = contents.trim();
+    (!token.is_empty() && !token.chars().any(char::is_control))
+        .then(|| token.to_string())
+        .ok_or(DaemonError::TokenProtection)
+}
+
 #[cfg(test)]
 mod tests;
