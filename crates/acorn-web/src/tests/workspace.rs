@@ -8,8 +8,8 @@ use acorn_web::operations::Tool;
 use acorn_web::research_index::Project;
 use acorn_web::search::SearchPattern;
 use acorn_web::session::{
-    BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, StorageBaseline, StoredChanges, SuppliedFile, Workspace,
-    WorkspaceBucket, WorkspaceSource,
+    BodyState, BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, StorageBaseline, StoredChanges, SuppliedFile,
+    Workspace, WorkspaceBucket, WorkspaceSource,
 };
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -225,13 +225,13 @@ fn test_folder_modes_label_project_standalone_and_no_wiki_folders() {
 }
 #[test]
 fn test_held_bodies_list_present_manifest_entries_relative_to_their_bucket() {
-    let held = without_bodies(&remote_workspace(), &["bucket-1/a.json"]).held_bodies();
+    let held = without_bodies(&remote_workspace(), &["bucket-1/a.json"]).bodies(BodyState::Held);
     assert_eq!(held.len(), 1);
     let bucket = held.first().unwrap();
     assert_eq!(bucket.prefix, "bucket-1");
     assert_eq!(bucket.entries.iter().map(|entry| entry.path.as_str()).collect::<Vec<_>>(), ["a.json"]);
     assert!(remote_workspace()
-        .pending_bodies()
+        .bodies(BodyState::Pending)
         .iter()
         .all(|pending| pending.entries.iter().all(|entry| entry.path == "missing.json")));
 }
@@ -314,9 +314,9 @@ fn test_pdf_planning_assets_are_not_loaded_into_text_tools() {
 #[test]
 fn test_pending_bodies_list_missing_manifest_entries_relative_to_their_bucket() {
     let workspace = remote_workspace();
-    assert!(workspace.pending_bodies().is_empty(), "a loaded bucket holds every body");
+    assert!(workspace.bodies(BodyState::Pending).is_empty(), "a loaded bucket holds every body");
     let restored = without_bodies(&workspace, &["bucket-1/a.json"]);
-    let pending = restored.pending_bodies();
+    let pending = restored.bodies(BodyState::Pending);
     assert_eq!(pending.len(), 1);
     let first = pending.first().unwrap();
     assert_eq!(first.prefix, "bucket-1");
@@ -357,7 +357,7 @@ fn test_remote_bucket_restores_from_its_manifest_without_bodies() {
     assert_eq!(value.pointer("/buckets/bucket-1/storage"), Some(&json!("remote")));
     let restored = serde_json::from_value::<Workspace>(value).unwrap().restored();
     assert_eq!(
-        restored.map(|restored| restored.pending_bodies().first().unwrap().entries.len()),
+        restored.map(|restored| restored.bodies(BodyState::Pending).first().unwrap().entries.len()),
         Some(2),
         "a bucket with no body left restores from its manifest, selecting a file it lists"
     );
@@ -456,7 +456,7 @@ fn test_storage_update_sends_manifests_apart_from_metadata_once() {
     let restored = without_bodies(&workspace, &["bucket-1/a.json", "bucket-1/c.json"]);
     let baseline = StorageBaseline::from(&restored);
     let hydrated = restored
-        .with_bodies(restored.pending_bodies().first().unwrap(), vec![supplied("b.json", "[]")])
+        .with_bodies(restored.bodies(BodyState::Pending).first().unwrap(), vec![supplied("b.json", "[]")])
         .unwrap();
     assert_eq!(
         hydrated.storage_update(&baseline).unwrap().pointer("/changed/0/path"),
@@ -571,7 +571,7 @@ fn test_with_bodies_adds_only_listed_missing_files_and_keeps_edits() {
     let workspace = remote_workspace();
     let edited = workspace.with_file(supplied("bucket-1/a.json", r#"{"edited":true}"#)).unwrap();
     let restored = without_bodies(&edited, &["bucket-1/a.json", "bucket-1/c.json"]);
-    let pending = restored.pending_bodies().remove(0);
+    let pending = restored.bodies(BodyState::Pending).remove(0);
     let fetched = vec![supplied("a.json", "{}"), supplied("b.json", "[]"), supplied("unlisted.json", "{}")];
     let next = restored.with_bodies(&pending, fetched.clone()).unwrap();
     assert_eq!(
