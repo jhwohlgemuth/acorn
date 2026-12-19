@@ -3,7 +3,7 @@ type: Plan
 title: Conversational RAD assistance and reviewed fixes
 description: Extend the existing Dioxus Oakley panel with opt-in browser chat, grounded findings, and reviewed fix proposals across browser and desktop without a second frontend.
 created: "2026-11-13"
-updated: "2026-12-17"
+updated: "2026-12-18"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop, acorn-wasm, acorn-lib]
@@ -13,25 +13,21 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review - 2026-12-05
+# Currency review - 2026-12-18
 
-Scope: clean `.wiki` at `33b972bd`; current `crates/acorn-web/src/desktop_chat/mod.rs`, `src/script/mod.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-host/src/command/agent/mod.rs`, browser WebMCP registry, ABW acceptance phases, and current web README. Other browser files have concurrent uncommitted changes; this revision does not edit them. The shared Dioxus Oakley panel already opens in both runtimes, reviews selected context, and offers Desktop ACP, endpoint and one-shot Needle routes. Browser Send and consent are disabled because submission invokes Tauri. Desktop reviewed-copy facilities exist separately. The assistant-specific browser backend, grounded conversational findings and integrated review flow remain unimplemented. The December 1 portfolio-wide review remains current for this month; this is a focused plan review.
+Scope: `crates/acorn-web/src/assistant.rs` and `src/assistant/{context,display,review}.rs`, `src/desktop_chat/mod.rs`, `crates/acorn-wasm/web/webmcp.js`, `scripts/assistant-smoke.mjs`, `assistant/README.md`, the web README validation section, and ABW-12/17 in the browser-workspace plan. ACK-02 through ACK-07 are implemented and pruned. The December 5 note that browser Send was disabled is retired.
 
-# Transport decision - 2026-12-13
+# Current evidence
 
-The [browser chat service boundary](../../crates/acorn-web/assistant/transport-decision.md) is decided. Browser Oakley talks to a separately deployed, dependency-free Node 22 TypeScript service in `crates/acorn-web/assistant/`. The user enters the service origin. A per-deployment access bearer is exchanged for an in-memory session bearer. The service holds an exact origin allowlist, the model credentials and a single `fixture` or `openai-compatible` Chat Completions provider. Cancellation aborts the connection. A browser sketch exercised CORS, authentication, fixture replies and cancellation at `0492bffc`. The sketch also found that ACK-04 must return a readable 413 by checking `Content-Length` before reading the body. Calling a loopback service from the public HTTPS Pages origin is still unobserved; ACK-03 must check it.
+Browser Oakley uses the decided [service boundary](../../crates/acorn-web/assistant/transport-decision.md) and the version 1 [contract](../../crates/acorn-web/assistant/contract.md). The [service README](../../crates/acorn-web/assistant/README.md), `crates/acorn-web/src/assistant.rs` and its `context`, `display` and `review` modules hold the behavior: a dependency-free Node 22 fixture or OpenAI-compatible service, a fingerprinted source projection with source-bound consent, browser chat with reply checks and real Oakley states, local grounding, service- and browser-checked proposals, and an unsaved revalidated review draft with Download. The service does not call Desktop `acorn.check::fixes`. Only the title-revision edit class is exercised end to end.
 
-The [assistant contract](../../crates/acorn-web/assistant/contract.md) and its [JSON Schema](../../crates/acorn-web/assistant/bridge.schema.json) were frozen as version 1 on 2026-12-13. They define the session and chat DTOs, byte budgets, the SHA-256 source fingerprint, diagnostic references by index, finding and proposal cards, error codes, cancellation by abort, consent-reset rules and fixture message prefixes. A scratch validator built on the workspace `jsonschema` 0.57.0 crate accepted all 12 schema examples, rejected 26 invalid cases and accepted 3 boundary cases. The current release bundle contains no provider key, provider variable name or assistant path, and browser Send stays disabled.
+On 2026-12-18, `scripts/assistant-smoke.mjs` passed all 14 fixture checks in Chromium (Playwright 1.65.0) and WebKit 27.2 at `/` and `/acorn`. The [web README](../../crates/acorn-web/README.md#validation-evidence) lists them; evidence is under `target/assistant-acceptance/`. The smoke compares the source fingerprint and the byte-exact projection before and after accept and download, refuses six tampered replies in flight, and shows that the eleven WebMCP registrations and a readability result are unchanged after chat. Tab from the panel's last enabled control goes to `<body>`, then to the top of the page.
 
-# Current evidence - 2026-12-17
+ACK-09 browser acceptance completed on 2026-12-18 and is pruned; the web README holds its evidence. Its observations constrain the remaining work:
 
-ACK-02 to ACK-07 are implemented on branch `claude/project-thread-r7l968` (PR 7, unmerged) and pruned. The [service README](../../crates/acorn-web/assistant/README.md), the [contract](../../crates/acorn-web/assistant/contract.md), `crates/acorn-web/src/assistant.rs` and its `context`, `display` and `review` modules, and `scripts/oakley-browser-smoke.mjs` hold the behavior: a dependency-free Node 22 fixture/OpenAI-compatible service, a fingerprinted source projection with source-bound consent, browser chat with reply checks and real Oakley states, local grounding, service- and browser-checked proposals, and an unsaved revalidated review draft with Download. Service and browser assistant tests pass, and the Chromium smoke passed at root with the fixture service on loopback.
-
-Open for ACK-08 to ACK-10:
-
-- Not yet observed: the `/acorn/` base path, WebKit, a public HTTPS Pages page calling a loopback service, and a live model's grounding quality.
-- The service cannot call Desktop's `acorn.check::fixes`, so proposal results are validated only in the browser draft. Only the title-revision edit class is exercised end to end, and the smoke's "loaded file unchanged" check reads the share preview, which is weak.
-- Existing gates outside this plan still fail on stable 1.100.1: `acorn-web` clippy at `src/ui.rs:1067` and `src/tests/mod.rs:987`, and the stale `js-lint` catalog test (240-byte limit, count 157).
+- **Live model:** the opt-in run against local Ollama (`qwen2.5-coder:1.5b-base`) exercised the whole path but gave no grounded reply. A base model cannot follow the JSON answer format, and with no `max_tokens` it ran to the 60-second deadline. ACK-12 (completed and pruned the same day) now sends `max_tokens: 4096` and treats a reply cut off at that bound as `502 provider_failed`; the same run then finished in 9 seconds. Grounding quality with an instruction-tuned model is unobserved.
+- **Public Pages to loopback:** `jhwohlgemuth.github.io/acorn/` redirects to the HTTP custom domain, which the service cannot allow. On `https://www.jasonwohlgemuth.com/acorn/`, Chromium 158 connects after Local Network Access is granted; WebKit 27.2 blocks the call as mixed content.
+- **Accessibility:** the panel's tree is correctly structured, and ACK-13 (completed and pruned the same day) names each proposal and its Accept and Decline buttons with its message, as in "Proposed change fixture-title-string in message 6"; the smoke checks the names are unique. No screen reader has been run.
 
 # Goal
 
@@ -43,9 +39,9 @@ CopilotKit, A2UI and a React assistant island are outside this MVP plan. They ma
 
 - The [Oakley panel](../../crates/acorn-web/src/desktop_chat/mod.rs) owns the launcher, bounded context preview, consent toggle, transcript, composer, cancellation and focus. Browser chat goes through the assistant service (ACK-03); [the browser script](../../crates/acorn-web/src/script/mod.rs) invokes Tauri for Desktop submissions. Reuse this panel instead of creating another chat frontend.
 - The [Desktop command](../../crates/acorn-desktop/src/commands.rs) supports an installed ACP agent, a named endpoint and a separate one-prompt Needle route preview. [Endpoint handling](../../crates/acorn-host/src/command/agent/mod.rs) requires HTTPS outside loopback and a native-resolved credential for remote origins. Browser chat needs its own authenticated service boundary; do not expose native commands or credentials to the browser.
-- The browser registers ten bounded WebMCP operations through `crates/acorn-wasm/web/webmcp.js`. The assistant may reuse the underlying portable operations with explicit selected-file context, without adding a second public registration or granting WebMCP write access.
-- `AnalysisReport::suggest_fixes`, `FixReport::build_preview`, Desktop `acorn.check::fixes`, and the CLI's interactive reviewed-fix path provide existing validation and preview semantics. Confirm the exact selected-text adapter before exposing proposals; never treat model text as an approved edit.
-- The implemented ABW-11/12/17 shell and file effects are available for integration, but their manual acceptance remains open. This does not block browser contract and implementation work; Desktop release acceptance depends on the relevant observed host evidence.
+- The browser registers eleven bounded WebMCP operations through `crates/acorn-wasm/web/webmcp.js`. The assistant reuses the underlying portable operations with explicit selected-file context. It does not add a second public registration or grant WebMCP write access.
+- Browser proposals are checked in the draft. Desktop `acorn.check::fixes` is not on the service path. Never treat model text as an approved edit.
+- ABW-12 and ABW-17 native save and selected-root effects are implemented, and their observed acceptance is still open. That blocks claimed Desktop save (ACK-08), not the remaining browser acceptance.
 - The current About copy promises no telemetry and local files stay on-device unless the user requests a remote load. Assistant requests must be opt-in, show the exact selected context, and identify the endpoint's data handling. No provider key belongs in the browser bundle.
 
 # Product and architecture contract
@@ -60,9 +56,9 @@ CopilotKit, A2UI and a React assistant island are outside this MVP plan. They ma
 
 # Dependencies and acceptance
 
-The transport decision and the frozen assistant contract fix the browser service boundary and its DTO and consent rules. ACK-04 establishes a fixture-tested service before ACK-03 enables browser Send. ACK-02 prepares source-bound Dioxus consent; ACK-03 connects browser requests; ACK-03B wires real Oakley states; ACK-03A adds deterministic finding display; ACK-05 grounds answers. This completes the **functional, grounded chat milestone**. ACK-06/07/08 add reviewed fixes; ACK-06 consumes the typed fix-action boundary implemented on 2026-12-07 ([inference trust boundary](../../ARCHITECTURE.md#inference-trust-boundary)). ACK-09 and ACK-10 accept browser and Desktop respectively; ACK-11 publishes and retires the full plan. ABW-12/17 observed acceptance is needed for claimed native save, and ABW-13/14/15 for claimed packaged hosts. The desktop release does not wait for this optional assistant. Shared `acorn-web` and native files remain serialized with concurrent work.
+The grounded browser chat milestone is implemented against the fixture service. Remaining work is Desktop save and acceptance, not another chat frontend; no phase is ready. ACK-08 stays planned until ABW-12 and ABW-17 have observed acceptance. ACK-10 then needs that save plus ABW-13/14/15 for each claimed packaged host. ACK-11 publishes and deletes this plan only after ACK-10. [ASV](assistant-service-hosting.md) can later replace the manual Node start; ACK does not wait for it. The desktop release does not wait for this optional assistant. Reviewed fixes stay behind the [inference trust boundary](../../ARCHITECTURE.md#inference-trust-boundary).
 
-The chat milestone requires a selected-file browser conversation at root and `/acorn/`, grounded diagnostic references, source-bound consent, a working fixture service, an optional live-provider smoke outside CI, unavailable and cancellation states, no model key or unsolicited request in the browser bundle, Desktop ACP/endpoint regression, and unchanged WebMCP/manual behavior. Full-plan acceptance additionally requires a declined fix with zero source mutation; an accepted fix with diff, stale-source check, revalidation and explicit download/save; rejection of malformed, oversized and out-of-scope proposals; offline Desktop launch; keyboard and screen-reader review; and observed host evidence for every claimed platform. CI uses deterministic fixture replies, not live provider credentials.
+Fixture evidence already covers a selected-file conversation at both base paths, grounded replies, source-bound consent, decline with no mutation, accept with revalidation and download, six tampered replies, cancellation, provider error, timeout, outage, and unchanged WebMCP and manual tools. The live-model path, keyboard order and the public HTTPS-to-loopback call are observed. Still required before this plan can retire: an owner-run live smoke with an instruction-tuned model that shows grounded replies, a spoken screen-reader pass of the browser panel, Desktop save and offline launch, and observed host evidence for every claimed platform. CI uses deterministic fixture replies, not live provider credentials.
 
 # Execution phases
 
@@ -76,17 +72,6 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 - Outcome: Route only the Dioxus-approved draft through user-mediated native save, rechecking the current selected source before overwrite; preserve the original on conflict. No agent-callable Tauri command.
 - Focused validation: native temporary-file, stale content and unauthorized path tests; offline manual-save regression.
 - Handoff: Record the native stale-source contract; make ACK-10 eligible.
-
-## ACK-09 - Accept the browser assistant flow
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: the browser review draft described above
-- Exact write set: `crates/acorn-web/scripts/assistant-smoke.mjs` (new), `crates/acorn-web/assistant/README.md`, `crates/acorn-web/README.md`, `.wiki/features/assisted-rad-workspace.md`
-- Primary integration lock: browser assistant acceptance
-- Outcome: Record root and `/acorn/` evidence for consent, selected-file Oakley chat, grounded findings, decline/accept/download, runtime outage, privacy, keyboard/screen reader and unchanged manual/WebMCP behavior.
-- Focused validation: fixture browser smoke, network trace, accessibility inspection and opt-in live-model smoke outside CI.
-- Handoff: Record reproducible evidence and defects; make ACK-11 eligible after Desktop acceptance.
 
 ## ACK-10 - Accept the Desktop assistant flow
 
@@ -103,9 +88,9 @@ The chat milestone requires a selected-file browser conversation at root and `/a
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACK-09 and ACK-10 accepted; no outstanding security, privacy or accessibility failure
+- Prerequisites: ACK-10 accepted; owner-recorded evidence of a live smoke with an instruction-tuned model (`ACORN_ASSISTANT_LIVE=1`) showing grounded replies and of a spoken screen-reader pass of the browser panel; no outstanding security, privacy or accessibility failure
 - Exact write set: `docs/src/packages/acorn-web.md`, `docs/src/packages/acorn-desktop.md`, `docs/src/SUMMARY.md`, `crates/acorn-web/README.md`, `crates/acorn-desktop/README.md`, `.wiki/features/assisted-rad-workspace.md` (delete), `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: assistant documentation and wiki retirement
-- Outcome: Document setup, providers, consent, Oakley states, offline/unavailable behavior, limits, grounded findings, fix review and observed platform support. Retire this plan when its acceptance is verified.
+- Outcome: Document setup (including that Safari cannot reach a loopback service from an HTTPS page and Chromium asks for Local Network Access), providers, consent, Oakley states, offline/unavailable behavior, limits, grounded findings, fix review and observed platform support. Retire this plan when its acceptance is verified.
 - Focused validation: documentation build, `make web-check`, focused assistant tests, wiki validator and `git diff --check`; serialize final workspace gates.
 - Handoff: Preserve durable behavior and evidence in product documentation and release history.

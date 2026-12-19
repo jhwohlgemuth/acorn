@@ -73,6 +73,7 @@ function render(args, context) {
 export default {
   title: "Patterns/Details dialog",
   ...scenario({
+    pattern: "details-dialog",
     description:
       "A native dialog demonstration with a labelled heading, scrollable detail content, error state and focus restoration. Canvas uses a modal; Docs renders open examples without blocking the page.",
     source: "cards, disclosure, buttons and diagnostic styles; native HTML dialog behavior",

@@ -134,6 +134,7 @@ function render(args) {
 export default {
   title: "Patterns/Validation report",
   ...scenario({
+    pattern: "validation-report",
     description:
       "A result summary with text-equivalent bars, severity filtering, expandable diagnostics, recovery advice and explicit passed/not-run states.",
     source: "results, diagnostics, disclosure and fields",

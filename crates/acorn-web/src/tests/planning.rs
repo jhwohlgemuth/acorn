@@ -1,3 +1,4 @@
+use crate::planning::bookmarks::{Bookmark, Bookmarks, BOOKMARK_LIMIT, BOOKMARK_STORAGE};
 use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
 use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
 use crate::planning::detail::render::fence_language;
@@ -227,7 +228,9 @@ fn test_overview_arrangement_sorts_and_filters_without_reassigning_top_priority(
     let tops: Vec<(String, Option<usize>)> = by_title.iter().map(|row| (row.plan.title().to_string(), row.top())).collect();
     assert!(tops.contains(&("Accessible catalog search".into(), Some(3))));
     assert!(tops.contains(&("Field notebook sync".into(), Some(1))));
-    assert!(tops.contains(&("Screen reader review".into(), None)));
+    assert!(tops.contains(&("Screen reader review".into(), Some(4))));
+    let highlighted: Vec<Option<usize>> = by_title.iter().map(Row::highlighted).collect();
+    assert_eq!(highlighted, [Some(3), Some(1), None, Some(2), None]);
     let reversed = arranged(Arrangement {
         descending: true,
         ..Arrangement::default()
@@ -374,7 +377,11 @@ fn test_overview_queue_follows_the_index_then_fallback() {
             "Spring release coordination"
         ]
     );
-    assert_eq!(rows.iter().map(Row::top).collect::<Vec<_>>(), [Some(1), Some(2), Some(3), None, None]);
+    assert_eq!(rows.iter().map(Row::top).collect::<Vec<_>>(), [Some(1), Some(2), Some(3), Some(4), None]);
+    assert_eq!(
+        rows.iter().map(Row::highlighted).collect::<Vec<_>>(),
+        [Some(1), Some(2), Some(3), None, None]
+    );
     assert_eq!(rows.iter().map(|row| row.position).collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
 }
 #[test]
@@ -392,6 +399,14 @@ fn test_overview_queue_skips_missing_ids_and_appends_unranked_in_source_order() 
     assert!(rest.iter().map(|row| row.plan).eq(unranked));
     assert!(rest.iter().all(|row| row.rank.is_none()));
     assert!(rows.iter().map(|row| row.position).eq(0..portfolio.plans.len()));
+}
+#[test]
+fn test_overview_rank_past_ten_shows_no_priority() {
+    let mut portfolio = sampled().planning().portfolio;
+    portfolio.ranking.iter_mut().zip([10, 11]).for_each(|(ranked, rank)| ranked.rank = rank);
+    let rows = queue(&portfolio);
+    assert_eq!(rows.iter().take(2).map(Row::top).collect::<Vec<_>>(), [Some(10), None]);
+    assert!(rows.iter().take(2).all(|row| row.highlighted().is_none()));
 }
 #[test]
 fn test_overview_related_research_stays_in_the_plan_project() {
@@ -1004,6 +1019,41 @@ fn test_planning_associates_only_same_parent_research() {
     assert!(titles(&workspace, "bucket-1/beta/index.json").is_empty());
     assert!(titles(&workspace, "research/index.json").is_empty());
     assert!(titles(&workspace, "bucket-1/alpha/.wiki/alpha.md").is_empty());
+}
+#[test]
+fn test_planning_bookmarks_are_cleared_with_all_data() {
+    let script = include_str!("../../assets/scripts/clear-app-data.js");
+    assert!(script.contains(&format!("localStorage.removeItem('{BOOKMARK_STORAGE}')")));
+}
+#[test]
+fn test_planning_bookmarks_parse_drop_duplicates_and_bad_input() {
+    let saved = r#"[{"plan":"a.md"},{"plan":"a.md","phase":"A-01"},{"plan":"a.md"}]"#;
+    let bookmarks = Bookmarks::parse(saved);
+    assert_eq!(
+        bookmarks.iter().cloned().collect::<Vec<_>>(),
+        [Bookmark::plan("a.md"), Bookmark::phase("a.md", "A-01")]
+    );
+    assert_eq!(Bookmarks::parse(&bookmarks.to_json()), bookmarks);
+    assert_eq!(bookmarks.to_json(), r#"[{"plan":"a.md"},{"phase":"A-01","plan":"a.md"}]"#);
+    assert!(Bookmarks::parse("not json").is_empty());
+    assert!(Bookmarks::parse(r#"[{"plan":"a.md","extra":1}]"#).is_empty());
+    let many = (0..BOOKMARK_LIMIT + 5)
+        .map(|index| format!(r#"{{"plan":"{index}.md"}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    assert_eq!(Bookmarks::parse(&format!("[{many}]")).len(), BOOKMARK_LIMIT);
+}
+#[test]
+fn test_planning_bookmarks_toggle_newest_first() {
+    let plan = Bookmark::plan("a.md");
+    let phase = Bookmark::phase("a.md", "A-01");
+    let both = Bookmarks::default().toggled(plan.clone()).toggled(phase.clone());
+    assert_eq!(both.iter().cloned().collect::<Vec<_>>(), [phase.clone(), plan.clone()]);
+    assert!(both.contains(&plan) && both.contains(&phase));
+    let removed = both.toggled(plan.clone());
+    assert_eq!(removed.iter().cloned().collect::<Vec<_>>(), [phase]);
+    assert_eq!(plan.label(), "a.md");
+    assert_eq!(Bookmark::phase("a.md", "A-01").label(), "A-01 · a.md");
 }
 #[test]
 fn test_planning_files_read_only_bounded_wiki_markdown() {

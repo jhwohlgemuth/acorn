@@ -1,4 +1,5 @@
 //! Planning Overview: the authoritative plan queue.
+use super::bookmarks::{Bookmark, BookmarkList, BookmarkToggle};
 use super::phases::{choice_width, ImpactMeter};
 use super::{noun, use_shown_planning, WikiScope};
 use crate::details::{self, Detail};
@@ -17,8 +18,10 @@ use core::str::FromStr;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
 
-/// Plans per wiki root that keep the authoritative top-priority treatment.
-pub(crate) const TOP_PLANS: usize = 3;
+/// Highlighted priorities per wiki root: medal colour and impact emphasis.
+pub(crate) const HIGHLIGHTED_PLANS: usize = 3;
+/// Ranked priorities per wiki root that show their priority number.
+pub(crate) const TOP_PLANS: usize = 10;
 /// Plan list order chosen in Overview Settings; [`PlanSort::Priority`] is the authoritative queue.
 #[derive(Clone, Copy, Debug, Default, EnumIter, Eq, PartialEq)]
 pub(crate) enum PlanSort {
@@ -125,7 +128,11 @@ impl PlanSort {
     }
 }
 impl Row<'_> {
-    /// Rank from the root's `.wiki/index.md` queue when it is one of the top three; fallback order never earns it.
+    /// Rank from the root's `.wiki/index.md` queue when it is one of the highlighted top three; nothing otherwise.
+    pub(crate) fn highlighted(&self) -> Option<usize> {
+        self.top().filter(|rank| *rank <= HIGHLIGHTED_PLANS)
+    }
+    /// Rank from the root's `.wiki/index.md` queue when it is one of the top ten; fallback order never earns it.
     pub(crate) fn top(&self) -> Option<usize> {
         self.rank
             .filter(|rank| rank.source == PrioritySource::Index && rank.rank <= TOP_PLANS)
@@ -271,9 +278,10 @@ pub(crate) fn Overview(selected: String) -> Element {
             .map(|mode| ModeLabel(mode).to_string())
             .unwrap_or_default();
         let top = row.top();
+        let highlighted = row.highlighted();
         let wiki = plan.wiki_color(&roots, WIKI_COLORS);
         rsx! {
-            li { key: "{id}", class: if top.is_some() { "planning-plan planning-top" } else { "planning-plan" }, "data-kind": "{plan.kind}", "data-top": top.map(|rank| rank.to_string()), "data-wiki": wiki.map(|index| index.to_string()),
+            li { key: "{id}", class: if highlighted.is_some() { "planning-plan planning-top" } else { "planning-plan" }, "data-kind": "{plan.kind}", "data-top": top.map(|rank| rank.to_string()), "data-wiki": wiki.map(|index| index.to_string()),
                 button { r#type: "button", "aria-pressed": selected == id, "aria-haspopup": "dialog", title: "Open plan details", onclick: move |_| {
                     let snapshot = workspace.peek();
                     if let Some(found) = snapshot.planning().portfolio.plans.iter().find(|plan| plan.id.as_str() == target) { details::open(drawer, Detail::plan(found, &snapshot)); }
@@ -295,6 +303,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                     }
                     span { class: "planning-plan-source small muted", if wiki.is_some() { span { class: "planning-wiki-swatch", "aria-hidden": "true" } } "{provenance(plan)}" if !mode.is_empty() { " · {mode}" } }
                 }
+                span { class: "planning-plan-bookmark", BookmarkToggle { bookmark: Bookmark::plan(&id), label: plan.title().to_string() } }
             }
         }
     };
@@ -328,6 +337,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                 }
             }
             TagFilter { counts: tag_counts, colors: tag_colors, tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "plans", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
+            BookmarkList {}
             div { class: "catalog-toolbar planning-toolbar",
                 p { class: "planning-count", role: "status", "{shown.len()} of {rows.len()} plans and Epics" }
                 div { class: "actions catalog-view-controls",

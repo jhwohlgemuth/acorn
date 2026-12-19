@@ -1,5 +1,6 @@
 //! Phase Tracker: remaining executable phases by status, read-only, below a collapsible list of Epic coordination
 //! records.
+use super::bookmarks::{Bookmark, BookmarkToggle};
 use super::detail::OpenPlanDetail;
 use super::overview::{queue, status, status_label};
 use super::{noun, use_shown_planning, TabType, WikiScope};
@@ -388,6 +389,7 @@ fn PhaseCard(
                         onclick: move |event: MouseEvent| { event.stop_propagation(); details::open(drawer, Detail::plan(&detail_plan, &workspace.peek())); script::focus_plan_phase(&detail_phase, detail_line); },
                         Icon { name: "planning" }
                     }
+                    BookmarkToggle { bookmark: Bookmark::phase(&plan_id, &phase_id), label: format!("{} {}", phase.id, phase.title) }
                     CopyButton { text: reference.clone(), label: "Copy phase reference", icon_only: true }
                 }
             }

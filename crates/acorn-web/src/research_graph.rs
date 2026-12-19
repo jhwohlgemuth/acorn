@@ -2,7 +2,7 @@
 use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap};
 use crate::script;
 use crate::tabs::{TabItem, TabPanels, Tabs};
-use crate::ui::{self, Icon, NumberStepper, Route};
+use crate::ui::{self, Icon, NumberStepper, Route, SegmentedChoice};
 use acorn_core::graph_analysis::{self, GraphAnalysis, GraphAnalysisRequest, GraphMetrics, GraphParameters};
 use acorn_schema::{
     pid::{Arxiv, Handle, Identifier, PersistentIdentifier, PersistentIdentifierParse, DOI, ISNI, PID, RRID, SWHID},
@@ -608,16 +608,10 @@ pub(crate) fn ResearchGraphPage() -> Element {
                     } }
                     div { class: "graph-display-controls",
                         div { class: "field graph-sort-control", span { "Sort entities" }
-                            div { class: "skip-check-choices graph-sort-choices", role: "group", "aria-label": "Sort entities", "data-selected": if sort() == "kind" { "kind" } else { "label" },
-                                button { r#type: "button", "aria-label": "Sort by name", title: "Name A–Z", "aria-pressed": sort() == "label", onclick: move |_| sort.set("label".to_owned()), Icon { name: "sort-title" } }
-                                button { r#type: "button", "aria-label": "Sort by entity type", title: "Entity type", "aria-pressed": sort() == "kind", onclick: move |_| sort.set("kind".to_owned()), Icon { name: "portfolio" } }
-                            }
+                            SegmentedChoice { label: "Sort entities", class: "skip-check-choices graph-sort-choices", value: sort(), choices: vec![("label".into(), "Sort by name".into(), "Name A–Z".into()), ("kind".into(), "Sort by entity type".into(), "Entity type".into())], icons: vec!["sort-title", "portfolio"], onchange: move |value: String| sort.set(value) }
                         }
                         div { class: "field graph-focus-control", span { "Neighborhood" }
-                            div { class: "vocabulary-choices graph-neighborhood-choices", role: "group", "aria-label": "Neighborhood", "data-selected": if focused() { "on" } else { "off" },
-                                button { r#type: "button", "aria-pressed": !focused(), onclick: move |_| focused.set(false), "OFF" }
-                                button { r#type: "button", "aria-pressed": focused(), onclick: move |_| focused.set(true), "ON" }
-                            }
+                            SegmentedChoice { label: "Neighborhood", class: "vocabulary-choices graph-neighborhood-choices", value: String::from(if focused() { "on" } else { "off" }), choices: ui::off_on_choices(), onchange: move |value: String| focused.set(value == "on") }
                         }
                         label { class: "field graph-radius-control", span { "Focus radius" } NumberStepper { label: "Focus radius", value: focus_radius().min(radius_limit).to_string(), fallback: 1.0, min: Some(1.0), max: Some(radius_limit as f64), onchange: move |value: String| focus_radius.set(value.parse::<usize>().unwrap_or(1).clamp(1, radius_limit)) } }
                     }

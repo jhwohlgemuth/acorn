@@ -16,6 +16,8 @@ okf_version: "0.1"
 
 **Assistant service hosting added, 2026-12-18.** Added [ASV](features/assistant-service-hosting.md) at the owner's request and marked it high priority, second after ACK. Evidence: the Node assistant service and `config.ts`, `ServeCommands`, the ACRE root and daemon types, acornd's `run_composed`, `package-acornd.sh` and Oakley's setup at `75c61704` plus the dirty tree. The owner then chose to port the service to Rust so hosts need no Node or npm. ASV-01 is ready. This makes **61 executable plans and 5 coordination Epics**.
 
+**Top 10 priorities, 2026-12-18.** The planning skill now treats the first ten Order rows as the top 10 priorities, with ranks 1 to 3 highlighted. The former next-implementation-slices list became the [top 10 table](#top-10-priorities); its next phases and locks were read from each plan's phase blocks on the current tree. Order and counts are unchanged.
+
 **Remote-backed buckets retired, 2026-12-18.** Added and executed the same day at the owner's request (RWB-01..12 and RWB-15): lean incremental saving, path-level window sync, binary assets outside WASM, content-addressed IndexedDB schema 3, blob-checked loading with tokenless `raw.githubusercontent.com` reads, per-bucket `saved`/`cached`/`remote` storage modes moved in place without losing edits, blob-id refresh with local-edit conflicts, and batched writes of fetched bodies. On the 1,140-file ACORN `.wiki`, edit save fell from 607 to about 370 ms, second-window sync from 2.2 s to about 60 ms and loaded WASM memory from 782 to 143 MiB; a `remote` reload refetches every body in 1.37 s with the privacy check passing. Because eager hydration is within budget, the owner retired the plan rather than keep the gated lazy-hydration phases (RWB-13/14). Modes, guarantees, rate limits, budgets and the rerun guidance live in the `acorn-web` README (Workspace scale) and `workspace-scale-smoke.mjs`; write-back stays long-term later work. This leaves **59 executable plans and 5 coordination Epics**.
 
 **Focused Maud planning review, 2026-12-14.** Added [generated report/document rendering](refactors/maud-rendering/index.md) after inspecting current report HTML, CLI Percy templates, ASPECT SVG, their callers/tests and overlapping SEP/DBA/AUD boundaries at `02150d63` plus the dirty worktree. MUD-01 is ready; release/API qualification precedes implementation. The seven new phases preserve public string interfaces and schema's legacy Percy view. This is source evidence, not a Rust or visual test pass; the full December 1 portfolio review remains the monthly baseline. The addition brings the entrypoint inventory to **61 executable plans and 5 coordination Epics**; historical phase counts below describe their dated review only.
@@ -41,29 +43,34 @@ The redundant Research Activity Index coordination record was retired; its outst
 - **Research/design:** Cosmos consumer/container, CEL rule corpus/budgets, Beam release/serving contract and Swift/Julia license/host/quality evidence remain unresolved. MTH requires design/baseline acceptance and separate implementation authorization.
 - **Dependency audit:** PR 5 (2026-12-17) takes the workspace from 57 to 2 unignored vulnerability entries: compatible lockfile updates plus `zip` 9, `anydoc` 0.2.5, `rusqlite` 0.41, `rmcp` 3, `lopdf` 0.45 and `duckdb` 1.20001, with an owner exception for the eight `chromiumoxide_fetcher` `zip` 8 IDs. `crypto-bigint` and `curve25519-dalek` wait on an upstream `lychee-lib` release (AUD-10). AUD-03 (16 stale ignores) is ready. A passing compile is not a passing audit.
 
-### Next implementation slices
+### Top 10 priorities
 
-ACK is the owner's first priority now that workspace bucket loading (CFB) has landed. ACRE extraction landed on 2026-12-16. The typed fix-action boundary ACK-06 needs is implemented. The other rows remain eligible but follow that priority. Claim each phase's named primary lock and exact write set first.
+The first ten rows of the [executable plan order](#executable-plans) are the top 10 priorities (planning skill, 2026-12-18). Ranks 1 to 3 are highlighted; the planning browser colours them and shows impact, and shows ranks 4 to 10 with a neutral priority number. ACK stays the owner's first priority and ASV second. Claim each phase's named primary lock and exact write set first.
 
-| Phase | Remaining outcome | Primary lock |
-| --- | --- | --- |
-| ACK-09 | Accept the browser assistant flow at both base paths, in WebKit and with an opt-in live model. | browser assistant acceptance |
-| ASV-01 | Freeze the Rust assistant service (no Node), its ACRE `assistant` section and secret handling (high priority). | assistant service boundary |
-| GAT-04 | Add CLI `--scrape`/`--selector` composition over the shared fetcher and extractor. | CLI syntax and generated help |
-| DBA-03 / DBA-04 | Verify DuckDB parity and extend the manifest independently. | database fixtures / artifact manifest schema |
-| SPD-07 / SPD-13 | Implement bounded capture and caller confirmation. | Graph file transfer / CLI interactive controls |
+| Rank | Plan | Next phase | Primary lock |
+| ---: | --- | --- | --- |
+| **1** | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | ACK-08 Desktop save (planned; waits on observed ABW-12/17 acceptance) | Tauri selected-source save boundary |
+| **2** | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | ASV-01 freeze the Rust service, ACRE `assistant` section and secret contract (ready) | assistant service boundary |
+| **3** | [Deterministic and assisted gather extraction](features/gather-extraction.md) | GAT-04 CLI `--scrape`/`--selector` composition (ready) | CLI syntax and generated help |
+| 4 | [Browser workspace runtime performance](refactors/browser-performance.md) | BWP-04 compact ROR location index (planned) | ROR location dataset |
+| 5 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | DBA-03 DuckDB parity / DBA-04 manifest (both ready) | database fixtures / artifact manifest schema |
+| 6 | [SharePoint JSONL download for ACORN intake](features/sharepoint-jsonl-download/index.md) | SPD-07 capture / SPD-13 sign-in panel / SPD-24 cache (ready) | Graph file transfer / CLI interactive controls / host credential cache lifecycle |
+| 7 | [Centralize Rust subprocess construction through cmd! and args!](refactors/command-macro-convergence.md) | CMD-01 prepared command forms (ready) | command runtime API |
+| 8 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | ENR-01 merge identities and conflict policy (ready) | discovery candidate merge |
+| 9 | [Model acquisition and metadata hardening](features/model-acquisition-hardening.md) | MOD-03 operation-specific requests (ready) | model acquisition API |
+| 10 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | RCC-01 attempt ownership (ready) | create-runner workflow |
 
-The browser service boundary (a separately deployed Node service with an access bearer exchanged for a session, exact origins and server-held model credentials) and its version 1 contract were fixed on 2026-12-13. Browser chat and reviewed drafts are implemented; ACK-09 covers remaining browser acceptance. The assistant plan no longer schedules a React island. Dirty files alone do not constitute an active lock.
+The browser service boundary (a separately deployed Node service with an access bearer exchanged for a session, exact origins and server-held model credentials) and its version 1 contract were fixed on 2026-12-13. Browser chat and reviewed drafts are implemented, and browser acceptance (ACK-09) completed on 2026-12-18. The assistant plan no longer schedules a React island. Dirty files alone do not constitute an active lock.
 
 Focused ACK priority review on 2026-12-05 inspected the Oakley browser/desktop routes, endpoint boundary, ABW prerequisites, and the current fix types/planner at `33b972bd`. The MVP phases extend Dioxus; the fix-text and fix-action trust boundary ACK-06 depends on was completed on 2026-12-07.
 
 ## Executable plans
 
-Owner priority places ACK first; the remaining order favors capability work and readiness. Acceptance-only and indefinitely deferred work are grouped later. Quality/value ratings retain prior assessments and do not imply fresh live acceptance.
+Owner priority places ACK first; the remaining order favors capability work and readiness. Rows 1 to 10 are the [top 10 priorities](#top-10-priorities). Acceptance-only and indefinitely deferred work are grouped later. Quality/value ratings retain prior assessments and do not imply fresh live acceptance.
 
 | Order | Plan | Status | Impact | Difficulty | Quality | Value | Remaining work / gate |
 | ---: | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | planned | high | high | A- | High | Browser chat, grounding and reviewed drafts are implemented; ACK-09 browser acceptance is ready, with Desktop save and acceptance to follow. |
+| 1 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | planned | high | high | A- | High | Browser chat, grounding, reviewed drafts and browser acceptance (ACK-09, 2026-12-18) are done. Its repairs ACK-12 and ACK-13 landed the same day. Desktop save waits on observed ABW-12/17, then Desktop acceptance, then owner live-model and screen-reader evidence before retirement. |
 | 2 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | planned | high | high | not-assessed | High | Owner priority (2026-12-18); owner chose a Rust port so hosts need no Node. ASV-01 freezes the Rust service, ACRE `assistant` section and secret contract; the `acorn-assistant` crate, `acorn serve assistant`, acornd supervision, Node retirement, Oakley setup and acceptance follow. |
 | 3 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | planned | high | high | A- | High | DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready. |
 | 4 | [Browser workspace runtime performance](refactors/browser-performance.md) | planned | high | high | A- | High | The Rust operation path is measured (Validate and Discover about 10% faster, +4.7 KB Brotli). ROR, build and cache work remain. |

@@ -126,6 +126,7 @@ function render(args) {
 export default {
   title: "Patterns/Portfolio explorer",
   ...scenario({
+    pattern: "portfolio-explorer",
     description:
       "A filterable research portfolio with status selection, tile/list layouts, live counts and keyboard-selectable details. Includes dense, empty, long-title and no-match examples.",
     source: "portfolio cards, fields and results",

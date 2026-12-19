@@ -185,7 +185,7 @@ try {
     await page.waitForFunction(() => document.getElementById("content")?.value.includes("collaboration"));
     await popout.waitForFunction(() => document.getElementById("content")?.value.includes("collaboration-project"));
     await page.waitForFunction(() => document.querySelector(".sidebar-session")?.textContent.includes("1 activity"));
-    await page.waitForFunction(() => document.querySelector(".format-choice-bar button[aria-pressed=true]")?.textContent === "YAML");
+    await page.waitForFunction(() => document.querySelector('[role="group"][aria-label="Format"] button[aria-pressed=true]')?.textContent === "YAML");
     assert.equal(await page.locator("#content").inputValue(), await popout.locator("#content").inputValue());
     await popout.setViewportSize({ width: 390, height: 844 });
     assert.equal(await popout.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);

@@ -20,7 +20,7 @@ export default {
         a11y: { context: ".story-preview", test: "todo" },
         controls: { expanded: true, sort: "alpha" },
         layout: "fullscreen",
-        options: { storySort: { order: ["Foundations", "Controls", "Feedback", "Containers", "Navigation", "Overlays", "Data", "Workspace", "Patterns", "Agent"] } },
+        options: { storySort: { order: ["Foundations", "Controls", "Feedback", "Containers", "Navigation", "Workspace", "Patterns", "Agent"] } },
         viewport: {
             options: {
                 mobile: { name: "Mobile · 390px", styles: { width: "390px", height: "844px" } },

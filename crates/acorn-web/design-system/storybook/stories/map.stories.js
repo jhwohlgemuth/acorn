@@ -9,3 +9,4 @@ export const SharedLocation = { args: { specimen: "map-shared-location" } };
 export const Basemap = { args: { specimen: "map-basemap" } };
 export const Attribution = { args: { specimen: "map-attribution" } };
 export const Fallback = { args: { specimen: "map-fallback" } };
+export const DisabledControls = { args: { disableControls: true } };

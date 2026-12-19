@@ -9,7 +9,7 @@ This guide is for agents and people who build pages that look and behave like th
 | `tokens/tokens.css` | Every color, font, radius, size and timing value as a CSS custom property, with one block per theme and per Grid accent. |
 | `tokens/foundations.json` | What each token means, plus every asset and its license. |
 | `themes/themes.json` | The five themes (Dark is the default, then Light, Retro, USWDS and Grid), what each one overrides, and the behavior that stays inside ACORN. |
-| `components.json` | 20 component recipes and 5 page patterns. Each one gives semantics, states, keyboard behavior, responsive limits, the tokens it needs and its portability limits. |
+| `components.json` | Component recipes and page patterns. Each one gives semantics, states, keyboard behavior, responsive limits, the tokens it needs and its portability limits. |
 | `examples/html/` | A working static page built only from package files. |
 | `examples/dioxus/` | The same layout as a standalone Dioxus crate that uses no ACORN crate. |
 

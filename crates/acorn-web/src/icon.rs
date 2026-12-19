@@ -5,6 +5,7 @@ use strum::EnumString;
 pub(crate) enum IconName {
     Alert,
     Book,
+    Bookmark,
     Bot,
     Building,
     Chart,
@@ -74,6 +75,7 @@ impl IconName {
                 r#"<path class="s" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5Z" />
       <path class="s" d="M4 6.5v13M9 10l2 2 4-4" />"#
             }
+            | Self::Bookmark => r#"<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/>"#,
             | Self::Bot => {
                 r#"<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M12 3v4M2 12v5m20-5v5M9 17h6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="12" cy="2" r="1"/>"#
             }
@@ -198,6 +200,7 @@ impl IconName {
         match self {
             | Self::Alert => Some("warning"),
             | Self::Book => Some("menu_book"),
+            | Self::Bookmark => Some("bookmark"),
             | Self::Building | Self::GraphOrganization => Some("account_balance"),
             | Self::Chart => Some("insights"),
             | Self::Check => Some("check_circle"),

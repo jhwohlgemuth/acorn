@@ -1,5 +1,5 @@
 use super::context::missing_validation;
-use super::display::{apply_edits, EditView, Grounding, ReplyView};
+use super::display::{apply_edits, EditView, Grounding, ProposalView, ReplyView};
 use super::{
     chat_body, fingerprint, format_of, service_origin, ChatOutcome, Service, SharedDiagnostic, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT,
 };
@@ -323,4 +323,16 @@ fn test_display_proposal_edits_must_apply_once_and_change_text() {
         replacement: "$0".into(),
     }];
     assert_eq!(apply_edits("abc", &edits).as_deref(), Some("$0bc"));
+}
+#[test]
+fn test_display_proposal_subject_names_the_message() {
+    let proposal = ProposalView {
+        current: true,
+        finding: None,
+        edits: vec![],
+        id: "fixture-title-string".into(),
+        summary: "s".into(),
+    };
+    assert_eq!(proposal.subject(0), "change fixture-title-string in message 1");
+    assert_ne!(proposal.subject(3), proposal.subject(5), "the same proposal in two replies has two names");
 }

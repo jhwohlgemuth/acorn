@@ -16,7 +16,7 @@ updated: "2026-12-18"
 
 # Priority
 
-The owner made this plan high priority on 2026-12-18. It sits directly after [ACK](assisted-rad-workspace.md) in the portfolio order. It removes the manual `cd crates/acorn-web/assistant && npm start` step that Oakley's browser chat needs today, along with the Node runtime behind it. It also gives ACK-09 and ACK-10 a supported way to start the service.
+The owner made this plan high priority on 2026-12-18. It sits directly after [ACK](assisted-rad-workspace.md) in the portfolio order. It removes the manual `cd crates/acorn-web/assistant && npm start` step that Oakley's browser chat needs today, along with the Node runtime behind it. It also gives ACK-10 a supported way to start the service.
 
 # Goal
 
@@ -347,6 +347,6 @@ One shared fixture table of valid and invalid settings is read by the `acorn-acr
 - ASV-03 + ASV-11 → ASV-05 → ASV-06 and ASV-12. These two can run in parallel, but both touch the smoke: ASV-12 owns `oakley-browser-smoke.mjs` until it lands.
 - ASV-05 + ASV-06 + ASV-12 → ASV-08 → ASV-09.
 - The former ASV-07 (packaging the Node service in the signed bundle) was removed when the owner chose the Rust port. `acorn` already ships in the bundle.
-- **Feeds [ACK](assisted-rad-workspace.md):** ACK-09 and ACK-10 can use `acorn serve assistant` once ASV-05 lands. ACK doesn't wait on this plan, and its Node-based fixture smoke keeps working until ASV-12.
+- **Feeds [ACK](assisted-rad-workspace.md):** ACK-10 can use `acorn serve assistant` once ASV-05 lands. ACK doesn't wait on this plan, and its Node-based fixture smoke keeps working until ASV-12.
 - **Consumes [ACD](acornd-service.md) and [ACDW](acornd-windows.md):** Linux supervision is in scope here. macOS ARM64 acceptance follows ACD-32, and Windows follows ACDW.
 - **Coordinates with [CMD](../refactors/command-macro-convergence.md):** ASV-06 builds the child process with the existing `cmd!`/`args!` forms.
