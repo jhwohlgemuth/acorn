@@ -28,7 +28,7 @@ export const InteractivePreview = {
             const doc = frame.contentDocument;
             const catalogLink = doc.querySelector("[data-catalog-link]");
             if (catalogLink) {
-                catalogLink.href = new URL("./?path=/story/agent-agent-avatar-oakley--all-states", window.location.href).href;
+                catalogLink.href = new URL("./?path=/story/agent-oakley-avatar--all-states", window.location.href).href;
                 catalogLink.target = "_top";
             }
             doc.querySelector(`[data-choice="${args.theme}"]`).click();

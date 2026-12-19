@@ -9,7 +9,7 @@ use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap, PLANNING_V
 use crate::research_graph::{metric_spectrum, AnalysisView, GraphMetricCard, GraphParametersPanel, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::script;
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
-use crate::ui::{Icon, NumberStepper, Route, ScrollTopButton};
+use crate::ui::{off_on_choices, Icon, NumberStepper, Route, ScrollTopButton, SegmentedChoice};
 use acorn_core::graph_analysis::GraphMetrics;
 use acorn_schema::planning::{Edge, Kind, LinkKind, LinkTarget, Plan, Portfolio, Status};
 use acorn_web::util::constants::graph::{CANVAS_CENTER, LABEL_LIMIT, ROW, SEED_RADIUS_MAX, SEED_RADIUS_MIN};
@@ -435,10 +435,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                             }
                             div { class: "graph-display-controls",
                                 div { class: "field graph-focus-control", span { "Neighborhood" }
-                                    div { class: "vocabulary-choices graph-neighborhood-choices", role: "group", "aria-label": "Neighborhood", "data-selected": if focused() { "on" } else { "off" },
-                                        button { r#type: "button", "aria-pressed": !focused(), onclick: move |_| focused.set(false), "OFF" }
-                                        button { r#type: "button", "aria-pressed": focused(), onclick: move |_| focused.set(true), "ON" }
-                                    }
+                                    SegmentedChoice { label: "Neighborhood", class: "vocabulary-choices graph-neighborhood-choices", value: String::from(if focused() { "on" } else { "off" }), choices: off_on_choices(), onchange: move |value: String| focused.set(value == "on") }
                                 }
                                 label { class: "field graph-radius-control", span { "Focus radius" } NumberStepper { label: "Focus radius", value: radius.to_string(), fallback: 1.0, min: Some(1.0), max: Some(radius_limit as f64), onchange: move |value: String| focus_radius.set(value.parse::<usize>().unwrap_or(1).clamp(1, radius_limit)) } }
                             }

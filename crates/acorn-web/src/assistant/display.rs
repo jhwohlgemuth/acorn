@@ -162,6 +162,12 @@ impl Grounding {
         }
     }
 }
+impl ProposalView {
+    /// Names the proposal and its message for accessible labels, as in `change fix-1 in message 3`, so repeated proposals stay distinct.
+    pub(crate) fn subject(&self, turn: usize) -> String {
+        format!("change {} in message {}", self.id, turn.saturating_add(1))
+    }
+}
 impl ReplyView {
     /// Checks a `200` reply body against what was sent; any unknown, oversized or out-of-range field rejects the whole reply.
     pub(crate) fn from_body(body: &Value, source: Option<&SharedSource>) -> Result<Self, String> {
@@ -286,7 +292,7 @@ pub(crate) fn ReplyCards(
             FindingCard { finding: finding.clone() }
         }
         for proposal in view.proposals.iter() {
-            article { class: "oakley-card oakley-proposal", "aria-label": "Proposed change {proposal.id}",
+            article { class: "oakley-card oakley-proposal", "aria-label": format!("Proposed {}", proposal.subject(turn)),
                 p { strong { "Proposed change" } }
                 p { "{proposal.summary}" }
                 if let Some(finding) = proposal.finding.as_ref() { p { class: "oakley-card-meta", "For finding {finding.index + 1}: {finding.diagnostic.message}" } }
@@ -303,6 +309,7 @@ pub(crate) fn ReplyCards(
                     let decision = decisions.iter().find(|(decided, _)| *decided == key).map(|(_, accepted)| *accepted);
                     let accepted = proposal.clone();
                     let declined = key.clone();
+                    let subject = proposal.subject(turn);
                     rsx! {
                         match (proposal.current, decision) {
                             (false, _) => rsx! { p { class: "oakley-card-meta", "Explanation only: this proposal does not apply to the shared file as it is now." } },
@@ -311,8 +318,8 @@ pub(crate) fn ReplyCards(
                             (true, None) => rsx! {
                                 p { class: "oakley-card-meta", "Applies cleanly to the shared file. Nothing changes unless you accept it, and accepting changes only a draft." }
                                 div { class: "oakley-chat-actions",
-                                    button { r#type: "button", class: "primary", "aria-label": "Accept proposed change {proposal.id}", onclick: move |_| on_accept.call((key.clone(), accepted.clone())), "Accept" }
-                                    button { r#type: "button", "aria-label": "Decline proposed change {proposal.id}", onclick: move |_| on_decline.call(declined.clone()), "Decline" }
+                                    button { r#type: "button", class: "primary", "aria-label": "Accept proposed {subject}", onclick: move |_| on_accept.call((key.clone(), accepted.clone())), "Accept" }
+                                    button { r#type: "button", "aria-label": "Decline proposed {subject}", onclick: move |_| on_decline.call(declined.clone()), "Decline" }
                                 }
                             },
                         }

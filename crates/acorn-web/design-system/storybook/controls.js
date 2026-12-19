@@ -1,5 +1,5 @@
-// Mirrors the Dioxus selection state for choice bars and slide controls so the
-// catalog specimens behave like the application. Choice-bar layout and paging
+// Mirrors the Dioxus selection state for toggle groups and the number stepper so
+// the catalog specimens behave like the application. Choice-bar layout and paging
 // run the production scripts, so chevron (overflow) mode is computed exactly as
 // in the app: below 700px or whenever the options exceed the available width.
 import scrollChoiceSource from "../../assets/scripts/scroll-choice.js?raw";
@@ -78,9 +78,9 @@ export function wireControls(root, prefix) {
             chooseInBar(group, button);
         } else if (group.classList.contains("integer-stepper")) {
             step(group.closest(".field"), button);
-        } else if (group.hasAttribute("data-selected")) {
+        } else if (group.matches(".vocabulary-choices, .graph-sort-choices")) {
             press(group, button);
-            group.dataset.selected = button.dataset.value;
+            group.style.setProperty("--choice-index", String([...group.querySelectorAll(":scope > button")].indexOf(button)));
         } else if (group.classList.contains("skip-check-choices")) {
             toggleMultiple(group, button);
         } else if (group.matches(".result-filters, .grid-accent-choices")) {

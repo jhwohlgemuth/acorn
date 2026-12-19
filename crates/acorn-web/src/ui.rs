@@ -257,6 +257,9 @@ pub(crate) fn ChoiceField(
     #[props(default)] disabled: bool,
     #[props(default)] icons: Vec<&'static str>,
     #[props(default)] leading: Vec<Element>,
+    /// Tighter option padding for short labels such as file formats.
+    #[props(default)]
+    compact: bool,
     /// Options shown per page when the bar overflows into chevron mode.
     #[props(default = 3)]
     page: usize,
@@ -281,7 +284,7 @@ pub(crate) fn ChoiceField(
                     }
                 }
                 div { class: "choice-scroll", "data-choice-group": label,
-                    div { class: if label == "Format" { "choice-bar format-choice-bar" } else { "choice-bar" }, style: "--choice-columns:{columns};--choice-count:{count};--choice-index:{selected};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
+                    div { class: if compact { "choice-bar compact-choice-bar" } else { "choice-bar" }, style: "--choice-columns:{columns};--choice-count:{count};--choice-index:{selected};--choice-offset:{offset}px;--choice-width:{selected_width}px", role: "group", "aria-label": "{label}",
                         for (index, (option, abbreviation, title)) in choices.into_iter().enumerate() {
                             button { r#type: "button", title: if title.is_empty() { abbreviation.clone() } else { title.to_owned() }, disabled, "data-value": option.clone(), "aria-pressed": value.as_str() == option.as_str(), "aria-label": icons.get(index).map(|_| abbreviation.clone()),
                                 onclick: move |_| { onchange.call(option.clone()); script::scroll_choice_into_view(label); },
@@ -295,6 +298,39 @@ pub(crate) fn ChoiceField(
                     svg { class: "choice-chevron", view_box: "0 0 24 24", fill: "none", stroke: "currentColor", stroke_width: "2", stroke_linecap: "round", stroke_linejoin: "round", "aria-hidden": "true",
                         path { d: "m9 6 6 6-6 6" }
                     }
+                }
+            }
+        }
+    }
+}
+/// The OFF and ON options of a two-state [`SegmentedChoice`].
+pub(crate) fn off_on_choices() -> Vec<(String, String, String)> {
+    vec![("off".into(), "OFF".into(), String::new()), ("on".into(), "ON".into(), String::new())]
+}
+/// Render an equal-width segmented toggle group whose highlight slides to the selected option.
+///
+/// Each choice is `(value, label, title)`. With `icons`, each option shows its icon and uses the label as its accessible name.
+#[component]
+pub(crate) fn SegmentedChoice(
+    label: String,
+    value: String,
+    choices: Vec<(String, String, String)>,
+    #[props(default = "vocabulary-choices")] class: &'static str,
+    #[props(default)] disabled: bool,
+    #[props(default)] icons: Vec<&'static str>,
+    /// The enclosing fieldset's legend already names the group, so the options are not wrapped in a second named group.
+    #[props(default)]
+    legend: bool,
+    onchange: EventHandler<String>,
+) -> Element {
+    let count = choices.len();
+    let selected = choices.iter().position(|(option, _, _)| option == &value).unwrap_or_default();
+    rsx! {
+        div { class, role: (!legend).then_some("group"), "aria-label": (!legend).then_some(label), style: "--choice-count:{count};--choice-index:{selected}",
+            for (index, (option, text, title)) in choices.into_iter().enumerate() {
+                button { r#type: "button", disabled, title: (!title.is_empty()).then_some(title), "aria-pressed": option == value, "aria-label": icons.get(index).map(|_| text.clone()),
+                    onclick: move |_| onchange.call(option.clone()),
+                    if let Some(icon) = icons.get(index).copied() { Icon { name: icon } } else { "{text}" }
                 }
             }
         }
@@ -930,6 +966,10 @@ fn InfoPage(page: String) -> Element {
                                     storage_message.set("Could not refresh the browser estimate.".into());
                                 }
                             }, "Refresh estimate" }
+                            button { onclick: move |_| {
+                                let cleared = crate::planning::bookmarks::Bookmarks::forget();
+                                storage_message.set(if cleared { "Planning bookmarks cleared." } else { "Planning bookmarks could not be cleared. Check browser storage and retry." }.into());
+                            }, "Clear bookmarks" }
                             button { class: "danger", disabled: recovery_timed_out(), onclick: move |_| async move {
                                 let deleted = script::clear_app_data().await;
                                 workspace.set(Workspace::default());
@@ -954,7 +994,7 @@ fn InfoPage(page: String) -> Element {
                         if !storage_message().is_empty() { p { role: "status", class: "status", "{storage_message}" } }
                         if !storage_error().is_empty() { p { role: "alert", class: "error", "{storage_error}" } }
                         if storage_status().1 && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
-                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, recent bucket inputs, and repository tokens in this tab. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
+                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning bookmarks, recent bucket inputs, and repository tokens in this tab. Clear bookmarks removes only Planning bookmarks. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
                     details { class: "card settings-section", id: "repository-access", summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Repository access" } }
                         p { class: "small muted", "Repository tokens are scoped to each provider and HTTPS host. Add or replace them beside the repository loader on Home." }
                         p { class: "small", if credential_status().is_empty() { "No repository tokens in this tab." } else { "Repository tokens stored for {credential_status}." } }
@@ -1603,7 +1643,7 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
     rsx! { div { class: "template-picker", role: "region", "aria-label": "Project templates",
         div { class: "template-picker-controls",
             SearchField { label: "Search templates", visible_label: Some("Search"), placeholder: "Search templates…", query: template_query, options: template_search_options, error: pattern.as_ref().err().cloned(), compact: true }
-            ChoiceField { label: "Format", value: template_format().file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| template_format.set(MimeType::from(value.as_str())) }
+            ChoiceField { label: "Format", compact: true, value: template_format().file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| template_format.set(MimeType::from(value.as_str())) }
             ChoiceField { label: "Sort", value: if template_descending() { "desc" } else { "asc" }, choices: vec![("asc".into(), "Name A to Z".into(), "Name A–Z"), ("desc".into(), "Name Z to A".into(), "Name Z–A")], width: 36, widths: Vec::new(), icons: vec!["sort-asc", "sort-desc"], onchange: move |value: String| template_descending.set(value == "desc") }
         }
         p { class: "small muted template-picker-count", role: "status", "{visible_templates.len()} of {templates::TEMPLATES.len()} templates" }
@@ -1652,7 +1692,7 @@ pub(crate) fn TemplatePrompt(
                 p { "{template.description}" }
                 p { class: "small", "Includes: {template.includes}. Replace: {template.replace}." }
                 p { class: "muted small", "These fictional details are editable. Creating a project replaces the current workspace." }
-                ChoiceField { label: "Format", value: chosen_format.file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| format.set(MimeType::from(value.as_str())) }
+                ChoiceField { label: "Format", compact: true, value: chosen_format.file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| format.set(MimeType::from(value.as_str())) }
                 ul {
                     for file in template.files_for(&chosen_format) { li { "{file.path}" } }
                     for file in &template.images { li { "{file.path}" } }
@@ -2103,7 +2143,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             } }
                         }
                         if matches!(tool, Tool::Standard | Tool::Format) {
-                            ChoiceField { label: "Format", value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| metadata_format_choice(tool, &current.standard, format)).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
+                            ChoiceField { label: "Format", compact: true, value: current.format.clone(), choices: FORMAT_CHOICES.into_iter().filter(|(format, _, _)| metadata_format_choice(tool, &current.standard, format)).map(|(format, abbreviation, title)| (format.metadata_format_key().into(), abbreviation.to_owned(), title)).collect(), width: 42, widths: FORMAT_WIDTHS.to_vec(), onchange: move |v| request.set(Request { format: v, ..request() }) }
                             if tool == Tool::Format && current.format == "jsonc" { p { class: "muted small", "JSONC comments are removed when formatting." } }
                         }
                         if tool == Tool::Crosswalk {
@@ -2151,11 +2191,7 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                         }
                         if tool == Tool::Activity || (tool == Tool::Format && current.standard == "research-activity-data") || (tool == Tool::Standard && current.standard == "research-activity-data") {
                             fieldset { class: "field vocabulary-field", legend { "Vocabulary matching" }
-                                div { class: "vocabulary-choices", "data-selected": current.fuzzy.as_str(),
-                                    for (value, label) in [("off", "Off"), ("relaxed", "Relaxed"), ("strict", "Strict")] {
-                                        button { r#type: "button", "aria-pressed": current.fuzzy == value, title: presentation::label(value), onclick: move |_| request.set(Request { fuzzy: value.into(), ..request() }), "{label}" }
-                                    }
-                                }
+                                SegmentedChoice { label: "Vocabulary matching", legend: true, value: current.fuzzy.clone(), choices: [("off", "Off"), ("relaxed", "Relaxed"), ("strict", "Strict")].into_iter().map(|(value, label)| (value.to_owned(), label.to_owned(), presentation::label(value).to_owned())).collect(), onchange: move |fuzzy: String| request.set(Request { fuzzy, ..request() }) }
                             }
                         }
                         if tool == Tool::Readability {

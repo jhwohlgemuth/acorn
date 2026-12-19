@@ -41,7 +41,7 @@ Callers cannot choose the provider, its URL, the model or the key. Configuration
 - **Limits:** a `Content-Length` over 160 KiB gets a readable 413 before the body is read. Bodies are checked against every field and byte limit in the contract; anything else is 422.
 - **Sessions:** one request at a time per session (`429 busy`), a per-minute rate (`429 rate_limited` with `retry_after`), and idle expiry. Nothing is stored between requests except the in-memory session.
 - **Cancellation:** a closed connection aborts the provider call and frees the session. A request that passes the deadline returns 504.
-- **Provider:** `openai-compatible` asks for a JSON answer with grounding and diagnostic references. References outside what the browser sent are dropped; a `diagnostic` answer left with none becomes `general`. Plain text becomes a `general` answer. Provider errors become `502 provider_failed` with no provider text.
+- **Provider:** `openai-compatible` asks for a JSON answer with grounding and diagnostic references, with `max_tokens` set to 4,096 (the 16,384-character reply limit at about four characters per token). A reply cut off at that bound (`finish_reason: "length"`) is a provider failure, never a partial answer, so a runaway model ends quickly instead of holding the session until the deadline. Endpoints that reject `max_tokens`, such as OpenAI reasoning models that want `max_completion_tokens`, are not supported. References outside what the browser sent are dropped; a `diagnostic` answer left with none becomes `general`. Plain text becomes a `general` answer. Provider errors become `502 provider_failed` with no provider text.
 - **Logs:** one line per request with method, route, status and duration. No message, file content, bearer or key.
 
 ## Check and test
@@ -51,3 +51,18 @@ npm ci --ignore-scripts
 npm run check   # tsc --noEmit
 npm test        # node --test with the fixture provider and a fake OpenAI-compatible upstream
 ```
+
+### Browser acceptance
+
+`crates/acorn-web/scripts/assistant-smoke.mjs` drives Oakley against this service in a release build. It takes the public folder and the build's base path, starts the fixture service on loopback with that page as the only allowed origin, and runs Chromium and WebKit (`ACORN_BROWSER_ENGINE=chromium|webkit` picks one; `ACORN_CHROMIUM_PATH` and `ACORN_WEBKIT_PATH` point at other browser builds):
+
+```sh
+node crates/acorn-web/scripts/assistant-smoke.mjs target/dx/acorn-web/release/web/public          # build made with WEB_BASE_PATH=/
+node crates/acorn-web/scripts/assistant-smoke.mjs target/dx/acorn-web/release/web/public /acorn   # build made with WEB_BASE_PATH=/acorn
+```
+
+It checks: no request before Connect; the refused bearer; consent over the exact projection; grounded fixture replies; decline with no draft; accept, revalidate and download while the source fingerprint and projection stay byte-identical; tampered replies refused (stale edit, foreign fingerprint, an extra key, nine edits, an unknown diagnostic, an oversized replacement); cancellation; provider error, timeout and outage; that the manual graph still works afterwards; and that the WebMCP registrations and a readability call are unchanged after chat. It also checks the network trace (only `/v1/sessions` and `/v1/chat`, session bearer, no cookie or referrer, no native call, every page request under the base path) and that service logs carry no message or bearer. Evidence goes to `target/assistant-acceptance/<base>/`: `evidence.json`, an accessibility-tree snapshot of the panel, the downloaded draft and a screenshot for each engine.
+
+A live model is opt in and never runs in CI. Set `ACORN_ASSISTANT_LIVE=1` with `ACORN_ASSISTANT_BASE_URL`, `ACORN_ASSISTANT_MODEL` and `ACORN_ASSISTANT_PROVIDER_KEY` (omit the key for a loopback model). The run asks about a finding, a fix and an off-topic question, and writes the replies and their grounding to `live-evidence.json` for review instead of asserting fixture text.
+
+Use an instruction-tuned chat model: a base model cannot follow the JSON answer format. A page reaches a loopback service only from a loopback page or an HTTPS page; Chromium then asks for Local Network Access, and WebKit (Safari) blocks it as mixed content, so Safari users need an HTTPS service.

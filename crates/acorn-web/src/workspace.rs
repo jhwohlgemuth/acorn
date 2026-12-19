@@ -3,7 +3,7 @@ use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
 use crate::results::PidBadge;
 use crate::script;
-use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, TemplatePicker, UrlFileInput};
+use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, SegmentedChoice, TemplatePicker, UrlFileInput};
 use crate::view_memory;
 use crate::window_sync;
 use acorn_core::util::MimeType;
@@ -1672,18 +1672,9 @@ pub(crate) fn TagFilter(
                             }
                             div { class: "result-sort", role: "group", "aria-label": "Sort tags",
                                 span { class: "muted", "Sort" }
-                                div { class: "vocabulary-choices tag-sort-key", role: "group", "aria-label": "Sort by", "data-selected": if sort() == "count" { "on" } else { "off" },
-                                    button { r#type: "button", title: "Sort by name", "aria-pressed": sort() == "name", onclick: move |_| sort.set("name"), "Name" }
-                                    button { r#type: "button", title: "Sort by count", "aria-pressed": sort() == "count", onclick: move |_| sort.set("count"), "Count" }
-                                }
-                                div { class: "vocabulary-choices tag-sort-direction", role: "group", "aria-label": "Sort direction", "data-selected": if descending() { "on" } else { "off" },
-                                    button { r#type: "button", title: "Ascending", "aria-pressed": !descending(), onclick: move |_| descending.set(false), "A–Z" }
-                                    button { r#type: "button", title: "Descending", "aria-pressed": descending(), onclick: move |_| descending.set(true), "Z–A" }
-                                }
-                                div { class: "vocabulary-choices tag-match-mode", role: "group", "aria-label": "Match selected tags", "data-selected": if match_all() { "on" } else { "off" },
-                                    button { r#type: "button", title: "Show {noun} with any selected tag", "aria-pressed": !match_all(), onclick: move |_| match_all.set(false), "OR" }
-                                    button { r#type: "button", title: "Show {noun} with every selected tag", "aria-pressed": match_all(), onclick: move |_| match_all.set(true), "AND" }
-                                }
+                                SegmentedChoice { label: "Sort by", class: "vocabulary-choices tag-sort-key", value: sort().to_owned(), choices: vec![("name".into(), "Name".into(), "Sort by name".into()), ("count".into(), "Count".into(), "Sort by count".into())], onchange: move |value: String| sort.set(if value == "count" { "count" } else { "name" }) }
+                                SegmentedChoice { label: "Sort direction", class: "vocabulary-choices tag-sort-direction", value: String::from(if descending() { "descending" } else { "ascending" }), choices: vec![("ascending".into(), "A–Z".into(), "Ascending".into()), ("descending".into(), "Z–A".into(), "Descending".into())], onchange: move |value: String| descending.set(value == "descending") }
+                                SegmentedChoice { label: "Match selected tags", class: "vocabulary-choices tag-match-mode", value: String::from(if match_all() { "all" } else { "any" }), choices: vec![("any".into(), "OR".into(), format!("Show {noun} with any selected tag")), ("all".into(), "AND".into(), format!("Show {noun} with every selected tag"))], onchange: move |value: String| match_all.set(value == "all") }
                             }
                         }
                     }

@@ -44,13 +44,12 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 RDO has first priority. RDO-01 and RDO-02 can proceed independently under their respective locks. Prioritize ORN-01 and ORN-02 when scheduling the shared types needed for RDO. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 14 inventory has 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
+The December 14 inventory had 45 ready phases and no active implementation locks. ACK-09 completed on 2026-12-18; its repairs ACK-12 and ACK-13 completed the same day. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | RDO-01 | [RADS v1 guide and worked questions](features/rads-ontology-reasoning.md) | Documentation generation |
 | RDO-02 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | CI/build |
-| ACK-09 | [Conversational RAD assistance and reviewed fixes](features/assisted-rad-workspace.md) | browser assistant acceptance |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |

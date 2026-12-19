@@ -226,6 +226,8 @@ The Skills route verifies the catalog, each raw-definition digest and ZIP digest
 Skills tabs and sections are linkable: `/skills#planning` opens a tab, and `/skills#<skill>-<section>` (`install`, `workflows`, `contract`, `rubric`, `versions`, `files` or `identity`) opens that tab, expands a collapsed section and scrolls to it. Each section heading has a `#` link, and switching tabs updates the address bar.
 
 ## Offline organization map
+Planning → Overview lists the top 10 priorities from each wiki index's Order table: ranks 1 to 3 get gold, silver and bronze rank pills and a coloured border, and ranks 4 to 10 get the same pill in neutral colours. The bookmark button on each plan row and phase card saves it to the **Bookmarks** list between Tags and Epics. Bookmarks stay in this browser's local storage; Settings → Browser storage → **Clear bookmarks** removes them, and **Delete all data** removes them with everything else.
+
 The About page presents one ACORN overview of research tooling, the read-only Planning portfolio inherited in behavior from OKF Plan Browser, local and remote sources, bundled ACORN/Planning/Praxis skills, local-first privacy, release availability and AI-use disclosure. Planning never executes a phase or edits a wiki. Offline skill checks and optional model comparisons are documented in the root `CONTRIBUTING.md`; no Waza runtime is bundled with the browser or Desktop app.
 
 
@@ -297,6 +299,25 @@ The budgets this workspace is held to: an edit or selection change has no main-t
 Before RWB-02..06 the same workspace took 7.9 s to load (when the fixture still served base64 API JSON), 607 ms and a 70.9 MB update per edit save, 2,199 ms per second-window sync and 2,750 ms per reload, with 782 MiB of WASM memory once loaded. An edit save resent all 1,140 files whenever another window had opened. Planning open is still about 0.6 s of Rust building the portfolio on first view, and a selection change still sends about 190 KB of validation results.
 
 ## Validation evidence
+
+December 18 ACK-09 browser assistant acceptance (fixture provider): `scripts/assistant-smoke.mjs` passed all 14 checks in Chromium (Playwright 1.65.0) and WebKit 27.2 (build 2413 through `ACORN_WEBKIT_PATH`), against release builds at `/` and `/acorn` served under their base paths. The `/acorn` build predates `e0b5f624` by five minutes; the `/` build includes uncommitted `acorn-web` UI and CSS edits that were in progress in the working tree at the time. Covered:
+
+- consent over the exact projection, and no request before Connect
+- grounded `general` and `diagnostic` replies
+- decline with no draft
+- accept, revalidate (the fixture's title edit yields "Draft does not validate · 43 findings" from 42) and download, with the source fingerprint and projection unchanged
+- six tampered proposal replies refused: two shown as explanation only, four discarded
+- cancellation, provider error, timeout and outage, with the manual graph still working afterwards
+- 11 WebMCP registrations and a readability result unchanged after chat
+- a network trace with only session and chat calls, the session bearer, no cookie, referrer or native call, and every page request under the base path
+
+Evidence is under `target/assistant-acceptance/`. In both engines, Tab from the panel's last enabled control leaves for `<body>` and wraps to the top of the page.
+
+Same day, the remaining ACK-09 observations:
+
+- **Live model:** `ACORN_ASSISTANT_LIVE=1` against local Ollama (`qwen2.5-coder:1.5b-base`, the only chat-capable model installed) ran the whole path in Chromium: session, consent, three chat requests, readable failures, outage, unchanged WebMCP and a clean network trace. The model gave no grounded reply. It is a base model: it answered JSON mode with an empty object and, given a whole file, padded with whitespace until the 60-second deadline. The service sent no `max_tokens`, so a runaway model held the session until the deadline. ACK-12 fixed this the same day: with a 4,096-token bound and truncated replies treated as provider failures, the same live run finished in 9 seconds with three readable provider errors. Grounding quality with an instruction-tuned model is still unobserved.
+- **Public Pages to a loopback service:** `https://jhwohlgemuth.github.io/acorn/` redirects to `http://www.jasonwohlgemuth.com/acorn/`. That HTTP origin cannot be allowed (the service accepts only HTTPS or loopback origins), and Chromium blocks HTTP pages from reaching loopback. On `https://www.jasonwohlgemuth.com/acorn/`, Chromium 158 connected to a loopback fixture service once Local Network Access was granted; a person sees that as a browser prompt. WebKit 27.2 blocks the same call as mixed content, so Safari needs an HTTPS service or Desktop.
+- **Screen reader:** the accessibility tree has a named region, headings, a log transcript, statuses, an alert for errors and named controls. Proposals repeated across turns share one name, so their articles and Accept buttons cannot be told apart. No screen reader was run; a spoken-output pass is still needed.
 
 December 18 RWB-15 storage-mode acceptance: release builds at `/` and `/acorn` ran the `make web-pages` steps except the geospatial `npm ci` and build (a running `make web-dev` locks that folder; the staged map was reused). `make web-test-pages` passed at both base paths, and `buckets-smoke.mjs` passed at `/` (it serves its root at `/` and cannot test an `/acorn` build). `workspace-scale-smoke.mjs` passed 5 runs in each of `saved`, `cached` and `remote` at `/`, including the `remote` privacy check; its medians are under Budgets and measurements. Workspace-wide `make lint` and `make test`, `indexeddb-smoke.mjs`, `workspace-storage-smoke.mjs` and `parity-smoke.mjs` were not run.
 

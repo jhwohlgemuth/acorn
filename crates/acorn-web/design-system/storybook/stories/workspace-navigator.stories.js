@@ -83,6 +83,7 @@ function render(args) {
 export default {
   title: "Patterns/Workspace navigator",
   ...scenario({
+    pattern: "workspace-navigator",
     description:
       "Nested folder disclosures and file selection beside a source preview. Inspect long paths, dense folders, a preselected file and an empty workspace. Native disclosures support Enter and Space; file buttons support Enter.",
     source: "loaded-tree, file-leaf and code-editor",

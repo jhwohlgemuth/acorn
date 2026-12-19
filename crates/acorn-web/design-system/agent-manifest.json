@@ -29,7 +29,7 @@
     "requiredAccessibleBehavior": [
       { "id": "native-controls", "statement": "Use native button, a, input, select, textarea, details and table elements before ARIA roles.", "appliesTo": ["component:buttons", "component:links", "component:fields", "component:disclosure", "component:tables"] },
       { "id": "visible-focus", "statement": "Keep a visible :focus-visible outline of --focus-outline-width in --focus on every focusable element.", "appliesTo": ["component:buttons#focus", "component:links#focus", "component:fields#focus", "token:focus"] },
-      { "id": "pressed-state", "statement": "Toggle and choice groups expose selection with aria-pressed inside a labeled role=group.", "appliesTo": ["component:choice-bars#selected", "component:slide-controls#selected", "component:search-fields#pressed"] },
+      { "id": "pressed-state", "statement": "Toggle and choice groups expose selection with aria-pressed inside a labeled role=group.", "appliesTo": ["component:toggle-groups#selected", "component:search-fields#pressed"] },
       { "id": "linked-errors", "statement": "Mark invalid fields with aria-invalid and link the message with aria-describedby; never rely on red alone.", "appliesTo": ["component:fields#error"] },
       { "id": "status-announcements", "statement": "Announce outcomes with role=status, and use role=alert only for errors.", "appliesTo": ["component:status"] },
       { "id": "drawer-focus", "statement": "A drawer moves focus inside on open, closes on Escape and returns focus to its opener.", "appliesTo": ["component:drawer", "pattern:details-dialog"] },
@@ -37,7 +37,7 @@
     ],
     "optionalVisualEffects": [
       { "id": "button-offset-shadow", "statement": "Buttons may draw a 2px offset shadow in --button-shadow or --button-accent-shadow.", "appliesTo": ["component:buttons"], "reducedMotion": "Shadow is static; no press animation.", "forcedColors": "Shadow is dropped; the system border remains." },
-      { "id": "slide-highlight", "statement": "Slide controls may animate the selected highlight.", "appliesTo": ["component:slide-controls"], "reducedMotion": "The highlight jumps without animation.", "forcedColors": "Selected options gain a system-color outline." },
+      { "id": "slide-highlight", "statement": "Segmented toggle groups may animate the selected highlight.", "appliesTo": ["component:toggle-groups"], "reducedMotion": "The highlight jumps without animation.", "forcedColors": "Selected options gain a system-color outline." },
       { "id": "grid-glitch", "statement": "The Grid theme may glitch page titles once on navigation.", "appliesTo": ["theme:grid"], "reducedMotion": "No glitch animation.", "forcedColors": "Text renders without shadows." }
     ],
     "prohibited": [

@@ -11,6 +11,7 @@ use acorn_web::search::SearchOptions;
 use acorn_web::session::{FileSet, Planning as Projection};
 use acorn_web::util::constants::planning::WIKI_COLORS;
 use alloc::collections::BTreeSet;
+use bookmarks::Bookmarks;
 use dioxus::prelude::*;
 pub(crate) use network::PlanNetwork;
 pub(crate) use overview::Overview;
@@ -19,6 +20,7 @@ use search::Filters;
 pub(crate) use search::Search;
 use strum::{EnumIter, IntoEnumIterator};
 
+pub(crate) mod bookmarks;
 pub(crate) mod detail;
 pub(crate) mod network;
 pub(crate) mod overview;
@@ -147,6 +149,7 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
     let all = use_memo(move || files.read().planning());
     let hidden = use_signal(BTreeSet::<WikiKey>::new);
     use_context_provider(|| WikiScope { all, hidden });
+    use_context_provider(|| Signal::new(Bookmarks::load()));
     rsx! {
         document::Title { "Planning · {APP_NAME}" }
         section { class: "page tool-page planning-page", "data-page": "planning",

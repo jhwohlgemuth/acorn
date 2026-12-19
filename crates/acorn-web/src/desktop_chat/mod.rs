@@ -5,7 +5,7 @@ use crate::{
     assistant::review::Draft,
     assistant::{chat_body, fingerprint, service_origin, transport_error, ChatOutcome, Consent, Service, SharedSource, SourceRef, MESSAGE_LIMIT},
     script,
-    ui::{ChoiceField, Icon, Route},
+    ui::{off_on_choices, ChoiceField, Icon, Route, SegmentedChoice},
 };
 use acorn_web::session::Workspace;
 use dioxus::prelude::*;
@@ -546,10 +546,7 @@ pub(crate) fn OakleyToggle(icon: &'static str, label: &'static str, checked: boo
     rsx! {
         div { class: "oakley-toggle-row",
             span { class: "oakley-control-label", Icon { name: icon } "{label}" }
-            div { class: "vocabulary-choices oakley-toggle", role: "group", "aria-label": label, "data-selected": if checked { "on" } else { "off" },
-                button { r#type: "button", disabled, "aria-pressed": !checked, onclick: move |_| { if checked { onchange.call(false); } }, "OFF" }
-                button { r#type: "button", disabled, "aria-pressed": checked, onclick: move |_| { if !checked { onchange.call(true); } }, "ON" }
-            }
+            SegmentedChoice { label, class: "vocabulary-choices oakley-toggle", value: String::from(if checked { "on" } else { "off" }), choices: off_on_choices(), disabled, onchange: move |value: String| { let next = value == "on"; if next != checked { onchange.call(next); } } }
         }
     }
 }

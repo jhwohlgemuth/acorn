@@ -8,8 +8,8 @@ import { exactOrigin, loadConfig, providerBase, type Config } from "./config.ts"
 import { parseChatRequest, type ChatRequest } from "./contract.ts";
 import { modelProposals } from "./agent.ts";
 import { applyEdits, checkProposals } from "./fixes.ts";
-import { fixtureAnswer } from "./fixture.ts";
-import { openAiAnswer, toAnswer, userContent } from "./openai.ts";
+import { fixtureAnswer, ProviderError } from "./fixture.ts";
+import { OUTPUT_TOKENS, openAiAnswer, toAnswer, userContent } from "./openai.ts";
 import { createService } from "./service.ts";
 
 const ACCESS = "test-access-bearer-0123456789abcdef-XYZ";
@@ -348,7 +348,7 @@ describe("openai-compatible provider", () => {
   let base: string;
   const seen: {
     authorization?: string;
-    body?: { model: string; messages: { role: string; content: string }[] };
+    body?: { model: string; max_tokens?: number; messages: { role: string; content: string }[] };
   }[] = [];
   const replies: string[] = [];
   before(async () => {
@@ -360,10 +360,13 @@ describe("openai-compatible provider", () => {
           authorization: request.headers.authorization,
           body: JSON.parse(Buffer.concat(chunks).toString()),
         });
-        const content = replies.shift() ?? "";
+        const reply = replies.shift() ?? "";
+        const truncated = reply.startsWith("LENGTH:");
+        const content = truncated ? reply.slice("LENGTH:".length) : reply;
+        const finish_reason = truncated ? "length" : "stop";
         response
           .writeHead(content === "HTTP500" ? 500 : 200, { "content-type": "application/json" })
-          .end(JSON.stringify({ choices: [{ message: { content } }] }));
+          .end(JSON.stringify({ choices: [{ finish_reason, message: { content } }] }));
       });
     });
     base = await listen(upstream);
@@ -392,9 +395,25 @@ describe("openai-compatible provider", () => {
     });
     assert.equal(seen[0].authorization, "Bearer provider-secret");
     assert.equal(seen[0].body?.model, "local-model");
+    assert.equal(seen[0].body?.max_tokens, OUTPUT_TOKENS, "Every request bounds the output");
+    assert.equal(OUTPUT_TOKENS, 4_096);
     assert.match(seen[0].body?.messages.at(-1)?.content ?? "", /\[0\] error schema type at title/);
     replies.push("HTTP500");
     await assert.rejects(openAiAnswer(settings, example, new AbortController().signal));
+  });
+
+  test("a reply cut off at the output bound is a provider failure", async () => {
+    const settings = { baseUrl: `${base}/v1`, model: "local-model", key: null };
+    replies.push(`LENGTH:{"text":"${" ".repeat(64)}`);
+    await assert.rejects(
+      openAiAnswer(settings, example, new AbortController().signal),
+      ProviderError,
+    );
+    replies.push('LENGTH:Plain words that stopped mid');
+    await assert.rejects(
+      openAiAnswer(settings, example, new AbortController().signal),
+      ProviderError,
+    );
   });
 
   test("file text stays fenced data and output is bounded", () => {

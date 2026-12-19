@@ -84,13 +84,32 @@ At the start of each `.wiki` planning session, check the selected plans and thei
 
 - Derive the executable count from `execution: phased`; never hard-code it in tooling.
 - Keep coordination records only when they organize multiple executable plans without duplicating their work.
-- Rank by impact, remaining difficulty, value, readiness, and evidence quality.
+- Rank by impact, remaining difficulty, value, readiness, and evidence quality. Owner priority overrides the derived order; record the date and reason.
+- Maintain the [top 10 priorities](#top-10-priorities) after every ranking change.
 - Ensure the dependency network names only genuine blockers and the parallel guide assigns one primary lock per ready phase.
 - Keep blocked external validation separate from implementation-ready work.
 
+### Top 10 priorities
+
+The root index's `| Order | Plan |` table is the authoritative queue. Its first ten rows are the top 10 priorities.
+
+| Rank | Meaning | Planning browser treatment |
+| --- | --- | --- |
+| 1–3 | Highlighted priorities: the work to pick up first. | Medal-coloured rank badge and flag, coloured plan border, impact emphasis. |
+| 4–10 | Ranked priorities: next in line once a highlighted plan is blocked or done. | Neutral `#N Priority` badge and flag; no colour or impact emphasis. |
+| 11+ | Remaining queue. | Order only; no priority badge. |
+
+Rules:
+
+- Rank only executable plans (`execution: phased`) in the top 10. Epics and plans that only wait on external acceptance belong lower in the order unless the owner explicitly ranks them.
+- Each top-10 plan has at least one `ready` or `in-progress` phase, or its row names the prerequisite that blocks it.
+- Keep a `### Top 10 priorities` table in the root index's portfolio review with columns `Rank | Plan | Next phase | Primary lock`, rows 1 to 10 in Order-table order, and the same plan links as the Order table. Bold ranks 1 to 3. This table replaces any separate "next implementation slices" list.
+- When a ranked plan is retired, blocked, or demoted, promote the next row, renumber the Order table, and refresh both tables in the same change. Ranks are positions, not stable IDs; phase IDs stay stable.
+- A plan's own `priority:` front matter only orders plans the index does not list; it never overrides the Order table.
+
 ### Completion pass
 
-Delete a plan as soon as its acceptance criteria are satisfied and durable evidence exists. Remove its nearest-index, root-index, network, and lane references in the same change. Recalculate any maintained ranks and counts. Completed plan text, checked boxes, and phase logs do not remain in `.wiki`.
+Delete a plan as soon as its acceptance criteria are satisfied and durable evidence exists. Remove its nearest-index, root-index, network, and lane references in the same change. Recalculate any maintained ranks and counts, including the [top 10 priorities](#top-10-priorities). Completed plan text, checked boxes, and phase logs do not remain in `.wiki`.
 
 ## Templates
 

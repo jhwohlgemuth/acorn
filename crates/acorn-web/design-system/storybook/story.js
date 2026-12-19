@@ -6,6 +6,11 @@ import { wireControls } from "./controls.js";
 const documentTemplate = new DOMParser().parseFromString(markup, "text/html");
 const componentFor = (id) => catalog.components.find((component) => component.id === id);
 const sourceText = (component) => component.source.map(({ path, selector, symbol }) => [path, selector ?? symbol].filter(Boolean).join(" ")).join("; ");
+const docsLink = ({ name, recipe }) => `<a href="./?path=/docs/${recipe.story}" target="_top">${name}</a>`;
+const patternsText = (component) => {
+    const patterns = catalog.patterns.filter((pattern) => pattern.components.includes(component.id));
+    return patterns.length === 0 ? "" : ` Composed in: ${patterns.map(docsLink).join(", ")}.`;
+};
 const keyboardText = (component) => component.keyboard.interactions.map(({ keys, action }) => `${keys.join(", ")}: ${action}`).join(" ") || "Not focusable.";
 
 const element = (tag, text, className) => {
@@ -77,7 +82,7 @@ export function metadata(id) {
             text: { control: "text", description: "Optional replacement for the first text field or plain text button; empty keeps the fixture." },
         },
         parameters: {
-            docs: { description: { component: `${component.name}. Source: ${sourceText(component)}. Semantics: ${component.semantics.role}. Keyboard: ${keyboardText(component)}. These stories render catalog HTML with production CSS. Native controls are interactive; Dioxus routing, file access, editor, map and agent behavior require the application smoke tests.` } },
+            docs: { description: { component: `${component.name}. Source: ${sourceText(component)}. Semantics: ${component.semantics.role}. Keyboard: ${keyboardText(component)}.${patternsText(component)} These stories render catalog HTML with production CSS. Native controls are interactive; Dioxus routing, file access, editor, map and agent behavior require the application smoke tests.` } },
         },
         play: exercise,
         render: (args, context) => render(id, args, context),

@@ -78,6 +78,7 @@ function render(args) {
 export default {
   title: "Patterns/Research intake form",
   ...scenario({
+    pattern: "research-intake-form",
     description:
       "A complete form with associated labels, required and URL validation, inline recovery, reset, read-only and disabled states. Use Tab to move through fields and Enter to submit.",
     source: "fields, buttons and editor diagnostics",

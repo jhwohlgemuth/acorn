@@ -3,7 +3,7 @@
 - Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.
 - GAT-00, DBA-02, SPD-04, PWB-06 through PWB-09 and WDS-01/02 have code and fixture evidence. Browser authentication remains memory-only. Tenant consent and native cache acceptance remain external.
 - Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
-- ACK-02 to ACK-07 are done; ACK-09 is the next ACK phase. The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 45 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
+- ACK-02 to ACK-07, ACK-09, ACK-12 and ACK-13 are done; no ACK phase is ready (ACK-08 waits on observed ABW-12/17). The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 42 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
 
 ## Implementation — ACRE workspace bucket loading (CFB, complete)
 
@@ -31,9 +31,9 @@
 
 ## Implementation — Conversational RAD assistance (ACK)
 
-- Plan: `.wiki/features/assisted-rad-workspace.md`; active phase: none. ACK-02, ACK-03, ACK-03A, ACK-03B, ACK-04, ACK-05, ACK-06 and ACK-07 were implemented in the cloud on 2026-12-17 (branch `claude/project-thread-r7l968`) and pruned; their evidence is at the top of the plan.
-- Verified state: 20 assistant service tests, 25 browser assistant tests and the Chromium `oakley-browser-smoke.mjs` against a root `make web-build` with the fixture service passed. Not observed: the `/acorn/` base path, WebKit, a public HTTPS page calling a loopback service, and a live model.
-- Next action: ACK-09 (browser acceptance, including `/acorn/`, WebKit and an opt-in live-model smoke) is ready. ACK-08 waits for observed ABW-12/17 native save evidence; ACK-10 and ACK-11 follow.
+- Plan: `.wiki/features/assisted-rad-workspace.md`; no active phase. ACK-02 through ACK-07, ACK-09, ACK-12 and ACK-13 are pruned. The 2026-12-18 currency review removed the December 5 note that browser Send was disabled.
+- Verified state: fixture `assistant-smoke.mjs` passed 14 checks in Chromium and WebKit at `/` and `/acorn` on 2026-12-18. Live path against local Ollama `qwen2.5-coder:1.5b-base` ran but gave no grounded reply (base model; no `max_tokens`). Chromium 158 reaches a loopback service from the HTTPS custom domain after Local Network Access; WebKit blocks it as mixed content; the github.io URL redirects to HTTP. No screen reader run.
+- Next action: none ready. ACK-13 (2026-12-18) names proposals with their message; the smoke passes in Chromium and WebKit at `/`. ACK-12 (2026-12-18) bounds provider output at 4,096 tokens; 21 service tests pass and the base-model live run ends in 9 s. ACK-08 stays planned until ABW-12 and ABW-17 are observed; ACK-10 follows. ACK-11 also needs owner-run live (instruction-tuned model) and screen-reader evidence.
 
 ## Implementation — Workspace dependency audit (AUD)
 

@@ -1,4 +1,8 @@
 import { expect, fn } from "storybook/test";
+import catalog from "../components.json";
+
+const docsLink = ({ name, recipe }) => `<a href="./?path=/docs/${recipe.story}" target="_top">${name}</a>`;
+const builtFrom = (id) => catalog.patterns.find((pattern) => pattern.id === id).components.map((component) => docsLink(catalog.components.find((recipe) => recipe.id === component))).join(", ");
 
 export function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
@@ -10,14 +14,14 @@ export function el(tag, attributes = {}, ...children) {
   return node;
 }
 
-export function scenario({ description, source, args, argTypes, render, check }) {
+export function scenario({ pattern, description, source, args, argTypes, render, check }) {
   return {
     args: { ...args, onAction: fn() },
     argTypes: { ...argTypes, onAction: { control: false } },
     parameters: {
       docs: {
         description: {
-          component: `${description} Interactive design fixtures using the production stylesheet and native browser controls. Source references: ${source}. Data and transitions are local demonstrations; no files, network, WASM operations, or Dioxus state are used.`,
+          component: `${description} Built from: ${builtFrom(pattern)}. Interactive design fixtures using the production stylesheet and native browser controls. Source references: ${source}. Data and transitions are local demonstrations; no files, network, WASM operations, or Dioxus state are used.`,
         },
       },
     },

@@ -18,7 +18,7 @@ Plans are single files (`.wiki/some-plan.md`) or folders whose `index.md` is the
 
 | Task | Read |
 | --- | --- |
-| Add, review, prune, or retire plans; size phases; plan templates; portfolio review; progress note; `os:` labels | [plans.md](references/plans.md) |
+| Add, review, prune, or retire plans; size phases; plan templates; portfolio review; top 10 priorities; progress note; `os:` labels | [plans.md](references/plans.md) |
 | Implement or resume a plan's phases | [execution.md](references/execution.md) and the five-hour slices in [plans.md](references/plans.md#five-hour-slices) |
 | Write a source-backed article draft | [drafts.md](references/drafts.md), instead of the plan workflow below |
 | Resume a draft | [drafts.md](references/drafts.md#resume-from-progress): read `.wiki/progress.md`, its draft and checks, then continue from the next action |
@@ -46,6 +46,10 @@ Evidence is opened primary material supporting a specific claim within its scope
 - Plan-level `status: in-progress` only while a remaining phase is `in-progress`.
 - External waiting is a prerequisite, not active phase time. A validation defect becomes a new bounded repair phase.
 - A finished plan is deleted with every index, network, and lane entry, after its durable information is preserved elsewhere.
+
+## Top 10 priorities
+
+The first ten rows of the root index's `| Order | Plan |` table are the portfolio's top 10 priorities, numbered 1 to 10 by that order. Ranks 1 to 3 are the highlighted priorities: the planning browser marks them with medal colour and impact emphasis. Ranks 4 to 10 show their priority number without that treatment. Rows after 10 carry their order only. Keep the top 10 to executable plans, list each one with its rank, next phase, and primary lock in the root index's `### Top 10 priorities` table, and refill or reorder it whenever a ranked plan is retired, blocked, or reprioritized by the owner. See [plans.md](references/plans.md#top-10-priorities).
 
 ## Example
 

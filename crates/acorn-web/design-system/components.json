@@ -380,12 +380,13 @@
       "id": "fields",
       "name": "Fields",
       "category": "control",
-      "summary": "Labeled text inputs, selects and text areas.",
+      "summary": "Labeled text inputs, selects, text areas and the touch number stepper.",
       "selectors": [
         "input",
         "select",
         "textarea",
-        ".field"
+        ".field",
+        ".integer-stepper"
       ],
       "semantics": {
         "role": "textbox, combobox",
@@ -393,7 +394,8 @@
         "elements": [
           "label + input",
           "select",
-          "textarea"
+          "textarea",
+          "span.integer-stepper > button + input[type=number] + button"
         ]
       },
       "states": [
@@ -419,6 +421,11 @@
           "communication": "aria-invalid=\"true\" plus a message linked by aria-describedby."
         },
         {
+          "id": "stepper",
+          "name": "Number stepper",
+          "communication": "On coarse pointers and below 480px, decrease and increase buttons with accessible names flank the number input and disable at its bounds."
+        },
+        {
           "id": "focus",
           "name": "Focus",
           "communication": "2px outline in --focus offset by 2px; never removed.",
@@ -440,12 +447,20 @@
               "typing"
             ],
             "action": "Edits the value."
+          },
+          {
+            "keys": [
+              "Enter",
+              "Space"
+            ],
+            "action": "Activates a stepper button."
           }
         ]
       },
       "responsive": {
         "constraints": [
-          "Fields fill the container width below 480px."
+          "Fields fill the container width below 480px.",
+          "Number inputs gain a stepper on coarse pointers and below 480px."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
@@ -470,7 +485,8 @@
           "Editing, selection and validation attributes."
         ],
         "consumer": [
-          "Validation messages and their timing."
+          "Validation messages and their timing.",
+          "Stepper bounds and keeping the stepper and plain number input in step."
         ],
         "nonportable": []
       },
@@ -479,6 +495,11 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".field"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".integer-stepper"
         }
       ],
       "recipe": {
@@ -526,6 +547,12 @@
           "id": "compact",
           "name": "Compact",
           "communication": "Smaller padding in dense toolbars."
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "communication": "Native disabled attribute on the input and every toggle; muted text and cursor change.",
+          "selector": ":disabled"
         },
         {
           "id": "focus",
@@ -603,19 +630,22 @@
       "stability": "stable"
     },
     {
-      "id": "choice-bars",
-      "name": "Choice bars",
+      "id": "toggle-groups",
+      "name": "Toggle groups",
       "category": "control",
-      "summary": "Labeled group of pressed-state buttons with paging arrows and an integer stepper.",
+      "summary": "Labeled groups of pressed-state buttons: segmented single choices with a sliding highlight, multi-select icons, filter chips and swatches.",
       "selectors": [
         ".choice-control",
         ".choice-bar",
         ".choice-arrow",
-        ".integer-stepper"
+        ".vocabulary-choices",
+        ".skip-check-choices",
+        ".result-filters",
+        ".grid-accent-choices"
       ],
       "semantics": {
         "role": "group of toggle buttons",
-        "accessibleName": "Group aria-label or visible heading.",
+        "accessibleName": "Group aria-label, alongside any visible legend; icon-only and swatch options carry their own aria-label.",
         "elements": [
           "div[role=group] > button[aria-pressed]"
         ]
@@ -624,12 +654,17 @@
         {
           "id": "default",
           "name": "Default",
-          "communication": "Unselected options bordered."
+          "communication": "Unselected options in muted text inside the bordered group."
         },
         {
           "id": "selected",
           "name": "Selected",
-          "communication": "aria-pressed=\"true\" plus filled highlight."
+          "communication": "aria-pressed=\"true\" plus the highlight; segmented groups slide it to the chosen option."
+        },
+        {
+          "id": "multi-select",
+          "name": "Multi-select",
+          "communication": "Several options may be pressed; each pressed option fills on its own."
         },
         {
           "id": "disabled",
@@ -657,24 +692,27 @@
             "keys": [
               "Tab"
             ],
-            "action": "Moves to each option."
+            "action": "Moves to each option, and to the paging arrows when they are shown."
           },
           {
             "keys": [
               "Enter",
               "Space"
             ],
-            "action": "Selects the option."
+            "action": "Selects or toggles the option, or pages the options."
           }
         ]
       },
       "responsive": {
         "constraints": [
-          "Pages three options at a time on narrow screens."
+          "Choice bars switch to chevron mode, three options per page, below 700px or whenever the options are wider than their container.",
+          "Equal-width segmented groups stay on one line down to 320px.",
+          "Filter chips wrap; swatches stay on one row.",
+          "Touch layouts give every option at least a 44px target."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
-        "reducedMotion": "No motion beyond short color transitions.",
+        "reducedMotion": "The highlight jumps without sliding under prefers-reduced-motion.",
         "minInlineSize": 280
       },
       "tokens": [
@@ -687,16 +725,22 @@
       ],
       "assets": [],
       "accessibility": [
-        "Selected state is exposed with aria-pressed."
+        "Selected state is exposed with aria-pressed, never by color or highlight position alone.",
+        "Icon-only and swatch options carry an aria-label naming the choice.",
+        "Search fields embed an inline group of independent toggles (.search-options) that follows the same aria-pressed contract."
       ],
       "behavior": {
         "native": [
           "Button activation."
         ],
         "consumer": [
-          "Single-selection bookkeeping and paging."
+          "Selection bookkeeping: one pressed option in a segmented group, independent options in a multi-select group.",
+          "Highlight position: --choice-index (and --choice-count when it is not 2) on equal-width groups; --choice-columns, --choice-offset and --choice-width on choice bars.",
+          "Paging when a choice bar overflows."
         ],
-        "nonportable": []
+        "nonportable": [
+          "ACORN's chevron paging and overflow detection scripts (assets/scripts/scroll-choice*.js)."
+        ]
       },
       "source": [
         {
@@ -707,118 +751,32 @@
         {
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
-          "selector": ".integer-stepper"
-        }
-      ],
-      "recipe": {
-        "html": "index.html",
-        "story": "controls-choice-bars--docs"
-      },
-      "stability": "stable"
-    },
-    {
-      "id": "slide-controls",
-      "name": "Slide controls",
-      "category": "control",
-      "summary": "Segmented options with a sliding highlight for sort, filter and accent choices.",
-      "selectors": [
-        ".vocabulary-choices",
-        ".result-filters",
-        ".grid-accent-choices"
-      ],
-      "semantics": {
-        "role": "group of toggle buttons",
-        "accessibleName": "Group aria-label.",
-        "elements": [
-          "div[role=group] > button[aria-pressed]"
-        ]
-      },
-      "states": [
-        {
-          "id": "default",
-          "name": "Default",
-          "communication": "Unselected segment."
+          "selector": ":is(.vocabulary-choices,.graph-sort-choices)"
         },
-        {
-          "id": "selected",
-          "name": "Selected",
-          "communication": "aria-pressed=\"true\" plus the highlight position."
-        },
-        {
-          "id": "multi-select",
-          "name": "Multi-select",
-          "communication": "Several segments may be pressed."
-        },
-        {
-          "id": "focus",
-          "name": "Focus",
-          "communication": "2px outline in --focus offset by 2px; never removed.",
-          "selector": ":focus-visible"
-        }
-      ],
-      "keyboard": {
-        "focusable": true,
-        "focusOwner": "native",
-        "interactions": [
-          {
-            "keys": [
-              "Tab"
-            ],
-            "action": "Moves to each option."
-          },
-          {
-            "keys": [
-              "Enter",
-              "Space"
-            ],
-            "action": "Selects or toggles."
-          }
-        ]
-      },
-      "responsive": {
-        "constraints": [
-          "Segments wrap to two rows below 390px."
-        ],
-        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
-        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
-        "reducedMotion": "The highlight slide is removed under prefers-reduced-motion.",
-        "minInlineSize": 280
-      },
-      "tokens": [
-        "card",
-        "border",
-        "active",
-        "focus",
-        "duration-hover"
-      ],
-      "assets": [],
-      "accessibility": [
-        "Swatch-only options carry an aria-label naming the color."
-      ],
-      "behavior": {
-        "native": [
-          "Button activation."
-        ],
-        "consumer": [
-          "Highlight positioning script."
-        ],
-        "nonportable": []
-      },
-      "source": [
         {
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
-          "selector": ".vocabulary-choices"
+          "selector": ".skip-check-choices"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".result-filters"
         },
         {
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".grid-accent-choices"
+        },
+        {
+          "kind": "dioxus",
+          "path": "crates/acorn-web/src/ui.rs",
+          "symbol": "ChoiceField"
         }
       ],
       "recipe": {
         "html": "index.html",
-        "story": "controls-slide-controls--docs"
+        "story": "controls-toggle-groups--docs"
       },
       "stability": "stable"
     },
@@ -997,7 +955,7 @@
     {
       "id": "tables",
       "name": "Tables",
-      "category": "data",
+      "category": "workspace",
       "summary": "Activity and organization tables with headers and row actions.",
       "selectors": [
         ".activity-table",
@@ -1088,13 +1046,13 @@
       ],
       "recipe": {
         "html": "index.html",
-        "story": "data-tables--docs"
+        "story": "workspace-tables--docs"
       },
       "stability": "stable"
     },
     {
       "id": "navigation",
-      "name": "Navigation and tabs",
+      "name": "Sidebar and tabs",
       "category": "navigation",
       "summary": "Sidebar navigation links and tablists.",
       "selectors": [
@@ -1194,7 +1152,7 @@
       ],
       "recipe": {
         "html": "index.html",
-        "story": "navigation-navigation-and-tabs--docs"
+        "story": "navigation-sidebar-and-tabs--docs"
       },
       "stability": "stable"
     },
@@ -1285,7 +1243,7 @@
     {
       "id": "drawer",
       "name": "Details drawer",
-      "category": "overlay",
+      "category": "container",
       "summary": "Side drawer showing one record with a close control.",
       "selectors": [
         ".details-drawer"
@@ -1381,13 +1339,13 @@
       ],
       "recipe": {
         "html": "index.html",
-        "story": "overlays-details-drawer--docs"
+        "story": "containers-details-drawer--docs"
       },
       "stability": "stable"
     },
     {
       "id": "workspace-tree",
-      "name": "Workspace tree",
+      "name": "File tree",
       "category": "workspace",
       "summary": "Folder and file list for a loaded workspace.",
       "selectors": [
@@ -1485,7 +1443,7 @@
       ],
       "recipe": {
         "html": "index.html",
-        "story": "workspace-workspace-tree--docs"
+        "story": "workspace-file-tree--docs"
       },
       "stability": "stable"
     },
@@ -1907,7 +1865,7 @@
     },
     {
       "id": "agent-avatar",
-      "name": "Agent avatar (Oakley)",
+      "name": "Oakley avatar",
       "category": "agent",
       "summary": "Oakley avatar states and the corner launcher.",
       "selectors": [
@@ -2002,7 +1960,7 @@
       ],
       "recipe": {
         "html": "index.html",
-        "story": "agent-agent-avatar-oakley--docs"
+        "story": "agent-oakley-avatar--docs"
       },
       "stability": "experimental"
     }
@@ -2056,7 +2014,7 @@
       "summary": "Search, filter and browse research activities as tiles or a list.",
       "components": [
         "search-fields",
-        "slide-controls",
+        "toggle-groups",
         "portfolio",
         "cards"
       ],

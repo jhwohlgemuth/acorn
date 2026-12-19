@@ -64,7 +64,7 @@ test("all built stories pass interactions; themes, controls, docs and mobile ren
                 throw new Error(`${story.id}: ${error.message}\n${consoleErrors.slice(-3).join("\n")}\n${await page.locator("body").innerText()}`);
             });
         }
-        const thinking = stories.find((story) => story.title === "Agent/Agent avatar (Oakley)" && story.name === "Thinking");
+        const thinking = stories.find((story) => story.title === "Agent/Oakley avatar" && story.name === "Thinking");
         await page.goto(`${base}/iframe.html?id=${thinking.id}&viewMode=story`);
         await page.locator('.story-preview[data-checks="passed"]').waitFor();
         assert.equal(await page.locator(".story-shell").getAttribute("data-motion"), "animated");
@@ -84,7 +84,7 @@ test("all built stories pass interactions; themes, controls, docs and mobile ren
         await page.goto(`${base}/iframe.html?id=${oakley.id}&viewMode=story`);
         await page.locator('.story-preview[data-checks="passed"]').waitFor();
         const avatar = page.frameLocator('iframe[title="Oakley interactive preview"]');
-        assert.equal(await avatar.locator("[data-catalog-link]").getAttribute("href"), `${base}/?path=/story/agent-agent-avatar-oakley--all-states`);
+        assert.equal(await avatar.locator("[data-catalog-link]").getAttribute("href"), `${base}/?path=/story/agent-oakley-avatar--all-states`);
         for (const theme of ["System", "Dark", "Light", "Grid", "USWDS", "Retro"]) {
             await avatar.locator("#themeBtns").getByRole("button", { name: theme, exact: true }).click();
             assert.equal(await avatar.locator("#themeBtns button[aria-pressed=true]").textContent(), theme);
