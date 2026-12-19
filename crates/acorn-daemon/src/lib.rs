@@ -15,10 +15,14 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio::sync::oneshot;
 use tracing::info;
+#[cfg(windows)]
+use tracing::warn;
 
 pub mod config;
 pub mod control;
 pub mod install;
+#[cfg(any(windows, test))]
+mod protection;
 pub mod reload;
 pub mod runner;
 pub mod scheduler;
@@ -82,10 +86,13 @@ pub enum DaemonError {
 fn prepare_data_directory(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     let result = acorn_server::local::prepare_private_dir(path);
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    let result = fs::create_dir_all(path).and_then(|()| protection::windows::protect_directory(path));
+    #[cfg(not(any(unix, windows)))]
     let result = fs::create_dir_all(path);
     result
 }
+#[cfg(not(windows))]
 fn read_token(path: &Path) -> DaemonResult<String> {
     let protection = fs::symlink_metadata(path)
         .map_err(|source| DaemonError::TokenRead { source })
@@ -103,13 +110,28 @@ fn read_token(path: &Path) -> DaemonResult<String> {
     protection.and_then(|()| {
         fs::read_to_string(path)
             .map_err(|source| DaemonError::TokenRead { source })
-            .and_then(|contents| {
-                let token = contents.trim();
-                (!token.is_empty() && !token.chars().any(char::is_control))
-                    .then(|| token.to_string())
-                    .ok_or(DaemonError::TokenProtection)
-            })
+            .and_then(|contents| token_value(&contents))
     })
+}
+/// Read the token through a handle opened before its protection and its directory's are verified.
+#[cfg(windows)]
+fn read_token(path: &Path) -> DaemonResult<String> {
+    use std::io::Read;
+
+    protection::windows::open_owner_only(path)
+        .map_err(|source| match source.kind() {
+            | io::ErrorKind::PermissionDenied => {
+                warn!(error = %source, "Daemon token protection could not be verified");
+                DaemonError::TokenProtection
+            }
+            | _ => DaemonError::TokenRead { source },
+        })
+        .and_then(|mut file| {
+            let mut contents = String::new();
+            file.read_to_string(&mut contents)
+                .map_err(|source| DaemonError::TokenRead { source })
+                .and_then(|_| token_value(&contents))
+        })
 }
 
 async fn run_composed<F>(
@@ -264,5 +286,13 @@ async fn shutdown_signal() -> io::Result<()> {
         | Err(error) => Err(error),
     }
 }
+/// Trimmed token text, rejecting empty values and control characters.
+fn token_value(contents: &str) -> DaemonResult<String> {
+    let token = contents.trim();
+    (!token.is_empty() && !token.chars().any(char::is_control))
+        .then(|| token.to_string())
+        .ok_or(DaemonError::TokenProtection)
+}
+
 #[cfg(test)]
 mod tests;

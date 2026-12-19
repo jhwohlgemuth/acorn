@@ -9,6 +9,19 @@ These recipes name paths in the ACORN repository. In a project that depends on A
 3. **CLI output?** Use `Label::*()` from `crates/acorn-host/src/terminal.rs`; test with `-vvv`.
 4. **Network or external data?** Respect the `offline` flag, use `crates/acorn-lib/src/io/` utilities, and check `tests/fixtures/` for test data.
 
+## What to copy
+
+Start from the nearest existing code instead of writing from scratch. These follow the house rules; much older code still uses `?` and early returns, so don't copy from it.
+
+| Task | Start from |
+| --- | --- |
+| A small CLI command with tests | `crates/acorn-cli/src/commands/diff/` (`mod.rs`, `tests.rs`) |
+| Tests split across several files | `crates/acorn-cli/src/commands/link/tests/` |
+| Portable analysis with a score | `crates/acorn-analysis/src/readability/score.rs` (not `mod.rs`, which still has an early return) |
+| Reading user JSON with `eserde` | `crates/acorn-cli/src/commands/exec/reviewed.rs`: bounded read, then `eserde::json::from_str`, then combinators |
+| Schema tests | `crates/acorn-schema/src/standard/rads/tests/` |
+| A deliberate rubric exception | Search for `ast-grep-ignore:` and copy the reason style |
+
 ## Add a schema field
 
 1. Edit the struct in `crates/acorn-schema/src/standard/rads/mod.rs` (or the relevant schema file).

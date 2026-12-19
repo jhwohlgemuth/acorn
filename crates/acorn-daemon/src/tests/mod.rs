@@ -42,6 +42,11 @@ fn fake_binary(temp: &TempDir, script: &str) -> PathBuf {
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700)).expect("executable permission");
     path
 }
+#[cfg(windows)]
+fn icacls(path: &std::path::Path, arguments: &[&str]) {
+    let output = std::process::Command::new("icacls").arg(path).args(arguments).output().expect("icacls");
+    assert!(output.status.success(), "icacls {arguments:?}");
+}
 async fn ready(client: &reqwest::Client, address: SocketAddr) {
     tokio::time::timeout(core::time::Duration::from_secs(15), async {
         loop {
@@ -157,6 +162,42 @@ async fn test_authenticated_job_control_and_history() {
         .expect("daemon task")
         .expect("clean daemon shutdown");
 }
+#[cfg(windows)]
+#[test]
+fn test_data_directory_protection_covers_new_token() {
+    let temp = tempfile::tempdir().expect("data fixture");
+    let data = temp.path().join("data");
+    prepare_data_directory(&data).expect("protected data directory");
+    let path = data.join(TOKEN_FILE);
+    fs::write(&path, "sample-token\n").expect("token fixture");
+    assert_eq!(read_token(&path).expect("inherited protection"), "sample-token");
+}
+#[cfg(windows)]
+#[test]
+fn test_data_directory_protection_removes_foreign_entries() {
+    let temp = tempfile::tempdir().expect("data fixture");
+    let data = temp.path().join("data");
+    prepare_data_directory(&data).expect("protected data directory");
+    icacls(&data, &["/grant", "*S-1-5-32-545:(R)", "*S-1-1-0:(OI)(CI)(IO)(R)"]);
+    prepare_data_directory(&data).expect("restored data directory");
+    let path = data.join(TOKEN_FILE);
+    fs::write(&path, "sample-token\n").expect("token fixture");
+    assert_eq!(read_token(&path).expect("inherited protection"), "sample-token");
+}
+#[cfg(windows)]
+#[test]
+fn test_open_token_blocks_directory_rename() {
+    let temp = tempfile::tempdir().expect("data fixture");
+    let data = temp.path().join("data");
+    prepare_data_directory(&data).expect("protected data directory");
+    let path = data.join(TOKEN_FILE);
+    fs::write(&path, "sample-token\n").expect("token fixture");
+    let file = protection::windows::open_owner_only(&path).expect("verified token handle");
+    assert!(fs::rename(&data, temp.path().join("moved")).is_err());
+    assert!(fs::write(&path, "replaced").is_err());
+    drop(file);
+    fs::rename(&data, temp.path().join("moved")).expect("rename after close");
+}
 #[tokio::test]
 async fn test_job_mutations_require_policy_approval() {
     let temp = tempfile::tempdir().expect("daemon fixture");
@@ -239,11 +280,19 @@ async fn test_shutdown_cancels_active_worker_and_drains_listener() {
 }
 #[cfg(windows)]
 #[test]
-fn test_token_is_rejected_without_acl_verification() {
+fn test_token_requires_owner_only_acl() {
     let temp = tempfile::tempdir().expect("token fixture");
-    let path = temp.path().join("token");
+    let data = temp.path().join("data");
+    prepare_data_directory(&data).expect("protected data directory");
+    let path = data.join(TOKEN_FILE);
     fs::write(&path, "sample-token\n").expect("token fixture");
+    assert_eq!(read_token(&path).expect("protected token"), "sample-token");
+    icacls(&path, &["/grant", "*S-1-1-0:(R)"]);
     assert!(matches!(read_token(&path), Err(DaemonError::TokenProtection)));
+    let loose = temp.path().join("loose-token");
+    fs::write(&loose, "sample-token\n").expect("token fixture");
+    icacls(temp.path(), &["/grant", "*S-1-1-0:(OI)(CI)(IO)(R)"]);
+    assert!(matches!(read_token(&loose), Err(DaemonError::TokenProtection)));
 }
 #[cfg(unix)]
 #[test]

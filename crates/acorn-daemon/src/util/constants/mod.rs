@@ -2,3 +2,5 @@
 
 /// Application and launchd constants.
 pub mod app;
+/// Windows owner-only protection constants.
+pub mod protection;

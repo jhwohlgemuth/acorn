@@ -1,3 +1,13 @@
+## Implementation — Windows acornd service (ACDW)
+- Plan: [features/acornd-windows.md](features/acornd-windows.md); active phase: none; state: blocked on ACDW-12 prerequisites.
+- Authorized scope and decisions: owner resumed Windows on 2026-12-19 and chose to read ACLs through Windows PowerShell plus a safe SDDL parser rather than an unmaintained wrapper crate or `unsafe` code. The data directory is restricted with `icacls`, the Windows counterpart of Unix `0700`. A same-day code review led to: checking inherit-only entries on the directory, resetting explicit foreign entries, granting the user's SID (from `whoami`, which avoids a .NET call blocked in Constrained Language Mode), trusting the `LA` alias, and verifying the token through a held handle.
+- Baseline and local work: `6fea4faa`, uncommitted. New `crates/acorn-daemon/src/protection/{mod,windows,tests}.rs` and `crates/acorn-daemon/src/util/constants/protection.rs`; changed `crates/acorn-daemon/src/lib.rs`, `crates/acorn-daemon/src/tests/mod.rs`, `ARCHITECTURE.md` and the ACDW wiki entries. No dependency or `Cargo.lock` change.
+- Verified state: on Windows 11 Pro x86_64, `cargo nextest run --package acorn-daemon` passed 59/59; `cargo fmt -p acorn-daemon --check`, `cargo clippy -p acorn-daemon --no-deps --all-targets` (no warnings) and `make rubric-check` (0 findings) passed. The native `acornd run` acceptance is recorded in the plan's current evidence. Unix builds compile the portable parser only under `cfg(test)`; no Linux run was made in this session.
+- Remaining work: ACDW-12 onward, per the plan.
+- Budget: ACDW-34 took about 3.5 active hours, including one fixture correction and the review fixes.
+- Blockers / failed approaches: the first Windows token fixture relied on inherited profile ACLs, which grant other accounts access on this host; fixtures now restrict the file explicitly. ACDW-12 needs a native Windows host or VM with administrator access and consent to a temporary service registration.
+- Next action: confirm an administrator-capable Windows host, then start ACDW-12 (SCM wrapper in `crates/acorn-daemon/src/windows_service.rs`).
+
 ## Integration review — 2026-12-13
 
 - Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.

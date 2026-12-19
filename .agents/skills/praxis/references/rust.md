@@ -15,6 +15,23 @@ These rules are stricter than general Rust practice and override any idiom below
 - **PRX-SHAPE-02 — no thin wrappers.** Don't write a function whose body only forwards its arguments to another call (optionally followed by `.into()`). Call the target directly. Exceptions: trait impls, attribute-marked boundary functions, public items documented as a stable re-export or API boundary, and `const fn` constructors.
 - **PRX-SAFE-01 — no `unsafe`.** The workspace sets `unsafe_code = "forbid"`. There is no exception; use a safe crate instead.
 
+### Rust habits that fail here
+
+Most violations come from habit. Write the right-hand column instead.
+
+| Habit | Write instead |
+| --- | --- |
+| `let v = read(path)?;` | `read(path).and_then(\|v\| …)`, or `match` with the `Err` arm last |
+| `let Some(v) = x else { return … };` | `x.map_or_else(\|\| …, \|v\| …)` or `match x { Some(v) => …, None => … }` |
+| A guard clause: `if bad { return Err(…); }` then the main path | `if bad { Err(…) } else { … }` as the tail expression |
+| `return` inside a loop to stop early | `iter().find(…)`, `any`, `position` or `try_fold` |
+| `.unwrap()` because "it can't fail" | `expect` with the reason in tests only; in production, a combinator or `match` ([Fixing `clippy::unwrap_used`](#fixing-clippyunwrap_used)) |
+| `println!` or `eprintln!` for status | `Label::*()` from `acorn_host::terminal` with `tracing` |
+| `if a && (b \|\| c.len() > limit && …)` over several lines | Name the parts: `let fits = …; if fits { … }` |
+| `serde_json::from_str` on user input | `eserde::json::from_str` |
+| `fn helper(x: &MyType)` | A method on `MyType` (PRX-SHAPE-01) |
+| A `mut` accumulator in a `for` loop | `map`, `filter`, `fold` or `collect` |
+
 ## From guidelines
 
 These came from the `guidelines` skill, which now keeps only language-neutral guidance.
@@ -35,6 +52,18 @@ These came from the `guidelines` skill, which now keeps only language-neutral gu
 - **Let the tools do the work.** rustfmt owns formatting, clippy owns idiom checks, the compiler owns memory safety, and the ast-grep rules own the shape rules they cover. Spend your attention on design.
 
 ## Before you hand back code
+
+### The loop
+
+1. Find the code to imitate in [What to copy](tasks.md#what-to-copy) and the focused test that covers the change.
+2. Edit, then run the fast check: `cargo nextest run --package <crate> <filter>`, or `cargo check -p <crate>` before tests exist. Run it after each edit, not once at the end.
+3. Read the output and fix one failure at a time. Copy names and suggestions from it.
+4. When it passes, **break the code on purpose** for each new or changed test: invert a condition, drop a field, return a wrong value. The test must fail. A test that still passes checks nothing; strengthen it, then undo the break.
+5. Run the gates below. You are done when every one passes on the changed lines. A passing focused test alone is no verdict.
+
+Expect several rounds. If a gate can't be made to pass without weakening it, stop and report which one and why (see the operating contract in `SKILL.md`).
+
+### Gates
 
 Run the repository's own gates and fix what they report:
 
