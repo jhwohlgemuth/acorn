@@ -1,6 +1,6 @@
 # Praxis rubric
 
-Rubric version: **1** (2026-12-14). Bump the version when a rule ID, enforcement or severity changes; never reuse a retired ID.
+Rubric version: **2** (2026-12-19). Bump the version when a rule ID, enforcement or severity changes; never reuse a retired ID.
 
 Each rule has one stable `PRX-*` ID. **Enforced by** names the tool that checks it: `ast-grep:<id>` is a rule in `rubric/` (run with `make rubric-check`), `rustc`/`clippy` are workspace lints, and `prose` means it is judgment, checked only in review. The ast-grep rules cannot infer authorship or intent: `error` findings fail only on changed lines, and full scans compare against the per-rule legacy baseline (`baseline.json`).
 
@@ -68,7 +68,8 @@ Configuration is `sgconfig.yml`, rules are in `rubric/`, shared matchers in `uti
 | ID | Rule | Enforced by | Severity | Autofix | Fixture |
 | --- | --- | --- | --- | --- | --- |
 | PRX-DOC-01 | `///` docs on every public item; intra-doc links resolve | `rustc:missing_docs`, `rustdoc:broken_intra_doc_links` | — | — | — |
-| PRX-TEST-01 | Dedicated test files over inline test bodies | prose | — | — | — |
+| PRX-TEST-01 | Dedicated test files over inline test bodies | `ast-grep:inline-test-module` | hint | no | `inline-test-module` |
+| PRX-TEST-02 | Dedicated test submodules use `name/mod.rs` plus `name/tests.rs` or `name/tests/mod.rs`, not `name.rs` | `ast-grep:dedicated-test-submodule-layout` | warning | no | `dedicated-test-submodule-layout` |
 | PRX-OUT-01 | CLI status uses `Label::*()` with `tracing`, never `println!`/`dbg!` | `ast-grep:no-println` | hint | no | `no-println` |
 | PRX-NET-01 | Network code respects `offline` and uses `acorn-lib` I/O | prose | — | — | — |
 | PRX-PORT-01 | Host-only code is feature-gated; `make check-wasm` passes | `make check-wasm` | — | — | — |

@@ -1,6 +1,8 @@
 {
+  "dedicated-test-submodule-layout": [97],
   "err-arm-last": [38, 39],
   "exit-code-literal": [93],
+  "inline-test-module": [100],
   "no-bare-unwrap": [90],
   "no-early-return": [4, 7, 8, 89],
   "no-println": [95],

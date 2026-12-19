@@ -93,9 +93,8 @@ fn OperatingContract(id: String) -> Element {
 #[component]
 fn RubricRules(id: String, rubric: Value) -> Element {
     let text = |value: &Value, key: &str| value.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-    let rank = |severity: &str| ["error", "warning", "hint"].iter().position(|name| *name == severity).unwrap_or(3);
     let mut rules = rubric.get("rules").and_then(Value::as_array).cloned().unwrap_or_default();
-    rules.sort_by_key(|rule| (rank(&text(rule, "severity")), text(rule, "rule")));
+    rules.sort_by_key(|rule| text(rule, "rule"));
     let counts = ["error", "warning", "hint"].map(|severity| (severity, rules.iter().filter(|rule| text(rule, "severity") == severity).count()));
     let languages = rubric
         .get("languages")
