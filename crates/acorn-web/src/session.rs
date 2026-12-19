@@ -13,6 +13,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use strum::IntoEnumIterator;
 
+/// Which manifest entries [`Workspace::bodies`] lists: the bodies the workspace holds or the bodies it still needs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BodyState {
+    /// Bodies the workspace holds, which a refresh need not fetch while their blob id is unchanged.
+    Held,
+    /// Bodies the workspace does not hold, as after restoring a `remote` bucket.
+    Pending,
+}
 /// Where a repository bucket keeps its file bodies between visits.
 ///
 /// Edited files are kept locally in every mode; the mode decides only what happens to bodies unchanged since loading.
@@ -46,7 +54,7 @@ pub enum Resolution {
     Upstream,
 }
 /// Manifest entries of one bucket, with paths relative to the bucket:
-/// the bodies a restore still needs ([`Workspace::pending_bodies`]), or the bodies the workspace holds, which a refresh need not fetch again ([`Workspace::held_bodies`]).
+/// the bodies a restore still needs, or the bodies the workspace holds, which a refresh need not fetch again (see [`Workspace::bodies`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BucketEntries {
     /// Bucket namespace.
@@ -425,7 +433,11 @@ impl Workspace {
             .collect()
     }
     /// Manifest entries of each bucket listed in its manifest, either those whose bodies this workspace `held` or the rest.
-    fn bucket_entries(&self, held: bool) -> Vec<BucketEntries> {
+    /// Manifest entries per bucket whose bodies this workspace holds or still needs, as `state` selects.
+    ///
+    /// Entry paths are relative to the bucket, as the repository names them.
+    pub fn bodies(&self, state: BodyState) -> Vec<BucketEntries> {
+        let held = state == BodyState::Held;
         let present = self.files.iter().map(|file| file.path.as_str()).collect::<BTreeSet<_>>();
         self.buckets
             .iter()
@@ -493,12 +505,6 @@ impl Workspace {
     /// Shared contents keyed by path, used as the baseline for the next storage update.
     pub fn file_contents(&self) -> BTreeMap<String, Arc<str>> {
         self.files.iter().map(|file| (file.path.clone(), Arc::clone(&file.content))).collect()
-    }
-    /// Manifest entries whose bodies this workspace holds, per bucket, which a refresh need not fetch while their blob id is unchanged.
-    ///
-    /// Entry paths are relative to the bucket, as the repository names them.
-    pub fn held_bodies(&self) -> Vec<BucketEntries> {
-        self.bucket_entries(true)
     }
     /// Everything except files, compared and kept as the storage baseline without copying file contents.
     fn metadata(&self) -> Self {
@@ -583,12 +589,6 @@ impl Workspace {
             .map(|number| format!("bucket-{number}"))
             .find(|prefix| !self.buckets.contains_key(prefix) && !self.files.iter().any(|file| file.path.starts_with(&format!("{prefix}/"))))
             .unwrap_or_else(|| "bucket-next".into())
-    }
-    /// Manifest entries whose bodies this workspace does not hold, per bucket, as after restoring a `remote` bucket.
-    ///
-    /// Entry paths are relative to the bucket, as the repository names them.
-    pub fn pending_bodies(&self) -> Vec<BucketEntries> {
-        self.bucket_entries(false)
     }
     /// Planning portfolio parsed from the current files, recomputed rather than persisted.
     ///

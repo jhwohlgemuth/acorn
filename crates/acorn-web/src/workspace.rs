@@ -18,7 +18,9 @@ use acorn_web::{
     presentation::{items, text},
     research_index::{CatalogSort, Project, ResearchIndex},
     search::{SearchOptions, SearchPattern},
-    session::{self, BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, SuppliedFile, Workspace, WorkspaceBucket},
+    session::{
+        self, BodyState, BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, SuppliedFile, Workspace, WorkspaceBucket,
+    },
 };
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
@@ -306,7 +308,7 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketS
             mode_error.set(String::new());
             let pending = workspace
                 .peek()
-                .pending_bodies()
+                .bodies(BodyState::Pending)
                 .into_iter()
                 .find(|bucket| bucket.prefix == prefix && storage == BucketStorage::Saved);
             let fetched = match pending {
@@ -844,7 +846,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             let edited = script::edited_workspace_paths().await.unwrap_or_default();
             let before = workspace();
             let requested_ref = remote_ref();
-            let held = Value::Array(before.held_bodies().into_iter().map(|bucket| json!({"source": bucket.source, "entries": bucket.entries})).collect());
+            let held = Value::Array(before.bodies(BodyState::Held).into_iter().map(|bucket| json!({"source": bucket.source, "entries": bucket.entries})).collect());
             let result = script::load_remote_bucket(&remote_url(), &requested_ref, remote_scope(), &held, move |value| remote_progress.set(value)).await;
             match result {
                 Ok(value) => {

@@ -1,7 +1,7 @@
 //! ACORN's Dioxus browser composition root
 extern crate alloc;
 pub(crate) use acorn_web::media;
-use acorn_web::session::{BucketStorage, FileSet, StorageBaseline, StoredChanges, SuppliedFile, Workspace};
+use acorn_web::session::{BodyState, BucketStorage, FileSet, StorageBaseline, StoredChanges, SuppliedFile, Workspace};
 pub(crate) use acorn_web::url_intent;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
@@ -226,7 +226,7 @@ fn app() -> Element {
                     }
                 }
                 persisted.set(StorageBaseline::from(&next));
-                let pending = !next.pending_bodies().is_empty();
+                let pending = !next.bodies(BodyState::Pending).is_empty();
                 if *workspace.peek() != next {
                     skip_save.set(true);
                     workspace.set(next);
@@ -331,7 +331,7 @@ async fn hydrate(
     let running = |prefix: &str| fetches.peek().get(prefix).is_some_and(|fetch| fetch.completed < fetch.total);
     let pending = workspace
         .peek()
-        .pending_bodies()
+        .bodies(BodyState::Pending)
         .into_iter()
         .filter(|bucket| !running(&bucket.prefix))
         .collect::<Vec<_>>();
