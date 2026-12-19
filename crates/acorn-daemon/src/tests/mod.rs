@@ -174,6 +174,22 @@ fn test_data_directory_protection_covers_new_token() {
 }
 #[cfg(windows)]
 #[test]
+fn test_data_directory_protection_ignores_inherited_powershell_module_path() {
+    let temp = tempfile::tempdir().expect("data fixture");
+    let modules = temp.path().join("modules");
+    let security = modules.join("Microsoft.PowerShell.Security");
+    fs::create_dir_all(&security).expect("foreign module directory");
+    fs::write(
+        security.join("Microsoft.PowerShell.Security.psd1"),
+        "@{ ModuleVersion = '99.0'; RootModule = 'missing.dll'; CmdletsToExport = @('Get-Acl') }",
+    )
+    .expect("foreign module");
+    std::env::set_var("PSModulePath", &modules);
+    let data = temp.path().join("data");
+    prepare_data_directory(&data).expect("protection with a PowerShell 7 style module path");
+}
+#[cfg(windows)]
+#[test]
 fn test_data_directory_protection_removes_foreign_entries() {
     let temp = tempfile::tempdir().expect("data fixture");
     let data = temp.path().join("data");

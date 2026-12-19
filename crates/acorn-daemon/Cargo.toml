@@ -41,6 +41,7 @@ tracing-subscriber = { workspace = true, features = ["fmt"] }
 plist = { workspace = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+data-encoding = { workspace = true }
 exitcode = { version = "1.1.2", default-features = false }
 windows-services = "0.101.0"
 

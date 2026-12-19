@@ -30,8 +30,8 @@ fn record_unexpected_exit(code: i32) {
     UNEXPECTED_EXIT_CODE.store(code, Ordering::Release);
 }
 fn wait_for_unexpected_exit() -> i32 {
-    let deadline = std::time::Instant::now() + Duration::from_secs(1);
-    while UNEXPECTED_EXIT_CODE.load(Ordering::Acquire) == exitcode::OK && std::time::Instant::now() < deadline {
+    let started = std::time::Instant::now();
+    while UNEXPECTED_EXIT_CODE.load(Ordering::Acquire) == exitcode::OK && started.elapsed() < Duration::from_secs(1) {
         thread::yield_now();
     }
     UNEXPECTED_EXIT_CODE.load(Ordering::Acquire)

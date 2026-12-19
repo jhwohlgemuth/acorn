@@ -18,6 +18,9 @@ pub(crate) const ICACLS: &str = r"System32\icacls.exe";
 /// Windows PowerShell path relative to the system root, used instead of a `PATH` lookup.
 #[cfg(windows)]
 pub(crate) const POWERSHELL: &str = r"System32\WindowsPowerShell\v1.0\powershell.exe";
+/// Windows PowerShell's built-in module directory relative to the system root.
+#[cfg(windows)]
+pub(crate) const POWERSHELL_MODULES: &str = r"System32\WindowsPowerShell\v1.0\Modules";
 /// Principals, besides the current user, that may own a protected file.
 ///
 /// `LA` is the SDDL alias for the built-in local Administrator account, a member of Administrators.

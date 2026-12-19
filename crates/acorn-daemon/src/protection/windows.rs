@@ -1,6 +1,8 @@
 //! Windows security-descriptor checks through fixed system binaries.
 use super::{query_script, user_from_whoami, ObjectKind, SecurityDescriptor};
-use crate::util::constants::protection::{DIRECTORY_GRANTS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, ICACLS, POWERSHELL, WHOAMI};
+use crate::util::constants::protection::{
+    DIRECTORY_GRANTS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, ICACLS, POWERSHELL, POWERSHELL_MODULES, WHOAMI,
+};
 use acorn_cmd::{args, cmd};
 use std::env;
 use std::ffi::OsString;
@@ -9,6 +11,7 @@ use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Output;
 
 /// Security identifier of the user running the daemon.
 ///
@@ -42,23 +45,21 @@ fn descriptors(paths: &[&Path]) -> io::Result<Vec<String>> {
         .map(|path| path.as_os_str().encode_wide().collect())
         .collect::<Vec<Vec<u16>>>();
     let script = query_script(&encoded);
-    system_binary(env::var_os("SystemRoot"), POWERSHELL)
-        .and_then(|binary| cmd!(binary, args!["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script]))
-        .and_then(|output| {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let lines = stdout
-                .lines()
-                .map(str::trim)
-                .filter(|line| !line.is_empty())
-                .map(str::to_string)
-                .collect::<Vec<_>>();
-            let complete = output.status.success() && lines.len() == paths.len();
-            complete.then_some(lines).ok_or_else(|| {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                let reason = stderr.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("no output");
-                io::Error::other(format!("Cannot read Windows security descriptors with PowerShell: {reason}"))
-            })
+    windows_powershell(args!["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script]).and_then(|output| {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let lines = stdout
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(str::to_string)
+            .collect::<Vec<_>>();
+        let complete = output.status.success() && lines.len() == paths.len();
+        complete.then_some(lines).ok_or_else(|| {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let reason = stderr.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("no output");
+            io::Error::other(format!("Cannot read Windows security descriptors with PowerShell: {reason}"))
         })
+    })
 }
 /// Run `icacls` on `directory` with `arguments`, requiring success.
 fn icacls(directory: &Path, arguments: Vec<OsString>) -> io::Result<()> {
@@ -124,7 +125,7 @@ fn restrict(directory: &Path, user: &str) -> io::Result<()> {
 /// Absolute, Unicode path of a Windows system binary under the system root.
 ///
 /// Fails when the system root is unset, empty or relative, or when the joined path is not valid Unicode, rather than falling back to a guessed location or a lossy conversion.
-pub(super) fn system_binary(root: Option<OsString>, relative: &str) -> io::Result<String> {
+pub(crate) fn system_binary(root: Option<OsString>, relative: &str) -> io::Result<String> {
     root.map(PathBuf::from)
         .filter(|root| root.is_absolute())
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "SystemRoot must name an absolute Windows directory"))
@@ -145,4 +146,13 @@ fn verify(user: &str, targets: &[(&Path, ObjectKind)]) -> io::Result<()> {
             .find(|((_, kind), sddl)| !SecurityDescriptor::parse(sddl).is_owner_only(user, *kind))
             .map_or(Ok(()), |((path, kind), _)| Err(denied(path, *kind)))
     })
+}
+/// Run Windows PowerShell from the system root with `arguments` and capture its output.
+///
+/// `PSModulePath` is set to Windows PowerShell's built-in modules. A value inherited from PowerShell 7 would make Windows
+/// PowerShell load PowerShell 7's copies of built-in modules, which it cannot import, so `Get-Acl` and other cmdlets would fail.
+pub(crate) fn windows_powershell(arguments: Vec<OsString>) -> io::Result<Output> {
+    let root = env::var_os("SystemRoot");
+    system_binary(root.clone(), POWERSHELL)
+        .and_then(|binary| system_binary(root, POWERSHELL_MODULES).and_then(|modules| cmd!(binary, arguments; env: [("PSModulePath", modules)])))
 }

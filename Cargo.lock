@@ -187,6 +187,7 @@ dependencies = [
  "acorn-store",
  "clap",
  "command-group",
+ "data-encoding",
  "directories",
  "exitcode",
  "notify",

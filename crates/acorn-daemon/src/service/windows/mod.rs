@@ -1,10 +1,11 @@
 //! Windows Service Control Manager host for acornd.
 use acorn_daemon::{run_until, DaemonError};
+use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::path::PathBuf;
 use std::process;
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{mpsc, Mutex};
 use std::thread::{self, JoinHandle};
 use thiserror::Error;
 use tokio::runtime;

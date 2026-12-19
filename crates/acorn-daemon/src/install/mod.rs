@@ -12,6 +12,8 @@ use thiserror::Error;
 pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
+#[cfg(windows)]
+pub mod windows;
 
 /// Failure while resolving platform daemon targets.
 #[derive(Debug, Error)]
