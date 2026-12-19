@@ -1,8 +1,12 @@
 //! Print asserted RADS v1 Turtle for a small, entirely local example.
+use acorn_schema::enrichment::Provider;
 use acorn_schema::standard::rads::graph::GraphRecord;
 use acorn_schema::standard::rads::ontology::Projection;
 use acorn_schema::standard::rads::output::{Award, Contributor, Funding};
-use acorn_schema::standard::rads::{ResearchActivity, ResearchActivityMetadata, ResearchOutput};
+use acorn_schema::standard::rads::{
+    ActivityEntry, Logbook, LogbookCategory, LogbookDiscovery, LogbookEntryOrigin, LogbookState, ResearchActivity, ResearchActivityMetadata,
+    ResearchOutput,
+};
 use acorn_schema::OneOrMany;
 use std::io::{self, Write};
 
@@ -26,7 +30,27 @@ fn main() -> io::Result<()> {
         .funders(OneOrMany::One(funder))
         .outputs(OneOrMany::One(output))
         .build();
-    let activity = ResearchActivity::init().title("Example project".to_string()).meta(meta).build();
+    let discovery = LogbookDiscovery::init()
+        .provider(Provider::OpenAlex)
+        .source("W1234567890")
+        .discovered_at("2026-10-13T12:00:00Z")
+        .build();
+    let event = ActivityEntry::init()
+        .identifier("publication")
+        .project_id("project-one")
+        .timestamp("2026-10-12T08:00:00Z")
+        .category(LogbookCategory::Publication)
+        .state(LogbookState::Completed)
+        .origin(LogbookEntryOrigin::Discovered)
+        .discovery(discovery)
+        .summary("Published the dataset")
+        .build();
+    let logbook = Logbook::init().entries(vec![event.into()]).build();
+    let activity = ResearchActivity::init()
+        .title("Example project".to_string())
+        .meta(meta)
+        .logbook(logbook)
+        .build();
     let record = GraphRecord {
         source: "local",
         path: "example.json",

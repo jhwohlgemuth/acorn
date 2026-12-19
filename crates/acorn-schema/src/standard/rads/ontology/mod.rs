@@ -252,6 +252,15 @@ impl<'a> Writer<'a, '_> {
                     | LogbookEntryOrigin::Discovered => "DiscoveredEventOrigin",
                 };
                 self.term(&node, "hasEventOrigin", term, "origin");
+                if let (LogbookEntryOrigin::Discovered, Some(discovery)) = (event.origin, &event.discovery) {
+                    let evidence = self.node("DiscoveryEvidence", node.field("discovery"));
+                    let provider = discovery.provider.to_string();
+                    let key = opaque_id("discovery", &[&provider, &discovery.source]);
+                    self.link(&node, "hasDiscoveryEvidence", &evidence, "discovery");
+                    self.text(&evidence, "evidence_provider", &provider, "provider");
+                    self.text(&evidence, "evidence_sourceKey", &key, "source");
+                    self.literal(&evidence, "evidence_discoveredAt", &discovery.discovered_at, "dateTime", "discovered_at");
+                }
                 let term = match event.state {
                     | LogbookState::Completed => "CompletedEventState",
                     | LogbookState::InProgress => "InProgressEventState",
@@ -605,5 +614,4 @@ fn declared(scheme: Option<&str>, uri: Option<&str>) -> PID {
 }
 
 #[cfg(test)]
-#[path = "tests/ontology.rs"]
 mod tests;

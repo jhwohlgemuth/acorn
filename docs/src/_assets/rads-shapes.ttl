@@ -103,6 +103,22 @@ rads:ResearchStatementShape a sh:NodeShape ;
         sh:in ( rads:MissionStatementKind rads:ChallengeStatementKind rads:ApproachStatementKind
                rads:ImpactStatementKind rads:FocusStatementKind ) ] .
 
+rads:DiscoveryEvidenceShape a sh:NodeShape ;
+    sh:targetClass rads:DiscoveryEvidence ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rads:discoveryForEvent ; sh:class rads:ResearchEvent ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:evidence_provider ; sh:datatype xsd:string ; sh:pattern "\\S" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:evidence_sourceKey ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:pattern "^urn:acorn:discovery:[0-9a-f]{64}$" ] ;
+    sh:property [ sh:path rads:evidence_discoveredAt ; sh:datatype xsd:dateTime ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# Legacy events may record origin alone. New evidence needs a discovered event.
+rads:DiscoveredEventShape a sh:NodeShape ;
+    sh:targetSubjectsOf rads:hasDiscoveryEvidence ;
+    sh:property [ sh:path rads:hasDiscoveryEvidence ; sh:class rads:DiscoveryEvidence ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rads:hasEventOrigin ; sh:hasValue rads:DiscoveredEventOrigin ] ;
+    sh:property [ sh:path rads:event_origin ; sh:in ( "discovered" ) ] .
+
 rads:ResearchEventShape a sh:NodeShape ;
     sh:targetClass rads:ResearchEvent ;
     sh:property [ sh:path rads:hasEventClassification ; sh:nodeKind sh:IRI ; sh:class rads:SecurityClassification ; sh:maxCount 1 ;

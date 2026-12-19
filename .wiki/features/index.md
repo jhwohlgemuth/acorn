@@ -1,12 +1,12 @@
 # Feature plans
 
-RDO is the highest-priority plan as of 2026-12-18. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
+RDO is the highest-priority plan as of 2026-12-19. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
 
 > Retained external acceptance assets are sanitized; see [privacy and reuse limits](../privacy.md).
 
 ## Implementation and design
 
-- [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — RDO-01 and RDO-02 cover the guide and reference CI. The shared evaluator powers default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph.
+- [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — RDO-01 and RDO-02 cover the guide and reference CI. The [discovery evaluation](rads-ontology-reasoning.md#offline-discovery-evaluation) informs the planned shared evaluator for default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph.
 - [Run the assistant service from the acorn CLI and acornd](assistant-service-hosting.md) — **High priority.** ASV-01 is ready: freeze the Rust service (no Node or npm), the ACRE `assistant` and `daemon.assistant` sections and secret handling; then the `acorn-assistant` crate, `acorn serve assistant`, acornd supervision, Node retirement and Oakley setup follow.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready.

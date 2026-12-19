@@ -1,8 +1,10 @@
 use super::*;
+use crate::enrichment::Provider;
 use crate::standard::rads::graph::ResearchGraph;
 use crate::standard::rads::output::Award;
 use crate::standard::rads::{
-    ActivityContributor, ActivityEntry, AgentIdentifier, DatedAgentRole, Logbook, ResearchActivity, ResearchActivityMetadata, TypedActivityDate,
+    ActivityContributor, ActivityEntry, AgentIdentifier, DatedAgentRole, Logbook, LogbookDiscovery, ResearchActivity, ResearchActivityMetadata,
+    TypedActivityDate,
 };
 use crate::OneOrMany;
 use acorn_core::prelude::vec;
@@ -55,6 +57,7 @@ fn test_classification_and_resources_preserve_scope() {
     }
     assert!(!rdf.contains("hasSecurityClassification"));
     assert!(!rdf.contains("usesResource"));
+    assert!(!rdf.contains("hasDiscoveryEvidence"));
 }
 #[test]
 fn test_creator_role_does_not_assign_all_outputs() {
@@ -80,6 +83,41 @@ fn test_creator_role_does_not_assign_all_outputs() {
     assert!(!rdf.contains("hasCreatorParticipation"));
     assert!(!rdf.contains("LeaderRole"));
     assert_eq!(graph.unresolved.len(), 1);
+}
+#[test]
+fn test_discovery_evidence_preserves_provider_and_time_without_exporting_lookup_values() {
+    let mut input = activity();
+    let lookup = "doi:10.0000/example";
+    let discovered = "2026-09-01T16:00:00Z";
+    let discovery = LogbookDiscovery::init()
+        .provider(Provider::Osti)
+        .source(lookup)
+        .discovered_at(discovered)
+        .build();
+    let event = ActivityEntry::init()
+        .identifier("workflow-release")
+        .project_id("sample")
+        .timestamp("2026-09-01T15:00:00Z")
+        .state(LogbookState::Completed)
+        .category(LogbookCategory::Software)
+        .origin(LogbookEntryOrigin::Discovered)
+        .discovery(discovery)
+        .summary("Released a reproducible workflow")
+        .build();
+    input.logbook = Some(Logbook::init().entries(vec![event.into()]).build());
+    let projection = Projection::from_records(&[record("local", &input)]).unwrap();
+    let rdf = projection.to_turtle();
+    assert!(rdf.contains("hasDiscoveryEvidence"));
+    assert!(rdf.contains("evidence_provider> \"osti\""));
+    assert!(rdf.contains(discovered));
+    assert!(rdf.contains("2026-09-01T15:00:00Z"));
+    assert!(rdf.contains(&opaque_id("discovery", &["osti", lookup])));
+    assert!(!rdf.contains(lookup));
+    assert!(!rdf.contains("hasPersistentIdentifier"));
+    assert!(!rdf.contains("activityDiscoveryEvidence"));
+    let fields = projection.facts.values().flatten().map(|e| e.field.as_str()).collect::<BTreeSet<_>>();
+    assert!(fields.contains("logbook.entries[0].discovery.source"));
+    assert!(fields.contains("logbook.entries[0].discovery.discovered_at"));
 }
 #[test]
 fn test_identifier_aliases_versions_and_ambiguity() {

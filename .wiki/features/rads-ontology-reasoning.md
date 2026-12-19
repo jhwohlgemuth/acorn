@@ -3,7 +3,7 @@ type: Plan
 title: "RADS v1 reasoning across docs, CLI and the workspace graph"
 description: "Project validated RAD into the v1 vocabulary, derive explainable relationships locally by default, and let users skip ontology work or review proposed metadata."
 created: "2026-12-18"
-updated: "2026-12-18"
+updated: "2026-12-19"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web]
@@ -17,9 +17,9 @@ phase_budget_hours: 5
 
 Under [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md), give an author one answer to “which outputs are associated with this award, and why?” across the book, CLI and browser. Preserve the evidence for every answer. Keep the ontology at v1 (version info `1.0.0`, version IRI `https://acorn.ornl.gov/ontology/rads/1`). Keep the five existing assets authoritative.
 
-# Evidence reviewed on 2026-12-18
+# Evidence reviewed on 2026-12-19
 
-The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology.rs) consumes the same typed inputs as the display graph. The reference checks compare the entire fixture closure with and without 15 redundant mappings, run the entailment query, exercise 15 negative SHACL cases and two completeness warnings, and check all 66 migration mappings. Product integration and parity remain open.
+The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology/mod.rs) consumes the same typed inputs as the display graph. The reference checks compare the entire fixture closure with and without 15 redundant mappings, run the entailment query, exercise 20 negative SHACL cases and two completeness warnings, and check all 66 migration mappings. Product integration and parity remain open.
 
 - [Ontology](../../docs/src/_assets/rads.owl), [shapes](../../docs/src/_assets/rads-shapes.ttl), [fixture](../../docs/src/_assets/rads-entailment-fixture.ttl), [ASK](../../docs/src/_assets/rads-entailment-tests.sparql) and [migration](../../docs/src/_assets/rads-v1-migration.sparql) are checked by the [reference runner](../../scripts/qa/ontology.py). Keep Java, ROBOT, uv and Python in development and CI only.
 - [RAD metadata](../../crates/acorn-schema/src/standard/rads/mod.rs) carries roles, funders, outputs, resources and subjects. An [award](../../crates/acorn-schema/src/standard/rads/output.rs) can omit its title. A missing award title or output identifier triggers a completeness warning. Authoring accepts those warnings and strict exports require resolution. A valid source record can have an incomplete semantic projection.
@@ -29,7 +29,7 @@ The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology.r
 
 ## How to read the graph
 
-Run `make ontology-view` to see domain classes, controlled values and the eight property chains. The view shows one direction of each inverse pair. Both directions remain available for queries. Open [rads.owl](../../docs/src/_assets/rads.owl) alone in [Ontology Playground](https://microsoft.github.io/Ontology-Playground/) to explore the schema. Use the reference runner for entailment.
+Run `make ontology-view` to see domain classes, controlled values and the nine property chains. The view shows one direction of each inverse pair. Both directions remain available for queries. Open [rads.owl](../../docs/src/_assets/rads.owl) alone in [Ontology Playground](https://microsoft.github.io/Ontology-Playground/) to explore the schema. Use the reference runner for entailment.
 
 ### Which project produced this DOI, and who created the work?
 
@@ -101,6 +101,49 @@ flowchart TB
 
 Solid lines are available today. Dashed lines are planned. The evaluator consumes statements directly. It never reparses a rendering. `--skip ontology` will bypass local reasoning and ontology proposals. Graph metrics continue to use the authored display graph. Keep the asserted graph available when a reviewer hides inferred links.
 
+## Offline discovery evaluation
+
+The [evaluation runner](../../scripts/qa/ontology_eval.py) exercised [Ontology Anything at 7f6eedc](https://github.com/gogoymh/ontology-anything/tree/7f6eedcb1da5a9fb4a8ee4c912292d7456b44f42) on 2026-12-19. Use the [reproduction steps](../../README.md#evaluate-extraction-offline) and keep this experiment separate from the default CLI path. The sample includes three [fictional project reports](../../tests/fixtures/report/README.md) with 68 developments, a [RAD project description](../../tests/fixtures/schema/rads/valid.yaml), [DataCite publication metadata](../../tests/fixtures/schema/datacite/4.7/valid-4.7-deltas.json) and two [logbook](../../tests/fixtures/schema/logbook/whiteboard.json) [samples](../../tests/fixtures/logbook/entries.json). The comparison covers structured records. It measures neither PDF comprehension nor model accuracy.
+
+| Offline mode | Entities | Relations | Held items |
+| --- | ---: | ---: | ---: |
+| Strict | 4 | 0 | 387 |
+| Hybrid | 164 | 227 | 0 |
+| Open | 164 | 227 | 0 |
+
+These totals were unchanged after the v1 extension. Strict extraction missed the relationships in the nested source records. Hybrid and open extracted the same counts, including document structure such as `Index` and `Meta`. Counts alone cannot establish that a fact is correct. Keep generic extraction outside automatic enrichment. Accept a new concept only after checking its source, a useful question and a counterexample.
+
+**Import boundaries.** The v0.1.0 Windows release lacked the schema inspection command. The pinned build rejected direct RDF/XML import when it treated RADS and Schema.org `parentOrganization` as one relation. The temporary Turtle view combines OWL and SHACL, omitting external declarations and external parent mappings. The runner compares local class and relation IRIs plus the ordered paths of all nine chains. The extractor reports incomplete support for restrictions and shape targets. Run OWL RL and SHACL on the original assets for acceptance. Never write a translated schema back over `rads.owl`.
+
+### Which provider found the entry, and when?
+
+Hybrid extraction proposed `Discovery` and `HAS_DISCOVERY`. Three nested objects agree with the records at the provider, source and discovery-time pointers. The portable projection represents an accepted lookup as `DiscoveryEvidence`. A matching source key can recur across events. A provider gains no authorship, PID ownership or reporter role from that lookup.
+
+```mermaid
+flowchart LR
+    A[Activity] -->|hasEvent| E[Accepted event]
+    E -->|hasDiscoveryEvidence| D[Discovery evidence]
+    D -->|evidence_provider| P[Provider]
+    D -->|evidence_discoveredAt| T[Discovery time]
+    D -->|evidence_sourceKey| K[Opaque lookup key]
+    A -. activityDiscoveryEvidence .-> D
+    E -->|event_timestamp| U[Event time]
+```
+
+Run this question on the inferred [fixture](../../docs/src/_assets/rads-entailment-fixture.ttl). The answer is the OSTI lookup at 16:00 UTC for a workflow release at 15:00 UTC. The manual workshop has no lookup. An upcoming event may have a discovery time before its event time.
+
+```sparql
+PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
+SELECT ?event ?provider ?occurred ?discovered WHERE {
+  ?activity rads:activityDiscoveryEvidence ?lookup ; rads:hasEvent ?event .
+  ?lookup rads:discoveryForEvent ?event ; rads:evidence_provider ?provider ;
+          rads:evidence_discoveredAt ?discovered .
+  ?event rads:event_timestamp ?occurred .
+}
+```
+
+Keep the review state separate from the asserted graph. A source pointer lets reviewers check the proposal. Hold a conflict for review, discard a declined or stale proposal, and record an accepted value in the source before projection. Inference follows projection. Withdrawing the lookup must remove the derived association without affecting unrelated PID answers.
+
 # CLI contract
 
 **Run local RADS reasoning by default.** A normal command needs no enabling flag. Use the existing category spelling and semantics of `--skip ontology` and `-S ontology`. No new `--ontology`, `--infer` or `--inferred` switch. No model, database, provider key, network, download or external process is required by the ontology stage.
@@ -160,7 +203,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: none
 - Exact write set: `docs/src/concepts/rads-ontology.md`, `docs/src/concepts/acorn.md`, `docs/src/concepts/standards.md`, `docs/src/concepts/enrichment.md`, `docs/src/SUMMARY.md`
 - Primary integration lock: Documentation generation
-- Outcome: Link the five assets from one indexed chapter. Walk through opening the standalone .owl in Microsoft Ontology Playground, then separately show migration union, reasoning, ASK and validation in the reference runner. Cover open-world semantics, direct versus inferred facts, field coverage, example queries, the reference, view and Rust projection targets and prerequisites. Label future product paths as planned.
+- Outcome: Link the five assets from one indexed chapter. Walk through opening the standalone .owl in Microsoft Ontology Playground, then separately show migration union, reasoning, ASK and validation in the reference runner. Cover open-world semantics, direct versus inferred facts, field coverage, example queries, the reference, view, evaluation and Rust projection targets and prerequisites. Label future product paths as planned.
 - Focused validation: Build mdBook to target/ontology/book, compare all five downloads to source, follow relative links at both site roots and reproduce the worked answers with `make ontology`.
 - Handoff: Leave a usable reference chapter independent of product rollout.
 
@@ -202,7 +245,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: RDO-04
-- Exact write set: `crates/acorn-schema/src/knowledge/projection.rs`, `crates/acorn-schema/src/standard/rads/ontology.rs`, `crates/acorn-schema/src/standard/rads/tests/ontology.rs`, `crates/acorn-schema/src/knowledge/projection/tests.rs`, `tests/fixtures/ontology/activity.json`, `tests/fixtures/ontology/asserted.ttl`, `docs/src/concepts/rads-ontology.md`
+- Exact write set: `crates/acorn-schema/src/knowledge/projection.rs`, `crates/acorn-schema/src/standard/rads/ontology/mod.rs`, `crates/acorn-schema/src/standard/rads/ontology/tests.rs`, `crates/acorn-schema/src/knowledge/projection/tests.rs`, `tests/fixtures/ontology/activity.json`, `tests/fixtures/ontology/asserted.ttl`, `docs/src/concepts/rads-ontology.md`
 - Primary integration lock: RADS projection
 - Outcome: Document existing PID, credit, award, topic, hardware, compute, statement and logbook mappings. Add supported citation and resource links only for explicit typed relationships with resolved targets. Record field, predicate, datatype, cardinality, source scope and loss in the crosswalk. Preserve unresolved evidence. Never manufacture missing titles or relationship types.
 - Focused validation: Run projection tests on multiple outputs with different author and award lists, sparse awards, aliases, unmapped terms and duplicates. Parse the golden triples and verify the documented field paths against the fixture.
@@ -226,7 +269,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-03 and RDO-06
 - Exact write set: `crates/acorn-analysis/src/ontology/mod.rs`, `crates/acorn-analysis/src/ontology/rads.rs`, `crates/acorn-analysis/src/ontology/tests.rs`, `tests/fixtures/ontology/derived.ttl`, `tests/fixtures/ontology/forbidden.ttl`
 - Primary integration lock: ontology reasoning
-- Outcome: Apply the supported v1 transitive properties and eight ordered property chains, including `creatorPID` and `producedOutputPID`. Preserve alternate derivations without recursive explanation loops. Include rule IRI, version and ordered premise IDs. Exclude unconstrained identity merging and blanket creator attribution.
+- Outcome: Apply the supported v1 transitive properties and nine ordered property chains, including `activityDiscoveryEvidence`, `creatorPID` and `producedOutputPID`. Preserve alternate derivations without recursive explanation loops. Include rule IRI, version and ordered premise IDs. Exclude unconstrained identity merging and blanket creator attribution.
 - Focused validation: Run the ontology tests for every positive and forbidden example in the ASK, including affiliation ancestry, award attribution, mission context, dataset use, reverse citations and creator scope. Delete one premise and verify dependent answers disappear.
 - Handoff: Expose stable derived facts and inspectable proofs with no mutations to input.
 
@@ -238,7 +281,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Exact write set: `crates/acorn-analysis/src/ontology/mod.rs`, `crates/acorn-analysis/src/ontology/shapes.rs`, `crates/acorn-analysis/src/ontology/tests.rs`, `scripts/qa/ontology.py`, `tests/fixtures/ontology/violations.json`
 - Primary integration lock: RADS constraints
 - Outcome: Compile supported shape paths and targets for count, class, datatype, pattern, node kind, membership, fixed value exclusive participation, role date order and hierarchy cycles. Preserve focus node, field, source shape and constraint component. Compare against the reference runner and disclose unsupported shapes. Distinguish an incomplete source from a contradiction.
-- Focused validation: Run `make ontology-validate` and Rust shape tests against the valid closure, the 15 negative cases and a valid RAD with an untitled award. Check that missing fields yield warnings and conflict evidence points to the original record.
+- Focused validation: Run `make ontology-validate` and Rust shape tests against the valid closure, the 20 negative cases and a valid RAD with an untitled award. Check that missing fields yield warnings and conflict evidence points to the original record.
 - Handoff: Publish a tested shape coverage matrix and stable finding identifiers.
 
 ## RDO-09 — Serialize asserted and derived RADS views
@@ -290,10 +333,10 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: RDO-10
-- Exact write set: `crates/acorn-lib/src/io/workflow/mod.rs`, `crates/acorn-lib/src/io/workflow/tests/mod.rs`, `crates/acorn-lib/src/io/enrichment/mod.rs`, `crates/acorn-lib/src/io/enrichment/ontology.rs`, `crates/acorn-lib/src/io/enrichment/ontology/tests.rs`, `crates/acorn-lib/src/io/enrichment/rads.rs`
+- Exact write set: `crates/acorn-lib/src/io/workflow/mod.rs`, `crates/acorn-lib/src/io/workflow/tests/mod.rs`, `crates/acorn-lib/src/io/enrichment/mod.rs`, `crates/acorn-lib/src/io/enrichment/ontology/mod.rs`, `crates/acorn-lib/src/io/enrichment/ontology/tests.rs`, `crates/acorn-lib/src/io/enrichment/rads.rs`
 - Primary integration lock: enrichment capability contract
-- Outcome: Add a distinct ontology origin with premise and version evidence. Produce bounded field decisions from the final normalized RAD without registering a network provider. Allow only an unambiguous scheme-bound subject URI proposal initially. Use the existing source and stale-value checks and retain review provenance. Never promote contextual award associations or inherited affiliations as direct facts.
-- Focused validation: Run `cargo nextest run -p acorn-lib ontology`. Cover ambiguous and absent candidates, explicitly populated values, changed sources, conflicts, repeated acceptance, declined decisions, unavailable providers, deterministic replay and no network.
+- Outcome: Add a distinct ontology origin with premise and version evidence. Produce bounded field decisions from the final normalized RAD without registering a network provider. Allow only an unambiguous scheme-bound subject URI proposal initially. Use the existing source and stale-value checks and retain review provenance. Keep generic extractor output outside the automatic path. Require field evidence and a fresh source revision for proposed changes. Never promote provider lookups, contextual award associations or inherited affiliations as direct credits.
+- Focused validation: Run `cargo nextest run -p acorn-lib ontology`. Cover ambiguous and absent candidates, provider identity versus reporter credit, explicitly populated values, changed sources, conflicts, repeated acceptance, declined decisions, unavailable providers, deterministic replay and no network.
 - Handoff: Expose a side-effect-free decision adapter and tested approval boundary shared by format and gather.
 
 ## RDO-14 — Enable local suggestions in format

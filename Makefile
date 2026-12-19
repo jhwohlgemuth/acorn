@@ -416,6 +416,9 @@ mcpb: ## Build the MCP bundle artifacts for release packaging.
 
 ontology: ontology-check ontology-test ontology-validate ontology-migrate ## Run all RADS v1 ontology checks.
 
+ontology-evaluate: ## Compare three offline Ontology Anything extraction modes on local fixtures.
+	@uv run --offline --locked --script scripts/qa/ontology.py evaluate
+
 ontology-projection: ## Materialize and validate the Rust example with the reference tools.
 	@uv run --locked --script scripts/qa/ontology.py projection
 
@@ -1008,7 +1011,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	linux-packages \
 	mcpb \
 	oakley-preview \
-	ontology ontology-check ontology-test ontology-validate ontology-migrate ontology-view ontology-projection \
+	ontology ontology-check ontology-test ontology-validate ontology-migrate ontology-view ontology-projection ontology-evaluate \
 	publish-book \
 	release-checksums \
 	release-download \

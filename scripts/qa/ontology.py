@@ -79,6 +79,12 @@ def check(ontology):
     print("PASS  RADS v1 metadata and OWL 2 RL profile")
 
 
+def evaluate(ontology):
+    from ontology_eval import evaluate as run_evaluation
+
+    run_evaluation(ontology, ASSETS, RADS)
+
+
 def fixture(ontology):
     return ontology + Graph().parse(ASSETS / "rads-entailment-fixture.ttl")
 
@@ -123,6 +129,8 @@ def projection(ontology):
     terms = {t for _, p, o in asserted for t in (p, o) if isinstance(t, URIRef) and t.startswith(RADS)}
     require(terms <= set(ontology.subjects(RDF.type, None)), "Undeclared term in Rust export")
     require(b"example.json" not in example.stdout, "Source path leaked")
+    require(b"W1234567890" not in example.stdout, "Discovery lookup leaked")
+    require(not list(asserted.triples((None, RADS.activityDiscoveryEvidence, None))), "Evidence shortcut asserted")
     graph = ontology + asserted
     infer(graph)
     shapes = Graph().parse(ASSETS / "rads-shapes.ttl")
@@ -132,6 +140,12 @@ def projection(ontology):
         PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
         ASK {
             ?activity rads:hasActivityPID ?project ; rads:produces ?work ; rads:producedOutputPID ?doi .
+            ?activity rads:activityDiscoveryEvidence ?lookup ; rads:hasEvent ?event .
+            ?lookup rads:discoveryForEvent ?event ; rads:evidence_provider "openalex" ;
+                    rads:evidence_discoveredAt ?discovered .
+            ?event rads:event_timestamp ?occurred .
+            FILTER (?occurred < ?discovered)
+            FILTER NOT EXISTS { ?lookup rads:hasPersistentIdentifier ?identifier }
             ?work rads:creatorPID ?author ; rads:attributedToAward ?award .
             ?award rads:awardedBy/rads:hasAgentPID/rads:pid_scheme "ROR" .
             ?project rads:pid_scheme "RAiD" .
@@ -170,6 +184,12 @@ def test(ontology):
     baseline = fixture(ontology) + shortcuts
     infer(baseline)
     require(set(graph) == set(baseline), "Removing the 15 shortcuts changed the RL closure")
+    # Recompute from source. A revoked lookup must not survive through another event.
+    withdrawn = fixture(ontology)
+    withdrawn.remove((EX.release, RADS.hasDiscoveryEvidence, EX.lookup))
+    infer(withdrawn)
+    require((EX.activity, RADS.activityDiscoveryEvidence, EX.lookup) not in withdrawn, "Stale discovery evidence")
+    require((EX.activity, RADS.producedOutputPID, EX.doi) in withdrawn, "Lost unrelated output evidence")
     print("PASS  Entailment ASK changed from false to true with OWL 2 RL reasoning")
 
 
@@ -204,7 +224,17 @@ def validate_shapes(ontology):
     graph.set((EX.raid, RADS.pid_value, Literal("  ")))
     graph.add((EX.orcid, RADS.pid_value, Literal("duplicate")))
     graph.set((EX.output, RADS.output_outputId, Literal(" ")))
+    graph.set((EX.release, RADS.hasEventOrigin, RADS.ManualEventOrigin))
+    graph.set((EX.lookup, RADS.evidence_sourceKey, Literal("doi:10.0000/example")))
+    graph.remove((EX.lookup, RADS.evidence_provider, None))
+    graph.set((EX.lookup, RADS.evidence_discoveredAt, Literal("not an instant")))
+    graph.add((EX.lookup, RADS.discoveryForEvent, EX.workshop))
     expected = {
+        (EX.release, SH.HasValueConstraintComponent),
+        (EX.lookup, SH.PatternConstraintComponent),
+        (EX.lookup, SH.MinCountConstraintComponent),
+        (EX.lookup, SH.DatatypeConstraintComponent),
+        (EX.lookup, SH.MaxCountConstraintComponent),
         (EX.group, SH.SPARQLConstraintComponent),
         (EX.science, SH.SPARQLConstraintComponent),
         (EX["investigator-participation"], SH.LessThanOrEqualsConstraintComponent),
@@ -267,7 +297,10 @@ def migrate(ontology):
 
 
 if __name__ == "__main__":
-    tasks = {"projection": projection, "view": view, "check": check, "test": test, "validate": validate_shapes, "migrate": migrate}
+    tasks = {
+        "check": check, "evaluate": evaluate, "migrate": migrate, "projection": projection,
+        "test": test, "validate": validate_shapes, "view": view,
+    }
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task", choices=tasks)
     tasks[parser.parse_args().task](Graph().parse(ONTOLOGY, format="xml"))

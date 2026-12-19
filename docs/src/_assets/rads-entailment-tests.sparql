@@ -8,6 +8,13 @@ PREFIX owl: <http://www.w3.org/2002/07/owl#>
 PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>
 
 ASK {
+    ex:activity rads:activityDiscoveryEvidence ex:lookup .
+    ex:lookup rads:discoveryForEvent ex:release ; rads:evidence_provider "osti" .
+    FILTER NOT EXISTS { ex:workshop rads:hasDiscoveryEvidence ?evidence }
+    FILTER NOT EXISTS { ex:lookup a rads:PersistentIdentifier }
+    FILTER NOT EXISTS { ex:release rads:eventReportedByAgent ?provider }
+    FILTER NOT EXISTS { ex:release rads:eventReferencesOutput ?work }
+    FILTER NOT EXISTS { ex:output rads:activityDiscoveryEvidence ?evidence }
     ex:rrid rads:identifies ex:dataset .
     ex:award-doi rads:identifies ex:award .
     ex:prior rads:outputHasSubject ex:science .

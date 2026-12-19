@@ -3,7 +3,7 @@ type: Plan
 title: "Ontology, Reasoning, and Nanopublications"
 description: "Coordinate default local RADS v1 reasoning, source-backed graph views, bounded concept import and immutable nanopublication evidence."
 created: "2026-12-09"
-updated: "2026-12-18"
+updated: "2026-12-19"
 difficulty: mixed
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web, acorn-desktop]
@@ -12,9 +12,9 @@ status: planned
 execution: coordination
 ---
 
-# Currency review — 2026-12-18
+# Currency review — 2026-12-19
 
-The working tree at `ce76430d` includes a tested [RADS v1 ontology](../../../docs/src/_assets/rads.owl) and four reference checks under `make ontology`. The book build copies all five assets. The browser emits a source-backed graph using its own terms. Portable entailment, default CLI checks, reviewed inference proposals and evidence views remain product work. External concept import and nanopublication verification have separate acceptance criteria.
+The PR includes a tested [RADS v1 ontology](../../../docs/src/_assets/rads.owl) and four reference checks under `make ontology`. The [offline discovery evaluation](../rads-ontology-reasoning.md#offline-discovery-evaluation) verified three provider lookups and the nine chain descriptors. Generic extraction stays outside automatic enrichment. The browser emits a source-backed graph using its own terms. Portable entailment, default CLI checks, reviewed inference proposals and evidence views remain product work. External concept import and nanopublication verification have separate acceptance criteria.
 
 # Outcome
 

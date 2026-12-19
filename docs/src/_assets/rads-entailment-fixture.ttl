@@ -51,7 +51,22 @@ ex:investigator-participation a rads:Participation ;
 ex:prior a rads:ResearchOutput ;
     rads:output_outputId "output-2" ;
     rads:output_title "Earlier results" .
+ex:activity rads:hasEvent ex:release .
+ex:release a rads:ResearchEvent ;
+    rads:event_eventId "workflow-release" ;
+    rads:event_summary "Released the reproducible workflow" ;
+    rads:event_timestamp "2026-09-01T15:00:00Z"^^xsd:dateTime ;
+    rads:hasEventCategory rads:SoftwareEventCategory ;
+    rads:hasEventState rads:CompletedEventState ;
+    rads:hasEventOrigin rads:DiscoveredEventOrigin ;
+    rads:hasDiscoveryEvidence ex:lookup .
+ex:lookup a rads:DiscoveryEvidence ;
+    rads:evidence_provider "osti" ;
+    rads:evidence_sourceKey "urn:acorn:discovery:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" ;
+    rads:evidence_discoveredAt "2026-09-01T16:00:00Z"^^xsd:dateTime .
+
 ex:workshop a rads:ResearchEvent ;
+    rads:hasEventOrigin rads:ManualEventOrigin ;
     rads:event_eventId "event-1" ;
     rads:event_timestamp "2025-04-01T09:00:00Z"^^xsd:dateTime ;
     rads:event_summary "Present the dataset." ;
