@@ -22,8 +22,8 @@ fn test_completion_scripts_include_nested_commands() {
 fn test_completion_shells_are_limited_to_checked_in_formats() {
     use clap::Parser;
     for shell in ["bash", "fish", "powershell", "zsh"] {
-        let parsed = super::Arguments::try_parse_from(["acorn", "--generate-completions", shell]);
+        let parsed = super::Arguments::try_parse_from(["acorn", "--show-completions", shell]);
         assert!(parsed.is_ok(), "{shell}");
     }
-    assert!(super::Arguments::try_parse_from(["acorn", "--generate-completions", "elvish"]).is_err());
+    assert!(super::Arguments::try_parse_from(["acorn", "--show-completions", "elvish"]).is_err());
 }

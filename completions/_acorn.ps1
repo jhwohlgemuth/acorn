@@ -30,7 +30,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('-t', '-t', [CompletionResultType]::ParameterName, 'Limit concurrent work used for parallel processing')
             [CompletionResult]::new('--threads', '--threads', [CompletionResultType]::ParameterName, 'Limit concurrent work used for parallel processing')
             [CompletionResult]::new('--cache-ttl', '--cache-ttl', [CompletionResultType]::ParameterName, 'Override default cache TTL (in seconds). Default is 2592000 (30 days)')
-            [CompletionResult]::new('--generate-completions', '--generate-completions', [CompletionResultType]::ParameterName, 'Write a shell completion script to standard output')
+            [CompletionResult]::new('--show-completions', '--show-completions', [CompletionResultType]::ParameterName, 'Write a shell completion script to standard output')
             [CompletionResult]::new('-N', '-N ', [CompletionResultType]::ParameterName, 'Disable local database initialization at startup')
             [CompletionResult]::new('--no-local-database', '--no-local-database', [CompletionResultType]::ParameterName, 'Disable local database initialization at startup')
             [CompletionResult]::new('-i', '-i', [CompletionResultType]::ParameterName, 'Launch interactive terminal user interface (TUI)')

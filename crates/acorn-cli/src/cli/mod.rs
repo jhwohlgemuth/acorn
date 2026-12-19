@@ -723,8 +723,8 @@ pub struct Arguments {
     #[arg(long, hide = true)]
     pub markdown_help: bool,
     /// Write a shell completion script to standard output.
-    #[arg(long, hide = true, value_enum, value_name = "SHELL")]
-    pub generate_completions: Option<CompletionShell>,
+    #[arg(long, value_enum, value_name = "SHELL")]
+    pub show_completions: Option<CompletionShell>,
 }
 /// Container struct for working with subcommand run functions
 #[derive(Builder, Clone, Debug, Default)]

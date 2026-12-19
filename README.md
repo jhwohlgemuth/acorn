@@ -36,16 +36,25 @@ The book does not yet cover CZML. `acorn check` treats a `.czml` file, or a JSON
 
 ## Shell completions
 
-Completion scripts are in [`completions/`](completions/). From the repository root, load the one for your shell:
+The installed `acorn` writes its own completion script with `acorn --show-completions <SHELL>`, where `<SHELL>` is `bash`, `zsh`, `fish` or `powershell`. To load completions in the current session:
 
 | Shell | Load for the current session |
 | --- | --- |
-| Bash | `source completions/acorn.bash` |
-| Zsh | `fpath=($PWD/completions $fpath); autoload -Uz compinit; compinit` |
-| Fish | `source completions/acorn.fish` |
-| PowerShell | `. ./completions/_acorn.ps1` |
+| Bash | `source <(acorn --show-completions bash)` |
+| Zsh | `source <(acorn --show-completions zsh)` (after `compinit`) |
+| Fish | `acorn --show-completions fish \| source` |
+| PowerShell | `acorn --show-completions powershell \| Out-String \| Invoke-Expression` |
 
-To keep completions across sessions, put the file in your shell's completion directory or add the load command to your profile. After changing CLI arguments, run `make completions` and `make check-completions`.
+To keep completions across sessions, write the script where your shell looks for completions, or add the load command to your profile:
+
+| Shell | Install once |
+| --- | --- |
+| Bash | `mkdir -p ~/.local/share/bash-completion/completions && acorn --show-completions bash > ~/.local/share/bash-completion/completions/acorn` |
+| Zsh | `mkdir -p ~/.zfunc && acorn --show-completions zsh > ~/.zfunc/_acorn`, then add `fpath=(~/.zfunc $fpath)` before `compinit` in `~/.zshrc` |
+| Fish | `acorn --show-completions fish > ~/.config/fish/completions/acorn.fish` |
+| PowerShell | Add `acorn --show-completions powershell \| Out-String \| Invoke-Expression` to `$PROFILE` |
+
+Regenerate the script after upgrading `acorn` so it matches the new commands. Contributors: the checked-in copies in [`completions/`](completions/) come from the same flag; after changing CLI arguments, run `make completions` and `make check-completions`.
 
 ## Contributing
 
