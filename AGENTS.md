@@ -35,6 +35,7 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 - Prefer a method on a type, or a trait impl, over a free function whose first parameter is a type the crate declares; avoid thin wrapper functions that only forward their arguments. Exceptions are listed in the `praxis` [Rust reference](./.agents/skills/praxis/references/rust.md#control-flow-and-shape).
 - No new `error`-severity findings from `make rubric-check` (Praxis ast-grep rules) on changed lines.
 - Prefer dedicated test files over inline test bodies beside production code. Declare `#[cfg(test)] mod tests;` at the end of the subject module; sort independent `test_` functions alphabetically without blank lines between them.
+- A module with a dedicated test submodule uses `name/mod.rs` plus `name/tests.rs` (or `name/tests/mod.rs`), never `name.rs` plus `name/tests.rs`.
 - Every public item has `///` docs (`missing_docs = "deny"`); intra-doc links must resolve.
 - No bare `.unwrap()` in production code (`unwrap_used = "warn"`; allowed in tests). See `praxis` errors reference.
 - No new warnings from `cargo clippy --workspace --no-deps --all-targets`; code is `cargo fmt` clean.

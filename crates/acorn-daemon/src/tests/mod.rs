@@ -239,10 +239,52 @@ async fn test_shutdown_cancels_active_worker_and_drains_listener() {
 }
 #[cfg(windows)]
 #[test]
-fn test_token_is_rejected_without_acl_verification() {
+fn test_token_acl_accepts_owner_only_descriptor() {
+    use windows_permissions::utilities::current_process_sid;
+    use windows_permissions::{LocalBox, SecurityDescriptor};
+
+    let process_sid = current_process_sid().expect("process SID");
+    let descriptor = format!("O:{process_sid}D:P(A;;FA;;;{process_sid})")
+        .parse::<LocalBox<SecurityDescriptor>>()
+        .expect("owner-only security descriptor");
+    assert!(token_security_descriptor_is_private(&descriptor, &process_sid));
+}
+#[cfg(windows)]
+#[test]
+fn test_token_acl_rejects_owner_mismatch() {
+    use windows_permissions::utilities::current_process_sid;
+    use windows_permissions::{LocalBox, SecurityDescriptor};
+
+    let process_sid = current_process_sid().expect("process SID");
+    let descriptor = "O:WDD:P(A;;FA;;;WD)"
+        .parse::<LocalBox<SecurityDescriptor>>()
+        .expect("foreign-owner security descriptor");
+    assert!(!token_security_descriptor_is_private(&descriptor, &process_sid));
+}
+#[cfg(windows)]
+#[test]
+fn test_token_acl_rejects_shared_descriptor() {
+    use windows_permissions::utilities::current_process_sid;
+    use windows_permissions::{LocalBox, SecurityDescriptor};
+
+    let process_sid = current_process_sid().expect("process SID");
+    let descriptor = format!("O:{process_sid}D:P(A;;FA;;;{process_sid})(A;;FR;;;WD)")
+        .parse::<LocalBox<SecurityDescriptor>>()
+        .expect("shared security descriptor");
+    assert!(!token_security_descriptor_is_private(&descriptor, &process_sid));
+}
+#[cfg(windows)]
+#[test]
+fn test_token_rejects_windows_acl_for_another_principal() {
     let temp = tempfile::tempdir().expect("token fixture");
     let path = temp.path().join("token");
     fs::write(&path, "sample-token\n").expect("token fixture");
+    let shared_status = std::process::Command::new("icacls")
+        .arg(&path)
+        .args(["/grant", "*S-1-1-0:R"])
+        .status()
+        .expect("set shared ACL");
+    assert!(shared_status.success());
     assert!(matches!(read_token(&path), Err(DaemonError::TokenProtection)));
 }
 #[cfg(unix)]

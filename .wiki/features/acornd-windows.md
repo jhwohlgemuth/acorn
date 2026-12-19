@@ -10,7 +10,7 @@ status: planned
 execution: phased
 phase_budget_hours: 5
 created: "2026-11-26"
-updated: "2026-12-01"
+updated: "2026-12-19"
 ---
 
 # Currency review — 2026-12-01
@@ -24,35 +24,24 @@ Deliver the Windows-only remainder of the [acornd background service](acornd-ser
 # Current evidence — November 26, 2026
 
 - The portable daemon, server, store, signed-bundle verifier, Linux and macOS acceptance, and the CLI management surface are accepted under ACD. See that plan's current evidence for details.
-- ACDW-12 lacks a verified reachable native Windows host or VM with administrator access. The recorded Windows shell runner still awaits a completed native smoke job (see [GitLab shell runner readiness](../testing/gitlab-shell-runner-readiness.md)).
+- ACDW-12 is accepted on Windows NT 10.0.26320.0. The safe SCM host passed fake start/stop drain, bounded forced-termination, and unexpected-worker-exit tests. The native LocalSystem service reached `RUNNING`, returned HTTP 204 readiness, accepted SCM stop, reached `STOPPED` with service and Win32 exit code 0, closed its listener, and removed its temporary service and token. The token verifier reads through one stable file handle, requires the owner SID to match the service identity, and rejects foreign access-allow ACEs without repository `unsafe`. The post-lockdown administrator ACL query was denied as expected; LocalSystem subsequently opened the token and reached readiness. The recorded Windows shell runner still awaits a completed native smoke job (see [GitLab shell runner readiness](../testing/gitlab-shell-runner-readiness.md)).
 - This plan was split from ACD on November 26; phase IDs were renamed from `ACD-12`, `ACD-13`, `ACD-17`, `ACD-19W`, `ACD-22`, `ACD-26`, and `ACD-33` to the `ACDW-` prefix. Prerequisites and handoffs are otherwise unchanged.
 
 # Boundaries and dependencies
 
 - Prerequisite from ACD: accepted foreground daemon composition, local CLI management, and the native macOS MVP. ACDW-17 also needs ACD's accepted signed bundle verification.
-- ACDW-19 shares `crates/acorn-cli/src/commands/daemon/remote.rs` with ACD-19M and serializes with it. ACDW-12 and ACDW-17 claim the workspace graph and release/CI locks that ACD-16 also uses; run them one at a time.
+- ACDW-19 shares `crates/acorn-cli/src/commands/daemon/remote.rs` with ACD-19M and serializes with it. ACDW-17 claims the workspace graph and release/CI locks that ACD-16 also uses; run them one at a time.
 - The daemon runs as the selected user; only SCM registration crosses the administrator boundary. No credentials enter arguments, config, or logs.
 - Cross-target compilation and fake SCM, peer and SSH tests cannot replace native Windows execution. Record the exact tested host and version.
 - ACD-24 final acceptance waits for ACDW-22 and ACDW-33 records.
 
 # Execution phases
 
-## ACDW-12 — Run acornd under Windows Service Control Manager
-
-- Status: blocked
-- Budget: 5 active hours maximum
-- Prerequisites: accepted foreground daemon composition and native macOS MVP; native Windows OS host or VM with administrator access available for temporary test registration and phase acceptance
-- Exact write set: `crates/acorn-daemon/Cargo.toml`, `crates/acorn-daemon/src/main.rs`, `crates/acorn-daemon/src/windows_service.rs`, `Cargo.lock`
-- Primary integration lock: Workspace graph
-- Outcome: Use a safe Windows Service wrapper to accept SCM start/stop events and drain worker/listeners within the service timeout while retaining foreground development mode; preserve the workspace ban on unsafe code.
-- Focused validation: Cross-target compile and fake SCM start/stop/forced-termination tests, followed by actual SCM start/stop and worker/listener shutdown through a temporary test registration on Windows. ACDW-22 owns logout/reboot and remote deployment acceptance.
-- Handoff: Remove ACDW-12 after recording the SCM event contract and native Windows start/stop evidence; release the workspace graph lock.
-
 ## ACDW-13 — Register persistent Windows service
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: accepted local CLI management and ACDW-12; native Windows OS host or VM with administrator access and a test service identity available for phase acceptance
+- Prerequisites: accepted local CLI management; native Windows OS host or VM with administrator access and a test service identity available for phase acceptance
 - Exact write set: `crates/acorn-daemon/src/install/windows.rs`, `crates/acorn-daemon/src/install/mod.rs`
 - Primary integration lock: Host service registration
 - Outcome: Install/start/stop/uninstall a Windows Service under the selected user. Registration obtains credentials through a protected target-side interactive prompt or a preprovisioned managed identity; no credential enters arguments, config, or logs.
@@ -63,7 +52,7 @@ Deliver the Windows-only remainder of the [acornd background service](acornd-ser
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACDW-12 and ACDW-13; Windows service identity and ACL contract available; native Windows OS host or VM available for phase acceptance
+- Prerequisites: ACDW-13; Windows service identity and ACL contract available; native Windows OS host or VM available for phase acceptance
 - Exact write set: `crates/acorn-cli/Cargo.toml`, `crates/acorn-cli/src/commands/daemon/mod.rs`, `crates/acorn-cli/src/commands/daemon/windows.rs`, `crates/acorn-daemon/Cargo.toml`, `crates/acorn-daemon/src/lib.rs`, `crates/acorn-daemon/src/local/windows.rs`, `crates/acorn-server/Cargo.toml`, `crates/acorn-server/src/client/mod.rs`, `crates/acorn-server/src/runtime.rs`, `Cargo.lock`
 - Primary integration lock: Local daemon control transport
 - Outcome: Give the Windows CLI an owner-verified local control channel to the selected service identity, with no bearer token sent to an unverified loopback listener.

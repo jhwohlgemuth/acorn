@@ -9,8 +9,8 @@ use core::future::Future;
 pub use install::{TargetPathError, TargetPaths};
 use runner::RunLimits;
 use scheduler::{Scheduler, SchedulerError};
-use std::fs;
-use std::io;
+use std::fs::{self, File, Metadata};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 use tokio::sync::oneshot;
@@ -87,29 +87,86 @@ fn prepare_data_directory(path: &Path) -> io::Result<()> {
     result
 }
 fn read_token(path: &Path) -> DaemonResult<String> {
-    let protection = fs::symlink_metadata(path)
-        .map_err(|source| DaemonError::TokenRead { source })
-        .and_then(|metadata| {
-            let regular = metadata.file_type().is_file();
-            #[cfg(unix)]
-            let private = {
-                use std::os::unix::fs::PermissionsExt;
-                metadata.permissions().mode() & 0o077 == 0
-            };
-            #[cfg(not(unix))]
-            let private = false;
-            (regular && private).then_some(()).ok_or(DaemonError::TokenProtection)
-        });
-    protection.and_then(|()| {
-        fs::read_to_string(path)
+    File::open(path).map_err(|source| DaemonError::TokenRead { source }).and_then(|mut file| {
+        fs::symlink_metadata(path)
             .map_err(|source| DaemonError::TokenRead { source })
-            .and_then(|contents| {
-                let token = contents.trim();
-                (!token.is_empty() && !token.chars().any(char::is_control))
-                    .then(|| token.to_string())
+            .and_then(|path_metadata| {
+                token_file_is_private(&file, path, &path_metadata)
+                    .then_some(())
                     .ok_or(DaemonError::TokenProtection)
             })
+            .and_then(|()| {
+                let mut contents = String::new();
+                file.read_to_string(&mut contents)
+                    .map_err(|source| DaemonError::TokenRead { source })
+                    .and_then(|_| {
+                        let token = contents.trim();
+                        (!token.is_empty() && !token.chars().any(char::is_control))
+                            .then(|| token.to_string())
+                            .ok_or(DaemonError::TokenProtection)
+                    })
+            })
     })
+}
+fn token_file_identity_matches(file: &File, path: &Path) -> bool {
+    file.try_clone()
+        .and_then(same_file::Handle::from_file)
+        .and_then(|file_handle| same_file::Handle::from_path(path).map(|path_handle| file_handle == path_handle))
+        .unwrap_or(false)
+}
+fn token_file_is_private(file: &File, path: &Path, path_metadata: &Metadata) -> bool {
+    file.metadata().is_ok_and(|file_metadata| {
+        let regular = path_metadata.file_type().is_file() && file_metadata.file_type().is_file();
+        regular && token_file_identity_matches(file, path) && token_file_permissions_are_private(file, &file_metadata)
+    })
+}
+#[cfg(unix)]
+fn token_file_permissions_are_private(_file: &File, metadata: &Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    metadata.permissions().mode() & 0o077 == 0
+}
+#[cfg(windows)]
+fn token_file_permissions_are_private(file: &File, _metadata: &Metadata) -> bool {
+    use windows_permissions::constants::{SeObjectType, SecurityInformation};
+    use windows_permissions::utilities::current_process_sid;
+    use windows_permissions::wrappers::GetSecurityInfo as get_security_info;
+
+    let information = SecurityInformation::Owner | SecurityInformation::Dacl;
+    get_security_info(file, SeObjectType::SE_FILE_OBJECT, information)
+        .ok()
+        .and_then(|descriptor| {
+            current_process_sid()
+                .ok()
+                .map(|process_sid| token_security_descriptor_is_private(&descriptor, &process_sid))
+        })
+        == Some(true)
+}
+#[cfg(windows)]
+fn token_security_descriptor_is_private(descriptor: &windows_permissions::SecurityDescriptor, process_sid: &windows_permissions::Sid) -> bool {
+    use windows_permissions::constants::AceType;
+
+    descriptor.owner().is_some_and(|owner| {
+        owner == process_sid
+            && descriptor.dacl().is_some_and(|dacl| {
+                (0..dacl.len()).all(|index| {
+                    dacl.get_ace(index).is_some_and(|ace| {
+                        let allowed = matches!(
+                            ace.ace_type(),
+                            AceType::ACCESS_ALLOWED_ACE_TYPE
+                                | AceType::ACCESS_ALLOWED_CALLBACK_ACE_TYPE
+                                | AceType::ACCESS_ALLOWED_CALLBACK_OBJECT_ACE_TYPE
+                                | AceType::ACCESS_ALLOWED_OBJECT_ACE_TYPE
+                        );
+                        !allowed || ace.sid().is_some_and(|sid| sid == owner)
+                    })
+                })
+            })
+    })
+}
+#[cfg(not(any(unix, windows)))]
+fn token_file_permissions_are_private(_file: &File, _metadata: &Metadata) -> bool {
+    false
 }
 
 async fn run_composed<F>(
@@ -181,6 +238,17 @@ where
 }
 /// Validate configuration, run scheduled jobs, and wait for foreground shutdown.
 pub async fn run_foreground(path: impl AsRef<Path>) -> DaemonResult<()> {
+    #[cfg(unix)]
+    let shutdown = shutdown_signal();
+    #[cfg(not(unix))]
+    let shutdown = tokio::signal::ctrl_c();
+    run_until(path, shutdown).await
+}
+/// Validate configuration, run scheduled jobs, and wait for the supplied shutdown signal.
+pub async fn run_until<F>(path: impl AsRef<Path>, shutdown: F) -> DaemonResult<()>
+where
+    F: Future<Output = io::Result<()>>,
+{
     let path = path.as_ref();
     match DaemonConfig::load(path) {
         | Ok(config) => {
@@ -208,10 +276,6 @@ pub async fn run_foreground(path: impl AsRef<Path>) -> DaemonResult<()> {
                         .map(|address| acorn_server::local::socket_path(targets.data(), address.port()));
                     #[cfg(not(unix))]
                     let local_socket = None;
-                    #[cfg(unix)]
-                    let shutdown = shutdown_signal();
-                    #[cfg(not(unix))]
-                    let shutdown = tokio::signal::ctrl_c();
                     run_composed(
                         config,
                         path.to_path_buf(),
