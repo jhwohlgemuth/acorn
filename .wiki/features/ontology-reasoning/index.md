@@ -1,7 +1,7 @@
 ---
 type: Plan
 title: "Ontology, Reasoning, and Nanopublications"
-description: "Coordinate default local RADS v1 reasoning, source-backed graph views, bounded concept import and immutable nanopublication evidence."
+description: "Coordinate default local RADS v1 reasoning, source-backed graph views, explicit review before writes, bounded concept import and immutable nanopublication evidence."
 created: "2026-12-09"
 updated: "2026-12-19"
 difficulty: mixed
@@ -35,13 +35,19 @@ The planned CLI rollout will run local RADS v1 reasoning by default on applicabl
 
 ORN-01/02 own portable statement and evidence types. RDO-06 owns the shared bounded evaluator in `acorn-analysis`. ORN-04 adapts imported graphs to it. Neither external RDF import nor nanopublication verification gates the local RADS path. Serialize edits to the same Graph and CLI files.
 
-Reasoning order is:
+## Assertion lifecycle
 
-1. preserve explicit input statements and named source/provenance;
-2. apply only declared ontology relationships;
-3. materialize bounded derived statements with a rule and premise trace;
-4. attach confidence or review only at the consumer boundary; and
-5. require explicit acceptance before a derived statement is promoted into RAD metadata.
+Keep statement evidence and permission to edit a record separate. ORN-01/02 define source-backed assertions and rule-backed derivations. The same statement can have both kinds of support. Preserve its identity and both explanations.
+
+Use Rust typestate for the [review and write path](../rads-ontology-reasoning.md#assertion-lifecycle) in RDO-13/14. Only explicit approval followed by a fresh source check can authorize a write. Serialized decisions and browser views carry evidence and status only. Keep workflow states out of RADS v1 and the rule evaluator.
+
+Apply these steps in order.
+
+1. Preserve explicit statements and their source graphs.
+2. Apply only declared ontology relationships.
+3. Bound derivations and record the rule and premises behind each one.
+4. Present evidence and eligible changes for review.
+5. Save only a reviewed value whose source still matches. Project the saved RAD again to obtain a new assertion.
 
 Nanopublication identity is separate from graph assertion identity. A publication may be imported and verified as immutable evidence without authorizing ACORN to publish, endorse, or federate it.
 
@@ -56,5 +62,5 @@ Nanopublication identity is separate from graph assertion identity. A publicatio
 
 # Acceptance
 
-Retire this Epic when every child has durable code, test and documentation evidence. Require native and WASM agreement for the supported v1 rules, demonstrated default and skipped CLI behavior, and a graph that distinguishes explicit RAD relations, imported concepts, inferred statements, nanopublication assertions and human-reviewed promotions.
+Retire this Epic when every child has durable code, test and documentation evidence. Require native and WASM agreement for the supported v1 rules, demonstrated default and skipped CLI behavior, and a graph that distinguishes explicit RAD relations, imported concepts, inferred statements, nanopublication assertions and human-reviewed promotions. Require compile-fail coverage for bypassed review and runtime evidence that stale or replayed decisions cannot change a RAD.
 

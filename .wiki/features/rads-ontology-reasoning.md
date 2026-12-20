@@ -1,7 +1,7 @@
 ---
 type: Plan
 title: "RADS v1 reasoning across docs, CLI and the workspace graph"
-description: "Project validated RAD into the v1 vocabulary, derive explainable relationships locally by default, and let users skip ontology work or review proposed metadata."
+description: "Project validated RAD into the v1 vocabulary, explain local inferences by default and guard reviewed edits with Rust typestate."
 created: "2026-12-18"
 updated: "2026-12-19"
 difficulty: high
@@ -25,7 +25,7 @@ The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology/m
 - [RAD metadata](../../crates/acorn-schema/src/standard/rads/mod.rs) carries roles, funders, outputs, resources and subjects. An [award](../../crates/acorn-schema/src/standard/rads/output.rs) can omit its title. A missing award title or output identifier triggers a completeness warning. Authoring accepts those warnings and strict exports require resolution. A valid source record can have an incomplete semantic projection.
 - [GraphRecord and ResearchGraph](../../crates/acorn-schema/src/standard/rads/graph.rs) retain source identity and authored field paths. [Existing Turtle](../../crates/acorn-schema/src/standard/rads/graph_rdf.rs) uses `urn:acorn:graph:` terms. [Graph tests](../../crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs) pin that export. The [browser](../../crates/acorn-web/src/research_graph.rs) sends edge endpoints to undirected analysis. Feeding closure edges into this calculation would change centrality.
 - [Category definitions](../../crates/acorn-analysis/src/check.rs) have eight summary slots, explicit skip names and several exclusion-based standard checks. [CLI parsing](../../crates/acorn-cli/src/cli/parse.rs) checks variant names before conversion. [Check and export](../../crates/acorn-cli/src/cli/arguments/mod.rs) accept category lists. Format and gather need command-local plumbing. [Host analysis](../../crates/acorn-lib/src/analyzer/host/service/mod.rs) filters skips before dispatch. [Execution reporting](../../crates/acorn-cli/src/commands/check/execution.rs) distinguishes skipped and unsupported categories.
-- [Workflow planning](../../crates/acorn-lib/src/io/workflow/mod.rs) separates changes and decisions. Current origins cover providers and vocabulary. [Provider enrichment](../../docs/src/concepts/enrichment.md) requires explicit network consent. [Gather](../../crates/acorn-cli/src/commands/gather/mod.rs) has its own source and output handling.
+- [Workflow planning](../../crates/acorn-lib/src/io/workflow/mod.rs) separates changes and decisions. `EnrichmentDecision` already carries the source, field and original value for stale-value checks. Its serializable candidate list can support review. Current origins cover providers and vocabulary. [Provider enrichment](../../docs/src/concepts/enrichment.md) requires explicit network consent. [Gather](../../crates/acorn-cli/src/commands/gather/mod.rs) has its own source and output handling.
 
 ## How to read the graph
 
@@ -142,7 +142,40 @@ SELECT ?event ?provider ?occurred ?discovered WHERE {
 }
 ```
 
-Keep the review state separate from the asserted graph. A source pointer lets reviewers check the proposal. Hold a conflict for review, discard a declined or stale proposal, and record an accepted value in the source before projection. Inference follows projection. Withdrawing the lookup must remove the derived association without affecting unrelated PID answers.
+Withdrawing the lookup must remove the derived association without affecting unrelated PID answers. Source pointers let reviewers check the proposal. Follow the same review rules for every candidate.
+
+## Assertion lifecycle
+
+A rule can explain why a missing subject URI is a good match. Only a reviewer can choose to save it. The following diagram shows the planned path for that edit.
+
+```mermaid
+flowchart TB
+    S[Saved RAD] -->|project| A[Asserted statement]
+    A -->|evaluate rules| D[Derived statement]
+    D -->|eligible field and unique match| P[Pending proposal]
+    P -->|explicit choice| R[Approved]
+    P -->|decline or cancel| X[No write]
+    R -->|check current source and evidence| V[Revalidated]
+    R -->|stale or conflicting| X
+    V -->|guarded save succeeds| W[Applied change]
+    V -->|revision changed or save failed| X
+    W -->|read saved revision| S
+```
+
+**Statement identity.** A scoped fact can have several independent supports. Keep the `AssertedStatement` and `DerivedStatement` evidence together under one statement ID. An inferred statement can feed further rules while remaining derived. If a field later supplies the same fact, retain both proofs. Remove only the support lost when recomputing from a changed source.
+
+**Write authority.** Use consuming Rust transitions in the host enrichment workflow. Keep construction private and bind the exact proposed value, source identity, revision, field, previous value, rule, premise IDs, evidence and ontology version to the decision. Preserve the reviewer’s choice and the original proposal through each step.
+
+| Value | Allowed operation | Failure behavior |
+| --- | --- | --- |
+| `Proposal<Pending>` | Call `approve` only for the exact choice the reviewer selects. | Decline or cancel without changing the record. |
+| `Proposal<Approved>` | Call `revalidate` to check the source revision, previous value, field eligibility, rule, ontology version and current evidence. | Discard stale approval. A changed choice requires a new review. |
+| `Proposal<Revalidated>` | Call `apply` once through the existing write policy. Check the expected revision at the point of persistence. | On conflict, preserve the newer record. On error, report no successful change. |
+| `AppliedChange` | Record provenance for the successful save and project the saved revision again. | If reprojection fails, report the saved change and mark the graph unavailable until recomputed. |
+
+Typestate enforces call order. The storage adapter must guard the revision through the write. A preflight check alone leaves a race. If the adapter cannot enforce this condition, offer preview only. Keep the asserted graph unchanged until projection reads the saved source.
+
+**Trust and transport.** Keep generic state markers out of RDF, OWL, the evaluator and mixed review queues. Use plain status enums for display, JSON and WASM. Never deserialize or clone an approval or write capability. Rebuild a pending proposal from current evidence before reviewing imported data. Keep model text in [`Untrusted`](../../crates/acorn-core/src/untrusted/mod.rs) until verified. Verification alone grants no approval.
 
 # CLI contract
 
@@ -160,7 +193,7 @@ Keep the review state separate from the asserted graph. A source pointer lets re
 - Apply ontology to RAD inputs only. Test mixed batches and all standards, particularly DataCite, DCAT, Dublin Core and Invenio, which currently exclude specific categories. Unsupported inputs retain their existing behavior. Preserve `export --schema` conflicts, explicit `--from`/`--to` crosswalks, Dublin Core Turtle, document exports, `--skip crosswalk`, JSON-LD linking and unrelated commands. Do not change the default export format.
 - Run after deterministic normalization and any explicitly requested provider merge, before optional agent review. Keep `--enrich` and `--provider` opt-in and their offline restrictions intact. Skipping ontology neither disables nor enables providers. Keep model suggestions untrusted. Machine-readable stdout remains machine-readable and secrets and private source paths stay out of exported IRIs and diagnostics.
 - A missing optional RAD field required by a shape is a named completeness warning. A provable contradiction in explicit facts is an ontology error for check. Apply existing severity, exit, `--no-fail` and report policy. Absence alone is unknown under OWL. Bound exhaustion or unsupported rules produce an explicit incomplete result. Never claim full conformance for a partial evaluation or write a partial export.
-- Derivation does not authorize persistence. Preserve populated fields and ambiguous matches. Offer a proposal only for a known writable field with compatible evidence, e.g. a missing controlled subject URI uniquely resolved from an explicit scheme and matching subject. Carry source fingerprint, field, previous value, rule, premise IDs, ontology version and evidence. Revalidate on acceptance, reject stale proposals and record provenance. Ordinary format may apply its existing changes. Only explicit review may promote a derived candidate. Check, gather, dry-run, cancellation and the browser graph never promote it.
+- Follow the [assertion lifecycle](#assertion-lifecycle). Offer only a missing controlled subject URI uniquely resolved from an explicit scheme and matching subject. Preserve populated fields and ambiguous matches. Ordinary format retains its existing changes. Check, gather, dry-run, cancellation and Graph never apply ontology proposals.
 
 ## Acceptance examples
 
@@ -192,7 +225,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 - Start RDO-01 and RDO-02 independently against the existing assets. ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications, dPID and [GPH-07](browser-research-graph.md) live acceptance do not block local RADS work.
 - Serialize graph edits with ORN-06 and GPH, CLI edits with ORN-07, workflow edits with [AEN](automatic-rad-enrichment.md) and [ENR](../refactors/core/research-activity-enrichment-integration.md). They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
-- Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, accessibility, bounded execution, preserved graph metrics and legacy export compatibility. CI must detect rule, mapping, shape and fixture drift.
+- Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, rejection of stale writes, reprojection after save, accessibility, bounded execution, preserved graph metrics and legacy export compatibility. CI must detect rule, mapping, shape and fixture drift.
 
 # Execution phases
 
@@ -236,8 +269,8 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-03
 - Exact write set: `crates/acorn-schema/src/knowledge/mod.rs`, `crates/acorn-schema/src/knowledge/projection.rs`, `crates/acorn-schema/src/knowledge/projection/tests.rs`, `tests/fixtures/ontology/activity.json`, `tests/fixtures/ontology/asserted.ttl`
 - Primary integration lock: Schema roots
-- Outcome: Convert existing `Projection` assertions and evidence to ORN-02 owned statements and generated term IDs. Preserve source scope, precise timestamps, unresolved assignments and all supporting fields. Distinguish defaults from authored values at ingestion. Test stale evidence on record replacement and reordering.
-- Focused validation: Run `cargo test -p acorn-schema projection` on repeated local IDs, same path in two buckets, source replacement, role ambiguity, invalid dates and shuffled input. Compare the expected assertion set.
+- Outcome: Convert existing `Projection` assertions and evidence to ORN-02 `AssertedStatement` values and generated term IDs. Preserve source scope, precise timestamps, unresolved assignments and all supporting fields. Distinguish defaults from authored values at ingestion. Test stale evidence on record replacement and reordering.
+- Focused validation: Run `cargo test -p acorn-schema projection` on repeated local IDs, same path in two buckets, source replacement, role ambiguity, invalid dates and shuffled input. Compare the expected assertion set. Verify each asserted value has a source reference and no review state.
 - Handoff: Provide a minimal RAD fixture, canonical triples and source lookup for every emitted assertion.
 
 ## RDO-05 — Complete the crosswalk and coverage checks
@@ -258,7 +291,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: ORN-02
 - Exact write set: `crates/acorn-analysis/src/lib.rs`, `crates/acorn-analysis/src/ontology/mod.rs`, `crates/acorn-analysis/src/ontology/tests.rs`, `ARCHITECTURE.md`
 - Primary integration lock: ontology reasoning
-- Outcome: Implement a reusable fixed-point evaluator over the ORN statement and rule types with stable ordering, direct premise references, inverse links, subclass, subproperty, domain and range. Index by predicate. Bound nodes, facts, rounds, join attempts and proofs per fact. Stop with a typed incomplete result on exhaustion. Keep I/O and imported graph policy in adapters.
+- Outcome: Implement a reusable fixed-point evaluator over the ORN statement and rule types with stable ordering, direct premise references, inverse links, subclass, subproperty, domain and range. Emit `DerivedStatement` support keyed by the same scoped IDs as explicit inputs. Index by predicate. Bound nodes, facts, rounds, join attempts and proofs per fact. Stop with a typed incomplete result on exhaustion. Keep I/O and imported graph policy in adapters.
 - Focused validation: Run `cargo test -p acorn-analysis ontology` for empty input, duplicate derivations, cycles, missing premises, multiple supports and each limit at and above its boundary. Check `cargo check -p acorn-analysis --no-default-features --features alloc --target wasm32-unknown-unknown`.
 - Handoff: Record measured fixture sizes, chosen finite limits, deterministic replay and the API shared with ORN-04.
 
@@ -269,8 +302,8 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-03 and RDO-06
 - Exact write set: `crates/acorn-analysis/src/ontology/mod.rs`, `crates/acorn-analysis/src/ontology/rads.rs`, `crates/acorn-analysis/src/ontology/tests.rs`, `tests/fixtures/ontology/derived.ttl`, `tests/fixtures/ontology/forbidden.ttl`
 - Primary integration lock: ontology reasoning
-- Outcome: Apply the supported v1 transitive properties and nine ordered property chains, including `activityDiscoveryEvidence`, `creatorPID` and `producedOutputPID`. Preserve alternate derivations without recursive explanation loops. Include rule IRI, version and ordered premise IDs. Exclude unconstrained identity merging and blanket creator attribution.
-- Focused validation: Run the ontology tests for every positive and forbidden example in the ASK, including affiliation ancestry, award attribution, mission context, dataset use, reverse citations and creator scope. Delete one premise and verify dependent answers disappear.
+- Outcome: Apply the supported v1 transitive properties and nine ordered property chains, including `activityDiscoveryEvidence`, `creatorPID` and `producedOutputPID`. Preserve direct evidence and alternate derivations without recursive explanation loops. Include rule IRI, version and ordered premise IDs. Exclude unconstrained identity merging and blanket creator attribution.
+- Focused validation: Run the ontology tests for every positive and forbidden example in the ASK, including affiliation ancestry, award attribution, mission context, dataset use, reverse citations and creator scope. Delete one premise and verify dependent answers disappear. Remove one of two independent supports and verify the other still explains the fact.
 - Handoff: Expose stable derived facts and inspectable proofs with no mutations to input.
 
 ## RDO-08 — Evaluate v1 constraints after reasoning
@@ -328,16 +361,16 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Focused validation: Run `cargo nextest run -p acorn-cli ontology` and SARIF tests. Compare default, `-S ontology`, `--skip prose,ontology`, repeated and mixed-case values, `--skip schema`, `--no-fail`, malformed RAD and non-RAD. Verify skipped versus unsupported JSON, no input writes and no network.
 - Handoff: Pin check transcripts, totals, exit behavior and machine-readable examples.
 
-## RDO-13 — Add reviewable ontology evidence to enrichment
+## RDO-13 — Guard ontology proposals with Rust typestate
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: RDO-10
 - Exact write set: `crates/acorn-lib/src/io/workflow/mod.rs`, `crates/acorn-lib/src/io/workflow/tests/mod.rs`, `crates/acorn-lib/src/io/enrichment/mod.rs`, `crates/acorn-lib/src/io/enrichment/ontology/mod.rs`, `crates/acorn-lib/src/io/enrichment/ontology/tests.rs`, `crates/acorn-lib/src/io/enrichment/rads.rs`
 - Primary integration lock: enrichment capability contract
-- Outcome: Add a distinct ontology origin with premise and version evidence. Produce bounded field decisions from the final normalized RAD without registering a network provider. Allow only an unambiguous scheme-bound subject URI proposal initially. Use the existing source and stale-value checks and retain review provenance. Keep generic extractor output outside the automatic path. Require field evidence and a fresh source revision for proposed changes. Never promote provider lookups, contextual award associations or inherited affiliations as direct credits.
-- Focused validation: Run `cargo nextest run -p acorn-lib ontology`. Cover ambiguous and absent candidates, provider identity versus reporter credit, explicitly populated values, changed sources, conflicts, repeated acceptance, declined decisions, unavailable providers, deterministic replay and no network.
-- Handoff: Expose a side-effect-free decision adapter and tested approval boundary shared by format and gather.
+- Outcome: Build bounded, side-effect-free ontology decisions from normalized RAD. Add an ontology origin with rule, version and premise evidence. Implement the [proposal transitions](#assertion-lifecycle) and restrict mutation to a consumed revalidated choice. Reuse source and stale-value checks. Start with a unique scheme-bound subject URI. Never turn a provider lookup, contextual award link or inherited affiliation into direct credit. Keep provider registration unchanged and generic extractor output outside the automatic path.
+- Focused validation: Run `cargo nextest run -p acorn-lib ontology`. Cover ambiguous and absent candidates, provider identity versus reporter credit, explicitly populated values, changed sources, conflicts, repeated acceptance, declined decisions, unavailable providers, deterministic replay and no network. Pair a compiling review path with `compile_fail` doctests for applying pending or approved values, bypassing approval, forging or deserializing a privileged state and reusing a consumed choice. Run `cargo test -p acorn-lib --doc` explicitly.
+- Handoff: Expose decisions for read-only use in gather and a separate checked write path for format. Prevent generic enrichment from applying ontology choices without review.
 
 ## RDO-14 — Enable local suggestions in format
 
@@ -346,8 +379,8 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-11 and RDO-13
 - Exact write set: `crates/acorn-cli/src/cli/arguments/mod.rs`, `crates/acorn-cli/src/cli/parse.rs`, `crates/acorn-cli/src/cli/mod.rs`, `crates/acorn-cli/src/cli/tests/mod.rs`, `crates/acorn-cli/src/commands/mod.rs`, `crates/acorn-cli/src/commands/format/mod.rs`, `crates/acorn-cli/src/commands/format/tests/mod.rs`, `crates/acorn-cli/src/io/interactive/mod.rs`, `crates/acorn-cli/src/io/interactive/tests.rs`
 - Primary integration lock: CLI contract
-- Outcome: Route format through local decisions by default. Add command-local `-S` and `--skip ontology` using the shared parser restricted to this command. Show evidence in dry-run and interactive review. Apply only a selected, revalidated candidate. Preserve existing provider order, conflict handling, ordinary formatting and write policy.
-- Focused validation: Run format and parser tests with no flags, skip, dry-run, interactive choose/skip/cancel, stale edits, unrelated standards, disabled network and mocked provider enrichment. Compare file bytes and prove skip performs zero ontology calls.
+- Outcome: Route format through local decisions by default. Add command-local `-S` and `--skip ontology` using the shared parser restricted to this command. Show evidence in dry-run and interactive review. Require explicit selection, revalidate and guard the source revision through persistence. Emit `AppliedChange` only on success and reproject the saved record. Preserve existing provider order, conflict handling, ordinary formatting and write policy.
+- Focused validation: Run format and parser tests with no flags, skip, dry-run, interactive choose/skip/cancel, stale edits, unrelated standards, disabled network and mocked provider enrichment. Compare file bytes and prove skip performs zero ontology calls. Inject a revision change after revalidation, a failed save and a replay. Verify no overwrite or false success. Confirm a successful edit gains source evidence only after reprojection.
 - Handoff: Deliver an offline preview and explicit review workflow with regression tests for provider opt-in.
 
 ## RDO-15 — Enable local findings in gather
@@ -379,8 +412,8 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-11
 - Exact write set: `crates/acorn-service/src/service.rs`, `crates/acorn-service/src/tests/mod.rs`, `crates/acorn-wasm/src/lib.rs`, `crates/acorn-wasm/src/tests.rs`, `crates/acorn-web/src/operations.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/tests/operations.rs`, `crates/acorn-web/src/tests/operations_wasm.rs`, `crates/acorn-analysis/src/check.rs`
 - Primary integration lock: browser Review and Format controls
-- Outcome: Run the same evaluator in portable RAD validation and expose ontology through supported skip names and Review controls. Pass typed diagnostics through existing wire values, JS declarations and presentation. Do not offer it on unrelated standards. Preserve saved settings without the new key.
-- Focused validation: Run `cargo test -p acorn-service ontology`, WASM binding tests and browser operation tests for enabled, skipped and unsupported input. Compare IDs, severity and premise references to native fixtures.
+- Outcome: Run the same evaluator in portable RAD validation and expose ontology through supported skip names and Review controls. Pass typed diagnostics through existing wire values, JS declarations and presentation. Do not offer it on unrelated standards. Preserve saved settings without the new key. Expose review status as read-only data. Never reconstruct approval from a wire value.
+- Focused validation: Run `cargo test -p acorn-service ontology`, WASM binding tests and browser operation tests for enabled, skipped and unsupported input. Compare IDs, severity and premise references to native fixtures. Replay a payload marked approved and prove it cannot authorize a write.
 - Handoff: Freeze portable diagnostics and settings for graph consumers.
 
 ## RDO-18 — Prepare a bounded browser graph overlay
@@ -390,7 +423,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-07 and RDO-08
 - Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/research_graph/ontology.rs`, `crates/acorn-web/src/operations.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/worker.js`
 - Primary integration lock: mixed knowledge graph projection
-- Outcome: Project original workspace records into a separate source-backed semantic view. Compute through the operation worker with bounded fallback. Cancel or discard stale responses by snapshot identity. Cap displayed nodes and edges independently of complete result counts. Keep the authored graph as the sole default metric input.
+- Outcome: Project original workspace records into a separate source-backed semantic view. Compute through the operation worker with bounded fallback. Cancel or discard stale responses by snapshot identity. Cap displayed nodes and edges independently of complete result counts. Keep the authored graph as the sole default metric input. Bind displayed review status to the same snapshot as its evidence.
 - Focused validation: Run `cargo test -p acorn-web research_graph` with local and bucket cases, repeated paths, changed revisions, replacement, removal, cycles, large inputs, stale replies and missing worker. Compare original metrics and graph export bytes before and after.
 - Handoff: Provide an immutable overlay with trace and field lookups and explicit truncation state.
 
@@ -401,7 +434,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-17 and RDO-18
 - Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/research_graph/ontology.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`
 - Primary integration lock: mixed knowledge graph projection
-- Outcome: Add independent asserted and inferred visibility controls, line style and text legend, output, award, subject and resource filters, and an accessible table. Select a connection to inspect its rule, premises and source fields or open a shape finding. Add local question presets for award attribution versus direct funding, creator credit, dataset use and ancestor affiliations. Show unknown and partial states explicitly.
+- Outcome: Add independent asserted and inferred visibility controls, line style and text legend, output, award, subject and resource filters, and an accessible table. Select a connection to inspect its rule, premises and source fields or open a shape finding. Add local question presets for award attribution versus direct funding, creator credit, dataset use and ancestor affiliations. Show unknown and partial states explicitly. Show a fact with direct and inferred support once with both explanations.
 - Focused validation: Test keyboard selection, filter and focus stability, table/diagram parity, empty states, source navigation and alternative proofs. Verify that contextual results never appear in direct-only answers and the graph cannot edit records.
 - Handoff: Leave inspectable, read-only explanations and deterministic question results.
 
@@ -412,7 +445,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-09 and RDO-19
 - Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/scripts/graph-smoke.mjs`
 - Primary integration lock: browser acceptance and documentation
-- Outcome: Keep the existing graph Turtle download. Add clearly labeled asserted and combined RADS downloads plus trace JSON. Explain whether exports cover the whole snapshot or the view. Use the full snapshot and guard partial results. Test keyboard, reduced motion, source attribution and download privacy.
+- Outcome: Keep the existing graph Turtle download. Add clearly labeled asserted and combined RADS downloads plus trace JSON. Explain whether exports cover the whole snapshot or the view. Use the full snapshot and guard partial results. Test keyboard, reduced motion, source attribution and download privacy. Keep review capabilities and private approval data out of downloads.
 - Focused validation: Run graph tests and `node crates/acorn-web/scripts/graph-smoke.mjs` with the built public directory at root and with its matching /acorn/ build and prefix. Parse all downloads, compare against CLI goldens and check no upload or ontology fetch occurs.
 - Handoff: Record browser fixture evidence independently of live multi-bucket acceptance.
 
@@ -423,7 +456,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-01, RDO-12, RDO-15, RDO-16 and RDO-20
 - Exact write set: `README.md`, `ARCHITECTURE.md`, `CommandLineHelp.md`, `completions/acorn.bash`, `completions/_acorn`, `completions/acorn.fish`, `completions/_acorn.ps1`, `docs/src/concepts/rads-ontology.md`, `docs/src/concepts/enrichment.md`, `docs/src/cli-reference/commands/check.md`, `docs/src/cli-reference/commands/format.md`, `docs/src/cli-reference/commands/gather.md`, `docs/src/cli-reference/commands/export.md`
 - Primary integration lock: Documentation generation
-- Outcome: Replace planned examples with tested defaults, opt-out, inference limits, approval, privacy, evidence and browser instructions. Explain local reasoning versus provider enrichment and linked JSON-LD. Regenerate CLI help and all four completions. Keep the coverage table tied to the runtime manifest.
+- Outcome: Replace planned examples with tested defaults, opt-out, inference limits, approval, privacy, evidence and browser instructions. Explain local reasoning versus provider enrichment and linked JSON-LD. Regenerate CLI help and all four completions. Keep the coverage table tied to the runtime manifest. Include the reviewed subject URI example, lifecycle diagram and a stale edit.
 - Focused validation: Run `make help-cli`, `make completions`, `make check-completions` and an isolated mdBook build. Exercise examples on the checked-in fixtures and compare default and skipped output to the documented results.
 - Handoff: Deliver a complete user journey from the v1 download through inspection and review.
 
@@ -434,6 +467,6 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-02, RDO-10 and RDO-21
 - Exact write set: `.gitlab-ci.yml`, `Makefile`, `crates/acorn-web/src/tests/operations_wasm.rs`, `scripts/qa/ontology.py`, `.wiki/features/rads-ontology-reasoning.md`, `.wiki/features/ontology-reasoning/index.md`, `.wiki/features/knowledge-graph-concepts.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: CI/build
-- Outcome: Wire equivalent fixtures and the default/skip matrix into CI. Compare normalized assertions, scoped closure, forbidden triples and shape codes against the Python reference. Compare proof IDs and premise chains between native and WASM. Publish scope, incomplete cases, runtime and size measurements.
-- Focused validation: Run `make ontology`, `make web-test-wasm`, `make check-wasm`, `make web-check`, `make lint` and `make test` in serialized integration. Verify a deliberate drift fails CI and opt-out bypasses evaluation. Record unavailable external evidence separately and run the wiki validator.
+- Outcome: Wire equivalent fixtures and the default/skip matrix into CI. Compare normalized assertions, scoped closure, forbidden triples and shape codes against the Python reference. Compare proof IDs and premise chains between native and WASM. Publish scope, incomplete cases, runtime and size measurements. Gate forbidden transitions with the RDO-13 doctests and require the RDO-14 guarded save tests.
+- Focused validation: Run `cargo test -p acorn-lib --doc`, `make ontology`, `make web-test-wasm`, `make check-wasm`, `make web-check`, `make lint` and `make test` in serialized integration. Verify that allowing a pending proposal to apply breaks the compile-fail check, deliberate rule drift fails CI and opt-out bypasses evaluation. Record unavailable external evidence separately and run the wiki validator.
 - Handoff: Keep durable evidence in tests, book and architecture. Retire this child and its index, network and lock entries after acceptance. Retain the epic and unfinished siblings.

@@ -3,7 +3,7 @@ type: Plan
 title: "Ontology-aligned knowledge concepts and nanopublications"
 description: "Import bounded non-RAD concepts, apply traceable ontology reasoning, and preserve verified nanopublication evidence in the ACORN graph."
 created: "2026-12-09"
-updated: "2026-12-18"
+updated: "2026-12-19"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-web, acorn-cli]
@@ -13,7 +13,7 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-18
+# Currency review — 2026-12-19
 
 The source-backed RAD graph and reference ontology suite exist. The [RADS v1 child](rads-ontology-reasoning.md) owns the portable evaluator and the RAD workflow. This child owns the shared concept contract, bounded external graph adapter, nanopublication parser and verification, and mixed graph presentation. Keep ORN-01 and ORN-02 independent of the input adapters.
 
@@ -26,7 +26,8 @@ Represent a bounded concept document or nanopublication beside RAD without forci
 - ACORN owns its public concept, statement, provenance, and materialization types; third-party RDF terms stay behind an adapter.
 - Imported RDF is local/bounded and uses absolute IRIs, known datatypes, explicit graph roles, and no remote context/vocabulary fetch.
 - Reuse the RDO-06 evaluator with an explicit allowlist per input profile. Preserve source and graph boundaries. Loading an external document never enables additional rules for the default RADS pass.
-- Every inferred triple records the rule and exact premise statement IDs.
+- Use one scoped `Statement` identity for the same fact across explanations. An `AssertedStatement` carries source evidence. A `DerivedStatement` carries a rule, version and ordered premise IDs. Use `MaterializedStatement` to collect supports, including multiple proofs and simultaneous direct evidence. Recompute support on source replacement.
+- [Proposal typestate](rads-ontology-reasoning.md#assertion-lifecycle) belongs to the RDO host workflow. Portable values, validated imports and verified nanopublications confer no permission to edit RAD.
 - Nanopublication imports preserve assertion, provenance, and publication-info graphs; Trusty URI verification is explicit and never inferred from any unrelated hash.
 - Agent proposals may suggest concept mappings but remain `Untrusted` and require review.
 
@@ -39,8 +40,8 @@ Represent a bounded concept document or nanopublication beside RAD without forci
 - Prerequisites: none; use the existing RDF stack comparison as current evidence
 - Exact write set: `crates/acorn-schema/src/knowledge/contract.md` (new), `.wiki/features/knowledge-graph-concepts.md`
 - Primary integration lock: knowledge graph public contract
-- Outcome: Define owned `Concept`, `Statement`, `Evidence`, `OntologyRule`, and `MaterializedStatement` values; state allowed IRI, literal, named-graph, source-digest, and unknown-extension behavior. Select Sophia or an equivalent adapter boundary without exposing it publicly.
-- Focused validation: Review contract examples for RAD, organization, event, ontology class, explicit RDF edge, and nanopublication graph roles; identify all required unknown-term behavior.
+- Outcome: Define owned `Concept`, `Statement`, `Evidence`, `OntologyRule` and `MaterializedStatement` values. Specify identity, asserted and derived support, IRI, literal, named graph, source digest and unknown extension behavior. Select Sophia or an equivalent adapter behind the public contract.
+- Focused validation: Review contract examples for RAD, organization, event, ontology class, explicit RDF edge, and nanopublication graph roles; identify all required unknown-term behavior. Show one fact supported by both a field and a rule and retain the rule explanation after removing the field.
 - Handoff: Freeze the bounded public contract and make ORN-02 eligible.
 
 ## ORN-02 — Add portable concept and rule values
@@ -50,8 +51,8 @@ Represent a bounded concept document or nanopublication beside RAD without forci
 - Prerequisites: ORN-01
 - Exact write set: `crates/acorn-schema/src/knowledge/mod.rs` (new), `crates/acorn-schema/src/knowledge/concept.rs` (new), `crates/acorn-schema/src/knowledge/rule.rs` (new), `crates/acorn-schema/src/lib.rs`, `crates/acorn-schema/src/knowledge/tests/mod.rs` (new)
 - Primary integration lock: schema roots
-- Outcome: Add strict, serializable concept, statement, rule, and materialization types with absolute-IRI and source/provenance validation.
-- Focused validation: Serde/JSON Schema, malformed IRI, relative reference, datatype, bound, duplicate statement, provenance, and round-trip tests.
+- Outcome: Implement the owned types with checked constructors for `AssertedStatement` and `DerivedStatement`. Validate absolute IRIs, graph scope and required support when decoding. Keep review capabilities out of the serializable schema.
+- Focused validation: Serde/JSON Schema, malformed IRI, relative reference, datatype, bound, duplicate statement, provenance, and round-trip tests. Reject missing source evidence and proofs lacking a rule or premises. Round-trip a statement with both supports under one ID.
 - Handoff: Freeze portable values and make ORN-03 eligible.
 
 ## ORN-03 — Import bounded non-RAD RDF

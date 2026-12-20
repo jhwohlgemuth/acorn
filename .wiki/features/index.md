@@ -6,7 +6,7 @@ RDO is the highest-priority plan as of 2026-12-19. See the [portfolio review](..
 
 ## Implementation and design
 
-- [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — RDO-01 and RDO-02 cover the guide and reference CI. The [discovery evaluation](rads-ontology-reasoning.md#offline-discovery-evaluation) informs the planned shared evaluator for default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph.
+- [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — RDO-01 and RDO-02 cover the guide and reference CI. The [discovery evaluation](rads-ontology-reasoning.md#offline-discovery-evaluation) informs the planned shared evaluator for default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph. The [assertion lifecycle](rads-ontology-reasoning.md#assertion-lifecycle) separates evidence from authority to save a reviewed field.
 - [Run the assistant service from the acorn CLI and acornd](assistant-service-hosting.md) — **High priority.** ASV-01 is ready: freeze the Rust service (no Node or npm), the ACRE `assistant` and `daemon.assistant` sections and secret handling; then the `acorn-assistant` crate, `acorn serve assistant`, acornd supervision, Node retirement and Oakley setup follow.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready.
@@ -19,7 +19,7 @@ RDO is the highest-priority plan as of 2026-12-19. See the [portfolio review](..
 - [Visual media similarity and duplicate evidence](visual-media-similarity.md) — VMS-01 freezes a licensed image-pair corpus; exact/perceptual baselines precede optional FastEmbed ranking and a read-only Desktop report.
 - [ACORN Terminal page in Desktop](desktop-terminal.md) — TER-01 defines a fixed ACORN command catalog before bounded process streaming, cancellation, and an in-app Terminal page.
 - [Support GitHub Copilot CLI as an agent](copilot-cli-agent.md) — CPL-01 verifies the actual Copilot CLI transport, auth and permissions before adding it beside Claude, Codex and OpenCode.
-- [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — ORN-01 defines portable concept, statement and rule values for bounded non-RAD RDF, reasoning and nanopublication evidence.
+- [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — ORN-01 defines portable concept, statement, evidence and rule values for bounded non-RAD RDF, reasoning and nanopublication evidence.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
 - [Mint persistent names for research activities](rad-activity-identifiers.md) — Mintability is characterized; owner decisions on namespace authority, mintability compatibility and stability gate derivation, configuration and crosswalk emission.
