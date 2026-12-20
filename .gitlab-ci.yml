@@ -225,6 +225,8 @@ test-docs:
 .rubric-paths: &rubric-paths
   - .gitlab-ci.yml
   - .agents/skills/praxis/**/*
+  - .agents/skills/planning/**/*
+  - .wiki/**/*
   - Makefile
   - tests/fixtures/praxis-rubric/**/*
 
@@ -299,6 +301,7 @@ test-rubric:
       changes: *rubric-paths
   script:
     - make rubric-test
+    - make plan-rubric-test
     - make rubric-baseline
     # Error-severity findings on lines a merge request changes fail the job.
     - if [ "$CI_PIPELINE_SOURCE" = merge_request_event ]; then make rubric-check RUBRIC_BASE="$CI_MERGE_REQUEST_DIFF_BASE_SHA"; fi

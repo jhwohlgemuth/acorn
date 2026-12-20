@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """Validate a planning wiki against the PLN rubric (references/rubric.md).
 
-Every finding carries a stable `PLN-*` rule ID and a severity. `error` findings fail the run; `warning` findings are
-reported only. The state machine the rules enforce is defined, with proofs, in references/states.md.
+Single-document rules are ast-grep Markdown rules in `rubric/`, run here through the pinned ast-grep CLI ($AST_GREP,
+defaulting to the npm package Praxis pins). Rules that compare documents (prerequisites, Epic children, portfolio tables,
+links, indexes) are Python checks below. Every finding carries a stable `PLN-*` rule ID and a severity; `error`
+findings fail the run and `warning` findings are reported only. references/states.md defines the state machine the
+rules enforce, with proofs.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
+import shlex
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 
-ALLOWED_DIFFICULTIES = {"high", "low", "medium", "mixed", "not-assessed"}
-ALLOWED_EXECUTION = {"coordination", "phased"}
-ALLOWED_IMPACTS = {"critical", "high", "low", "medium", "not-assessed"}
 ALLOWED_OS_LABELS = {
     "os:android",
     "os:debian",
@@ -29,71 +33,52 @@ ALLOWED_OS_LABELS = {
     "os:ubuntu",
     "os:windows",
 }
-EPIC_CODE_PATTERN = re.compile(r"^E-[A-Z]{2,6}$")
 EXECUTABLE_WORK = {"in-progress", "ready", "waiting-on-validation"}
 FIELD_PATTERN = re.compile(r"^- ([A-Za-z ]+):\s*(.*)$", re.MULTILINE)
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 PHASE_HEADING_PATTERN = re.compile(r"^## ([A-Z][A-Z0-9]*-\d{2}[A-Z]?) [—-] (.+)$", re.MULTILINE)
 PHASE_ID_PATTERN = re.compile(r"\b[A-Z][A-Z0-9]*-\d{2}[A-Z]?\b")
 PROPOSED = "proposed"
-REQUIRED_PHASE_FIELDS = {
-    "Budget",
-    "Exact write set",
-    "Focused validation",
-    "Handoff",
-    "Outcome",
-    "Prerequisites",
-    "Primary integration lock",
-    "Status",
-}
-REQUIRED_PLAN_FIELDS = {
-    "description",
-    "difficulty",
-    "execution",
-    "impact",
-    "package",
-    "status",
-    "tags",
-    "title",
-    "type",
-}
 # Phase statuses in urgency order, most urgent first. A plan's status is the first of these that any phase holds.
 URGENCY = ("in-progress", "ready", "blocked", "waiting-on-validation", "planned")
-ALLOWED_PHASE_STATUSES = set(URGENCY)
-ALLOWED_PLAN_STATUSES = ALLOWED_PHASE_STATUSES | {PROPOSED}
-# The rubric: rule ID -> (severity, summary). references/rubric.md mirrors this table; test_rubric.py checks both.
+ALLOWED_PLAN_STATUSES = set(URGENCY) | {PROPOSED}
+# The rubric: rule ID -> (severity, enforcer, summary). `ast-grep:<id>` names a rule in rubric/<id>.yml; `python` is a
+# check in this file. references/rubric.md mirrors this table and test_rubric.py checks both.
 RULES = {
-    "PLN-DEP-01": ("error", "A prerequisite phase ID names an existing phase"),
-    "PLN-DEP-02": ("error", "A prerequisite never names a phase of a proposed plan"),
-    "PLN-DEP-03": ("warning", "A ready, in-progress or waiting phase names no remaining phase as a prerequisite"),
-    "PLN-DEP-04": ("warning", "Phase prerequisites are acyclic"),
-    "PLN-EPIC-01": ("error", "An Epic uses coordination execution and has no phases or phase budget"),
-    "PLN-EPIC-02": ("error", "An Epic has a unique `code` of `E-` and two to six uppercase letters; executable plans have none"),
-    "PLN-EPIC-03": ("error", "An Epic's status is derived from its executable child plans"),
-    "PLN-META-01": ("error", "Required front matter is present"),
-    "PLN-META-02": ("error", "Difficulty, impact and execution use allowed values"),
-    "PLN-META-03": ("error", "`package` is a non-empty list"),
-    "PLN-META-04": ("error", "Operating-system tags use canonical `os:` labels"),
-    "PLN-META-05": ("error", "Phased plans set `phase_budget_hours: 5`"),
-    "PLN-PHASE-01": ("error", "A phased plan that is not proposed has at least one phase"),
-    "PLN-PHASE-02": ("error", "A phase of a plan that is not proposed has every required field"),
-    "PLN-PHASE-03": ("error", "A phase budget is positive and at most five active hours"),
-    "PLN-PHASE-04": ("error", "An exact write set is resolved and has no glob"),
-    "PLN-PHASE-05": ("error", "Phase IDs are unique across the wiki"),
-    "PLN-PORT-01": ("error", "The portfolio count matches executable plans that are not proposed"),
-    "PLN-PORT-02": ("error", "Proposed plans follow every other plan in the Order table"),
-    "PLN-PORT-03": ("error", "The top 10 table lists no proposed plan or Epic"),
-    "PLN-PRUNE-01": ("error", "No checked checklist items remain"),
-    "PLN-PRUNE-02": ("error", "No Completed or Done sections remain"),
-    "PLN-STAT-01": ("error", "A plan status is one of the plan statuses"),
-    "PLN-STAT-02": ("error", "A phase status is one of the phase statuses; `proposed` is a plan status only"),
-    "PLN-STAT-03": ("error", "A plan's status equals the status derived from its phases"),
-    "PLN-STAT-04": ("error", "A proposed plan has no ready, in-progress or waiting phase"),
-    "PLN-WIKI-01": ("error", "Internal links resolve"),
-    "PLN-WIKI-02": ("error", "A plan is listed in its nearest index and in every portfolio guide"),
-    "PLN-WIKI-03": ("error", "Non-Markdown artifacts live in an adjacent `_assets` directory"),
-    "PLN-WIKI-04": ("error", "A folder-format plan has one entrypoint"),
+    "PLN-DEP-01": ("error", "python", "A prerequisite phase ID names an existing phase"),
+    "PLN-DEP-02": ("error", "python", "A prerequisite never names a phase of a proposed plan"),
+    "PLN-DEP-03": ("warning", "python", "A ready, in-progress or waiting phase names no remaining phase as a prerequisite"),
+    "PLN-DEP-04": ("warning", "python", "Phase prerequisites are acyclic"),
+    "PLN-EPIC-01": ("error", "ast-grep:epic-shape", "An Epic uses coordination execution and has no phases or phase budget"),
+    "PLN-EPIC-02": ("error", "ast-grep:epic-code", "An Epic has a `code` of `E-` and two to six uppercase letters; executable plans have none"),
+    "PLN-EPIC-03": ("error", "python", "An Epic's status is derived from its executable child plans"),
+    "PLN-EPIC-04": ("error", "python", "Epic codes are unique across the wiki"),
+    "PLN-META-01": ("error", "ast-grep:required-frontmatter", "Required front matter is present"),
+    "PLN-META-02": ("error", "ast-grep:frontmatter-values", "Difficulty, impact and execution use allowed values"),
+    "PLN-META-03": ("error", "ast-grep:package-list", "`package` is a non-empty list"),
+    "PLN-META-04": ("error", "python", "Operating-system tags use canonical `os:` labels"),
+    "PLN-META-05": ("error", "ast-grep:phase-budget-hours", "Phased plans set `phase_budget_hours: 5`"),
+    "PLN-PHASE-01": ("error", "ast-grep:phase-required", "A phased plan that is not proposed has at least one phase"),
+    "PLN-PHASE-02": ("error", "ast-grep:phase-fields", "A phase of a plan that is not proposed has every required field"),
+    "PLN-PHASE-03": ("error", "ast-grep:phase-budget", "A phase budget is positive and at most five active hours"),
+    "PLN-PHASE-04": ("error", "ast-grep:write-set", "An exact write set is resolved and has no glob"),
+    "PLN-PHASE-05": ("error", "python", "Phase IDs are unique across the wiki"),
+    "PLN-PORT-01": ("error", "python", "The portfolio count matches executable plans that are not proposed"),
+    "PLN-PORT-02": ("error", "python", "Proposed plans follow every other plan in the Order table"),
+    "PLN-PORT-03": ("error", "python", "The top 10 table lists no proposed plan or Epic"),
+    "PLN-PRUNE-01": ("error", "ast-grep:checked-task", "No checked checklist items remain"),
+    "PLN-PRUNE-02": ("error", "ast-grep:completed-section", "No Completed or Done sections remain"),
+    "PLN-STAT-01": ("error", "ast-grep:plan-status", "A plan status is one of the plan statuses"),
+    "PLN-STAT-02": ("error", "ast-grep:phase-status", "A phase status is one of the phase statuses; `proposed` is a plan status only"),
+    "PLN-STAT-03": ("error", "ast-grep:derived-status", "A plan's status equals the status derived from its phases"),
+    "PLN-STAT-04": ("error", "ast-grep:proposed-no-work", "A proposed plan has no ready, in-progress or waiting phase"),
+    "PLN-WIKI-01": ("error", "python", "Internal links resolve"),
+    "PLN-WIKI-02": ("error", "python", "A plan is listed in its nearest index and in every portfolio guide"),
+    "PLN-WIKI-03": ("error", "python", "Non-Markdown artifacts live in an adjacent `_assets` directory"),
+    "PLN-WIKI-04": ("error", "python", "A folder-format plan has one entrypoint"),
 }
+SKILL = Path(__file__).resolve().parent.parent
+PINNED_AST_GREP = "npx --yes --package=@ast-grep/cli@0.51.4 ast-grep"
 
 
 @dataclass(frozen=True)
@@ -260,81 +245,42 @@ def _membership(plan: Plan, label: str, wiki: Path) -> list[Finding]:
     ]
 
 
-def _phase_findings(plan: Plan, phase: Phase, label: str) -> list[Finding]:
-    where = f"{label}:{phase.identifier}"
-    status = phase.fields.get("Status", "")
-    findings = [] if status in ALLOWED_PHASE_STATUSES else [Finding(f"invalid phase status `{status}`", where, "PLN-STAT-02")]
-    if plan.proposed:
-        return findings
-    findings += [Finding(f"missing `{field}`", where, "PLN-PHASE-02") for field in sorted(REQUIRED_PHASE_FIELDS - phase.fields.keys())]
-    budget = re.search(r"(\d+(?:\.\d+)?)", phase.fields.get("Budget", ""))
-    if not budget or not 0 < float(budget.group(1)) <= 5:
-        findings.append(Finding("budget must be positive and at most five active hours", where, "PLN-PHASE-03"))
-    write_set = phase.fields.get("Exact write set", "")
-    if not write_set or re.search(r"\b(?:TBD|unknown|later)\b", write_set, re.IGNORECASE):
-        findings.append(Finding("exact write set is unresolved", where, "PLN-PHASE-04"))
-    if "*" in write_set or "?" in write_set:
-        findings.append(Finding("exact write set contains a glob", where, "PLN-PHASE-04"))
-    return findings
-
-
 def _plan_findings(plan: Plan, root: Path, wiki: Path) -> list[Finding]:
+    """Python checks of one plan; its single-document rules run in ast-grep (see `_ast_grep_findings`)."""
     label = str(plan.path.relative_to(root))
-    fields = plan.fields
-    findings = [Finding(f"missing frontmatter `{field}`", label, "PLN-META-01") for field in sorted(REQUIRED_PLAN_FIELDS - fields.keys())]
     parent_entrypoint = plan.path.parent / "index.md"
+    findings = []
     if plan.path.name != "index.md" and parent_entrypoint.exists() and _frontmatter(parent_entrypoint.read_text(encoding="utf-8")).get("type") in {"Plan", "Epic"}:
         findings.append(Finding("adjacent Markdown in a folder-format plan or epic cannot be a second entrypoint", label, "PLN-WIKI-04"))
-    for name, allowed in (("difficulty", ALLOWED_DIFFICULTIES), ("execution", ALLOWED_EXECUTION), ("impact", ALLOWED_IMPACTS)):
-        value = str(fields.get(name, ""))
-        noun = "execution mode" if name == "execution" else name
-        findings += [] if value in allowed else [Finding(f"invalid {noun} `{value}`", label, "PLN-META-02")]
-    package = fields.get("package", [])
-    if not isinstance(package, list) or not package:
-        findings.append(Finding("package must be a non-empty list", label, "PLN-META-03"))
-    tags = fields.get("tags", [])
+    tags = plan.fields.get("tags", [])
     findings += [
         Finding(f"unsupported operating-system label `{tag}`", label, "PLN-META-04")
         for tag in (tags if isinstance(tags, list) else [])
         if isinstance(tag, str) and tag.startswith("os:") and tag not in ALLOWED_OS_LABELS
     ]
-    status = str(fields.get("status", ""))
-    if status not in ALLOWED_PLAN_STATUSES:
-        findings.append(Finding(f"invalid plan status `{status}`", label, "PLN-STAT-01"))
-    if re.search(r"^\s*-\s*\[[xX]\]", plan.text, re.MULTILINE):
-        findings.append(Finding("completed checklist item remains in active plan", label, "PLN-PRUNE-01"))
-    if re.search(r"^#{1,6}\s+(?:Completed|Done)\b", plan.text, re.IGNORECASE | re.MULTILINE):
-        findings.append(Finding("completed section remains in active plan", label, "PLN-PRUNE-02"))
-    if fields.get("type") == "Epic" and not plan.coordination:
-        findings.append(Finding("epics require coordination execution", label, "PLN-EPIC-01"))
-    if plan.coordination:
-        if plan.phases or "# Execution phases" in plan.text:
-            findings.append(Finding("coordination records cannot contain execution phases", label, "PLN-EPIC-01"))
-        if "phase_budget_hours" in fields:
-            findings.append(Finding("coordination records cannot set phase_budget_hours", label, "PLN-EPIC-01"))
-        code = str(fields.get("code", ""))
-        if not code:
-            findings.append(Finding("Epics require a `code` ID such as `E-PAI`", label, "PLN-EPIC-02"))
-        elif not EPIC_CODE_PATTERN.match(code):
-            findings.append(Finding(f"invalid Epic code `{code}`; use `E-` and two to six uppercase letters", label, "PLN-EPIC-02"))
-    if fields.get("execution") == "phased":
-        if "code" in fields:
-            findings.append(Finding("only Epics declare `code`; a plan's ID comes from its phase prefixes", label, "PLN-EPIC-02"))
-        if fields.get("phase_budget_hours") != "5":
-            findings.append(Finding("phased plans require phase_budget_hours: 5", label, "PLN-META-05"))
-        if not plan.phases and not plan.proposed:
-            findings.append(Finding("phased plan has no execution phases; add one or mark the plan proposed", label, "PLN-PHASE-01"))
-        statuses = [phase.fields.get("Status", "") for phase in plan.phases]
-        held = [value for value in statuses if value in EXECUTABLE_WORK]
-        if plan.proposed and held:
-            findings.append(Finding(f"proposed plan has a `{held[0]}` phase; promote it to planned first", label, "PLN-STAT-04"))
-        derived = derive(statuses)
-        if not plan.proposed and status in ALLOWED_PLAN_STATUSES and status != derived:
-            findings.append(Finding(f"plan status is `{status}` but its phases derive `{derived}`", label, "PLN-STAT-03"))
-        findings += [finding for phase in plan.phases for finding in _phase_findings(plan, phase, label)]
     findings += [Finding(f"broken link `{raw}`", label, "PLN-WIKI-01") for raw, destination in _link_targets(plan) if not destination.exists()]
     findings += _membership(plan, label, wiki)
     return findings
+
+
+def _ast_grep_findings(plans: tuple[Plan, ...], root: Path) -> list[Finding]:
+    """Run the ast-grep rules in rubric/ over the plan entrypoints and label each finding with its PLN-* ID."""
+    if not plans:
+        return []
+    ids = {rule: re.search(r"\bPLN-[A-Z]+-\d{2}\b", (SKILL / "rubric" / f"{rule}.yml").read_text(encoding="utf-8")).group(0) for rule in (path.stem for path in (SKILL / "rubric").glob("*.yml"))}
+    command = shlex.split(os.environ.get("AST_GREP", PINNED_AST_GREP), posix=os.name != "nt")
+    arguments = [*command, "scan", "--config", str(SKILL / "sgconfig.yml"), "--json=compact", *(str(plan.path) for plan in plans)]
+    try:
+        result = subprocess.run(arguments, capture_output=True, text=True, encoding="utf-8", shell=os.name == "nt")
+    except FileNotFoundError as error:
+        raise RuntimeError(f"ast-grep is unavailable ({error}); install Node.js for npx or set AST_GREP") from error
+    output = result.stdout.strip()
+    if not output.startswith("["):
+        raise RuntimeError(f"ast-grep failed:\n{result.stderr.strip()}")
+    return [
+        Finding(f"line {match['range']['start']['line'] + 1}: {match['message']}", str(Path(match["file"]).resolve().relative_to(root)), ids[match["ruleId"]])
+        for match in json.loads(output)
+    ]
 
 
 def _dependency_findings(plans: tuple[Plan, ...], root: Path) -> list[Finding]:
@@ -451,7 +397,8 @@ def findings(root: Path) -> list[Finding]:
     phase_ids = [phase.identifier for plan in plans for phase in plan.phases]
     found += [Finding(f"duplicate phase ID `{identifier}`", ".wiki", "PLN-PHASE-05") for identifier in sorted({identifier for identifier in phase_ids if phase_ids.count(identifier) > 1})]
     codes = [str(plan.fields["code"]) for plan in plans if plan.coordination and plan.fields.get("code")]
-    found += [Finding(f"duplicate Epic code `{code}`", ".wiki", "PLN-EPIC-02") for code in sorted({code for code in codes if codes.count(code) > 1})]
+    found += [Finding(f"duplicate Epic code `{code}`", ".wiki", "PLN-EPIC-04") for code in sorted({code for code in codes if codes.count(code) > 1})]
+    found += _ast_grep_findings(plans, resolved_root)
     found += _dependency_findings(plans, resolved_root)
     found += _epic_findings(plans, resolved_root)
     found += _portfolio_findings(plans, wiki)
@@ -468,7 +415,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=".", type=Path)
     arguments = parser.parse_args()
-    found = findings(arguments.root)
+    try:
+        found = findings(arguments.root)
+    except RuntimeError as error:
+        print(f"error: {error}")
+        return 2
     for finding in found:
         print(finding)
     errors = sum(finding.severity == "error" for finding in found)

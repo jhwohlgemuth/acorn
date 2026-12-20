@@ -59,7 +59,8 @@ The first ten rows of the root index's `| Order | Plan |` table are the portfoli
 
 ## Troubleshooting
 
-- **Validator fails:** fix the reported frontmatter, link, status, or `os:` label; do not suppress the check.
+- **Validator fails:** fix what the named `PLN-*` rule reports (front matter, link, status or `os:` label); never suppress or weaken the check. Single-file rules are ast-grep Markdown rules in `rubric/`; see [rubric.md](references/rubric.md).
+- **Validator cannot run ast-grep:** install Node.js for `npx`, or set `AST_GREP` to an ast-grep 0.51.4 binary.
 - **Plan evidence contradicts the tree:** trust inspected code and tests, correct the plan, and record what changed.
 - **Phase exceeds five hours or has two locks:** split it before implementing, keeping existing IDs.
 - **Progress note is stale or missing:** reconcile against the actual tree and artifacts rather than replaying its next action.
