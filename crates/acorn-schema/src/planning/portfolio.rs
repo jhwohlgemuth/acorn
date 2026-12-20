@@ -65,7 +65,9 @@ impl Portfolio {
             .collect();
         let sources = sources(&entries, &roots);
         let parsed: Vec<RootParse> = roots.iter().map(|(bucket, root)| parse_root(*bucket, root, &entries)).collect();
-        let plans: Vec<Plan> = parsed.iter().flat_map(|(plans, _, _)| plans.iter().cloned()).collect();
+        let parsed_plans: Vec<Plan> = parsed.iter().flat_map(|(plans, _, _)| plans.iter().cloned()).collect();
+        let edges = Edges::new(&parsed_plans);
+        let (plans, epic_diagnostics) = Plan::with_epic_statuses(parsed_plans, &edges);
         let ranked: Vec<_> = roots
             .iter()
             .zip(parsed.iter())
@@ -75,6 +77,7 @@ impl Portfolio {
             .into_iter()
             .chain(parsed.iter().flat_map(|(_, _, diagnostics)| diagnostics.iter().cloned()))
             .chain(ranked.iter().flat_map(|(_, diagnostics)| diagnostics.iter().cloned()))
+            .chain(epic_diagnostics)
             .map(|diagnostic| {
                 let key = (
                     diagnostic.source.clone(),
@@ -88,7 +91,7 @@ impl Portfolio {
             .collect();
         Self {
             diagnostics: diagnostics.into_iter().map(|(_, diagnostic)| diagnostic).collect(),
-            edges: Edges::new(&plans),
+            edges,
             ranking: ranked.into_iter().flat_map(|(ranking, _)| ranking).collect(),
             plans,
             sources,

@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
 tags: [feature, browser, desktop, tauri, rust, wasm, webmcp, dioxus, react, shadcn, dashboard, resium, cesiumjs, geospatial, accessibility, ornl, os:windows, os:macos, os:linux, os:debian, packaging, winget, scoop, appimage, homebrew, skills]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

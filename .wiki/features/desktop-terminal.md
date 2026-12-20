@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop, acorn-host, acorn-cli]
 tags: [feature, desktop, terminal, cli, tauri, process, security]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

@@ -9,7 +9,7 @@ difficulty: mixed
 impact: critical
 package: [acorn-schema, acorn-lib, acorn-web, acorn-desktop]
 tags: [feature, ontology, reasoning, rdf, nanopublication, knowledge-graph, provenance]
-status: planned
+status: ready
 execution: coordination
 ---
 

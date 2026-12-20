@@ -92,6 +92,8 @@ jobs:
           ast-grep --version
       - name: Rule tests, fixture and catalog linkage
         run: make rubric-test
+      - name: Planning PLN rubric
+        run: make plan-rubric-test
       - name: Legacy baseline
         run: make rubric-baseline
       - name: Changed lines

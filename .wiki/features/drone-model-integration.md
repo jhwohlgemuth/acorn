@@ -8,7 +8,7 @@ difficulty: medium
 impact: medium
 package: [acorn-web, acorn-schema]
 tags: [feature, browser, geospatial, cesiumjs, resium, czml, glb, drones, templates]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

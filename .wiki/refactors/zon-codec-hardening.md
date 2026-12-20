@@ -8,7 +8,7 @@ difficulty: medium
 impact: medium
 package: [acorn-schema]
 tags: [refactor, serialization, zon, testing, portability]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

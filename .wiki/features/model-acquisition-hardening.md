@@ -9,7 +9,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli]
 tags: [feature, model, huggingface, oci, modelkit, modelpack, gguf, download, provenance]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

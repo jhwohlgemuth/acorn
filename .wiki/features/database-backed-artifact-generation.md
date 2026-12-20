@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]
 tags: [feature, database, export, artifact, research-activity, provenance, reproducibility]
-status: planned
+status: ready
 priority: low
 execution: phased
 phase_budget_hours: 5

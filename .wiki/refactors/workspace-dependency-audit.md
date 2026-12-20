@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-lib, acorn-core, acorn-cli, acorn-host, acorn-schema, acorn-store, acorn-daemon]
 tags: [security, dependencies, audit]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

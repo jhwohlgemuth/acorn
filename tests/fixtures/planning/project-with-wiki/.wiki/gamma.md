@@ -4,7 +4,7 @@ description: Legacy plan without a type field, using list phases.
 difficulty: mixed
 impact: medium
 tags: os:freebsd
-status: planned
+status: ready
 ---
 
 # Background

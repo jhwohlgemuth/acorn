@@ -212,6 +212,9 @@ pub enum PrioritySource {
     /// The root `index.md` `Order | Plan` table.
     #[display("index")]
     Index,
+    /// A [`Status::Proposed`] plan, ranked after every executable plan whatever its table row.
+    #[display("proposed")]
+    Proposed,
 }
 /// How a loaded source relates planning to research content.
 #[derive(Clone, Copy, Debug, Deserialize, Display, EnumIter, EnumString, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
@@ -228,7 +231,10 @@ pub enum SourceMode {
     #[display("standalone-wiki")]
     StandaloneWiki,
 }
-/// Plan or phase status.
+/// Plan or phase status, in urgency order apart from the plan-only [`Status::Proposed`].
+///
+/// A plan's status is derived: the most urgent status any of its phases holds (see [`Status::derive`]). `Proposed` is
+/// the one status a plan declares itself, and never a phase status.
 #[derive(Clone, Copy, Debug, Deserialize, Display, EnumIter, EnumString, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[strum(ascii_case_insensitive, serialize_all = "kebab-case")]
@@ -248,6 +254,9 @@ pub enum Status {
     /// A named prerequisite is missing.
     #[display("blocked")]
     Blocked,
+    /// Plan only: an idea that is not yet executable. Its phases are optional, never ready, and it blocks nothing.
+    #[display("proposed")]
+    Proposed,
 }
 impl DiagnosticCode {
     /// Create a diagnostic with this code.
@@ -371,16 +380,40 @@ impl From<Priority> for u8 {
     }
 }
 impl Status {
-    /// Effective status: a declared in-progress executable plan with no in-progress phase reports its most urgent phase status.
+    /// Most urgent status among `statuses` (in progress, ready, blocked, waiting on validation, then planned); `None` when empty.
+    ///
+    /// [`Status::Proposed`] is a plan status and is ignored here.
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::planning::Status;
+    ///
+    /// assert_eq!(Status::derive([Status::Planned, Status::Blocked, Status::Ready]), Some(Status::Ready));
+    /// assert_eq!(Status::derive([Status::WaitingOnValidation, Status::Blocked]), Some(Status::Blocked));
+    /// assert_eq!(Status::derive([]), None);
+    /// ```
+    pub fn derive(statuses: impl IntoIterator<Item = Self>) -> Option<Self> {
+        statuses
+            .into_iter()
+            .filter(|status| status.is_phase())
+            .min_by_key(|status| u8::from(*status))
+    }
+    /// Effective plan status: `proposed` as declared; otherwise the [derived](Status::derive) status of an executable
+    /// plan's phases, falling back to the declaration when there are none. Epics keep their declaration here; the
+    /// portfolio derives them from their children.
     pub fn effective(declared: Option<Self>, coordination: bool, phases: &[Self]) -> Option<Self> {
-        let has = |status: Self| phases.contains(&status);
         match declared {
-            | Some(Self::InProgress) if !coordination && !has(Self::InProgress) => [Self::WaitingOnValidation, Self::Ready, Self::Blocked]
-                .into_iter()
-                .find(|status| has(*status))
-                .or(Some(Self::Planned)),
-            | _ => declared,
+            | Some(Self::Proposed) => declared,
+            | _ if coordination => declared,
+            | _ => Self::derive(phases.iter().copied()).or(declared),
         }
+    }
+    /// Whether a phase may hold this status; [`Status::Proposed`] is a plan status only.
+    pub fn is_phase(self) -> bool {
+        self != Self::Proposed
+    }
+    /// Whether a phase with this status is executable work, which a proposed plan may not hold.
+    pub fn is_work(self) -> bool {
+        matches!(self, Self::InProgress | Self::Ready | Self::WaitingOnValidation)
     }
     /// Parse a status label that may continue with prose, such as `blocked by PWB-04`.
     ///
@@ -407,7 +440,7 @@ impl Status {
     }
 }
 impl From<Status> for u8 {
-    /// Urgency position, most urgent first: in progress, ready, blocked, waiting on validation, then planned.
+    /// Urgency position, most urgent first: in progress, ready, blocked, waiting on validation, planned, then proposed.
     fn from(status: Status) -> Self {
         match status {
             | Status::InProgress => 0,
@@ -415,6 +448,7 @@ impl From<Status> for u8 {
             | Status::Blocked => 2,
             | Status::WaitingOnValidation => 3,
             | Status::Planned => 4,
+            | Status::Proposed => 5,
         }
     }
 }

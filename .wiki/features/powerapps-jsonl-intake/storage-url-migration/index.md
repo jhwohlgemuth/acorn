@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [power-platform, sharepoint]
 tags: [sharepoint, powerautomate, migration, naming, approval]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

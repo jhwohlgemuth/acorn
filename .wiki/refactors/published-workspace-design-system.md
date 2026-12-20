@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
 tags: [refactor, design-system, storybook, tokens, publication, agents, accessibility]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

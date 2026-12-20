@@ -143,7 +143,8 @@ impl Row<'_> {
             .map(|rank| rank.rank)
     }
 }
-/// Filter and order queue rows; an invalid regular expression is an error rather than an empty list.
+/// Filter and order queue rows, proposed plans last whatever the sort; an invalid regular expression is an error rather
+/// than an empty list.
 pub(crate) fn arrange<'a>(rows: &[Row<'a>], arrangement: &Arrangement) -> Result<Vec<Row<'a>>, String> {
     SearchPattern::with_options(&arrangement.query, arrangement.options).map(|pattern| {
         let mut kept = rows
@@ -159,7 +160,8 @@ pub(crate) fn arrange<'a>(rows: &[Row<'a>], arrangement: &Arrangement) -> Result
         if arrangement.descending {
             kept.reverse();
         }
-        kept
+        let (proposed, committed): (Vec<_>, Vec<_>) = kept.into_iter().partition(|row| row.plan.is_proposed());
+        committed.into_iter().chain(proposed).collect()
     })
 }
 fn compare(sort: PlanSort, left: &Row<'_>, right: &Row<'_>) -> Ordering {
@@ -472,6 +474,7 @@ pub(crate) fn status_label(status: Status) -> &'static str {
         | Status::Blocked => "Blocked",
         | Status::InProgress => "In progress",
         | Status::Planned => "Planned",
+        | Status::Proposed => "Proposed",
         | Status::Ready => "Ready",
         | Status::WaitingOnValidation => "Waiting on validation",
     }

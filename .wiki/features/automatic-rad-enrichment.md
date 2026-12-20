@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-host, acorn-desktop]
 tags: [feature, enrichment, discovery, agent, provenance, rad, review]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

@@ -8,6 +8,12 @@ Authoring, maintenance, phase sizing, portfolio review, and templates for `.wiki
 
 Create one Markdown concept for one atomic outcome. Use either `some-plan.md` or `some-plan/index.md` as the Plan entrypoint. A folder-format plan may contain any number of adjacent Markdown files for supporting material. Keep non-Markdown plan assets in `some-plan/_assets/` and wiki-wide assets in `.wiki/_assets/`; use relative links from the file that contains them. Add the required Plan frontmatter, current evidence, boundaries, dependencies, decisions, validation, acceptance criteria, and five-hour execution phases. Link the entrypoint from the root and nearest indexes plus any existing dependency-network or parallel-scheduling guide.
 
+### Propose and promote
+
+Record an idea that is not yet executable as a plan with `status: proposed`. Give it the normal front matter, an outcome, and whatever evidence and decisions exist; execution phases are optional and may be sketches without every field, but each is `planned` or `blocked`. List it in the indexes like any plan, after every other row of the Order table. A proposed plan never appears in the top 10, executable counts, effort totals, or the phase tracker, and no phase may name its phases as prerequisites: link it from another plan as a consideration instead.
+
+Promote it by changing `status: proposed` to its derived status (normally `planned`) once it has at least one phase and every phase passes the [phase test](#phase-test). Promotion changes only the status; the document stays a Plan. Mark a phase `ready` only after promotion. Withdraw a proposal that will not be pursued by deleting it with its index entries. The [state machine](states.md) defines these transitions and proves they keep the wiki consistent.
+
 ### Review and maintain
 
 At each planning session, check the plans in scope for currency. Follow the monthly portfolio-wide cadence in [portfolio review](#portfolio-review), including when no last-review date is known.
@@ -26,7 +32,7 @@ Prune aggressively. Remove completed sections, phases, tasks, obsolete alternati
 
 ### Execute and hand off
 
-Before starting a phase, recheck its prerequisites, exact write set, primary lock, and current code evidence. Mark only that phase `in-progress` and set the executable plan's status to `in-progress`. At completion, run focused validation, preserve durable implementation knowledge, remove the phase from the plan, and update the next phase to `ready` when its prerequisites are satisfied. If no remaining phase is `in-progress`, clear the plan's `in-progress` status; use `planned` for remaining queued work or `waiting-on-validation` when validation is genuinely pending.
+Before starting a phase, recheck its prerequisites, exact write set, primary lock, and current code evidence. Mark only that phase `in-progress`; the plan's derived status becomes `in-progress`. When only external acceptance remains, mark the phase `waiting-on-validation`. At completion, run focused validation, preserve durable implementation knowledge, remove the phase from the plan, and update the next phase to `ready` when its prerequisites are satisfied. After every phase status change, rewrite the plan's `status` to its [derived value](states.md#derived-status) and refresh any parent Epic's status the same way.
 
 If work stops incomplete, keep the phase and record a concise handoff with the verified state, changed files, commands run, failures, and exact next action. Do not claim completion.
 
@@ -82,7 +88,7 @@ At the start of each `.wiki` planning session, check the selected plans and thei
 
 ### Portfolio pass
 
-- Derive the executable count from `execution: phased`; never hard-code it in tooling.
+- Derive the executable count from `execution: phased` plans that are not `proposed`; never hard-code it in tooling.
 - Keep coordination records only when they organize multiple executable plans without duplicating their work.
 - Rank by impact, remaining difficulty, value, readiness, and evidence quality. Owner priority overrides the derived order; record the date and reason.
 - Maintain the [top 10 priorities](#top-10-priorities) after every ranking change.
@@ -101,7 +107,7 @@ The root index's `| Order | Plan |` table is the authoritative queue. Its first 
 
 Rules:
 
-- Rank only executable plans (`execution: phased`) in the top 10. Epics and plans that only wait on external acceptance belong lower in the order unless the owner explicitly ranks them.
+- Rank only executable plans (`execution: phased`) that are not `proposed` in the top 10. Proposed plans follow every other row of the Order table. Epics and plans that only wait on external acceptance belong lower in the order unless the owner explicitly ranks them.
 - Each top-10 plan has at least one `ready` or `in-progress` phase, or its row names the prerequisite that blocks it.
 - Keep a `### Top 10 priorities` table in the root index's portfolio review with columns `Rank | Plan | Next phase | Primary lock`, rows 1 to 10 in Order-table order, and the same plan links as the Order table. Bold ranks 1 to 3. This table replaces any separate "next implementation slices" list.
 - When a ranked plan is retired, blocked, or demoted, promote the next row, renumber the Order table, and refresh both tables in the same change. Ranks are positions, not stable IDs; phase IDs stay stable.
@@ -139,7 +145,7 @@ difficulty: low | medium | high | mixed | not-assessed
 impact: low | medium | high | critical | not-assessed  # `mixed` is a difficulty value only
 package: [non-empty, owners]
 tags: [focused, terms, os:linux]
-status: planned | in-progress | waiting-on-validation
+status: proposed | planned | ready | blocked | waiting-on-validation | in-progress  # derived; see below
 created: "YYYY-MM-DD"
 updated: "YYYY-MM-DD"
 execution: phased
@@ -149,14 +155,14 @@ phase_budget_hours: 5
 
 Set `created` and `updated` together when creating a Plan or Epic; keep `created` and refresh `updated` after every change to the plan or its supporting files.
 
-Use `in-progress` only while at least one remaining execution phase has `- Status: in-progress`. A plan with only `ready`, `planned`, or `blocked` phases is not in progress; keep its plan status `planned` unless validation is genuinely pending.
+`status` is derived from the phases: the most urgent status any phase holds, in the order `in-progress`, `ready`, `blocked`, `waiting-on-validation`, `planned`. The only declared value is `proposed`. A phase's status is one of those five; `proposed` never appears on a phase.
 
 Use canonical `os:<name>` tags only when work or validation is platform-conditioned. The supported
 labels are listed under [Operating-system labels](#operating-system-labels); architecture and package formats remain ordinary tags.
 
 ### Coordination metadata
 
-An Epic is a non-executable plan of plans. Use `execution: coordination`, omit `phase_budget_hours`, and include no execution phases. State the shared outcome, what the linked plans cover, current decisions and blockers, and how completion will be recognized. Give every Epic a unique `code` ID: `E-` and two to six uppercase letters, such as `E-PAI`. The `E-` prefix keeps Epic IDs apart from plan IDs, which come from phase prefixes (`ACK`, `WDS`), so executable plans never declare `code`. Keep a code once assigned. Link to atomic executable child plans with relative `.md` links. The browser also displays older plans with zero parsed phases as Epics; add coordination metadata when maintaining those files. Epic time is excluded from portfolio effort totals so child estimates are not counted twice.
+An Epic is a non-executable plan of plans. Use `execution: coordination`, omit `phase_budget_hours`, and include no execution phases. State the shared outcome, what the linked plans cover, current decisions and blockers, and how completion will be recognized. Give every Epic a unique `code` ID: `E-` and two to six uppercase letters, such as `E-PAI`. The `E-` prefix keeps Epic IDs apart from plan IDs, which come from phase prefixes (`ACK`, `WDS`), so executable plans never declare `code`. Keep a code once assigned. Link to atomic executable child plans with relative `.md` links. The browser also displays older plans with zero parsed phases as Epics; add coordination metadata when maintaining those files. Epic time is excluded from portfolio effort totals so child estimates are not counted twice. An Epic's `status` is derived from its linked executable child plans: the most urgent child status, ignoring proposed children, or `proposed` when it has no other child.
 
 ```yaml
 ---
@@ -164,7 +170,7 @@ type: Plan
 title: Shared outcome
 code: E-ABC
 description: One-sentence outcome across linked plans.
-status: planned
+status: planned  # derived from the child plans
 created: "YYYY-MM-DD"
 updated: "YYYY-MM-DD"
 execution: coordination

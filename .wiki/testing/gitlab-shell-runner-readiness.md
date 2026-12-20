@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [acorn-cli]
 tags: [testing, gitlab, runner, shell, ci, os:windows]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

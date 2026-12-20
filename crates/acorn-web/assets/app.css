@@ -1131,6 +1131,7 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .planning-node-swatch[data-status=in-progress]{background:var(--planning-progress)}
 .planning-node-swatch[data-status=waiting-on-validation]{background:var(--status-paused)}
 .planning-node-swatch[data-status=blocked]{background:var(--status-canceled)}
+.planning-node-swatch[data-status=proposed]{background:transparent;border-style:dashed}
 .planning-node-swatch[data-kind=epic]{border-radius:2px;border-color:var(--heading)}
 .planning-node-swatch[data-cycle=true]{border-style:dotted;border-color:var(--status-canceled)}
 [data-kind=dependency]>.planning-edge-swatch{border-top-color:var(--link)}
@@ -1149,6 +1150,7 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .planning-node[data-status=in-progress]>circle{fill:var(--planning-progress)}
 .planning-node[data-status=waiting-on-validation]>circle{fill:var(--status-paused)}
 .planning-node[data-status=blocked]>circle{fill:var(--status-canceled)}
+.planning-node[data-status=proposed]>circle{fill:transparent;stroke-dasharray:4 3}
 .planning-node[data-kind=epic]>circle{stroke:var(--heading);stroke-width:4;stroke-dasharray:4 2}
 .planning-node[data-cycle=true]>circle{stroke:var(--status-canceled);stroke-width:3;stroke-dasharray:2 2}
 .planning-node[data-blocked=true]:not([data-status=blocked])>circle{stroke:var(--status-canceled);stroke-width:3}
