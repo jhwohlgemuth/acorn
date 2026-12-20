@@ -154,6 +154,18 @@ fn test_bucket_refresh_urls_keep_selection_and_pinned_links_separate() {
             None,
             "An old bucket missing its branch must not silently reload the pinned SHA"
         );
+        assert_eq!(unknown.load_scope(), "bucket");
+        let mut wiki = default.clone();
+        wiki.source.path = ".wiki".into();
+        assert_eq!(
+            wiki.load_url(),
+            Some(url.clone()),
+            "A default-branch wiki refreshes from its repository URL"
+        );
+        assert_eq!(wiki.load_scope(), "wiki");
+        let mut branch_wiki = wiki.clone();
+        branch_wiki.reference = "main".into();
+        assert_eq!(branch_wiki.load_scope(), "bucket");
         let mut legacy = serde_json::to_value(default).unwrap();
         legacy.as_object_mut().unwrap().remove("file");
         assert!(serde_json::from_value::<WorkspaceBucket>(legacy).is_ok());

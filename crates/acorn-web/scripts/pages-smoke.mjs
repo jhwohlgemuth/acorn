@@ -291,7 +291,8 @@ try {
     assert.ok(Math.abs(expandedDashboardSpacing.tileTop - expandedDashboardSpacing.settingsBottom - expandedDashboardSpacing.tileGap) < 1, `Expanded dashboard controls match tile spacing: ${JSON.stringify(expandedDashboardSpacing)}`);
     assert.equal(await dashboardOpen.isVisible(), true);
     const newTabStyle = await dashboardOpen.evaluate((link) => ({ color: getComputedStyle(link).color, shadow: getComputedStyle(link).boxShadow, weight: getComputedStyle(link).fontWeight }));
-    const unselectedButtonStyle = await dashboardSort.getByRole("button", { name: "A–Z" }).evaluate((button) => ({ color: getComputedStyle(button).color, shadow: getComputedStyle(button).boxShadow, weight: getComputedStyle(button).fontWeight }));
+    // The sort is a segmented control with its own muted segments, so the plain "Place freely" button is the reference.
+    const unselectedButtonStyle = await dashboardSettings.locator(".dashboard-arrange").evaluate((button) => ({ color: getComputedStyle(button).color, shadow: getComputedStyle(button).boxShadow, weight: getComputedStyle(button).fontWeight }));
     assert.deepEqual(newTabStyle, unselectedButtonStyle, "The dashboard new-tab link uses the normal button color, weight, and shadow");
     const selectedWeights = await page.locator('.workspace button[aria-pressed="true"]:not(:disabled)').evaluateAll((buttons) => buttons.map((button) => Number(getComputedStyle(button).fontWeight)));
     assert.ok(selectedWeights.length > 0 && selectedWeights.every((weight) => weight <= 500), "Selected buttons use normal-weight labels");
@@ -301,9 +302,9 @@ try {
         const sort = settings.querySelector(".dashboard-sort").getBoundingClientRect();
         const other = settings.querySelector(".dashboard-other-controls").getBoundingClientRect();
         const content = settings.querySelector(".dashboard-settings-content").getBoundingClientRect();
-        return { sortRight: sort.right, sortTop: sort.top, otherLeft: other.left, otherRight: other.right, otherTop: other.top, contentRight: content.right };
+        return { sortRight: sort.right, sortMiddle: (sort.top + sort.bottom) / 2, otherLeft: other.left, otherRight: other.right, otherMiddle: (other.top + other.bottom) / 2, contentRight: content.right };
     });
-    assert.ok(dashboardControlBounds.otherLeft >= dashboardControlBounds.sortRight && dashboardControlBounds.otherTop === dashboardControlBounds.sortTop && dashboardControlBounds.contentRight - dashboardControlBounds.otherRight <= 13, "Non-sort dashboard controls align on the right of the Sort controls");
+    assert.ok(dashboardControlBounds.otherLeft >= dashboardControlBounds.sortRight && Math.abs(dashboardControlBounds.otherMiddle - dashboardControlBounds.sortMiddle) < 1 && dashboardControlBounds.contentRight - dashboardControlBounds.otherRight <= 13, `Non-sort dashboard controls align on the right of the Sort controls: ${JSON.stringify(dashboardControlBounds)}`);
     for (const selector of [".catalog-layout", ".catalog-sort", ".dashboard-sort"]) {
         const shadow = await page.locator(`${selector} button[aria-pressed="true"]`).first().evaluate((button) => getComputedStyle(button).boxShadow);
         assert.match(shadow, /inset/, `${selector} selected buttons have an inner shadow`);
@@ -357,6 +358,8 @@ try {
     });
     assert.ok(tileBounds.inside && tileBounds.top <= 12 && tileBounds.right <= 12, "Tile controls sit in the top right corner");
     await page.evaluate(() => window.acornChrome.notifications.dismiss());
+    // Centred, so the drop tile is on screen as well as the handle now that the dashboard sits lower on the page.
+    await page.locator('.dashboard-slot:has([data-tile-id="contributors"])').evaluate((slot) => slot.scrollIntoView({ block: "center" }));
     await page.getByRole("button", { name: "Drag Activities to reorder" }).dragTo(page.locator('.dashboard-slot:has([data-tile-id="contributors"])'));
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["organizations", "contributors", "activities", "top-topics", "statuses", "identifiers"]);
@@ -367,7 +370,7 @@ try {
     await dashboardPage.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
     assert.equal(new URL(dashboardPage.url()).pathname, `${prefix}/dashboard`);
     await dashboardPage.waitForFunction(() => document.querySelectorAll('.portfolio-dashboard [data-tile-id]').length === 6 && document.querySelector('.portfolio-dashboard [data-tile-id]')?.dataset.tileId === "organizations");
-    assert.equal(await dashboardPage.locator(".catalog-activity-section,.activity-table,.dashboard-open").count(), 0, "The new tab shows the dashboard without the project listing");
+    assert.equal(await dashboardPage.locator(".catalog-activity-section,.dashboard-open").count(), 0, "The new tab shows the dashboard without the project listing");
     const activityCount = await page.locator('.metric[data-tile-id="activities"] strong').textContent();
     await dashboardPage.waitForFunction((count) => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === count, activityCount);
     await page.getByRole("button", { name: "Hide Organizations" }).click();
@@ -456,7 +459,7 @@ try {
     const emptyDashboard = await page.locator(".portfolio-dashboard").boundingBox();
     const emptyState = await page.locator(".portfolio-dashboard .empty").boundingBox();
     assert.ok(emptyDashboard && emptyState && Math.abs(emptyDashboard.width - emptyState.width) < 1, "The empty dashboard message spans the grid");
-    assert.ok(await page.locator(".activity-table tbody tr").count() > 0, "Hiding tiles preserves source data");
+    assert.ok(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count() > 0, "Hiding tiles preserves source data");
     await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.length === 6);
     await restoreHidden.click();
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
@@ -503,11 +506,7 @@ try {
     assert.match(await page.locator(".identifier-donut .donut-chart").evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
     assert.equal(Number(await page.locator(".identifier-donut .donut-center strong").textContent()),
         (await page.locator(".identifier-donut .donut-legend-row strong").allTextContents()).map(Number).reduce((sum, count) => sum + count, 0));
-    await page.locator(".activity-select").first().click();
-    assert.deepEqual(await page.locator('.activity-select[aria-pressed="true"]').first().evaluate((button) => {
-        const style = getComputedStyle(button);
-        return [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth];
-    }), ["0px", "0px", "0px", "0px"], "Highlighted matching items have no button border");
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().click();
     const drawer = page.getByRole("dialog");
     await drawer.waitFor();
     await drawer.getByRole("tab", { name: "Preview" }).waitFor();
@@ -966,9 +965,9 @@ try {
     const themePage = await browser.newPage({ colorScheme: "light" });
     await themePage.goto(`${origin}${prefix}/settings`);
     await themePage.getByRole("heading", { name: "Settings", exact: true }).waitFor();
-    assert.equal(await themePage.locator("details.settings-section").count(), 7, "All Settings cards are disclosures");
+    assert.equal(await themePage.locator("details.settings-section").count(), 8, "All Settings cards are disclosures");
     assert.equal(await themePage.locator("details.settings-section[open]").count(), 0, "Settings cards start closed");
-    assert.equal(await themePage.locator("details.settings-section > summary h2 .nav-icon").count(), 7, "Every Settings title has an icon");
+    assert.equal(await themePage.locator("details.settings-section > summary h2 .nav-icon").count(), 8, "Every Settings title has an icon");
     await themePage.locator("#appearance-settings > summary").click();
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true", "System is the initial theme choice");
     assert.equal(await themePage.locator("[data-syntax-theme-choice]").count(), 12, "Settings offers all syntax themes");

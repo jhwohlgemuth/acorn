@@ -4,13 +4,44 @@
     {
       "name": "acorn-web",
       "runtimeExecutable": "make",
-      "runtimeArgs": ["web-dev"],
+      "runtimeArgs": [
+        "web-dev"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "acorn-web-release",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "crates/acorn-web/scripts/dev.py",
+        "target/tools/dioxus/bin/dx",
+        "serve",
+        "--package",
+        "acorn-web",
+        "--platform",
+        "web",
+        "--addr",
+        "0.0.0.0",
+        "--port",
+        "8080",
+        "--open",
+        "false",
+        "--interactive",
+        "false",
+        "--release",
+        "--profile",
+        "web-release",
+        "--debug-symbols",
+        "false"
+      ],
       "port": 8080
     },
     {
       "name": "storybook",
       "runtimeExecutable": "make",
-      "runtimeArgs": ["storybook"],
+      "runtimeArgs": [
+        "storybook"
+      ],
       "port": 6006
     }
   ]

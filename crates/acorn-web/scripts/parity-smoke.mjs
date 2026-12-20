@@ -187,12 +187,12 @@ try {
     await page.getByText(/Valid ·/).waitFor();
     await nav("Portfolio");
     checks.push("Sample RAD input validates; SVG preview preserves its selected source and text input");
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 11);
     assert.equal(await page.getByRole("status").filter({ hasText: "11 activities in" }).count(), 1);
     await page.getByRole("button", { name: "Sort by relevance" }).click();
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 11);
     await page.getByRole("button", { name: "Cards", exact: true }).click();
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 11);
     await page.getByRole("button", { name: "List", exact: true }).click();
     await page.getByRole("button", { name: "Sort by title" }).click();
     if (await page.getByRole("button", { name: "Dismiss", exact: true }).isVisible()) await page.getByRole("button", { name: "Dismiss", exact: true }).click();
@@ -218,9 +218,9 @@ try {
     await page.getByRole("searchbox", { name: "Search activities" }).fill("no-matching-activity-xyz");
     await page.getByRole("heading", { name: "No matching activities", exact: true }).waitFor();
     await page.getByRole("button", { name: "Reset filters", exact: true }).click();
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 11);
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 11);
     checks.push("Empty search has a working filter reset");
-    const activityButton = page.locator(".activity-select").first();
+    const activityButton = page.locator(".catalog-activity-section :is(.catalog-activity-title,.catalog-activity-card-title)").first();
     const activityQuery = await activityButton.innerText();
     await page.getByRole("searchbox", { name: "Search activities" }).fill(activityQuery);
     await activityButton.scrollIntoViewIfNeeded();
@@ -1321,8 +1321,8 @@ try {
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     await nav("Portfolio");
     await page.getByRole("button", { name: "Validate", exact: true }).click();
-    await page.locator(".activity-table tbody tr").first().waitFor();
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 1);
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().waitFor();
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 1);
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     checks.push("User-mediated file picker, bounded reader and Portfolio revalidation");
     await nav("Home");

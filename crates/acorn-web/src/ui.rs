@@ -310,6 +310,7 @@ pub(crate) fn off_on_choices() -> Vec<(String, String, String)> {
 /// Render an equal-width segmented toggle group whose highlight slides to the selected option.
 ///
 /// Each choice is `(value, label, title)`. With `icons`, each option shows its icon and uses the label as its accessible name.
+/// When `value` names no choice, no option is pressed and the highlight is hidden.
 #[component]
 pub(crate) fn SegmentedChoice(
     label: String,
@@ -324,9 +325,10 @@ pub(crate) fn SegmentedChoice(
     onchange: EventHandler<String>,
 ) -> Element {
     let count = choices.len();
-    let selected = choices.iter().position(|(option, _, _)| option == &value).unwrap_or_default();
+    let position = choices.iter().position(|(option, _, _)| option == &value);
+    let selected = position.unwrap_or_default();
     rsx! {
-        div { class, role: (!legend).then_some("group"), "aria-label": (!legend).then_some(label), style: "--choice-count:{count};--choice-index:{selected}",
+        div { class, role: (!legend).then_some("group"), "aria-label": (!legend).then_some(label), "data-selected": position.is_some(), style: "--choice-count:{count};--choice-index:{selected}",
             for (index, (option, text, title)) in choices.into_iter().enumerate() {
                 button { r#type: "button", disabled, title: (!title.is_empty()).then_some(title), "aria-pressed": option == value, "aria-label": icons.get(index).map(|_| text.clone()),
                     onclick: move |_| onchange.call(option.clone()),
@@ -781,6 +783,12 @@ fn InfoPage(page: String) -> Element {
     let mut credential_error = use_signal(String::new);
     let mut credential_message = use_signal(String::new);
     let mut recent_inputs = use_signal(|| (0_usize, 0_usize));
+    let mut debug_log = use_signal(|| false);
+    use_future(move || async move {
+        if let Ok(shown) = script::debug_log_shown().await {
+            debug_log.set(shown);
+        }
+    });
     use_future(move || async move {
         if let Ok(value) = script::read_storage_status().await {
             storage_status.set(parse_storage_status(&value));
@@ -930,6 +938,12 @@ fn InfoPage(page: String) -> Element {
                             p { class: "small muted", "Show Oakley to set up its connection, research context and permissions." }
                         } else {
                             desktop_chat::OakleySettings {}
+                        }
+                    }
+                    details { class: "card settings-section", id: "debug-settings", summary { class: "settings-section-summary", h2 { Icon { name: "code" } "Debugging" } }
+                        p { class: "small muted", "The debug log records script errors, console warnings, pauses where the page stops responding, and slow details panels from the moment the page loads. Show it to read them on devices without a developer console, such as an iPad. Your choice is saved in this browser." }
+                        div { class: "oakley-visibility",
+                            desktop_chat::OakleyToggle { icon: "code", label: "Show debug log", checked: debug_log(), disabled: false, onchange: move |shown: bool| { debug_log.set(shown); script::show_debug_log(shown); } }
                         }
                     }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }

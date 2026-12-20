@@ -149,6 +149,10 @@ pub(crate) fn copy_text(text: &str) {
 pub(crate) async fn credential_status() -> Result<String, String> {
     query("credential_status", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.credentialStatus();")).await
 }
+/// Whether the debug log panel is showing; false until its script has loaded.
+pub(crate) async fn debug_log_shown() -> Result<bool, String> {
+    query("debug_log_shown", js!("return window.acornDebugLog?.shown() ?? false;")).await
+}
 pub(crate) async fn delete_desktop_credential(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("delete_desktop_credential", js_file!("desktop-credential-delete.js", ()));
     native_reply(eval, scope).await
@@ -303,7 +307,15 @@ pub(crate) async fn desktop_transfer(request: &serde_json::Value) -> Result<serd
         .await.and_then(core::convert::identity)
 }
 pub(crate) fn details_channel() -> document::Eval {
-    bound_channel("details_channel", js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.connect(() => dioxus.send(null)); await dioxus.recv();"))
+    bound_channel("details_channel", js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.connect(count => dioxus.send(count)); await dioxus.recv();"))
+}
+/// Add `message` to the debug log, which shows it when turned on in Settings.
+pub(crate) fn debug_note(message: &str) {
+    EventName::from(["debug", "note"]).fire(js!("window.acornDebugLog?.record('app', {message})"));
+}
+/// How many times the details drawer has been asked to open.
+pub(crate) async fn details_requests() -> Result<u64, String> {
+    query("details_requests", js!("return window.acornDetails?.requests() ?? 0;")).await
 }
 pub(crate) fn discard_desktop_export(id: u64) {
     EventName::from(["discard", "desktop", "export"]).fire(js!("window.__TAURI__.core.invoke('discard_export', {id: {id}})"));
@@ -576,10 +588,9 @@ pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>
     .await
     .and_then(core::convert::identity)
 }
-/// Open the details drawer once its script is ready. A timeout rather than an animation frame defers the call past
-/// the current render, because browsers pause animation frames in background tabs and the drawer would stay shut.
+/// Open the details drawer once its script is ready; the script waits until the drawer's content is drawn.
 pub(crate) fn open_details() {
-    EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); setTimeout(() => window.acornDetails.open(), 0)"));
+    EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.request()"));
 }
 pub(crate) fn open_editor_in_new_tab(id: &'static str, state: Option<String>) {
     EventName::from(["open", "editor", "in", "new", "tab"]).fire(js!("window.acornEditors?.openInNewTab({id}, {state})"));
@@ -667,6 +678,26 @@ pub(crate) async fn reload_dashboard_layout() -> Result<Option<TileLayout>, Stri
 pub(crate) fn remember_details_focus() {
     EventName::from(["remember", "details", "focus"]).fire(js!("window.acornDetails?.rememberFocus()"));
 }
+/// Send every Rust panic to the debug log and the console before the release build aborts, since a release payload
+/// otherwise stops with no message.
+pub(crate) fn report_panics() {
+    std::panic::set_hook(Box::new(|info| {
+        let message = js_sys::JsString::from(info.to_string());
+        let global = js_sys::global();
+        let call = |owner: &str, method: &str, args: &js_sys::Array| {
+            let target = js_sys::Reflect::get(&global, &owner.into()).ok().filter(|value| !value.is_undefined());
+            let function = target
+                .as_ref()
+                .and_then(|target| js_sys::Reflect::get(target, &method.into()).ok())
+                .and_then(|value| wasm_bindgen::JsCast::dyn_into::<js_sys::Function>(value).ok());
+            if let (Some(target), Some(function)) = (target, function) {
+                let _ = function.apply(&target, args);
+            }
+        };
+        call("acornDebugLog", "record", &js_sys::Array::of2(&"panic".into(), &message));
+        call("console", "error", &js_sys::Array::of1(&message));
+    }));
+}
 pub(crate) async fn repository_credential_context(url: &str) -> Result<serde_json::Value, String> {
     query("repository_credential_context", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.credentialContext({url});")).await
 }
@@ -686,9 +717,11 @@ pub(crate) async fn restore_saved_workspace() -> Result<serde_json::Value, Strin
     query("restore_saved_workspace", js!("return await window.acornWorkspaceStorage.restore()")).await
 }
 /// Return the window to `(x, y)` after the router's navigation scroll to the top.
+///
+/// A later call supersedes this one's pending frames, so quick navigations never return to an older place.
 pub(crate) fn restore_scroll(x: f64, y: f64) {
     EventName::from(["restore", "scroll"]).fire(js!(
-        "const keep = () => window.scrollTo({x}, {y}); keep(); requestAnimationFrame(() => { keep(); requestAnimationFrame(keep); });"
+        "const id = (window.acornScrollKeep = (window.acornScrollKeep ?? 0) + 1); const keep = () => { if (window.acornScrollKeep === id) window.scrollTo({x}, {y}); }; keep(); requestAnimationFrame(() => { keep(); requestAnimationFrame(keep); });"
     ));
 }
 /// Apply another window's change `notice`: `{workspace, changed, removed}` with only its records, or `{full}` with a snapshot.
@@ -841,6 +874,10 @@ pub(crate) fn share_template_link(id: &str) {
 /// Scroll the carousel inside element `id` to slide `index` without animation, as when it first opens.
 pub(crate) fn show_carousel_slide(id: &str, index: usize) {
     EventName::from(["show", "carousel", "slide"]).fire(js!("window.acornCarousel?.show({id}, {index})"));
+}
+/// Show or hide the debug log panel, saving the choice in this browser.
+pub(crate) fn show_debug_log(shown: bool) {
+    EventName::from(["show", "debug", "log"]).fire(js!("window.acornDebugLog?.show({shown})"));
 }
 pub(crate) fn show_software_url(fragment: &'static str) {
     EventName::from(["show", "software", "url"]).fire(js!("const hash = {fragment}; const url = new URL(location.href); if (url.pathname.endsWith('/big-o')) url.pathname = url.pathname.slice(0, -6) + '/software'; url.hash = hash ? '#' + hash : ''; window.acornInitialSoftwareFragment = ''; history.replaceState(history.state, '', url.href)"));

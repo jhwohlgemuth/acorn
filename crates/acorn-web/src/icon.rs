@@ -8,6 +8,7 @@ pub(crate) enum IconName {
     Bookmark,
     Bot,
     Building,
+    Calendar,
     Chart,
     Check,
     ChevronDown,
@@ -36,6 +37,7 @@ pub(crate) enum IconName {
     GraphContributor,
     GraphOrganization,
     Help,
+    History,
     Home,
     Image,
     Info,
@@ -81,6 +83,7 @@ impl IconName {
                 r#"<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M12 3v4M2 12v5m20-5v5M9 17h6"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="12" cy="2" r="1"/>"#
             }
             | Self::Building => r#"<path d="M3 21h18M5 21V5l7-3 7 3v16M9 8h1m4 0h1M9 12h1m4 0h1M9 16h1m4 0h1M11 21v-4h2v4"/>"#,
+            | Self::Calendar => r#"<rect class="s" x="3" y="5" width="18" height="16" rx="2"/><path class="s" d="M3 10h18M8 3v4m8-4v4M8 14h3"/>"#,
             | Self::Chart => r#"<path d="M4 3v17h17M7 16l4-3 4-5 5-4" fill="none" stroke="currentColor" stroke-width="1.6" />"#,
             | Self::Check => r#"<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>"#,
             | Self::ChevronDown => r#"<path class="s" d="m6 9 6 6 6-6" />"#,
@@ -133,6 +136,7 @@ impl IconName {
                 r#"<circle class="s" cx="12" cy="12" r="9" />
       <path class="s" d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" />"#
             }
+            | Self::History => r#"<path class="s" d="M3 12a9 9 0 1 0 2.6-6.4M3 4v5h5M12 7v5l3 2"/>"#,
             | Self::Home => r#"<path class="s" d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" />"#,
             | Self::Image => {
                 r#"<rect class="s" x="3" y="3" width="18" height="18" rx="2" /><circle class="s" cx="9" cy="9" r="2" /><path class="s" d="m21 15-5-5L5 21" />"#
@@ -204,6 +208,7 @@ impl IconName {
             | Self::Book => Some("menu_book"),
             | Self::Bookmark => Some("bookmark"),
             | Self::Building | Self::GraphOrganization => Some("account_balance"),
+            | Self::Calendar => Some("calendar_today"),
             | Self::Chart => Some("insights"),
             | Self::Check => Some("check_circle"),
             | Self::ChevronDown => Some("expand_more"),
@@ -228,6 +233,7 @@ impl IconName {
             | Self::Globe => Some("public"),
             | Self::Graph => Some("share"),
             | Self::Help => Some("help_outline"),
+            | Self::History => Some("update"),
             | Self::Home => Some("home"),
             | Self::Image => Some("image"),
             | Self::Info => Some("info"),

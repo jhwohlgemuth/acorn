@@ -294,6 +294,14 @@ impl Plan {
     pub fn is_proposed(&self) -> bool {
         self.kind == Kind::Plan && self.frontmatter.status == Some(Status::Proposed)
     }
+    /// Whether the plan is a likely quick win: [executable](Plan::is_executable), with one remaining phase that is not
+    /// blocked.
+    ///
+    /// Completed phases are pruned from plans rather than marked done, so every listed phase is still to do.
+    pub fn is_quick_win(&self) -> bool {
+        let one_left = matches!(self.phases.as_slice(), [phase] if phase.status != Status::Blocked);
+        self.is_executable() && one_left
+    }
     /// Most urgent remaining phase, earliest in source order among equals.
     pub fn next_phase(&self) -> Option<&Phase> {
         self.phases.iter().min_by_key(|phase| u8::from(phase.status))

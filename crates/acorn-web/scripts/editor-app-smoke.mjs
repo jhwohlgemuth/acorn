@@ -63,7 +63,7 @@ try {
     await page.waitForFunction(() => document.getElementById("content")?.value.endsWith("# local draft"));
     await page.locator('nav a[title="Portfolio"]').click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
-    await page.locator(".activity-select").first().click();
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().click();
     await page.getByRole("button", { name: "Close details" }).click();
     await page.locator('nav a[title="Review"]').click();
     await page.getByRole("heading", { name: "Review", exact: true }).waitFor();

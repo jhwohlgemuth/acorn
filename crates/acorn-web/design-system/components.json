@@ -956,9 +956,8 @@
       "id": "tables",
       "name": "Tables",
       "category": "workspace",
-      "summary": "Activity and organization tables with headers and row actions.",
+      "summary": "Organization tables with headers and row actions.",
       "selectors": [
-        ".activity-table",
         ".organization-table"
       ],
       "semantics": {
@@ -1033,11 +1032,6 @@
         ]
       },
       "source": [
-        {
-          "kind": "css",
-          "path": "crates/acorn-web/assets/app.css",
-          "selector": ".activity-table"
-        },
         {
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",

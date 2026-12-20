@@ -943,6 +943,18 @@ mod session_tests {
         assert_eq!(metadata_only.pointer("/changed"), Some(&json!([])));
         assert_eq!(metadata_only.pointer("/paths"), None, "an unchanged file set sends no paths");
         assert_eq!(metadata_only.pointer("/workspace/selected"), Some(&json!("b.json")));
+        assert_eq!(full.pointer("/workspace/validations"), Some(&json!({})), "a first save sends validations");
+        assert_eq!(
+            metadata_only.pointer("/workspace/validations"),
+            None,
+            "a selection change leaves stored validations alone"
+        );
+        let checked = selected.with_validation("a.json", "{}", json!({"valid": true}));
+        assert_eq!(
+            checked.storage_update(&saved).unwrap().pointer("/workspace/validations/a.json/valid"),
+            Some(&json!(true)),
+            "changed validations are sent"
+        );
         let edited = workspace.with_file(file("b.json", "[]")).unwrap();
         let content_only = edited.storage_update(&saved).unwrap();
         assert_eq!(
@@ -1617,6 +1629,31 @@ fn test_related_activities_and_source_links() {
     }
     .link("a.json")
     .is_none());
+}
+#[test]
+fn test_shared_research_index_reuses_until_content_changes() {
+    let files = vec![SuppliedFile {
+        path: "a.json".into(),
+        content: "{}".into(),
+    }];
+    let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
+    workspace
+        .validations
+        .insert("a.json".into(), json!({"valid":true,"value":{"title":"A project"}}));
+    let shared = crate::SharedResearchIndex::default();
+    let first = shared.of(&workspace);
+    assert_eq!(first.activities.len(), 1);
+    assert!(
+        alloc::rc::Rc::ptr_eq(&first, &shared.of(&workspace)),
+        "unchanged content reuses the built index"
+    );
+    let emptied = Workspace {
+        validations: alloc::collections::BTreeMap::new(),
+        ..workspace.clone()
+    };
+    let rebuilt = shared.of(&emptied);
+    assert!(!alloc::rc::Rc::ptr_eq(&first, &rebuilt), "changed content builds the index again");
+    assert!(rebuilt.activities.is_empty());
 }
 #[test]
 fn test_storage_estimates_retain_large_values_and_missing_state() {

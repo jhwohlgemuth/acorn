@@ -277,6 +277,51 @@ fn test_overview_arrangement_sorts_and_filters_without_reassigning_top_priority(
     assert_eq!(arranged(Arrangement::default()), rows);
 }
 #[test]
+fn test_overview_arrangement_sorts_by_dates_newest_first_with_undated_plans_last() {
+    let content = |title: &str, dates: &str| format!("---\ntype: Plan\ntitle: {title}\nstatus: ready\n{dates}---\n\n# Goal\n\nWork.\n");
+    let mut files = vec![
+        file(
+            "project/.wiki/a.md",
+            &content("A", "created: 2026-01-01\nupdated: 2026-12-01T10:00:00Z\n"),
+        ),
+        file("project/.wiki/b.md", &content("B", "created: 2026-06-01\nupdated: 2026-12-01\n")),
+        file("project/.wiki/c.md", &content("C", "")),
+        file("project/.wiki/d.md", &content("D", "created: 2026-06-01T08:00:00+02:00\n")),
+    ];
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    let planning = Workspace {
+        files,
+        ..Workspace::default()
+    }
+    .planning();
+    let invalid = planning
+        .portfolio
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code != "priority-fallback")
+        .collect::<Vec<_>>();
+    assert!(invalid.is_empty(), "{invalid:?}");
+    let rows = queue(&planning.portfolio);
+    let titles = |sort: PlanSort| {
+        let arrangement = Arrangement {
+            sort,
+            ..Arrangement::default()
+        };
+        arrange(&rows, &arrangement)
+            .unwrap()
+            .iter()
+            .map(|row| row.plan.title().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(titles(PlanSort::Created), ["D", "B", "A", "C"]);
+    let updated = titles(PlanSort::Updated);
+    assert_eq!(updated.get(..2), Some(["A".to_string(), "B".to_string()].as_slice()));
+    assert_eq!(
+        updated.get(2..).map(|rest| rest.iter().cloned().collect::<BTreeSet<_>>()),
+        Some(BTreeSet::from(["C".to_string(), "D".to_string()]))
+    );
+}
+#[test]
 fn test_overview_arrangement_sorts_by_plan_id_with_unidentified_plans_last() {
     let planning = sampled().planning();
     let rows = queue(&planning.portfolio);
@@ -373,6 +418,33 @@ fn test_overview_groups_keep_arranged_order_within_each_wiki() {
         let positions = members.iter().map(|row| row.position).collect::<Vec<_>>();
         assert!(positions.windows(2).all(|pair| pair.first() < pair.last()), "{root}: {positions:?}");
     }
+}
+#[test]
+fn test_overview_last_phase_marks_one_unblocked_phase_left() {
+    let content = |title: &str, state: &str, phases: &[(&str, &str)]| {
+        let body = phases
+            .iter()
+            .map(|(id, phase_state)| format!("## {id} — Work\n\n- Status: {phase_state}\n\n"))
+            .collect::<String>();
+        format!("---\ntype: Plan\ntitle: {title}\nstatus: {state}\n---\n\n# Goal\n\nWork.\n\n# Execution phases\n\n{body}")
+    };
+    let mut files = vec![
+        file("project/.wiki/blocked.md", &content("Blocked", "blocked", &[("BLK-01", "blocked")])),
+        file("project/.wiki/one.md", &content("One", "ready", &[("ONE-01", "in-progress")])),
+        file("project/.wiki/proposed.md", &content("Proposed", "proposed", &[("PRO-01", "planned")])),
+        file(
+            "project/.wiki/two.md",
+            &content("Two", "ready", &[("TWO-01", "ready"), ("TWO-02", "planned")]),
+        ),
+    ];
+    files.sort_by(|left, right| left.path.cmp(&right.path));
+    let planning = Workspace {
+        files,
+        ..Workspace::default()
+    }
+    .planning();
+    let marked = ["Blocked", "One", "Proposed", "Two"].map(|title| plan(&planning, title).is_quick_win());
+    assert_eq!(marked, [false, true, false, false]);
 }
 #[test]
 fn test_overview_next_phase_prefers_the_most_urgent_status() {

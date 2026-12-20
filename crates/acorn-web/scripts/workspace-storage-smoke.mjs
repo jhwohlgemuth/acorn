@@ -56,8 +56,8 @@ try {
     }));
     assert.equal(cardSpacing.rowGap, cardSpacing.columnGap);
     assert.equal(cardSpacing.cardMargin, "0px");
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 4);
-    assert.equal(await page.locator(".activity-table caption").innerText(), "4 matching activities");
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 4);
+    assert.equal(await page.getByRole("status").filter({ hasText: "4 activities in" }).count(), 1);
     const moonlitProject = page.locator(".catalog-project").filter({ hasText: "Moonlit Bamboo Grove" });
     assert.deepEqual(await moonlitProject.locator(".catalog-keyword").allInnerTexts(), ["plant-science", "visualization"]);
     assert.equal(await moonlitProject.locator("h3 button").evaluate(button => getComputedStyle(button).boxShadow), "none");
@@ -75,7 +75,7 @@ try {
     assert.ok(await projectCarousel.locator(".carousel-track").evaluate(track => track.scrollLeft > 0));
     const jadeProject = page.locator(".catalog-project").filter({ hasText: "Jade River Crossing" });
     assert.match(await jadeProject.locator(".carousel-slide img").getAttribute("src"), /project-placeholder/);
-    await page.locator(".activity-table tbody tr").filter({ hasText: "Moonlit Bamboo Grove" }).locator(".activity-select").click();
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").filter({ hasText: "Moonlit Bamboo Grove" }).click();
     const activityCarousel = page.getByRole("dialog").locator(".image-carousel");
     await activityCarousel.locator(".carousel-slide").first().waitFor();
     assert.equal(await activityCarousel.locator(".carousel-slide").count(), 2);
@@ -90,7 +90,7 @@ try {
     await page.getByRole("button", { name: "List", exact: true }).click();
     assert.equal(await page.locator(".catalog-project-grid").getAttribute("data-layout"), "list");
     assert.deepEqual(await moonlitProject.locator(".catalog-keyword").allInnerTexts(), ["plant-science", "visualization"]);
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 4);
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 4);
     const listRows = await Promise.all([page.locator(".catalog-project").nth(0).boundingBox(), page.locator(".catalog-project").nth(1).boundingBox()]);
     assert.ok(listRows[1].y > listRows[0].y + listRows[0].height);
     assert.ok(listRows[1].y - listRows[0].y - listRows[0].height <= 4);
@@ -99,8 +99,8 @@ try {
     assert.ok(listRowHeight <= 80, `list row height ${listRowHeight}px`);
     assert.equal(await moonlitProject.locator("h3 button").evaluate(button => button.matches('.workspace .catalog-project h3 button')), true);
     assert.equal(await moonlitProject.locator("h3 button").evaluate(button => getComputedStyle(button).boxShadow), "none");
-    const selectedPath = await page.locator(".activity-select").nth(1).locator("..").locator("small").innerText();
-    await page.locator(".activity-select").nth(1).click();
+    const selectedPath = await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").nth(1).getAttribute("data-path");
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").nth(1).click();
     await page.getByRole("button", { name: "Close details" }).click();
     await page.locator('nav a[title="Settings"]').click();
     await page.getByText("20 files · 4 validated activities").waitFor();
@@ -117,7 +117,7 @@ try {
     await page.locator('nav a[title="Portfolio"]').click();
     assert.equal(await page.locator(".catalog-project").count(), 4);
     assert.equal(await page.getByRole("status").filter({ hasText: "4 activities in 4 projects" }).count(), 1);
-    assert.equal(await page.locator('.activity-select[aria-pressed="true"]').locator("..").locator("small").innerText(), selectedPath);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("acorn.workspace.v1")).workspace.selected), selectedPath, "The selected activity survives a reload");
     await page.locator('nav a[title="Settings"]').click();
     await page.getByRole("button", { name: "Delete all data" }).click();
     await page.waitForFunction(() => !localStorage.getItem("acorn.workspace.v1") && !localStorage.getItem("acorn.workspace-consent.v1"));
@@ -203,7 +203,7 @@ try {
     await page.locator('nav a[title="Portfolio"]').click();
     await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "1 activity in 1 project" }).waitFor();
-    await page.locator(".activity-select").click();
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").click();
     await page.getByRole("dialog").getByRole("link", { name: "View source at loaded revision" }).waitFor();
     await page.getByRole("button", { name: "Close details" }).click();
     await page.locator('nav a[title="Settings"]').click();
@@ -239,7 +239,7 @@ try {
     const lastSaved = await page.evaluate(() => localStorage.getItem("acorn.workspace.v1"));
     await page.evaluate(() => { const original = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === "acorn.workspace.v1") throw new DOMException("quota", "QuotaExceededError"); return original.call(this, key, value); }; });
     await page.locator('nav a[title="Portfolio"]').click();
-    await page.locator(".activity-select").nth(1).click();
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").nth(1).click();
     await page.waitForFunction(saved => localStorage.getItem("acorn.workspace.v1") === saved, lastSaved);
     await page.locator(".notifications .notification-text").filter({ hasText: /Workspace saving stopped/ }).waitFor();
     await page.getByRole("button", { name: "Close details" }).click();
@@ -260,7 +260,7 @@ try {
     const validationStarted = Date.now();
     await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "500 activities in 1 project" }).waitFor({ timeout: 60000 });
-    assert.equal(await page.locator(".activity-table tbody tr").count(), 500);
+    assert.equal(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count(), 500);
     console.log(`500-file index validation and rendering: ${Date.now() - validationStarted} ms`);
     const touchContext = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
     const touchPage = await touchContext.newPage();
@@ -298,7 +298,7 @@ try {
     await imageCard.locator(".catalog-image").first().evaluate(image => image.decode());
     assert.equal(await imageCard.locator(".carousel-slide").count(), 2);
     assert.match(await imageCard.locator(".carousel-slide").last().locator("img").getAttribute("src"), /project-placeholder/);
-    await imagePage.locator(".activity-select").click();
+    await imagePage.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").click();
     await imagePage.getByRole("dialog").locator(".catalog-image").first().evaluate(image => image.decode());
     await imagePage.getByRole("button", { name: "Close details" }).click();
     await imagePage.locator(".loaded-tree > summary").click();

@@ -1,6 +1,10 @@
 (() => {
     let onClose;
+    // Open requests so far; each close reports the count it saw, so the app ignores a close a newer open superseded.
+    let requests = 0;
     let previousOverflow;
+    // Page scroll when the drawer locked it; iOS Safari jumps to the top when the root's overflow changes.
+    let lockedScroll;
     let trigger;
     // Phase requested by a Phase Tracker item, applied once the drawer has opened and drawn it.
     let pendingPhase = "";
@@ -14,6 +18,12 @@
     const preferredWidth = () => Math.round(innerWidth * 0.45);
     const widest = () => Math.max(360, Math.round(innerWidth * 0.9));
     const dialog = () => document.getElementById("details-drawer");
+    // Return the page to `place` now and over the next two frames, which outlasts Safari's deferred jump.
+    function keepScroll(place) {
+        const keep = () => { if (scrollX !== place.x || scrollY !== place.y) window.scrollTo(place.x, place.y); };
+        keep();
+        requestAnimationFrame(() => { keep(); requestAnimationFrame(keep); });
+    }
     function resize(panel, requested, remember = true) {
         if (remember) width = Math.round(Math.max(360, Math.min(requested, widest())));
         const size = Math.min(width ?? Math.max(360, preferredWidth()), innerWidth);
@@ -84,23 +94,48 @@
             delete window.acornPendingEditorReveal;
             if (previousOverflow !== undefined) document.documentElement.style.overflow = previousOverflow;
             previousOverflow = undefined;
+            if (lockedScroll) keepScroll(lockedScroll);
+            lockedScroll = undefined;
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             trigger = undefined;
-            onClose?.();
+            onClose?.(requests);
         });
     }
     window.acornDetails = {
-        close(restore = true) { if (!restore) trigger = undefined; dialog()?.close(); },
+        // `restore = false` is for closes that leave the page, which keep neither the trigger's focus nor its scroll place.
+        close(restore = true) { if (!restore) { trigger = undefined; lockedScroll = undefined; } dialog()?.close(); },
         connect(callback) { onClose = callback; },
+        // Open once the drawer's content is drawn. Browsers order timers and frames differently (Safari can run
+        // either before the app draws), so both are tried, and drawing is awaited for up to 5 s.
+        request() {
+            requests += 1;
+            const id = requests;
+            const started = performance.now();
+            let done = false;
+            const attempt = () => {
+                if (done || id !== requests) return;
+                const ready = Boolean(dialog()?.querySelector("#details-title"));
+                if (ready) { done = true; window.acornDetails.open(); }
+                else if (performance.now() - started < 5000) setTimeout(attempt, 50);
+                else { done = true; window.acornDebugLog?.record("drawer", "gave up: content never drawn"); }
+            };
+            setTimeout(attempt, 0);
+            requestAnimationFrame(attempt);
+        },
+        requests: () => requests,
+        // Changes whenever the open logic does, so the debug log shows which copy a device is running.
+        version: "open-retry-1",
         open() {
             const panel = dialog();
             if (!panel?.querySelector("#details-title")) return;
             setup(panel);
             resize(panel, width, false);
             if (!panel.open) {
+                lockedScroll = { x: scrollX, y: scrollY };
                 previousOverflow = document.documentElement.style.overflow;
                 document.documentElement.style.overflow = "hidden";
                 panel.showModal();
+                keepScroll(lockedScroll);
             }
             panel.querySelector(".details-body")?.scrollTo(0, 0);
             panel.querySelector(".details-close")?.focus({ preventScroll: true });

@@ -9,7 +9,7 @@ use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{Icon, Route, ScrollTopButton};
 use acorn_core::util::MimeType;
 use acorn_schema::planning::Plan;
-use acorn_web::research_index::{Project, ResearchIndex};
+use acorn_web::research_index::Project;
 use acorn_web::{
     geospatial::Marker,
     media::Slide,
@@ -19,6 +19,7 @@ use acorn_web::{
 };
 use alloc::rc::Rc;
 use bon::Builder;
+use case::CaseExt;
 use dioxus::prelude::*;
 use serde_json::Value;
 
@@ -63,6 +64,14 @@ pub(crate) struct Detail {
     project: Option<Project>,
     /// Plan or Epic identifier, drawn by [`crate::planning::detail::PlanDetail`].
     plan: Option<String>,
+}
+/// Which detail a picked drawer tab belongs to: its title, path and plan, without its contents.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct DetailKey(String, Option<String>, Option<String>);
+impl From<&Detail> for DetailKey {
+    fn from(detail: &Detail) -> Self {
+        Self(detail.title.clone(), detail.path.clone(), detail.plan.clone())
+    }
 }
 impl Detail {
     pub(crate) fn file(file: &SuppliedFile, workspace: &Workspace) -> Self {
@@ -182,10 +191,28 @@ impl DetailTab {
 }
 #[component]
 fn ActivityOverview(value: Value) -> Element {
-    let has_more = value.get("sections").is_some_and(Value::is_object)
-        || !session::many(metadata(&value, "websites")).is_empty()
-        || !session::many(metadata(&value, "media")).is_empty()
-        || value.get("contact").is_some_and(Value::is_object);
+    // What "More activity details" holds, named in its summary so readers know what opening it shows.
+    let sections = value.get("sections").filter(|sections| sections.is_object());
+    let areas = sections
+        .and_then(|sections| sections.get("research"))
+        .and_then(|research| research.get("areas"))
+        .and_then(Value::as_array)
+        .is_some_and(|areas| !areas.is_empty());
+    let more = areas
+        .then(|| "Research areas".to_owned())
+        .into_iter()
+        .chain(sections.into_iter().flat_map(|sections| {
+            narrative_sections(sections)
+                .into_iter()
+                .map(|(name, _, _)| acorn_web::presentation::label(name).to_capitalized())
+        }))
+        .chain((!session::many(metadata(&value, "websites")).is_empty()).then(|| "Related links".to_owned()))
+        .chain((!session::many(metadata(&value, "media")).is_empty()).then(|| "Media".to_owned()))
+        .chain(value.get("contact").is_some_and(Value::is_object).then(|| "Contact".to_owned()))
+        .collect::<Vec<_>>();
+    let has_more = !more.is_empty();
+    let more_summary = more.join(" · ");
+    let more_unit = if more.len() == 1 { "section" } else { "sections" };
     let identifiers = ["doi", "handle", "raid", "swhid", "ror"]
         .into_iter()
         .flat_map(|field| session::many(metadata(&value, field)))
@@ -222,7 +249,15 @@ fn ActivityOverview(value: Value) -> Element {
                 p { class: "details-description details-lead", "{focus}" }
             }
         }
-        if has_more { details { class: "activity-more", summary { "More activity details" }
+        if has_more { details { class: "card section-card activity-more",
+            summary { class: "section-card-summary", title: "Show or hide more activity details",
+                span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "book" } }
+                span { class: "activity-more-heading",
+                    span { class: "section-card-title", "More activity details" }
+                    span { class: "activity-more-contents", "{more_summary}" }
+                }
+                span { class: "section-card-meta", "{more.len()} {more_unit}" }
+            }
             if let Some(sections) = value.get("sections").filter(|sections| sections.is_object()) {
                 if let Some(areas) = sections.get("research").and_then(|research| research.get("areas")).and_then(Value::as_array) { if !areas.is_empty() {
                     h3 { class: "details-section-title", "Research areas" }
@@ -267,8 +302,13 @@ fn ActivityOverview(value: Value) -> Element {
 #[component]
 pub(crate) fn DetailsDrawer() -> Element {
     let mut drawer = use_context::<Signal<Option<Detail>>>();
-    let mut tab = use_signal(DetailTab::default);
+    // The tab the reader picked, with the detail it was picked for; any other detail opens on its default tab, so a new
+    // detail draws once instead of again after a tab change.
+    let mut picked = use_signal(|| None::<(DetailKey, DetailTab)>);
     let workspace = use_context::<Signal<Workspace>>();
+    // Rendering reads these instead of the workspace, so a new selection alone does not redraw the drawer.
+    let content = use_context::<crate::WorkspaceContent>().0;
+    let research = use_context::<crate::SharedResearchIndex>();
     let mut input = use_context::<Signal<String>>();
     let nav = use_navigator();
     let route = use_route::<Route>();
@@ -276,17 +316,29 @@ pub(crate) fn DetailsDrawer() -> Element {
     let mut current = use_signal(|| route.clone());
     use_future(move || async move {
         let mut channel = script::details_channel();
-        while channel.recv::<Value>().await.is_ok() {
+        while let Ok(seen) = channel.recv::<u64>().await {
+            // A close reported after a newer open request belongs to the drawer the reader already replaced.
+            let latest = script::details_requests().await.unwrap_or(seen);
+            let superseded = latest > seen;
+            script::debug_note(&format!(
+                "drawer close message (open {seen}, latest {latest}){}",
+                if superseded { ", ignored" } else { ", clearing the drawer" }
+            ));
             // Closing a plan opened from a Planning link drops its parameters, as if the tab itself were opened.
-            let closed = drawer.peek().as_ref().and_then(|detail| detail.plan.clone());
+            let closed = drawer.peek().as_ref().filter(|_| !superseded).and_then(|detail| detail.plan.clone());
             let shown = current.peek().clone();
             let unlinked = match (shown, closed) {
                 | (Route::Planning { query }, Some(plan)) if query.pplan == plan => Some(query.ptab),
                 | _ => None,
             };
-            drawer.set(None);
+            if !superseded {
+                drawer.set(None);
+            }
             if let Some(ptab) = unlinked {
+                // The router scrolls to the top on every navigation; closing the drawer returns the reader to the same place.
+                let (x, y) = script::page_scroll();
                 nav.replace(Route::from(planning::PlanningQuery { ptab, ..Default::default() }));
+                script::restore_scroll(x, y);
             }
         }
     });
@@ -298,12 +350,13 @@ pub(crate) fn DetailsDrawer() -> Element {
             | _ => false,
         };
         if drawer.peek().is_some() && !linked {
+            script::debug_note("route changed, clearing the drawer");
             script::close_details(false);
             drawer.set(None);
         }
     }));
     let detail = drawer();
-    let snapshot = workspace();
+    let snapshot = content();
     let image_src = detail
         .as_ref()
         .and_then(|detail| detail.path.as_deref())
@@ -314,25 +367,42 @@ pub(crate) fn DetailsDrawer() -> Element {
     let tabbed = !standalone || planned;
     let tabs = if planned { DetailTab::PLAN } else { DetailTab::FILE };
     let visible = detail.is_some();
+    let shown = detail.as_ref().map(DetailKey::from);
+    let default_tab = if planned { DetailTab::Plan } else { DetailTab::Preview };
+    let tab = picked()
+        .filter(|(key, _)| Some(key) == shown.as_ref())
+        .map_or(default_tab, |(_, tab)| tab);
     use_effect(use_reactive((&detail,), move |(detail,)| {
+        script::debug_note(&format!(
+            "drawer drawn with {}",
+            detail.as_ref().map_or("nothing", |detail| detail.title.as_str())
+        ));
         if detail.is_some() {
-            tab.set(
-                detail
-                    .as_ref()
-                    .and_then(|detail| detail.plan.as_ref())
-                    .map_or(DetailTab::Preview, |_| DetailTab::Plan),
-            );
+            // Every new detail opens the drawer, which may have closed before the app heard of it.
+            script::open_details();
             script::scroll_details_to_top();
         }
     }));
     use_effect(use_reactive((&visible,), move |(visible,)| {
-        if visible {
-            script::open_details();
-        } else {
+        if !visible {
+            picked.set(None);
             script::close_details_default();
         }
     }));
-    let index = ResearchIndex::from(&snapshot);
+    // Indexing every activity is costly on slow devices, so it runs only for an open activity's related list.
+    let related = detail
+        .as_ref()
+        .filter(|detail| detail.value.is_some())
+        .and_then(|detail| detail.path.as_deref())
+        .map(|path| {
+            research
+                .of(&snapshot)
+                .related(path)
+                .into_iter()
+                .map(|activity| (activity.title.clone(), activity.path.clone()))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
     rsx! {
         dialog { id: "details-drawer", class: "details-drawer", "aria-labelledby": "details-title",
             div { class: "details-resize", role: "separator", tabindex: "0", "aria-label": "Resize details drawer", "aria-orientation": "vertical", "aria-valuemin": "360", "aria-valuemax": "1200", "aria-valuenow": "640", title: "Drag to resize · Left/Right arrows to adjust width" }
@@ -350,12 +420,12 @@ pub(crate) fn DetailsDrawer() -> Element {
                         button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, Icon { name: "x" } }
                     }
                 }
-                if tabbed { Tabs { label: "Details view", prefix: "details", class: "details-tabs", panels: TabPanels::Shared("details-panel".into()), selected: tab().name().to_owned(),
+                if tabbed { Tabs { label: "Details view", prefix: "details", class: "details-tabs", panels: TabPanels::Shared("details-panel".into()), selected: tab.name().to_owned(),
                     items: tabs.iter().map(|item| TabItem::new(item.name(), item.label(), Some(item.icon()))).collect::<Vec<_>>(),
-                    onselect: move |name: String| { if let Some(next) = tabs.iter().find(|item| item.name() == name) { tab.set(*next); } } } }
-                div { id: "details-panel", class: "details-body", role: if tabbed { "tabpanel" } else { "region" }, "aria-labelledby": if tabbed { format!("details-tab-{}", tab().name()) } else { "details-title".to_string() }, tabindex: "0",
-                    if let Some(plan) = &detail.plan { planning::detail::PlanDetail { id: plan.clone(), tab: tab() } }
-                    else { match tab() {
+                    onselect: move |name: String| { if let (Some(next), Some(key)) = (tabs.iter().find(|item| item.name() == name), shown.clone()) { picked.set(Some((key, *next))); } } } }
+                div { id: "details-panel", class: "details-body", role: if tabbed { "tabpanel" } else { "region" }, "aria-labelledby": if tabbed { format!("details-tab-{}", tab.name()) } else { "details-title".to_string() }, tabindex: "0",
+                    if let Some(plan) = &detail.plan { planning::detail::PlanDetail { id: plan.clone(), tab } }
+                    else { match tab {
                         | DetailTab::Source => rsx! {
                             p { class: "small muted", "Read-only preview · {detail.source.len()} UTF-8 bytes" }
                             CodeEditor { id: "drawer-source", label: "Source preview", hide_popout: true, value: detail.source.clone(), language: detail.language.clone(), rows: 24, readonly: true, diagnostics: detail.checks.as_ref().and_then(|checks| checks["diagnostics"].as_array().cloned()).unwrap_or_default(), oninput: |_| {} }
@@ -412,13 +482,13 @@ pub(crate) fn DetailsDrawer() -> Element {
                             } else if let Some(value) = &detail.value {
                                 if let Some(path) = detail.path.as_deref() { ImageGallery { slides: snapshot.slides(path, value), label: detail.title.clone() } }
                                 ActivityOverview { value: value.clone() }
-                                if let Some(path) = detail.path.as_deref() { if !index.related(path).is_empty() {
+                                if !related.is_empty() {
                                     h3 { class: "details-section-title", "Related activities" }
                                     p { class: "small muted", "Listed in this activity's related metadata." }
-                                    for activity in index.related(path) { if let Some(file) = snapshot.files.iter().find(|file| file.path == activity.path) {
-                                        {let next = Detail::file(file, &snapshot); rsx! { button { class: "details-related", onclick: move |_| open(drawer, next.clone()), strong { "{activity.title}" } small { "{activity.path}" } } }}
+                                    for (title, path) in &related { if let Some(file) = snapshot.files.iter().find(|file| &file.path == path) {
+                                        {let next = Detail::file(file, &snapshot); rsx! { button { class: "details-related", onclick: move |_| open(drawer, next.clone()), strong { "{title}" } small { "{path}" } } }}
                                     } }
-                                } }
+                                }
                             } else if let Some(src) = image_src {
                                 img { class: "details-standalone-image", src, alt: detail.title.clone() }
                             } else { div { class: "details-empty", Icon { name: "code" } h3 { "File preview" } p { "Open Source to read this file. Its original content is preserved." } } }
@@ -578,7 +648,13 @@ fn narrative_sections(sections: &Value) -> Vec<(&str, Vec<&str>, bool)> {
     narrative
 }
 pub(crate) fn open(mut drawer: Signal<Option<Detail>>, detail: Detail) {
+    script::debug_note(&format!("open activity: {}", detail.title));
     script::remember_details_focus();
+    // The same detail again changes nothing to render, so the drawer is asked to open here.
+    let unchanged = drawer.peek().as_ref() == Some(&detail);
+    if unchanged {
+        script::open_details();
+    }
     drawer.set(Some(detail));
 }
 

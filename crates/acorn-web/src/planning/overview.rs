@@ -3,9 +3,11 @@ use super::bookmarks::{Bookmark, BookmarkGroup, BookmarkToggle, Bookmarks, Missi
 use super::phases::{cards, choice_width, gaps, ImpactMeter, PhaseCard};
 use super::{noun, use_shown_planning, WikiScope};
 use crate::details::{self, Detail};
+use crate::script;
 use crate::ui::{ChoiceField, Icon, Route, ToggleField};
 use crate::workspace::{matches_tags, tag_palette, ModeLabel, TagFilter};
 use acorn_core::Diagnostic;
+use acorn_schema::agent::FrontMatter;
 use acorn_schema::planning::{Impact, Kind, Plan, Portfolio, PrioritySource, RankedPlan, Source, SourceMode, Status, WikiKey};
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
@@ -13,7 +15,7 @@ use acorn_web::session::{self, Planning, Workspace};
 use acorn_web::util::constants::planning::WIKI_COLORS;
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
-use core::cmp::Ordering;
+use core::cmp::{Ordering, Reverse};
 use core::str::FromStr;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
@@ -36,6 +38,10 @@ pub(crate) enum PlanSort {
     Status,
     /// Impact, most impactful first.
     Impact,
+    /// Front matter `created` date, newest first; plans without one follow.
+    Created,
+    /// Front matter `updated` date, newest first; plans without one follow.
+    Updated,
     /// Bucket, wiki root and path.
     Path,
 }
@@ -112,22 +118,26 @@ impl PlanSort {
     /// Toolbar icon, matching the Portfolio sort buttons where the meaning is shared.
     fn icon(self) -> &'static str {
         match self {
+            | Self::Created => "calendar",
             | Self::Id => "sort-id",
             | Self::Impact => "chart",
             | Self::Path => "file",
             | Self::Priority => "flag",
             | Self::Status => "check",
             | Self::Title => "sort-title",
+            | Self::Updated => "history",
         }
     }
     fn label(self) -> &'static str {
         match self {
+            | Self::Created => "Created",
             | Self::Id => "ID",
             | Self::Impact => "Impact",
             | Self::Path => "Source path",
             | Self::Priority => "Priority",
             | Self::Status => "Status",
             | Self::Title => "Title",
+            | Self::Updated => "Updated",
         }
     }
 }
@@ -170,6 +180,10 @@ fn compare(sort: PlanSort, left: &Row<'_>, right: &Row<'_>) -> Ordering {
         let code = row.plan.code();
         (code.is_none(), code)
     };
+    let newest = |date: &Option<String>| {
+        let instant = date.as_deref().and_then(FrontMatter::instant);
+        (instant.is_none(), Reverse(instant))
+    };
     let impact = |row: &Row<'_>| u8::from(row.plan.frontmatter.impact.unwrap_or(Impact::NotAssessed));
     let path = |row: &Row<'_>| {
         (
@@ -179,12 +193,14 @@ fn compare(sort: PlanSort, left: &Row<'_>, right: &Row<'_>) -> Ordering {
         )
     };
     match sort {
+        | PlanSort::Created => newest(&left.plan.frontmatter.created).cmp(&newest(&right.plan.frontmatter.created)),
         | PlanSort::Id => code(left).cmp(&code(right)),
         | PlanSort::Impact => impact(left).cmp(&impact(right)),
         | PlanSort::Path => path(left).cmp(&path(right)),
         | PlanSort::Priority => Ordering::Equal,
         | PlanSort::Status => urgency(left).cmp(&urgency(right)),
         | PlanSort::Title => left.plan.title().to_lowercase().cmp(&right.plan.title().to_lowercase()),
+        | PlanSort::Updated => newest(&left.plan.frontmatter.updated).cmp(&newest(&right.plan.frontmatter.updated)),
     }
 }
 /// Rows grouped by wiki root in order of first appearance, each keeping the arranged row order.
@@ -235,6 +251,8 @@ pub(crate) fn Overview(selected: String) -> Element {
     let mut status_filter = use_signal(|| None::<Status>);
     let mut impact = use_signal(|| None::<Impact>);
     let mut grouped = use_signal(|| false);
+    // `list` shows each plan as its head line only; `cards` adds the next phase, stats and source.
+    let mut layout = use_signal(|| "cards");
     let mut tags = use_signal(BTreeSet::<String>::new);
     let tag_match_all = use_signal(|| false);
     let tag_sort = use_signal(|| "name");
@@ -283,6 +301,7 @@ pub(crate) fn Overview(selected: String) -> Element {
         let ready = plan.phases.iter().filter(|phase| phase.status == Status::Ready).count();
         let blocked = plan.phases.iter().filter(|phase| phase.status == Status::Blocked).count();
         let phase_noun = if plan.phases.len() == 1 { "phase" } else { "phases" };
+        let last_phase = plan.is_quick_win();
         let children = portfolio.epic_children(plan).len();
         let warnings = diagnostics.for_plan(plan).len();
         let mode = source_mode(&portfolio.sources, plan)
@@ -293,18 +312,22 @@ pub(crate) fn Overview(selected: String) -> Element {
         let wiki = plan.wiki_color(&roots, WIKI_COLORS);
         let code = plan.code();
         rsx! {
-            li { key: "{id}", class: if highlighted.is_some() { "planning-plan planning-top" } else { "planning-plan" }, "data-kind": "{plan.kind}", "data-top": top.map(|rank| rank.to_string()), "data-wiki": wiki.map(|index| index.to_string()),
+            li { key: "{id}", class: if highlighted.is_some() { "planning-plan planning-top" } else { "planning-plan" }, "data-kind": "{plan.kind}", "data-top": top.map(|rank| rank.to_string()), "data-wiki": wiki.map(|index| index.to_string()), "data-last-phase": last_phase.then_some("true"),
                 button { r#type: "button", "aria-pressed": selected == id, "aria-haspopup": "dialog", title: "Open plan details", onclick: move |_| {
                     let snapshot = workspace.peek();
                     if let Some(found) = snapshot.planning().portfolio.plans.iter().find(|plan| plan.id.as_str() == target) { details::open(drawer, Detail::plan(found, &snapshot)); }
+                    // The router scrolls to the top on every push; opening a plan keeps the reader's place in the list.
+                    let (x, y) = script::page_scroll();
                     nav.push(Route::from(super::PlanningQuery { ptab: super::TabType::Overview.name().into(), pplan: target.clone(), pphase: String::new() }));
+                    script::restore_scroll(x, y);
                 },
                     span { class: "planning-plan-head",
                         if let Some(rank) = top { span { class: "planning-top-badge", title: "Top priority {rank}", span { class: "planning-top-rank", "#{rank}" } span { class: "planning-top-label", "Priority" } } }
                         span { class: "planning-kind", if plan.kind == Kind::Epic { "Epic" } else { "Plan" } }
                         if let Some(code) = code { span { class: "planning-plan-code", title: if plan.kind == Kind::Epic { "Epic ID" } else { "Plan ID (phase prefix)" }, "{code}" } }
                         if plan.kind == Kind::Epic { ImpactMeter { impact: plan.frontmatter.impact, labeled: true } }
-                        strong { "{plan.title()}" }
+                        if last_phase { span { class: "planning-last-phase", title: "One phase left and not blocked: a likely quick win", "Last phase" } }
+                        strong { title: "{plan.title()}", "{plan.title()}" }
                         if let Some(value) = status(plan) { span { class: "catalog-activity-status", "data-status": "{value}", "{status_label(value)}" } }
                     }
                     span { class: "planning-plan-meta",
@@ -374,14 +397,14 @@ pub(crate) fn Overview(selected: String) -> Element {
                 summary { Icon { name: "settings" } "Settings" }
                 div { class: "options",
                     SearchField { label: "Filter plans", placeholder: "Titles, descriptions, paths, tags or packages…", query, options: search_options, error: arranged.as_ref().err().cloned() }
-                    ChoiceField { label: "Status", value: status_filter().map(|value| value.to_string()).unwrap_or_default(), choices: status_choices, width: 96, widths: status_widths, onchange: move |value: String| status_filter.set(parse_choice(&value)) }
+                    ChoiceField { label: "Status", value: status_filter().map(|value| value.to_string()).unwrap_or_default(), choices: status_choices, width: 96, widths: status_widths, page: 4, onchange: move |value: String| status_filter.set(parse_choice(&value)) }
                     ChoiceField { label: "Kind", value: kind().map(|value| value.to_string()).unwrap_or_default(), choices: kind_choices, width: 72, widths: Vec::new(), onchange: move |value: String| kind.set(parse_choice(&value)) }
                     ChoiceField { label: "Impact", value: impact().map(|value| value.to_string()).unwrap_or_default(), choices: impact_choices, width: 80, widths: impact_widths, onchange: move |value: String| impact.set(parse_choice(&value)) }
                     div { class: "planning-toggles",
                         ToggleField { label: "Group by wiki", checked: grouped(), disabled: false, onchange: move |value: bool| grouped.set(value) }
                     }
                     div { class: "actions",
-                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); sort.set(PlanSort::default()); descending.set(false); kind.set(None); status_filter.set(None); impact.set(None); grouped.set(false); tags.set(BTreeSet::new()); }, "Reset" }
+                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); sort.set(PlanSort::default()); descending.set(false); kind.set(None); status_filter.set(None); impact.set(None); grouped.set(false); layout.set("cards"); tags.set(BTreeSet::new()); }, "Reset" }
                     }
                 }
             }
@@ -390,6 +413,10 @@ pub(crate) fn Overview(selected: String) -> Element {
             div { class: "catalog-toolbar planning-toolbar",
                 p { class: "planning-count", role: "status", "{shown.len()} of {rows.len()} plans and Epics" }
                 div { class: "actions catalog-view-controls",
+                    div { class: "catalog-layout", role: "group", "aria-label": "Plan layout",
+                        button { r#type: "button", "aria-label": "List", title: "List view: one line per plan", "aria-pressed": layout() == "list", onclick: move |_| layout.set("list"), Icon { name: "list" } }
+                        button { r#type: "button", "aria-label": "Cards", title: "Cards view", "aria-pressed": layout() == "cards", onclick: move |_| layout.set("cards"), Icon { name: "portfolio" } }
+                    }
                     div { class: "catalog-sort", role: "group", "aria-label": "Sort plans",
                         for choice in PlanSort::iter() {
                             button { r#type: "button", "aria-label": "Sort by {choice.label()}", title: "Sort by {choice.label()}", "aria-pressed": sort() == choice, onclick: move |_| { sort.set(choice); descending.set(false); }, Icon { name: choice.icon() } }
@@ -406,7 +433,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                     summary { title: "Show or hide Epics",
                         h3 { span { class: "planning-group-name", Icon { name: "portfolio" } "Epics" } span { class: "planning-column-count", "{epic_rows.len()}" } }
                     }
-                    ol { class: "planning-plans", "aria-label": "Epics", for row in epic_rows.iter() { {row_view(row)} } }
+                    ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Epics", for row in epic_rows.iter() { {row_view(row)} } }
                 }
             }
             if grouped() {
@@ -415,11 +442,11 @@ pub(crate) fn Overview(selected: String) -> Element {
                         summary { title: "Show or hide plans in {key.label()}",
                             h3 { span { class: "planning-group-name", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{key.label()}" } span { class: "planning-column-count", "{members.len()}" } }
                         }
-                        ol { class: "planning-plans", "aria-label": "Plans in {key.label()}", for row in members.iter() { {row_view(row)} } }
+                        ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans in {key.label()}", for row in members.iter() { {row_view(row)} } }
                     }
                 }
             } else {
-                ol { class: "planning-plans", "aria-label": "Plans", for row in plan_rows.iter() { {row_view(row)} } }
+                ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans", for row in plan_rows.iter() { {row_view(row)} } }
             }
             if chosen.is_none() && !selected.is_empty() { p { role: "status", class: "status", "The linked plan is not in the loaded workspace." } }
         }

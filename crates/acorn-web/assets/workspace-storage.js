@@ -208,11 +208,14 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         assets()?.retain(new Set(files.map((file) => file.content).filter((content) => assets().is(content))));
         return workspace;
     };
-    // An update omits `workspace` (metadata) or `paths` when they are unchanged; without a baseline for them it is incomplete.
+    // An update omits `workspace` (metadata) or `paths` when they are unchanged, and leaves `validations` out of its metadata
+    // when they are unchanged; without a baseline for what it omits it is incomplete.
     const resolveChanges = (update) => {
         const changed = new Map((Array.isArray(update?.changed) ? update.changed : []).map((file) => [file.path, file.content]));
         const paths = Array.isArray(update?.paths) ? update.paths : baselinePaths;
-        const metadata = update?.workspace ?? baselineMetadata;
+        const given = update?.workspace;
+        const kept = baselineMetadata?.validations;
+        const metadata = !given ? baselineMetadata : "validations" in given ? given : kept ? { ...given, validations: kept } : null;
         const files = (paths ?? []).map((path) => ({ path, content: changed.has(path) ? changed.get(path) : baseline.get(path) }));
         const manifests = update?.manifests && typeof update.manifests === "object" ? update.manifests : null;
         return paths && metadata && files.every((file) => typeof file.content === "string") ? { ...metadata, files, manifests } : null;

@@ -42,7 +42,7 @@ try {
     await page.getByText("1 added lines · 1 removed lines", { exact: true }).waitFor();
     await page.locator('nav a[title="Home"]').click();
     await page.getByRole("button", { name: "Try Sample Data" }).click();
-    await page.locator(".activity-table tbody tr").first().waitFor();
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().waitFor();
     await page.locator('nav a[title="Geospatial"]').click();
     await page.locator("#geospatial-map canvas").waitFor({ timeout: 60000 });
     await page.locator(".organization-table tbody button").first().click();
@@ -61,7 +61,7 @@ try {
     await writeFile(uiPath, originalUi.replace('"Plant an acorn, grow your science 🌱"', '"Plant an acorn, grow your science 🌱 · hot reload"'));
     await page.getByText("Plant an acorn, grow your science 🌱 · hot reload").waitFor({ timeout: 60000 });
     await page.locator('nav a[title="Portfolio"]').click();
-    await page.locator(".activity-table tbody tr").first().waitFor();
+    await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").first().waitFor();
     await writeFile(appCssPath, `${originalAppCss}\n:root { --abw-hmr-check: updated; }\n`);
     await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--abw-hmr-check").trim() === "updated", null, { timeout: 60000 });
     await page.locator('nav a[title="About"]').click();

@@ -1,11 +1,16 @@
 //! ACORN's Dioxus browser composition root
 extern crate alloc;
+use acorn_schema::pid::{Identifier, PID};
 pub(crate) use acorn_web::media;
+use acorn_web::research_index::ResearchIndex;
 use acorn_web::session::{BodyState, BucketStorage, FileSet, StorageBaseline, StoredChanges, SuppliedFile, Workspace};
 pub(crate) use acorn_web::url_intent;
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::rc::Rc;
 use alloc::sync::Arc;
+use core::cell::RefCell;
 use dioxus::prelude::*;
+use strum::IntoEnumIterator;
 
 mod assistant;
 mod bot;
@@ -47,6 +52,31 @@ struct BodyFetch {
 struct BodyFetches(Signal<BTreeMap<String, BodyFetch>>);
 #[derive(Clone, Copy)]
 struct RecoveryTimedOut(Signal<bool>);
+/// The research index of [`WorkspaceContent`], shared and built only when a view asks for it, since building it is
+/// costly on slow devices and most workspace changes happen where no view needs it.
+#[derive(Clone, Default)]
+struct SharedResearchIndex(Rc<RefCell<Option<IndexedContent>>>);
+/// Workspace content and the research index built from it.
+type IndexedContent = (Workspace, Rc<ResearchIndex>);
+/// The workspace without its selection, for views that ignore it, so picking an activity does not rerun them.
+#[derive(Clone, Copy)]
+struct WorkspaceContent(Memo<Workspace>);
+impl SharedResearchIndex {
+    /// The index of `content`, reused while `content` is unchanged and built again when it is not.
+    fn of(&self, content: &Workspace) -> Rc<ResearchIndex> {
+        let cached = self
+            .0
+            .borrow()
+            .as_ref()
+            .filter(|(seen, _)| seen == content)
+            .map(|(_, index)| Rc::clone(index));
+        cached.unwrap_or_else(|| {
+            let index = Rc::new(ResearchIndex::from(content));
+            *self.0.borrow_mut() = Some((content.clone(), Rc::clone(&index)));
+            index
+        })
+    }
+}
 /// Notification cards for bucket body fetches: progress while files arrive, then any files that stayed unavailable
 /// until dismissed. Drawn first in the workspace's notification stack, so it follows the app theme and transient
 /// notifications queue below it.
@@ -113,6 +143,12 @@ fn app() -> Element {
     // Views derived from files alone read this memo, so selection and validation changes do not rebuild them.
     let file_set = use_memo(move || FileSet::from(&*workspace.read()));
     use_context_provider(|| file_set);
+    let content = use_memo(move || Workspace {
+        selected: None,
+        ..workspace.read().clone()
+    });
+    use_context_provider(|| WorkspaceContent(content));
+    use_context_provider(SharedResearchIndex::default);
     use_effect(move || {
         let files = file_set.read();
         let references = files
@@ -135,6 +171,11 @@ fn app() -> Element {
         while let Ok(entry) = channel.recv::<url_intent::UrlEntry>().await {
             url_entry.set(Some(entry));
         }
+    });
+    // Usually done before a first restore, sample or upload builds the research index; nothing waits for it, so a
+    // background tab, which pauses the frames it yields to, delays only this.
+    use_future(move || async move {
+        warm_identifier_patterns().await;
     });
     use_future(move || async move {
         let saved = script::restore_workspace_snapshot().await;
@@ -171,9 +212,14 @@ fn app() -> Element {
                 )
             })
             .collect();
-            session.set(checked.content());
             persisted.set(stored);
-            workspace.set(checked);
+            // A sample or upload loaded while this restore was reading and revalidating stays; the saved copy then
+            // serves only as the baseline for its first save.
+            let untouched = *workspace.peek() == acorn_web::session::Workspace::default();
+            if untouched {
+                session.set(checked.content());
+                workspace.set(checked);
+            }
         }
         restored.set(true);
         // `remote` buckets restore from their manifests alone; their bodies are fetched again from the pinned commits.
@@ -323,6 +369,7 @@ fn app() -> Element {
         document::Link { rel: "license", title: "KaTeX license", href: asset!("/assets/vendor/katex.LICENSE") }
         document::Link { rel: "license", title: "Pikchr license", href: asset!("/assets/vendor/pikchr/LICENSE") }
         document::Link { id: "app-stylesheet", rel: "stylesheet", href: asset!("/assets/app.css") }
+        document::Script { src: asset!("/assets/debug-log.js") }
         document::Script { src: asset!("/assets/url-state.js") }
         document::Script { r#type: "module", src: asset!("/assets/window-sync.js") }
         document::Script { src: asset!("/assets/effects.js"), "data-worker": asset!("/assets/worker.js") }
@@ -491,7 +538,18 @@ async fn hydrate(
 fn main() {
     // The operation worker loads this same payload; only a document hosts the interface.
     if js_sys::Reflect::has(&js_sys::global(), &"document".into()).unwrap_or(false) {
+        script::report_panics();
         dioxus::launch(app);
+    }
+}
+/// Compile the identifier patterns one type at a time, yielding between types. The first research index build
+/// otherwise compiles them all in one go, which holds the main thread for about a second on slow tablets. An unknown
+/// identifier tries every type, so it goes last, once each type's patterns are ready.
+async fn warm_identifier_patterns() {
+    for kind in PID::iter().filter(|kind| *kind != PID::Unknown).chain([PID::Unknown]) {
+        let placeholder = Identifier { kind, value: "0".to_owned() };
+        let _ = placeholder.normalized();
+        let _ = script::yield_main_thread().await;
     }
 }
 

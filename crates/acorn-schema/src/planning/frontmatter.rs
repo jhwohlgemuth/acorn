@@ -7,7 +7,9 @@ use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::time::Hours;
 use acorn_core::{Diagnostic, Severity};
 use core::str::FromStr;
-use jiff::{civil::Date, Timestamp};
+use jiff::civil::{Date, Time};
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use serde_json::{Map, Value};
 
 /// Field reader that reports invalid values at their front matter line.
@@ -75,6 +77,30 @@ impl Decoder<'_> {
     }
 }
 impl FrontMatter {
+    /// Instant a front matter date names, for ordering: a zoned RFC 3339 timestamp as written, a `YYYY-MM-DD` date at
+    /// midnight UTC; nothing when [`FrontMatter::is_valid_date`] rejects it.
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::agent::FrontMatter;
+    ///
+    /// let day = FrontMatter::instant("2026-12-10").unwrap();
+    /// let morning = FrontMatter::instant("2026-12-10T08:30:00-05:00").unwrap();
+    /// assert!(day < morning);
+    /// assert!(FrontMatter::instant("2026-12-10T08:30:00").is_none());
+    /// ```
+    pub fn instant(value: &str) -> Option<Timestamp> {
+        let date_only = value.len() == 10;
+        if date_only {
+            value
+                .parse::<Date>()
+                .ok()
+                .and_then(|date| TimeZone::UTC.to_timestamp(date.to_datetime(Time::midnight())).ok())
+        } else if value.contains('T') {
+            value.parse::<Timestamp>().ok()
+        } else {
+            None
+        }
+    }
     /// Whether `value` is a well-formed Epic ID: `E-` and two to six uppercase ASCII letters.
     /// ### Example
     /// ```rust
@@ -100,8 +126,7 @@ impl FrontMatter {
     /// assert!(!FrontMatter::is_valid_date("2026-12-10T08:30:00"));
     /// ```
     pub fn is_valid_date(value: &str) -> bool {
-        let date_only = value.len() == 10 && value.parse::<Date>().is_ok();
-        date_only || (value.contains('T') && value.parse::<Timestamp>().is_ok())
+        Self::instant(value).is_some()
     }
     /// Decode plan front matter one field at a time so an invalid value is dropped with a diagnostic instead of rejecting the plan.
     ///

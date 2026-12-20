@@ -146,7 +146,9 @@ struct StoredMetadata<'a> {
     selected: &'a Option<String>,
     skipped: usize,
     source: &'a Option<WorkspaceSource>,
-    validations: &'a BTreeMap<String, Value>,
+    /// Omitted when storage already holds these results: they outweigh the rest of the record many times over, and storage keeps its copy when an update leaves them out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    validations: Option<&'a BTreeMap<String, Value>>,
 }
 /// A selected file, with no absolute path or reusable directory authority.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -358,7 +360,7 @@ impl<'a> From<&'a Workspace> for StoredMetadata<'a> {
             selected: &workspace.selected,
             skipped: workspace.skipped,
             source: &workspace.source,
-            validations: &workspace.validations,
+            validations: Some(&workspace.validations),
         }
     }
 }
@@ -752,12 +754,19 @@ impl Workspace {
             })
             .map(|(prefix, bucket)| (prefix.as_str(), &bucket.manifest))
             .collect::<BTreeMap<_, _>>();
+        let validations_changed = saved.metadata.as_ref().is_none_or(|metadata| metadata.validations != self.validations);
         let persisted = metadata_changed || paths_changed || !changed.is_empty() || !manifests.is_empty();
         persisted.then(|| {
             let entries = [
                 Some(("changed", serde_json::json!(changed))),
                 (!manifests.is_empty()).then(|| ("manifests", serde_json::json!(manifests))),
-                metadata_changed.then(|| ("workspace", serde_json::json!(StoredMetadata::from(self)))),
+                metadata_changed.then(|| {
+                    let stored = StoredMetadata {
+                        validations: validations_changed.then_some(&self.validations),
+                        ..StoredMetadata::from(self)
+                    };
+                    ("workspace", serde_json::json!(stored))
+                }),
                 paths_changed.then(|| {
                     (
                         "paths",
@@ -1300,7 +1309,17 @@ impl Workspace {
     }
 }
 impl WorkspaceBucket {
-    /// Repository loader URL retaining the branch and file or directory selection.
+    /// Loader scope that reproduces this bucket from [`Self::load_url`]: `wiki` for a `.wiki` folder loaded from a repository URL
+    /// on its default branch, whose URL cannot name the folder without a branch; `bucket` otherwise.
+    pub fn load_scope(&self) -> &'static str {
+        let root_wiki = self.reference.is_empty() && self.source.path == ".wiki";
+        if root_wiki {
+            "wiki"
+        } else {
+            "bucket"
+        }
+    }
+    /// Repository loader URL retaining the branch and file or directory selection; load it with [`Self::load_scope`].
     pub fn load_url(&self) -> Option<String> {
         let source = &self.source;
         let path = if source.path.is_empty() {
@@ -1313,7 +1332,7 @@ impl WorkspaceBucket {
             let project = encoded_path(&source.project);
             project.and_then(|project| {
                 if self.reference.is_empty() {
-                    path.is_empty().then(|| format!("https://{root}/{project}"))
+                    (path.is_empty() || self.load_scope() == "wiki").then(|| format!("https://{root}/{project}"))
                 } else if self.reference.len() > 1024 || self.reference.chars().any(char::is_control) {
                     None
                 } else {

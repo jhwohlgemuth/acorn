@@ -16,7 +16,7 @@ use acorn_web::util::constants::SKIPPED_FOLDER_LIMIT;
 use acorn_web::{
     operations::{Request, Tool},
     presentation::{items, text},
-    research_index::{CatalogSort, Project, ResearchIndex},
+    research_index::{CatalogSort, Project},
     search::{SearchOptions, SearchPattern},
     session::{
         self, BodyState, BucketStorage, FileSet, ManifestEntry, RefreshConflict, Resolution, Selection, SuppliedFile, Workspace, WorkspaceBucket,
@@ -290,13 +290,14 @@ async fn batch_results(tool: Tool, template: Request, files: &[SuppliedFile]) ->
     results
 }
 #[component]
-fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketStorage)>) -> Element {
+fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, &'static str, BucketStorage)>) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
     let storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
     // Bytes each bucket keeps in browser storage, read again after every save.
     let kept = use_resource(move || async move {
-        let _saved = storage_status.read();
+        // Copied, not borrowed: a borrow held across the await below panics when a save sets the status meanwhile.
+        let _saved = storage_status();
         script::stored_bucket_bytes().await.unwrap_or_default()
     });
     // Bucket whose storage mode is changing, with files fetched so far and the total to fetch.
@@ -429,7 +430,7 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketS
                             crate::snapshot::SnapshotSave { source: Some(bucket.source.clone()), disabled: loading }
                             div { class: "actions bucket-source-actions",
                                 button { disabled: loading || bucket.load_url().is_none(), title: if bucket.load_url().is_none() { "Reload the original URL to restore this older bucket's branch selection" } else { "Review and refresh this source" }, onclick: move |_| {
-                                    if let Some(url) = bucket.load_url() { onrefresh.call((url, bucket.reference.clone(), bucket.storage)); }
+                                    if let Some(url) = bucket.load_url() { onrefresh.call((url, bucket.reference.clone(), bucket.load_scope(), bucket.storage)); }
                                 }, "Refresh…" }
                                 button { class: "danger", disabled: loading, onclick: move |_| {
                                     let next = workspace().without_bucket(&prefix); input.set(next.content()); workspace.set(next);
@@ -606,7 +607,8 @@ pub(crate) fn LoadedFiles(
     let storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
     // Repository files saved with content other than their upstream body, read again after every save.
     let edited = use_resource(move || async move {
-        let _saved = storage_status.read();
+        // Copied, not borrowed: a borrow held across the await below panics when a save sets the status meanwhile.
+        let _saved = storage_status();
         script::edited_workspace_paths().await.unwrap_or_default()
     });
     let snapshot = workspace();
@@ -1063,8 +1065,8 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
         if !conflicts().is_empty() { RefreshConflicts { conflicts } }
         if !message().is_empty() { LoadStatus { text: message(), tone: message_tone(), ondismiss: move |_| message.set(String::new()) } }
         crate::local_source::LocalSources {}
-        BucketSources { loading: remote_loading(), onrefresh: move |(url, reference, storage): (String, String, BucketStorage)| {
-            remote_url.set(url); remote_ref.set(reference); remote_storage.set(storage); remote_open.set(true);
+        BucketSources { loading: remote_loading(), onrefresh: move |(url, reference, scope, storage): (String, String, &'static str, BucketStorage)| {
+            remote_url.set(url); remote_ref.set(reference); remote_scope.set(scope); remote_storage.set(storage); remote_open.set(true);
             script::notify_dashboard("Review the source and ref below, then choose Add / refresh bucket.", "info");
         } }
         if !workspace().files.is_empty() { LoadedFiles { summary: format!("{} loaded files", workspace().files.len()) } Link { to: Route::Page { page: "portfolio".into() }, "Explore Portfolio →" } }
@@ -1112,6 +1114,9 @@ pub(crate) fn planning_summary(sources: &[Source]) -> Option<String> {
 #[component]
 pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
+    // Read instead of the workspace while rendering, so picking an activity does not rerun this page.
+    let content = use_context::<crate::WorkspaceContent>().0;
+    let research = use_context::<crate::SharedResearchIndex>();
     let drawer = use_context::<Signal<Option<Detail>>>();
     let mut search = use_signal(String::new);
     let search_options = use_signal(SearchOptions::default);
@@ -1164,7 +1169,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             }
         }
     });
-    let snapshot = workspace();
+    let snapshot = content();
     let activities = snapshot.activities();
     let unvalidated = snapshot.unvalidated_activities();
     let listed = activities
@@ -1172,7 +1177,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .map(|(file, value)| (*file, *value, false))
         .chain(unvalidated.iter().map(|(file, value)| (*file, value, true)))
         .collect::<Vec<_>>();
-    let index = ResearchIndex::from(&snapshot);
+    let index = research.of(&snapshot);
     let tag_colors = tag_colors(&index.projects);
     let statuses = session::distribution(listed.iter().map(|(_, value, _)| session::activity_status(value)));
     let status_choices = core::iter::once(String::new()).chain(statuses.keys().cloned()).collect::<Vec<_>>();
@@ -1244,13 +1249,20 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let activity_noun = if filtered.len() == 1 { "activity" } else { "activities" };
     let project_noun = if project_count == 1 { "project" } else { "projects" };
     let record_noun = if activities.len() == 1 { "record" } else { "records" };
-    let selection = filtered
-        .iter()
-        .find(|(file, _, _)| Some(&file.path) == snapshot.selected.as_ref())
-        .or_else(|| filtered.first())
-        .copied();
     let invalid = snapshot.validations.values().filter(|value| value["valid"] != true).count();
     let current_tile_layout = tile_layout();
+    // Sort option the tile order matches; empty for a custom or freely placed layout, so no option is highlighted.
+    let dashboard_sort = if !current_tile_layout.positions.is_empty() {
+        ""
+    } else if current_tile_layout.order == TileLayout::default().order {
+        "original"
+    } else if current_tile_layout.order == current_tile_layout.sort_by_label(false).order {
+        "az"
+    } else if current_tile_layout.order == current_tile_layout.sort_by_label(true).order {
+        "za"
+    } else {
+        ""
+    };
     let visible_tile_count = current_tile_layout.order.iter().filter(|id| current_tile_layout.visible(id)).count();
     let visible_metrics = current_tile_layout
         .order
@@ -1350,29 +1362,34 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
             }
             TagFilter { counts: tag_counts.clone(), colors: tag_colors.iter().map(|(tag, color)| ((*tag).to_owned(), *color)).collect::<BTreeMap<_, _>>(), tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "activities", unit: "keywords", placeholder: "Filter keywords", empty: "No keywords in loaded activities" }
-            div { class: "catalog-toolbar", p { role: "status", "{filtered.len()} {activity_noun} in {project_count} {project_noun}" }
-                div { class: "actions catalog-view-controls",
-                    div { class: "catalog-layout", role: "group", "aria-label": "Portfolio layout",
-                        button { "aria-label": "List", title: "List view", "aria-pressed": layout() == "list", onclick: move |_| layout.set("list"), Icon { name: "list" } }
-                        button { "aria-label": "Cards", title: "Cards view", "aria-pressed": layout() == "cards", onclick: move |_| layout.set("cards"), Icon { name: "portfolio" } }
-                    }
-                    div { class: "catalog-sort", role: "group", "aria-label": "Sort activities",
-                        button { r#type: "button", "aria-label": "Sort by title", title: "Sort by title", "aria-pressed": sort() == "title", onclick: move |_| { sort.set("title"); descending.set(false); }, Icon { name: "sort-title" } }
-                        button { r#type: "button", "aria-label": "Sort by relevance", title: "Sort by relevance", "aria-pressed": sort() == "relevance", onclick: move |_| { sort.set("relevance"); descending.set(false); }, Icon { name: "search" } }
-                        button { r#type: "button", "aria-label": "Sort by type", title: "Sort by type", "aria-pressed": sort() == "type", onclick: move |_| { sort.set("type"); descending.set(false); }, Icon { name: "file" } }
-                        button { r#type: "button", "aria-label": "Sort by status", title: "Sort by status", "aria-pressed": sort() == "status", onclick: move |_| { sort.set("status"); descending.set(false); }, Icon { name: "check" } }
-                        button { r#type: "button", "aria-label": "Descending order", title: "Descending order", "aria-pressed": descending(), onclick: move |_| descending.toggle(),
-                            if descending() { Icon { name: "sort-desc" } } else { Icon { name: "sort-asc" } }
+            if !filtered.is_empty() { details { class: "card section-card portfolio-section catalog-activity-section", "aria-label": "Activities", open: true,
+                summary { class: "section-card-summary", title: "Show or hide activities",
+                    span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "file" } }
+                    h2 { class: "section-card-title", "Activities" }
+                    span { class: "section-card-meta", role: "status", "{filtered.len()} {activity_noun} in {project_count} {project_noun}" }
+                }
+                div { class: "catalog-toolbar",
+                    div { class: "actions catalog-view-controls",
+                        div { class: "catalog-layout", role: "group", "aria-label": "Portfolio layout",
+                            button { "aria-label": "List", title: "List view", "aria-pressed": layout() == "list", onclick: move |_| layout.set("list"), Icon { name: "list" } }
+                            button { "aria-label": "Cards", title: "Cards view", "aria-pressed": layout() == "cards", onclick: move |_| layout.set("cards"), Icon { name: "portfolio" } }
+                        }
+                        div { class: "catalog-sort", role: "group", "aria-label": "Sort activities",
+                            button { r#type: "button", "aria-label": "Sort by title", title: "Sort by title", "aria-pressed": sort() == "title", onclick: move |_| { sort.set("title"); descending.set(false); }, Icon { name: "sort-title" } }
+                            button { r#type: "button", "aria-label": "Sort by relevance", title: "Sort by relevance", "aria-pressed": sort() == "relevance", onclick: move |_| { sort.set("relevance"); descending.set(false); }, Icon { name: "search" } }
+                            button { r#type: "button", "aria-label": "Sort by type", title: "Sort by type", "aria-pressed": sort() == "type", onclick: move |_| { sort.set("type"); descending.set(false); }, Icon { name: "file" } }
+                            button { r#type: "button", "aria-label": "Sort by status", title: "Sort by status", "aria-pressed": sort() == "status", onclick: move |_| { sort.set("status"); descending.set(false); }, Icon { name: "check" } }
+                            button { r#type: "button", "aria-label": "Descending order", title: "Descending order", "aria-pressed": descending(), onclick: move |_| descending.toggle(),
+                                if descending() { Icon { name: "sort-desc" } } else { Icon { name: "sort-asc" } }
+                            }
                         }
                     }
                 }
-            }
-            if !filtered.is_empty() { section { class: "catalog-activity-section", "aria-label": "Activities", h2 { "Activities" }
                 div { class: "catalog-activity-grid", "data-layout": layout(),
                     if layout() == "list" {
                         for (file, value, dirty) in &filtered {
                             {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); let slide = snapshot.slides(&file.path, value).into_iter().next(); let project = index.projects.iter().find(|project| project.paths.contains(&file.path)); rsx! {
-                                button { r#type: "button", class: "card catalog-activity-row", "data-dirty": *dirty, onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                                button { r#type: "button", class: "card catalog-activity-row", "data-dirty": *dirty, "data-path": "{file.path}", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
                                     if *dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
                                     if let Some(slide) = slide { img { class: "catalog-activity-thumb", src: slide.src().to_owned(), alt: "" } }
                                     span { class: "catalog-activity-body",
@@ -1389,7 +1406,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                     } else {
                         for (file, value, dirty) in &filtered {
                             {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); let slide = snapshot.slides(&file.path, value).into_iter().next(); let project = index.projects.iter().find(|project| project.paths.contains(&file.path)); rsx! {
-                                button { r#type: "button", class: "card catalog-activity-card", "data-dirty": *dirty, onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                                button { r#type: "button", class: "card catalog-activity-card", "data-dirty": *dirty, "data-path": "{file.path}", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
                                     if *dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
                                     if let Some(slide) = slide { img { class: "catalog-activity-cover", src: slide.src().to_owned(), alt: "" } }
                                     span { class: "catalog-activity-card-body",
@@ -1410,15 +1427,32 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 } }
             }
             }
+            details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open: true,
+            summary { class: "section-card-summary", title: "Show or hide the dashboard",
+                span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "chart" } }
+                h2 { class: "section-card-title", "Dashboard" }
+                span { class: "section-card-meta", if visible_tile_count == PORTFOLIO_TILES.len() { "{visible_tile_count} tiles" } else { "{visible_tile_count} of {PORTFOLIO_TILES.len()} tiles" } }
+            }
             div { class: "dashboard-actions",
                 details { class: "dashboard-settings",
-                    summary { Icon { name: "settings" } "Dashboard settings" }
+                    summary { Icon { name: "settings" } "Settings" }
                     div { class: "dashboard-settings-content",
-                    div { class: "dashboard-sort", role: "group", "aria-label": "Sort dashboard tiles",
+                    div { class: "dashboard-sort",
                     span { class: "small muted", "Sort" }
-                    button { r#type: "button", disabled: !tile_ready(), "aria-pressed": tile_layout().positions.is_empty() && tile_layout().order == TileLayout::default().order, onclick: move |_| { let next = tile_layout().restore_order(); tile_layout.set(next.clone()); notify_dashboard_kind("Original tile order restored.", "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } }); }, "Original" }
-                    button { r#type: "button", disabled: !tile_ready(), "aria-pressed": tile_layout().positions.is_empty() && tile_layout().order == tile_layout().sort_by_label(false).order, onclick: move |_| { let next = tile_layout().sort_by_label(false); tile_layout.set(next.clone()); notify_dashboard_kind("Dashboard sorted A–Z.", "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } }); }, "A–Z" }
-                    button { r#type: "button", disabled: !tile_ready(), "aria-pressed": tile_layout().positions.is_empty() && tile_layout().order == tile_layout().sort_by_label(true).order, onclick: move |_| { let next = tile_layout().sort_by_label(true); tile_layout.set(next.clone()); notify_dashboard_kind("Dashboard sorted Z–A.", "success"); spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } }); }, "Z–A" }
+                    SegmentedChoice { label: "Sort dashboard tiles", class: "vocabulary-choices dashboard-sort-choices", value: dashboard_sort.to_owned(), disabled: !tile_ready(),
+                        choices: vec![("original".into(), "Original".into(), "Original tile order".into()), ("az".into(), "A–Z".into(), "Sort tiles A–Z".into()), ("za".into(), "Z–A".into(), "Sort tiles Z–A".into())],
+                        onchange: move |value: String| {
+                            let current = tile_layout();
+                            let (next, message) = match value.as_str() {
+                                | "az" => (current.sort_by_label(false), "Dashboard sorted A–Z."),
+                                | "za" => (current.sort_by_label(true), "Dashboard sorted Z–A."),
+                                | _ => (current.restore_order(), "Original tile order restored."),
+                            };
+                            tile_layout.set(next.clone());
+                            notify_dashboard_kind(message, "success");
+                            spawn(async move { if !save_tile_layout(&next).await { notify_dashboard_kind("Tile order changed, but could not be saved on this device.", "warning"); } });
+                        }
+                    }
                     }
                     div { class: "dashboard-other-controls",
                         button { class: "dashboard-arrange", r#type: "button", disabled: !tile_ready(), "aria-pressed": arrange_tiles(), title: "Show empty grid cells for placing tiles", onclick: move |_| { arrange_tiles.toggle(); dragged_tile.set(None); drop_tile.set(None); drop_cell.set(None); }, "Place freely" }
@@ -1460,15 +1494,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                         } } }
                     }
                 }
-                if tile_layout().hidden.len() == PORTFOLIO_TILES.len() { div { class: "card empty", p { "No dashboard tiles shown. Open Dashboard settings to restore hidden tiles or reset the layout." } } }
-            }
-            if !dashboard_only { table { class: "activity-table", caption { "{filtered.len()} matching {activity_noun}" }
-                thead { tr { for (field, label) in [("title", "Activity"), ("type", "Type"), ("status", "Status")] {
-                    th { scope: "col", "aria-sort": if sort() == field { if descending() { "descending" } else { "ascending" } } else { "none" }, button { onclick: move |_| { if sort() == field { descending.toggle(); } else { sort.set(field); descending.set(false); } }, "{label}" } }
-                } } }
-                tbody { for (file, value, dirty) in &filtered { {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); rsx! {
-                    tr { td { button { class: "activity-select", "aria-pressed": selection.is_some_and(|(chosen, _, _)| chosen.path == path), onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); }, "{text(value, \"title\")}" } if *dirty { span { class: "activity-dirty-badge", title: "Edited since validation. Validate in Review or Portfolio to refresh it.", Icon { name: "alert" } "Not validated" } } small { "{file.path}" } } td { "{session::activity_type(value)}" } td { "{session::activity_status(value)}" } }
-                }} } }
+                if tile_layout().hidden.len() == PORTFOLIO_TILES.len() { div { class: "card empty", p { "No dashboard tiles shown. Open the dashboard's Settings to restore hidden tiles or reset the layout." } } }
             }
             if filtered.is_empty() && !listed.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); status.set(String::new()); tags.set(BTreeSet::new()); }, "Reset filters" } } }
             }
