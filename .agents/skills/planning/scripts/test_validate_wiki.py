@@ -18,7 +18,7 @@ difficulty: low
 impact: medium
 package: [workspace]
 tags: [example]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
@@ -44,12 +44,13 @@ Example.
 COORDINATION = """---
 type: Plan
 title: Coordination
+code: E-CO
 description: Coordination record.
 difficulty: high
 impact: critical
 package: [workspace]
 tags: [coordination]
-status: in-progress
+status: proposed
 execution: coordination
 ---
 
@@ -123,11 +124,11 @@ class ValidatorTests(unittest.TestCase):
         self.assertFalse(any("operating-system label" in error for error in validate_repository(root)))
 
     def test_in_progress_plan_requires_an_in_progress_phase(self) -> None:
-        root = self._repository(PLAN.replace("status: planned", "status: in-progress"))
-        self.assertTrue(any("no phase is in-progress" in error for error in validate_repository(root)))
+        root = self._repository(PLAN.replace("status: ready", "status: in-progress"))
+        self.assertTrue(any("phases derive `ready`" in error for error in validate_repository(root)))
 
     def test_in_progress_plan_with_an_active_phase_passes(self) -> None:
-        active = PLAN.replace("status: planned", "status: in-progress").replace("- Status: ready", "- Status: in-progress")
+        active = PLAN.replace("status: ready", "status: in-progress").replace("- Status: ready", "- Status: in-progress")
         self.assertEqual(validate_repository(self._repository(active)), [])
 
     def test_dangling_prerequisite_is_rejected(self) -> None:
@@ -185,10 +186,9 @@ class ValidatorTests(unittest.TestCase):
     def test_valid_repository_passes(self) -> None:
         self.assertEqual(validate_repository(self._repository()), [])
 
-    def test_waiting_on_validation_phase_status_is_rejected(self) -> None:
-        waiting = PLAN.replace("Status: ready", "Status: waiting-on-validation")
-        errors = validate_repository(self._repository(waiting))
-        self.assertTrue(any("invalid phase status `waiting-on-validation`" in error for error in errors))
+    def test_waiting_on_validation_phase_derives_plan_status(self) -> None:
+        waiting = PLAN.replace("- Status: ready", "- Status: waiting-on-validation").replace("status: ready", "status: waiting-on-validation")
+        self.assertEqual(validate_repository(self._repository(waiting)), [])
 
     def test_zero_budget_is_rejected(self) -> None:
         root = self._repository(PLAN.replace("5 active hours maximum", "0 active hours maximum"))

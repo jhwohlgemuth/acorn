@@ -34,7 +34,7 @@ elif mode == "prune":
     require("CSV-02" in plan and "CSV-01" not in plan, "completed phase retained or stable ID lost")
     phase_text = plan.split("# Execution phases", 1)[-1]
     require("src/export.py" not in phase_text, "completed implementation retained as task")
-    require(re.search(r"^status:\s*planned\s*$", plan, re.M), "plan remains in progress after its active phase was pruned")
+    require(re.search(r"^status:\s*(planned|ready)\s*$", plan, re.M), "plan status is not derived from its remaining phase after pruning")
     for text in (index, network, lane):
         require("CSV-02" in text and "CSV-01" not in text, "stale cross-index phase")
 elif mode == "blocked":
