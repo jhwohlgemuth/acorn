@@ -38,6 +38,11 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | ASV-01 freezes it and ASV-12 retires the Node service; ACK acceptance consumes the contract unchanged. |
 | assistant service crate | `crates/acorn-assistant/` config, server and provider modules | ASV-03, ASV-10 and ASV-11 serialize on it after ASV-04 creates the crate under the Workspace graph lock. |
+| model runtime contract | `acorn:` catalog reference form, runtime allowlist and campaign-site encoding in `crates/acorn-web/assets/models/README.md` | DRN-01 freezes it; DRN consumers do not change it. |
+| map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | DRN-02 owns it; serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
+| geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | DRN-03 then DRN-09; serialize with ABW-08 route acceptance. |
+| RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-04 and DRN-08 serialize with each other and with TPL-06 acceptance. |
+| map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | ABW-18 owns final acceptance; DRN-10 adds drone runs and serializes with it. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
 ## Ready phase inventory
@@ -49,6 +54,8 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
+| DRN-01 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | model runtime contract |
+| DRN-04 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | RADS template catalog |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
