@@ -67,6 +67,9 @@ fn phase_statuses(plan: &Plan) -> Vec<(String, Status, bool)> {
         .map(|phase| (phase.id.to_string(), phase.status, phase.status_declared))
         .collect()
 }
+fn phased(title: &str, status: &str, id: &str, phase: &str) -> String {
+    format!("---\ntype: Plan\ntitle: {title}\nstatus: {status}\nexecution: phased\nphase_budget_hours: 5\n---\n\n# Execution phases\n\n## {id} — Work\n\n- Status: {phase}\n- Budget: 2 hours\n")
+}
 fn walk(base: &Path, directory: &Path, bucket: &str, prefix: &str) -> Vec<WorkspaceFile> {
     let mut entries: Vec<_> = fs::read_dir(directory).unwrap().map(|entry| entry.unwrap().path()).collect();
     entries.sort();
@@ -120,8 +123,10 @@ fn test_bom_and_crlf_are_normalized() {
 }
 #[test]
 fn test_code_identifies_epics_and_rejects_malformed_or_phased_values() {
-    let doc =
-        |execution: &str, code: &str| format!("---\ntype: Plan\ntitle: T\nstatus: planned\nexecution: {execution}\ncode: {code}\n---\n\n# Outcome\n");
+    let doc = |execution: &str, code: &str| {
+        let status = if execution == "coordination" { "proposed" } else { "ready" };
+        format!("---\ntype: Plan\ntitle: T\nstatus: {status}\nexecution: {execution}\ncode: {code}\n---\n\n# Outcome\n")
+    };
     let portfolio = Portfolio::new(&[
         file("cd", ".wiki/epic.md", &doc("coordination", "E-PAI")),
         file("cd", ".wiki/bad.md", &doc("coordination", "PAI")),
@@ -282,6 +287,27 @@ fn test_epic_children_follow_epic_links_only() {
         .collect::<Vec<_>>();
     assert_eq!(children, vec![id("alpha.md"), id("gamma.md")]);
     assert!(portfolio.epic_children(plan("alpha.md")).is_empty());
+}
+#[test]
+fn test_epic_status_is_derived_from_children() {
+    let epic = |status: &str, links: &str| {
+        format!("---\ntype: Plan\ntitle: Epic\ncode: E-EP\nstatus: {status}\nexecution: coordination\n---\n\n# Child plans\n\n{links}\n")
+    };
+    let portfolio = Portfolio::new(&[
+        file("ep", ".wiki/blocked.md", &phased("Blocked", "blocked", "BLK-01", "blocked")),
+        file("ep", ".wiki/idea.md", &phased("Idea", "proposed", "IDE-01", "planned")),
+        file("ep", ".wiki/ready.md", &phased("Ready", "ready", "RDY-01", "ready")),
+        file(
+            "ep",
+            ".wiki/epic.md",
+            &epic("planned", "- [Blocked](blocked.md)\n- [Idea](idea.md)\n- [Ready](ready.md)"),
+        ),
+        file("ep", ".wiki/proposal.md", &epic("proposed", "- [Idea](idea.md)")),
+    ]);
+    assert_eq!(by_path(&portfolio, "ep", "epic.md").effective_status, Some(Status::Ready));
+    assert_eq!(codes(&portfolio, ".wiki/epic.md"), vec![code(DiagnosticCode::StatusMismatch)]);
+    assert_eq!(by_path(&portfolio, "ep", "proposal.md").effective_status, Some(Status::Proposed));
+    assert!(codes(&portfolio, ".wiki/proposal.md").is_empty());
 }
 #[test]
 fn test_estimates_prefer_remaining_then_budget_then_default() {
@@ -509,7 +535,7 @@ fn test_list_phases_under_phase_heading() {
         phase_statuses(gamma),
         vec![
             ("Phase 1".to_string(), Status::Ready, true),
-            ("Phase 2".to_string(), Status::Planned, false)
+            ("Phase 2".to_string(), Status::Ready, false)
         ]
     );
     let titles: Vec<&str> = gamma.phases.iter().map(|phase| phase.title.as_str()).collect();
@@ -644,6 +670,12 @@ fn test_planning_status_labels() {
     assert_eq!(Status::from_label("waiting on validation"), Some(Status::WaitingOnValidation));
     assert_eq!(Status::from_label("blocked by PWB-04"), Some(Status::Blocked));
     assert_eq!(Status::from_label("done"), None);
+    assert_eq!(Status::from_label("proposed"), Some(Status::Proposed));
+    assert_eq!(
+        Status::derive([Status::Planned, Status::WaitingOnValidation, Status::Blocked]),
+        Some(Status::Blocked)
+    );
+    assert_eq!(Status::derive([Status::Proposed]), None);
     assert_eq!(serde_json::to_string(&Status::InProgress).unwrap(), "\"in-progress\"");
 }
 #[test]
@@ -802,6 +834,43 @@ fn test_repository_wiki_parses() {
     assert_eq!(portfolio.sources.len(), 1);
 }
 #[test]
+fn test_proposed_plans_are_inert() {
+    let index = "# Portfolio\n\n| Order | Plan |\n| --- | --- |\n| 1 | [Idea](idea.md) |\n| 2 | [Work](work.md) |\n";
+    let portfolio = Portfolio::new(&[
+        file("pr", ".wiki/index.md", index),
+        file("pr", ".wiki/idea.md", &phased("Idea", "proposed", "IDE-01", "planned")),
+        file("pr", ".wiki/early.md", &phased("Early", "proposed", "EAR-01", "ready")),
+        file(
+            "pr",
+            ".wiki/empty.md",
+            "---\ntype: Plan\ntitle: Empty\nstatus: proposed\nexecution: phased\n---\n\n# Goal\n",
+        ),
+        file("pr", ".wiki/odd.md", &phased("Odd", "planned", "ODD-01", "proposed")),
+        file("pr", ".wiki/work.md", &phased("Work", "ready", "WRK-01", "ready")),
+    ]);
+    let idea = by_path(&portfolio, "pr", "idea.md");
+    assert!(idea.is_proposed() && !idea.is_executable());
+    assert_eq!(
+        (idea.kind, idea.effective_status, idea.estimate),
+        (Kind::Plan, Some(Status::Proposed), Estimate::default())
+    );
+    assert_eq!(by_path(&portfolio, "pr", "empty.md").kind, Kind::Plan);
+    assert_eq!(codes(&portfolio, ".wiki/early.md"), vec![code(DiagnosticCode::StatusMismatch)]);
+    assert_eq!(
+        phase_statuses(by_path(&portfolio, "pr", "odd.md")),
+        vec![("ODD-01".to_string(), Status::Planned, false)]
+    );
+    assert_eq!(codes(&portfolio, ".wiki/odd.md"), vec![code(DiagnosticCode::InvalidField)]);
+    let ranked: Vec<(String, PrioritySource)> = portfolio.ranking.iter().map(|ranked| (ranked.plan.to_string(), ranked.source)).collect();
+    assert_eq!(ranked[0], ("pr:.wiki/work.md".to_string(), PrioritySource::Index));
+    assert_eq!(ranked[2], ("pr:.wiki/idea.md".to_string(), PrioritySource::Proposed));
+    assert_eq!(ranked.iter().filter(|(_, source)| *source == PrioritySource::Proposed).count(), 3);
+    let totals = PortfolioSummary::new(&portfolio);
+    assert_eq!((totals.plans, totals.proposed, totals.epics), (2, 3, 0));
+    assert!(totals.phases.iter().all(|count| count.status != Status::Proposed));
+    assert_eq!(totals.phases.iter().map(|count| count.count).sum::<usize>(), 2);
+}
+#[test]
 fn test_snapshot_projection() {
     let portfolio = Portfolio::new(&fixtures(&[
         "project-with-wiki",
@@ -876,8 +945,8 @@ fn test_summary_counts() {
     assert_eq!(
         phases,
         vec![
-            (Status::Planned, 2),
-            (Status::Ready, 2),
+            (Status::Planned, 1),
+            (Status::Ready, 3),
             (Status::InProgress, 1),
             (Status::WaitingOnValidation, 0),
             (Status::Blocked, 1),
@@ -892,7 +961,12 @@ fn test_summary_counts() {
             unknown: 2
         }
     );
-    assert_eq!((totals.errors, totals.warnings), (0, 0));
+    let warnings: Vec<String> = portfolio
+        .diagnostics
+        .iter()
+        .map(|diagnostic| format!("{:?} {}", diagnostic.path, diagnostic.message))
+        .collect();
+    assert_eq!((totals.errors, totals.warnings), (0, 0), "{warnings:?}");
 }
 #[test]
 fn test_viewable_assets() {

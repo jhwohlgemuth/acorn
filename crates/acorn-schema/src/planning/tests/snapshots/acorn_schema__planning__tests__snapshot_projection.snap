@@ -99,7 +99,7 @@ expression: compact
       ]
     },
     {
-      "effective_status": null,
+      "effective_status": "planned",
       "estimate": {
         "epics": 0,
         "estimated": 0,
@@ -176,7 +176,7 @@ expression: compact
       ]
     },
     {
-      "effective_status": "planned",
+      "effective_status": "ready",
       "estimate": {
         "epics": 0,
         "estimated": 2,
@@ -199,7 +199,7 @@ expression: compact
       ]
     },
     {
-      "effective_status": "planned",
+      "effective_status": "in-progress",
       "estimate": {
         "epics": 1,
         "estimated": 0,
@@ -211,7 +211,7 @@ expression: compact
       "phases": []
     },
     {
-      "effective_status": "planned",
+      "effective_status": "ready",
       "estimate": {
         "epics": 0,
         "estimated": 0,
@@ -228,7 +228,7 @@ expression: compact
         ],
         [
           "Phase 2",
-          "planned",
+          "ready",
           false
         ]
       ]
@@ -371,11 +371,11 @@ expression: compact
     },
     "phases": [
       {
-        "count": 5,
+        "count": 4,
         "status": "planned"
       },
       {
-        "count": 3,
+        "count": 4,
         "status": "ready"
       },
       {
@@ -393,15 +393,15 @@ expression: compact
     ],
     "plan_statuses": [
       {
-        "count": 4,
+        "count": 2,
         "status": "planned"
       },
       {
-        "count": 1,
+        "count": 3,
         "status": "ready"
       },
       {
-        "count": 1,
+        "count": 2,
         "status": "in-progress"
       },
       {
@@ -411,9 +411,14 @@ expression: compact
       {
         "count": 2,
         "status": "blocked"
+      },
+      {
+        "count": 0,
+        "status": "proposed"
       }
     ],
     "plans": 9,
+    "proposed": 0,
     "warnings": 12
   }
 }
