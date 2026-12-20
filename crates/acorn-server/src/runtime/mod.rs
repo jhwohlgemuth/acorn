@@ -24,6 +24,8 @@ use tokio::net;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tonic::transport::{Identity, Server, ServerTlsConfig};
+#[cfg(windows)]
+use tracing::warn;
 
 #[cfg(unix)]
 struct SocketGuard {
@@ -180,6 +182,14 @@ where
     };
     serve_registry(config, service, context, registry, local_socket, shutdown).await
 }
+/// Serve the registry with an additional owner-verified Windows named pipe for local control.
+#[cfg(windows)]
+pub async fn serve_with_registry_on_pipe<F>(config: ServerConfig, registry: OperationRegistry, pipe: String, shutdown: F) -> ServerResult<()>
+where
+    F: Future<Output = ServerResult<()>>,
+{
+    serve_with_registry_inner(config, registry, Some(PathBuf::from(pipe)), shutdown).await
+}
 /// Serve the registry with an additional owner-protected Unix control socket.
 #[cfg(unix)]
 pub async fn serve_with_registry_on_unix<F>(config: ServerConfig, registry: OperationRegistry, socket: PathBuf, shutdown: F) -> ServerResult<()>
@@ -328,7 +338,41 @@ async fn spawn_local_json_rpc(
         }),
     }
 }
-#[cfg(not(unix))]
+#[cfg(windows)]
+async fn spawn_local_json_rpc(
+    config: &ServerConfig,
+    registry: OperationRegistry,
+    context: InvocationContext,
+    ready: Arc<AtomicBool>,
+    receiver: &watch::Receiver<bool>,
+    pipe: Option<PathBuf>,
+    listeners: &mut JoinSet<Result<(), String>>,
+) -> ServerResult<()> {
+    match pipe {
+        | None => Ok(()),
+        | Some(name) => {
+            let bound = crate::pipe::current_account()
+                .and_then(|account| crate::pipe::OwnerPipeListener::bind(&name.to_string_lossy(), &account, config.token()));
+            match bound {
+                | Ok(listener) => {
+                    let router = HttpState::new(registry, Arc::<str>::from(config.token()), context, ready, config.request_timeout)
+                        .router(config.max_request_bytes);
+                    let mut receiver = receiver.clone();
+                    listeners.spawn(async move {
+                        axum::serve(listener, router)
+                            .with_graceful_shutdown(async move { wait_for_shutdown(&mut receiver).await })
+                            .await
+                            .map_err(|error| format!("Local JSON-RPC pipe server failed: {error}"))
+                    });
+                }
+                // Another process may hold the predictable name; the CLI then fails closed, and the rest of the daemon keeps serving.
+                | Err(error) => warn!(%error, pipe = %name.display(), "Local daemon control pipe is unavailable; serving without it"),
+            }
+            Ok(())
+        }
+    }
+}
+#[cfg(not(any(unix, windows)))]
 async fn spawn_local_json_rpc(
     _config: &ServerConfig,
     _registry: OperationRegistry,

@@ -140,7 +140,7 @@ Intel macOS is indefinitely owner-deferred and excluded from active ACD closeout
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: all remaining ACD phases and the [ACDW](acornd-windows.md) Windows phases (including ACDW-26, ACDW-33 and ACDW-22); four active-target bundles (Linux x86_64/ARM64, macOS ARM64, Windows x86_64) and all three OS acceptance records available; deferred Intel macOS is not a prerequisite
+- Prerequisites: all remaining ACD phases and the [ACDW](acornd-windows.md) Windows phases (including ACDW-33 and ACDW-22); four active-target bundles (Linux x86_64/ARM64, macOS ARM64, Windows x86_64) and all three OS acceptance records available; deferred Intel macOS is not a prerequisite
 - Exact write set: repository CI and named Linux, macOS, and Windows acceptance records
 - Primary integration lock: CI/build
 - Outcome: Run final workspace gates, review native host evidence against every acceptance criterion, and retire this plan when no active required work remains. Preserve the Intel macOS deferral in durable documentation; it does not block closeout.

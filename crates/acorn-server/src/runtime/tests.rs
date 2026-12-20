@@ -200,3 +200,27 @@ async fn test_offline_registry_rejects_network_operations() {
     stop.send(()).expect("shutdown");
     server.await.expect("task").expect("shutdown result");
 }
+/// A squatted control pipe must not stop the daemon: TCP JSON-RPC keeps serving and shuts down cleanly.
+#[cfg(windows)]
+#[tokio::test]
+async fn test_squatted_pipe_leaves_tcp_serving() {
+    let address = free_address();
+    let pipe = format!(r"\\.\pipe\acorn-runtime-test-{}", std::process::id());
+    let account = crate::pipe::current_account().expect("current account");
+    let _squatter = crate::pipe::OwnerPipeListener::bind(&pipe, &account, "someone-else").expect("squatting pipe");
+    let (stop, stopped) = oneshot::channel::<()>();
+    let server = tokio::spawn(serve_with_registry_on_pipe(
+        config(address),
+        OperationRegistry::default(),
+        pipe,
+        async move { stopped.await.map_err(Into::into) },
+    ));
+    let client = reqwest::Client::new();
+    wait_for_ready(&client, address).await;
+    stop.send(()).expect("shutdown receiver");
+    tokio::time::timeout(core::time::Duration::from_secs(2), server)
+        .await
+        .expect("server shutdown deadline")
+        .expect("server task")
+        .expect("graceful shutdown");
+}

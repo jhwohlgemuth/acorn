@@ -65,6 +65,13 @@ pub enum DaemonError {
     /// An existing or daemon job method could not be registered.
     #[error(transparent)]
     Service(#[from] acorn_service::ServiceError),
+    /// The owner-verified local control channel could not be named for the current account.
+    #[error("failed to prepare the local daemon control channel: {source}")]
+    LocalControl {
+        /// Account lookup failure.
+        #[source]
+        source: io::Error,
+    },
     /// Protocol listener setup or serving failed.
     #[error("daemon server failed: {source}")]
     Server {
@@ -203,7 +210,14 @@ where
                                 | Some(path) => acorn_server::serve_with_registry_on_unix(server, registry, path, stop).await,
                                 | None => acorn_server::serve_with_registry(server, registry, stop).await,
                             };
-                            #[cfg(not(unix))]
+                            #[cfg(windows)]
+                            let result = match local_socket {
+                                | Some(pipe) => {
+                                    acorn_server::serve_with_registry_on_pipe(server, registry, pipe.to_string_lossy().into_owned(), stop).await
+                                }
+                                | None => acorn_server::serve_with_registry(server, registry, stop).await,
+                            };
+                            #[cfg(not(any(unix, windows)))]
                             let result = {
                                 let _ = local_socket;
                                 acorn_server::serve_with_registry(server, registry, stop).await
@@ -256,22 +270,36 @@ where
                 | Ok((targets, token, store)) => {
                     info!(config = %path.display(), jobs = config.jobs().len(), "Daemon configuration validated");
                     #[cfg(unix)]
+                    let local_socket: io::Result<Option<PathBuf>> = Ok(config
+                        .bind()
+                        .rpc()
+                        .map(|address| acorn_server::local::socket_path(targets.data(), address.port())));
+                    #[cfg(windows)]
                     let local_socket = config
                         .bind()
                         .rpc()
-                        .map(|address| acorn_server::local::socket_path(targets.data(), address.port()));
-                    #[cfg(not(unix))]
-                    let local_socket = None;
-                    run_composed(
-                        config,
-                        path.to_path_buf(),
-                        Arc::new(store),
-                        targets.binary().to_path_buf(),
-                        token,
-                        local_socket,
-                        shutdown,
-                    )
-                    .await
+                        .map(|address| {
+                            acorn_server::pipe::current_account()
+                                .map(|account| PathBuf::from(acorn_server::pipe::pipe_name(&account, address.port())))
+                        })
+                        .transpose();
+                    #[cfg(not(any(unix, windows)))]
+                    let local_socket: io::Result<Option<PathBuf>> = Ok(None);
+                    match local_socket {
+                        | Ok(local_socket) => {
+                            run_composed(
+                                config,
+                                path.to_path_buf(),
+                                Arc::new(store),
+                                targets.binary().to_path_buf(),
+                                token,
+                                local_socket,
+                                shutdown,
+                            )
+                            .await
+                        }
+                        | Err(source) => Err(DaemonError::LocalControl { source }),
+                    }
                 }
             }
         }

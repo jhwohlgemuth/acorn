@@ -35,7 +35,7 @@ pub(super) fn NativeExport(source_picker: Element) -> Element {
             .and_then(|path| MimeType::from(path).format_name())
             .filter(|format| ["json", "jsonc", "yaml", "zon"].contains(&format.as_str()));
         if let Some(format) = selected_source_format {
-            source_format.set(format.into());
+            source_format.set(format);
         }
     }));
     let mut target = use_signal(|| "fact-sheet".to_string());

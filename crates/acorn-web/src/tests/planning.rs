@@ -1518,9 +1518,11 @@ fn test_wiki_hiding_drops_plans_and_recounts_the_summary() {
         })
         .planning();
     let roots = both.portfolio.wikis();
-    let hidden = BTreeSet::from([roots[1].clone()]);
+    let first = roots.first().cloned().expect("sample has a first wiki");
+    let second = roots.get(1).cloned().expect("sample has a second wiki");
+    let hidden = BTreeSet::from([second]);
     let shown = both.without_wikis(&hidden);
-    assert_eq!(shown.portfolio.wikis(), vec![roots[0].clone()]);
+    assert_eq!(shown.portfolio.wikis(), vec![first]);
     assert!(shown.portfolio.plans.len() < both.portfolio.plans.len());
     assert_eq!(shown.summary, PortfolioSummary::new(&shown.portfolio));
     assert_eq!(both.without_wikis(&BTreeSet::new()), both);
