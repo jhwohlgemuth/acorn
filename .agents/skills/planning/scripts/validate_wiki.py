@@ -11,7 +11,8 @@ from pathlib import Path
 
 ALLOWED_DIFFICULTIES = {"high", "low", "medium", "mixed", "not-assessed"}
 ALLOWED_EXECUTION = {"coordination", "phased"}
-ALLOWED_IMPACTS = {"critical", "high", "low", "medium", "mixed", "not-assessed"}
+EPIC_CODE_PATTERN = re.compile(r"^E-[A-Z]{2,6}$")
+ALLOWED_IMPACTS = {"critical", "high", "low", "medium", "not-assessed"}
 ALLOWED_OS_LABELS = {
     "os:android",
     "os:debian",
@@ -216,7 +217,14 @@ def _validate_plan(plan: Plan, root: Path, wiki: Path) -> list[str]:
             errors.append(f"{label}: coordination records cannot contain execution phases")
         if "phase_budget_hours" in plan.fields:
             errors.append(f"{label}: coordination records cannot set phase_budget_hours")
+        code = str(plan.fields.get("code", ""))
+        if not code:
+            errors.append(f"{label}: Epics require a `code` ID such as `E-PAI`")
+        elif not EPIC_CODE_PATTERN.match(code):
+            errors.append(f"{label}: invalid Epic code `{code}`; use `E-` and two to six uppercase letters")
     if execution == "phased":
+        if "code" in plan.fields:
+            errors.append(f"{label}: only Epics declare `code`; a plan's ID comes from its phase prefixes")
         if plan.fields.get("phase_budget_hours") != "5":
             errors.append(f"{label}: phased plans require phase_budget_hours: 5")
         if not plan.phases:
@@ -252,6 +260,8 @@ def validate_repository(root: Path) -> list[str]:
     duplicates = sorted({identifier for identifier in phase_ids if phase_ids.count(identifier) > 1})
     errors.extend(f"duplicate phase ID `{identifier}`" for identifier in duplicates)
     known = set(phase_ids)
+    codes = [str(plan.fields["code"]) for plan in plans if plan.fields.get("execution") == "coordination" and plan.fields.get("code")]
+    errors.extend(f"duplicate Epic code `{code}`" for code in sorted({code for code in codes if codes.count(code) > 1}))
     for plan in plans:
         for phase in plan.phases:
             prerequisites = PHASE_ID_PATTERN.findall(phase.fields.get("Prerequisites", ""))

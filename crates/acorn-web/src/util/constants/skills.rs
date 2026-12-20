@@ -150,7 +150,7 @@ pub const PLANNING_GUIDE: Guide = Guide {
     categories: &["Plan", "Implement", "Write", "Review"],
     contract: &[
         Commitment {
-            detail: "Epics use execution: coordination and link executable child plans. They have no phases or independent effort estimate.",
+            detail: "Epics use execution: coordination, carry an E- code ID such as E-PAI, and link executable child plans. They have no phases or independent effort estimate.",
             icon: "portfolio",
             title: "Epics coordinate plans",
         },
@@ -297,7 +297,7 @@ pub const PLANNING_GUIDE: Guide = Guide {
             category: "Review",
             description: "Bring an existing wiki up to the current skill's conventions without changing its remaining scope.",
             icon: "shuffle",
-            prompt: "Use $planning to upgrade this repository's .wiki to the current planning skill without changing remaining scope. Move a root progress.md into .wiki/progress.md, add missing created and updated dates from git history, mark plans with no phases as coordination Epics, replace bare OS tags with os: labels, move non-Markdown plan files into _assets, prune completed work, reconcile links and indexes, and run the wiki validator. Report each change.",
+            prompt: "Use $planning to upgrade this repository's .wiki to the current planning skill without changing remaining scope. Move a root progress.md into .wiki/progress.md, add missing created and updated dates from git history, mark plans with no phases as coordination Epics, give each Epic a unique E- code ID, replace bare OS tags with os: labels, move non-Markdown plan files into _assets, prune completed work, reconcile links and indexes, and run the wiki validator. Report each change.",
             slug: "upgrade-wiki",
             title: "Upgrade wiki to current skill",
             tool: Some("planning"),

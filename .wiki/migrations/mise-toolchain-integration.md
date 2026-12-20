@@ -3,12 +3,13 @@ type: Plan
 title: "Unify development toolchains with mise"
 description: "Adopt a locked mise tool inventory for local development and CI while keeping Make as ACORN's task interface and rust-toolchain.toml as the stable Rust contract."
 created: "2026-10-31"
-updated: "2026-12-01"
+updated: "2026-12-19"
 difficulty: medium
 impact: medium
 package: [workspace]
 tags: [migration, mise, tooling, make, ci, reproducibility, portability]
 status: planned
+priority: low
 execution: phased
 phase_budget_hours: 5
 ---

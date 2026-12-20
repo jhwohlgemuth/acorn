@@ -136,7 +136,7 @@ type: Plan
 title: Short outcome
 description: One-sentence remaining outcome.
 difficulty: low | medium | high | mixed | not-assessed
-impact: low | medium | high | critical | mixed | not-assessed
+impact: low | medium | high | critical | not-assessed  # `mixed` is a difficulty value only
 package: [non-empty, owners]
 tags: [focused, terms, os:linux]
 status: planned | in-progress | waiting-on-validation
@@ -156,12 +156,13 @@ labels are listed under [Operating-system labels](#operating-system-labels); arc
 
 ### Coordination metadata
 
-An Epic is a non-executable plan of plans. Use `execution: coordination`, omit `phase_budget_hours`, and include no execution phases. State the shared outcome, what the linked plans cover, current decisions and blockers, and how completion will be recognized. Link to atomic executable child plans with relative `.md` links. The browser also displays older plans with zero parsed phases as Epics; add coordination metadata when maintaining those files. Epic time is excluded from portfolio effort totals so child estimates are not counted twice.
+An Epic is a non-executable plan of plans. Use `execution: coordination`, omit `phase_budget_hours`, and include no execution phases. State the shared outcome, what the linked plans cover, current decisions and blockers, and how completion will be recognized. Give every Epic a unique `code` ID: `E-` and two to six uppercase letters, such as `E-PAI`. The `E-` prefix keeps Epic IDs apart from plan IDs, which come from phase prefixes (`ACK`, `WDS`), so executable plans never declare `code`. Keep a code once assigned. Link to atomic executable child plans with relative `.md` links. The browser also displays older plans with zero parsed phases as Epics; add coordination metadata when maintaining those files. Epic time is excluded from portfolio effort totals so child estimates are not counted twice.
 
 ```yaml
 ---
 type: Plan
 title: Shared outcome
+code: E-ABC
 description: One-sentence outcome across linked plans.
 status: planned
 created: "YYYY-MM-DD"

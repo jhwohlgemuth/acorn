@@ -519,6 +519,10 @@ pub(crate) async fn load_url_file(url: &str, limit: usize, workspace_file: bool)
     let args = (url, limit, workspace_file);
     query("load_url_file", js_file!("load-url-file.js", args)).await
 }
+/// Stop remembering local folder `root` after it is removed from the workspace; the folder itself is untouched.
+pub(crate) fn forget_local_source(root: &str) {
+    EventName::from(["forget", "local", "source"]).fire(js!("await window.acornWorkspace?.forgetLocal({root})"));
+}
 /// Folders loaded from this device that the browser remembers, for Home's refresh controls.
 pub(crate) async fn local_sources() -> Vec<LocalSource> {
     query::<Vec<LocalSource>>("local_sources", js!("if (!window.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); return await window.acornWorkspace.localSources();"))
@@ -815,7 +819,7 @@ pub(crate) fn set_review_fragment(fragment: &'static str) {
 }
 pub(crate) fn set_sidebar_collapsed(collapsed: bool) {
     EventName::from(["set", "sidebar", "collapsed"]).fire(js!(
-        "try { sessionStorage.setItem('acorn-sidebar-collapsed', String({collapsed})); } catch {}"
+        "try { localStorage.setItem('acorn-sidebar-collapsed', String({collapsed})); } catch {}"
     ));
 }
 /// Point the address bar at a Skills tab, unless it already names a section inside that tab.

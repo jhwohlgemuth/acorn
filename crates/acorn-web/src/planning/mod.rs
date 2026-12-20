@@ -1,8 +1,10 @@
 //! Planning page: read-only `.wiki` portfolio views recomputed from the loaded workspace.
 //!
-//! The route is `/planning?ptab=<tab>&pplan=<plan id>&pphase=<phase id>`. Tab names are stable URL values; an unknown or
-//! missing tab falls back to the leftmost tab, [`TabType::Overview`]. Search state lives on the page, not in the URL, so
+//! The route is `/planning?ptab=<tab>&pplan=<plan id>&pphase=<phase id>`, written by [`PlanningQuery`], which leaves out
+//! empty values. Tab names are stable URL values; an unknown or missing tab falls back to the leftmost tab,
+//! [`TabType::Overview`]. Search state lives on the page, not in the URL, so
 //! following a result to Overview or the Phase Tracker and back keeps the query.
+use crate::script;
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{EmptyPage, Icon, Route, APP_NAME};
 use crate::view_memory;
@@ -38,6 +40,17 @@ pub(crate) struct WikiScope {
 }
 /// Key of the Planning page in saved tab settings.
 const PAGE: &str = "planning";
+/// The Planning route's query: `ptab=<tab>&pplan=<plan id>&pphase=<phase id>`, writing only the values that are set, so
+/// a plain tab link reads `?ptab=overview`.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct PlanningQuery {
+    /// Phase identifier within [`PlanningQuery::pplan`]; empty for none.
+    pub(crate) pphase: String,
+    /// Plan identifier; empty for none.
+    pub(crate) pplan: String,
+    /// Tab name from [`TabType::name`]; empty for the last saved tab.
+    pub(crate) ptab: String,
+}
 /// One Planning tab; [`TabType::name`] is the stable `ptab` URL value.
 #[derive(Clone, Copy, Debug, Default, EnumIter, Eq, PartialEq)]
 pub(crate) enum TabType {
@@ -50,6 +63,40 @@ pub(crate) enum TabType {
     Phases,
     /// Full-text and regular expression search.
     Search,
+}
+impl core::fmt::Display for PlanningQuery {
+    /// Set values as `name=value` pairs joined by `&`; the router percent-encodes the result.
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let pairs = [("ptab", &self.ptab), ("pplan", &self.pplan), ("pphase", &self.pphase)]
+            .into_iter()
+            .filter(|(_, value)| !value.is_empty())
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect::<Vec<_>>();
+        formatter.write_str(&pairs.join("&"))
+    }
+}
+impl From<&str> for PlanningQuery {
+    /// Read an already decoded query; unknown and repeated names keep the first known value.
+    fn from(query: &str) -> Self {
+        let value = |wanted: &str| {
+            query
+                .split('&')
+                .filter_map(|pair| pair.split_once('='))
+                .find(|(name, _)| *name == wanted)
+                .map(|(_, value)| value.to_owned())
+                .unwrap_or_default()
+        };
+        Self {
+            pphase: value("pphase"),
+            pplan: value("pplan"),
+            ptab: value("ptab"),
+        }
+    }
+}
+impl From<PlanningQuery> for Route {
+    fn from(query: PlanningQuery) -> Self {
+        Self::Planning { query }
+    }
 }
 impl From<&str> for TabType {
     /// Parse a `ptab` URL value, falling back to [`TabType::Overview`].
@@ -129,9 +176,10 @@ pub(crate) fn noun(count: usize, one: &'static str, many: &'static str) -> &'sta
         many
     }
 }
-/// Planning page; `ptab` selects a tab (else the last saved tab), `pplan` a plan and `pphase` one of its phases, all from the URL.
+/// Planning page; the query's `ptab` selects a tab (else the last saved tab), `pplan` a plan and `pphase` one of its phases.
 #[component]
-pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
+pub(crate) fn Planning(query: PlanningQuery) -> Element {
+    let PlanningQuery { ptab, pplan, pphase } = query;
     let nav = use_navigator();
     let items = TabType::tabs();
     let requested = if ptab.is_empty() {
@@ -149,14 +197,16 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
     let all = use_memo(move || files.read().planning());
     let hidden = use_signal(BTreeSet::<WikiKey>::new);
     use_context_provider(|| WikiScope { all, hidden });
-    use_context_provider(|| Signal::new(Bookmarks::load()));
+    let mut bookmarks = use_context::<Signal<Bookmarks>>();
+    // Re-read on each visit so bookmarks saved in another tab appear.
+    use_effect(move || bookmarks.set(Bookmarks::load()));
     rsx! {
         document::Title { "Planning · {APP_NAME}" }
         section { class: "page tool-page planning-page", "data-page": "planning",
             h1 { class: "page-title", Icon { name: "planning" } "Planning" }
             p { class: "lede", "Read-only planning portfolios from loaded .wiki folders. Plans relate only to research in their own project." }
             Tabs { label: "Planning views", prefix: "planning", class: "review-modes", items, selected, panels: TabPanels::PerTab("planning-panel".into()),
-                onselect: move |name: String| { view_memory::remember(PAGE, &name); nav.replace(Route::Planning { ptab: name, pplan: plan.clone(), pphase: String::new() }); },
+                onselect: move |name: String| { view_memory::remember(PAGE, &name); nav.replace(Route::from(PlanningQuery { ptab: name, pplan: plan.clone(), pphase: String::new() })); },
             }
             WikiFilter {}
             div { id: "planning-panel-{selected}", class: "planning-panel", role: "tabpanel", "aria-labelledby": tab_id("planning", selected),
@@ -166,6 +216,40 @@ pub(crate) fn Planning(ptab: String, pplan: String, pphase: String) -> Element {
                     | TabType::Phases => rsx! { Phases { plan: pplan, phase: pphase } },
                     | TabType::Search => rsx! { Search { query, options, filters } },
                 }
+            }
+        }
+    }
+}
+/// Planning warnings or errors, each with its own copy button and, for more than one, a Copy all button. Each item is
+/// the text shown and the text copied; the copied text carries the file path and line so it can be pasted on its own.
+#[component]
+pub(crate) fn Warnings(label: String, items: Vec<(String, String)>) -> Element {
+    let mut copied = use_signal(|| None::<usize>);
+    let total = items.len();
+    let all = items.iter().map(|(_, text)| text.as_str()).collect::<Vec<_>>().join("\n");
+    let (all_icon, all_state) = if copied() == Some(total) {
+        ("check", "Copied")
+    } else {
+        ("copy", "Copy all")
+    };
+    rsx! {
+        div { class: "planning-warnings-block",
+            ul { class: "planning-warnings", "aria-label": "{label}",
+                for (index, (shown, text)) in items.into_iter().enumerate() {
+                    {
+                        let (icon, state) = if copied() == Some(index) { ("check", "Copied") } else { ("copy", "Copy") };
+                        rsx! {
+                            li { key: "{index}",
+                                Icon { name: "alert" }
+                                span { class: "planning-warning-text", "{shown}" }
+                                button { r#type: "button", class: "copy-code editor-icon-action planning-warning-copy", "data-copied": copied() == Some(index), "aria-label": "{state}: {text}", title: "{state}", onclick: move |_| { script::copy_text(&text); copied.set(Some(index)); }, Icon { name: icon } }
+                            }
+                        }
+                    }
+                }
+            }
+            if total > 1 {
+                button { r#type: "button", class: "planning-warnings-copy-all", "data-copied": copied() == Some(total), onclick: move |_| { script::copy_text(&all); copied.set(Some(total)); }, Icon { name: all_icon } "{all_state}" }
             }
         }
     }

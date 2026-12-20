@@ -1,16 +1,17 @@
 ---
 type: Plan
 title: "PowerApp and Power Automate highlight intake portfolio"
+code: E-PAI
 description: "Coordinate the accepted SharePoint intake, report-first approval gate, consistent form experience, retained GitLab fallback, and later shared deployment."
 created: "2026-10-24"
-updated: "2026-12-01"
+updated: "2026-12-19"
 difficulty: mixed
-impact: critical
+impact: low
 package: [workspace]
 tags: [powerapps, powerautomate, sharepoint, jsonl, intake, approval, reporting]
 status: planned
 execution: coordination
-priority: next
+priority: low
 ---
 
 # Currency review — 2026-12-01

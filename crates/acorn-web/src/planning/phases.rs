@@ -2,7 +2,7 @@
 //! records.
 use super::bookmarks::{Bookmark, BookmarkToggle};
 use super::detail::OpenPlanDetail;
-use super::overview::{queue, status, status_label};
+use super::overview::{queue, status, status_label, HIGHLIGHTED_PLANS};
 use super::{noun, use_shown_planning, TabType, WikiScope};
 use crate::details::{self, Detail};
 use crate::script;
@@ -284,9 +284,12 @@ pub(crate) fn mismatch(plan: &Plan) -> Option<(Status, Status)> {
         .zip(plan.effective_status)
         .filter(|(declared, effective)| declared != effective)
 }
+/// One phase as a Phase Tracker card or list row. Overview reuses it for bookmarked phases with `bookmarked` set: the
+/// card then opens the phase in the Phase Tracker instead of expanding, and keeps only its bookmark button.
 #[component]
-fn PhaseCard(
+pub(crate) fn PhaseCard(
     plan: Plan,
+    bookmarked: bool,
     phase: Phase,
     details: Details,
     gaps: Vec<Gap>,
@@ -306,6 +309,7 @@ fn PhaseCard(
         impact_label(impact),
         priority
     );
+    let medal = top.filter(|rank| bookmarked && *rank <= HIGHLIGHTED_PLANS).map(|rank| rank.to_string());
     let detail_plan = plan.clone();
     let detail_phase = phase.id.to_string();
     let detail_line = phase.line;
@@ -328,13 +332,14 @@ fn PhaseCard(
         ("Handoff", details.handoff.clone()),
     ];
     rsx! {
-        li { class: if selected { "planning-phase-card selected" } else { "planning-phase-card" }, "data-items": if compact { "list" } else { "card" }, id: "planning-phase-{plan_id}-{phase_id}", "data-status": "{phase.status}", "data-wiki": wiki.map(|index| index.to_string()),
-            button { r#type: "button", class: "planning-phase-open", "aria-expanded": selected, onclick: move |_| {
+        li { class: if selected { "planning-phase-card selected" } else { "planning-phase-card" }, "data-items": if compact { "list" } else { "card" }, "data-bookmark": bookmarked, "data-top": medal, id: "planning-phase-{plan_id}-{phase_id}", "data-status": "{phase.status}", "data-wiki": wiki.map(|index| index.to_string()),
+            button { r#type: "button", class: "planning-phase-open", "aria-expanded": (!bookmarked).then_some(selected), title: bookmarked.then_some("Show this phase in the Phase Tracker"), onclick: move |_| {
                     let (pplan, pphase) = if selected { (String::new(), String::new()) } else { target.clone() };
                     // The router scrolls to the top on every push; expanding a card keeps the reader's place.
                     let (x, y) = script::page_scroll();
-                    nav.push(Route::Planning { ptab: TabType::Phases.name().into(), pplan, pphase });
-                    script::restore_scroll(x, y);
+                    nav.push(Route::from(super::PlanningQuery { ptab: TabType::Phases.name().into(), pplan, pphase }));
+                    // A bookmark leaves Overview for the Phase Tracker, so it starts at the top like any other page change.
+                    if !bookmarked { script::restore_scroll(x, y); }
                 },
                 if compact {
                     span { class: "planning-phase-head planning-phase-row", title: "{summary}",
@@ -383,7 +388,11 @@ fn PhaseCard(
                 }
             }
             // Card items keep their actions while collapsed; compact list rows show them only when expanded.
-            if selected || !compact {
+            if bookmarked {
+                div { class: "planning-phase-actions",
+                    BookmarkToggle { bookmark: Bookmark::phase(&plan_id, &phase_id), label: format!("{} {}", phase.id, phase.title) }
+                }
+            } else if selected || !compact {
                 div { class: "planning-phase-actions",
                     button { r#type: "button", class: "copy-code editor-icon-action", title: "Open this phase in plan details", "aria-label": "Open this phase in plan details", "aria-haspopup": "dialog",
                         onclick: move |event: MouseEvent| { event.stop_propagation(); details::open(drawer, Detail::plan(&detail_plan, &workspace.peek())); script::focus_plan_phase(&detail_phase, detail_line); },
@@ -415,7 +424,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let known = phase.is_empty() || all.iter().any(is_selected);
     let roots = scope.palette();
     let card_view = |card: &Card<'_>, board: bool| {
-        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}-{card.phase.line}", plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: is_selected(card), board, compact: items() == ItemStyle::List, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
+        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}-{card.phase.line}", bookmarked: false, plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: is_selected(card), board, compact: items() == ItemStyle::List, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
     };
     rsx! {
         if portfolio.plans.is_empty() {

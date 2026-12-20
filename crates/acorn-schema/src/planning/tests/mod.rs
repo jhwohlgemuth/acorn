@@ -119,6 +119,34 @@ fn test_bom_and_crlf_are_normalized() {
     assert!(!plan.search_text.contains('\r'));
 }
 #[test]
+fn test_code_identifies_epics_and_rejects_malformed_or_phased_values() {
+    let doc =
+        |execution: &str, code: &str| format!("---\ntype: Plan\ntitle: T\nstatus: planned\nexecution: {execution}\ncode: {code}\n---\n\n# Outcome\n");
+    let portfolio = Portfolio::new(&[
+        file("cd", ".wiki/epic.md", &doc("coordination", "E-PAI")),
+        file("cd", ".wiki/bad.md", &doc("coordination", "PAI")),
+        file(
+            "cd",
+            ".wiki/plan.md",
+            &format!("{}\n## PLN-01 — Work\n\n- Status: ready\n", doc("phased", "E-PLN")),
+        ),
+    ]);
+    assert_eq!(by_path(&portfolio, "cd", "epic.md").code(), Some("E-PAI".to_string()));
+    assert_eq!(by_path(&portfolio, "cd", "bad.md").code(), None);
+    assert_eq!(by_path(&portfolio, "cd", "plan.md").code(), Some("PLN".to_string()));
+    let message = |path: &str| {
+        portfolio
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.path.as_deref() == Some(path))
+            .map(|diagnostic| diagnostic.message.clone())
+            .collect::<Vec<_>>()
+    };
+    assert!(message(".wiki/epic.md").is_empty());
+    assert!(message(".wiki/bad.md").iter().any(|text| text.contains("must be `E-`")));
+    assert!(message(".wiki/plan.md").iter().any(|text| text.contains("is for Epics only")));
+}
+#[test]
 fn test_coordination_epic_has_no_phases() {
     let portfolio = Portfolio::new(&fixture("project-with-wiki"));
     let epic = by_path(&portfolio, "project-with-wiki", "epic.md");
@@ -648,6 +676,19 @@ fn test_priority_fallback_order() {
         ]
     );
     assert_eq!(codes(&portfolio, ".wiki/index.md"), vec![code(DiagnosticCode::PriorityFallback)]);
+}
+#[test]
+fn test_priority_fallback_ranks_unset_priority_as_medium() {
+    let epic = |title: &str, priority: &str| {
+        format!("---\ntype: Plan\ntitle: {title}\nstatus: planned\nexecution: coordination\n{priority}---\n\n# Outcome\n")
+    };
+    let portfolio = Portfolio::new(&[
+        file("fb", ".wiki/a-low.md", &epic("A low", "priority: low\n")),
+        file("fb", ".wiki/b-unset.md", &epic("B unset", "")),
+        file("fb", ".wiki/c-high.md", &epic("C high", "priority: high\n")),
+    ]);
+    let ranked = portfolio.ranking.iter().map(|ranked| ranked.plan.clone()).collect::<Vec<_>>();
+    assert_eq!(ranked, vec![id("fb", "c-high.md"), id("fb", "b-unset.md"), id("fb", "a-low.md")]);
 }
 #[test]
 fn test_priority_index_order() {

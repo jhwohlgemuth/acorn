@@ -299,7 +299,7 @@ try {
     await storage.getByRole("button", { name: "Refresh estimate" }).click();
     await storage.getByRole("status").getByText("Browser estimate refreshed.").waitFor();
     await page.getByRole("button", { name: "Collapse sidebar" }).click();
-    await page.waitForFunction(() => sessionStorage.getItem("acorn-sidebar-collapsed") === "true");
+    await page.waitForFunction(() => localStorage.getItem("acorn-sidebar-collapsed") === "true");
     await page.reload();
     await page.locator(".workspace.compact").waitFor();
     await page.locator("#browser-storage").waitFor();

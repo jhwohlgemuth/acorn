@@ -2,6 +2,7 @@
 okf_version: "0.1"
 type: Plan
 title: Spring release coordination
+code: E-SRC
 description: Coordinate the sample spring release across its child plans.
 difficulty: mixed
 impact: high

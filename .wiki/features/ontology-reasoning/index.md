@@ -1,11 +1,12 @@
 ---
 type: Plan
 title: "Ontology, Reasoning, and Nanopublications"
+code: E-ONT
 description: "Coordinate graph representation, ontology-aligned inference, and immutable nanopublication evidence for RAD and non-RAD concepts."
 created: "2026-12-09"
-updated: "2026-12-09"
+updated: "2026-12-19"
 difficulty: mixed
-impact: high
+impact: critical
 package: [acorn-schema, acorn-lib, acorn-web, acorn-desktop]
 tags: [feature, ontology, reasoning, rdf, nanopublication, knowledge-graph, provenance]
 status: planned

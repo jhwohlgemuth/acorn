@@ -9,7 +9,7 @@ use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card,
 use crate::planning::search::{
     file_types, search, snippet, toggled, Corpus, Field, Filters as SearchFilters, Hit, Problem, MATCH_LIMIT, QUERY_LIMIT,
 };
-use crate::planning::{sample, TabType};
+use crate::planning::{sample, PlanningQuery, TabType};
 use crate::research_graph::{DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
 use crate::tabs::active_name;
 use crate::ui::Route;
@@ -275,6 +275,27 @@ fn test_overview_arrangement_sorts_and_filters_without_reassigning_top_priority(
     )
     .is_err());
     assert_eq!(arranged(Arrangement::default()), rows);
+}
+#[test]
+fn test_overview_arrangement_sorts_by_plan_id_with_unidentified_plans_last() {
+    let planning = sampled().planning();
+    let rows = queue(&planning.portfolio);
+    let sorted = arrange(
+        &rows,
+        &Arrangement {
+            sort: PlanSort::Id,
+            ..Arrangement::default()
+        },
+    )
+    .unwrap();
+    let codes = sorted.iter().map(|row| row.plan.code()).collect::<Vec<_>>();
+    let identified = codes.iter().flatten().cloned().collect::<Vec<_>>();
+    let mut expected = identified.clone();
+    expected.sort();
+    assert_eq!(identified, expected);
+    assert!(codes.iter().skip_while(|code| code.is_some()).all(Option::is_none), "{codes:?}");
+    let epic = sorted.iter().find(|row| row.plan.kind == Kind::Epic).and_then(|row| row.plan.code());
+    assert_eq!(epic.as_deref(), Some("E-SRC"));
 }
 #[test]
 fn test_overview_dashboard_totals_match_sample_sources() {
@@ -1166,13 +1187,28 @@ fn test_planning_reports_malformed_and_oversized_sources() {
 }
 #[test]
 fn test_planning_route_round_trips_tab_and_plan_identifiers() {
-    let route = Route::Planning {
+    let route = Route::from(PlanningQuery {
         ptab: TabType::Overview.name().into(),
         pplan: "bucket-1:alpha/.wiki/beta folder/index.md".into(),
         pphase: "PWB-10A".into(),
-    };
+    });
     assert_eq!(Route::from_str(&route.to_string()).ok(), Some(route));
     assert!(matches!(Route::from_str("/planning"), Ok(Route::Planning { .. })));
+}
+#[test]
+fn test_planning_route_writes_only_set_query_values() {
+    let overview = Route::from(PlanningQuery {
+        ptab: TabType::Overview.name().into(),
+        ..PlanningQuery::default()
+    });
+    assert_eq!(overview.to_string(), "/planning?ptab=overview");
+    assert_eq!(Route::from_str("/planning?ptab=overview&pplan=&pphase=").ok(), Some(overview));
+    let phase = Route::from(PlanningQuery {
+        ptab: TabType::Phases.name().into(),
+        pplan: ".wiki/a.md".into(),
+        pphase: "A-01".into(),
+    });
+    assert_eq!(phase.to_string(), "/planning?ptab=phases&pplan=.wiki/a.md&pphase=A-01");
 }
 #[test]
 fn test_planning_search_blank_empty_and_malformed_portfolios_find_nothing() {

@@ -1,9 +1,10 @@
-//! Home's list of folders and wikis loaded from this device, each with a refresh control.
+//! Home's list of folders and wikis loaded from this device, each with refresh and remove controls.
 //!
 //! The browser remembers each loaded folder's name and load mode. Where it supports directory handles (Chromium), it
 //! also keeps read access, so **Refresh** re-reads the folder in one click, asking once for permission after a reload.
 //! Elsewhere **Refresh…** asks the user to choose the folder again. Either way only that folder's files are replaced;
-//! other folders and repository buckets stay loaded. Success and failure are notifications, not text on the page.
+//! other folders and repository buckets stay loaded. **Remove** unloads only that folder's files and forgets it; nothing
+//! on the device changes. Success and failure are notifications, not text on the page.
 use crate::script;
 use crate::ui::{validate_files, Icon};
 use acorn_core::util::MimeType;
@@ -48,7 +49,7 @@ pub(crate) fn loaded(workspace: &Workspace, remembered: &[LocalSource]) -> Vec<(
         .filter(|(_, count)| *count > 0)
         .collect()
 }
-/// Loaded local folders and wikis with a refresh button each; hidden when none are remembered.
+/// Loaded local folders and wikis with refresh and remove buttons each; hidden when none are remembered.
 #[component]
 pub(crate) fn LocalSources() -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
@@ -109,6 +110,16 @@ pub(crate) fn LocalSources() -> Element {
         }
         busy.set(String::new());
     };
+    let mut remove = move |root: String| {
+        let next = workspace.peek().without_folder(&root);
+        input.set(next.content());
+        workspace.set(next);
+        script::forget_local_source(&root);
+        script::notify_dashboard(
+            &format!("Removed {root} from the workspace. Files on your device are unchanged."),
+            "success",
+        );
+    };
     rsx! {
         if !sources.is_empty() {
             details { class: "card bucket-sources local-sources", open: true, "aria-label": "Loaded local sources",
@@ -138,6 +149,14 @@ pub(crate) fn LocalSources() -> Element {
                                     },
                                     Icon { name: "reset" }
                                     if source.live { "Refresh" } else { "Refresh…" }
+                                }
+                                button { r#type: "button", class: "danger", disabled: !busy().is_empty(), title: "Unload this folder's files; nothing on your device changes",
+                                    onclick: {
+                                        let root = source.root.clone();
+                                        move |_| remove(root.clone())
+                                    },
+                                    Icon { name: "x" }
+                                    "Remove"
                                 }
                             }
                         }

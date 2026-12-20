@@ -41,7 +41,7 @@ Evidence is opened primary material supporting a specific claim within its scope
 
 ## Plan invariants
 
-- Executable plans use `execution: phased` and `phase_budget_hours: 5`. Coordination records (Epics) use `execution: coordination`, omit `phase_budget_hours`, link their executable child plans, and never get placeholder phases.
+- Executable plans use `execution: phased` and `phase_budget_hours: 5`. Coordination records (Epics) use `execution: coordination` and a unique `code` ID (`E-` and two to six uppercase letters, such as `E-PAI`), omit `phase_budget_hours`, link their executable child plans, and never get placeholder phases.
 - Phase statuses are `planned`, `ready`, `blocked`, or `in-progress`. A completed phase is removed, not marked `done`; never keep checked-off task lists.
 - Plan-level `status: in-progress` only while a remaining phase is `in-progress`.
 - External waiting is a prerequisite, not active phase time. A validation defect becomes a new bounded repair phase.

@@ -42,8 +42,59 @@ struct BodyFetch {
     total: usize,
     unavailable: Vec<(String, String)>,
 }
+/// Body fetches of restored or refreshed buckets, keyed by bucket name; drawn by [`FetchStatus`].
+#[derive(Clone, Copy)]
+struct BodyFetches(Signal<BTreeMap<String, BodyFetch>>);
 #[derive(Clone, Copy)]
 struct RecoveryTimedOut(Signal<bool>);
+/// Notification cards for bucket body fetches: progress while files arrive, then any files that stayed unavailable
+/// until dismissed. Drawn first in the workspace's notification stack, so it follows the app theme and transient
+/// notifications queue below it.
+#[component]
+fn FetchStatus() -> Element {
+    let mut fetches = use_context::<BodyFetches>().0;
+    let shown = fetches.read().clone();
+    rsx! {
+        if !shown.is_empty() {
+            div { class: "fetch-notifications", role: "status",
+                for (prefix, fetch) in shown {
+                    if fetch.completed < fetch.total {
+                        {
+                            let share = fetch.completed as f64 / fetch.total.max(1) as f64;
+                            rsx! {
+                                div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "info",
+                                    span { class: "notification-icon notification-icon-info", ui::Icon { name: "download" } }
+                                    span { class: "fetch-notification-body",
+                                        strong { "Fetching {prefix}" }
+                                        span { class: "fetch-notification-detail", "{fetch.completed} of {fetch.total} files from its pinned commit" }
+                                    }
+                                    span { class: "notification-progress fetch-notification-progress", style: "transform:scaleX({share})" }
+                                }
+                            }
+                        }
+                    } else {
+                        div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "warning",
+                            span { class: "notification-icon notification-icon-warning", ui::Icon { name: "alert" } }
+                            span { class: "fetch-notification-body",
+                                strong { "{fetch.unavailable.len()} files in {prefix} are unavailable" }
+                                span { class: "fetch-notification-detail", "The bucket stays loaded; reload or refresh it to try again." }
+                                details { class: "fetch-notification-files",
+                                    summary { "Unavailable files" }
+                                    ul {
+                                        for (path, reason) in fetch.unavailable.clone() {
+                                            li { key: "{path}", code { "{path}" } " {reason}" }
+                                        }
+                                    }
+                                }
+                            }
+                            button { r#type: "button", "aria-label": "Dismiss unavailable files for {prefix}", onclick: move |_| { fetches.write().remove(&prefix); }, "Dismiss" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 fn app() -> Element {
     let mut session = use_context_provider(|| Signal::new(String::new()));
     let mut url_entry = use_context_provider(|| Signal::new(None::<url_intent::UrlEntry>));
@@ -78,7 +129,7 @@ fn app() -> Element {
     // What storage last persisted, so each save sends only what changed and skips saves that would persist nothing.
     let mut persisted = use_signal(StorageBaseline::default);
     let mut recovery_timed_out = use_context_provider(|| RecoveryTimedOut(Signal::new(false))).0;
-    let mut body_fetches = use_signal(BTreeMap::<String, BodyFetch>::new);
+    let body_fetches = use_context_provider(|| BodyFetches(Signal::new(BTreeMap::<String, BodyFetch>::new()))).0;
     use_future(move || async move {
         let mut channel = script::url_entry_channel();
         while let Ok(entry) = channel.recv::<url_intent::UrlEntry>().await {
@@ -246,6 +297,7 @@ fn app() -> Element {
         }
     });
     use_context_provider(|| Signal::new(None::<details::Detail>));
+    use_context_provider(|| Signal::new(planning::bookmarks::Bookmarks::load()));
     use_context_provider(|| Signal::new(geospatial_page::MapPins::default()));
     use_context_provider(|| Signal::new(geospatial_page::LocationIndexCache::default()));
     rsx! {
@@ -288,27 +340,6 @@ fn app() -> Element {
             if recovery_timed_out() {
                 div { class: "startup-recovery-warning error", role: "alert",
                     p { "Browser storage did not finish loading. Your saved data was left untouched, and this session cannot save changes. See Browser storage in Settings." }
-                }
-            } else if !body_fetches.read().is_empty() {
-                div { class: "startup-recovery-warning", role: "status", "aria-live": "polite",
-                    for (prefix, fetch) in body_fetches.read().clone() {
-                        if fetch.completed < fetch.total {
-                            p { key: "{prefix}", "Fetching {fetch.completed} of {fetch.total} files for {prefix} from its pinned commit…" }
-                        } else {
-                            div { key: "{prefix}",
-                                p { "{fetch.unavailable.len()} files in {prefix} are unavailable. The bucket stays loaded; reload or refresh it to try again." }
-                                details {
-                                    summary { "Unavailable files" }
-                                    ul {
-                                        for (path, reason) in fetch.unavailable.clone() {
-                                            li { key: "{path}", "{path}: {reason}" }
-                                        }
-                                    }
-                                }
-                                button { r#type: "button", onclick: move |_| { body_fetches.write().remove(&prefix); }, "Dismiss" }
-                            }
-                        }
-                    }
                 }
             }
             Router::<ui::Route> {}

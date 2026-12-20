@@ -605,6 +605,8 @@ function createWorkspaceInput() {
                     : readWorkspaceFiles(files.slice(0, workspaceLimits.entries).map((file) => ({ path: file.name, file })), Math.max(0, files.length - workspaceLimits.entries)).then((result) => ({ records: [], result }));
             void deliver(work);
         },
+        // Stop remembering a folder removed from the workspace; nothing on the device changes.
+        async forgetLocal(root) { await localSourceStore.forget(root); },
         // Folders loaded from this device that can be refreshed; `live` folders re-read without a picker.
         async localSources() {
             return (await localSourceStore.list()).map(({ root, mode, handle }) => ({ root, mode, live: Boolean(handle) }));
@@ -668,6 +670,7 @@ const localSourceStore = (() => {
         async list() { try { return (await run("readonly", (store) => store.getAll())) || []; } catch { return []; } },
         async replace(records) { try { await run("readwrite", (store) => { store.clear(); records.forEach((record) => store.put(record)); }); } catch {} },
         async swap(root, record) { await run("readwrite", (store) => { store.delete(root); store.put(record); }); },
+        async forget(root) { try { await run("readwrite", (store) => store.delete(root)); } catch {} },
     };
 })();
 // Picked files with relative paths, filtered and capped as a load.

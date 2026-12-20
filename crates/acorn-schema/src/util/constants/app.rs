@@ -39,7 +39,8 @@ pub const PHASE_IDENTIFIER_PATTERN: &str = "^([A-Z][A-Z0-9]*-[0-9]+[A-Z]?|Phase 
 /// Heading words that mark links beneath them as plan dependencies.
 pub const PLANNING_DEPENDENCY_HEADINGS: [&str; 3] = ["blocked by", "dependencies", "prerequisites"];
 /// Front matter fields recognized in a planning document; other fields produce an `unknown-field` warning.
-pub const PLANNING_FIELDS: [&str; 14] = [
+pub const PLANNING_FIELDS: [&str; 15] = [
+    "code",
     "created",
     "description",
     "difficulty",

@@ -6,6 +6,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 
 - [Close high-value CLI coverage gaps](cli-coverage.md) — Named link/serve/SWHID/binary behavior matrix and shared test support remain; rebaseline coverage inventory.
 - [Frontend static analysis and release minification](frontend-build-quality.md) — Compiler coverage and consistent release-asset minification/ownership remain after accepted lint gates.
+- [Formal verification](formal-verification.md) — Epic coordinating the Lean (INV) and Verus/Miri (PID) proof plans below.
 - [Invariant tests and Lean proofs for portable algorithms](invariant-verification.md) — Additional codec/Big-O fuzzing and Lean proofs remain; diff laws wait for DIF-05/08.
 - [Consolidate and verify portable PID algorithms](pid-verification.md) — PID characterization, Verus checksum/toolchain proofs and public Miri acceptance remain.
 - [Automate visual regression tests for report PowerPoint decks](powerpoint-report-visual-regression.md) — Reviewed LibreOffice/native-Windows visual baselines and CI remain; OOXML tests alone are insufficient.

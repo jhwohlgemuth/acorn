@@ -75,6 +75,20 @@ impl Decoder<'_> {
     }
 }
 impl FrontMatter {
+    /// Whether `value` is a well-formed Epic ID: `E-` and two to six uppercase ASCII letters.
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::agent::FrontMatter;
+    ///
+    /// assert!(FrontMatter::is_epic_code("E-PAI"));
+    /// assert!(!FrontMatter::is_epic_code("PAI"));
+    /// assert!(!FrontMatter::is_epic_code("E-pai"));
+    /// assert!(!FrontMatter::is_epic_code("E-A"));
+    /// ```
+    pub fn is_epic_code(value: &str) -> bool {
+        let letters = value.strip_prefix("E-").unwrap_or_default();
+        (2..=6).contains(&letters.len()) && letters.chars().all(|letter| letter.is_ascii_uppercase())
+    }
     /// Whether a front matter date is a real `YYYY-MM-DD` date or a zoned RFC 3339 timestamp.
     /// ### Example
     /// ```rust
@@ -125,6 +139,19 @@ impl FrontMatter {
             | Some(None) => (None, vec![decoder.invalid("phase_budget_hours", "must be a positive number")]),
             | None => (None, Vec::new()),
         };
+        let (declared_code, code_text_diagnostics) = decoder.text("code");
+        let malformed = declared_code.as_deref().is_some_and(|value| !Self::is_epic_code(value));
+        let well_formed = declared_code.filter(|value| Self::is_epic_code(value));
+        let phased = execution == Some(Execution::Phased);
+        let code_diagnostics = code_text_diagnostics
+            .into_iter()
+            .chain(malformed.then(|| decoder.invalid("code", "must be `E-` followed by two to six uppercase letters, such as `E-PAI`")))
+            .chain(
+                (phased && well_formed.is_some())
+                    .then(|| decoder.invalid("code", "is for Epics only; an executable plan's ID comes from its phase prefixes")),
+            )
+            .collect::<Vec<_>>();
+        let code = well_formed.filter(|_| !phased);
         let named = title.filter(|value| !value.trim().is_empty());
         let missing_title = named.is_none().then(|| {
             DiagnosticCode::MissingTitle
@@ -146,10 +173,12 @@ impl FrontMatter {
             .chain(difficulty_diagnostics)
             .chain(execution_diagnostics)
             .chain(budget_diagnostics)
+            .chain(code_diagnostics)
             .chain(missing_title)
             .collect();
         let value = Self::init()
             .description(description.unwrap_or_default())
+            .maybe_code(code)
             .maybe_created(created)
             .maybe_difficulty(difficulty)
             .maybe_execution(execution)

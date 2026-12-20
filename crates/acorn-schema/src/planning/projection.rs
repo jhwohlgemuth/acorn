@@ -1,8 +1,8 @@
 //! Deterministic read models over parsed planning values.
 use super::path::{normalize_path, wiki_root};
 use super::{
-    DiagnosticCode, Edge, Edges, Estimate, Impact, Kind, LinkKind, Plan, Portfolio, PortfolioSummary, PrioritySource, RankedPlan, Source, SourceMode,
-    Status, StatusCount,
+    DiagnosticCode, Edge, Edges, Estimate, Impact, Kind, Level, LinkKind, Plan, Portfolio, PortfolioSummary, Priority, PrioritySource, RankedPlan,
+    Source, SourceMode, Status, StatusCount,
 };
 use crate::bucket::Bucket;
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
@@ -10,7 +10,7 @@ use acorn_core::{Diagnostic, Severity};
 use alloc::collections::{BTreeMap, BTreeSet};
 use strum::IntoEnumIterator;
 
-/// Fallback rank: most urgent phase status, priority, impact, lowercased title, then path.
+/// Fallback rank: most urgent phase status, priority (unset ranks as medium), impact, lowercased title, then path.
 type FallbackKey = (u8, u8, u8, String, String);
 /// Phase owners keyed by bucket, wiki root, and phase identifier.
 type Owners<'a> = BTreeMap<(Option<&'a Bucket>, &'a str, &'a str), Vec<&'a Plan>>;
@@ -111,7 +111,8 @@ impl PortfolioSummary {
 }
 fn fallback_key(plan: &Plan) -> FallbackKey {
     let urgency = plan.phases.iter().map(|phase| u8::from(phase.status)).min().unwrap_or(5);
-    let priority = plan.frontmatter.priority.map(u8::from).unwrap_or(4);
+    let medium = u8::from(Priority::Level(Level::Medium));
+    let priority = plan.frontmatter.priority.map_or(medium, u8::from);
     let impact = plan.frontmatter.impact.unwrap_or(Impact::NotAssessed).into();
     (urgency, priority, impact, plan.title().to_lowercase(), plan.path.clone())
 }

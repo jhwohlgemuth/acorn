@@ -133,7 +133,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                         let tags = front.tags.clone().unwrap_or_default();
                         let packages = front.package.clone().unwrap_or_default();
                         let mode = source_mode(&portfolio.sources, plan).map(|mode| ModeLabel(mode).to_string()).unwrap_or_default();
-                        let warnings = Diagnostics::new(portfolio).for_plan(plan).iter().map(|diagnostic| (diagnostic.line, diagnostic.message.clone())).collect::<Vec<_>>();
+                        let warnings = Diagnostics::new(portfolio).for_plan(plan).iter().map(|diagnostic| (diagnostic.line.map_or_else(|| diagnostic.message.clone(), |line| format!("Line {line}: {}", diagnostic.message)), diagnostic.to_string())).collect::<Vec<_>>();
                         let prompts = commands(plan, &origin);
                         let phase_links = phase_links(&nodes, plan);
                         let section = phases_section(&nodes, &phase_links);
@@ -185,19 +185,31 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                 if !warnings.is_empty() {
                                     details { class: "plan-detail-more",
                                         summary { Icon { name: "alert" } "Parse warnings · {warnings.len()}" }
-                                        ul { class: "planning-warnings", for (line, message) in warnings { li { Icon { name: "alert" } if let Some(line) = line { "Line {line}: " } "{message}" } } }
+                                        super::super::Warnings { label: "Parse warnings", items: warnings }
                                     }
                                 }
                                 if !prompts.is_empty() {
-                                    details { class: "plan-detail-more",
-                                        summary { Icon { name: "bot" } "Agent commands · {prompts.len()}" }
-                                        ul { class: "plan-detail-commands",
-                                            for (label, prompt, done, icon) in prompts.into_iter().map(|(label, prompt)| { let done = copied.read().as_str() == label; (label, prompt, done, if done { "check" } else { "copy" }) }) {
-                                                li { key: "{label}",
-                                                    span { class: "plan-detail-command-label", "{label}" }
-                                                    code { "{prompt}" }
-                                                    button { r#type: "button", class: "copy-code editor-icon-action plan-detail-command-copy", "aria-label": "Copy {label} command", title: if done { "Copied" } else { "Copy command" }, onclick: { let prompt = prompt.clone(); move |_| { script::copy_text(&prompt); copied.set(label.to_owned()); } },
-                                                        Icon { name: icon }
+                                    details { class: "plan-detail-agent", open: true,
+                                        summary { class: "plan-detail-agent-summary", title: "Show or hide agent commands",
+                                            h3 { class: "details-section-title", Icon { name: "bot" } "Agent commands" span { class: "badge", "{prompts.len()}" } Icon { name: "chevron-down" } }
+                                        }
+                                        p { class: "plan-detail-agent-hint", "Copy a prompt and paste it into your coding agent." }
+                                        ol { class: "plan-detail-commands",
+                                            for (position, (label, prompt)) in prompts.into_iter().enumerate() {
+                                                {
+                                                    let done = copied.read().as_str() == label;
+                                                    let (icon, state) = if done { ("check", "Copied") } else { ("copy", "Copy") };
+                                                    rsx! {
+                                                        li { key: "{label}", "data-primary": position == 0,
+                                                            div { class: "plan-detail-command-head",
+                                                                span { class: "plan-detail-command-label", Icon { name: command_icon(label) } "{label}" }
+                                                                button { r#type: "button", class: "plan-detail-command-copy", "data-copied": done, "aria-label": "Copy {label} command", title: if done { "Copied" } else { "Copy command" }, onclick: { let prompt = prompt.clone(); move |_| { script::copy_text(&prompt); copied.set(label.to_owned()); } },
+                                                                    Icon { name: icon }
+                                                                    span { "{state}" }
+                                                                }
+                                                            }
+                                                            pre { class: "plan-detail-command-prompt", code { "{prompt}" } }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -279,7 +291,14 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
         }
     }
 }
-/// Plans this plan links to and plans that link to it, grouped by relationship, with titles.
+/// Icon for an agent command label from [`commands`].
+fn command_icon(label: &str) -> &'static str {
+    match label {
+        | "Execute next phase" => "play",
+        | "Review Epic" => "planning",
+        | _ => "eye",
+    }
+}
 /// Icon for a relation group label.
 fn relation_icon(label: &str) -> &'static str {
     match label {
@@ -288,6 +307,7 @@ fn relation_icon(label: &str) -> &'static str {
         | _ => "link",
     }
 }
+/// Plans this plan links to and plans that link to it, grouped by relationship, with titles.
 fn relations(plan: &Plan, portfolio: &Portfolio) -> Vec<(&'static str, Vec<(String, String)>)> {
     let title = |id: &str| {
         portfolio

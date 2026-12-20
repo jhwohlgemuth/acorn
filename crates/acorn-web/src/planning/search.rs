@@ -534,8 +534,9 @@ pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filt
                         } else {
                             p { class: "planning-count", role: "status", "{count}" }
                             if !results.skipped.is_empty() {
-                                ul { class: "planning-warnings", "aria-label": "Search warnings",
-                                    li { Icon { name: "alert" } "{results.skipped.len()} adjacent {noun(results.skipped.len(), \"document was\", \"documents were\")} not searched because {noun(results.skipped.len(), \"it is\", \"they are\")} unreadable or over the planning document limit: {results.skipped.join(\", \")}" }
+                                {
+                                    let skipped = format!("{} adjacent {} not searched because {} unreadable or over the planning document limit: {}", results.skipped.len(), noun(results.skipped.len(), "document was", "documents were"), noun(results.skipped.len(), "it is", "they are"), results.skipped.join(", "));
+                                    rsx! { super::Warnings { label: "Search warnings", items: vec![(skipped.clone(), skipped)] } }
                                 }
                             }
                             if total == 0 { p { class: "muted", "No matches for the current query and filters." } }

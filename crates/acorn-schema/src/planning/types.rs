@@ -276,6 +276,13 @@ impl Id {
     }
 }
 impl Plan {
+    /// Short ID shown beside the title: an Epic's declared `code`, such as `E-PAI`, or a plan's [phase prefixes](Plan::phase_code).
+    pub fn code(&self) -> Option<String> {
+        match self.kind {
+            | Kind::Epic => self.frontmatter.code.clone(),
+            | Kind::Plan => self.phase_code(),
+        }
+    }
     /// Most urgent remaining phase, earliest in source order among equals.
     pub fn next_phase(&self) -> Option<&Phase> {
         self.phases.iter().min_by_key(|phase| u8::from(phase.status))

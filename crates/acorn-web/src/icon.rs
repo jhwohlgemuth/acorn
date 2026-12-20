@@ -58,6 +58,7 @@ pub(crate) enum IconName {
     Shuffle,
     SortAsc,
     SortDesc,
+    SortId,
     SortTitle,
     Upload,
     Users,
@@ -184,6 +185,7 @@ impl IconName {
             | Self::Shuffle => r#"<path class="s" d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />"#,
             | Self::SortAsc => r#"<path class="s" d="M7 20V4m-4 4 4-4 4 4M15 7h6m-6 5h5m-5 5h4"/>"#,
             | Self::SortDesc => r#"<path class="s" d="M7 4v16m-4-4 4 4 4-4M15 7h6m-6 5h5m-5 5h4"/>"#,
+            | Self::SortId => r#"<path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18"/>"#,
             | Self::SortTitle => r#"<path class="s" d="m3 20 5-16 5 16M5 14h6M16 6h5m-5 6h5m-5 6h5"/>"#,
             | Self::Upload => r#"<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>"#,
             | Self::Users => {
@@ -247,6 +249,7 @@ impl IconName {
             | Self::Shuffle => Some("shuffle"),
             | Self::SortAsc => Some("arrow_upward"),
             | Self::SortDesc => Some("arrow_downward"),
+            | Self::SortId => Some("label"),
             | Self::SortTitle => Some("sort_arrow"),
             | Self::Upload => Some("file_upload"),
             | Self::Users | Self::GraphContributor => Some("groups"),
