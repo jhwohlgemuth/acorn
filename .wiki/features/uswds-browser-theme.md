@@ -8,7 +8,7 @@ difficulty: high
 impact: medium
 package: [acorn-web]
 tags: [browser, theme, uswds, accessibility, design-system]
-status: waiting-on-validation
+status: planned
 execution: phased
 phase_budget_hours: 5
 ---

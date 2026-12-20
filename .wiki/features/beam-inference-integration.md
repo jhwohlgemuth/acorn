@@ -9,7 +9,7 @@ difficulty: high
 impact: medium
 package: [acorn-lib, acorn-cli]
 tags: [feature, inference, beam, api, evaluation]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

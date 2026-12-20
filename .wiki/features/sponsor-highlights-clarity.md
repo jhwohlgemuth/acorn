@@ -8,7 +8,7 @@ difficulty: mixed
 impact: high
 package: [acorn-cli, acorn-lib, acorn-schema]
 tags: [feature, reporting, pdf, logbook, sponsor-highlights]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

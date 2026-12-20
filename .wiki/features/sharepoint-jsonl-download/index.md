@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-cli, acorn-host, acorn-lib]
 tags: [sharepoint, microsoft-graph, oauth2, entra, jsonl, intake, authentication, credentials, cross-platform, download]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

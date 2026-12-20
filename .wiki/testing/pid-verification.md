@@ -9,7 +9,7 @@ difficulty: high
 impact: medium
 package: [workspace, acorn-core, acorn-pid-checksum, acorn-schema]
 tags: [testing, pid, miri, verus, verification, checksum, portability]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

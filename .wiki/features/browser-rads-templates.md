@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [acorn-web, acorn-desktop]
 tags: [browser, desktop, rads, templates, editor, deep-links]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

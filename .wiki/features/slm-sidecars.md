@@ -9,7 +9,7 @@ difficulty: mixed
 impact: low
 package: [acorn-lib, acorn-cli, acorn-schema, acorn-core]
 tags: [coordination, inference, routing, sidecar]
-status: planned
+status: blocked
 execution: coordination
 priority: low
 ---

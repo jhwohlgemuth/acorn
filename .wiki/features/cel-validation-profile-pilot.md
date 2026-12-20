@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli]
 tags: [feature, policy, validation, cel]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

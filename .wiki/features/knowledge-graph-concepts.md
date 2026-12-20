@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-web, acorn-cli]
 tags: [feature, rdf, ontology, reasoning, nanopublication, provenance, graph]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

@@ -9,7 +9,7 @@ difficulty: medium
 impact: medium
 package: [acorn-cli]
 tags: [testing, coverage, cli, integration, assert_cmd]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

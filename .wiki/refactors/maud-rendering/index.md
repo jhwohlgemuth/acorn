@@ -8,7 +8,7 @@ difficulty: medium
 impact: medium
 package: [acorn-lib, acorn-cli]
 tags: [refactor, maud, html, reporting, pdf, svg, escaping]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

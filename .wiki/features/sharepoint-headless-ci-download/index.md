@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-cli, acorn-host, acorn-lib]
 tags: [sharepoint, microsoft-graph, oauth2, entra, oidc, ci, gitlab, jsonl, authentication]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

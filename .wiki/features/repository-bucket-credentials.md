@@ -9,7 +9,7 @@ difficulty: medium
 impact: medium
 package: [acorn-lib, acorn-host, acorn-cli]
 tags: [feature, authentication, downloads, netrc, github, gitlab, buckets]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

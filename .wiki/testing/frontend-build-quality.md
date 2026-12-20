@@ -9,7 +9,7 @@ difficulty: medium
 impact: medium
 package: [acorn-web, acorn-wasm]
 tags: [frontend, static-analysis, css, javascript, typescript, minification, build]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

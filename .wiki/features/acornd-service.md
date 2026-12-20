@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-service, acorn-server, acorn-daemon, acorn-store, acorn-cli]
 tags: [feature, daemon, jobs, service, ssh, release, os:linux, os:macos]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

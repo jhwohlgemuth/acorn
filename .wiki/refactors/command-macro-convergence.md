@@ -8,7 +8,7 @@ difficulty: high
 impact: medium
 package: [acorn-cmd, acorn-cli, acorn-lib, acorn-host, acorn-daemon, acorn-macros, acorn-web, xtask]
 tags: [refactor, subprocess, command, os:linux, os:macos, os:windows]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

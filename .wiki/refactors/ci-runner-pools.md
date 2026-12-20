@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [workspace]
 tags: [ci, gitlab, runners, reliability, isolation, reporting]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

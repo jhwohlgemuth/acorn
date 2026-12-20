@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [power-platform, sharepoint, gitlab]
 tags: [powerautomate, schedule, sync, approval, deployment]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

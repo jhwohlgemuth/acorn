@@ -9,7 +9,7 @@ difficulty: mixed
 impact: critical
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-desktop]
 tags: [feature, enrichment, inference, accessibility, provenance, media]
-status: planned
+status: ready
 execution: coordination
 ---
 

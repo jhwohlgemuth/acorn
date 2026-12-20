@@ -9,7 +9,7 @@ difficulty: high
 impact: medium
 package: [acorn-analysis, acorn-cli, acorn-cmd, acorn-core, acorn-daemon, acorn-diff, acorn-host, acorn-lib, acorn-macros, acorn-schema, acorn-server, acorn-service, acorn-tui, acorn-wasm, acorn-web, acorn-downstream-host-fixture, xtask]
 tags: [build, developer-workflow, incremental-compilation, hot-reload, daemon, testing, os:macos, os:linux]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
