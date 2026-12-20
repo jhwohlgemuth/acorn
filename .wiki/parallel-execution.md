@@ -47,12 +47,14 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-Each row names its plan-defined primary lock; secondary shared files still require coordination. [ACK](features/assisted-rad-workspace.md) is the owner's top priority but has no ready phase: ACK-08 waits on observed ABW-12/17. Workspace bucket loading (CFB) landed on 2026-12-17. ACRE extraction has landed. Read the plan for prerequisites, exact files and focused validation. This inventory is eligibility, not assignment or permission to perform external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+RDO has first priority. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. RDO-01 and RDO-02 can proceed independently under their respective locks. Prioritize ORN-01 and ORN-02 when scheduling the shared types needed for RDO. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 14 inventory had 45 ready phases and no active implementation locks. ACK-09 completed on 2026-12-18; its repairs ACK-12 and ACK-13 completed the same day. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
+The December 14 inventory had 45 ready phases and no active implementation locks. [ACK](features/assisted-rad-workspace.md) has no ready phase. ACK-08 waits for observed ABW-12/17 acceptance. ACK-09 and its repairs ACK-12 and ACK-13 completed on 2026-12-18. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
+| RDO-01 | [RADS v1 guide and worked questions](features/rads-ontology-reasoning.md) | Documentation generation |
+| RDO-02 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
 | DRN-01 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | model runtime contract |
 | DRN-04 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | RADS template catalog |
@@ -119,7 +121,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Rust browser and Tauri desktop workspace for ACORN tools](features/acorn-browser-workspace/index.md) | ABW-50 (planned) | reviewed local write contract |
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
-| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | Child phases own locks |
+| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | ORN-02 supplies shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-17 (planned; needs protected release signing access) | CI/build |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |

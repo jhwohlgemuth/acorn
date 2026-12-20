@@ -62,9 +62,9 @@ class WebDoctorTests(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn(f"nvm install {DOCTOR.PINNED_NODE_VERSION}", report.getvalue())
         self.assertIn("Vite port 8083 is already in use", report.getvalue())
-    def test_is_port_available_reports_a_server_listening_on_all_interfaces(self):
+    def test_is_port_available_reports_a_server_listening_on_loopback(self):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
-            server.bind(("0.0.0.0", 0))
+            server.bind(("127.0.0.1", 0))
             server.listen()
             port = server.getsockname()[1]
             self.assertFalse(DOCTOR.is_port_available(port))

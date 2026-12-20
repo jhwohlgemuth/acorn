@@ -365,7 +365,7 @@ impl TypedIdentifier {
             .merge("", report_of(validation.map_err(|error| error.into_report("value"))))
             .finish()
     }
-    fn scheme_from_uri(value: &str) -> Option<PID> {
+    pub(super) fn scheme_from_uri(value: &str) -> Option<PID> {
         let value = value.trim().trim_end_matches('/');
         [
             (DEFAULT_ARXIV_SCHEMA_URI, PID::Arxiv),
