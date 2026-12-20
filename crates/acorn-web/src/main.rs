@@ -344,6 +344,7 @@ fn app() -> Element {
     });
     use_context_provider(|| Signal::new(None::<details::Detail>));
     use_context_provider(|| Signal::new(planning::bookmarks::Bookmarks::load()));
+    use_context_provider(|| Signal::new(planning::bookmarks::ActivityBookmarks::load()));
     use_context_provider(|| Signal::new(geospatial_page::MapPins::default()));
     use_context_provider(|| Signal::new(geospatial_page::LocationIndexCache::default()));
     rsx! {

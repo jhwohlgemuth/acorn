@@ -1515,7 +1515,7 @@ h2.section-card-title{margin:0}
 .portfolio-dashboard-section>.dashboard-actions{padding-top:4px}
 .workspace [data-page=dashboard] details.portfolio-dashboard-section{padding:0;overflow:visible;border:0;background:none}
 .workspace [data-page=dashboard] .portfolio-dashboard-section>:not(summary){margin-inline:0}
-.catalog-activity-section{margin:var(--portfolio-gap) 0}
+.catalog-activity-section,.catalog-bookmark-section{margin:var(--portfolio-gap) 0}
 .workspace [data-page=dashboard] details.portfolio-dashboard-section>summary{display:none}
 .catalog-activity-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--portfolio-gap);margin:var(--portfolio-gap) 0}
 .catalog-image{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:12px}
@@ -1524,7 +1524,7 @@ h2.section-card-title{margin:0}
 .catalog-activity-card:hover:enabled,.catalog-activity-row:hover:enabled{background:var(--hover);border-color:color-mix(in srgb,var(--text) 40%,var(--border))}
 .catalog-activity-cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;margin-bottom:12px}
 .catalog-activity-card-body{display:grid;gap:8px;min-width:0}
-.catalog-activity-card-title{color:var(--heading);font-size:17px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
+.catalog-activity-card-title{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;color:var(--heading);font-size:17px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
 .catalog-activity-card-body .small{font-size:11px}
 .catalog-activity-status{display:inline-flex;align-items:center;gap:5px;width:fit-content;color:var(--muted);font-size:11px;font-weight:600;line-height:1.3}
 .activity-dirty-marker{--dirty-tone:#e5c07b;position:absolute;z-index:1;display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--dirty-tone);border-radius:50%;background:var(--card);color:var(--dirty-tone);box-shadow:0 1px 3px rgb(0 0 0/.35)}
@@ -1548,6 +1548,20 @@ h2.section-card-title{margin:0}
 .catalog-activity-row .catalog-keywords{grid-column:3;min-width:0;margin:0;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent)}
 .catalog-activity-row .catalog-keyword{flex:none;max-width:none;overflow-wrap:normal}
 .catalog-activity-meta{grid-column:4;justify-self:end;text-align:right;overflow-wrap:anywhere}
+.catalog-activity-item{position:relative;display:flex;min-width:0}
+.workspace .catalog-activity-item>.catalog-activity-row{padding-right:44px}
+.catalog-activity-bookmark{position:absolute;z-index:1;display:flex}
+.catalog-activity-item[data-layout=list]>.catalog-activity-bookmark{top:50%;right:8px;transform:translateY(-50%)}
+.catalog-activity-item[data-layout=cards]>.catalog-activity-bookmark{top:8px;right:8px}
+.catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark{top:13px;right:13px;left:13px;flex-direction:column;align-items:flex-end;pointer-events:none}
+.catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark::before{content:"";align-self:stretch;aspect-ratio:16/9;margin-bottom:8px}
+.catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark button{pointer-events:auto}
+.catalog-activity-item[data-layout=cards] .catalog-activity-card-title{padding-right:36px}
+.catalog-activity-bookmark .editor-icon-action{justify-content:center;width:30px;min-height:30px;padding:3px}
+.catalog-bookmarks{padding:0;list-style:none}
+.catalog-bookmarks[data-layout=cards]{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.catalog-activity-bookmark-entry{display:flex;min-width:0}
+.catalog-activity-bookmark-entry>.catalog-activity-item{flex:1}
 .image-carousel{position:relative;min-width:0;margin-bottom:12px}
 .carousel-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .carousel-track::-webkit-scrollbar{display:none}
@@ -2104,6 +2118,7 @@ main:has(.home) .page-toolbar{position:fixed;top:12px;right:80px;margin:0;z-inde
 .workspace :is(.carousel-controls button,.details-images-expand,.slideshow-close){--button-depth:0px;box-shadow:none;transform:none}
 .workspace button[aria-pressed=true]:not(:disabled),.workspace .tabs [role=tab][aria-selected=true]:not(:disabled){border:1px solid var(--status-completed);background:var(--active);font-weight:500;box-shadow:none;transform:translate(min(2px,var(--button-depth)),min(2px,var(--button-depth)))}
 .workspace :is(.catalog-layout,.catalog-sort,.dashboard-sort,.diagnostic-sort,.pid-filters,.result-controls,.theme-choices,.workflow-filters) button[aria-pressed=true]:not(:disabled),.workspace .tabs [role=tab][aria-selected=true]:not(:disabled){box-shadow:inset 2px 2px 4px #0004}
+.workspace .result-controls .vocabulary-choices button[aria-pressed=true]:not(:disabled){box-shadow:none}
 .workspace .skip-check-choices button[aria-pressed=true]:not(:disabled){transform:none}
 .workspace .catalog-layout button[aria-pressed=true]:not(:focus-visible){outline:0}
 .workspace #theme-toggle[aria-pressed=true]{border-color:transparent;background:none}

@@ -1,6 +1,7 @@
 use crate::dashboard::{ChartSegment, DashboardTile, DonutTile, GridCell, MetricTile, TileLayout, PORTFOLIO_TILES};
 use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
+use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle, MissingBookmark};
 use crate::results::PidBadge;
 use crate::script;
 use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, SegmentedChoice, TemplatePicker, UrlFileInput};
@@ -1169,6 +1170,10 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             }
         }
     });
+    let mut activity_bookmarks = use_context::<Signal<ActivityBookmarks>>();
+    // Re-read on each visit so bookmarks saved in another tab appear.
+    use_effect(move || activity_bookmarks.set(ActivityBookmarks::load()));
+    let saved_bookmarks = activity_bookmarks.read().clone();
     let snapshot = content();
     let activities = snapshot.activities();
     let unvalidated = snapshot.unvalidated_activities();
@@ -1247,6 +1252,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let dirty_count = unvalidated.len();
     let dirty_noun = if dirty_count == 1 { "activity" } else { "activities" };
     let activity_noun = if filtered.len() == 1 { "activity" } else { "activities" };
+    let bookmark_noun = if saved_bookmarks.len() == 1 { "bookmark" } else { "bookmarks" };
     let project_noun = if project_count == 1 { "project" } else { "projects" };
     let record_noun = if activities.len() == 1 { "record" } else { "records" };
     let invalid = snapshot.validations.values().filter(|value| value["valid"] != true).count();
@@ -1272,6 +1278,69 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .collect::<Vec<_>>();
     let visible_metric_count = visible_metrics.len();
     let first_metric = visible_metrics.first().cloned();
+    // One activity as a list row or card, with its bookmark button beside the button that opens it.
+    let activity_item = |file: &SuppliedFile, value: &Value, dirty: bool| {
+        let path = file.path.clone();
+        let detail = Detail::file(file, &snapshot);
+        let slide = snapshot.slides(&file.path, value).into_iter().next();
+        let project = index.projects.iter().find(|project| project.paths.contains(&file.path));
+        let title = text(value, "title").to_owned();
+        let bookmark = ActivityBookmark::new(&file.path);
+        let keywords = project.map(|project| project.keywords.clone()).unwrap_or_default();
+        let keyword_colors = keywords
+            .iter()
+            .map(|keyword| tag_colors.get(keyword.as_str()).copied().unwrap_or_default().to_string())
+            .collect::<Vec<_>>();
+        let summary = project.map(|project| project.summary.clone()).unwrap_or_default();
+        let source = snapshot
+            .source_for(&file.path)
+            .map(|(source, relative)| format!("{}/{} · {relative}", source.host, source.project));
+        let activity_status = session::activity_status(value).to_owned();
+        let list = layout() == "list";
+        let cover = slide.is_some();
+        rsx! {
+            div { key: "{file.path}", class: "catalog-activity-item", "data-layout": layout(), "data-cover": cover,
+                if list {
+                    button { r#type: "button", class: "card catalog-activity-row", "data-dirty": dirty, "data-path": "{file.path}", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                        if dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
+                        if let Some(slide) = slide { img { class: "catalog-activity-thumb", src: slide.src().to_owned(), alt: "" } }
+                        span { class: "catalog-activity-body",
+                            strong { class: "catalog-activity-title", "{title}" }
+                            span { class: "small muted", if let Some(source) = &source { "{source}" } else { "{file.path}" } }
+                        }
+                        if !keywords.is_empty() { span { class: "catalog-keywords", "aria-label": "Keywords",
+                            for (keyword, color) in keywords.iter().zip(&keyword_colors) { span { class: "catalog-keyword", "data-tag-color": "{color}", "{keyword}" } }
+                        } }
+                        span { class: "catalog-activity-meta", ActivityStatus { status: activity_status } }
+                    }
+                } else {
+                    button { r#type: "button", class: "card catalog-activity-card", "data-dirty": dirty, "data-path": "{file.path}", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
+                        if dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
+                        if let Some(slide) = slide { img { class: "catalog-activity-cover", src: slide.src().to_owned(), alt: "" } }
+                        span { class: "catalog-activity-card-body",
+                            strong { class: "catalog-activity-card-title", title: "{title}", "{title}" }
+                            if let Some(source) = &source { span { class: "small muted", "{source}" } }
+                            ActivityStatus { status: activity_status }
+                            if !summary.is_empty() { span { class: "catalog-project-summary", "{summary}" } }
+                            if !keywords.is_empty() { span { class: "catalog-keywords", "aria-label": "Keywords",
+                                for (keyword, color) in keywords.iter().zip(&keyword_colors) { span { class: "catalog-keyword", "data-tag-color": "{color}", "{keyword}" } }
+                            } }
+                        }
+                    }
+                }
+                span { class: "catalog-activity-bookmark", BookmarkToggle { bookmark, label: title.clone() } }
+            }
+        }
+    };
+    let bookmark_view = |bookmark: &ActivityBookmark| {
+        let found = listed.iter().find(|(file, _, _)| file.path == bookmark.activity);
+        match found {
+            | Some((file, value, dirty)) => {
+                rsx! { li { key: "{file.path}", class: "catalog-activity-bookmark-entry", {activity_item(file, value, *dirty)} } }
+            }
+            | None => rsx! { MissingBookmark { key: "{bookmark.activity}", bookmark: bookmark.clone(), hidden: false } },
+        }
+    };
     rsx! {
         p { class: "lede", if dashboard_only { "Dashboard for {activities.len()} validated {record_noun} in this session" } else { "Research activities in this session · {activities.len()} validated {record_noun}" } }
         if snapshot.files.is_empty() && !dashboard_only {
@@ -1362,6 +1431,16 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
             }
             TagFilter { counts: tag_counts.clone(), colors: tag_colors.iter().map(|(tag, color)| ((*tag).to_owned(), *color)).collect::<BTreeMap<_, _>>(), tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "activities", unit: "keywords", placeholder: "Filter keywords", empty: "No keywords in loaded activities" }
+            if !saved_bookmarks.is_empty() { details { class: "card section-card portfolio-section catalog-bookmark-section", "aria-label": "Bookmarks", open: true,
+                summary { class: "section-card-summary", title: "Show or hide bookmarks",
+                    span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "bookmark" } }
+                    h2 { class: "section-card-title", "Bookmarks" }
+                    span { class: "section-card-meta", role: "status", "{saved_bookmarks.len()} {bookmark_noun}" }
+                }
+                ol { class: "catalog-activity-grid catalog-bookmarks", "data-layout": layout(), "aria-label": "Bookmarked activities",
+                    for bookmark in saved_bookmarks.iter() { {bookmark_view(bookmark)} }
+                }
+            } }
             if !filtered.is_empty() { details { class: "card section-card portfolio-section catalog-activity-section", "aria-label": "Activities", open: true,
                 summary { class: "section-card-summary", title: "Show or hide activities",
                     span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "file" } }
@@ -1386,44 +1465,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                     }
                 }
                 div { class: "catalog-activity-grid", "data-layout": layout(),
-                    if layout() == "list" {
-                        for (file, value, dirty) in &filtered {
-                            {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); let slide = snapshot.slides(&file.path, value).into_iter().next(); let project = index.projects.iter().find(|project| project.paths.contains(&file.path)); rsx! {
-                                button { r#type: "button", class: "card catalog-activity-row", "data-dirty": *dirty, "data-path": "{file.path}", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
-                                    if *dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
-                                    if let Some(slide) = slide { img { class: "catalog-activity-thumb", src: slide.src().to_owned(), alt: "" } }
-                                    span { class: "catalog-activity-body",
-                                        strong { class: "catalog-activity-title", "{text(value, \"title\")}" }
-                                        span { class: "small muted", if let Some((source, relative)) = snapshot.source_for(&file.path) { "{source.host}/{source.project} · {relative}" } else { "{file.path}" } }
-                                    }
-                                    if let Some(project) = project { if !project.keywords.is_empty() { span { class: "catalog-keywords", "aria-label": "Keywords",
-                                        for keyword in &project.keywords { span { class: "catalog-keyword", "data-tag-color": tag_colors.get(keyword.as_str()).copied().unwrap_or_default().to_string(), "{keyword}" } }
-                                    } } }
-                                    span { class: "catalog-activity-meta", ActivityStatus { status: session::activity_status(value).to_owned() } }
-                                }
-                            }}
-                        }
-                    } else {
-                        for (file, value, dirty) in &filtered {
-                            {let path = file.path.clone(); let detail = Detail::file(file, &snapshot); let slide = snapshot.slides(&file.path, value).into_iter().next(); let project = index.projects.iter().find(|project| project.paths.contains(&file.path)); rsx! {
-                                button { r#type: "button", class: "card catalog-activity-card", "data-dirty": *dirty, "data-path": "{file.path}", onclick: move |_| { workspace.write().selected = Some(path.clone()); details::open(drawer, detail.clone()); },
-                                    if *dirty { span { class: "activity-dirty-marker", role: "img", "aria-label": "Not validated", title: "Not validated. Edited since validation; validate in Review or Portfolio to refresh it.", Icon { name: "alert" } } }
-                                    if let Some(slide) = slide { img { class: "catalog-activity-cover", src: slide.src().to_owned(), alt: "" } }
-                                    span { class: "catalog-activity-card-body",
-                                        strong { class: "catalog-activity-card-title", "{text(value, \"title\")}" }
-                                        if let Some((source, relative)) = snapshot.source_for(&file.path) { span { class: "small muted", "{source.host}/{source.project} · {relative}" } }
-                                        ActivityStatus { status: session::activity_status(value).to_owned() }
-                                        if let Some(project) = project {
-                                            if !project.summary.is_empty() { span { class: "catalog-project-summary", "{project.summary}" } }
-                                            if !project.keywords.is_empty() { span { class: "catalog-keywords", "aria-label": "Keywords",
-                                                for keyword in &project.keywords { span { class: "catalog-keyword", "data-tag-color": tag_colors.get(keyword.as_str()).copied().unwrap_or_default().to_string(), "{keyword}" } }
-                                            } }
-                                        }
-                                    }
-                                }
-                            }}
-                        }
-                    }
+                    for (file, value, dirty) in &filtered { {activity_item(file, value, *dirty)} }
                 } }
             }
             }

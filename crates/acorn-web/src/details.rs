@@ -389,6 +389,12 @@ pub(crate) fn DetailsDrawer() -> Element {
             script::close_details_default();
         }
     }));
+    // Activities Portfolio lists: files that passed validation, edited since or not.
+    let activity_path = detail
+        .as_ref()
+        .filter(|detail| detail.finding.is_none() && detail.project.is_none() && detail.marker.is_none())
+        .and_then(|detail| detail.path.clone())
+        .filter(|path| snapshot.validations.get(path).is_some_and(|result| result["valid"] == true));
     // Indexing every activity is costly on slow devices, so it runs only for an open activity's related list.
     let related = detail
         .as_ref()
@@ -417,6 +423,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                     }
                     div { class: "details-actions",
                         if let Some(plan) = &detail.plan { planning::bookmarks::BookmarkToggle { bookmark: planning::bookmarks::Bookmark::plan(plan), label: detail.title.clone(), class: "details-bookmark" } }
+                        if let Some(path) = activity_path { planning::bookmarks::BookmarkToggle { bookmark: planning::bookmarks::ActivityBookmark::new(&path), label: detail.title.clone(), class: "details-bookmark" } }
                         button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, Icon { name: "x" } }
                     }
                 }

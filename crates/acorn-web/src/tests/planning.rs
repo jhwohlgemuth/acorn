@@ -1,4 +1,6 @@
-use crate::planning::bookmarks::{Bookmark, Bookmarks, BOOKMARK_LIMIT, BOOKMARK_STORAGE};
+use crate::planning::bookmarks::{
+    ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarkable, Bookmarks, ACTIVITY_BOOKMARK_STORAGE, BOOKMARK_LIMIT, BOOKMARK_STORAGE,
+};
 use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
 use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
 use crate::planning::detail::render::fence_language;
@@ -1084,6 +1086,19 @@ fn test_planning_assets_are_accepted_only_inside_wiki_folders() {
     ] {
         assert!(!valid_path(path), "{path}");
     }
+}
+#[test]
+fn test_planning_activity_bookmarks_are_kept_apart_from_plans() {
+    let script = include_str!("../../assets/scripts/clear-app-data.js");
+    assert!(script.contains(&format!("localStorage.removeItem('{ACTIVITY_BOOKMARK_STORAGE}')")));
+    assert_ne!(ACTIVITY_BOOKMARK_STORAGE, BOOKMARK_STORAGE);
+    let activity = ActivityBookmark::new("alpha/index.json");
+    let saved = ActivityBookmarks::default().toggled(activity.clone());
+    assert_eq!(saved.to_json(), r#"[{"activity":"alpha/index.json"}]"#);
+    assert_eq!(ActivityBookmarks::parse(&saved.to_json()), saved);
+    assert!(ActivityBookmarks::parse(r#"[{"plan":"a.md"}]"#).is_empty());
+    assert_eq!(activity.label(), "alpha/index.json");
+    assert!(saved.toggled(activity).is_empty());
 }
 #[test]
 fn test_planning_assets_store_only_verified_pdf_bytes() {

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
-  <title id="title">Seven Rivers One Sea: Confluence Atlas</title>
+  <title id="title">Seven Rivers One Sea: Monsoon Confluence Maps</title>
   <desc id="desc">Fictional layered landscape with a glowing marker and an annotated route.</desc>
   <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#153746"/><stop offset="1" stop-color="#3d8290"/></linearGradient></defs>
   <rect width="640" height="360" fill="url(#sky)"/>
@@ -9,5 +9,5 @@
   <path d="M72 300 C148 265 190 279 275 236 S424 215 546 175" fill="none" stroke="#e4dba8" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 15"/>
   <g fill="#e4dba8"><circle cx="72" cy="300" r="7"/><circle cx="275" cy="236" r="7"/><circle cx="546" cy="175" r="7"/></g>
   <rect x="24" y="300" width="592" height="42" rx="8" fill="#153746" opacity=".82"/>
-  <text x="42" y="327" fill="#fff" font-family="sans-serif" font-size="19" font-weight="600">Seven Rivers One Sea: Confluence Atlas</text>
+  <text x="42" y="327" fill="#fff" font-family="sans-serif" font-size="19" font-weight="600">Seven Rivers One Sea: Monsoon Confluence Maps</text>
 </svg>

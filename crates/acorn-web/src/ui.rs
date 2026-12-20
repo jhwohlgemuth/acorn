@@ -772,6 +772,7 @@ fn InfoPage(page: String) -> Element {
     let mut oakley_hidden = use_context::<OakleyHidden>().0;
     let mut map_pins = use_context::<Signal<MapPins>>();
     let mut bookmarks = use_context::<Signal<crate::planning::bookmarks::Bookmarks>>();
+    let mut activity_bookmarks = use_context::<Signal<crate::planning::bookmarks::ActivityBookmarks>>();
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
@@ -940,12 +941,6 @@ fn InfoPage(page: String) -> Element {
                             desktop_chat::OakleySettings {}
                         }
                     }
-                    details { class: "card settings-section", id: "debug-settings", summary { class: "settings-section-summary", h2 { Icon { name: "code" } "Debugging" } }
-                        p { class: "small muted", "The debug log records script errors, console warnings, pauses where the page stops responding, and slow details panels from the moment the page loads. Show it to read them on devices without a developer console, such as an iPad. Your choice is saved in this browser." }
-                        div { class: "oakley-visibility",
-                            desktop_chat::OakleyToggle { icon: "code", label: "Show debug log", checked: debug_log(), disabled: false, onchange: move |shown: bool| { debug_log.set(shown); script::show_debug_log(shown); } }
-                        }
-                    }
                     details { class: "card settings-section", id: "app-data", summary { class: "settings-section-summary", h2 { Icon { name: "folder-open" } "Your data" } }
                         dl { class: "result-fields", dt { "Loaded now" } dd { "{workspace.read().files.len()} files · {workspace.read().activities().len()} validated activities" } if let Some(source_summary) = source_summary { dt { "Bucket source" } dd { "{source_summary}" } } }
                         SkippedFoldersField {}
@@ -982,9 +977,11 @@ fn InfoPage(page: String) -> Element {
                                 }
                             }, "Refresh estimate" }
                             button { onclick: move |_| {
-                                let cleared = crate::planning::bookmarks::Bookmarks::forget();
-                                if cleared { bookmarks.set(crate::planning::bookmarks::Bookmarks::default()); }
-                                storage_message.set(if cleared { "Planning bookmarks cleared." } else { "Planning bookmarks could not be cleared. Check browser storage and retry." }.into());
+                                let plans_cleared = crate::planning::bookmarks::Bookmarks::forget();
+                                let activities_cleared = crate::planning::bookmarks::ActivityBookmarks::forget();
+                                if plans_cleared { bookmarks.set(crate::planning::bookmarks::Bookmarks::default()); }
+                                if activities_cleared { activity_bookmarks.set(crate::planning::bookmarks::ActivityBookmarks::default()); }
+                                storage_message.set(if plans_cleared && activities_cleared { "Planning and Portfolio bookmarks cleared." } else { "Bookmarks could not be cleared. Check browser storage and retry." }.into());
                             }, "Clear bookmarks" }
                             button { class: "danger", disabled: recovery_timed_out(), onclick: move |_| async move {
                                 let deleted = script::clear_app_data().await;
@@ -992,6 +989,7 @@ fn InfoPage(page: String) -> Element {
                                 session.set(String::new());
                                 map_pins.set(MapPins::default());
                                 bookmarks.set(crate::planning::bookmarks::Bookmarks::default());
+                                activity_bookmarks.set(crate::planning::bookmarks::ActivityBookmarks::default());
                                 credential_error.set(String::new());
                                 credential_message.set(String::new());
                                 if let Ok((workspace_deleted, remote_deleted)) = deleted {
@@ -1011,7 +1009,7 @@ fn InfoPage(page: String) -> Element {
                         if !storage_message().is_empty() { p { role: "status", class: "status", "{storage_message}" } }
                         if !storage_error().is_empty() { p { role: "alert", class: "error", "{storage_error}" } }
                         if storage_status().1 && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
-                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning bookmarks, recent bucket inputs, and repository tokens in this tab. Clear bookmarks removes only Planning bookmarks. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
+                        p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning and Portfolio bookmarks, recent bucket inputs, and repository tokens in this tab. Clear bookmarks removes only Planning and Portfolio bookmarks. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
                     details { class: "card settings-section", id: "repository-access", summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Repository access" } }
                         p { class: "small muted", "Repository tokens are scoped to each provider and HTTPS host. Add or replace them beside the repository loader on Home." }
                         p { class: "small", if credential_status().is_empty() { "No repository tokens in this tab." } else { "Repository tokens stored for {credential_status}." } }
@@ -1030,6 +1028,12 @@ fn InfoPage(page: String) -> Element {
                     }
                     details { class: "card settings-section", id: "release-settings", summary { class: "settings-section-summary", h2 { Icon { name: "download" } "Release" } } p { title: RAD_TITLE, "{APP_NAME} · v{VERSION}" } SkillPanel { id: "acorn", compact: true }
                         div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } }
+                    }
+                    details { class: "card settings-section", id: "debug-settings", summary { class: "settings-section-summary", h2 { Icon { name: "code" } "Debugging" } }
+                        p { class: "small muted", "The debug log records script errors, console warnings, pauses where the page stops responding, and slow details panels from the moment the page loads. Show it to read them on devices without a developer console, such as an iPad. Your choice is saved in this browser." }
+                        div { class: "oakley-visibility",
+                            desktop_chat::OakleyToggle { icon: "code", label: "Show debug log", checked: debug_log(), disabled: false, onchange: move |shown: bool| { debug_log.set(shown); script::show_debug_log(shown); } }
+                        }
                     }
                 },
                 "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { "ACORN Research Intelligence provides local research tools. The matching ACORN, Planning and Praxis skills explain their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools, read-only planning portfolios and three agent skills. Desktop development builds add native file dialogs and opt-in agent assistance." } } } PlanningAbout {} Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
