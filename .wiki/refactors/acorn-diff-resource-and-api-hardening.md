@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [workspace, acorn-diff, acorn-lib, acorn-cli]
 tags: [refactor, diff, security, performance, portability, api]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

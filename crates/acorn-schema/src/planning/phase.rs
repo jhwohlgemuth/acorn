@@ -46,7 +46,9 @@ impl Phase {
         let declared = lines
             .iter()
             .find_map(|text| field(text).filter(|(key, _)| key == "status").map(|(_, value)| value));
-        let parsed = declared.as_deref().map(Status::from_label);
+        let parsed = declared
+            .as_deref()
+            .map(|value| Status::from_label(value).filter(|status| status.is_phase()));
         let invalid = match (&declared, parsed) {
             | (Some(value), Some(None)) => Some((line, format!("Phase {id} status `{value}` is not recognized; using `{default}`"))),
             | _ => None,

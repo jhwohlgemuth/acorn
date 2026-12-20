@@ -8,7 +8,7 @@ difficulty: medium
 impact: high
 package: [acorn-schema, acorn-lib]
 tags: [feature, pid, urn, ark, tag-uri, rad, identity, crosswalk]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

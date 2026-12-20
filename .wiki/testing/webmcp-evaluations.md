@@ -9,7 +9,7 @@ difficulty: medium
 impact: medium
 package: [acorn-wasm, acorn-lib, acorn-cli]
 tags: [testing, webmcp, mcp, wasm, browser, agent-evaluation, interoperability]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

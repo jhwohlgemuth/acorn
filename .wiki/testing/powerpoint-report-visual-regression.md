@@ -9,7 +9,7 @@ difficulty: medium
 impact: medium
 package: [acorn-cli]
 tags: [testing, report, powerpoint, libreoffice, visual-regression, os:windows, os:linux]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

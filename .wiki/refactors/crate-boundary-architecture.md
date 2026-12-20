@@ -9,7 +9,7 @@ difficulty: high
 impact: medium
 package: [workspace, acorn-lib, acorn-core, acorn-schema, acorn-analysis, acorn-host, acorn-wasm, acorn-web, acorn-desktop, acorn-service, acorn-server, acorn-daemon, acorn-store, acorn-cmd]
 tags: [refactor, architecture, crate-extraction, portability, dependencies]
-status: planned
+status: ready
 execution: coordination
 ---
 

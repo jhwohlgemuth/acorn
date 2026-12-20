@@ -9,7 +9,7 @@ difficulty: high
 impact: high
 package: [acorn-cli]
 tags: [refactor, cli, clap, startup, errors, composition]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

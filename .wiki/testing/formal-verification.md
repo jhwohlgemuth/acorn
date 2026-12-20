@@ -10,7 +10,7 @@ difficulty: high
 impact: high
 package: [workspace, acorn-core, acorn-pid-checksum, acorn-schema]
 tags: [testing, verification, lean, verus, miri, proofs, portability]
-status: planned
+status: ready
 execution: coordination
 ---
 

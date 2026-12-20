@@ -176,11 +176,12 @@ pub(crate) fn arrange<'a>(cards: &[Card<'a>], sort: PhaseSort, descending: bool)
     }
     sorted
 }
-/// Remaining phases of executable plans in queue order; Epics have no phases and never appear.
+/// Remaining phases of executable plans in queue order; Epics have no phases and proposed plans are not yet executable,
+/// so neither appears.
 pub(crate) fn cards(portfolio: &Portfolio) -> Vec<Card<'_>> {
     queue(portfolio)
         .into_iter()
-        .filter(|row| row.plan.kind == Kind::Plan)
+        .filter(|row| row.plan.is_executable())
         .flat_map(|row| {
             row.plan.phases.iter().map(move |phase| Card {
                 details: Details::new(&phase.body),
@@ -196,9 +197,10 @@ pub(crate) fn cards(portfolio: &Portfolio) -> Vec<Card<'_>> {
 pub(crate) fn choice_width(label: &str) -> usize {
     label.chars().count().saturating_mul(9).saturating_add(28)
 }
-/// Every status column in workflow order, including empty ones, each preserving the given card order.
+/// Every phase status column in workflow order, including empty ones, each preserving the given card order.
 pub(crate) fn columns<'a>(cards: &[Card<'a>]) -> Vec<(Status, Vec<Card<'a>>)> {
     Status::iter()
+        .filter(|status| status.is_phase())
         .map(|wanted| (wanted, cards.iter().filter(|card| card.phase.status == wanted).cloned().collect()))
         .collect()
 }
@@ -419,7 +421,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let all = cards(portfolio);
     let ordered = arrange(&all, sort(), descending());
     let coordination = epics(portfolio);
-    let plan_count = portfolio.plans.iter().filter(|plan| plan.kind == Kind::Plan).count();
+    let plan_count = portfolio.plans.iter().filter(|plan| plan.is_executable()).count();
     let is_selected = |card: &Card<'_>| card.plan.id.as_str() == plan && card.phase.id.as_str() == phase;
     let known = phase.is_empty() || all.iter().any(is_selected);
     let roots = scope.palette();

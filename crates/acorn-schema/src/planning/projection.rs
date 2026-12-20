@@ -88,7 +88,7 @@ impl<'a> IntoIterator for &'a Edges {
 impl PortfolioSummary {
     /// Dashboard totals for a portfolio.
     pub fn new(portfolio: &Portfolio) -> Self {
-        let executable: Vec<&Plan> = portfolio.plans.iter().filter(|plan| plan.kind == Kind::Plan).collect();
+        let executable: Vec<&Plan> = portfolio.plans.iter().filter(|plan| plan.is_executable()).collect();
         let phase_statuses: Vec<Status> = executable.iter().flat_map(|plan| plan.phases.iter().map(|phase| phase.status)).collect();
         let plan_statuses: Vec<Status> = portfolio.plans.iter().filter_map(|plan| plan.effective_status).collect();
         let estimate = portfolio.plans.iter().fold(Estimate::default(), |total, plan| Estimate {
@@ -99,12 +99,16 @@ impl PortfolioSummary {
         });
         let severity_count = |severity: Severity| portfolio.diagnostics.iter().filter(|diagnostic| diagnostic.severity == severity).count();
         Self {
-            epics: portfolio.plans.len().saturating_sub(executable.len()),
+            epics: portfolio.plans.iter().filter(|plan| plan.kind == Kind::Epic).count(),
             errors: severity_count(Severity::Error),
             estimate,
-            phases: status_counts(&phase_statuses),
+            phases: status_counts(&phase_statuses)
+                .into_iter()
+                .filter(|count| count.status.is_phase())
+                .collect(),
             plan_statuses: status_counts(&plan_statuses),
             plans: executable.len(),
+            proposed: portfolio.plans.iter().filter(|plan| plan.is_proposed()).count(),
             warnings: severity_count(Severity::Warning),
         }
     }
@@ -167,7 +171,8 @@ pub fn project_source<'a>(sources: &'a [Source], bucket: Option<&Bucket>, path: 
         .filter(|source| source.project.is_empty() || path.starts_with(&format!("{}/", source.project)))
         .max_by_key(|source| source.project.len())
 }
-/// Authoritative ranking for one wiki root: index order first, then the documented fallback for unlisted plans.
+/// Authoritative ranking for one wiki root: index order first, then the documented fallback for unlisted plans, then
+/// every proposed plan in the same order.
 pub(super) fn ranking(bucket: Option<&Bucket>, root: &str, plans: &[Plan], index: Option<&str>) -> (Vec<RankedPlan>, Vec<Diagnostic>) {
     let entries = index.map(priority_index).unwrap_or_default();
     let by_path: BTreeMap<&str, &Plan> = plans.iter().map(|plan| (plan.path.as_str(), plan)).collect();
@@ -204,7 +209,7 @@ pub(super) fn ranking(bucket: Option<&Bucket>, root: &str, plans: &[Plan], index
         let message = "No usable `| Order | Plan |` table; fallback ordering is active";
         locate(DiagnosticCode::PriorityFallback.diagnostic(Severity::Warning, message))
     });
-    let ranked = listed
+    let ordered: Vec<(&Plan, PrioritySource)> = listed
         .iter()
         .map(|plan| (*plan, PrioritySource::Index))
         .chain(
@@ -212,6 +217,11 @@ pub(super) fn ranking(bucket: Option<&Bucket>, root: &str, plans: &[Plan], index
                 .iter()
                 .filter_map(|(_, id)| by_id.get(id).map(|plan| (*plan, PrioritySource::Fallback))),
         )
+        .collect();
+    let (proposed, committed): (Vec<_>, Vec<_>) = ordered.into_iter().partition(|(plan, _)| plan.is_proposed());
+    let ranked = committed
+        .into_iter()
+        .chain(proposed.into_iter().map(|(plan, _)| (plan, PrioritySource::Proposed)))
         .enumerate()
         .map(|(position, (plan, source))| RankedPlan {
             plan: plan.id.clone(),

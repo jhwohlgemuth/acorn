@@ -9,7 +9,7 @@ difficulty: mixed
 impact: low
 package: [workspace]
 tags: [powerapps, powerautomate, sharepoint, jsonl, intake, approval, reporting]
-status: planned
+status: ready
 execution: coordination
 priority: low
 ---

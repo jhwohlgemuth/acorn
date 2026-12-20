@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-host, acorn-desktop]
 tags: [feature, caption, accessibility, inference, vision, media, provenance]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

@@ -8,7 +8,7 @@ difficulty: high
 impact: medium
 package: [acorn-lib, acorn-cli, acorn-web, acorn-desktop]
 tags: [feature, image, similarity, duplicate-detection, fastembed, embeddings, local]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

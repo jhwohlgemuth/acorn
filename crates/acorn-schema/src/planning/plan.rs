@@ -3,13 +3,13 @@ use super::document::{Document, Origin};
 use super::link::links;
 use super::phase::sections;
 use super::portfolio::RootIndex;
-use super::{Asset, DiagnosticCode, Estimate, Execution, Id, Kind, Phase, PhaseIdentifier, Plan, Section, Status};
+use super::{Asset, DiagnosticCode, Edges, Estimate, Execution, Id, Kind, LinkKind, Phase, PhaseIdentifier, Plan, Section, Status};
 use crate::agent::FrontMatter;
 use crate::infrastructure::Platform;
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
 use acorn_core::util::{stable_deduplicate, MimeType};
 use acorn_core::{Diagnostic, Severity};
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::iter::once;
 
 /// Values folded into a plan's lowercased search haystack.
@@ -33,14 +33,15 @@ impl Plan {
         };
         let (frontmatter, frontmatter_diagnostics) = FrontMatter::plan(document);
         let coordination = frontmatter.execution == Some(Execution::Coordination);
+        let proposed = !coordination && frontmatter.status == Some(Status::Proposed);
         let default = match frontmatter.status {
-            | Some(Status::InProgress) | None => Status::Planned,
+            | Some(Status::InProgress | Status::Proposed) | None => Status::Planned,
             | Some(status) => status,
         };
         let lines = document.body_lines();
         let (sections, parsed_phases, invalid_statuses) = sections(&lines, default);
         let phases: Vec<Phase> = parsed_phases.into_iter().filter(|_| !coordination).collect();
-        let kind = match coordination || phases.is_empty() {
+        let kind = match coordination || (phases.is_empty() && !proposed) {
             | true => Kind::Epic,
             | false => Kind::Plan,
         };
@@ -59,10 +60,20 @@ impl Plan {
             .collect();
         let statuses: Vec<Status> = phases.iter().map(|phase| phase.status).collect();
         let effective_status = Status::effective(frontmatter.status, coordination, &statuses);
-        let mismatch = (effective_status != frontmatter.status).then(|| {
-            let message = "Plan is declared in-progress but no phase is in progress".to_string();
+        let mismatch = (frontmatter.status.is_some() && effective_status != frontmatter.status).then(|| {
+            let declared = frontmatter.status.map_or_else(|| "nothing".to_string(), |status| format!("`{status}`"));
+            let derived = effective_status.map_or_else(|| "nothing".to_string(), |status| format!("`{status}`"));
+            let message = format!("Plan declares {declared} but its phases derive {derived}");
             origin.report(DiagnosticCode::StatusMismatch, Severity::Warning, document.key_line("status"), message)
         });
+        let premature: Vec<Diagnostic> = phases
+            .iter()
+            .filter(|phase| proposed && phase.status.is_work())
+            .map(|phase| {
+                let message = format!("Proposed plan has {} phase {}; promote the plan to planned first", phase.status, phase.id);
+                origin.report(DiagnosticCode::StatusMismatch, Severity::Warning, Some(phase.line), message)
+            })
+            .collect();
         let (plan_links, link_diagnostics) = links(&lines, &bucket_path, index, origin);
         let folder = document.path.strip_suffix("index.md").filter(|folder| folder.ends_with('/'));
         let owned_documents: Vec<&Document> = folder
@@ -93,7 +104,10 @@ impl Plan {
             .flatten()
             .filter_map(|tag| Platform::try_from(tag.as_str()).ok())
             .collect();
-        let estimate = Estimate::new(kind, &phases, frontmatter.phase_budget);
+        let estimate = match proposed {
+            | true => Estimate::default(),
+            | false => Estimate::new(kind, &phases, frontmatter.phase_budget),
+        };
         let search = Search {
             assets: &assets,
             documents: &owned_documents,
@@ -128,9 +142,50 @@ impl Plan {
             .chain(status_diagnostics)
             .chain(duplicate_diagnostics)
             .chain(mismatch)
+            .chain(premature)
             .chain(link_diagnostics)
             .collect();
         (value, diagnostics)
+    }
+    /// Derive each Epic's effective status from its executable children: their most urgent status, ignoring proposed
+    /// children, or [`Status::Proposed`] when no other child is linked. A differing declaration is a status mismatch.
+    pub(super) fn with_epic_statuses(plans: Vec<Self>, edges: &Edges) -> (Vec<Self>, Vec<Diagnostic>) {
+        let statuses: BTreeMap<&str, Option<Status>> = plans.iter().map(|plan| (plan.id.as_str(), plan.effective_status)).collect();
+        let derived: BTreeMap<String, Status> = plans
+            .iter()
+            .filter(|plan| plan.kind == Kind::Epic && plan.frontmatter.execution == Some(Execution::Coordination))
+            .map(|epic| {
+                let children = edges
+                    .iter()
+                    .filter(|edge| edge.kind == LinkKind::EpicChild && edge.source == epic.id)
+                    .filter_map(|edge| statuses.get(edge.target.as_str()).copied().flatten());
+                (epic.id.to_string(), Status::derive(children).unwrap_or(Status::Proposed))
+            })
+            .collect();
+        let diagnostics = plans
+            .iter()
+            .filter_map(|plan| derived.get(plan.id.as_str()).map(|status| (plan, *status)))
+            .filter(|(plan, status)| plan.frontmatter.status != Some(*status))
+            .map(|(plan, status)| {
+                let declared = plan
+                    .frontmatter
+                    .status
+                    .map_or_else(|| "nothing".to_string(), |declared| format!("`{declared}`"));
+                let message = format!("Epic declares {declared} but its child plans derive `{status}`");
+                DiagnosticCode::StatusMismatch
+                    .diagnostic(Severity::Warning, message)
+                    .with_source(plan.bucket.as_ref().map(|bucket| bucket.name.clone()))
+                    .with_path(Some(format!("{}/{}", plan.root, plan.path)))
+            })
+            .collect();
+        let updated = plans
+            .into_iter()
+            .map(|plan| Self {
+                effective_status: derived.get(plan.id.as_str()).copied().or(plan.effective_status),
+                ..plan
+            })
+            .collect();
+        (updated, diagnostics)
     }
 }
 impl Search<'_> {

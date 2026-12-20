@@ -7,7 +7,7 @@ impact: high
 priority: high
 package: [acorn-assistant, acorn-acre, acorn-lib, acorn-cli, acorn-daemon, acorn-web]
 tags: [feature, inference, assistant, oakley, daemon, acre, cli, os:linux, os:macos]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 created: "2026-12-18"

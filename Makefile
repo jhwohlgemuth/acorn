@@ -447,6 +447,11 @@ release-view: ## Show the GitLab release and assets for TAG.
 release-watch: ## Watch the latest RELEASE_REF pipeline used to publish a release.
 	@$(MAKE) ci-watch CI_REF="$(RELEASE_REF)"
 
+plan-rubric-test: ## Run the planning PLN rubric: ast-grep rule tests, Python rule cases, the state-machine model check and the .wiki validator.
+	@python3 -m unittest discover -s .agents/skills/planning/scripts -p 'test_*.py'
+	@python3 .agents/skills/planning/scripts/state_machine.py
+	@python3 .agents/skills/planning/scripts/validate_wiki.py .
+
 rubric-baseline: ## Compare Praxis ast-grep findings in crates/ with the per-rule legacy baseline.
 	@python3 .agents/skills/praxis/scripts/rubric.py baseline
 

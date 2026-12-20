@@ -6,7 +6,7 @@ description: Coordination record linking executable child plans.
 difficulty: high
 impact: high
 tags: [coordination]
-status: planned
+status: in-progress
 execution: coordination
 ---
 

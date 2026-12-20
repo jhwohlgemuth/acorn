@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-cli, acorn-lib, acorn-schema]
 tags: [vergil, gitlab, bot, jsonl, graduation, reporting, callbacks]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

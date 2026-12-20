@@ -7,7 +7,7 @@ description: Coordinate the sample spring release across its child plans.
 difficulty: mixed
 impact: high
 tags: [coordination]
-status: planned
+status: in-progress
 execution: coordination
 ---
 
