@@ -8,7 +8,7 @@ difficulty: high
 impact: medium
 package: [power-platform, gitlab]
 tags: [powerapps, powerautomate, gitlab, fallback, concurrency, restore]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

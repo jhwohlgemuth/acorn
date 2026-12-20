@@ -1,14 +1,15 @@
 ---
 type: Plan
 title: "Ontology, Reasoning, and Nanopublications"
+code: E-ONT
 description: "Coordinate default local RADS v1 reasoning, source-backed graph views, explicit review before writes, bounded concept import and immutable nanopublication evidence."
 created: "2026-12-09"
 updated: "2026-12-19"
 difficulty: mixed
-impact: high
+impact: critical
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web, acorn-desktop]
 tags: [feature, ontology, reasoning, rdf, nanopublication, knowledge-graph, provenance]
-status: planned
+status: ready
 execution: coordination
 ---
 

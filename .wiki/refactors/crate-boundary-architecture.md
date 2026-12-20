@@ -1,14 +1,15 @@
 ---
 type: Plan
 title: "Split ACORN along layered crate boundaries"
+code: E-CRB
 description: "Coordinate the remaining package ownership boundaries, including the static browser and Tauri interface roots, and their prerequisite plans."
 created: "2026-08-07"
-updated: "2026-12-16"
+updated: "2026-12-19"
 difficulty: high
-impact: critical
+impact: medium
 package: [workspace, acorn-lib, acorn-core, acorn-schema, acorn-analysis, acorn-host, acorn-wasm, acorn-web, acorn-desktop, acorn-service, acorn-server, acorn-daemon, acorn-store, acorn-cmd]
 tags: [refactor, architecture, crate-extraction, portability, dependencies]
-status: planned
+status: ready
 execution: coordination
 ---
 

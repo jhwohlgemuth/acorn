@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli]
 tags: [feature, pid, dpid, research-object, ro-crate, json-ld, ipfs, cid, resolver, import, provenance]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

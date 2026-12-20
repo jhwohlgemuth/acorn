@@ -482,6 +482,9 @@ pub struct FrontMatter {
     pub output: Option<PromptOutput>,
     /// Prompt variant name.
     pub variant: Option<String>,
+    /// Epic ID, such as `E-PAI`: `E-` and two to six uppercase letters. Executable plans take their ID from their
+    /// phase prefixes instead.
+    pub code: Option<String>,
     /// Plan creation date: `YYYY-MM-DD` or a zoned RFC 3339 timestamp.
     pub created: Option<String>,
     /// Plan difficulty.

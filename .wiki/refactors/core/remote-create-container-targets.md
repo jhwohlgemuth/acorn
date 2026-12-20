@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-cli, acorn-lib]
 tags: [feature, cli, create, docker, ssh, reliability, rollback]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

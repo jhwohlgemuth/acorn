@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli]
 tags: [feature, inference, slm, swift, sidecar]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

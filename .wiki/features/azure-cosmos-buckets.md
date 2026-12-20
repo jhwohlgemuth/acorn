@@ -17,7 +17,7 @@ tags:
   - cosmos-db
   - download
   - provider
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

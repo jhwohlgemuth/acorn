@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [workspace, acorn-lib, acorn-cli, acorn-schema]
 tags: [feature, inference, routing, tools, parity, mcp, acp, sidecar, needle, release-validation, os:windows]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

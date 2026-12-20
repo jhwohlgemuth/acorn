@@ -9,7 +9,7 @@ difficulty: high
 impact: high
 package: [workspace, acorn-lib, acorn-cli, acorn-tui]
 tags: [feature, gather, scraping, html, css, inference, provenance]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

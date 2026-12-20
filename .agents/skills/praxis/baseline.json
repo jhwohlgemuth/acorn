@@ -2,8 +2,10 @@
   "scope": "crates/",
   "tool": "@ast-grep/cli 0.51.4",
   "counts": {
+    "dedicated-test-submodule-layout": 72,
     "err-arm-last": 191,
     "exit-code-literal": 1,
+    "inline-test-module": 19,
     "no-bare-unwrap": 44,
     "no-early-return": 101,
     "no-println": 110,

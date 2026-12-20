@@ -299,7 +299,8 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketS
         let _saved = storage_status.read();
         script::stored_bucket_bytes().await.unwrap_or_default()
     });
-    let mut changing = use_signal(|| None::<(String, String)>);
+    // Bucket whose storage mode is changing, with files fetched so far and the total to fetch.
+    let mut changing = use_signal(|| None::<(String, u64, usize)>);
     let mut mode_error = use_signal(String::new);
     // A kept copy needs every body, so promotion to `Saved` fetches the missing ones first and keeps the mode unless all arrive.
     // Storage then writes or drops the bucket's bodies on the next save, in one transaction with the mode.
@@ -314,14 +315,11 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketS
             let fetched = match pending {
                 | Some(pending) => {
                     let total = pending.entries.len();
-                    changing.set(Some((prefix.clone(), format!("Fetching 0 of {total} files from the pinned commit…"))));
+                    changing.set(Some((prefix.clone(), 0, total)));
                     let shown = prefix.clone();
                     let answer = script::hydrate_bucket(&pending, false, move |progress| {
                         let completed = progress.get("completed").and_then(Value::as_u64).unwrap_or(0);
-                        changing.set(Some((
-                            shown.clone(),
-                            format!("Fetching {completed} of {total} files from the pinned commit…"),
-                        )));
+                        changing.set(Some((shown.clone(), completed, total)));
                     })
                     .await
                     .unwrap_or_default();
@@ -421,7 +419,12 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, BucketS
                                     let prefix = prefix.clone();
                                     move |value: String| change(prefix.clone(), BucketStorage::named(&value))
                                 } }
-                                if let Some((busy, progress)) = changing() { if busy == prefix { p { class: "small muted", role: "status", "{progress}" } } }
+                                if let Some((busy, completed, total)) = changing() { if busy == prefix {
+                                    div { class: "bucket-source-progress", role: "status",
+                                        span { class: "bucket-source-progress-label", Icon { name: "download" } strong { "Fetching files" } span { "{completed} of {total} from the pinned commit" } }
+                                        progress { value: "{completed}", max: "{total}", "aria-label": "Files fetched: {completed} of {total}" }
+                                    }
+                                } }
                             }
                             crate::snapshot::SnapshotSave { source: Some(bucket.source.clone()), disabled: loading }
                             div { class: "actions bucket-source-actions",

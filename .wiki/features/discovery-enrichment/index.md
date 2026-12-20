@@ -1,14 +1,15 @@
 ---
 type: Plan
 title: "Discovery and Enrichment"
+code: E-DEN
 description: "Coordinate deterministic discovery and reviewed enrichment so ACORN resolves as much RAD evidence as possible without an agent and uses agents for bounded ambiguity."
 created: "2026-12-09"
-updated: "2026-12-09"
+updated: "2026-12-19"
 difficulty: mixed
-impact: high
+impact: critical
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-desktop]
 tags: [feature, enrichment, inference, accessibility, provenance, media]
-status: planned
+status: ready
 execution: coordination
 ---
 

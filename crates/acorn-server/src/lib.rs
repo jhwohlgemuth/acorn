@@ -9,6 +9,8 @@ pub mod health;
 pub mod http;
 #[cfg(unix)]
 pub mod local;
+#[cfg(windows)]
+pub mod pipe;
 pub mod runtime;
 pub mod util;
 
@@ -24,6 +26,8 @@ pub mod health_proto {
 }
 
 pub use config::{ServerArgs, ServerConfig};
+#[cfg(windows)]
+pub use runtime::serve_with_registry_on_pipe;
 #[cfg(unix)]
 pub use runtime::serve_with_registry_on_unix;
 pub use runtime::{serve, serve_with_durable, serve_with_registry};

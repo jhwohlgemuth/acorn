@@ -1,15 +1,17 @@
 ---
 type: Plan
 title: Ask routing and sidecar coordination
+code: E-SLM
 description: Coordinate native capability parity, generic adapters, and independently gated Swift and Julia sidecar profiles.
 created: "2026-09-22"
-updated: "2026-12-01"
+updated: "2026-12-19"
 difficulty: mixed
-impact: high
+impact: low
 package: [acorn-lib, acorn-cli, acorn-schema, acorn-core]
 tags: [coordination, inference, routing, sidecar]
-status: planned
+status: blocked
 execution: coordination
+priority: low
 ---
 
 # Currency review — 2026-12-01

@@ -384,11 +384,11 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
     let mut select = move |id: String| {
         tab.set("selected".to_owned());
         panel_expanded.set(true);
-        nav.push(Route::Planning {
+        nav.push(Route::from(super::PlanningQuery {
             ptab: TabType::Network.name().into(),
             pplan: id,
             pphase: String::new(),
-        });
+        }));
     };
     let list_ids = ids.clone();
     let on_list_key = move |event: KeyboardEvent| {
@@ -405,11 +405,11 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
         if let Some((index, id)) = chosen {
             event.prevent_default();
             script::focus_element(&format!("planning-network-item-{index}"));
-            nav.replace(Route::Planning {
+            nav.replace(Route::from(super::PlanningQuery {
                 ptab: TabType::Network.name().into(),
                 pplan: id,
                 pphase: String::new(),
-            });
+            }));
         }
     };
     rsx! {
@@ -458,7 +458,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                                 "data-focused": focused() && chosen.is_some(),
                                 "data-focus-radius": "{radius}",
                                 "aria-label": "Planning graph diagram. Drag plans or empty space to rearrange and pan, and scroll or use the view controls to zoom. Use the plan list for keyboard navigation.",
-                                onclick: move |_| { nav.replace(Route::Planning { ptab: TabType::Network.name().into(), pplan: String::new(), pphase: String::new() }); },
+                                onclick: move |_| { nav.replace(Route::from(super::PlanningQuery { ptab: TabType::Network.name().into(), pplan: String::new(), pphase: String::new() })); },
                                 defs {
                                     marker { id: "graph-arrow", view_box: "0 0 10 10", ref_x: "9", ref_y: "5", marker_width: "5", marker_height: "5", orient: "auto", path { d: "M 0 0 L 10 5 L 0 10 z" } }
                                     marker { id: "graph-arrow-hover", view_box: "0 0 10 10", ref_x: "9", ref_y: "5", marker_width: "5", marker_height: "5", orient: "auto", path { d: "M 0 0 L 10 5 L 0 10 z" } }
@@ -485,7 +485,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                                         let id = node.plan.id.to_string();
                                         let state = status(node.plan).map(|value| value.to_string()).unwrap_or_default();
                                         let label = short_label(node.plan.title());
-                                        let code = node.plan.phase_code();
+                                        let code = node.plan.code();
                                         let description = describe(&drawn, position);
                                         rsx! {
                                             g { key: "{id}", class: if Some(position) == selected_index { "graph-node planning-node selected" } else { "graph-node planning-node" },

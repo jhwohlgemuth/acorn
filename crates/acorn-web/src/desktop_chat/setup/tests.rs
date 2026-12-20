@@ -12,8 +12,8 @@ fn test_choice_values_round_trip() {
 #[test]
 fn test_ollama_variables_name_the_page_origin_and_local_base() {
     let variables = Source::Ollama.variables("s".repeat(64).as_str(), "http://localhost:8080");
-    assert_eq!(variables[0], ("ACORN_ASSISTANT_ACCESS", "s".repeat(64)));
-    assert_eq!(variables[1], ("ACORN_ASSISTANT_ORIGINS", "http://localhost:8080".to_owned()));
+    assert_eq!(variables.first(), Some(&("ACORN_ASSISTANT_ACCESS", "s".repeat(64))));
+    assert_eq!(variables.get(1), Some(&("ACORN_ASSISTANT_ORIGINS", "http://localhost:8080".to_owned())));
     assert!(variables.contains(&("ACORN_ASSISTANT_BASE_URL", "http://127.0.0.1:11434/v1".to_owned())));
     assert!(variables.contains(&("ACORN_ASSISTANT_MODEL", "llama3.2".to_owned())));
 }

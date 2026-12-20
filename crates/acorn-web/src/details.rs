@@ -272,19 +272,29 @@ pub(crate) fn DetailsDrawer() -> Element {
     let mut input = use_context::<Signal<String>>();
     let nav = use_navigator();
     let route = use_route::<Route>();
+    // The route as of the last render, read when the drawer closes outside a render.
+    let mut current = use_signal(|| route.clone());
     use_future(move || async move {
         let mut channel = script::details_channel();
         while channel.recv::<Value>().await.is_ok() {
+            // Closing a plan opened from a Planning link drops its parameters, as if the tab itself were opened.
+            let closed = drawer.peek().as_ref().and_then(|detail| detail.plan.clone());
+            let shown = current.peek().clone();
+            let unlinked = match (shown, closed) {
+                | (Route::Planning { query }, Some(plan)) if query.pplan == plan => Some(query.ptab),
+                | _ => None,
+            };
             drawer.set(None);
+            if let Some(ptab) = unlinked {
+                nav.replace(Route::from(planning::PlanningQuery { ptab, ..Default::default() }));
+            }
         }
     });
     use_effect(use_reactive((&route,), move |(route,)| {
-        let linked = match &route {
-            | Route::Planning { pplan, .. } => drawer
-                .peek()
-                .as_ref()
-                .and_then(|detail| detail.plan.as_ref())
-                .is_some_and(|plan| plan == pplan),
+        current.set(route.clone());
+        let shown = drawer.peek().as_ref().and_then(|detail| detail.plan.clone());
+        let linked = match (&route, shown) {
+            | (Route::Planning { query }, Some(plan)) => plan == query.pplan,
             | _ => false,
         };
         if drawer.peek().is_some() && !linked {
@@ -335,7 +345,10 @@ pub(crate) fn DetailsDrawer() -> Element {
                             p { class: "details-provenance", a { href, target: "_blank", rel: "noopener noreferrer", "View source at loaded revision ↗" } }
                         }
                     }
-                    button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, Icon { name: "x" } }
+                    div { class: "details-actions",
+                        if let Some(plan) = &detail.plan { planning::bookmarks::BookmarkToggle { bookmark: planning::bookmarks::Bookmark::plan(plan), label: detail.title.clone(), class: "details-bookmark" } }
+                        button { class: "details-close", "aria-label": "Close details", title: "Close details (Esc)", onclick: move |_| { script::close_details_default(); }, Icon { name: "x" } }
+                    }
                 }
                 if tabbed { Tabs { label: "Details view", prefix: "details", class: "details-tabs", panels: TabPanels::Shared("details-panel".into()), selected: tab().name().to_owned(),
                     items: tabs.iter().map(|item| TabItem::new(item.name(), item.label(), Some(item.icon()))).collect::<Vec<_>>(),

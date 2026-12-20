@@ -1,10 +1,7 @@
-//! Plan and phase bookmarks kept in browser local storage and listed on Planning > Overview.
-use super::{TabType, WikiScope};
-use crate::details::{self, Detail};
-use crate::ui::{Icon, Route};
+//! Plan and phase bookmarks kept in browser local storage and listed on Planning > Overview, each drawn like its source.
+use crate::ui::Icon;
 use crate::view_memory;
 use acorn_schema::planning::{Phase, Plan};
-use acorn_web::session::Workspace;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -28,7 +25,7 @@ pub(crate) struct Bookmark {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Bookmarks(Vec<Bookmark>);
 /// A bookmark matched against the loaded portfolio.
-enum Target<'a> {
+pub(crate) enum Target<'a> {
     /// The bookmarked phase of a loaded plan.
     Phase(&'a Plan, &'a Phase),
     /// A loaded plan.
@@ -58,7 +55,8 @@ impl Bookmark {
             | None => self.plan.clone(),
         }
     }
-    fn target<'a>(&self, plans: &'a [Plan]) -> Target<'a> {
+    /// Match against `plans`.
+    pub(crate) fn target<'a>(&self, plans: &'a [Plan]) -> Target<'a> {
         let plan = plans.iter().find(|plan| plan.id.as_str() == self.plan);
         let phase = plan
             .zip(self.phase.as_deref())
@@ -125,80 +123,30 @@ impl Bookmarks {
         Self(added.into_iter().chain(rest).take(BOOKMARK_LIMIT).collect())
     }
 }
-/// Overview section listing saved bookmarks, hidden when there are none. Each entry opens its plan details or its phase in the Phase Tracker; an
-/// entry whose plan or phase is not loaded keeps its name and can be removed.
+/// Overview section listing saved bookmarks; `children` are the entries, each drawn as it is where it came from: an
+/// Overview row for a plan or Epic and a Phase Tracker card for a phase.
 #[component]
-pub(crate) fn BookmarkList() -> Element {
-    let bookmarks = use_context::<Signal<Bookmarks>>();
-    let scope = use_context::<WikiScope>();
-    let workspace = use_context::<Signal<Workspace>>();
-    let drawer = use_context::<Signal<Option<Detail>>>();
-    let nav = use_navigator();
-    let projection = scope.all.read();
-    let plans = &projection.portfolio.plans;
-    let saved = bookmarks.read().clone();
-    let count = saved.len();
-    let entry = |bookmark: &Bookmark| {
-        let key = bookmark.label();
-        let body = match bookmark.target(plans) {
-            | Target::Plan(plan) => {
-                let target = plan.id.to_string();
-                rsx! {
-                    button { r#type: "button", class: "planning-bookmark-open", "aria-haspopup": "dialog", title: "Open plan details", onclick: move |_| {
-                        let snapshot = workspace.peek();
-                        if let Some(found) = snapshot.planning().portfolio.plans.iter().find(|plan| plan.id.as_str() == target) { details::open(drawer, Detail::plan(found, &snapshot)); }
-                        nav.push(Route::Planning { ptab: TabType::Overview.name().into(), pplan: target.clone(), pphase: String::new() });
-                    },
-                        span { class: "planning-kind", "Plan" }
-                        strong { "{plan.title()}" }
-                    }
-                }
-            }
-            | Target::Phase(plan, phase) => {
-                let target = (plan.id.to_string(), phase.id.to_string());
-                rsx! {
-                    button { r#type: "button", class: "planning-bookmark-open", title: "Show this phase in the Phase Tracker", onclick: move |_| {
-                        let (pplan, pphase) = target.clone();
-                        nav.push(Route::Planning { ptab: TabType::Phases.name().into(), pplan, pphase });
-                    },
-                        span { class: "planning-kind", "Phase" }
-                        strong { "{phase.id}" }
-                        span { "{phase.title}" }
-                        span { class: "small muted", "{plan.title()}" }
-                    }
-                }
-            }
-            | Target::Missing => rsx! {
-                span { class: "planning-bookmark-open planning-bookmark-missing", Icon { name: "alert" } span { "{key}" } span { class: "small muted", "Not in the loaded workspace" } }
-            },
-        };
-        rsx! {
-            li { key: "{key}", class: "planning-bookmark",
-                {body}
-                BookmarkToggle { bookmark: bookmark.clone(), label: key.clone() }
-            }
-        }
-    };
+pub(crate) fn BookmarkGroup(count: usize, children: Element) -> Element {
     rsx! {
-        if !saved.is_empty() {
-            details { class: "planning-group planning-bookmark-group", open: true,
-                summary { title: "Show or hide bookmarks",
-                    h3 { span { class: "planning-group-name", Icon { name: "bookmark" } "Bookmarks" } span { class: "planning-column-count", "{count}" } }
-                }
-                ol { class: "planning-bookmarks", "aria-label": "Bookmarks", for bookmark in saved.iter() { {entry(bookmark)} } }
+        details { class: "planning-group planning-bookmark-group", open: true,
+            summary { title: "Show or hide bookmarks",
+                h3 { span { class: "planning-group-name", Icon { name: "bookmark" } "Bookmarks" } span { class: "planning-column-count", "{count}" } }
             }
+            ol { class: "planning-plans planning-bookmarks", "aria-label": "Bookmarks", {children} }
         }
     }
 }
-/// Pressed-state button that saves or removes one bookmark; renders nothing outside the Planning page.
+/// Pressed-state button that saves or removes one bookmark; renders nothing without the app's bookmark context.
+/// `class` replaces the default compact icon-button styling.
 #[component]
-pub(crate) fn BookmarkToggle(bookmark: Bookmark, label: String) -> Element {
+pub(crate) fn BookmarkToggle(bookmark: Bookmark, label: String, class: Option<String>) -> Element {
     let bookmarks = try_use_context::<Signal<Bookmarks>>();
     let saved = bookmarks.is_some_and(|bookmarks| bookmarks.read().contains(&bookmark));
     let title = if saved { "Remove bookmark" } else { "Bookmark" };
+    let look = class.unwrap_or_else(|| "copy-code editor-icon-action".to_owned());
     match bookmarks {
         | Some(mut bookmarks) => rsx! {
-            button { r#type: "button", class: "copy-code editor-icon-action planning-bookmark-toggle", "aria-pressed": saved, "aria-label": "Bookmark {label}", title: "{title}",
+            button { r#type: "button", class: "{look} planning-bookmark-toggle", "aria-pressed": saved, "aria-label": "Bookmark {label}", title: "{title}",
                 onclick: move |event: MouseEvent| {
                     event.stop_propagation();
                     let next = bookmarks.peek().toggled(bookmark.clone());
@@ -209,5 +157,18 @@ pub(crate) fn BookmarkToggle(bookmark: Bookmark, label: String) -> Element {
             }
         },
         | None => rsx! {},
+    }
+}
+/// Bookmark whose plan or phase is not shown: it keeps its saved name and can be removed. `hidden` means its wiki is
+/// loaded but hidden by the wiki toggles.
+#[component]
+pub(crate) fn MissingBookmark(bookmark: Bookmark, hidden: bool) -> Element {
+    let key = bookmark.label();
+    let reason = if hidden { "Its wiki is hidden" } else { "Not in the loaded workspace" };
+    rsx! {
+        li { class: "planning-bookmark",
+            span { class: "planning-bookmark-open planning-bookmark-missing", Icon { name: "alert" } span { "{key}" } span { class: "small muted", "{reason}" } }
+            BookmarkToggle { bookmark: bookmark.clone(), label: key.clone() }
+        }
     }
 }

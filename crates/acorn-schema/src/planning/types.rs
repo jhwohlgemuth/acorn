@@ -182,16 +182,19 @@ pub struct PortfolioSummary {
     pub epics: usize,
     /// Error diagnostics.
     pub errors: usize,
-    /// Remaining work across executable plans.
+    /// Remaining work across executable plans; proposed plans contribute none.
     pub estimate: Estimate,
-    /// Executable phases by status, in status order.
+    /// Phases of executable plans by status, in status order; proposed plans' phases are left out.
     #[serde(default)]
     pub phases: Vec<StatusCount>,
     /// Plans and Epics by effective status, in status order.
     #[serde(default)]
     pub plan_statuses: Vec<StatusCount>,
-    /// Executable plans.
+    /// Executable plans, excluding proposed plans.
     pub plans: usize,
+    /// Proposed plans, which are not yet executable.
+    #[serde(default)]
+    pub proposed: usize,
     /// Warning diagnostics.
     pub warnings: usize,
 }
@@ -276,6 +279,21 @@ impl Id {
     }
 }
 impl Plan {
+    /// Short ID shown beside the title: an Epic's declared `code`, such as `E-PAI`, or a plan's [phase prefixes](Plan::phase_code).
+    pub fn code(&self) -> Option<String> {
+        match self.kind {
+            | Kind::Epic => self.frontmatter.code.clone(),
+            | Kind::Plan => self.phase_code(),
+        }
+    }
+    /// Whether the plan counts as executable work: a phased plan that is not [proposed](Plan::is_proposed).
+    pub fn is_executable(&self) -> bool {
+        self.kind == Kind::Plan && !self.is_proposed()
+    }
+    /// Whether the plan declares [`Status::Proposed`]; it is then excluded from counts, totals, the top 10 and the phase tracker.
+    pub fn is_proposed(&self) -> bool {
+        self.kind == Kind::Plan && self.frontmatter.status == Some(Status::Proposed)
+    }
     /// Most urgent remaining phase, earliest in source order among equals.
     pub fn next_phase(&self) -> Option<&Phase> {
         self.phases.iter().min_by_key(|phase| u8::from(phase.status))

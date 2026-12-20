@@ -1,5 +1,5 @@
 //! Bounded authenticated JSON-RPC client for the canonical ACORN operations.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use acorn_service::Memory;
 use acorn_service::{
     CheckReadabilityRequest, CheckReadabilityResponse, ProcessRepositoryRequest, ProcessRepositoryResponse, RequestId, RpcError,
@@ -8,7 +8,7 @@ use acorn_service::{
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicI64, Ordering};
 use core::time::Duration;
-use futures::StreamExt;
+use futures::{Stream, StreamExt};
 use reqwest::{Client, Url};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -49,12 +49,24 @@ pub enum JsonRpcClientError {
     /// The HTTP exchange failed.
     #[error("JSON-RPC transport failed: {0}")]
     Transport(#[from] reqwest::Error),
+    /// The owner-verified local control channel could not be reached, verified, or completed.
+    #[error("Local daemon control failed: {0}")]
+    LocalTransport(String),
     /// The remote document was malformed or did not match the request.
     #[error("Invalid JSON-RPC response: {0}")]
     InvalidResponse(String),
     /// Request or response serialization failed.
     #[error("JSON-RPC codec failed: {0}")]
     Codec(#[from] serde_json::Error),
+}
+/// Where a client sends its requests.
+#[derive(Clone)]
+enum Transport {
+    /// HTTP or HTTPS through `reqwest`, including a Unix socket.
+    Http { endpoint: Url, http: Client },
+    /// A Windows named pipe whose server proves the token before each request.
+    #[cfg(windows)]
+    Pipe { name: Arc<str>, timeout: Duration },
 }
 /// One call result from an ordered mixed batch.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,11 +79,10 @@ pub struct JsonRpcBatchResult {
 /// Authenticated bounded JSON-RPC client.
 #[derive(Clone)]
 pub struct JsonRpcClient {
-    endpoint: Url,
-    http: Client,
     max_payload_bytes: usize,
     next_id: Arc<AtomicI64>,
     token: Arc<str>,
+    transport: Transport,
 }
 impl JsonRpcClient {
     /// Construct a client, allowing plaintext only for loopback endpoints.
@@ -94,11 +105,10 @@ impl JsonRpcClient {
                             .build()
                             .map_err(JsonRpcClientError::from)
                             .map(|http| Self {
-                                endpoint,
-                                http,
                                 max_payload_bytes,
                                 next_id: Arc::new(AtomicI64::new(1)),
                                 token: token.into(),
+                                transport: Transport::Http { endpoint, http },
                             }),
                     }
                 }),
@@ -108,30 +118,40 @@ impl JsonRpcClient {
     /// The caller must verify ownership and write protection of the socket path before supplying a bearer token.
     #[cfg(unix)]
     pub fn new_unix_socket(socket: &Path, token: impl Into<Arc<str>>, timeout: Duration, max_payload: Memory) -> Result<Self, JsonRpcClientError> {
-        max_payload
-            .checked_bytes()
-            .and_then(|bytes| usize::try_from(bytes).ok())
-            .filter(|bytes| *bytes > 0)
-            .ok_or(JsonRpcClientError::PayloadBounds(0))
-            .and_then(|max_payload_bytes| {
-                Url::parse("http://localhost/rpc")
-                    .map_err(|error| JsonRpcClientError::Endpoint(error.to_string()))
-                    .and_then(|endpoint| {
-                        Client::builder()
-                            .timeout(timeout)
-                            .unix_socket(socket)
-                            .redirect(reqwest::redirect::Policy::none())
-                            .build()
-                            .map_err(JsonRpcClientError::from)
-                            .map(|http| Self {
-                                endpoint,
-                                http,
-                                max_payload_bytes,
-                                next_id: Arc::new(AtomicI64::new(1)),
-                                token: token.into(),
-                            })
-                    })
-            })
+        payload_bound(&max_payload).and_then(|max_payload_bytes| {
+            Url::parse("http://localhost/rpc")
+                .map_err(|error| JsonRpcClientError::Endpoint(error.to_string()))
+                .and_then(|endpoint| {
+                    Client::builder()
+                        .timeout(timeout)
+                        .unix_socket(socket)
+                        .redirect(reqwest::redirect::Policy::none())
+                        .build()
+                        .map_err(JsonRpcClientError::from)
+                        .map(|http| Self {
+                            max_payload_bytes,
+                            next_id: Arc::new(AtomicI64::new(1)),
+                            token: token.into(),
+                            transport: Transport::Http { endpoint, http },
+                        })
+                })
+        })
+    }
+    /// Construct a client that sends requests only through an owner-verified Windows named pipe.
+    ///
+    /// Each request connects to `pipe` and requires the server to prove it holds `token` (an HMAC of a fresh nonce) before
+    /// the bearer is written on the same stream, so a pipe created by another account never receives the token.
+    #[cfg(windows)]
+    pub fn new_windows_pipe(pipe: &str, token: impl Into<Arc<str>>, timeout: Duration, max_payload: Memory) -> Result<Self, JsonRpcClientError> {
+        payload_bound(&max_payload).map(|max_payload_bytes| Self {
+            max_payload_bytes,
+            next_id: Arc::new(AtomicI64::new(1)),
+            token: token.into(),
+            transport: Transport::Pipe {
+                name: Arc::from(pipe),
+                timeout,
+            },
+        })
     }
     /// Call one arbitrary method and decode its typed result.
     pub async fn call<I, O>(&self, method: &str, params: &I) -> Result<O, JsonRpcClientError>
@@ -231,40 +251,96 @@ impl JsonRpcClient {
         match serde_json::to_vec(&document).map_err(JsonRpcClientError::from) {
             | Err(error) => Err(error),
             | Ok(encoded) if encoded.len() > self.max_payload_bytes => Err(JsonRpcClientError::PayloadBounds(self.max_payload_bytes)),
-            | Ok(encoded) => match self
-                .http
-                .post(self.endpoint.clone())
-                .bearer_auth(self.token.as_ref())
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .body(encoded)
-                .send()
-                .await
-                .and_then(reqwest::Response::error_for_status)
-                .map_err(JsonRpcClientError::from)
-            {
-                | Err(error) => Err(error),
-                | Ok(response) => match (
-                    response.status() == reqwest::StatusCode::NO_CONTENT,
-                    response.content_length().is_some_and(|length| length > self.max_payload_bytes as u64),
-                ) {
-                    | (true, _) => Ok(None),
-                    | (false, true) => Err(JsonRpcClientError::PayloadBounds(self.max_payload_bytes)),
-                    | (false, false) => {
-                        let mut bytes = Vec::new();
-                        let mut stream = response.bytes_stream();
-                        loop {
-                            match stream.next().await {
-                                | None => break serde_json::from_slice(&bytes).map(Some).map_err(JsonRpcClientError::from),
-                                | Some(Err(error)) => break Err(JsonRpcClientError::from(error)),
-                                | Some(Ok(chunk)) if bytes.len().saturating_add(chunk.len()) > self.max_payload_bytes => {
-                                    break Err(JsonRpcClientError::PayloadBounds(self.max_payload_bytes));
-                                }
-                                | Some(Ok(chunk)) => bytes.extend_from_slice(&chunk),
-                            }
-                        }
-                    }
-                },
+            | Ok(encoded) => match &self.transport {
+                | Transport::Http { endpoint, http } => self.send_http(http, endpoint, encoded).await,
+                #[cfg(windows)]
+                | Transport::Pipe { name, timeout } => self.send_pipe(name, *timeout, encoded).await,
             },
+        }
+    }
+    async fn send_http(&self, http: &Client, endpoint: &Url, encoded: Vec<u8>) -> Result<Option<Value>, JsonRpcClientError> {
+        let sent = http
+            .post(endpoint.clone())
+            .bearer_auth(self.token.as_ref())
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(encoded)
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(JsonRpcClientError::from);
+        match sent {
+            | Ok(response) => {
+                let empty = response.status() == reqwest::StatusCode::NO_CONTENT;
+                let length = response.content_length();
+                let chunks = response.bytes_stream().map(|chunk| chunk.map_err(JsonRpcClientError::from));
+                bounded_document(empty, length, chunks, self.max_payload_bytes).await
+            }
+            | Err(error) => Err(error),
+        }
+    }
+    #[cfg(windows)]
+    async fn send_pipe(&self, name: &str, timeout: Duration, encoded: Vec<u8>) -> Result<Option<Value>, JsonRpcClientError> {
+        use http_body_util::{BodyDataStream, Full};
+        use hyper::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, HOST};
+
+        let request = hyper::Request::post("/rpc")
+            .header(HOST, "localhost")
+            .header(AUTHORIZATION, format!("Bearer {}", self.token))
+            .header(CONTENT_TYPE, "application/json")
+            .body(Full::new(bytes::Bytes::from(encoded)))
+            .map_err(local_error);
+        let exchange = async {
+            let response = match request {
+                | Ok(request) => pipe_response(name, &self.token, request).await,
+                | Err(error) => Err(error),
+            };
+            let accepted = response.and_then(|response| {
+                let status = response.status();
+                status
+                    .is_success()
+                    .then_some(response)
+                    .ok_or_else(|| JsonRpcClientError::LocalTransport(format!("HTTP status {status}")))
+            });
+            match accepted {
+                | Ok(response) => {
+                    let empty = response.status() == hyper::StatusCode::NO_CONTENT;
+                    let length = response
+                        .headers()
+                        .get(CONTENT_LENGTH)
+                        .and_then(|value| value.to_str().ok())
+                        .and_then(|value| value.parse::<u64>().ok());
+                    let chunks = BodyDataStream::new(response.into_body()).map(|chunk| chunk.map_err(local_error));
+                    bounded_document(empty, length, chunks, self.max_payload_bytes).await
+                }
+                | Err(error) => Err(error),
+            }
+        };
+        tokio::time::timeout(timeout, exchange)
+            .await
+            .map_err(|_| JsonRpcClientError::LocalTransport(format!("no response within {} ms", timeout.as_millis())))
+            .and_then(|result| result)
+    }
+}
+/// Read a response body of at most `max` bytes as one JSON document, or none for an empty response.
+async fn bounded_document<S, B>(empty: bool, length: Option<u64>, chunks: S, max: usize) -> Result<Option<Value>, JsonRpcClientError>
+where
+    S: Stream<Item = Result<B, JsonRpcClientError>>,
+    B: AsRef<[u8]>,
+{
+    match (empty, length.is_some_and(|length| length > max as u64)) {
+        | (true, _) => Ok(None),
+        | (false, true) => Err(JsonRpcClientError::PayloadBounds(max)),
+        | (false, false) => {
+            let mut chunks = core::pin::pin!(chunks);
+            let mut bytes = Vec::new();
+            loop {
+                match chunks.next().await {
+                    | None => break serde_json::from_slice(&bytes).map(Some).map_err(JsonRpcClientError::from),
+                    | Some(Err(error)) => break Err(error),
+                    | Some(Ok(chunk)) if bytes.len().saturating_add(chunk.as_ref().len()) > max => break Err(JsonRpcClientError::PayloadBounds(max)),
+                    | Some(Ok(chunk)) => bytes.extend_from_slice(chunk.as_ref()),
+                }
+            }
         }
     }
 }
@@ -284,6 +360,43 @@ fn decode_response(value: Value, expected_id: &RequestId) -> Result<Value, JsonR
             },
         }
     })
+}
+#[cfg(windows)]
+fn local_error(error: impl core::fmt::Display) -> JsonRpcClientError {
+    JsonRpcClientError::LocalTransport(error.to_string())
+}
+#[cfg(any(unix, windows))]
+fn payload_bound(max_payload: &Memory) -> Result<usize, JsonRpcClientError> {
+    max_payload
+        .checked_bytes()
+        .and_then(|bytes| usize::try_from(bytes).ok())
+        .filter(|bytes| *bytes > 0)
+        .ok_or(JsonRpcClientError::PayloadBounds(0))
+}
+/// Send one request on a pipe whose server has proven it holds `token`.
+#[cfg(windows)]
+async fn pipe_response(
+    name: &str,
+    token: &str,
+    request: hyper::Request<http_body_util::Full<bytes::Bytes>>,
+) -> Result<hyper::Response<hyper::body::Incoming>, JsonRpcClientError> {
+    let stream = crate::pipe::connect_verified(name, token).await.map_err(local_error);
+    let handshake = match stream {
+        | Ok(stream) => {
+            let io = hyper_util::rt::TokioIo::new(stream);
+            hyper::client::conn::http1::handshake(io).await.map_err(local_error)
+        }
+        | Err(error) => Err(error),
+    };
+    match handshake {
+        | Ok((mut sender, connection)) => {
+            tokio::spawn(async move {
+                let _ = connection.await;
+            });
+            sender.send_request(request).await.map_err(local_error)
+        }
+        | Err(error) => Err(error),
+    }
 }
 
 #[cfg(test)]

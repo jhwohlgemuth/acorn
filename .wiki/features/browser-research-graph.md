@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-web, acorn-schema]
 tags: [feature, browser, research-activity, graph, rdf, turtle, accessibility]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

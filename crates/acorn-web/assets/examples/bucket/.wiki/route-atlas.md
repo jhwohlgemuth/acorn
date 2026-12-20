@@ -8,7 +8,7 @@ updated: "2026-03-21"
 difficulty: medium
 impact: low
 tags: [media, routes]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 4
 ---

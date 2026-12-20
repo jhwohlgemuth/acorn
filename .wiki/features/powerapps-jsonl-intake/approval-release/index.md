@@ -8,7 +8,7 @@ difficulty: high
 impact: critical
 package: [power-platform, sharepoint, workspace]
 tags: [powerapps, powerautomate, acceptance, deployment, rollback, pdf]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

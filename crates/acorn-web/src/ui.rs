@@ -91,8 +91,8 @@ pub(crate) enum Route {
         gsel: String,
         gsig: String,
     },
-    #[route("/planning?:ptab&:pplan&:pphase")]
-    Planning { ptab: String, pplan: String, pphase: String },
+    #[route("/planning?:..query")]
+    Planning { query: crate::planning::PlanningQuery },
     #[route("/:page")]
     Page { page: String },
 }
@@ -769,6 +769,7 @@ fn InfoPage(page: String) -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
     let mut oakley_hidden = use_context::<OakleyHidden>().0;
     let mut map_pins = use_context::<Signal<MapPins>>();
+    let mut bookmarks = use_context::<Signal<crate::planning::bookmarks::Bookmarks>>();
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
@@ -968,6 +969,7 @@ fn InfoPage(page: String) -> Element {
                             }, "Refresh estimate" }
                             button { onclick: move |_| {
                                 let cleared = crate::planning::bookmarks::Bookmarks::forget();
+                                if cleared { bookmarks.set(crate::planning::bookmarks::Bookmarks::default()); }
                                 storage_message.set(if cleared { "Planning bookmarks cleared." } else { "Planning bookmarks could not be cleared. Check browser storage and retry." }.into());
                             }, "Clear bookmarks" }
                             button { class: "danger", disabled: recovery_timed_out(), onclick: move |_| async move {
@@ -975,6 +977,7 @@ fn InfoPage(page: String) -> Element {
                                 workspace.set(Workspace::default());
                                 session.set(String::new());
                                 map_pins.set(MapPins::default());
+                                bookmarks.set(crate::planning::bookmarks::Bookmarks::default());
                                 credential_error.set(String::new());
                                 credential_message.set(String::new());
                                 if let Ok((workspace_deleted, remote_deleted)) = deleted {
@@ -1393,7 +1396,7 @@ fn Shell() -> Element {
     if window_type.is_dashboard() || window_type.is_code_editor() {
         rsx! {
             div { class: "workspace standalone-window", "data-theme": initial_theme, "data-grid-accent": initial_grid_accent.clone(), "data-syntax-theme": initial_syntax_theme.clone(),
-                div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions" }
+                div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions", crate::FetchStatus {} }
                 div { id: "notification-template", class: "notification", "data-kind": "info", hidden: true,
                     span { class: "notification-icon notification-icon-success", Icon { name: "check" } }
                     span { class: "notification-icon notification-icon-warning", Icon { name: "alert" } }
@@ -1463,7 +1466,7 @@ fn Shell() -> Element {
                         a { id: "webmcp-status", href: "https://mcpservers.org/learn/what-is-webmcp", target: "_blank", rel: "noopener noreferrer", "data-adapter": asset!("/assets/generated/webmcp.js"), span { class: "webmcp-label", "WebMCP" } " " span { class: "webmcp-state", span { class: "webmcp-icon", "aria-hidden": "true" } span { class: "webmcp-reason", "initializing" } } }
                     }
                 }
-                div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions" }
+                div { id: "notifications", class: "notifications", "aria-live": "polite", "aria-relevant": "additions", crate::FetchStatus {} }
                 div { id: "notification-template", class: "notification", "data-kind": "info", hidden: true,
                     span { class: "notification-icon notification-icon-success", Icon { name: "check" } }
                     span { class: "notification-icon notification-icon-warning", Icon { name: "alert" } }

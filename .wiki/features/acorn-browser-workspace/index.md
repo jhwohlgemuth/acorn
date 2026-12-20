@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
 tags: [feature, browser, desktop, tauri, rust, wasm, webmcp, dioxus, react, shadcn, dashboard, resium, cesiumjs, geospatial, accessibility, ornl, os:windows, os:macos, os:linux, os:debian, packaging, winget, scoop, appimage, homebrew, skills]
-status: waiting-on-validation
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---
@@ -532,7 +532,7 @@ All Windows-only work remains deferred until explicit owner resumption, regardle
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: owner explicitly resumes Windows work; authorized native Windows host; ABW-53 shared controls, the accepted Windows service registration, and ACDW-26 local control
+- Prerequisites: owner explicitly resumes Windows work; authorized native Windows host; ABW-53 shared controls, and the accepted Windows service registration and local control
 - Exact write set: `crates/acorn-desktop/src/commands/daemon.rs`, `crates/acorn-desktop/src/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/windows.md`, `.wiki/features/acorn-browser-workspace/index.md`
 - Primary integration lock: Windows daemon control adapter
 - Outcome: Adapt the shared desktop controls to the accepted Windows acornd CLI/service contract. Keep SCM hosting and registration implementation in the ACDW plan; preserve explicit lifecycle consent and native credential isolation.

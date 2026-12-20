@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 if (window.acornChrome) window.acornChrome.theme.reset();
-try { sessionStorage.removeItem('acorn-sidebar-collapsed'); } catch {}
+try { localStorage.removeItem('acorn-sidebar-collapsed'); sessionStorage.removeItem('acorn-sidebar-collapsed'); } catch {}
 try { localStorage.removeItem('acorn-oakley-hidden'); } catch {}
 let tabsCleared = true;
 try { localStorage.removeItem('acorn.tabs.v1'); localStorage.removeItem('acorn.portfolio.v1'); } catch { tabsCleared = false; }

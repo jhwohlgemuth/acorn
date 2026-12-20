@@ -8,7 +8,7 @@ difficulty: low
 impact: medium
 package: [catalog-ui]
 tags: [feature, accessibility]
-status: planned
+status: waiting-on-validation
 execution: phased
 phase_budget_hours: 5
 ---

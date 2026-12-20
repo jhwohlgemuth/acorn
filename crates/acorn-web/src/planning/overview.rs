@@ -1,6 +1,6 @@
 //! Planning Overview: the authoritative plan queue.
-use super::bookmarks::{Bookmark, BookmarkList, BookmarkToggle};
-use super::phases::{choice_width, ImpactMeter};
+use super::bookmarks::{Bookmark, BookmarkGroup, BookmarkToggle, Bookmarks, MissingBookmark, Target};
+use super::phases::{cards, choice_width, gaps, ImpactMeter, PhaseCard};
 use super::{noun, use_shown_planning, WikiScope};
 use crate::details::{self, Detail};
 use crate::ui::{ChoiceField, Icon, Route, ToggleField};
@@ -30,6 +30,8 @@ pub(crate) enum PlanSort {
     Priority,
     /// Title, case-insensitive.
     Title,
+    /// Plan ID (phase prefix) or Epic ID (`E-` code); plans and Epics without one follow.
+    Id,
     /// Effective status, most urgent first.
     Status,
     /// Impact, most impactful first.
@@ -110,6 +112,7 @@ impl PlanSort {
     /// Toolbar icon, matching the Portfolio sort buttons where the meaning is shared.
     fn icon(self) -> &'static str {
         match self {
+            | Self::Id => "sort-id",
             | Self::Impact => "chart",
             | Self::Path => "file",
             | Self::Priority => "flag",
@@ -119,6 +122,7 @@ impl PlanSort {
     }
     fn label(self) -> &'static str {
         match self {
+            | Self::Id => "ID",
             | Self::Impact => "Impact",
             | Self::Path => "Source path",
             | Self::Priority => "Priority",
@@ -139,7 +143,8 @@ impl Row<'_> {
             .map(|rank| rank.rank)
     }
 }
-/// Filter and order queue rows; an invalid regular expression is an error rather than an empty list.
+/// Filter and order queue rows, proposed plans last whatever the sort; an invalid regular expression is an error rather
+/// than an empty list.
 pub(crate) fn arrange<'a>(rows: &[Row<'a>], arrangement: &Arrangement) -> Result<Vec<Row<'a>>, String> {
     SearchPattern::with_options(&arrangement.query, arrangement.options).map(|pattern| {
         let mut kept = rows
@@ -155,11 +160,16 @@ pub(crate) fn arrange<'a>(rows: &[Row<'a>], arrangement: &Arrangement) -> Result
         if arrangement.descending {
             kept.reverse();
         }
-        kept
+        let (proposed, committed): (Vec<_>, Vec<_>) = kept.into_iter().partition(|row| row.plan.is_proposed());
+        committed.into_iter().chain(proposed).collect()
     })
 }
 fn compare(sort: PlanSort, left: &Row<'_>, right: &Row<'_>) -> Ordering {
     let urgency = |row: &Row<'_>| status(row.plan).map_or(u8::MAX, u8::from);
+    let code = |row: &Row<'_>| {
+        let code = row.plan.code();
+        (code.is_none(), code)
+    };
     let impact = |row: &Row<'_>| u8::from(row.plan.frontmatter.impact.unwrap_or(Impact::NotAssessed));
     let path = |row: &Row<'_>| {
         (
@@ -169,6 +179,7 @@ fn compare(sort: PlanSort, left: &Row<'_>, right: &Row<'_>) -> Ordering {
         )
     };
     match sort {
+        | PlanSort::Id => code(left).cmp(&code(right)),
         | PlanSort::Impact => impact(left).cmp(&impact(right)),
         | PlanSort::Path => path(left).cmp(&path(right)),
         | PlanSort::Priority => Ordering::Equal,
@@ -280,31 +291,71 @@ pub(crate) fn Overview(selected: String) -> Element {
         let top = row.top();
         let highlighted = row.highlighted();
         let wiki = plan.wiki_color(&roots, WIKI_COLORS);
+        let code = plan.code();
         rsx! {
             li { key: "{id}", class: if highlighted.is_some() { "planning-plan planning-top" } else { "planning-plan" }, "data-kind": "{plan.kind}", "data-top": top.map(|rank| rank.to_string()), "data-wiki": wiki.map(|index| index.to_string()),
                 button { r#type: "button", "aria-pressed": selected == id, "aria-haspopup": "dialog", title: "Open plan details", onclick: move |_| {
                     let snapshot = workspace.peek();
                     if let Some(found) = snapshot.planning().portfolio.plans.iter().find(|plan| plan.id.as_str() == target) { details::open(drawer, Detail::plan(found, &snapshot)); }
-                    nav.push(Route::Planning { ptab: super::TabType::Overview.name().into(), pplan: target.clone(), pphase: String::new() });
+                    nav.push(Route::from(super::PlanningQuery { ptab: super::TabType::Overview.name().into(), pplan: target.clone(), pphase: String::new() }));
                 },
                     span { class: "planning-plan-head",
                         if let Some(rank) = top { span { class: "planning-top-badge", title: "Top priority {rank}", span { class: "planning-top-rank", "#{rank}" } span { class: "planning-top-label", "Priority" } } }
                         span { class: "planning-kind", if plan.kind == Kind::Epic { "Epic" } else { "Plan" } }
+                        if let Some(code) = code { span { class: "planning-plan-code", title: if plan.kind == Kind::Epic { "Epic ID" } else { "Plan ID (phase prefix)" }, "{code}" } }
                         if plan.kind == Kind::Epic { ImpactMeter { impact: plan.frontmatter.impact, labeled: true } }
                         strong { "{plan.title()}" }
                         if let Some(value) = status(plan) { span { class: "catalog-activity-status", "data-status": "{value}", "{status_label(value)}" } }
                     }
                     span { class: "planning-plan-meta",
-                        if let Some(phase) = next { span { "Next: {phase.id} — {phase.title} ({status_label(phase.status)})" } }
-                        if plan.kind == Kind::Plan { span { "{plan.phases.len()} {phase_noun} · {ready} ready · {blocked} blocked" } }
-                        if plan.kind == Kind::Epic { span { class: "planning-epic-plans", "{children} {noun(children, \"plan\", \"plans\")}" } }
-                        if plan.estimate.estimated > 0 { span { "{plan.estimate.hours} h estimated" } }
-                        if warnings > 0 { span { class: "planning-plan-warnings", Icon { name: "alert" } "{warnings} warnings" } }
+                        if let Some(phase) = next {
+                            span { class: "planning-plan-next", "data-status": "{phase.status}",
+                                span { class: "planning-plan-next-label", "Next" }
+                                span { class: "planning-plan-next-id", "{phase.id}" }
+                                span { class: "planning-plan-next-title", "{phase.title}" }
+                                span { class: "planning-plan-next-status", "{status_label(phase.status)}" }
+                            }
+                        }
+                        span { class: "planning-plan-stats",
+                            if plan.kind == Kind::Plan {
+                                span { "{plan.phases.len()} {phase_noun}" }
+                                span { "{ready} ready" }
+                                span { class: if blocked > 0 { "planning-plan-blocked" } else { "" }, "{blocked} blocked" }
+                            }
+                            if plan.kind == Kind::Epic { span { class: "planning-epic-plans", "{children} {noun(children, \"plan\", \"plans\")}" } }
+                            if plan.estimate.estimated > 0 { span { "{plan.estimate.hours} h estimated" } }
+                            if warnings > 0 { span { class: "planning-plan-warnings", Icon { name: "alert" } "{warnings} warnings" } }
+                        }
                     }
                     span { class: "planning-plan-source small muted", if wiki.is_some() { span { class: "planning-wiki-swatch", "aria-hidden": "true" } } "{provenance(plan)}" if !mode.is_empty() { " · {mode}" } }
                 }
                 span { class: "planning-plan-bookmark", BookmarkToggle { bookmark: Bookmark::plan(&id), label: plan.title().to_string() } }
             }
+        }
+    };
+    let saved = use_context::<Signal<Bookmarks>>().read().clone();
+    let phase_cards = cards(portfolio);
+    let all_plans = scope.all.read().portfolio.plans.clone();
+    let bookmark_view = |bookmark: &Bookmark| {
+        let hidden = !matches!(bookmark.target(&all_plans), Target::Missing);
+        match bookmark.target(&portfolio.plans) {
+            | Target::Plan(plan) => {
+                let row = rows.iter().find(|row| row.plan.id == plan.id);
+                match row {
+                    | Some(row) => row_view(row),
+                    | None => rsx! { MissingBookmark { bookmark: bookmark.clone(), hidden } },
+                }
+            }
+            | Target::Phase(plan, phase) => {
+                let card = phase_cards.iter().find(|card| card.plan.id == plan.id && card.phase.id == phase.id);
+                match card {
+                    | Some(card) => {
+                        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}", bookmarked: true, plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: false, board: false, compact: false, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
+                    }
+                    | None => rsx! { MissingBookmark { bookmark: bookmark.clone(), hidden } },
+                }
+            }
+            | Target::Missing => rsx! { MissingBookmark { bookmark: bookmark.clone(), hidden } },
         }
     };
     rsx! {
@@ -317,9 +368,7 @@ pub(crate) fn Overview(selected: String) -> Element {
             super::EmptyPlanning { icon: "planning" }
         } else {
             if !diagnostics.general.is_empty() {
-                ul { class: "planning-warnings", "aria-label": "Portfolio warnings",
-                    for diagnostic in &diagnostics.general { li { Icon { name: "alert" } "{diagnostic}" } }
-                }
+                super::Warnings { label: "Portfolio warnings", items: diagnostics.general.iter().map(|diagnostic| (diagnostic.to_string(), diagnostic.to_string())).collect::<Vec<_>>() }
             }
             details { class: "tool-settings planning-settings",
                 summary { Icon { name: "settings" } "Settings" }
@@ -337,7 +386,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                 }
             }
             TagFilter { counts: tag_counts, colors: tag_colors, tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "plans", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
-            BookmarkList {}
+            if !saved.is_empty() { BookmarkGroup { count: saved.len(), for bookmark in saved.iter() { {bookmark_view(bookmark)} } } }
             div { class: "catalog-toolbar planning-toolbar",
                 p { class: "planning-count", role: "status", "{shown.len()} of {rows.len()} plans and Epics" }
                 div { class: "actions catalog-view-controls",
@@ -355,7 +404,7 @@ pub(crate) fn Overview(selected: String) -> Element {
             if !epic_rows.is_empty() {
                 details { class: "planning-group planning-epic-group",
                     summary { title: "Show or hide Epics",
-                        h3 { span { class: "planning-group-name", "Epics" } span { class: "planning-column-count", "{epic_rows.len()}" } }
+                        h3 { span { class: "planning-group-name", Icon { name: "portfolio" } "Epics" } span { class: "planning-column-count", "{epic_rows.len()}" } }
                     }
                     ol { class: "planning-plans", "aria-label": "Epics", for row in epic_rows.iter() { {row_view(row)} } }
                 }
@@ -425,6 +474,7 @@ pub(crate) fn status_label(status: Status) -> &'static str {
         | Status::Blocked => "Blocked",
         | Status::InProgress => "In progress",
         | Status::Planned => "Planned",
+        | Status::Proposed => "Proposed",
         | Status::Ready => "Ready",
         | Status::WaitingOnValidation => "Waiting on validation",
     }

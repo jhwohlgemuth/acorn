@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web]
 tags: [feature, rads, ontology, reasoning, owl, shacl, provenance, enrichment, graph, documentation]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

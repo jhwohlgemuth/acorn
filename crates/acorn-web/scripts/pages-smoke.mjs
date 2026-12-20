@@ -1012,7 +1012,7 @@ try {
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), "vscode", "Data deletion preserves code colors");
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), "true", "Data deletion preserves tour completion");
     assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Data deletion preserves dashboard layout");
-    assert.equal(await themePage.evaluate(() => sessionStorage.getItem("acorn-sidebar-collapsed")), "true", "Data deletion preserves sidebar setting");
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-sidebar-collapsed")), "true", "Data deletion preserves sidebar setting");
     await themePage.evaluate(() => {
         const remove = Storage.prototype.removeItem;
         Storage.prototype.removeItem = function (key) { if (key === "acorn.dashboard.layout.v1") throw Error("storage denied"); return remove.call(this, key); };
@@ -1028,7 +1028,7 @@ try {
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
-    assert.equal(await themePage.evaluate(() => sessionStorage.getItem("acorn-sidebar-collapsed")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-sidebar-collapsed")), null);
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "light");
     await themePage.getByRole("button", { name: "Collapse sidebar" }).waitFor();

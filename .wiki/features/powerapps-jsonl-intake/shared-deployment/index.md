@@ -8,7 +8,7 @@ difficulty: high
 impact: critical
 package: [power-platform, sharepoint]
 tags: [powerapps, powerautomate, deployment, governance, sharepoint]
-status: planned
+status: blocked
 execution: phased
 phase_budget_hours: 5
 ---

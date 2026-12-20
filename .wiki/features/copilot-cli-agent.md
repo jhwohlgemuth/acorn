@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-desktop]
 tags: [feature, copilot, copilot-cli, github, agent, acp, desktop]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---

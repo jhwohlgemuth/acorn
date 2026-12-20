@@ -9,7 +9,7 @@ difficulty: high
 impact: critical
 package: acorn-web, acorn-desktop
 tags: [browser, os:linux, Windows]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
