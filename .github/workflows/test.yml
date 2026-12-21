@@ -1,9 +1,8 @@
 name: Test and Lint
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 env:
   BUF_VERSION: "1.73.0"

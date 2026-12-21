@@ -14,19 +14,6 @@ on:
       - .github/workflows/skills.yml
       - '**/*.rs'
       - tests/fixtures/praxis-rubric/**
-  push:
-    branches: [main]
-    paths:
-      - .waza.yaml
-      - tests/skills/**
-      - crates/acorn-cli/assets/skills/acorn/**
-      - .agents/skills/planning/**
-      - .agents/skills/praxis/**
-      - scripts/skills-eval.py
-      - scripts/package-skills.py
-      - Makefile
-      - .github/workflows/skills.yml
-      - tests/fixtures/praxis-rubric/**
   workflow_dispatch:
   schedule:
     - cron: '17 6 * * 1'

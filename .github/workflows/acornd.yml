@@ -1,18 +1,6 @@
 name: acornd
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/acornd.yml
-      - Cargo.lock
-      - Cargo.toml
-      - Makefile
-      - crates/acorn-cli/**
-      - crates/acorn-daemon/**
-      - crates/acorn-server/**
-      - scripts/check-windows-runtime.ps1
-      - scripts/install-xwin.sh
   pull_request:
     paths:
       - .github/workflows/acornd.yml
