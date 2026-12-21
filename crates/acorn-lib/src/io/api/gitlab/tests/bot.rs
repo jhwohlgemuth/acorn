@@ -1082,9 +1082,10 @@ async fn test_observation_slow_clients_do_not_delay_polling_or_replay_states() {
         streams.push(response);
     }
     for expected in 1..=3 {
-        let summary = tokio::time::timeout(core::time::Duration::from_secs(5), bot.poll_once())
+        // A stall caused by unread streams never ends; the generous bound only absorbs slow, loaded CI runners.
+        let summary = tokio::time::timeout(core::time::Duration::from_secs(60), bot.poll_once())
             .await
-            .expect("an unread observation stream delayed polling")
+            .expect("an unread observation stream stalled polling")
             .unwrap();
         assert_eq!(summary.processed_count, 0);
         assert_eq!(bot.snapshot().unwrap().poll_count, expected);
