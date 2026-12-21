@@ -53,13 +53,7 @@ impl Endpoint {
                     })
             })
     }
-    pub(super) fn execute(&self, script: &str, input: Option<&Path>) -> Result<String> {
-        self.execute_with_output(script, input, false)
-    }
-    pub(super) fn execute_visible(&self, script: &str, input: Option<&Path>) -> Result<String> {
-        self.execute_with_output(script, input, true)
-    }
-    fn execute_with_output(&self, script: &str, input: Option<&Path>, visible_stderr: bool) -> Result<String> {
+    pub(super) fn execute(&self, script: &str, input: Option<&Path>, visible_stderr: bool) -> Result<String> {
         let port = self.port.map_or_else(|| args![], |port| args!["-p", port.to_string()]);
         let arguments = args![
             "-o",
@@ -239,9 +233,7 @@ pub(super) fn run(command: &DaemonCommand, remote: &Remote, offline: bool) -> Re
                 .collect::<Vec<_>>()
                 .join(" ");
             let script = format!("exec \"{CONTROL}\" daemon {quoted}");
-            endpoint
-                .execute_visible(&script, None)
-                .map(|output| info!("{} {output}", Label::output()))
+            endpoint.execute(&script, None, true).map(|output| info!("{} {output}", Label::output()))
         }),
     })
 }
@@ -320,7 +312,7 @@ pub(super) fn stderr_excerpt(stderr: &[u8]) -> Option<String> {
     (!excerpt.is_empty()).then_some(excerpt)
 }
 pub(super) fn target(endpoint: &Endpoint) -> Result<&'static str> {
-    endpoint.execute("uname -s; uname -m", None).and_then(|output| {
+    endpoint.execute("uname -s; uname -m", None, false).and_then(|output| {
         let mut lines = output.lines();
         match (lines.next(), lines.next(), lines.next()) {
             | (Some("Linux"), Some("x86_64"), None) => Ok("x86_64-unknown-linux-musl"),
@@ -336,10 +328,10 @@ pub(super) fn transfer(endpoint: &Endpoint, name: &str, archive: &Path, signatur
     let remote_signature = format!("{remote_archive}.minisig");
     let control_next = format!("$HOME/.local/share/acorn/remote-control/acorn.{transfer}.next");
     let make = format!("umask 077; mkdir -p \"$HOME/.cache\" && mkdir \"{remote_dir}\"");
-    endpoint.execute(&make, None).and_then(|_| {
+    endpoint.execute(&make, None, false).and_then(|_| {
         let result = endpoint
-            .execute(&format!("umask 077; cat > \"{remote_archive}\""), Some(archive))
-            .and_then(|_| endpoint.execute(&format!("umask 077; cat > \"{remote_signature}\""), Some(signature)))
+            .execute(&format!("umask 077; cat > \"{remote_archive}\""), Some(archive), false)
+            .and_then(|_| endpoint.execute(&format!("umask 077; cat > \"{remote_signature}\""), Some(signature), false))
             .and_then(|_| digest(archive).and_then(|archive_hash| digest(signature).map(|signature_hash| (archive_hash, signature_hash))))
             .and_then(|(archive_hash, signature_hash)| {
                 let linger_flag = if linger { " --linger" } else { "" };
@@ -357,9 +349,9 @@ pub(super) fn transfer(endpoint: &Endpoint, name: &str, archive: &Path, signatur
                      mv \"{control_next}\" \"{CONTROL}\"",
                     quote(&config.to_string_lossy())
                 );
-                endpoint.execute_visible(&script, None)
+                endpoint.execute(&script, None, true)
             });
-        let cleanup = endpoint.execute(&format!("rm -rf \"{remote_dir}\""), None);
+        let cleanup = endpoint.execute(&format!("rm -rf \"{remote_dir}\""), None, false);
         result.and_then(|output| cleanup.map(|_| info!("{} {output}", Label::output())))
     })
 }

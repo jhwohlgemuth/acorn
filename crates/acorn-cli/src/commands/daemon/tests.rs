@@ -205,9 +205,9 @@ mod remote_tests {
     fn test_successful_remote_control_surfaces_stderr() {
         let directory = tempfile::tempdir().expect("private SSH fixture directory");
         let endpoint = fake_ssh(directory.path());
-        assert_eq!(endpoint.execute("visible-stderr", None).expect("quiet SSH output"), "");
+        assert_eq!(endpoint.execute("visible-stderr", None, false).expect("quiet SSH output"), "");
         assert_eq!(
-            endpoint.execute_visible("visible-stderr", None).expect("visible SSH output"),
+            endpoint.execute("visible-stderr", None, true).expect("visible SSH output"),
             "remote job list\n"
         );
         assert_eq!(visible_excerpt(b"Authorization: Bearer private-value"), "[redacted]");

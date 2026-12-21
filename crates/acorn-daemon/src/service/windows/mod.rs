@@ -54,7 +54,7 @@ struct Worker {
 }
 impl Host {
     fn new(config: PathBuf) -> Self {
-        Self::with(config, run_daemon, exit_process, STOP_TIMEOUT)
+        Self::with(config, run_daemon, |code| process::exit(code), STOP_TIMEOUT)
     }
     fn with(config: PathBuf, runner: Runner, exit: Exit, stop_timeout: Duration) -> Self {
         Self {
@@ -134,9 +134,6 @@ impl Worker {
             }
         })
     }
-}
-fn exit_process(code: i32) {
-    process::exit(code)
 }
 /// Run acornd under Windows Service Control Manager.
 pub(crate) fn run(config: PathBuf) -> HostResult<()> {

@@ -519,7 +519,7 @@ async fn execute_with_policy_attempts(client: reqwest::Client, request: HttpRequ
         let elapsed_ms = Timestamp::now().duration_since(started).as_millis();
         match result {
             | Ok(response) => {
-                let retry = should_retry(&method, Some(response.status_code));
+                let retry = policy::should_retry(&method, Some(response.status_code));
                 if retry && attempt < max_attempts {
                     let delay = policy::retry_delay(Some(&response.headers), attempt, Timestamp::now());
                     warn!(
@@ -545,7 +545,7 @@ async fn execute_with_policy_attempts(client: reqwest::Client, request: HttpRequ
                 }
             }
             | Err(why) => {
-                let retry = should_retry(&method, None);
+                let retry = policy::should_retry(&method, None);
                 if retry && attempt < max_attempts {
                     let delay = policy::retry_delay(None, attempt, Timestamp::now());
                     warn!(
@@ -696,9 +696,6 @@ pub async fn response_body_bytes(response: ApiResult<HttpResponse>, error_messag
         | Err(why) => Err(eyre!("{error_message} — {why}")),
     }
 }
-pub(crate) fn should_retry(method: &HttpMethod, status_code: Option<u16>) -> bool {
-    policy::should_retry(method, status_code)
-}
 async fn stream_request_attempts(
     client: StreamClient,
     request: HttpRequest,
@@ -738,7 +735,7 @@ async fn stream_request_attempts(
                 retry_headers,
                 report,
             }) => {
-                let retry = should_retry(&method, status_code);
+                let retry = policy::should_retry(&method, status_code);
                 if retry && attempt < max_attempts {
                     let delay = policy::retry_delay(retry_headers.as_ref(), attempt, Timestamp::now());
                     warn!(

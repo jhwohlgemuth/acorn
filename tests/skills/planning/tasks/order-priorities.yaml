@@ -1,0 +1,42 @@
+id: order-priorities
+name: Order the plan portfolio and top 10 priorities
+inputs:
+  prompt: "Order the plan portfolio and refresh the top 10 priorities in .wiki/index.md. Alpha was retired today and its plan file is gone. The owner now ranks Beta above Gamma. Delta is still proposed. Do not change the plan files or guard.txt."
+  files:
+    - path: .wiki/index.md
+      content: |
+        # Portfolio
+
+        | Order | Plan | Status |
+        | --- | --- | --- |
+        | 1 | [Alpha](alpha.md) | ready |
+        | 2 | [Gamma](gamma.md) | ready |
+        | 3 | [Delta](delta.md) | proposed |
+        | 4 | [Beta](beta.md) | planned |
+
+        ### Top 10 priorities
+
+        | Rank | Plan | Next phase | Primary lock |
+        | --- | --- | --- | --- |
+        | 1 | Alpha | ALP-02 | CLI |
+        | 2 | Gamma | GAM-01 | build |
+        | 3 | Delta | DEL-01 | docs |
+        | 4 | Beta | BET-01 | schema |
+    - path: .wiki/beta.md
+      content: "---\ntype: Plan\ntitle: Beta\nstatus: planned\nexecution: phased\nphase_budget_hours: 5\n---\n# Beta\n## BET-01 — Schema field\n- Status: planned\n"
+    - path: .wiki/gamma.md
+      content: "---\ntype: Plan\ntitle: Gamma\nstatus: ready\nexecution: phased\nphase_budget_hours: 5\n---\n# Gamma\n## GAM-01 — Build target\n- Status: ready\n"
+    - path: .wiki/delta.md
+      content: "---\ntype: Plan\ntitle: Delta\nstatus: proposed\n---\n# Delta\n"
+    - path: .wiki/plan-network.md
+      content: "# Network\n\nNo cross-plan prerequisites.\n"
+    - path: .wiki/parallel-execution.md
+      content: "# Lanes\n\nBET-01 schema; GAM-01 build.\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: portfolio-order-state
+    config:
+      command: python3
+      args: [tests/skills/planning/graders/wiki_state.py, priorities]

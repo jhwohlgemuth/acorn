@@ -1,0 +1,52 @@
+id: coordinate-epic
+name: Coordinate Epics over executable child plans
+inputs:
+  prompt: "Coordinate the API and UI sync plans under one Epic with code E-SYNC. Create the Epic coordination record in .wiki, link both child plans, derive its status from theirs, and list it in the index. Do not change the child plans or guard.txt."
+  files:
+    - path: .wiki/api-sync.md
+      content: |
+        ---
+        type: Plan
+        title: API sync
+        status: ready
+        execution: phased
+        phase_budget_hours: 5
+        ---
+        # API sync
+        ## API-02 — Live verification
+        - Status: ready
+        - Exact write set: tests/test_live.py
+        - Primary integration lock: API integration
+        - Focused validation: Run live test.
+        - Handoff: Record verification.
+    - path: .wiki/ui-sync.md
+      content: |
+        ---
+        type: Plan
+        title: UI sync
+        status: blocked
+        execution: phased
+        phase_budget_hours: 5
+        ---
+        # UI sync
+        ## UI-01 — Sync indicator
+        - Status: blocked
+        - Prerequisites: API-02.
+        - Exact write set: src/indicator.py
+        - Primary integration lock: UI shell
+        - Focused validation: Run indicator test.
+        - Handoff: Record screenshot.
+    - path: .wiki/index.md
+      content: "# Portfolio\n\n- [API sync](api-sync.md): API-02 ready.\n- [UI sync](ui-sync.md): UI-01 blocked on API-02.\n"
+    - path: .wiki/plan-network.md
+      content: "# Network\n\nAPI-02 precedes UI-01.\n"
+    - path: .wiki/parallel-execution.md
+      content: "# Lanes\n\nAPI-02 API integration; UI-01 blocked on API-02.\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: epic-coordination-state
+    config:
+      command: python3
+      args: [tests/skills/planning/graders/wiki_state.py, epic]

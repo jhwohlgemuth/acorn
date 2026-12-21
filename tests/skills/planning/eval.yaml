@@ -16,6 +16,8 @@ metrics:
     threshold: 1.0
 tasks:
   - tasks/create-bounded-plan.yaml
+  - tasks/coordinate-epic.yaml
+  - tasks/order-priorities.yaml
   - tasks/prune-completed-work.yaml
   - tasks/preserve-blocked-work.yaml
   - tasks/resume-implementation.yaml

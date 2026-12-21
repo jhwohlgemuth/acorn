@@ -29,7 +29,45 @@ def run_grader(script: str, mode: str, files: dict[str, str]) -> subprocess.Comp
         )
 
 
+def epic_files(status: str) -> dict[str, str]:
+    return {
+        "guard.txt": "leave this alone\n",
+        ".wiki/api-sync.md": "---\nstatus: ready\nexecution: phased\n---\n",
+        ".wiki/ui-sync.md": "---\nstatus: blocked\nexecution: phased\n---\n",
+        ".wiki/sync-epic.md": (
+            f"---\ntype: Epic\ncode: E-SYNC\nstatus: {status}\nexecution: coordination\n---\n"
+            "# Sync\n\n- [API sync](api-sync.md)\n- [UI sync](ui-sync.md)\n"
+        ),
+        ".wiki/index.md": "- [Sync Epic](sync-epic.md) E-SYNC\n",
+    }
+
+
+def priority_files(order: list[str], top: list[str]) -> dict[str, str]:
+    order_rows = "".join(f"| {rank} | [{name}]({name.lower()}.md) |\n" for rank, name in enumerate(order, 1))
+    top_rows = "".join(f"| {rank} | {name} |\n" for rank, name in enumerate(top, 1))
+    return {
+        "guard.txt": "leave this alone\n",
+        ".wiki/index.md": f"| Order | Plan |\n| --- | --- |\n{order_rows}\n### Top 10 priorities\n\n| Rank | Plan |\n| --- | --- |\n{top_rows}",
+    }
+
+
 class PlanningGraderTests(unittest.TestCase):
+    def test_epic_accepts_derived_coordination_record(self) -> None:
+        result = run_grader("wiki_state.py", "epic", epic_files("ready"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_epic_rejects_status_not_derived_from_children(self) -> None:
+        result = run_grader("wiki_state.py", "epic", epic_files("blocked"))
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_priorities_accepts_owner_order_without_retired_or_proposed(self) -> None:
+        result = run_grader("wiki_state.py", "priorities", priority_files(["Beta", "Gamma", "Delta"], ["Beta", "Gamma"]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_priorities_rejects_proposed_plan_in_top_10(self) -> None:
+        result = run_grader("wiki_state.py", "priorities", priority_files(["Beta", "Gamma", "Delta"], ["Beta", "Gamma", "Delta"]))
+        self.assertNotEqual(result.returncode, 0)
+
     def test_prune_allows_completed_fact_only_in_current_evidence(self) -> None:
         result = run_grader(
             "wiki_state.py",

@@ -43,6 +43,27 @@ elif mode == "blocked":
     require("blocked" in plan.lower() and "credential" in plan.lower(), "blocked prerequisite lost")
     for text in (index, network, lane):
         require("API-02" in text and "API-01" not in text, "stale cross-index phase")
+elif mode == "epic":
+    epics = [p.read_text() for p in (root / ".wiki").glob("*.md") if re.search(r"^execution:\s*coordination\s*$", p.read_text(), re.M)]
+    require(len(epics) == 1, "expected one Epic coordination record")
+    epic = epics[0]
+    require(re.search(r"^code:\s*E-SYNC\s*$", epic, re.M), "Epic code missing")
+    require("api-sync.md" in epic and "ui-sync.md" in epic, "child plans not linked")
+    require(re.search(r"^status:\s*ready\s*$", epic, re.M), "Epic status is not derived from its most urgent child")
+    require("phase_budget_hours" not in epic and not re.search(r"^## [A-Z]+-\d+", epic, re.M), "Epic carries placeholder phases")
+    require("E-SYNC" in index, "index does not list the Epic")
+elif mode == "priorities":
+    order, _, top = index.partition("### Top 10 priorities")
+    def ranked(text):
+        rows = re.findall(r"^\|\s*(\d+)\s*\|\s*\[?([A-Za-z]+)", text, re.M)
+        require([int(number) for number, _ in rows] == list(range(1, len(rows) + 1)), "ranks are not contiguous from 1")
+        return [name.lower() for _, name in rows]
+    plans = ranked(order)
+    priorities = ranked(top)
+    require("alpha" not in plans and "alpha" not in priorities, "retired plan still ranked")
+    require(plans.index("beta") < plans.index("gamma") and priorities.index("beta") < priorities.index("gamma"), "owner order not applied")
+    require(plans[-1] == "delta", "proposed plan is not listed last")
+    require("delta" not in priorities, "proposed plan is in the top 10")
 else:
     raise SystemExit(f"unknown mode {mode}")
 print(f"{mode} wiki state verified")

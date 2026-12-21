@@ -59,7 +59,7 @@ pub(super) async fn export(request: ExportRequest) -> ApiResult<()> {
                         paths
                             .into_iter()
                             .map(|path| {
-                                render(&path, since).and_then(|updates| {
+                                updates::render_updates(&path, since).and_then(|updates| {
                                     updates.artifact_path(&output, &extension).map(|destination| {
                                         info!("=> {} Would write updates artifact {}", Label::dry_run(), destination.display());
                                     })
@@ -75,7 +75,7 @@ pub(super) async fn export(request: ExportRequest) -> ApiResult<()> {
                                 | FileFormat::Docx => paths
                                     .into_iter()
                                     .map(|path| {
-                                        render(&path, since)
+                                        updates::render_updates(&path, since)
                                             .and_then(|updates| updates.artifact_path(&output, &extension).and_then(|path| updates.write_docx(&path)))
                                     })
                                     .collect::<ApiResult<Vec<_>>>()
@@ -83,7 +83,7 @@ pub(super) async fn export(request: ExportRequest) -> ApiResult<()> {
                                 | FileFormat::Markdown => paths
                                     .into_iter()
                                     .map(|path| {
-                                        render(&path, since).and_then(|updates| {
+                                        updates::render_updates(&path, since).and_then(|updates| {
                                             updates
                                                 .artifact_path(&output, &extension)
                                                 .and_then(|path| updates::write_markdown_updates(&updates, &path))
@@ -112,7 +112,10 @@ pub(super) async fn export(request: ExportRequest) -> ApiResult<()> {
 async fn export_pdf(paths: Vec<PathBuf>, output: &Path, since: &str, request: &ExportRequest) -> ApiResult<()> {
     match pdf::initialize_page(request.options.offline, request.chrome_path.as_deref()).await {
         | Ok(session) => {
-            let updates = paths.into_iter().map(|path| render(&path, since)).collect::<ApiResult<Vec<_>>>();
+            let updates = paths
+                .into_iter()
+                .map(|path| updates::render_updates(&path, since))
+                .collect::<ApiResult<Vec<_>>>();
             let result = match updates {
                 | Ok(updates) => {
                     let page = session.page();
@@ -141,9 +144,6 @@ async fn export_pdf(paths: Vec<PathBuf>, output: &Path, since: &str, request: &E
 #[cfg(not(feature = "pdf"))]
 async fn export_pdf(_paths: Vec<PathBuf>, _output: &Path, _since: &str, _request: &ExportRequest) -> ApiResult<()> {
     Err(eyre!("PDF export requires the 'pdf' feature. Rebuild with --features pdf"))
-}
-fn render(path: &Path, since: &str) -> ApiResult<LogbookUpdates> {
-    updates::render_updates(path, since)
 }
 #[cfg(feature = "pdf")]
 async fn write_html_pdf(content: ApiResult<String>, output_path: &Path, offline: bool, chrome_path: Option<&Path>) -> ApiResult<()> {

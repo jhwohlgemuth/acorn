@@ -24,8 +24,8 @@ use crate::{
         env_var_is_truthy, extract, files_all, files_from_git_branch, files_from_git_commit, filter_git_command_result, filter_ignored,
         first_env_var,
         http::{
-            policy::{http_timeout_layer, retry_delay},
-            should_retry, HttpMethod,
+            policy::{http_timeout_layer, retry_delay, should_retry},
+            HttpMethod,
         },
         image_paths, jsonc_parse_value,
         oci::{

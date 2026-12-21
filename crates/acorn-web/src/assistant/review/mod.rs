@@ -76,5 +76,4 @@ impl Draft {
 }
 
 #[cfg(test)]
-#[path = "../tests/review.rs"]
 mod tests;

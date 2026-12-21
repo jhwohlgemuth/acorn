@@ -327,7 +327,6 @@ dependencies = [
  "glob",
  "http",
  "httpdate",
- "indexmap 2.14.0",
  "indicatif",
  "insta",
  "is_executable",

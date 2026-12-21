@@ -64,7 +64,6 @@ glob = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
 httpdate = { workspace = true, optional = true }
 indicatif = { workspace = true, optional = true }
-indexmap = { workspace = true, optional = true }
 is_executable = { version = "1.0.5", default-features = false, optional = true }
 itertools = { workspace = true }
 jsonc-parser = { workspace = true }
@@ -204,7 +203,6 @@ analysis = [
   "unicode",
   "dep:ariadne",
   "dep:bat",
-  "dep:indexmap",
   "dep:polars-error",
   "dep:rayon",
   "dep:rust-ini",
