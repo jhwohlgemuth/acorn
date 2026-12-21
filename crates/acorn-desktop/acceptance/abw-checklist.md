@@ -1,6 +1,6 @@
 # ABW owner acceptance checklist
 
-Prepared November 30, 2026. Print at actual size on US Letter. Each section is a separate worksheet; duplicate sheets for each platform, browser, provider or format. Mark one outcome per case: Pass, Fail, Blocked or N/A. Record evidence and a reason for every Blocked or N/A result. Report the printed check ID and worksheet name (for example, 5.5 - Exports, reports and Skill archive - Native Save), platform/build, expected/actual behavior and evidence. Never record credentials in this packet.
+Prepared December 20, 2026. Print at actual size on US Letter. Each section is a separate worksheet; duplicate sheets for each platform, browser, provider or format. Mark one outcome per case: Pass, Fail, Blocked or N/A. Record evidence and a reason for every Blocked or N/A result. Report the printed check ID and worksheet name (for example, 5.5 - Exports, reports and Skill archive - Native Save), platform/build, expected/actual behavior and evidence. Never record credentials in this packet.
 
 This is an uncompleted checklist, not a claim that the listed capabilities have passed. Screenshots are fixture UI references from the November 30 browser build. They are not evidence of native dialogs, production providers, signed packages or publication. Existing automated evidence remains in the desktop/browser READMEs. Use disposable local copies and authorized test targets for mutation cases.
 
@@ -94,7 +94,7 @@ Phases: ABW-57, 58
 - **Remote Docker.** Review the target/context and staged config identity before deployment. Expected: configuration exists on the selected host, no local-path bind assumption, no cross-target credential/ownership reuse and auditable cleanup.
 
 ## Report publication and bot observation
-Phases: ABW-59, 70, 71
+Phases: ABW-59, 70
 
 - **Publication preview.** Review generated report, exact destination/project and retained bytes; modify source/options and cancel. Expected: preview is read-only; stale publication is refused and cancellation preserves existing remote content.
 - **Publish and retry.** Publish to an authorized test project; simulate conflict, failure and uncertain response. Expected: artifact identity and receipt, no blind duplicate publication, useful recovery instructions and redacted errors.
@@ -104,7 +104,7 @@ Phases: ABW-59, 70, 71
 - **Owned bot controls.** Attempt stop/restart after container replacement or changed Docker target. Expected: immutable identity checks refuse unrelated resources; read-only status never provisions or mutates a bot.
 
 ## Release, Install and final cross-platform review
-Phases: ABW-23, 31, 14, 15, 25, 26, 27, 30, 36, 08, 09
+Phases: ABW-31, 14, 15, 25, 26, 27, 30, 36, 08, 09
 
 - **Package lifecycle.** Repeat fresh install, upgrade, launch and removal for macOS arm64 and supported Linux architectures/packages. Expected: desktop/CLI coexistence, correct resources/helpers, preserved user data and documented prerequisites.
 - **Apple release gate.** Verify Developer ID, signatures, notarization, stapling and Gatekeeper on the exact app/DMG. Expected: valid evidence from the actual candidate; Minisign credentials and unsigned local builds do not satisfy this gate.

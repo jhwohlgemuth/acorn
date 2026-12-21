@@ -32,9 +32,9 @@ Most violations come from habit. Write the right-hand column instead.
 | `fn helper(x: &MyType)` | A method on `MyType` (PRX-SHAPE-01) |
 | A `mut` accumulator in a `for` loop | `map`, `filter`, `fold` or `collect` |
 
-## From guidelines
+## Rust-specific principles
 
-These came from the `guidelines` skill, which now keeps only language-neutral guidance.
+These principles complement the repository's language-neutral working style.
 
 - **PRX-RUST-01 — import at the top.** Import modules at the top of the file, not inside functions. Write `use acorn::io::database;` and then `database::clear_cache()`, not `acorn::io::database::clear_cache()` inside the function body.
 - **PRX-RUST-02 — avoid `mut`.** Use `mut` only when necessary. Build with `let mut` if you must, then rebind with `let data = data;` so later code can't change it by accident.

@@ -6,7 +6,6 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 
 | When | Use |
 | --- | --- |
-| Any code is touched or considered | **Required:** [guidelines](./.agents/skills/guidelines/SKILL.md) |
 | `.wiki` plans are created, reviewed, updated, executed, pruned, or retired | **Required:** [planning](./.agents/skills/planning/SKILL.md) |
 | Any Rust is written, changed or reviewed; declaration order; ACORN recipes (schema fields, CLI commands, analyzers, export, tests, debugging, unwrap fixes, eserde, logging, feature flags); ast-grep rules | **Required:** [praxis](./.agents/skills/praxis/SKILL.md), loading only the reference it routes to |
 
@@ -17,6 +16,13 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 - Do not read `.wiki/progress.md` unless resuming planned work or a draft; then read only its relevant section.
 - Read the specific plan, module, or reference a task needs. Avoid repository-wide scans and full-file dumps when a focused read suffices.
 - Start a fresh session for unrelated work; carry state through `.wiki/progress.md` checkpoints rather than conversation history.
+
+## Working style
+
+- State assumptions and tradeoffs; stop and ask when ambiguity would materially change the result.
+- Make the smallest scoped change that solves the request; avoid speculative abstractions and unrelated cleanup.
+- Prefer immutable, composable and side-effect-free transformations when they make the code clearer.
+- Define observable success criteria and run focused checks that verify them.
 
 ## Banner assets
 

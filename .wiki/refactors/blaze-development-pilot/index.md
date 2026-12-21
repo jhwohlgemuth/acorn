@@ -4,7 +4,7 @@ type: Plan
 title: Coordinate incremental builds and reload development
 description: Connect measured incremental builds, daemon configuration reload, safe development restarts and isolated function hot reload while retaining Cargo and browser release gates.
 created: "2026-11-13"
-updated: "2026-12-01"
+updated: "2026-12-21"
 difficulty: high
 impact: medium
 package: [acorn-analysis, acorn-cli, acorn-cmd, acorn-core, acorn-daemon, acorn-diff, acorn-host, acorn-lib, acorn-macros, acorn-schema, acorn-server, acorn-service, acorn-tui, acorn-wasm, acorn-web, acorn-downstream-host-fixture, xtask]
@@ -87,23 +87,23 @@ The separate [fuzz package](../../../fuzz/Cargo.toml) uses libfuzzer-sys and car
 
 # Prioritized adoption findings
 
-These findings constrain a proposed integration; they are not newly discovered production Rust defects. Rules come from the required [guidelines skill](../../../.agents/skills/guidelines/SKILL.md) and the [Praxis Rust reference](../../../.agents/skills/praxis/references/rust.md).
+These findings constrain a proposed integration; they are not newly discovered production Rust defects. Rules come from the repository's [working style](../../../AGENTS.md#working-style) and the [Praxis Rust reference](../../../.agents/skills/praxis/references/rust.md).
 
 ## Must preserve before any integration
 
 1. **Independent correctness authority.** Rule: Rust best practices §2 and §11, compiler/lint verification and observable tests. Locations: `rust-toolchain.toml:2`, `Cargo.toml` workspace lints, `Makefile:339`, `Makefile:446`. A different frontend is not a drop-in correctness gate. Concrete integration: add separate opt-in tasks only; keep ordinary Cargo check, official Clippy, nextest, docs, portable/WASM and release checks. Never accept an altered trybuild snapshot to mask compiler disagreement.
-2. **Target and frontend ownership.** Rule: guidelines §3, surgical changes. Locations: `.cargo/config.toml:11`, `Makefile:264`, `Makefile:498`, `crates/acorn-web/scripts/dev.py:33`. Do not change musl/GNU release targets, replace dx with Blaze, or rewrite browser staging for the pilot. A browser feasibility failure is a recorded non-adoption, not a reason to redesign the app.
+2. **Target and frontend ownership.** Rule: repository working style, smallest scoped change. Locations: `.cargo/config.toml:11`, `Makefile:264`, `Makefile:498`, `crates/acorn-web/scripts/dev.py:33`. Do not change musl/GNU release targets, replace dx with Blaze, or rewrite browser staging for the pilot. A browser feasibility failure is a recorded non-adoption, not a reason to redesign the app.
 3. **Generated-input and macro invalidation.** Rule: Rust best practices §11, test observable behavior. Locations: `crates/acorn-schema/build.rs:17`, `crates/acorn-server/build.rs:3`, `crates/acorn-cli/build.rs:4`, `crates/acorn-web/build.rs:4`. Test changes to Pomsky, proto, assets, macro definitions and environment inputs. A successful no-change rebuild does not prove the build is fresh.
 
 ## Should establish before recommending a developer command
 
-4. **Representative feature scope.** Rule: guidelines §4, verifiable success criteria. Locations: `crates/acorn-lib/Cargo.toml` feature table, `crates/acorn-host/src/lib.rs:5`. Use named package/feature selections and enumerate tests actually executed. Separate default, alloc, analysis and optional native-heavy cases; never advertise workspace-wide gains from `acorn-diff` alone.
+4. **Representative feature scope.** Rule: repository working style, observable success criteria. Locations: `crates/acorn-lib/Cargo.toml` feature table, `crates/acorn-host/src/lib.rs:5`. Use named package/feature selections and enumerate tests actually executed. Separate default, alloc, analysis and optional native-heavy cases; never advertise workspace-wide gains from `acorn-diff` alone.
 5. **Process/test-tool compatibility.** Rule: Rust best practices §11, mock external effects and test behavior. Locations: `crates/acorn-cmd/tests/execution.rs:29`, `crates/acorn-macros/tests/validate_compile_fail.rs:3`, `crates/acorn-cli/tests/help.rs:13`. Qualify child compiler calls, executable discovery, exit codes and filtered test execution. Start without affected-test caching; `--reached` is a later experiment requiring full-run comparison after code, fixture and environment changes.
 6. **Account for startup and resource cost.** Rule: Rust best practices §12, measure before optimization. Locations: `Cargo.toml` dev/test package optimization tables, `Makefile:286`, `Makefile:446`. Record cold cost, daemon lifetime/RSS, warm edit latency and runtime cost independently. Keep profiles identical in the first comparison. Coverage's forced clean stage and slow-test policy were resolved by the retired coverage throughput plan (see `CONTRIBUTING.md`).
 
 ## Consider after evidence
 
-7. **Optional host-local usage, narrow allowlist.** Rule: guidelines §2, simplicity. Prefer explicit `blaze test -p …`/`blaze run -p …` recipes for proven rows. Add Make conveniences only if qualification demonstrates a practical win. No abstraction across all build systems, automatic installation, repository-wide wrapper, Cargo dependency, broad sandbox exception or production live-patching library is needed.
+7. **Optional host-local usage, narrow allowlist.** Rule: repository working style, no speculative abstractions. Prefer explicit `blaze test -p …`/`blaze run -p …` recipes for proven rows. Add Make conveniences only if qualification demonstrates a practical win. No abstraction across all build systems, automatic installation, repository-wide wrapper, Cargo dependency, broad sandbox exception or production live-patching library is needed.
 
 What's already suitable: portable domain crates separate supplied-data work from host effects; feature gates allow smaller experiments; inline, integration and downstream-consumer tests expose useful contracts; Dioxus/Vite already own their distinct reload paths. Preserve these boundaries rather than restructuring crates around a compiler experiment.
 

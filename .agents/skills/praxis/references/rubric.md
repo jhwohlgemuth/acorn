@@ -37,7 +37,7 @@ Configuration is `sgconfig.yml`, rules are in `rubric/`, shared matchers in `uti
 | PRX-SHAPE-01 | Prefer a method or trait impl over a free function on a local type | `ast-grep:prefer-impl-method` | hint | no | `prefer-impl-method` |
 | PRX-SHAPE-02 | No thin wrapper functions | `ast-grep:no-wrapper-fn` | hint | no | `no-wrapper-fn` |
 
-## Rust (from guidelines)
+## Rust-specific principles
 
 | ID | Rule | Enforced by | Severity | Autofix | Fixture |
 | --- | --- | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ Configuration is `sgconfig.yml`, rules are in `rubric/`, shared matchers in `uti
 
 ## Not enforced by tools
 
-Everything in [rust.md](rust.md) after "From guidelines" is judgment and has no rule ID: review it with [Review](#review).
+Everything in [rust.md](rust.md) after "Rust-specific principles" is judgment and has no rule ID: review it with [Review](#review).
 
 ## Review
 
