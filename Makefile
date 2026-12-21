@@ -187,6 +187,14 @@ acornd-build-linux-arm64: ## Build paired ARM64 Linux daemon release binaries.
 	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_ARM64_TARGET)/release/acorn" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acorn"
 	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_ARM64_TARGET)/release/acornd" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acornd"
 
+acornd-build-windows-amd64: ## Cross-build paired AMD64 Windows MSVC daemon release binaries with cargo-xwin.
+	@CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" cargo xwin build --release --package acorn-cli --package acorn-daemon --target $(ACORND_WINDOWS_TARGET)
+	@pwsh -NoProfile -File scripts/check-windows-runtime.ps1 -Binary "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acorn.exe" -Objdump x86_64-w64-mingw32-objdump
+	@pwsh -NoProfile -File scripts/check-windows-runtime.ps1 -Binary "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acornd.exe" -Objdump x86_64-w64-mingw32-objdump
+	@mkdir -p "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acorn.exe" "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)/acorn.exe"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acornd.exe" "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)/acornd.exe"
+
 acornd-bundle-linux-amd64: acornd-build-linux-amd64 ## Sign and verify the paired AMD64 daemon bundle.
 	@sh scripts/package-acornd.sh "$(VERSION)" "$(DEFAULT_TARGET)" "bin/acornd-staging/$(DEFAULT_TARGET)/acorn" "bin/acornd-staging/$(DEFAULT_TARGET)/acornd" bin
 
@@ -869,6 +877,7 @@ yamllint: ## Lint tracked and new YAML files with yamllint (configured in .yamll
 	else echo "yamllint not found, skipping"; fi
 
 .DEFAULT_GOAL := setup
+ACORND_WINDOWS_TARGET = x86_64-pc-windows-msvc
 ACORN_DOCKER_AMD64 = jhwohlgemuth/acorn:$(VERSION)-amd64
 ACORN_DOCKER_ARM64 = jhwohlgemuth/acorn:$(VERSION)-arm64
 ACORN_GHCR_AMD64 = ghcr.io/jhwohlgemuth/acorn:$(VERSION)-amd64
@@ -978,6 +987,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	acorn-push-ghcr \
 	acornd-build-linux-amd64 \
 	acornd-build-linux-arm64 \
+	acornd-build-windows-amd64 \
 	acornd-bundle-linux-amd64 \
 	acornd-bundle-linux-arm64 \
 	audit \

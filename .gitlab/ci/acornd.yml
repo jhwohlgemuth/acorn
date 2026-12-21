@@ -27,6 +27,8 @@
         - crates/acorn-cli/src/cli/arguments/mod.rs
         - crates/acorn-cli/src/commands/daemon/**/*
         - crates/acorn-daemon/**/*
+        - scripts/check-windows-runtime.ps1
+        - scripts/install-xwin.sh
         - scripts/package-acornd.sh
         - scripts/upload-binaries.sh
         - xtask/**/*
@@ -41,6 +43,8 @@
         - crates/acorn-cli/src/cli/arguments/mod.rs
         - crates/acorn-cli/src/commands/daemon/**/*
         - crates/acorn-daemon/**/*
+        - scripts/check-windows-runtime.ps1
+        - scripts/install-xwin.sh
         - scripts/package-acornd.sh
   artifacts:
     paths:
@@ -62,6 +66,26 @@ build-acornd-linux-arm64:
   variables:
     ACORND_BUILD_TARGET: acornd-build-linux-arm64
     RUST_TARGET: aarch64-unknown-linux-musl
+
+build-acornd-windows-amd64:
+  extends: .build-acornd-linux
+  tags:
+    - amd64
+  variables:
+    RUST_TARGET: x86_64-pc-windows-msvc
+    XWIN_ARCH: x86_64
+  cache:
+    key: cargo-xwin-0.25.0-amd64
+    paths:
+      - .cache/cargo-xwin/
+  before_script:
+    - rustup target add "${RUST_TARGET}"
+    - command -v llvm-ar >/dev/null && command -v lld-link >/dev/null || (apt-get update && apt-get install --no-install-recommends --yes llvm lld)
+    - command -v cargo-xwin >/dev/null || sh scripts/install-xwin.sh "${XDG_CACHE_HOME}/cargo-xwin"
+  script:
+    - export PATH="${XDG_CACHE_HOME}/cargo-xwin/bin:${PATH}"
+    - cargo xwin --version
+    - make acornd-build-windows-amd64
 
 publish-acornd-linux:
   stage: release

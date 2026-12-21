@@ -11,8 +11,8 @@ if ($LASTEXITCODE -ne 0) {
 if (-not ($headers -match 'file format pei-x86-64')) {
     throw "Expected an x86_64 Windows executable: $Binary"
 }
-$runtimeImports = @($headers | Select-String 'DLL Name:\s*(libstdc\+\+|libgcc_s|libwinpthread)[^\s]*\.dll')
+$runtimeImports = @($headers | Select-String 'DLL Name:\s*(libstdc\+\+|libgcc_s|libwinpthread|vcruntime|msvcp|api-ms-win-crt-|ucrtbase)[^\s]*\.dll')
 if ($runtimeImports.Count -gt 0) {
-    throw "Windows releases must not depend on MinGW runtime DLLs: $($runtimeImports -join ', ')"
+    throw "Windows releases must not depend on MinGW or MSVC runtime DLLs: $($runtimeImports -join ', ')"
 }
 Write-Output "Windows runtime dependency check passed: $Binary"
