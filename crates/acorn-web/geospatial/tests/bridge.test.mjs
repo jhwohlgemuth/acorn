@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { createBridge, validateState } from "../src/bridge.ts";
-import { locationIndex } from "../../scripts/build-ror-location-index.mjs";
+import { locationIndex, shardIndex } from "../../scripts/build-ror-location-index.mjs";
 
 const project = { id: "project-alpha", title: "Alpha", activity_count: 2 };
 const marker = { id: "https://ror.org/01qz5mb56", name: "<b>Literal name</b>", references: 2, project_ids: [project.id], location: { latitude: 35, longitude: -84, country: "United States" } };
@@ -81,6 +81,9 @@ test("ROR extraction is deterministic and retains locationless organizations", (
     assert.deepEqual(locationIndex([a, b]), locationIndex([b, a]));
     assert.equal(locationIndex([a])[a.id].locations.length, 1);
     assert.deepEqual(locationIndex([b])[b.id].locations, []);
+    const compact = shardIndex({ version: "test", organizations: locationIndex([a, b]) });
+    assert.deepEqual(compact.manifest, { version: "test", shards: ["01q", "04a"] });
+    assert.equal(compact.shards["01q"][a.id].locations.length, 1);
 });
 test("standalone ROR pins have no activity references and remain selectable", () => {
     const standalone = { ...state, markers: [{ ...marker, references: 0, project_ids: [] }], selected: marker.id };

@@ -12,11 +12,47 @@ mod geospatial_tests {
     use acorn_web::geospatial::*;
     use acorn_web::research_index::ResearchIndex;
     use acorn_web::session::{Selection, SuppliedFile, Workspace};
-    use alloc::collections::BTreeSet;
+    use alloc::collections::{BTreeMap, BTreeSet};
     use serde_json::json;
     use std::fs::read_to_string;
     use std::time::Instant;
 
+    #[test]
+    fn test_large_validated_project_retains_every_ror_before_map_paging() {
+        let organizations = ["000", "001", "002"]
+            .into_iter()
+            .map(|prefix| {
+                let path = format!("{}/assets/geospatial/ror-shards/{prefix}.json", env!("CARGO_MANIFEST_DIR"));
+                let source = read_to_string(path).expect("bundled ROR shard");
+                serde_json::from_str::<BTreeMap<String, serde_json::Value>>(&source).expect("valid ROR shard")
+            })
+            .fold(BTreeMap::new(), |mut all, shard| {
+                all.extend(shard);
+                all
+            });
+        let ids = organizations.keys().take(1_201).cloned().collect::<Vec<_>>();
+        assert_eq!(ids.len(), 1_201);
+        let index: LocationIndex = serde_json::from_value(json!({
+            "version":"fixture","date":"fixture","source":"fixture","sourceSha256":"fixture","license":"CC0-1.0",
+            "organizations":organizations
+        }))
+        .expect("valid location fixture");
+        let mut workspace = Workspace::default().replace(Selection {
+            files: vec![SuppliedFile {
+                path: "project.json".into(),
+                content: "{}".into(),
+            }],
+            skipped: 0,
+        });
+        workspace.validations.insert(
+            "project.json".into(),
+            json!({"valid":true,"value":{"title":"Large project","meta":{"identifier":"large-project","ror":ids}}}),
+        );
+        let rows = markers(&workspace, &index);
+        assert_eq!(rows.len(), 1_201);
+        assert!(rows.iter().all(|row| row.project_ids.contains("large-project")));
+        assert!(rows.iter().all(|row| row.resolved));
+    }
     #[test]
     fn test_local_join_deduplicates_and_preserves_unresolved_locationless_records() {
         let mut workspace = Workspace::default().replace(Selection {
@@ -70,8 +106,25 @@ mod geospatial_tests {
     }
     #[test]
     fn test_maximum_bucket_projects_and_map_payload_stay_bounded_after_restore_and_replacement() {
-        let source = read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/geospatial/ror-locations.json")).expect("bundled local index");
-        let mut index: LocationIndex = serde_json::from_str(&source).expect("valid local index");
+        let source = read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/geospatial/ror-locations.json")).expect("bundled local manifest");
+        let mut manifest: serde_json::Value = serde_json::from_str(&source).expect("valid local manifest");
+        let names = manifest.get("shards").and_then(serde_json::Value::as_array).expect("shard names");
+        let organizations = names.iter().take(2).fold(BTreeMap::new(), |mut organizations, prefix| {
+            let path = format!(
+                "{}/assets/geospatial/ror-shards/{}.json",
+                env!("CARGO_MANIFEST_DIR"),
+                prefix.as_str().expect("prefix")
+            );
+            let source = read_to_string(path).expect("bundled local shard");
+            let shard: BTreeMap<String, serde_json::Value> = serde_json::from_str(&source).expect("valid local shard");
+            organizations.extend(shard);
+            organizations
+        });
+        manifest.as_object_mut().expect("manifest object").insert(
+            "organizations".into(),
+            serde_json::to_value(organizations).expect("serialize organizations"),
+        );
+        let mut index: LocationIndex = serde_json::from_value(manifest).expect("valid selected index");
         let ids = index
             .organizations
             .iter()

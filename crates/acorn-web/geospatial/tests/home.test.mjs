@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Cartographic, Math as CesiumMath, Matrix4, SceneMode } from "cesium";
-import { configureHome, focusLocation, ornlHome } from "../src/home.ts";
+import { configureHome, configureNavigation, focusLocation, ornlHome, resetView, zoomFactor } from "../src/home.ts";
 
 test("initial view centers on ORNL and Home restores Columbus View with free navigation", async () => {
-    const index = JSON.parse(await readFile(new URL("../../assets/geospatial/ror-locations.json", import.meta.url)));
-    const location = index.organizations["https://ror.org/01qz5mb56"].locations[0];
+    const shard = JSON.parse(await readFile(new URL("../../assets/geospatial/ror-shards/01q.json", import.meta.url)));
+    const location = shard["https://ror.org/01qz5mb56"].locations[0];
     assert.equal(ornlHome.latitude, location.latitude);
     assert.equal(ornlHome.longitude, location.longitude);
     const views = [];
@@ -54,6 +54,53 @@ test("selected ROR focuses its location with reduced motion support", () => {
             let duration = 1.2;
             if (reduced) duration = 0;
             assert.equal(flight.duration, duration);
+        }
+    } finally { delete globalThis.window; }
+});
+test("navigation slows zoom and puts Reset view to the left of Home", () => {
+    const element = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(type, listener) { this[type] = listener; } };
+    let placed;
+    const home = { before: (button) => { placed = button; } };
+    const viewer = { scene: { screenSpaceCameraController: { zoomFactor: 5 } }, container: { querySelector: (selector) => selector === ".cesium-home-button" ? home : null } };
+    try {
+        globalThis.document = { createElement: (tag) => { assert.equal(tag, "button"); return element; } };
+        configureNavigation(viewer);
+    } finally { delete globalThis.document; }
+    assert.ok(zoomFactor < 5, "zoom is slower than Cesium's default");
+    assert.equal(viewer.scene.screenSpaceCameraController.zoomFactor, zoomFactor);
+    assert.equal(placed, element, "inserted immediately before the Home button");
+    assert.equal(element.type, "button");
+    assert.equal(element.title, "Reset view");
+    assert.equal(element.attributes["aria-label"], "Reset view");
+    assert.equal(typeof element.click, "function");
+});
+test("Reset view flies back to the camera the globe loaded with, after leaving 2D or 3D", () => {
+    const flights = [];
+    const listeners = new Set();
+    const scene = {
+        mode: SceneMode.COLUMBUS_VIEW,
+        morphComplete: { addEventListener: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
+        morphToColumbusView: (duration) => { assert.equal(duration, 0); scene.mode = SceneMode.COLUMBUS_VIEW; },
+    };
+    const camera = { positionCartographic: Cartographic.fromDegrees(-84.3, 35.9, 8000000), heading: 0.1, pitch: -0.7, roll: 0, lookAt: () => {}, lookAtTransform: () => {}, flyTo: (options) => flights.push(options) };
+    const viewer = { scene, camera, homeButton: { viewModel: { command: { beforeExecute: { addEventListener: () => {} } } } } };
+    const loaded = Cartographic.toCartesian(camera.positionCartographic);
+    configureHome(viewer);
+    Object.assign(camera, { positionCartographic: Cartographic.fromDegrees(140, -25, 900000), heading: 2, pitch: -1.5, roll: 0.2 });
+    try {
+        for (const [mode, reduced] of [[SceneMode.SCENE2D, false], [SceneMode.SCENE3D, true], [SceneMode.COLUMBUS_VIEW, false]]) {
+            globalThis.window = { matchMedia: () => ({ matches: reduced }) };
+            scene.mode = mode;
+            const before = flights.length;
+            resetView(viewer);
+            assert.equal(scene.mode, SceneMode.COLUMBUS_VIEW);
+            assert.equal(flights.length, mode === SceneMode.COLUMBUS_VIEW ? before + 1 : before, "A morphing scene flies only once Columbus View is ready");
+            [...listeners].forEach((listener) => listener());
+            assert.equal(listeners.size, 0, "Each reset stops listening once it has flown");
+            assert.equal(flights.length, before + 1);
+            assert.deepEqual(flights.at(-1).destination, loaded);
+            assert.deepEqual(flights.at(-1).orientation, { heading: 0.1, pitch: -0.7, roll: 0 });
+            assert.equal(flights.at(-1).duration, reduced ? 0 : 1);
         }
     } finally { delete globalThis.window; }
 });

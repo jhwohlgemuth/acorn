@@ -4,12 +4,12 @@ type: Plan
 title: Browser workspace runtime performance
 description: Shrink the ROR and WASM payloads, and measure build, observer and caching changes for the deployed acorn-web app.
 created: "2026-11-14"
-updated: "2026-12-18"
+updated: "2026-12-21"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-wasm, acorn-schema]
 tags: [browser, performance, wasm, web-worker, dioxus, geospatial]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
@@ -17,6 +17,8 @@ phase_budget_hours: 5
 # Currency review — 2026-12-18
 
 `acorn-web/src/operations.rs` uses the serializable Rust operations in `acorn-wasm`. Their JavaScript exports remain available. The paired release measurement (formerly BWP-03) is recorded in the [browser README](../../crates/acorn-web/README.md#rust-operation-path-measurement): Validate and Discover are about 0.3 ms (10%) faster, and the WASM is 4.7 KB larger after Brotli.
+
+BWP-04 landed on 2026-12-21: the ROR 2.15 index is a 1,349-byte manifest and 191 `0xx` shards retaining all 146,716 records, each with the first usable location. The largest shard is 127,985 bytes; the ORNL shard is 116,148 raw / 25,848 gzip / 20,196 Brotli bytes, versus the former complete index's 22,282,930 raw / 4,962,218 gzip / 2,624,487 Brotli bytes. The browser release build at `/acorn` copied the hashed directory, and a Chromium worker fetched the manifest and just the `01q` shard for ORNL, returning one record. Focused Rust geospatial (4), map JavaScript (10), worker (3), Oxlint and rustfmt passed. The full parity script stopped before the map on its unrelated sidebar `11 activities · 52 files` assertion; it did not establish full-route parity. Regeneration and provenance are in the [browser README](../../crates/acorn-web/README.md).
 
 # Outcome
 
@@ -31,7 +33,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 - **Operation worker landed (BWP-01/02):** a module worker ([worker.js](../../crates/acorn-web/assets/worker.js)) imports the same release loader and WASM; [main.rs](../../crates/acorn-web/src/main.rs) launches Dioxus only when `document` exists, so the release still ships one payload. The `runOperation` export wraps `operations::handle`. `execute` in [ui.rs](../../crates/acorn-web/src/ui.rs) sends each request through `window.acornOperations` in [effects.js](../../crates/acorn-web/assets/effects.js) and falls back in-thread when the worker cannot load. Home sample loading and Portfolio validation use the same path. WebMCP still calls the page's bindings. The release Pages smoke at `/acorn` recorded 5 worker-served operations, 63 ms for 16 KiB discovery and a longest main-thread frame gap of 17 ms; node tests cover fallback, load failure and trap restart. Against the deployed in-thread build (`dc5d79c7`), five fresh-page runs gave a first operation of 122 → 212 ms (the worker's WASM instance is still starting) and 71 → 89 ms at 16 KiB (median message overhead). The worker's second WASM instance roughly doubles memory while it runs.
 - Browser operations now call Rust-native serializable `acorn-wasm` functions and build `serde_json::Value` directly. The unchanged `#[wasm_bindgen]` exports remain the JavaScript boundary. On December 13, 2026, 54 native WASM tests, 17 real-WASM browser tests and 58 WebMCP/browser-asset tests passed. After removal of the unused browser dependency on `serde-wasm-bindgen`, the release build produced one 11,122,365-byte WASM payload with ten exports. The Pages smoke passed. Concurrent UI changes prevented attribution then. The paired builds of December 18 isolate the change: see Currency review.
 - Release payloads at `75cc88ec` (raw / gzip -9 / brotli): WASM 6,786,150 / 2,300,331 / 1,592,431; `ror-locations.json` 22,282,929 / 4,880,305 / 2,624,487; `map.js` 4,998,435 / 1,325,894 / 1,027,597; `editor.js` 572,076 / 198,279 / 167,353. The shared release profile uses `opt-level = "z"`, `overflow-checks = true`, LTO and one codegen unit; `web-release` inherits it. [Dioxus.toml](../../crates/acorn-web/Dioxus.toml) sets no `wasm_opt` level.
-- [geospatial_page.rs](../../crates/acorn-web/src/geospatial_page.rs) fetches the full registry, `JSON.parse`s it in JS, and returns it through `document::eval(...).join::<LocationIndex>()`, which serializes it again for Rust deserialization. Only referenced RORs are used.
+- Before BWP-04, [geospatial_page.rs](../../crates/acorn-web/src/geospatial_page.rs) fetched the full registry, `JSON.parse`d it in JS, and returned it through `document::eval(...).join::<LocationIndex>()`, serializing it again for Rust deserialization. The current manifest and worker fetch only shards for referenced RORs.
 - GitHub Pages serves gzip and cannot be configured for brotli or long-lived cache headers. Asset names are already content-hashed by Dioxus.
 
 # Decisions
@@ -41,7 +43,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 
 # Dependencies and boundaries
 
-Serialize measurements and edits to the browser README. BWP-04 replaces the ROR dataset format and serializes with [DRN-03](../features/drone-model-integration.md#drn-03--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an DRN-03 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with DRN-03/ABW-35 and FBQ-04.
+Serialize measurements and edits to the browser README. The compact ROR dataset is a baseline for [DRN-03](../features/drone-model-integration.md#drn-03--accept-project-aware-map-resource-and-performance-budgets), which owns final map budgets. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with DRN-03/ABW-35 and FBQ-04.
 
 WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
 
@@ -53,20 +55,9 @@ WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any 
 
 # Execution phases
 
-## BWP-04 — Ship a compact ROR location index
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: not concurrent with DRN-03
-- Exact write set: `crates/acorn-web/scripts/build-ror-location-index.mjs`, `crates/acorn-web/assets/geospatial/` (generated index files), `crates/acorn-web/src/geospatial.rs`, `crates/acorn-web/src/geospatial_page.rs`, `crates/acorn-web/README.md`
-- Primary integration lock: ROR location dataset
-- Outcome: The index keeps only name and first usable location, is split into shards by ROR identifier prefix, and the map fetches only the shards for referenced RORs. Results reach Rust without a second full serialization.
-- Focused validation: `cargo test -p acorn-web` geospatial tests, `npm --prefix crates/acorn-web/geospatial test`, and the parity-smoke ROR map flow; record transferred bytes before and after.
-- Handoff: Update provenance and regeneration steps; hand the measured budget to DRN-03.
-
 ## BWP-05 — Measure web-release optimization settings
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: CI/build lock available
 - Exact write set: `Cargo.toml` (`[profile.web-release]` only), `crates/acorn-web/Dioxus.toml`, `crates/acorn-web/README.md`

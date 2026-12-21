@@ -39,6 +39,7 @@ pub(crate) fn Geospatial() -> Element {
     let mut expanded_projects = use_signal(|| None::<String>);
     let mut error = use_signal(String::new);
     let mut descending = use_signal(|| false);
+    let mut marker_page = use_signal(|| 0_usize);
     let requested_identifiers = geospatial::referenced_identifiers(&workspace.read(), &pins.read().identifiers);
     use_effect(use_reactive((&requested_identifiers,), move |(identifiers,)| {
         reload_index(index, identifiers, false);
@@ -125,19 +126,18 @@ pub(crate) fn Geospatial() -> Element {
     };
     filtered.sort_by(sort);
     let total = filtered.len();
+    let page_count = total.div_ceil(MARKER_LIMIT);
     let selected_position = filtered.iter().position(|marker| Some(&marker.id) == selected().as_ref());
-    if let Some(position) = selected_position.filter(|position| *position >= MARKER_LIMIT) {
-        let chosen = filtered.remove(position);
-        filtered.truncate(MARKER_LIMIT - 1);
-        filtered.push(chosen);
-        filtered.sort_by(sort);
-    } else {
-        filtered.truncate(MARKER_LIMIT);
-    }
-    let selection = selected().filter(|id| filtered.iter().any(|marker| &marker.id == id));
-    let focused = filtered.iter().find(|marker| Some(&marker.id) == selection.as_ref());
-    let organization_noun = format!("organization{}", suffix(filtered.len()));
-    let payload = geospatial::map_payload(&filtered, &catalog.projects, selection.as_deref());
+    let selected_page = selected_position.map(|position| position / MARKER_LIMIT).unwrap_or(0);
+    let requested_page = marker_page().min(page_count.saturating_sub(1));
+    let current_page = if requested_page != 0 { requested_page } else { selected_page };
+    let start = current_page.saturating_mul(MARKER_LIMIT);
+    let end = start.saturating_add(MARKER_LIMIT).min(total);
+    let visible = filtered.get(start..end).unwrap_or_default().to_vec();
+    let selection = selected().filter(|id| visible.iter().any(|marker| &marker.id == id));
+    let focused = visible.iter().find(|marker| Some(&marker.id) == selection.as_ref());
+    let organization_noun = format!("organization{}", suffix(visible.len()));
+    let payload = geospatial::map_payload(&visible, &catalog.projects, selection.as_deref());
     use_effect(use_reactive((&payload,), move |(payload,)| {
         script::update_map(&payload);
     }));
@@ -164,9 +164,9 @@ pub(crate) fn Geospatial() -> Element {
             }}
         }
         div { class: "options",
-            label { class: "field", "Project" select { value: active_project, onchange: move |event| project.set(event.value()), option { value: "", "All projects" } for item in &catalog.projects { option { value: "{item.id}", "{item.title}" } } } }
+            label { class: "field", "Project" select { value: active_project, onchange: move |event| { project.set(event.value()); marker_page.set(0); selected.set(None); }, option { value: "", "All projects" } for item in &catalog.projects { option { value: "{item.id}", "{item.title}" } } } }
             SearchField { label: "Search organizations", placeholder: "Search name or ROR identifier…", query: search, options: search_options, error: pattern.as_ref().err().cloned() }
-            label { class: "field", "Country" select { value: country(), onchange: move |event| country.set(event.value()), option { value: "", "All countries" } for name in countries { option { value: "{name}", "{name}" } } } }
+            label { class: "field", "Country" select { value: country(), onchange: move |event| { country.set(event.value()); marker_page.set(0); selected.set(None); }, option { value: "", "All countries" } for name in countries { option { value: "{name}", "{name}" } } } }
         }
         h2 { class: "section-heading", Icon { name: "globe" } "Organization locations" }
         div { id: "geospatial-map", class: "geospatial-map", hidden: !error().is_empty(), "aria-label": "Organization globe. The table below provides equivalent organization data." }
@@ -180,11 +180,15 @@ pub(crate) fn Geospatial() -> Element {
             },
         }
         p { "{catalog.projects.len()} projects · {all.len()} organizations · {all.iter().filter(|marker| !marker.resolved).count()} unresolved · {all.iter().filter(|marker| marker.resolved && marker.location.is_none()).count()} without coordinates" }
-        if total > MARKER_LIMIT { p { class: "status invalid", "Showing {MARKER_LIMIT} of {total} matching organizations. Narrow the filters to see the remainder." } }
+        if total > MARKER_LIMIT { div { class: "map-pages actions", role: "group", "aria-label": "Organization map pages",
+            button { r#type: "button", disabled: current_page == 0, onclick: move |_| { marker_page.set(current_page.saturating_sub(1)); selected.set(None); }, "Previous organizations" }
+            span { role: "status", "Showing {start + 1}–{end} of {total} matching organizations (page {current_page + 1} of {page_count}). The map and table show the same page." }
+            button { r#type: "button", disabled: current_page + 1 >= page_count, onclick: move |_| { marker_page.set(current_page + 1); selected.set(None); }, "Next organizations" }
+        } }
         if filtered.is_empty() && !all.is_empty() { div { class: "card empty", h2 { "No matching organizations" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); country.set(String::new()); project.set(String::new()); }, "Reset filters" } } }
-        table { class: "organization-table", caption { "{filtered.len()} matching {organization_noun}" }
+        table { class: "organization-table", caption { "{visible.len()} visible {organization_noun} of {total} matching" }
             thead { tr { th { scope: "col", "aria-sort": if descending() { "descending" } else { "ascending" }, button { onclick: move |_| descending.toggle(), "Organization and projects" } } th { scope: "col", "Country" } th { scope: "col", "Coordinates" } th { scope: "col", "References" } } }
-            tbody { for marker in &filtered { {let id = marker.id.clone(); let detail = Detail::organization(marker); let expanded = expanded_projects().as_ref() == Some(&marker.id); let expand_id = marker.id.clone(); rsx! {
+            tbody { for marker in &visible { {let id = marker.id.clone(); let detail = Detail::organization(marker); let expanded = expanded_projects().as_ref() == Some(&marker.id); let expand_id = marker.id.clone(); rsx! {
                 tr { td { button { "aria-pressed": selection.as_ref() == Some(&id), onclick: move |_| { selected.set(Some(id.clone())); details::open(drawer, detail.clone()); }, "{marker.name}" } small { a { href: marker.id.clone(), target: "_blank", rel: "noopener noreferrer", "{marker.id}" } }
                     if !marker.project_ids.is_empty() { small { "Projects ({marker.project_ids.len()}):" } for project_id in marker.project_ids.iter().take(if expanded { marker.project_ids.len() } else { 5 }) { if let Some(item) = catalog.projects.iter().find(|item| &item.id == project_id) { {let project_detail = Detail::from(item); rsx! { button { r#type: "button", onclick: move |_| details::open(drawer, project_detail.clone()), "{item.title}" } } } } }
                         if marker.project_ids.len() > 5 { button { r#type: "button", onclick: move |_| expanded_projects.set(if expanded { None } else { Some(expand_id.clone()) }), if expanded { "Show fewer projects" } else { "Show all projects" } } }
@@ -215,7 +219,7 @@ fn reload_index(mut cache: Signal<LocationIndexCache>, identifiers: BTreeSet<Str
             state.request = serial;
         }
         spawn(async move {
-            let url = asset!("/assets/geospatial/ror-locations.json").to_string();
+            let url = format!("{}/ror-locations.json", asset!("/assets/geospatial"));
             let worker = asset!("/assets/scripts/ror-index-worker.js").to_string();
             let result = script::load_ror_index(&url, &worker, &identifiers).await.map_err(|_| {
                 "The bundled ROR location index could not load. Retry to read the local asset again; no online registry was contacted.".into()

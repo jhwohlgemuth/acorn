@@ -1039,3 +1039,11 @@ Git commit message: Complete browser and gather URN support and require mintable
 - Verified state (uncommitted tree): `cargo nextest run -p acorn-web` 302 passed; `workspace-storage-browser.test.mjs` 9 passed; `make web-test-pages` passed at `/` and `/acorn` (release builds without the geospatial `npm ci`/build while `make web-dev` ran); `buckets-smoke.mjs` passed at `/` (it cannot take a base path); `workspace-scale-smoke.mjs` passed 5 runs in each mode with the `remote` privacy check.
 - Not run: workspace-wide `make lint`/`make test`; `indexeddb-smoke`, `workspace-storage-smoke` and `parity-smoke`.
 - Next action: the owner commits RWB-11/12/15 with the `script/mod.rs` repair.
+
+## Implementation - Browser ROR index and project map (BWP-04, DRN-01)
+- Plan: [browser performance](refactors/browser-performance.md) then [drone map](features/drone-model-integration.md); active phase: none; state: BWP-04, DRN-14 repair and DRN-01 accepted and pruned on 2026-12-21.
+- Authorized scope: Complete BWP-04 and then DRN-01, against baseline `56c86aaf` and a clean worktree. No other phase claimed.
+- Verified state: BWP-04 produced a 1,349-byte manifest and 191 prefix shards covering all 146,716 original RORs (largest 127,985 bytes). Worker (3), geospatial JavaScript (10), and Rust geospatial (5) tests passed. The direct Dioxus `/acorn` release build passed twice and staged all shards. Browser checks fetched just the requested shards, paged 1,201 project RORs as 1,000 plus 201, selected a second-page row and reopened that page from an identifier deep link, replaced the workspace with shared/invalid project fixtures and filtered each project; no external requests. Oxlint, rustfmt, Clippy and changed-line rubric passed. The broad parity script stopped before the map at an unrelated sidebar count assertion; `make web-pages` could not start MSYS Bash here. Browser/native/accessibility budget rows remain in DRN-03 and the platform plans.
+- Remaining work: BWP-05 and DRN-02 are ready but outside this authorization; DRN-03 owns full map resource and broader engine acceptance.
+- Budget: BWP-04 about 2 active hours; DRN-14 and DRN-01 together about 2 active hours.
+- Next action: claim BWP-05 or DRN-02 in a later session, checking shared CI/map ownership first.

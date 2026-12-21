@@ -30,6 +30,7 @@ Inspected at `bb4c61b` (clean tree) on 2026-12-20.
 - **RAD fields.** `meta.spatialCoverage` uses the RAiD `SpatialCoverage` shape (`id` nonempty, optional `schemaUri` URL, `place[].text`); a plain string becomes the `id`. `meta.subjects` takes `ControlledSubject` (`subject`, `subjectScheme`, `schemeUri`, `valueUri`; both URIs pass `#[validate(url)]`). RAD has no aircraft or coordinate field. The DataCite crosswalk keeps only the first place text and warns when `schemaUri` is set.
 - **Templates.** `assets/templates/catalog.json` has three "Remote sensing and drones" templates (`drone-campaign`, `drone-dataset`, `drone-software`). `drone-campaign` uses free-text `spatialCoverage: Example Ridge, Tennessee` and the generic `illustrations/research.svg` image.
 - **History.** ABW-37 was narrowed by the owner to the ORNL pin and retired; no plan owns other models on the globe. On 2026-12-21 the owner moved the Browser Workspace geospatial phases (project-aware maps, local CZML and the map resource budget) into this plan as DRN-01 to DRN-03, ahead of the drone work. BWA-03 (responsive matrix) still edits the same map files.
+- **Project map acceptance (2026-12-21).** BWP-04 made the pinned ROR index a local manifest and 191 shards. DRN-14 repaired the old 1,000-row truncation with explicit map/table pages while retaining every validated project ROR and the bounded 1,000-marker bridge. `cargo nextest run -p acorn-web geospatial` passed five tests, including a 500-file/1,000-marker restoration case, mixed canonical RORs/shared projects, and one validated project with 1,201 distinct RORs. `npm --prefix crates/acorn-web/geospatial test` passed ten tests; the `/acorn` release build succeeded. `scripts/project-map-smoke.mjs` in Chromium loaded 1,201 RORs in two map/table pages, selected a second-page organization, reopened that page from an identifier deep link, replaced the workspace with shared-project and invalid-file cases, filtered each project, and saw only local shard requests. Clippy, rustfmt, Oxlint and Praxis changed-line checks passed. The broad parity script stopped before the map on an unrelated sidebar count expectation, so it is not full-route evidence. Native webview, screen-reader and final map timing/memory checks retain their owners.
 
 # Boundary and design
 
@@ -43,7 +44,7 @@ Inspected at `bb4c61b` (clean tree) on 2026-12-20.
 
 # Dependencies and acceptance
 
-DRN-01 to DRN-03 come first and take priority: DRN-01 project maps → DRN-02 local CZML → DRN-03 map budget acceptance. DRN-04 freezes the reference form, runtime allowlist and RAD encoding. Staging (DRN-05) precedes every globe consumer. The CZML path (DRN-06, then DRN-12) and the record path (DRN-08 → DRN-09 → DRN-10 → DRN-11) are independent after DRN-05. DRN-07 template images have no prerequisite. DRN-13 measures the combined result.
+Project maps are accepted; DRN-02 local CZML → DRN-03 map budget acceptance come next. DRN-04 freezes the reference form, runtime allowlist and RAD encoding. Staging (DRN-05) precedes every globe consumer. The CZML path (DRN-06, then DRN-12) and the record path (DRN-08 → DRN-09 → DRN-10 → DRN-11) are independent after DRN-05. DRN-07 template images have no prerequisite. DRN-13 measures the combined result.
 
 This plan is a child of the [Browser Workspace](acorn-browser-workspace/index.md) Epic and does not wait on its other children. Its own phases serialize edits to `map.tsx`, `bridge.ts`, `czml.tsx`, `vite.config.ts` and `geospatial_page.rs`; BWA-03 and BWP-04 hold the same files when active. Template edits serialize with TPL-06 acceptance.
 
@@ -55,22 +56,11 @@ Run `npm --prefix crates/acorn-web/geospatial test`, the map build, `node crates
 
 # Execution phases
 
-## DRN-01 — Visualize the loaded project buckets on Cesium
+## DRN-02 — Load local CZML on the Cesium globe
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: verified multi-bucket state and controls; existing index projection and organization/ROR bridge; multi-bucket acceptance is not a gate; exclusive geospatial owner
-- Exact write set: `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `crates/acorn-desktop/README.md`, `crates/acorn-web/README.md`, this plan, and the existing focused tests named under validation; product repairs require a separately bounded write set.
-- Primary integration lock: project-aware geospatial DTO and Cesium selection state
-- Outcome: Make the primary workflow explicit and complete: **Home loads files, Portfolio validates projects, and Geospatial displays every unique ROR referenced by each validated project on the globe**. A validated project contributes all of its distinct resolved ROR organizations and preserves the project-to-organization membership for filtering and selection. Deduplicate repeated ROR values across files and projects, retain every distinct ROR without silently truncating the validated-project set, keep unresolved or locationless RORs visible in the equivalent table with an explanation, and never add RORs from invalid or unvalidated files. Accept the implemented source-aware project maps, selection, accessible fallback and corresponding worksheet/platform matrix; open a bounded repair phase for defects rather than claiming an unchecked pass.
-- Focused validation: Load mixed/duplicate files on Home, validate them in Portfolio, then verify Geospatial contains one map point for every distinct resolved ROR referenced by every validated project. Cover projects spanning organizations, one organization used by multiple projects, one project with more than 1,000 referenced organizations, invalid/unvalidated and locationless records excluded from map points but reported correctly, duplicate HTTP/HTTPS/bare ROR forms, filter/selection and table/marker parity, replacement/restoration, no-network default, and bounded rendering that preserves complete membership/results rather than dropping validated project RORs. BWA-05 owns accessible-table equivalence.
-- Handoff: Record the implemented project DTO and fallback contract; continue DRN-02. Preserve final test/resource obligations under DRN-03.
-
-## DRN-02 — Load local CZML on the Cesium globe
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DRN-01 project-map contract implemented; retain the specified 2 MiB/1,000-packet bounds; budget measurements come later; exclusive geospatial owner
+- Prerequisites: accepted project-map contract; retain the specified 2 MiB/1,000-packet bounds; budget measurements come later; exclusive geospatial owner
 - Exact write set: `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, `crates/acorn-desktop/README.md`, `crates/acorn-web/README.md`, this plan, and the existing focused tests named under validation; product repairs require a separately bounded write set.
 - Primary integration lock: Cesium viewer data-source and local drop lifecycle
 - Outcome: Accept the implemented bounded local CZML loading, playback, replacement, rejection and cleanup against the corresponding worksheet and platform matrix. Record actual observations and unsupported rows; open a bounded repair phase for any defect rather than claiming an unchecked pass.
@@ -82,7 +72,7 @@ Run `npm --prefix crates/acorn-web/geospatial test`, the map build, `node crates
 - Status: planned
 - Scheduling: Final testing/acceptance stage, after capability and UX implementation.
 - Budget: 5 active hours maximum
-- Prerequisites: Capability/UX implementation batch complete, including DRN-01 and DRN-02; exclusive geospatial/build acceptance owner
+- Prerequisites: Capability/UX implementation batch complete, including DRN-02; exclusive geospatial/build acceptance owner
 - Exact write set: `crates/acorn-web/src/geospatial.rs`, `crates/acorn-web/src/geospatial_page.rs`, `crates/acorn-web/geospatial/src/bridge.ts`, `crates/acorn-web/geospatial/src/map.tsx`, `crates/acorn-web/geospatial/src/map.css`, `crates/acorn-web/geospatial/tests/bridge.test.mjs`, `crates/acorn-web/geospatial/tests/home.test.mjs`, `crates/acorn-web/scripts/parity-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/drone-model-integration.md`, `.wiki/features/acorn-browser-workspace/_assets/acorn-browser-geospatial-preview.svg`
 - Primary integration lock: Resium/CesiumJS project rendering and measured resource budget
 - Outcome: Prove that the project-aware offline map remains complete for **every unique ROR referenced by validated projects**, including project sets larger than 1,000 markers, while meeting measured timing and memory budgets. Use progressive/batched/clustered rendering or another bounded presentation strategy when all simultaneous globe entities would exceed the viewer budget, but do not use the bridge/render limit to discard ROR membership or table results. Complete lazy-index failure/retry and remaining browser selection/fallback acceptance. Native-webview acceptance belongs to DSH-01 and DWN-02/DRP-03/DRP-04.

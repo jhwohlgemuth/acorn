@@ -37,7 +37,7 @@ Source, unit/IPC fixtures and earlier packaged/browser observations establish ca
 
 The manual macOS ARM64 preview and separate `acorn-desktop-preview` cask have published-byte evidence recorded in the desktop guide. Trusted channels remain pending in the bundled manifest. BWA-02's disabled Save state reproduced in Apple TextEdit as well as ACORN; application responsibility has not been established. An optimized rebuild does not resolve that host observation.
 
-- Order: DLW-01 and DRI-01 lead the capability/acceptance work; the geospatial phases DRN-01 → DRN-02 → DRN-03 run first in the drone plan, independently of the desktop work; then exports, diagnostics, agents, native management and release. BWA-05 is the final cross-platform acceptance and depends on every other active child.
+- Order: DLW-01 and DRI-01 lead the capability/acceptance work; project maps are accepted, then DRN-02 local CZML → DRN-03 map budgets in the drone plan, independently of desktop work; then exports, diagnostics, agents, native management and release. BWA-05 is the final cross-platform acceptance and depends on every other active child.
 - Shared Rust UI, CSS/effects, IPC, manifests and assets keep single-writer coordination across child plans. Claim the exact test/evidence files before a session.
 - The [execution preparation](execution-preparation.md), [design review](design-review.md) and contract documents in this folder apply to every child plan.
 

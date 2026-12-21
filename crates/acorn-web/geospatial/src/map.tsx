@@ -5,7 +5,7 @@ import type { State } from "./bridge";
 import { LocalCzml } from "./czml";
 import { Checkbox } from "./components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
-import { configureHome, fitTilt, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition } from "./home";
+import { configureHome, configureNavigation, fitTilt, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition } from "./home";
 
 const layers = [
     { id: "black-marble", label: "Black Marble", detail: "Offline · NASA night imagery" },
@@ -104,7 +104,7 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         if (viewer && chosen) focusLocation(viewer, chosen);
     }, [state.selected, chosen && chosen.latitude, chosen && chosen.longitude]);
     const selectedLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
-    return <><LocalCzml viewerRef={viewerRef} /><Viewer ref={viewerRef} full extend={configureHome} animation={false} timeline={false} baseLayer={imagery} terrain={ionTerrain} terrainProvider={ionTerrain ? undefined : terrain}
+    return <><LocalCzml viewerRef={viewerRef} /><Viewer ref={viewerRef} full extend={[configureHome, configureNavigation]} animation={false} timeline={false} baseLayer={imagery} terrain={ionTerrain} terrainProvider={ionTerrain ? undefined : terrain}
         baseLayerPicker={false} geocoder={false} homeButton={true} sceneMode={SceneMode.COLUMBUS_VIEW} sceneModePicker={true} navigationHelpButton={false}
         infoBox={false} selectionIndicator={true} fullscreenButton={false} requestRenderMode={true}
         onSelectedEntityChange={(entity) => { if (entity && viewerRef.current?.cesiumElement?.entities.contains(entity)) select(entity.id); }}

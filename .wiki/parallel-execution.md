@@ -59,8 +59,9 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | --- | --- | --- |
 | RDO-01 | [RADS v1 guide and worked questions](features/rads-ontology-reasoning.md) | Documentation generation |
 | RDO-02 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | CI/build |
+| BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
-| DRN-01 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | project-aware geospatial DTO and Cesium selection state |
+| DRN-02 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | Cesium viewer data-source and local drop lifecycle |
 | DRN-04 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | model runtime contract |
 | FIG-01 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | diagrams skill source |
 | DRN-07 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | RADS template catalog |
@@ -161,7 +162,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Unify development toolchains with mise](migrations/mise-toolchain-integration.md) | MSE-01 (planned; plan proposed) | development tool version contract |
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |
-| [Browser workspace runtime performance](refactors/browser-performance.md) | BWP-04 (planned; not concurrent with DRN-03) | ROR location dataset |
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |
 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-01 (planned) | Retro design evidence |
 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | GSR-02 (blocked) | Windows runner host |

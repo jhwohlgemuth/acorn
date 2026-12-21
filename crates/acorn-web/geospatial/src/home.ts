@@ -1,4 +1,4 @@
-import { BoundingSphere, Cartesian2, Cartesian3, HeadingPitchRange, HeadingPitchRoll, Math as CesiumMath, Matrix4, SceneMode, Transforms, type Viewer } from "cesium";
+import { BoundingSphere, Cartesian2, Cartesian3, Cartographic, HeadingPitchRange, HeadingPitchRoll, Math as CesiumMath, Matrix4, SceneMode, Transforms, type Viewer } from "cesium";
 
 // ORNL's location in the bundled ROR 2.15 index (https://ror.org/01qz5mb56).
 export const ornlHome = { latitude: 36.01036, longitude: -84.26964, height: 8000000 };
@@ -7,18 +7,55 @@ export const ornlLandmark = { latitude: 35 + 55 / 60 + 52.7 / 3600, longitude: -
 export const ornlLandmarkPosition = Cartesian3.fromDegrees(ornlLandmark.longitude, ornlLandmark.latitude);
 // Cesium converts the GLB's +Y pin axis to +Z; zero pitch and roll keep it along local up.
 export const ornlLandmarkOrientation = Transforms.headingPitchRollQuaternion(ornlLandmarkPosition, new HeadingPitchRoll(Math.PI / 2, 0, 0));
+/** Camera position and orientation each viewer opened with, which Reset view restores. */
+const loadedViews = new WeakMap<Viewer, { position: Cartographic; heading: number; pitch: number; roll: number }>();
 export function configureHome(viewer: Viewer) {
     const target = Cartesian3.fromDegrees(ornlHome.longitude, ornlHome.latitude);
     const offset = new HeadingPitchRange(0, -Math.PI / 4, ornlHome.height);
     viewer.camera.lookAt(target, offset);
     // Keep the initial perspective without locking navigation to ORNL's local frame.
     viewer.camera.lookAtTransform(Matrix4.IDENTITY);
+    const { camera } = viewer;
+    loadedViews.set(viewer, { position: Cartographic.clone(camera.positionCartographic), heading: camera.heading, pitch: camera.pitch, roll: camera.roll });
     viewer.homeButton.viewModel.tooltip = "Center on ORNL";
     viewer.homeButton.viewModel.command.beforeExecute.addEventListener((event) => {
         event.cancel = true;
         if (viewer.scene.mode !== SceneMode.COLUMBUS_VIEW) viewer.scene.morphToColumbusView(0);
         viewer.camera.flyToBoundingSphere(new BoundingSphere(target, 0), { offset, duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1 });
     });
+}
+/** Wheel and pinch zoom step, slower than Cesium's default of 5. */
+export const zoomFactor = 2;
+/** Return the camera to exactly where and how it was when the globe loaded, in Columbus View, whatever the current
+ * scene mode, position, tilt, heading or zoom. */
+export function resetView(viewer: Viewer) {
+    const { camera, scene } = viewer;
+    const loaded = loadedViews.get(viewer);
+    const fly = () => loaded && camera.flyTo({
+        destination: Cartographic.toCartesian(loaded.position),
+        orientation: { heading: loaded.heading, pitch: loaded.pitch, roll: loaded.roll },
+        duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1,
+    });
+    // A flight started mid-morph runs in the old mode and loses its tilt, so wait for Columbus View first.
+    if (scene.mode === SceneMode.COLUMBUS_VIEW) fly();
+    else {
+        const stop = scene.morphComplete.addEventListener(() => { stop(); fly(); });
+        scene.morphToColumbusView(0);
+    }
+}
+/** Slow the zoom and add a Reset view button to the left of Home in Cesium's toolbar. */
+export function configureNavigation(viewer: Viewer) {
+    viewer.scene.screenSpaceCameraController.zoomFactor = zoomFactor;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cesium-button cesium-toolbar-button acorn-reset-view-button";
+    button.title = "Reset view";
+    button.setAttribute("aria-label", "Reset view");
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>';
+    button.addEventListener("click", () => resetView(viewer));
+    const home = viewer.container.querySelector(".cesium-home-button");
+    if (home) home.before(button);
+    else viewer.container.querySelector(".cesium-viewer-toolbar")?.prepend(button);
 }
 export function focusLocation(viewer: Viewer, location: { latitude: number; longitude: number }) {
     let duration = 1.2;

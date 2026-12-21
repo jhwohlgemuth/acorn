@@ -1254,14 +1254,14 @@ try {
     await page.getByRole("button", { name: "View on map", exact: true }).click();
     await page.locator(".map-focus").getByText("Oak Ridge National Laboratory", { exact: true }).waitFor();
     assert.equal(await page.locator(".organization-table tbody tr").count(), 1);
-    const localRors = JSON.parse(await readFile(new URL("../assets/geospatial/ror-locations.json", import.meta.url), "utf8"));
-    const locationless = Object.entries(localRors.organizations).find(([id]) => id !== "https://ror.org/01qz5mb56");
+    const localRors = JSON.parse(await readFile(new URL("../assets/geospatial/ror-shards/01q.json", import.meta.url), "utf8"));
+    const locationless = Object.entries(localRors).find(([id]) => id !== "https://ror.org/01qz5mb56");
     assert.ok(locationless);
-    const mapFixture = { ...localRors, organizations: {
-        "https://ror.org/01qz5mb56": localRors.organizations["https://ror.org/01qz5mb56"],
+    const mapFixture = {
+        "https://ror.org/01qz5mb56": localRors["https://ror.org/01qz5mb56"],
         [locationless[0]]: { ...locationless[1], locations: [] }
-    } };
-    await page.route("**/ror-locations*.json", route => route.fulfill({ json: mapFixture }));
+    };
+    await page.route("**/ror-shards/01q.json", route => route.fulfill({ json: mapFixture }));
     await page.reload();
     await nav("Inspect identifier");
     await replaceEditorContent(page, locationless[0]);
@@ -1269,14 +1269,14 @@ try {
     await page.getByRole("button", { name: "View on map", exact: true }).click();
     await page.locator(".map-focus").getByText(/no usable coordinates/).waitFor();
     assert.equal(await page.locator(".organization-table tbody tr").count(), 1);
-    const unresolved = Object.keys(localRors.organizations).find(id => !mapFixture.organizations[id]);
+    const unresolved = Object.keys(localRors).find(id => !mapFixture[id]);
     await nav("Inspect identifier");
     await replaceEditorContent(page, unresolved);
     await page.getByRole("button", { name: "Inspect identifier", exact: true }).click();
     await page.getByRole("button", { name: "View on map", exact: true }).click();
     await page.locator(".map-focus").getByText(/not in the local index/).waitFor();
     assert.equal(await page.locator(".organization-table tbody tr").count(), 2);
-    await page.unroute("**/ror-locations*.json");
+    await page.unroute("**/ror-shards/01q.json");
     await page.getByRole("button", { name: "Clear added locations", exact: true }).click();
     await page.getByRole("heading", { name: "No validated activities", exact: true }).waitFor();
     assert.equal(await page.locator(".organization-table tbody tr").count(), 0);
