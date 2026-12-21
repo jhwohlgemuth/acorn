@@ -36,7 +36,10 @@ function observePikchr(script) {
         try {
             renderer ||= loadRenderer(script?.dataset.pikchr);
             const render = await renderer;
-            show(host, render(text, pikchrFlags(dark)));
+            // A diagram left behind while the renderer loaded is not drawn: its image would load detached, and an
+            // aborted load never revokes its object URL. Forgetting it lets the diagram draw if it is shown again.
+            if (host.isConnected) show(host, render(text, pikchrFlags(dark)));
+            else drawn.delete(host);
         } catch {
             renderer = null;
             show(host, { unavailable: true, error: "The Pikchr renderer could not load; the diagram source is shown below." });
