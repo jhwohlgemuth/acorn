@@ -1,6 +1,6 @@
 # Reviewed intake delivery contract
 
-Before this change, ABW-51 had no reviewed desktop equivalent for `intake deliver`: the existing command processed ready callbacks from the durable queue until its work/failure limit without binding the set of callbacks to user consent. `intake run` also polls and processes remote work; it must remain a separate workflow. The owner approved implementation on November 30, 2026. This contract does not authorize sending real callbacks during implementation.
+Before this change, DRI-01 had no reviewed desktop equivalent for `intake deliver`: the existing command processed ready callbacks from the durable queue until its work/failure limit without binding the set of callbacks to user consent. `intake run` also polls and processes remote work; it must remain a separate workflow. The owner approved implementation on November 30, 2026. This contract does not authorize sending real callbacks during implementation.
 
 ## Preview
 
@@ -20,7 +20,7 @@ Use the existing callback executor and its authorization/redirect policy. Proces
 
 - Queue snapshot and exact-record claim: the existing operation queue and callback executor modules.
 - Additive CLI preview/apply flags and dispatch: `crates/acorn-cli/src/commands/intake/mod.rs` and CLI argument/dispatch owners.
-- Native-selected paths, opaque review state and bounded fixed companion invocation: the ABW-51 host/native intake adapters.
+- Native-selected paths, opaque review state and bounded fixed companion invocation: the DRI-01 host/native intake adapters.
 - Callback selection, redacted effect review, separate Send consent and durable outcomes: the desktop intake UI.
 
 Keep callback delivery as one bounded implementation slice. Remote polling/run needs its own reviewed source/route/effect contract and must not be enabled by this approval.

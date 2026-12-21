@@ -1,8 +1,8 @@
 # Linux desktop build evidence
 
 Native Linux desktop packages were rebuilt on November 29, 2026 with all four
-review repairs, ABW-49 diagnostic fixtures, ABW-54 endpoint chat, and ABW-75
-outbound MCP. Manual ABW-15 and broader ABW-56 acceptance remain open at the
+review repairs, DLW-04 diagnostic fixtures, DAS-01 endpoint chat, and DAS-02
+outbound MCP. Manual DRP-04 and broader DRP-02 acceptance remain open at the
 owner's request. No package was installed on either host. Agent and MCP tests
 used synthetic local processes or loopback servers; no external provider or
 user credential was accessed.

@@ -36,7 +36,7 @@ The accepted ACD-08A implementation owns production configuration reload. BLZ-11
 
 Review date: **November 12, 2026**. Repository baseline: `6c2a51b8`, with pre-existing uncommitted browser and Power Platform/wiki work. All 17 workspace manifests, crate roots, feature edges, build scripts, representative tests, Make entry points, Cargo configuration and relevant CI paths were inspected. The separate `fuzz` workspace was also reviewed. This is a comprehensive adoption-surface review, not a line-by-line correctness audit of every Rust implementation.
 
-The [inventory](_assets/inventory.json) records every workspace package, source-file count, feature table, direct workspace dependencies and build-script presence. Counts describe the inspected tree and do not estimate compile time. `acorn-desktop` is planned under ABW-11 and is not a present workspace member.
+The [inventory](_assets/inventory.json) records every workspace package, source-file count, feature table, direct workspace dependencies and build-script presence. Counts describe the inspected tree and do not estimate compile time. `acorn-desktop` is planned under DSH-01 and is not a present workspace member.
 
 Blaze was inspected from GitHub source commit **`39452df1ec738b68fbec6ff6e0d8919839d45355`**, committed at `2026-11-12T19:22:12Z`. Its source archive was read without installing or executing it. The local host reports arm64 and no `blaze` executable on PATH. A main-branch source snapshot does not prove which stable binary contains the same capabilities.
 

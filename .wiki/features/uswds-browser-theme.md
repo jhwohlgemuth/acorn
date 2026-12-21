@@ -45,7 +45,7 @@ USW-05 retains observed screen-reader announcements on representative forms, edi
 
 - USW-00–04 are implemented and accepted in the current worktree. USW-05 holds final manual accessibility acceptance and plan retirement. Shared browser files remain under the browser UI/style lock until acceptance closes.
 - Share the browser UI/style lock with [browser workspace](acorn-browser-workspace/index.md), [browser performance](../refactors/browser-performance.md), and [frontend build quality](../testing/frontend-build-quality.md). Coordinate exact write sets before touching active web files. MTH must preserve the `uswds` preference contract and existing appearance while migrating theme packaging.
-- No dependency on ABW-19 hosted private-provider acceptance, desktop creation, or the shadcn component migration. Final local acceptance uses synthetic data and a built Pages artifact. Recheck static asset size against existing browser performance budgets; a future hosted publication remains ABW's owner.
+- No dependency on RIX-01 hosted private-provider acceptance, desktop creation, or the shadcn component migration. Final local acceptance uses synthetic data and a built Pages artifact. Recheck static asset size against existing browser performance budgets; a future hosted publication remains ABW's owner.
 
 # Acceptance criteria
 

@@ -15,7 +15,7 @@
 - Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.
 - GAT-00, DBA-02, SPD-04, PWB-06 through PWB-09 and WDS-01/02 have code and fixture evidence. Browser authentication remains memory-only. Tenant consent and native cache acceptance remain external.
 - Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
-- ACK-02 to ACK-07, ACK-09, ACK-12 and ACK-13 are done; no ACK phase is ready (ACK-08 waits on observed ABW-12/17). The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 42 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
+- ACK-02 to ACK-07, ACK-09, ACK-12 and ACK-13 are done; no ACK phase is ready (ACK-08 waits on observed DSH-02/DSH-03). The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 42 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
 
 ## Implementation — ACRE workspace bucket loading (CFB, complete)
 
@@ -45,7 +45,7 @@
 
 - Plan: `.wiki/features/assisted-rad-workspace.md`; no active phase. ACK-02 through ACK-07, ACK-09, ACK-12 and ACK-13 are pruned. The 2026-12-18 currency review removed the December 5 note that browser Send was disabled.
 - Verified state: fixture `assistant-smoke.mjs` passed 14 checks in Chromium and WebKit at `/` and `/acorn` on 2026-12-18. Live path against local Ollama `qwen2.5-coder:1.5b-base` ran but gave no grounded reply (base model; no `max_tokens`). Chromium 158 reaches a loopback service from the HTTPS custom domain after Local Network Access; WebKit blocks it as mixed content; the github.io URL redirects to HTTP. No screen reader run.
-- Next action: none ready. ACK-13 (2026-12-18) names proposals with their message; the smoke passes in Chromium and WebKit at `/`. ACK-12 (2026-12-18) bounds provider output at 4,096 tokens; 21 service tests pass and the base-model live run ends in 9 s. ACK-08 stays planned until ABW-12 and ABW-17 are observed; ACK-10 follows. ACK-11 also needs owner-run live (instruction-tuned model) and screen-reader evidence.
+- Next action: none ready. ACK-13 (2026-12-18) names proposals with their message; the smoke passes in Chromium and WebKit at `/`. ACK-12 (2026-12-18) bounds provider output at 4,096 tokens; 21 service tests pass and the base-model live run ends in 9 s. ACK-08 stays planned until DSH-02 and DSH-03 are observed; ACK-10 follows. ACK-11 also needs owner-run live (instruction-tuned model) and screen-reader evidence.
 
 ## Implementation — Workspace dependency audit (AUD)
 
@@ -55,7 +55,7 @@
 
 ## Implementation — Planning workspace (complete)
 - State: PWB-13/14 completed and the planning workspace plan retired on 2026-12-15. ACORN, Planning and Praxis Waza v0.42.5 offline suites passed; 12 grader unit tests, three mock runs and 11 Praxis rules passed using ast-grep 0.51.4. Release Chromium smoke passed About, three skill download hashes, sample project/standalone wikis, priority plans, drawer focus, four Planning tabs and 375px emulated forced colors. The cleaned release build passed single-WASM and catalog checks; 70 focused Planning tests, web Clippy/format, `make check-wasm`, mdBook build, wiki validator and diff check passed.
-- Remaining release acceptance is owned by ABW-08/09/14/15/97 and recorded in `crates/acorn-desktop/acceptance/capability-matrix.md`: native Save and assistive technology/other engines, remote multi-bucket and publication. Full workspace lint/test gates must run on a healthy host; vendored protoc on this Windows host fails with DLL relocation error 623. No model-backed Waza run or publication was performed.
+- Remaining release acceptance is owned by BWA-03/BWA-05/DRP-03/DRP-04/BWA-02 and recorded in `crates/acorn-desktop/acceptance/capability-matrix.md`: native Save and assistive technology/other engines, remote multi-bucket and publication. Full workspace lint/test gates must run on a healthy host; vendored protoc on this Windows host fails with DLL relocation error 623. No model-backed Waza run or publication was performed.
 
 ## Implementation — TOML document support (TOM)
 - Plan: `.wiki/features/toml-document-support.md`; active phase: none; state: TOM-01 to TOM-06 and TOM-08 complete and pruned (TOM-01 committed as `0a783bd6`, TOM-02 and TOM-03 as `506fd444`, TOM-04 to TOM-06 as `221edd3c`; TOM-08 uncommitted on `11d0307d`); TOM-09 and the new TOM-11 (browser workspace TOML entries) ready; TOM-07 owner-deferred; TOM-10 blocked on a cargo-fuzz host.

@@ -5,13 +5,13 @@
       "manifest": "crates/acorn-desktop/Cargo.toml",
       "state": "development",
       "delivery": "Signed native bundles and package-manager channels",
-      "remaining_phases": ["ABW-11", "ABW-13", "ABW-14", "ABW-15", "ABW-21", "ABW-23", "ABW-24", "ABW-25", "ABW-26", "ABW-27", "ABW-28", "ABW-29", "ABW-30"]
+      "remaining_phases": ["DSH-01", "DWN-02", "DRP-03", "DRP-04", "DWN-04", "DRP-05", "DRP-06", "DRP-07", "DWN-05", "DWN-06", "DRP-08"]
     },
     "acorn-web": {
       "manifest": "crates/acorn-web/Cargo.toml",
       "state": "preview",
       "delivery": "Versioned static-site archive in GitLab releases",
-      "remaining_phases": ["ABW-08", "ABW-09", "ABW-21", "ABW-35"]
+      "remaining_phases": ["BWA-03", "BWA-05"]
     }
   }
 }

@@ -21,7 +21,7 @@ test("500 projects and 1000 marker DTOs remain bounded and retain selection", ()
     const copy = validateState(maximum);
     const elapsed = performance.now() - started;
     const bytes = Buffer.byteLength(JSON.stringify(maximum));
-    console.log(`ABW-18 bridge: 500 projects, 1000 markers, ${bytes} bytes, ${elapsed.toFixed(2)} ms`);
+    console.log(`DRN-03 bridge: 500 projects, 1000 markers, ${bytes} bytes, ${elapsed.toFixed(2)} ms`);
     assert.ok(bytes < 1_000_000);
     assert.equal(copy.markers.length, 1000);
     assert.equal(copy.selected, markers.at(-1).id);
@@ -31,7 +31,7 @@ test("500 projects and 1000 marker DTOs remain bounded and retain selection", ()
     const denseBytes = Buffer.byteLength(JSON.stringify(dense));
     assert.ok(denseBytes < 8_000_000, "Even full project overlap stays within the bridge budget");
     assert.equal(validateState(dense).markers.at(-1).project_ids.length, 500);
-    console.log(`ABW-18 dense bridge: 500000 memberships, ${denseBytes} bytes`);
+    console.log(`DRN-03 dense bridge: 500000 memberships, ${denseBytes} bytes`);
 });
 test("map bridge bounds its DTO and copies caller-owned state", () => {
     const copy = validateState(state);

@@ -76,7 +76,7 @@ The ordered release path is dependency preparation → preflight → map build/m
 
 FBQ-01 → FBQ-02 → FBQ-04 → FBQ-05 → FBQ-06. Independent phase eligibility does not authorize concurrent edits to shared configurations.
 
-Coordinate with [browser/desktop workspace](../features/acorn-browser-workspace/index.md) ABW-07 adapter staging, ABW-18 asset budgets and ABW-35 development/hosting acceptance. This plan owns analysis and minification mechanics; ABW retains product, accessibility, performance and native release acceptance. The future ABW-11 desktop consumer must invoke the accepted preflight/build path. None of those entire plans is a prerequisite for FBQ-01.
+Coordinate with [browser/desktop workspace](../features/acorn-browser-workspace/index.md) ABW-07 adapter staging, DRN-03 asset budgets and ABW-35 development/hosting acceptance. This plan owns analysis and minification mechanics; ABW retains product, accessibility, performance and native release acceptance. The future DSH-01 desktop consumer must invoke the accepted preflight/build path. None of those entire plans is a prerequisite for FBQ-01.
 
 Serialize adapter/test changes with [WebMCP evaluation](webmcp-evaluations.md), especially WME-02/WME-04 tooling. Serialize Make/CI integration with [mise integration](../migrations/mise-toolchain-integration.md) and other CI/build owners. Native desktop availability and hosted deployment are not needed to establish these frontend gates.
 

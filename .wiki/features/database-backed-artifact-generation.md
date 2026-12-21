@@ -3,12 +3,12 @@ type: Plan
 title: "Database-backed artifact generation"
 description: "Generate reproducible RAD, update, standards, document, and presentation artifacts from a selected canonical database snapshot."
 created: "2026-09-07"
-updated: "2026-12-19"
+updated: "2026-12-21"
 difficulty: medium
 impact: high
 package: [acorn-lib, acorn-cli, acorn-schema]
 tags: [feature, database, export, artifact, research-activity, provenance, reproducibility]
-status: ready
+status: proposed
 priority: low
 execution: phased
 phase_budget_hours: 5
@@ -66,7 +66,7 @@ The implemented canonical database contract supplies typed lookup, revision iden
 
 ## DBA-03 — Prove DuckDB selector parity
 
-- Status: ready
+- Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: implemented SQLite selection and provenance contract
 - Exact write set: `crates/acorn-lib/src/io/database/artifact.rs`, `tests/fixtures/database/export/manifest.json`
@@ -77,7 +77,7 @@ The implemented canonical database contract supplies typed lookup, revision iden
 
 ## DBA-04 — Extend the reproducibility manifest
 
-- Status: ready
+- Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: implemented SQLite selection and provenance contract
 - Exact write set: `crates/acorn-lib/src/io/api/gitlab/package.rs`, `crates/acorn-lib/src/io/api/gitlab/tests/package.rs`

@@ -80,7 +80,7 @@ Expose one supported GitHub Copilot CLI profile through ACORN's existing bounded
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: CPL-04; ABW-54 Desktop agent review contract
+- Prerequisites: CPL-04; DAS-01 Desktop agent review contract
 - Exact write set: `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-desktop/src/commands/agent.rs`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`
 - Primary integration lock: Desktop agent selection
 - Outcome: Show Copilot alongside Claude, Codex, OpenCode, and endpoints; disclose installation/auth readiness, selected model/capabilities, sharing scope, cancellation, and read-only policy. Do not auto-install or change a repository.

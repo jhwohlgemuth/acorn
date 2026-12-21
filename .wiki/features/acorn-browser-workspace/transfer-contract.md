@@ -1,6 +1,6 @@
 # Approved reviewed transfer contract
 
-Owner approved implementation on November 30, 2026. This contract closes the download gap in ABW-51 and ABW-52; actual transfers still require in-app consent.
+Owner approved implementation on November 30, 2026. This contract closes the download gap in DRI-01 and DAS-03; actual transfers still require in-app consent.
 
 ## Scope
 
@@ -26,7 +26,7 @@ Cancellation stops the managed operation and removes only files/directories crea
 - CLI plan/apply adapter: `crates/acorn-cli/src/commands/download/transfer.rs`, corresponding CLI arguments and command dispatch; consume existing GitLab/Hugging Face I/O helpers.
 - Native path/credential/review state: `crates/acorn-desktop/src/commands/transfer.rs` and its narrow Tauri permissions.
 - Desktop source/file/license/destination review: `crates/acorn-web/src/host/transfer.rs` and typed script wrappers.
-- Keep provider implementations separately bounded under ABW-51 (GitLab) and ABW-52 (Hugging Face); serialize shared command/permission changes.
+- Keep provider implementations separately bounded under DRI-01 (GitLab) and DAS-03 (Hugging Face); serialize shared command/permission changes.
 
 ## Approval basis
 

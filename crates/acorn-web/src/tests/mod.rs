@@ -104,7 +104,7 @@ mod geospatial_tests {
         let elapsed = started.elapsed();
         let encoded = payload.to_string();
         eprintln!(
-            "ABW-18: 500 files, 500 projects, 1000 markers: join + payload {elapsed:?}; payload {} bytes",
+            "DRN-03: 500 files, 500 projects, 1000 markers: join + payload {elapsed:?}; payload {} bytes",
             encoded.len()
         );
         assert_eq!(catalog.projects.len(), 500);
