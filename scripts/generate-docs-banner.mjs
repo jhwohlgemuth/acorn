@@ -19,7 +19,8 @@ export async function makeDocsBanner(variant = "auto") {
         readFile(new URL("acorn.svg", assets)),
         readFile(new URL("leaf.svg", assets)),
     ]);
-    const embedded = (bytes) => `data:image/svg+xml;base64,${bytes.toString("base64")}`;
+    // Embed LF bytes so a CRLF Windows checkout and a Linux CI checkout generate identical banners.
+    const embedded = (bytes) => `data:image/svg+xml;base64,${Buffer.from(bytes.toString("utf8").replaceAll("\r\n", "\n")).toString("base64")}`;
     const replacements = [
         ['href="acorn.svg"', `href="${embedded(acorn)}"`],
         ['href="leaf.svg"', `href="${embedded(leaf)}"`],

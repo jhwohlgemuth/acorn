@@ -48,7 +48,7 @@ test("changed-file saves merge onto the last saved or restored files and ask for
     const restored = (files) => JSON.parse(JSON.stringify(files));
     assert.equal(await saved.saveChanges({ workspace: { selected: "a.json" }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }] }), "incomplete");
     assert.equal((await saved.status()).failed, false, "an incomplete update is not a storage failure");
-    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json" }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }] }), "saved");
+    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json", validations: [] }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }] }), "saved");
     assert.equal(await saved.saveChanges({ workspace: { selected: "b.json" }, paths: ["a.json", "b.json"], changed: [{ path: "b.json", content: "[1]" }] }), "saved");
     const reloaded = create(storage);
     const snapshot = await reloaded.restore();
@@ -64,7 +64,8 @@ test("updates without metadata or paths reuse the last saved ones and need a bas
     const saved = create(storage);
     const restored = (value) => JSON.parse(JSON.stringify(value));
     assert.equal(await saved.saveChanges({ changed: [{ path: "a.json", content: "{}" }] }), "incomplete", "no paths or metadata are known yet");
-    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json", skipped: 0 }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }] }), "saved");
+    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json", skipped: 0 }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }] }), "incomplete", "validations are unknown without a baseline");
+    assert.equal(await saved.saveChanges({ workspace: { selected: "a.json", skipped: 0, validations: [] }, paths: ["a.json", "b.json"], changed: [{ path: "a.json", content: "{}" }, { path: "b.json", content: "[]" }] }), "saved");
     assert.equal(await saved.saveChanges({ workspace: { selected: "b.json", skipped: 0 }, changed: [] }), "saved", "metadata-only update");
     assert.equal(await saved.saveChanges({ changed: [{ path: "b.json", content: "[2]" }] }), "saved", "content-only update");
     assert.equal(await saved.saveChanges({ paths: ["b.json"], changed: [] }), "saved", "paths-only update");

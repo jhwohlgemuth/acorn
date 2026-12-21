@@ -61,7 +61,9 @@ test("Markdown with long lines is highlighted except blocks over the block limit
     assert.match(html, /token code/);
     assert.ok(html.includes(context.escapeCode(long + "\n\n")));
     assert.equal(html.replace(/<[^>]*>/g, "").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"), text);
-    const skill = await readFile(new URL("../../acorn-cli/assets/skills/acorn/SKILL.md", import.meta.url), "utf8");
+    // The shipped skill no longer has a line over 512 characters, so append one to keep a real skill's long line covered.
+    const shipped = await readFile(new URL("../../acorn-cli/assets/skills/acorn/SKILL.md", import.meta.url), "utf8");
+    const skill = `${shipped}\n${"Use `acorn check` on **every** activity. ".repeat(16)}\n`;
     assert.ok(skill.split("\n").some((line) => line.length > 512));
     assert.match(highlight(skill, "markdown"), /token front-matter-block[\s\S]*token title[\s\S]*token code-snippet/);
 });
