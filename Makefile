@@ -248,7 +248,7 @@ check-host: ## Validate host-side feature builds and dependency checks.
 	@cargo check -p acorn-host --no-default-features --features source
 	@cargo check -p acorn-host --no-default-features --features terminal
 	@cargo check --manifest-path tests/downstream-host/Cargo.toml
-	@bash scripts/check-host-dependencies.sh
+	@$(SCRIPT_BASH) scripts/check-host-dependencies.sh
 	@cargo check -p acorn-lib
 	@cargo check -p acorn-lib --no-default-features --features std
 	@cargo check -p acorn-lib --no-default-features --features acp
@@ -265,7 +265,7 @@ check-host: ## Validate host-side feature builds and dependency checks.
 	@cargo check -p acorn-cli
 
 check-macos-unwind: ## Measure and enforce Darwin debug CLI and test unwind-section limits.
-	@bash scripts/check-macos-unwind.sh
+	@$(SCRIPT_BASH) scripts/check-macos-unwind.sh
 
 check-portable: ## Validate portable/core feature builds and compatibility checks.
 	@cargo check -p acorn-acre
@@ -292,14 +292,14 @@ check-portable: ## Validate portable/core feature builds and compatibility check
 	@cargo check -p acorn-lib --no-default-features
 	@$(MAKE) check-wasm
 	@$(MAKE) build-wasm WASM_PACK_BUILD_ARGS=--dev
-	@bash scripts/check-portable-dependencies.sh
+	@$(SCRIPT_BASH) scripts/check-portable-dependencies.sh
 
 check-release-apps: ## Validate browser and desktop application publishing coverage.
 	@cargo xtask check-release-apps
 	@cargo test -p xtask application_release
 
 check-release-crates: ## Verify that every crates.io workspace crate is in the release list.
-	@bash scripts/publish-crates.sh --check
+	@$(SCRIPT_BASH) scripts/publish-crates.sh --check
 
 check-version: ## Validate the workspace version metadata.
 	@cargo xtask check-version
@@ -1104,10 +1104,14 @@ WEB_PUBLIC = target/dx/acorn-web/release/web/public
 ifeq ($(OS),Windows_NT)
 CLEAN_BIN_CMD = pwsh -NoProfile -Command "if (Test-Path ./bin) { Remove-Item -Recurse -Force ./bin }"
 COVER_JOBS ?= --jobs 1
+# System32's bash.exe is the WSL launcher, so bash recipes use the bash.exe beside Git for Windows' own git.
+GIT_BASH = $(subst /mingw64/libexec/git-core,/bin/bash.exe,$(shell git --exec-path))
+SCRIPT_BASH = $(if $(findstring /bin/bash.exe,$(GIT_BASH)),"$(GIT_BASH)",bash)
 WRITE_SHA256 = pwsh -NoProfile -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$(1)').Hash.ToLowerInvariant() + '  $(1)' | Set-Content -Encoding ascii -LiteralPath '$(1).sha256'"
 else
 CLEAN_BIN_CMD = rm -rf ./bin
 COVER_JOBS ?=
+SCRIPT_BASH = bash
 WRITE_SHA256 = if command -v sha256sum >/dev/null 2>&1; then sha256sum "$(1)" > "$(1).sha256"; elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$(1)" > "$(1).sha256"; else echo "A SHA-256 utility (sha256sum or shasum) is required" >&2; exit 1; fi
 endif
 
