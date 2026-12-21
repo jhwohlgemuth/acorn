@@ -15,7 +15,7 @@ phase_budget_hours: 5
 
 # Currency review - 2026-12-18
 
-Scope: `crates/acorn-web/src/assistant.rs` and `src/assistant/{context,display,review}.rs`, `src/desktop_chat/mod.rs`, `crates/acorn-wasm/web/webmcp.js`, `scripts/assistant-smoke.mjs`, `assistant/README.md`, the web README validation section, and ABW-12/17 in the browser-workspace plan. ACK-02 through ACK-07 are implemented and pruned. The December 5 note that browser Send was disabled is retired.
+Scope: `crates/acorn-web/src/assistant.rs` and `src/assistant/{context,display,review}.rs`, `src/desktop_chat/mod.rs`, `crates/acorn-wasm/web/webmcp.js`, `scripts/assistant-smoke.mjs`, `assistant/README.md`, the web README validation section, and DSH-02/DSH-03 in the browser-workspace plan. ACK-02 through ACK-07 are implemented and pruned. The December 5 note that browser Send was disabled is retired.
 
 # Current evidence
 
@@ -41,7 +41,7 @@ CopilotKit, A2UI and a React assistant island are outside this MVP plan. They ma
 - The [Desktop command](../../crates/acorn-desktop/src/commands.rs) supports an installed ACP agent, a named endpoint and a separate one-prompt Needle route preview. [Endpoint handling](../../crates/acorn-host/src/command/agent/mod.rs) requires HTTPS outside loopback and a native-resolved credential for remote origins. Browser chat needs its own authenticated service boundary; do not expose native commands or credentials to the browser.
 - The browser registers eleven bounded WebMCP operations through `crates/acorn-wasm/web/webmcp.js`. The assistant reuses the underlying portable operations with explicit selected-file context. It does not add a second public registration or grant WebMCP write access.
 - Browser proposals are checked in the draft. Desktop `acorn.check::fixes` is not on the service path. Never treat model text as an approved edit.
-- ABW-12 and ABW-17 native save and selected-root effects are implemented, and their observed acceptance is still open. That blocks claimed Desktop save (ACK-08), not the remaining browser acceptance.
+- DSH-02 and DSH-03 native save and selected-root effects are implemented, and their observed acceptance is still open. That blocks claimed Desktop save (ACK-08), not the remaining browser acceptance.
 - The current About copy promises no telemetry and local files stay on-device unless the user requests a remote load. Assistant requests must be opt-in, show the exact selected context, and identify the endpoint's data handling. No provider key belongs in the browser bundle.
 
 # Product and architecture contract
@@ -56,7 +56,7 @@ CopilotKit, A2UI and a React assistant island are outside this MVP plan. They ma
 
 # Dependencies and acceptance
 
-The grounded browser chat milestone is implemented against the fixture service. Remaining work is Desktop save and acceptance, not another chat frontend; no phase is ready. ACK-08 stays planned until ABW-12 and ABW-17 have observed acceptance. ACK-10 then needs that save plus ABW-13/14/15 for each claimed packaged host. ACK-11 publishes and deletes this plan only after ACK-10. [ASV](assistant-service-hosting.md) can later replace the manual Node start; ACK does not wait for it. The desktop release does not wait for this optional assistant. Reviewed fixes stay behind the [inference trust boundary](../../ARCHITECTURE.md#inference-trust-boundary).
+The grounded browser chat milestone is implemented against the fixture service. Remaining work is Desktop save and acceptance, not another chat frontend; no phase is ready. ACK-08 stays planned until DSH-02 and DSH-03 have observed acceptance. ACK-10 then needs that save plus DWN-02/DRP-03/DRP-04 for each claimed packaged host. ACK-11 publishes and deletes this plan only after ACK-10. [ASV](assistant-service-hosting.md) can later replace the manual Node start; ACK does not wait for it. The desktop release does not wait for this optional assistant. Reviewed fixes stay behind the [inference trust boundary](../../ARCHITECTURE.md#inference-trust-boundary).
 
 Fixture evidence already covers a selected-file conversation at both base paths, grounded replies, source-bound consent, decline with no mutation, accept with revalidation and download, six tampered replies, cancellation, provider error, timeout, outage, and unchanged WebMCP and manual tools. The live-model path, keyboard order and the public HTTPS-to-loopback call are observed. Still required before this plan can retire: an owner-run live smoke with an instruction-tuned model that shows grounded replies, a spoken screen-reader pass of the browser panel, Desktop save and offline launch, and observed host evidence for every claimed platform. CI uses deterministic fixture replies, not live provider credentials.
 
@@ -66,7 +66,7 @@ Fixture evidence already covers a selected-file conversation at both base paths,
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: the browser review draft described above; observed ABW-12 native save and ABW-17 selected-root boundaries
+- Prerequisites: the browser review draft described above; observed DSH-02 native save and DSH-03 selected-root boundaries
 - Exact write set: `crates/acorn-web/src/assistant/review.rs`, `crates/acorn-web/src/tests/assistant.rs`, `crates/acorn-desktop/src/commands.rs`, `crates/acorn-desktop/README.md`, `.wiki/features/assisted-rad-workspace.md`
 - Primary integration lock: Tauri selected-source save boundary
 - Outcome: Route only the Dioxus-approved draft through user-mediated native save, rechecking the current selected source before overwrite; preserve the original on conflict. No agent-callable Tauri command.
@@ -77,7 +77,7 @@ Fixture evidence already covers a selected-file conversation at both base paths,
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACK-08; ABW-13/14/15 observed host acceptance for each claimed platform
+- Prerequisites: ACK-08; DWN-02/DRP-03/DRP-04 observed host acceptance for each claimed platform
 - Exact write set: `crates/acorn-desktop/acceptance/assistant.md` (new), `crates/acorn-desktop/README.md`, `.wiki/features/assisted-rad-workspace.md`; external systems: claimed native hosts
 - Primary integration lock: Desktop assistant acceptance
 - Outcome: Record observed native-host chat, reviewed save, offline launch, runtime outage, cancellation and absence of background upload or agent filesystem authority. State the tested platform matrix accurately.

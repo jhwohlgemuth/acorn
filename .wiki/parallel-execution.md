@@ -38,11 +38,11 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | ASV-01 freezes it and ASV-12 retires the Node service; ACK acceptance consumes the contract unchanged. |
 | assistant service crate | `crates/acorn-assistant/` config, server and provider modules | ASV-03, ASV-10 and ASV-11 serialize on it after ASV-04 creates the crate under the Workspace graph lock. |
-| model runtime contract | `acorn:` catalog reference form, runtime allowlist and campaign-site encoding in `crates/acorn-web/assets/models/README.md` | DRN-01 freezes it; DRN consumers do not change it. |
-| map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | DRN-02 owns it; serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
-| geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | DRN-03 then DRN-09; serialize with ABW-08 route acceptance. |
-| RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-04 and DRN-08 serialize with each other and with TPL-06 acceptance. |
-| map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | ABW-18 owns final acceptance; DRN-10 adds drone runs and serializes with it. |
+| model runtime contract | `acorn:` catalog reference form, runtime allowlist and campaign-site encoding in `crates/acorn-web/assets/models/README.md` | DRN-04 freezes it; DRN consumers do not change it. |
+| map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | DRN-05 owns it; serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
+| geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | DRN-06 then DRN-12; serialize with BWA-03 route acceptance. |
+| RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-07 and DRN-11 serialize with each other and with TPL-06 acceptance. |
+| map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | DRN-03 owns final acceptance; DRN-13 adds drone runs and serializes with it. |
 | diagrams skill source | `.agents/skills/diagrams/` (renamed from `pikchr-diagram`) | FIG-01 owns the rename and restructure; later FIG phases read it. |
 | browser Skills route | `crates/acorn-web/src/util/constants/skills.rs`, `src/skill/`, `assets/effects.js` skill IDs and the skills smoke | FIG-04 owns it; serialize with other Skills page edits. |
 | plan Markdown fence rendering | `crates/acorn-web/src/planning/detail/render.rs` fence dispatch and its figure components | FIG-10 owns it. |
@@ -53,20 +53,19 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 RDO has first priority. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. RDO-01 and RDO-02 can proceed independently under their respective locks. Prioritize ORN-01 and ORN-02 when scheduling the shared types needed for RDO. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 14 inventory had 45 ready phases and no active implementation locks. [ACK](features/assisted-rad-workspace.md) has no ready phase. ACK-08 waits for observed ABW-12/17 acceptance. ACK-09 and its repairs ACK-12 and ACK-13 completed on 2026-12-18. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
+The December 14 inventory had 45 ready phases and no active implementation locks. [ACK](features/assisted-rad-workspace.md) has no ready phase. ACK-08 waits for observed DSH-02/DSH-03 acceptance. ACK-09 and its repairs ACK-12 and ACK-13 completed on 2026-12-18. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
 | RDO-01 | [RADS v1 guide and worked questions](features/rads-ontology-reasoning.md) | Documentation generation |
 | RDO-02 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
-| DRN-01 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | model runtime contract |
+| DRN-01 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | project-aware geospatial DTO and Cesium selection state |
+| DRN-04 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | model runtime contract |
 | FIG-01 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | diagrams skill source |
-| DRN-04 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | RADS template catalog |
+| DRN-07 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | RADS template catalog |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
-| DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
-| DBA-04 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | artifact manifest schema |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
 | GAT-04 | [Deterministic and assisted gather extraction](features/gather-extraction.md) | CLI syntax and generated help |
 | SEP-01 | [Add full-page group separators to a combined activity report](features/grouped-report-separators.md) | API/config roots |
@@ -107,11 +106,11 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 
 ## Acceptance and external systems
 
-ABW's implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in ABW's matrix. ACK phases can consume the implemented host contracts before broad acceptance. TPL, GPH and USW retain their specific unobserved acceptance rows. ABW-97 is a host-session blocker, not an ongoing product-code lock.
+The Browser Workspace implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in the child plans' matrix. ACK phases can consume the implemented host contracts before broad acceptance. TPL, GPH and USW retain their specific unobserved acceptance rows. BWA-02 is a host-session blocker, not an ongoing product-code lock.
 
 Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACD macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 
-Needle remains indefinitely deferred; PAR-16 and dependent ADP release are not ready. Windows native work requires explicit resumption. Historical runner failures and licenses/host checks are evidence to revalidate, not standing authority or present-day availability guarantees. MTH requires its design/baseline and implementation authorization gates; frozen before images must survive any concurrent feature changes.
+Needle remains indefinitely deferred; PAR-16 and dependent ADP release are not ready. Windows desktop work resumed on 2026-12-21 in DWN; other Windows-native rows keep their own plan gates. Historical runner failures and licenses/host checks are evidence to revalidate, not standing authority or present-day availability guarantees. MTH requires its design/baseline and implementation authorization gates; frozen before images must survive any concurrent feature changes.
 
 ## Handoff
 
@@ -123,7 +122,15 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 
 | Plan | Next recorded phase | Primary lock |
 | --- | --- | --- |
-| [Rust browser and Tauri desktop workspace for ACORN tools](features/acorn-browser-workspace/index.md) | ABW-50 (planned) | reviewed local write contract |
+| [Browser Workspace](features/acorn-browser-workspace/index.md) | Coordination only | Child phases own locks |
+| [Accept the Tauri shell, native effects and host foundations](features/acorn-browser-workspace/desktop-shell/index.md) | DSH-01 (planned) | workspace manifest and Tauri application shell |
+| [Accept desktop local checks, edits, exports and report publication](features/acorn-browser-workspace/local-workflows/index.md) | DLW-01 (planned) | reviewed local write contract |
+| [Accept consented repository intake and integration provisioning](features/acorn-browser-workspace/repository-intake/index.md) | DRI-01 (planned) | desktop source and network authority |
+| [Accept desktop agents, models and local services](features/acorn-browser-workspace/agents-services/index.md) | DAS-01 (planned) | desktop agent transport and consent |
+| [Accept the Research Activity Index and multiple buckets](features/acorn-browser-workspace/research-index/index.md) | RIX-01 (planned) | loaded Research Activity Index state and Portfolio route |
+| [Accept browser, Skill and hosted workspace behavior](features/acorn-browser-workspace/browser-acceptance/index.md) | BWA-01 (planned) | shared Skill route and application chrome |
+| [Accept and publish macOS and Linux desktop releases](features/acorn-browser-workspace/desktop-release/index.md) | DRP-01 (planned) | shared Install route and release presentation |
+| [Accept and publish the Windows desktop app](features/acorn-browser-workspace/windows-desktop/index.md) | DWN-01 (planned) | Windows daemon control adapter |
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
 | [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | ORN-02 supplies shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
@@ -150,10 +157,11 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Automated JSONL management with the Vergil GitLab bot](features/vergil-gitlab-jsonl-automation/index.md) | BOT-01 (blocked) | deployment approvals |
 | [Formal verification](testing/formal-verification.md) | Coordination only | Child phases own locks |
 | [Invariant tests and Lean proofs for portable algorithms](testing/invariant-verification.md) | INV-12 (blocked) | CI build entry points |
-| [Unify development toolchains with mise](migrations/mise-toolchain-integration.md) | MSE-01 (planned) | development tool version contract |
+| [Database-backed artifact generation](features/database-backed-artifact-generation.md) | DBA-03 (planned; plan proposed) | database fixtures |
+| [Unify development toolchains with mise](migrations/mise-toolchain-integration.md) | MSE-01 (planned; plan proposed) | development tool version contract |
 | [Replace Docker with Podman in the Makefile](migrations/podman-makefile.md) | POD-01 (planned) | Makefile |
 | [Isolate GitLab CI test and reporting runners](refactors/ci-runner-pools.md) | RUN-01 (blocked) | runner administration |
-| [Browser workspace runtime performance](refactors/browser-performance.md) | BWP-04 (planned; not concurrent with ABW-18) | ROR location dataset |
+| [Browser workspace runtime performance](refactors/browser-performance.md) | BWP-04 (planned; not concurrent with DRN-03) | ROR location dataset |
 | [Split ACORN along layered crate boundaries](refactors/crate-boundary-architecture.md) | Coordination only | Child phases own locks |
 | [Modular web and desktop themes with complete Retro settings coverage](refactors/modular-app-themes/index.md) | MTH-01 (planned) | Retro design evidence |
 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | GSR-02 (blocked) | Windows runner host |

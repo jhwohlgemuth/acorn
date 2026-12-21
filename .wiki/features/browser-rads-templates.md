@@ -19,7 +19,7 @@ Scope: `crates/acorn-web/src/templates.rs`, `crates/acorn-web/scripts/template-s
 
 # Outcome
 
-Three validated, fictional RADS starters and bounded URL editor entry are implemented in the shared Dioxus frontend. The remaining outcome is packaged desktop acceptance after ABW-11 accepts the Tauri integration. The browser controls use no host-specific template store: the Home catalog and Review popout dropdown copy bundled files through `Workspace::replace` and worker validation; `?code`, `?template`, and `?url` use the existing `window.acornUrl` helper. This plan stays active solely for desktop acceptance.
+Three validated, fictional RADS starters and bounded URL editor entry are implemented in the shared Dioxus frontend. The remaining outcome is packaged desktop acceptance after DSH-01 accepts the Tauri integration. The browser controls use no host-specific template store: the Home catalog and Review popout dropdown copy bundled files through `Workspace::replace` and worker validation; `?code`, `?template`, and `?url` use the existing `window.acornUrl` helper. This plan stays active solely for desktop acceptance.
 
 # Current evidence — November 29, 2026
 
@@ -27,15 +27,15 @@ Three validated, fictional RADS starters and bounded URL editor entry are implem
 - `assets/url-state.js` retains its `getParameters`, `setParameters`, and `subscribe` behavior while exposing raw-encoding and href reads. `assets/scripts/url-entry-channel.js` delivers typed entries to Dioxus; `src/url_intent.rs` rejects malformed, duplicate, conflicting, empty, and oversized inputs. Review protects dirty drafts, creates a project only after validation and confirmation, and prefills the existing HTTPS loader without fetching. The template link action uses `setParameters`.
 - `src/syntax.rs` renders a labeled, styled dropdown only in the new-tab Review content editor. The shared preview/create path loads every template file and uses existing window synchronization. `scripts/template-smoke.mjs` exercises catalog, validation counts, URL entry, persistence, ZIP, focus restoration, and popout/opener behavior on a built Pages bundle; `make web-test-pages` includes it.
 - `cargo test -p acorn-web`, the URL/ZIP Node tests, `make web-lint`, and `make web-check` passed. Final `make web-pages` and `make web-test-pages` passed for both root and `/acorn/` base paths, including direct-route refresh, template creation and ZIP, URL entry, editor popout sync, and storage checks.
-- `crates/acorn-desktop/` now contains a development Tauri shell and native macOS/Linux package builds, with automated checks recorded in [Linux acceptance evidence](../../crates/acorn-desktop/acceptance/linux.md). ABW-11/12/17 and manual package acceptance remain in progress or deferred; these builds do not yet establish template, deep-link, or native-save behavior in an accepted installed desktop app.
+- `crates/acorn-desktop/` now contains a development Tauri shell and native macOS/Linux package builds, with automated checks recorded in [Linux acceptance evidence](../../crates/acorn-desktop/acceptance/linux.md). DSH-01/DSH-02/DSH-03 and manual package acceptance remain in progress or deferred; these builds do not yet establish template, deep-link, or native-save behavior in an accepted installed desktop app.
 
 # Remaining acceptance
 
-The packaged Tauri app must display the same three template cards and the Review popout dropdown, create each starter offline with expected activity counts, accept direct `template`, `code`, and `url` links, retain the explicit replacement and network actions, and export a valid project. Check fresh, dirty, and restored sessions; keyboard and screen-reader behavior; and opener/popout synchronization. Native save is accepted separately after ABW-12/17 provides its host capability. The browser root and `/acorn/` Pages tests provide the web half of the shared-front-end evidence.
+The packaged Tauri app must display the same three template cards and the Review popout dropdown, create each starter offline with expected activity counts, accept direct `template`, `code`, and `url` links, retain the explicit replacement and network actions, and export a valid project. Check fresh, dirty, and restored sessions; keyboard and screen-reader behavior; and opener/popout synchronization. Native save is accepted separately after DSH-02/DSH-03 provides its host capability. The browser root and `/acorn/` Pages tests provide the web half of the shared-front-end evidence.
 
 # Dependencies and integration
 
-- TPL-06 waits for accepted ABW-11 desktop integration. Native save rows additionally wait for ABW-12/17. No TPL source edit should duplicate the Tauri frontend or introduce a native URL bridge.
+- TPL-06 waits for accepted DSH-01 desktop integration. Native save rows additionally wait for DSH-02/DSH-03. No TPL source edit should duplicate the Tauri frontend or introduce a native URL bridge.
 - Serialize future edits to shared `acorn-web` UI, toolbar, script, and CSS files with ABW, USW, ACK, and FBQ owners. The ACD agent owns separate daemon/store work.
 
 # Execution phases
@@ -44,7 +44,7 @@ The packaged Tauri app must display the same three template cards and the Review
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: accepted ABW-11 shared Tauri shell; ABW-12/17 only for native save rows
+- Prerequisites: accepted DSH-01 shared Tauri shell; DSH-02/DSH-03 only for native save rows
 - Exact write set: `crates/acorn-web/scripts/template-smoke.mjs`, `crates/acorn-web/README.md`, `crates/acorn-desktop/acceptance/templates.md` (new), `.wiki/features/browser-rads-templates.md`
 - Primary integration lock: browser and desktop template acceptance
 - Outcome: Run the accepted browser matrix in the packaged Tauri window, document route/deep-link and offline behavior, and verify native save only when its host capability exists.

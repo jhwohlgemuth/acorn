@@ -2,7 +2,7 @@
 
 November 30, 2026. The owner approved both implementations on November 30 after review under the repository's AGENTS.md command-flow rule. Earlier approvals for transfers, remote intake, callback delivery, bot observation and native daemon authorization remain valid. This document does not reopen those approvals.
 
-## Manifest-authorized Rhai effects (ABW-57)
+## Manifest-authorized Rhai effects (DAS-06)
 
 The original restricted `HookCheck` deliberately rejects filesystem, network and mutation grants before invoking the companion. Trusted automation is separate and grants full local authority; it must not silently substitute for a restricted manifest hook.
 
@@ -15,7 +15,7 @@ Implemented flow:
 
 Implementation ownership: `acorn-lib::exec::reviewed` owns inspection, evaluation proposals and transactional apply; fixed CLI review/apply commands are wrapped by host, native and shared UI extension/effects modules. Native state retains the one-use review. The focused local fixture passes no-write inspection/evaluation, changed-target refusal, exact apply and replay refusal. Native dialogs, provider reads and broader failure fixtures remain in the acceptance packet. The implementation lock is released.
 
-## Remote Docker configuration staging (ABW-58)
+## Remote Docker configuration staging (DRI-02)
 
 The default bot creation mode bind-mounts a local configuration path. Remote targets instead use a staged Docker volume and retained context identity.
 

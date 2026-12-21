@@ -7,7 +7,7 @@ This is an uncompleted checklist, not a claim that the listed capabilities have 
 Implemented for this acceptance round: pinned Git-history checks, reviewed discovery-draft SQLite admission, manifest-authorized Rhai proposals/apply and remote Docker configuration-volume staging. Use a package built from the current checkout. Native Save is blocked on this Mac in both ACORN and Apple TextEdit, including a writable temporary folder. An ACORN-specific defect has not been established. Retest after the system dialog issue is resolved. Signing/notarization is deferred; manual packages are ad-hoc signed and unnotarized. Needle and Windows are indefinitely deferred. The ORNL marker and React/shadcn handoff are complete; production React migration is separate.
 
 ## Desktop foundation and content selection
-Phases: ABW-11, 12, 17, 45, 48, 56
+Phases: DSH-01, DSH-02, DSH-03, DSH-04, DSH-05, DRP-02
 Screenshot: target/abw-parity/home-source-tray.png
 
 - **Launch and identity.** Start a fresh macOS/Linux package; record app version, architecture, package SHA-256 and companion identity. Expected: correct ACORN desktop app, no terminal required, readable errors for missing or mismatched helpers.
@@ -18,7 +18,7 @@ Screenshot: target/abw-parity/home-source-tray.png
 - **Boundary failures.** Exercise wrong-window/forged requests, changed companion and overlapping/cancelled operations with the engineering fixture. Expected: refusal before effects, bounded output and no arbitrary command/path access.
 
 ## Local creation, reviewed edits and diagnostics
-Phases: ABW-49, 50
+Phases: DLW-04, DLW-01
 Screenshot: target/abw-parity/research-activity.png
 
 - **Create and format.** Create a project from a bundled template; format each supported RAD/ACRE syntax. Expected: preview matches the accepted copy; original remains unchanged; Undo restores the prior editor state.
@@ -29,7 +29,7 @@ Screenshot: target/abw-parity/research-activity.png
 - **Diagnostics and repair.** Review a registered repair, cancel it, then authorize a test repair. Expected: no pre-consent effects, stale review refusal, verification and clear partial-failure/cancellation status.
 
 ## Repository downloads and intake
-Phases: ABW-51
+Phases: DRI-01
 Screenshot: target/abw-parity/source-url-light.png
 
 - **Repository download.** Preview GitHub/GitLab project, revision, destination and credential scope; cancel and then download a small authorized fixture. Expected: bounded files, exact destination, no overwrite without review.
@@ -40,7 +40,7 @@ Screenshot: target/abw-parity/source-url-light.png
 - **Callback delivery.** Preview destinations and retained payloads; change selection/source, cancel, then explicitly send a test selection. Expected: stale-state refusal, exact reviewed requests, per-item receipts and no automatic retry of uncertain delivery.
 
 ## Buckets, project maps and CZML
-Phases: ABW-44, 72, 18, 19, 65
+Phases: DRN-01, DRN-02, DRN-03, RIX-01, RIX-02
 Screenshot: target/abw-parity/geospatial-layers.png
 
 - **Bucket lifecycle.** Add two repositories sharing a project identifier; refresh/remove one and reload. Expected: distinct provenance/graph identity, independent bucket controls and stable selection; local edits are handled explicitly.
@@ -53,7 +53,7 @@ Screenshot: target/abw-parity/geospatial-layers.png
 ## Exports, reports and Skill archive
 For the Planning migration, repeat the archive case for ACORN, Planning and Praxis. Check raw definition, extracted archive contents, catalog revision and hash, then perform native Save and cancel/deny cases for each. Load a local project wiki and a standalone wiki in the packaged app; inspect Overview, Phase Tracker, Graph, Search, plan and adjacent-document detail. Record keyboard focus return, 200% zoom, forced-colors/high-contrast and screen-reader observations separately. These are pending owner observations, not accepted by this checklist's presence.
 
-Phases: ABW-22, 46, 47, 97
+Phases: BWA-01, DLW-02, DLW-03, BWA-02
 Screenshot: target/abw-parity/skill-light.png
 
 - **Export source and layout.** Use each Select content mode, inspect Source before Output, collapse settings and resize. Expected: concise labels, no overflow, spaced Input/Workspace sections and usable results preview.
@@ -64,7 +64,7 @@ Screenshot: target/abw-parity/skill-light.png
 - **Skill archive.** Save SKILL.md and the complete archive; compare bundled manifest/version/digests and extract files. Expected: full archive contents match the packaged app; archive tampering or stale frontend identity is refused.
 
 ## Agents, endpoints and outbound MCP
-Phases: ABW-54, 75
+Phases: DAS-01, DAS-02
 
 - **Provider matrix.** Repeat for every supported non-Needle agent and named endpoint with an authorized fixture. Expected: arbitrary prompts and selected-context requests work with accurate provider/status attribution.
 - **Consent and scope.** Change prompt, source, endpoint, profile or model after review. Expected: stale consent/results are invalidated; exact-origin credentials cannot be reused for another host.
@@ -74,7 +74,7 @@ Phases: ABW-54, 75
 - **UI behavior.** Keyboard-operate Oakley and MCP tools across themes and narrow widths. Expected: coherent busy/cancel/error states, readable output and top-right code-copy icons with visible feedback.
 
 ## Models, prerequisites, daemon and servers
-Phases: ABW-52, 53, 55
+Phases: DAS-03, DAS-04, DAS-05
 
 - **Models.** Inspect installed/missing assets; review download size/source/digest and cancel or acquire a test model. Expected: exact asset verification, safe partial-download handling and no automatic activation.
 - **Configuration merge.** Review model/provider configuration changes; edit the source before applying and retry. Expected: stale-state refusal, exact preview/applied bytes, retained unrelated settings and protected credentials.
@@ -84,7 +84,7 @@ Phases: ABW-52, 53, 55
 - **Local servers.** Review bind/transport/credentials, start and stop each supported protocol. Expected: loopback default, explicit exposure authorization, correct port-conflict errors and only owned processes stopped.
 
 ## Rhai extensions and integration provisioning
-Phases: ABW-57, 58
+Phases: DAS-06, DRI-02
 
 - **Restricted Rhai.** Review a selected script/manifest/input; deny consent, change the digest and evaluate an inert fixture. Expected: no pre-consent evaluation, capability refusal, bounded findings and source freshness.
 - **Trusted automation.** Review full host authority, cancel the native trust dialog and then run an inert print fixture. Expected: exact retained source, one-use approval, withheld sensitive output and accurate cancellation limits.
@@ -94,7 +94,7 @@ Phases: ABW-57, 58
 - **Remote Docker.** Review the target/context and staged config identity before deployment. Expected: configuration exists on the selected host, no local-path bind assumption, no cross-target credential/ownership reuse and auditable cleanup.
 
 ## Report publication and bot observation
-Phases: ABW-59, 70
+Phases: DLW-05, DAS-07
 
 - **Publication preview.** Review generated report, exact destination/project and retained bytes; modify source/options and cancel. Expected: preview is read-only; stale publication is refused and cancellation preserves existing remote content.
 - **Publish and retry.** Publish to an authorized test project; simulate conflict, failure and uncertain response. Expected: artifact identity and receipt, no blind duplicate publication, useful recovery instructions and redacted errors.
@@ -104,7 +104,7 @@ Phases: ABW-59, 70
 - **Owned bot controls.** Attempt stop/restart after container replacement or changed Docker target. Expected: immutable identity checks refuse unrelated resources; read-only status never provisions or mutates a bot.
 
 ## Release, Install and final cross-platform review
-Phases: ABW-31, 14, 15, 25, 26, 27, 30, 36, 08, 09
+Phases: DRP-01, DRP-03, DRP-04, DRP-05, DRP-06, DRP-07, DRP-08, BWA-04, BWA-03, BWA-05
 
 - **Package lifecycle.** Repeat fresh install, upgrade, launch and removal for macOS arm64 and supported Linux architectures/packages. Expected: desktop/CLI coexistence, correct resources/helpers, preserved user data and documented prerequisites.
 - **Apple release gate.** Verify Developer ID, signatures, notarization, stapling and Gatekeeper on the exact app/DMG. Expected: valid evidence from the actual candidate; Minisign credentials and unsigned local builds do not satisfy this gate.
@@ -114,7 +114,7 @@ Phases: ABW-31, 14, 15, 25, 26, 27, 30, 36, 08, 09
 - **Final accessibility.** Repeat keyboard/screen-reader/zoom/reduced-motion checks on all routes and themes at desktop/mobile widths. Expected: meaningful headings/labels, focus return, no clipping, accessible errors and usable clipboard/download denial states.
 
 ## Issues and acceptance decision
-Phases: All active shared, macOS and Linux phases; Windows and Needle excluded
+Phases: All active shared, macOS and Linux phases; Windows rows belong to DWN and Needle is excluded
 
 - **Reconcile evidence.** Attach logs/screenshots/artifact hashes to failed or blocked cases. Record test input and exact reproduction without secrets. Automated fixture passes do not replace native/provider acceptance.
 - **Fix and rerun.** Create bounded repair tasks for defects, rerun affected cases after the repair and preserve original outcomes. Do not broaden a failed case into unrelated feature work.

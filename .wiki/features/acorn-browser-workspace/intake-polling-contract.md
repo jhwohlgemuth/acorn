@@ -1,6 +1,6 @@
 # Approved reviewed remote intake polling
 
-Owner approved implementation on November 30, 2026. This contract covers manual remote polling in ABW-51; actual network requests and queue admission still require in-app consent.
+Owner approved implementation on November 30, 2026. This contract covers manual remote polling in DRI-01; actual network requests and queue admission still require in-app consent.
 
 ## Existing boundary
 

@@ -15,7 +15,7 @@ phase_budget_hours: 5
 
 # Currency review — 2026-12-01
 
-Scope: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `graph-smoke.mjs`; overlapping history through `b8579271` and the existing uncommitted tree. Graph, Turtle and per-file bucket provenance are implemented, including the repeated-project-identifier regression. ABW-63/64 are satisfied implementation prerequisites. GPH-07 retains the combined-source/browser/accessibility acceptance matrix with ABW-65; no missing Graph-page implementation remains. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Scope: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `graph-smoke.mjs`; overlapping history through `b8579271` and the existing uncommitted tree. Graph, Turtle and per-file bucket provenance are implemented, including the repeated-project-identifier regression. ABW-63/64 are satisfied implementation prerequisites. GPH-07 retains the combined-source/browser/accessibility acceptance matrix with RIX-02; no missing Graph-page implementation remains. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Outcome
 
@@ -27,11 +27,11 @@ The [OKF Plan Browser Graph](https://www.jasonwohlgemuth.com/okf-plan-browser/gr
 
 The portable RAD graph and deterministic Turtle producer are implemented in `crates/acorn-schema/src/standard/rads/{graph,graph_rdf}.rs`. The browser Graph page projects validated workspace activities through `Workspace::provenance(file)`, preserving each bucket's identity; the repeated-identifier regression is in `crates/acorn-web/src/tests/research_graph.rs`.
 
-The [RAD graph profile](browser-research-graph-profile.md), [workspace guide](../../crates/acorn-web/README.md), schema tests and `scripts/graph-smoke.mjs` preserve accepted graph semantics, bounds, source navigation and earlier root/subpath browser evidence. ABW-63/64 implementation is complete. GPH-07 retains the integrated combined-source matrix with ABW-65, including hosted providers, browser engines and accessibility; no new live acceptance was performed in this review.
+The [RAD graph profile](browser-research-graph-profile.md), [workspace guide](../../crates/acorn-web/README.md), schema tests and `scripts/graph-smoke.mjs` preserve accepted graph semantics, bounds, source navigation and earlier root/subpath browser evidence. ABW-63/64 implementation is complete. GPH-07 retains the integrated combined-source matrix with RIX-02, including hosted providers, browser engines and accessibility; no new live acceptance was performed in this review.
 
 # Dependencies and boundaries
 
-- The initial local/single-bucket graph can follow the accepted `ResearchIndex` projection; final multi-bucket identity and source behavior consume [verified ABW-63/64 and remaining ABW-65](acorn-browser-workspace/index.md#abw-65--accept-multiple-bucket-index-behavior). Do not make the first local graph wait for hosted private-provider acceptance [ABW-19](acorn-browser-workspace/index.md#abw-19--accept-the-initial-research-activity-index-capability). The final acceptance phase waits for the combined-source contract so duplicate paths across buckets cannot collide.
+- The initial local/single-bucket graph can follow the accepted `ResearchIndex` projection; final multi-bucket identity and source behavior consume [verified ABW-63/64 and remaining RIX-02](acorn-browser-workspace/research-index/index.md#rix-02--accept-multiple-bucket-index-behavior). Do not make the first local graph wait for hosted private-provider acceptance [RIX-01](acorn-browser-workspace/research-index/index.md#rix-01--accept-the-initial-research-activity-index-capability). The final acceptance phase waits for the combined-source contract so duplicate paths across buckets cannot collide.
 - Coordinate shared `acorn-web` UI/styles/assets with ABW, USW, BWP, and ACK owners; schema roots with schema/standards owners. Use a bounded, dependency-free SVG diagram driven by the same accessible list model; inspect the reference GraphPage's interaction details without importing its D3/React bundle.
 - The Graph page is read-only. Turtle is an export of **supported graph relations**, not a lossless serialization of every RAD field or a claim that arbitrary Turtle can be imported as RAD. Import, round-trip fidelity, named graphs, and external RDF federation require separate evidence and plans.
 
@@ -49,7 +49,7 @@ The [RAD graph profile](browser-research-graph-profile.md), [workspace guide](..
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: verified multi-bucket state and controls plus ABW-65 combined-source acceptance
+- Prerequisites: verified multi-bucket state and controls plus RIX-02 combined-source acceptance
 - Exact write set: `crates/acorn-web/scripts/graph-smoke.mjs`, `crates/acorn-web/src/tests/graph.rs`, `README.md`, `ARCHITECTURE.md`
 - Primary integration lock: browser acceptance and documentation
 - Outcome: Verify local plus multiple source buckets, same relative path across sources, replacement/removal, large graph limits, accessibility, reduced motion, and static-host deployment; document the graph and linked-data scope.

@@ -41,7 +41,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 
 # Dependencies and boundaries
 
-Serialize measurements and edits to the browser README. BWP-04 replaces the ROR dataset format and serializes with [ABW-18](../features/acorn-browser-workspace/index.md#abw-18--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an ABW-18 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with ABW-18/35 and FBQ-04.
+Serialize measurements and edits to the browser README. BWP-04 replaces the ROR dataset format and serializes with [DRN-03](../features/drone-model-integration.md#drn-03--accept-project-aware-map-resource-and-performance-budgets), which owns the ROR dataset and map budgets; BWP-04 lands first or as an DRN-03 input, not concurrently. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with DRN-03/ABW-35 and FBQ-04.
 
 WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
 
@@ -57,12 +57,12 @@ WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: not concurrent with ABW-18
+- Prerequisites: not concurrent with DRN-03
 - Exact write set: `crates/acorn-web/scripts/build-ror-location-index.mjs`, `crates/acorn-web/assets/geospatial/` (generated index files), `crates/acorn-web/src/geospatial.rs`, `crates/acorn-web/src/geospatial_page.rs`, `crates/acorn-web/README.md`
 - Primary integration lock: ROR location dataset
 - Outcome: The index keeps only name and first usable location, is split into shards by ROR identifier prefix, and the map fetches only the shards for referenced RORs. Results reach Rust without a second full serialization.
 - Focused validation: `cargo test -p acorn-web` geospatial tests, `npm --prefix crates/acorn-web/geospatial test`, and the parity-smoke ROR map flow; record transferred bytes before and after.
-- Handoff: Update provenance and regeneration steps; hand the measured budget to ABW-18.
+- Handoff: Update provenance and regeneration steps; hand the measured budget to DRN-03.
 
 ## BWP-05 — Measure web-release optimization settings
 
@@ -90,7 +90,7 @@ WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: not concurrent with ABW-18/35 or FBQ-04 asset assembly
+- Prerequisites: not concurrent with DRN-03 or FBQ-04 asset assembly
 - Exact write set: `crates/acorn-web/assets/service-worker.js` (new), `crates/acorn-web/assets/effects.js`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/README.md`
 - Primary integration lock: final static-asset assembly
 - Outcome: A cache-first service worker for content-hashed assets and network-first `index.html`, scoped to the deployment base path, with old caches cleared on activation. It adds no network destinations and never caches repository responses (`raw.githubusercontent.com`, GitHub and GitLab APIs), which `remote` buckets require to stay out of every cache.

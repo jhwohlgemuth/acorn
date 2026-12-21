@@ -32,7 +32,7 @@ Opening the older player immediately after publishing initially displayed a new-
 
 No suggestion was applied or saved to a review item, and no source receipt, decision, finalization, or export was changed. Owner-context checks do not close the participant-context PA-40C release gate. The earlier four historical response timeouts also remain unexplained; this repair addresses the separately reproduced automatic-dispatch stall.
 
-Scoped diff whitespace checks passed. Full wiki validation reported four unrelated stale prerequisite references (ABW-04/05 in ABW-07/08/09) in the concurrently edited browser-workspace plan; it reported no Power Platform plan errors. Those unrelated files were left untouched.
+Scoped diff whitespace checks passed. Full wiki validation reported four unrelated stale prerequisite references (ABW-04/05 in ABW-07/BWA-03/BWA-05) in the concurrently edited browser-workspace plan; it reported no Power Platform plan errors. Those unrelated files were left untouched.
 
 ## Recovery
 
