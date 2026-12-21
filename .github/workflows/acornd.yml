@@ -1,0 +1,75 @@
+name: acornd
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/acornd.yml
+      - Cargo.lock
+      - Cargo.toml
+      - Makefile
+      - crates/acorn-cli/**
+      - crates/acorn-daemon/**
+      - crates/acorn-server/**
+      - scripts/check-windows-runtime.ps1
+      - scripts/install-xwin.sh
+  pull_request:
+    paths:
+      - .github/workflows/acornd.yml
+      - Cargo.lock
+      - Cargo.toml
+      - Makefile
+      - crates/acorn-cli/**
+      - crates/acorn-daemon/**
+      - crates/acorn-server/**
+      - scripts/check-windows-runtime.ps1
+      - scripts/install-xwin.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-msvc:
+    name: Build Windows MSVC pair
+    runs-on: ubuntu-24.04
+    env:
+      XWIN_ARCH: x86_64
+      XDG_CACHE_HOME: ${{ github.workspace }}/.cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      # cargo-xwin drives clang-cl and lld-link; cc-rs needs llvm-ar; the runtime check reads imports with MinGW objdump.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm binutils-mingw-w64-x86-64
+
+      # cargo-xwin keeps the downloaded MSVC CRT and Windows SDK under XDG_CACHE_HOME/cargo-xwin.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/cargo-xwin
+          key: cargo-xwin-0.25.0-x86_64
+
+      - name: Install cargo-xwin
+        run: |
+          sh scripts/install-xwin.sh "${XDG_CACHE_HOME}/cargo-xwin"
+          echo "${XDG_CACHE_HOME}/cargo-xwin/bin" >> "${GITHUB_PATH}"
+
+      - name: Build
+        run: |
+          cargo xwin --version
+          make acornd-build-windows-amd64
+          sha256sum bin/acornd-staging/x86_64-pc-windows-msvc/*.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acornd-x86_64-pc-windows-msvc
+          path: bin/acornd-staging/x86_64-pc-windows-msvc/
+          if-no-files-found: error
