@@ -43,9 +43,9 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | DRN-03 then DRN-09; serialize with ABW-08 route acceptance. |
 | RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-04 and DRN-08 serialize with each other and with TPL-06 acceptance. |
 | map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | ABW-18 owns final acceptance; DRN-10 adds drone runs and serializes with it. |
-| figures skill source | `.agents/skills/figures/` (renamed from `pikchr-diagram`) | FIG-01 owns the rename and restructure; later FIG phases read it. |
+| diagrams skill source | `.agents/skills/diagrams/` (renamed from `pikchr-diagram`) | FIG-01 owns the rename and restructure; later FIG phases read it. |
 | browser Skills route | `crates/acorn-web/src/util/constants/skills.rs`, `src/skill/`, `assets/effects.js` skill IDs and the skills smoke | FIG-04 owns it; serialize with other Skills page edits. |
-| plan Markdown fence rendering | `crates/acorn-web/src/planning/detail/render.rs` fence dispatch and its figure components | FIG-10 then FIG-11 hold it in turn. |
+| plan Markdown fence rendering | `crates/acorn-web/src/planning/detail/render.rs` fence dispatch and its figure components | FIG-10 owns it. |
 | Desktop skill archive command | `crates/acorn-desktop/build.rs` skill copies and `save_skill_archive` | FIG-05 owns it. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
@@ -61,7 +61,7 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | RDO-02 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
 | DRN-01 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | model runtime contract |
-| FIG-01 | [Publish a figures skill for consistent Pikchr, Mermaid and LaTeX figures](features/figures-skill.md) | figures skill source |
+| FIG-01 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | diagrams skill source |
 | DRN-04 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | RADS template catalog |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | DBA-03 | [Database-backed artifact generation](features/database-backed-artifact-generation.md) | database fixtures |
