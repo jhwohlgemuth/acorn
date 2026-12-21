@@ -1,0 +1,22 @@
+# yamllint configuration for `make yamllint`, which `make lint` runs.
+extends: default
+ignore: |
+  # Test fixtures and fuzz inputs may be malformed on purpose.
+  tests/fixtures/
+  fuzz/corpus/
+  # Power Apps Studio exports, kept verbatim with Microsoft's header comment.
+  .wiki/**/*.pa.yaml
+rules:
+  # ast-grep rules write `{ matches: name }` and `[a, b]` with optional inner spaces.
+  braces: {min-spaces-inside: 0, max-spaces-inside: 1}
+  brackets: {min-spaces-inside: 0, max-spaces-inside: 1}
+  comments: {min-spaces-from-content: 1}
+  document-start: disable
+  # Lists may sit flush with their key or be indented, as long as each file picks one.
+  indentation: {spaces: 2, indent-sequences: consistent}
+  # ast-grep regexes and prose fields are long by nature.
+  line-length: disable
+  # `.gitattributes` stores YAML with LF endings; Windows checkouts may show CRLF.
+  new-lines: disable
+  # GitHub Actions uses `on:` as a key.
+  truthy: {check-keys: false}

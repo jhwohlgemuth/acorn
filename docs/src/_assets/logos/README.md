@@ -31,6 +31,10 @@ The Planning Search file type filter also uses these unmodified SVG Logos marks,
 - `toml.svg` from `logos/toml.svg`
 - `zig.svg` from `logos/zig.svg`, for Zig Object Notation files
 
+## Lean logo source
+
+The Skills page uses `lean.svg` to label the Planning skill's proofs, which are written in the Lean programming language and proof assistant. It is the unmodified `lean-logo-official-TM-transparent-2400x900.svg` from the [Lean logo downloads](https://lean-lang.org/logos) page. The [Lean trademark policy](https://lean-lang.org/trademark-policy) requires logos to be used in the form Lean FRO provides, with the ™ symbol kept. Do not recolor, crop, or redraw it; on dark themes the page places it on a light backing instead. Its use refers to Lean and does not imply endorsement by Lean FRO.
+
 The ACORN, JSON, YAML, and Markdown marks are reused from existing documentation assets; their provenance remains documented alongside those assets.
 
 The `metadata.svg` structured-record mark was created for the ACORN documentation.

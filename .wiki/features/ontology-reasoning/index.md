@@ -15,7 +15,7 @@ execution: coordination
 
 # Currency review — 2026-12-19
 
-The PR includes a tested [RADS v1 ontology](../../../docs/src/_assets/rads.owl) and four reference checks under `make ontology`. The [offline discovery evaluation](../rads-ontology-reasoning.md#offline-discovery-evaluation) verified three provider lookups and the nine chain descriptors. Generic extraction stays outside automatic enrichment. The browser emits a source-backed graph using its own terms. Portable entailment, default CLI checks, reviewed inference proposals and evidence views remain product work. External concept import and nanopublication verification have separate acceptance criteria.
+The PR includes a tested [RADS v1 ontology](../../../docs/src/_assets/ontology/rads.owl) and four reference checks under `make ontology`. The [offline discovery evaluation](../rads-ontology-reasoning.md#offline-discovery-evaluation) verified three provider lookups and the nine chain descriptors. Generic extraction stays outside automatic enrichment. The browser emits a source-backed graph using its own terms. Portable entailment, default CLI checks, reviewed inference proposals and evidence views remain product work. External concept import and nanopublication verification have separate acceptance criteria.
 
 # Outcome
 

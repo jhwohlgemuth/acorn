@@ -7,6 +7,7 @@ on:
 
 env:
   BUF_VERSION: "1.73.0"
+  YAMLLINT_VERSION: "1.37.1"
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-Dwarnings"
 
@@ -37,6 +38,12 @@ jobs:
           curl -fsSL "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-$(uname -m)" -o /tmp/buf
           sudo install -m 0755 /tmp/buf /usr/local/bin/buf
           buf --version
+
+      # `make lint` skips yamllint when it is missing, so CI installs it to enforce the check.
+      - name: Install yamllint
+        run: |
+          pipx install "yamllint==${YAMLLINT_VERSION}"
+          yamllint --version
 
       - name: Lint
         run: make lint

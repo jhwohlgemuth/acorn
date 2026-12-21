@@ -1,7 +1,7 @@
 ---
 name: planning
 description: |
-  USE FOR: Create .wiki plans, review .wiki plans, update .wiki plans, execute phased implementation, prune completed .wiki work, retire completed .wiki plans, write source-backed articles, review factual claims, resume article drafts from .wiki/progress.md.
+  USE FOR: Create .wiki plans, review .wiki plans, update .wiki plans, execute phased implementation, prune completed .wiki work, retire completed .wiki plans, coordinate Epics, order the plan portfolio and top 10 priorities, write source-backed articles, review factual claims, resume article drafts from .wiki/progress.md.
   DO NOT USE FOR: Unrelated code explanations.
   FOR SINGLE OPERATIONS: Read the routed reference; validate the wiki.
 ---

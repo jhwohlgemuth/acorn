@@ -21,7 +21,7 @@ Under [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md), 
 
 The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology/mod.rs) consumes the same typed inputs as the display graph. The reference checks compare the entire fixture closure with and without 15 redundant mappings, run the entailment query, exercise 20 negative SHACL cases and two completeness warnings, and check all 66 migration mappings. Product integration and parity remain open.
 
-- [Ontology](../../docs/src/_assets/rads.owl), [shapes](../../docs/src/_assets/rads-shapes.ttl), [fixture](../../docs/src/_assets/rads-entailment-fixture.ttl), [ASK](../../docs/src/_assets/rads-entailment-tests.sparql) and [migration](../../docs/src/_assets/rads-v1-migration.sparql) are checked by the [reference runner](../../scripts/qa/ontology.py). Keep Java, ROBOT, uv and Python in development and CI only.
+- [Ontology](../../docs/src/_assets/ontology/rads.owl), [shapes](../../docs/src/_assets/ontology/rads-shapes.ttl), [fixture](../../docs/src/_assets/ontology/rads-entailment-fixture.ttl), [ASK](../../docs/src/_assets/ontology/rads-entailment-tests.sparql) and [migration](../../docs/src/_assets/ontology/rads-v1-migration.sparql) are checked by the [reference runner](../../scripts/qa/ontology.py). Keep Java, ROBOT, uv and Python in development and CI only.
 - [RAD metadata](../../crates/acorn-schema/src/standard/rads/mod.rs) carries roles, funders, outputs, resources and subjects. An [award](../../crates/acorn-schema/src/standard/rads/output.rs) can omit its title. A missing award title or output identifier triggers a completeness warning. Authoring accepts those warnings and strict exports require resolution. A valid source record can have an incomplete semantic projection.
 - [GraphRecord and ResearchGraph](../../crates/acorn-schema/src/standard/rads/graph.rs) retain source identity and authored field paths. [Existing Turtle](../../crates/acorn-schema/src/standard/rads/graph_rdf.rs) uses `urn:acorn:graph:` terms. [Graph tests](../../crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs) pin that export. The [browser](../../crates/acorn-web/src/research_graph.rs) sends edge endpoints to undirected analysis. Feeding closure edges into this calculation would change centrality.
 - [Category definitions](../../crates/acorn-analysis/src/check.rs) have eight summary slots, explicit skip names and several exclusion-based standard checks. [CLI parsing](../../crates/acorn-cli/src/cli/parse.rs) checks variant names before conversion. [Check and export](../../crates/acorn-cli/src/cli/arguments/mod.rs) accept category lists. Format and gather need command-local plumbing. [Host analysis](../../crates/acorn-lib/src/analyzer/host/service/mod.rs) filters skips before dispatch. [Execution reporting](../../crates/acorn-cli/src/commands/check/execution.rs) distinguishes skipped and unsupported categories.
@@ -29,7 +29,7 @@ The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology/m
 
 ## How to read the graph
 
-Run `make ontology-view` to see domain classes, controlled values and the nine property chains. The view shows one direction of each inverse pair. Both directions remain available for queries. Open [rads.owl](../../docs/src/_assets/rads.owl) alone in [Ontology Playground](https://microsoft.github.io/Ontology-Playground/) to explore the schema. Use the reference runner for entailment.
+Run `make ontology-view` to see domain classes, controlled values and the nine property chains. The view shows one direction of each inverse pair. Both directions remain available for queries. Open [rads.owl](../../docs/src/_assets/ontology/rads.owl) alone in [Ontology Playground](https://microsoft.github.io/Ontology-Playground/) to explore the schema. Use the reference runner for entailment.
 
 ### Which project produced this DOI, and who created the work?
 
@@ -50,7 +50,7 @@ flowchart LR
     W -. attributedToAward .-> F
 ```
 
-The award is associated through the project. To answer “Which outputs explicitly report this award?”, require `outputFunding`. The example returns none. The [reference fixture](../../docs/src/_assets/rads-entailment-fixture.ttl) also includes a second output with the same DOI. It gains neither the first output's creator nor its activity.
+The award is associated through the project. To answer “Which outputs explicitly report this award?”, require `outputFunding`. The example returns none. The [reference fixture](../../docs/src/_assets/ontology/rads-entailment-fixture.ttl) also includes a second output with the same DOI. It gains neither the first output's creator nor its activity.
 
 | Evidence | Assert | Query after reasoning |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ The award is associated through the project. To answer “Which outputs explicit
 | Activity creator role | `hasParticipation` with `CreatorRole` | Require explicit scope across every output before asserting `hasCreatorParticipation`. |
 | Legacy `person_orcid` or `output_doi` literal | Keep the original literal | Validate the typed field before creating a PID node. The vocabulary migration only maps controlled values. |
 
-The [shape](../../docs/src/_assets/rads-shapes.ttl) checks one nonblank value and one of 13 scheme names. Rust applies the corresponding parser. A PID node uses the scheme and full normalized value. Keep arXiv versions, SWHID qualifiers and URN components even when a work-level lookup key groups them. Treat a matching PID as a lookup result. No registry lookup, identity merge or provider attribution follows. Keep revision and provider evidence outside the RDF. Expire stale suggestions when their source changes.
+The [shape](../../docs/src/_assets/ontology/rads-shapes.ttl) checks one nonblank value and one of 13 scheme names. Rust applies the corresponding parser. A PID node uses the scheme and full normalized value. Keep arXiv versions, SWHID qualifiers and URN components even when a work-level lookup key groups them. Treat a matching PID as a lookup result. No registry lookup, identity merge or provider attribution follows. Keep revision and provider evidence outside the RDF. Expire stale suggestions when their source changes.
 
 ### Which context did an output inherit?
 
@@ -103,7 +103,7 @@ Solid lines are available today. Dashed lines are planned. The evaluator consume
 
 ## Offline discovery evaluation
 
-The [evaluation runner](../../scripts/qa/ontology_eval.py) exercised [Ontology Anything at 7f6eedc](https://github.com/gogoymh/ontology-anything/tree/7f6eedcb1da5a9fb4a8ee4c912292d7456b44f42) on 2026-12-19. Use the [reproduction steps](../../README.md#evaluate-extraction-offline) and keep this experiment separate from the default CLI path. The sample includes three [fictional project reports](../../tests/fixtures/report/README.md) with 68 developments, a [RAD project description](../../tests/fixtures/schema/rads/valid.yaml), [DataCite publication metadata](../../tests/fixtures/schema/datacite/4.7/valid-4.7-deltas.json) and two [logbook](../../tests/fixtures/schema/logbook/whiteboard.json) [samples](../../tests/fixtures/logbook/entries.json). The comparison covers structured records. It measures neither PDF comprehension nor model accuracy.
+The [evaluation runner](../../scripts/qa/ontology_eval.py) exercised [Ontology Anything at 7f6eedc](https://github.com/gogoymh/ontology-anything/tree/7f6eedcb1da5a9fb4a8ee4c912292d7456b44f42) on 2026-12-19. Use the [reproduction steps](../../CONTRIBUTING.md#evaluate-extraction-offline) and keep this experiment separate from the default CLI path. The sample includes three [fictional project reports](../../tests/fixtures/report/README.md) with 68 developments, a [RAD project description](../../tests/fixtures/schema/rads/valid.yaml), [DataCite publication metadata](../../tests/fixtures/schema/datacite/4.7/valid-4.7-deltas.json) and two [logbook](../../tests/fixtures/schema/logbook/whiteboard.json) [samples](../../tests/fixtures/logbook/entries.json). The comparison covers structured records. It measures neither PDF comprehension nor model accuracy.
 
 | Offline mode | Entities | Relations | Held items |
 | --- | ---: | ---: | ---: |
@@ -130,7 +130,7 @@ flowchart LR
     E -->|event_timestamp| U[Event time]
 ```
 
-Run this question on the inferred [fixture](../../docs/src/_assets/rads-entailment-fixture.ttl). The answer is the OSTI lookup at 16:00 UTC for a workflow release at 15:00 UTC. The manual workshop has no lookup. An upcoming event may have a discovery time before its event time.
+Run this question on the inferred [fixture](../../docs/src/_assets/ontology/rads-entailment-fixture.ttl). The answer is the OSTI lookup at 16:00 UTC for a workflow release at 15:00 UTC. The manual workshop has no lookup. An upcoming event may have a discovery time before its event time.
 
 ```sparql
 PREFIX rads: <https://acorn.ornl.gov/ontology/rads/>

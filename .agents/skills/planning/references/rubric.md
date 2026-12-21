@@ -13,6 +13,7 @@ python3 <planning-skill>/scripts/validate_wiki.py <repository-root>   # findings
 ast-grep test --config <planning-skill>/sgconfig.yml --skip-snapshot-tests  # ast-grep rule tests
 python3 -m unittest discover -s <planning-skill>/scripts -p 'test_*.py'  # rule cases, catalog linkage, validator tests
 python3 <planning-skill>/scripts/state_machine.py                       # exhaustive model check of states.md
+cd <planning-skill>/lean && lean Skill.lean                               # Lean proofs of states.md (needs elan; silent on success)
 ```
 
 `test_rubric.py` checks that:

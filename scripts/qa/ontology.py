@@ -19,7 +19,7 @@ from rdflib.namespace import DCTERMS, PROV, XSD
 from rdflib import OWL, RDF, RDFS, SH, Graph, Literal, Namespace, URIRef
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "docs/src/_assets"
+ASSETS = ROOT / "docs/src/_assets/ontology"
 ONTOLOGY = ASSETS / "rads.owl"
 RADS = Namespace("https://acorn.ornl.gov/ontology/rads/")
 EX = Namespace(RADS["example/"])

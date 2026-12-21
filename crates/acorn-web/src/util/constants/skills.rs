@@ -51,7 +51,9 @@ pub const ACORN_GUIDE: Guide = Guide {
             title: "Report what ran",
         },
     ],
+    diagram: None,
     icon: "filecheck",
+    proofs: None,
     topics: &[],
     workflows: &[
         Workflow {
@@ -141,7 +143,9 @@ pub const ACORN_GUIDE: Guide = Guide {
 pub const EMPTY_GUIDE: Guide = Guide {
     categories: &[],
     contract: &[],
+    diagram: None,
     icon: "book",
+    proofs: None,
     topics: &[],
     workflows: &[],
 };
@@ -200,7 +204,53 @@ pub const PLANNING_GUIDE: Guide = Guide {
             title: "Review before completion",
         },
     ],
+    diagram: Some(Diagram {
+        caption: "A committed plan's status follows its most urgent phase, in the order in progress, ready, blocked, waiting on validation and planned. Green arrows move work forward, grey arrows step back, and dashed arrows change whether the plan is a proposal. Completing a phase that is not the last one returns the plan to the status its remaining phases give it.",
+        landscape: include_str!("../../../../../.agents/skills/planning/references/plan-status-landscape.pikchr"),
+        portrait: include_str!("../../../../../.agents/skills/planning/references/plan-status-portrait.pikchr"),
+        title: "Plan statuses",
+    }),
     icon: "planning",
+    proofs: Some(Proofs {
+        claims: &[
+            Claim {
+                detail: "A committed plan's status is the most urgent status among its phases. That rule always picks exactly one status and agrees with every status rule in the skill, for any number of phases.",
+                name: "Derived status",
+            },
+            Claim {
+                detail: "An Epic is proposed exactly when none of its child plans is committed. Otherwise it reports the most urgent status among its committed children.",
+                name: "Epic status",
+            },
+            Claim {
+                detail: "Every transition keeps a plan well formed: its status field matches its phases, a proposal holds no active work, a committed plan has phases that all pass the phase test, a phase becomes ready only after its prerequisites are done, and phase IDs stay unique. So every plan reached after proposing or creating one is well formed.",
+                name: "Plans stay well formed",
+            },
+            Claim {
+                detail: "Phase prerequisites never form a cycle.",
+                name: "No circular prerequisites",
+            },
+            Claim {
+                detail: "A proposed plan holds no ready, started or waiting phase, and every ready phase belongs to a committed plan and passed the phase test.",
+                name: "Proposals hold no work",
+            },
+            Claim {
+                detail: "From every well-formed plan, retirement can still be reached by completing phases in prerequisite order.",
+                name: "Every plan can finish",
+            },
+            Claim {
+                detail: "The Order table lists committed plans before proposed ones without losing a row. The top 10 are the first ten committed plans, and adding proposed plans changes neither the top 10 nor the count of executable plans.",
+                name: "Portfolio order",
+            },
+        ],
+        command: "cd lean && lean Skill.lean",
+        file: "lean/Skill.lean",
+        limits: &[
+            "It models one plan at a time, so it does not check that other plans never depend on a proposal's phases, or the matching check before a plan is shelved.",
+            "It leaves out the external prerequisites checked before a phase becomes ready and the focused validation checked before a phase completes. Leaving them out only adds behaviors, and the result that every plan can finish assumes they are eventually met.",
+            "Phases are stored newest first, so the absence of circular prerequisites is proved as \"every prerequisite names an older phase\".",
+        ],
+        toolchain: "Lean 4.37.1, pinned in lean/lean-toolchain",
+    }),
     topics: &[],
     workflows: &[
         Workflow {
@@ -359,7 +409,9 @@ pub const PRAXIS_GUIDE: Guide = Guide {
             title: "Build on ACORN crates",
         },
     ],
+    diagram: None,
     icon: "code",
+    proofs: None,
     topics: &[
         Topic {
             detail: "Run the pre-commit check on the current changes: rubric, fmt, clippy and review, with a ready-to-commit verdict.",
@@ -521,7 +573,7 @@ pub const SKILLS: [(&str, &str, &str, &str); 3] = [
     (
         "planning",
         "Planning",
-        "Phased .wiki plans, source-backed drafts and claim review for your agent.",
+        "Keeps a repository's .wiki plans current as a queue of remaining work for your agent. Use for creating, reviewing, executing, pruning and retiring phased plans, grouping plans into Epics, ordering the portfolio and its top 10 priorities, and writing source-backed articles with claim review. Each plan's status follows from its phases by fixed rules, which ast-grep rubric checks enforce and Lean proofs back.",
         ".agents/skills/planning",
     ),
     (
@@ -531,8 +583,17 @@ pub const SKILLS: [(&str, &str, &str, &str); 3] = [
         ".agents/skills/praxis",
     ),
 ];
+/// Lean toolchain manager, which installs the toolchain a skill's proofs pin.
+pub const ELAN_URL: &str = "https://github.com/leanprover/elan";
 /// Repository tree URL that each skill's source path is appended to.
 pub const SOURCE_TREE_URL: &str = "https://code.ornl.gov/metascience/acorn/-/tree/main/";
+/// One result that a skill's proofs establish.
+pub struct Claim {
+    /// What the proofs establish.
+    pub detail: &'static str,
+    /// Short heading, naming the rule or theorem in the skill's references.
+    pub name: &'static str,
+}
 /// One commitment the skill makes about how an agent works.
 pub struct Commitment {
     /// What the commitment requires.
@@ -542,18 +603,46 @@ pub struct Commitment {
     /// Short heading.
     pub title: &'static str,
 }
+/// A Pikchr diagram shown on a skill's page.
+pub struct Diagram {
+    /// How to read the diagram.
+    pub caption: &'static str,
+    /// Pikchr source of the wide layout, shown where there is room for it. Kept in the skill folder.
+    pub landscape: &'static str,
+    /// Pikchr source of the tall layout, shown in narrow spaces. Kept in the skill folder.
+    pub portrait: &'static str,
+    /// Section heading.
+    pub title: &'static str,
+}
 /// Content specific to one bundled skill.
 pub struct Guide {
     /// Workflow filter categories, in display order; position selects the accent tone.
     pub categories: &'static [&'static str],
     /// Rules the skill follows whenever it runs.
     pub contract: &'static [Commitment],
+    /// Diagram drawn on the skill's page, when it has one.
+    pub diagram: Option<Diagram>,
     /// Tab icon.
     pub icon: &'static str,
+    /// Machine-checked proofs that ship inside the skill, when it has any.
+    pub proofs: Option<Proofs>,
     /// Words that follow the skill's name to select one of its modes, in display order; empty when it has none.
     pub topics: &'static [Topic],
     /// Copyable prompts that invoke the skill.
     pub workflows: &'static [Workflow],
+}
+/// Machine-checked proofs of a skill's formal model.
+pub struct Proofs {
+    /// What the proofs establish, in reading order.
+    pub claims: &'static [Claim],
+    /// Shell command, run from the skill folder, that checks every proof.
+    pub command: &'static str,
+    /// Proof file inside the skill folder.
+    pub file: &'static str,
+    /// Where the checked model is narrower than the skill's prose.
+    pub limits: &'static [&'static str],
+    /// Lean toolchain the proofs are checked with.
+    pub toolchain: &'static str,
 }
 /// One mode of a skill, selected by the word that follows the skill's name, such as `sort` in `/praxis sort`.
 pub struct Topic {

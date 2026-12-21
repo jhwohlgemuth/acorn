@@ -1,9 +1,11 @@
+use crate::planning::detail::render::PikchrDiagram;
 use crate::script;
+use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::{CodeBlock, CopyButton};
 use crate::tabs::{active_name, tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{ChoiceField, Icon, Route};
 use acorn_schema::agent::Harness;
-use acorn_web::util::constants::skills::{Guide, SKILLS, SKILL_AGENTS, SOURCE_TREE_URL};
+use acorn_web::util::constants::skills::{Guide, ELAN_URL, SKILLS, SKILL_AGENTS, SOURCE_TREE_URL};
 use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 use guide::{SkillAgent, SkillRelease};
@@ -86,6 +88,63 @@ fn OperatingContract(id: String) -> Element {
                 for commitment in contract.iter() {
                     article { key: "{commitment.title}", class: "contract-item", h3 { span { class: "contract-icon", Icon { name: commitment.icon } } "{commitment.title}" } p { "{commitment.detail}" } }
                 }
+            }
+        }
+    }
+}
+/// A skill's diagram, with a button that opens it full screen at the largest size the window allows.
+#[component]
+fn StatusDiagram(id: String) -> Element {
+    let mut zoomed = use_signal(|| None::<usize>);
+    rsx! {
+        if let Some(diagram) = Guide::find(&id).diagram.as_ref() {
+            section { class: "card skill-diagram", id: "{id}-statuses", "aria-labelledby": "statuses-heading-{id}",
+                h2 { id: "statuses-heading-{id}", "🚦 {diagram.title}" SectionLink { target: "{id}-statuses", label: diagram.title } }
+                p { class: "small muted", "{diagram.caption}" }
+                div { class: "skill-diagram-frame",
+                    FullScreenButton { id: "{id}-statuses-expand", label: diagram.title.to_lowercase(), class: "details-images-expand", onclick: move |_| zoomed.set(Some(0)) }
+                    div { class: "skill-diagram-landscape", PikchrDiagram { source: diagram.landscape, label: diagram.title.to_lowercase() } }
+                    div { class: "skill-diagram-portrait", PikchrDiagram { source: diagram.portrait, label: diagram.title.to_lowercase() } }
+                }
+                if let Some(start) = zoomed() {
+                    Slideshow { id: "skill-diagram-slideshow", label: diagram.title, item: "diagram", count: 1, start, shown: zoomed, return_focus: "{id}-statuses-expand",
+                        figure { class: "carousel-slide", "data-slide-index": 0,
+                            div { class: "slideshow-stage", div { class: "slideshow-diagram skill-diagram-zoom",
+                                div { class: "skill-diagram-landscape", PikchrDiagram { source: diagram.landscape, label: diagram.title.to_lowercase() } }
+                                div { class: "skill-diagram-portrait", PikchrDiagram { source: diagram.portrait, label: diagram.title.to_lowercase() } }
+                            } }
+                            figcaption { "{diagram.title}" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+#[component]
+fn FormalProofs(id: String) -> Element {
+    rsx! {
+        if let Some(proofs) = Guide::find(&id).proofs.as_ref() {
+            section { class: "card skill-proofs", id: "{id}-proofs", "aria-labelledby": "proofs-heading-{id}",
+                h2 { id: "proofs-heading-{id}",
+                    img { class: "lean-mark", src: asset!("/assets/generated/logos/lean.svg"), alt: "Lean", width: "64", height: "24" }
+                    "Formal proofs"
+                    SectionLink { target: "{id}-proofs", label: "Formal proofs" }
+                }
+                p { "The skill's plan status rules are proved with the Lean programming language and proof assistant, for plans of any size rather than only the small cases its model check explores. " code { "{proofs.file}" } " uses only the core Lean library, leaves no proof unfinished, and ships inside the skill folder. Nothing runs until you check it." }
+                table { class: "skill-topic-table",
+                    thead { tr { th { scope: "col", "Result" } th { scope: "col", "What is proved" } } }
+                    tbody {
+                        for claim in proofs.claims.iter() {
+                            tr { key: "{claim.name}", th { scope: "row", "{claim.name}" } td { "{claim.detail}" } }
+                        }
+                    }
+                }
+                h3 { "Check the proofs" }
+                p { class: "small muted", "Install " a { href: ELAN_URL, target: "_blank", rel: "noopener noreferrer", "elan ↗" } ", the Lean toolchain manager, then run this from the extracted skill folder. It uses {proofs.toolchain}. In the ACORN repository, " code { "make formal" } " runs the same check. A passing check prints nothing. The file pins the axioms each main result uses, so an unfinished proof or a new axiom fails the check with a diff." }
+                CodeBlock { text: proofs.command, language: "bash", label: "Copy proof check command" }
+                h3 { "Where the model is narrower" }
+                ul { for limit in proofs.limits.iter() { li { key: "{limit}", "{limit}" } } }
             }
         }
     }
@@ -203,9 +262,9 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
                     p { class: "status skill-match-status", "App and bundled {label} skill match · v{VERSION}" }
                     if !compact {
                         div { class: "card skill-install", id: "{id}-install", h2 { "🚀 Install and start" SectionLink { target: "{id}-install", label: "Install and start" } }
-                            ol { li { "Read the bundled definition and review its workflows." } li { "Download and extract the complete skill folder into your repository’s agent skill directory, such as " code { ".agents/skills/" } " or " code { ".claude/skills/" } "." } li { "Start a new compatible agent session and invoke " code { "{id}" } " by name, for example " code { "${id}" } " or " code { "/{id}" } "." } }
-                            h3 { "Install or update with your agent" }
-                            p { class: "small muted", "After downloading the skill folder, paste this into {agent()} in your repository. It verifies the archive, leaves a current copy alone and asks before overwriting local edits. Choose a different agent under Workflow examples." }
+                            ol { li { "Read the bundled definition and review its workflows." } li { "Download and extract the complete skill folder into your repository’s agent skill directory, such as " code { ".agents/skills/" } " or " code { ".claude/skills/" } "." } li { "Start a new {agent()} session and invoke the skill with " code { {agent().invocation(&id)} } "." } }
+                            h3 { "Install or update with {agent()}" }
+                            p { class: "small muted", "After downloading the skill folder, paste this into {agent()} in your repository. It verifies the archive and asks before overwriting local edits." }
                             CodeBlock { text: install, language: "prompt", label: "Copy install instructions" }
                             details { summary { "Read bundled SKILL.md" } CodeBlock { text: definition, language: "markdown" } }
                             p { class: "small muted", "{desktop} " a { href: "{SOURCE_TREE_URL}{source}", target: "_blank", rel: "noopener noreferrer", "Canonical source ↗" } }
@@ -218,6 +277,8 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
                         WorkflowExamples { id: id.clone() }
                         SkillTopics { id: id.clone() }
                         OperatingContract { id: id.clone() }
+                        StatusDiagram { id: id.clone() }
+                        FormalProofs { id: id.clone() }
                         if let Some(rubric) = rubric { RubricRules { id: id.clone(), rubric } }
                         div { class: "card", id: "{id}-versions", h2 { "🔄 Keep versions together" SectionLink { target: "{id}-versions", label: "Keep versions together" } } p { "Updating the app replaces its bundled skill. Exported and installed copies remain under your control: compare their version and digest, then explicitly replace them when upgrading." } p { "To roll back, use a retained matching app and skill release. To remove an exported skill, remove that copy from your agent’s skill directory. Clearing this browser session does not remove exported files or your CLI installation." } }
                         details { class: "card", id: "{id}-files", summary { "Included files ({files.len()})" SectionLink { target: "{id}-files", label: "Included files" } }
@@ -252,6 +313,7 @@ pub(crate) fn Skills(initial: String) -> Element {
     rsx! {
         p { class: "lede", "Agent skills bundled with app v{VERSION}. Each tab checks its skill against the bundled catalog before export." }
         Tabs { label: "Skills", prefix: "skills", class: "review-modes", items, selected: active.clone(), panels: TabPanels::PerTab("skills-panel".into()), onselect: move |name: String| { script::set_skills_fragment(&name); selected.set(name) } }
+        AgentPicker {}
         p { id: "output-status", role: "status", class: "small muted" }
         for (id, _, _, _) in SKILLS {
             div { key: "{id}", id: "skills-panel-{id}", class: "skills-panel", role: "tabpanel", "aria-labelledby": tab_id("skills", id), hidden: id != active,
@@ -259,6 +321,27 @@ pub(crate) fn Skills(initial: String) -> Element {
             }
         }
         div { class: "card", id: "downloaded-skills", h2 { "🔒 Downloaded skills are yours" SectionLink { target: "downloaded-skills", label: "Downloaded skills are yours" } } p { "Exported skills are user-managed copies: they do not update when the app updates. Compare their revision and digest with this page, then replace them yourself when upgrading. Installing a skill never installs or runs ast-grep or any other tool." } }
+    }
+}
+/// The one agent choice for the Skills page. Every tab's install prompt, topic commands and workflow prompts are written
+/// for the agent picked here.
+#[component]
+fn AgentPicker() -> Element {
+    let local = use_signal(Harness::fallback);
+    let mut agent = try_use_context::<Signal<Harness>>().unwrap_or(local);
+    let choices = SKILL_AGENTS
+        .iter()
+        .map(|choice| (choice.id(), choice.to_string(), ""))
+        .collect::<Vec<_>>();
+    let marks = SKILL_AGENTS.iter().map(|choice| choice.mark()).map(|mark| match mark {
+        | Some(mark) => rsx! { img { class: "choice-mark", src: format!("{}#{mark}", asset!("/assets/agent-marks.svg")), alt: "", width: "14", height: "14", "data-mark": mark } },
+        | None => rsx! { Icon { name: "code" } },
+    }).collect::<Vec<_>>();
+    rsx! {
+        div { class: "skills-agent",
+            div { class: "result-filters workflow-agent", span { class: "muted", "aria-hidden": "true", "Agent" } ChoiceField { label: "Agent", value: agent().id(), choices, leading: marks, page: 1, width: 132, widths: Vec::new(), onchange: move |value: String| agent.set(Harness::parse(&value)) } }
+            p { class: "small muted", "Install prompts, topic commands and workflow prompts on every tab are written for {agent()}." }
+        }
     }
 }
 #[component]
@@ -291,15 +374,7 @@ fn SkillTopics(id: String) -> Element {
 fn WorkflowExamples(id: String) -> Element {
     let guide = Guide::find(&id);
     let local = use_signal(Harness::fallback);
-    let mut agent = try_use_context::<Signal<Harness>>().unwrap_or(local);
-    let choices = SKILL_AGENTS
-        .iter()
-        .map(|choice| (choice.id(), choice.to_string(), ""))
-        .collect::<Vec<_>>();
-    let marks = SKILL_AGENTS.iter().map(|choice| choice.mark()).map(|mark| match mark {
-        | Some(mark) => rsx! { img { class: "choice-mark", src: format!("{}#{mark}", asset!("/assets/agent-marks.svg")), alt: "", width: "14", height: "14", "data-mark": mark } },
-        | None => rsx! { Icon { name: "code" } },
-    }).collect::<Vec<_>>();
+    let agent = try_use_context::<Signal<Harness>>().unwrap_or(local);
     let mut hidden = use_signal(BTreeSet::<&'static str>::new);
     let all_selected = hidden.read().is_empty();
     let visible = guide
@@ -310,9 +385,8 @@ fn WorkflowExamples(id: String) -> Element {
     rsx! {
         section { class: "workflow-examples", id: "{id}-workflows", "aria-labelledby": "workflow-heading-{id}",
             h2 { id: "workflow-heading-{id}", "Workflow examples" SectionLink { target: "{id}-workflows", label: "Workflow examples" } }
-            p { class: "small muted", "Choose your agent and a workflow, then copy its prompt into your agent session. Prompts invoke the skill as " code { {agent().invocation(&id)} } "." }
+            p { class: "small muted", "Choose a workflow, then copy its prompt into {agent()}. Prompts invoke the skill as " code { {agent().invocation(&id)} } "." }
             div { class: "workflow-toolbar",
-            div { class: "result-filters workflow-agent", span { class: "muted", "aria-hidden": "true", "Agent" } ChoiceField { label: "Agent", value: agent().id(), choices, leading: marks, page: 1, width: 132, widths: Vec::new(), onchange: move |value: String| agent.set(Harness::parse(&value)) } }
             div { class: "result-filters workflow-filters", role: "group", "aria-label": "Filter workflow examples",
                 span { class: "muted", "Show" }
                 button { r#type: "button", "aria-pressed": all_selected,

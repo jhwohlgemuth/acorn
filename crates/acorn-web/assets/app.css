@@ -530,7 +530,7 @@ body:has(.info-page[data-page=settings]) .fetch-notifications{display:none}
 .agent-links{display:flex;flex-wrap:wrap;gap:16px}
 .agent-links a{display:flex;align-items:center;gap:8px;font-size:12px}
 .agent-links img{border-radius:3px;flex:none}
-.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.technology-card,.agent-links,.workflow-toolbar) img:is([data-mark=rust],[data-mark=codex],[data-mark=copilot],[data-mark=claude]){filter:invert(1)}
+.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.technology-card,.agent-links,.skills-agent) img:is([data-mark=rust],[data-mark=codex],[data-mark=copilot],[data-mark=claude]){filter:invert(1)}
 .technology-card img[data-mark=dioxus-dark],.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) .technology-card img[data-mark=dioxus]{display:none}
 .workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) .technology-card img[data-mark=dioxus-dark]{display:block}
 .ai-disclosure h2{margin:12px 0 8px;font-size:14px}
@@ -1279,9 +1279,11 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .workflow-agent{flex-wrap:nowrap;align-self:stretch;max-width:100%}
 .workflow-agent .choice-field{flex:1 1 auto;margin:0;padding:0;border:0;min-width:0}
 .workflow-agent .choice-field>legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.workspace .workflow-toolbar .choice-bar button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.workflow-toolbar .choice-bar :is(.choice-mark,.icon){flex:none;width:14px;height:14px;border-radius:3px}
-.workflow-toolbar .choice-bar button[aria-pressed=false] :is(.choice-mark,.icon){opacity:.7}
+.skills-agent{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:16px 0}
+.skills-agent>p{margin:0}
+.workspace .skills-agent .choice-bar button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.skills-agent .choice-bar :is(.choice-mark,.icon){flex:none;width:14px;height:14px;border-radius:3px}
+.skills-agent .choice-bar button[aria-pressed=false] :is(.choice-mark,.icon){opacity:.7}
 .workflow-empty{margin:0 0 16px}
 .filter-count{margin-left:7px;color:var(--muted)}
 .workflow-example{--workflow-accent:#98c379;display:flex;flex-direction:column;gap:12px;border-color:color-mix(in srgb,var(--workflow-accent) 35%,var(--border));background:color-mix(in srgb,var(--workflow-accent) 5%,var(--card))}
@@ -1333,6 +1335,21 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .skill-topic-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
 .skill-topic-table :is(th,td){padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 .skill-topic-table td:first-child{white-space:nowrap}
+.skill-diagram,.skill-proofs{margin-top:24px}
+.skill-diagram .plan-detail-pikchr{margin:12px 0 0}
+/* Each skill diagram has a wide and a tall layout. The card shows the wide one once it is at least 960px wide, so its
+   labels stay readable; the full-screen view picks by the window's shape. */
+.skill-diagram-frame{position:relative;container-type:inline-size}
+.skill-diagram-landscape{display:none}
+@container (min-width:960px){.skill-diagram-frame .skill-diagram-landscape{display:block}.skill-diagram-frame .skill-diagram-portrait{display:none}}
+@media(min-aspect-ratio:4/3){.skill-diagram-zoom .skill-diagram-landscape{display:block}.skill-diagram-zoom .skill-diagram-portrait{display:none}.skill-diagram-zoom .skill-diagram-landscape .plan-detail-pikchr-canvas img{width:calc(100vw - 96px);height:auto;max-height:calc(100dvh - 190px)}}
+.skill-diagram-zoom .plan-detail-pikchr{margin:0}
+/* Image slideshows stop at 1100px wide; a diagram may use the whole window. */
+.slideshow:has(.skill-diagram-zoom) .slideshow-carousel{width:100%}
+.skill-diagram-zoom .plan-detail-pikchr-canvas img{width:auto;height:calc(100dvh - 190px);max-width:calc(100vw - 96px);object-fit:contain}
+.skill-diagram-zoom .plan-detail-pikchr[data-pikchr-state=ready] .plan-detail-pikchr-source{display:none}
+/* The Lean logo stays unmodified (Lean trademark policy), so dark themes get a light backing rather than a recolor. */
+.lean-mark{display:inline-block;box-sizing:content-box;height:24px;width:auto;margin-right:10px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:#fff;box-shadow:0 1px 3px #0000002e;vertical-align:-8px}
 .skill-command{color:var(--link);font-weight:600}
 .contract-item h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px}
 .contract-icon{display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:7px;background:color-mix(in srgb,var(--link) 14%,transparent);color:var(--link)}

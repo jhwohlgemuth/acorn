@@ -396,7 +396,7 @@ images-push-amd64: acorn-push-amd64 bucket-push-amd64 rust-push-amd64 ## Push al
 
 images-push-arm64: acorn-push-arm64 bucket-push-arm64 rust-push-arm64 ## Push all ARM64 release images from their native builder.
 
-lint: protolint shellcheck sqlcheck ## Format and lint the entire workspace.
+lint: protolint shellcheck sqlcheck yamllint ## Format and lint the entire workspace.
 	@cargo fmt --all
 	@cargo clippy --fix --allow-dirty --workspace --no-deps --all-features --all-targets -- -D warnings
 
@@ -474,6 +474,9 @@ plan-rubric-test: ## Run the planning PLN rubric: ast-grep rule tests, Python ru
 	@python3 -m unittest discover -s .agents/skills/planning/scripts -p 'test_*.py'
 	@python3 .agents/skills/planning/scripts/state_machine.py
 	@python3 .agents/skills/planning/scripts/validate_wiki.py .
+
+formal: ## Check the Lean proofs of the planning state machine (needs elan; the toolchain is pinned in lean/lean-toolchain).
+	@cd .agents/skills/planning/lean && lean Skill.lean
 
 rubric-baseline: ## Compare Praxis ast-grep findings in crates/ with the per-rule legacy baseline.
 	@python3 .agents/skills/praxis/scripts/rubric.py baseline
@@ -860,6 +863,11 @@ web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and pla
 web-test-wasm: web-prepare ## Run all ten browser operations in the real WASM runtime.
 	@python3 crates/acorn-web/scripts/rust.py wasm-pack test --node crates/acorn-web --lib --bin acorn-web
 
+yamllint: ## Lint tracked and new YAML files with yamllint (configured in .yamllint.yaml).
+	@if command -v yamllint >/dev/null 2>&1; then \
+		git ls-files -co --exclude-standard -z '*.yml' '*.yaml' | xargs -0 yamllint --strict; \
+	else echo "yamllint not found, skipping"; fi
+
 .DEFAULT_GOAL := setup
 ACORN_DOCKER_AMD64 = jhwohlgemuth/acorn:$(VERSION)-amd64
 ACORN_DOCKER_ARM64 = jhwohlgemuth/acorn:$(VERSION)-arm64
@@ -1005,6 +1013,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	cover-clean \
 	design-preview \
 	doc \
+	formal \
 	fuzz \
 	fuzz-repro \
 	help \
@@ -1071,7 +1080,8 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test deskt
 	web-test \
 	web-test-engines \
 	web-test-pages \
-	web-test-wasm
+	web-test-wasm \
+	yamllint
 TEST_OLLAMA_BASE_URL ?= http://localhost:11434
 VERSION = `awk -F ' = ' '$$1 ~ /^version/ { gsub(/["\r]/, "", $$2); printf("%s",$$2) }' Cargo.toml`
 WASM_PACK_BUILD_ARGS =

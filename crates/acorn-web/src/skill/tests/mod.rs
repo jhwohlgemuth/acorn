@@ -49,6 +49,43 @@ fn test_every_contract_item_has_a_known_icon() {
     });
 }
 #[test]
+fn test_diagrams_and_proofs_spell_out_rule_codes() {
+    let coded = |text: &str| {
+        text.split(|character: char| !character.is_ascii_alphanumeric())
+            .find(|word| word.len() > 1 && word.starts_with(['D', 'E', 'P', 'T', 'W']) && word[1..].bytes().all(|byte| byte.is_ascii_digit()))
+            .map(str::to_owned)
+    };
+    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+        let guide = Guide::find(skill);
+        let diagram = guide.diagram.iter().flat_map(|diagram| [diagram.caption, diagram.title]);
+        let labels = guide
+            .diagram
+            .iter()
+            .flat_map(|diagram| [diagram.landscape, diagram.portrait])
+            .flat_map(|source| source.split('"').skip(1).step_by(2));
+        let proofs = guide.proofs.iter().flat_map(|proofs| {
+            proofs
+                .claims
+                .iter()
+                .flat_map(|claim| [claim.detail, claim.name])
+                .chain(proofs.limits.iter().copied())
+        });
+        diagram.chain(labels).chain(proofs).for_each(|text| {
+            assert_eq!(coded(text), None, "{skill}: {text}");
+        });
+    });
+}
+#[test]
+fn test_every_proof_file_ships_in_its_skill() {
+    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+        Guide::find(skill).proofs.iter().for_each(|proofs| {
+            let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.agents/skills").join(skill);
+            assert!(folder.join(proofs.file).is_file(), "{skill}: {}", proofs.file);
+            assert!(folder.join("lean/lean-toolchain").is_file(), "{skill}: lean/lean-toolchain");
+        });
+    });
+}
+#[test]
 fn test_every_workflow_starts_with_its_invocation() {
     ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
         Guide::find(skill).workflows.iter().for_each(|workflow| {

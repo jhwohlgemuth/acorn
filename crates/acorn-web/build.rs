@@ -40,6 +40,7 @@ fn main() -> io::Result<()> {
         ("../../docs/src/_assets/logos/hugging-face.svg", "assets/generated/logos/hugging-face.svg"),
         ("../../docs/src/_assets/logos/json-ld.svg", "assets/generated/logos/json-ld.svg"),
         ("../../docs/src/_assets/logos/json.svg", "assets/generated/logos/json.svg"),
+        ("../../docs/src/_assets/logos/lean.svg", "assets/generated/logos/lean.svg"),
         ("../../docs/src/_assets/logos/markdown.svg", "assets/generated/logos/markdown.svg"),
         ("../../docs/src/_assets/logos/pytorch.svg", "assets/generated/logos/pytorch.svg"),
         ("../../docs/src/_assets/logos/rust.svg", "assets/generated/logos/rust.svg"),

@@ -1,6 +1,6 @@
 # Planning state machine
 
-The formal model behind plan and phase statuses, the `proposed` status, Epics and the portfolio. [rubric.md](rubric.md) maps each rule here to the `PLN-*` check that enforces it. `scripts/state_machine.py` is an executable copy of this model: it explores every reachable configuration up to three phases per plan and checks each invariant, rule and transition below. The proofs cover the unbounded case.
+The formal model behind plan and phase statuses, the `proposed` status, Epics and the portfolio. [rubric.md](rubric.md) maps each rule here to the `PLN-*` check that enforces it. `scripts/state_machine.py` is an executable copy of this model: it explores every reachable configuration up to three phases per plan and checks each invariant, rule and transition below. The proofs cover the unbounded case. `lean/Skill.lean` checks those proofs mechanically, for plans of any size. It covers Theorems 1 to 5 (Theorem 2 for every plan reachable from T1 or T2), D1 to D5, E1 to E3, W2 to W6 and W8 (with W6's acyclicity proved by a ranking), and P1 to P3. To check it, run `make formal`, or run `lean Skill.lean` in that folder. A passing check prints nothing; `#guard_msgs` fails it with a diff if any main theorem gains `sorryAx` or another new axiom. The toolchain is pinned in `lean/lean-toolchain`. The file's header lists where the Lean model differs from the prose: phases are stored newest first, T5's external prerequisites and T9's focused validation are left out, and W7 is only stated for a single plan.
 
 ## Alphabets
 
@@ -65,6 +65,8 @@ A configuration is well-formed (W) when:
 ## Transitions
 
 Every transition rewrites `status:` with D0 (and the parent Epics' with E0) in the same change. Guards are on the left.
+
+[plan-status-landscape.pikchr](plan-status-landscape.pikchr) and [plan-status-portrait.pikchr](plan-status-portrait.pikchr) draw how a plan's derived status moves under these transitions, in a wide and a tall layout. The browser workspace shows them on the Skills > Planning page, picking the layout by the space available. Edit both `.pikchr` sources together; nothing else holds a copy.
 
 | ID | Name | Guard | Effect |
 | --- | --- | --- | --- |

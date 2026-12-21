@@ -1,12 +1,12 @@
 /-!
 # Planning state machine
 
-A Lean 4 formalization of `references/states.md`. It uses core Lean only (no Mathlib), so
-`lean PlanningStateMachine.lean` checks every proof below. Nothing here uses `sorry`, and
-`#print axioms` at the end lists what each main theorem depends on.
+A Lean 4 formalization of `references/states.md`.
+It uses core Lean only (no Mathlib), so `lean Skill.lean` checks every proof below.
+Nothing here uses `sorry`, and the `#guard_msgs` checks at the end pin the axioms each main theorem depends on,
+so a clean check prints nothing.
 
-`scripts/state_machine.py` checks the same model up to three phases per plan. These proofs cover
-plans of any size.
+`scripts/state_machine.py` checks the same model up to three phases per plan. These proofs cover plans of any size.
 
 Modeling choices that differ from the prose:
 
@@ -16,8 +16,9 @@ Modeling choices that differ from the prose:
   satisfy because T11 is the only way prerequisites appear.
 * A transition that targets phase `x` is guarded on *every* remaining phase with ID `x`. W8 keeps
   IDs unique, so this means the same as guarding the one phase with that ID.
-* External prerequisites (the side condition on T5) are left out. They are a free choice, so
-  leaving them out only adds behaviors. Liveness (Theorem 5) assumes they eventually hold.
+* External prerequisites (the side condition on T5) and "focused validation passed" (the guard
+  on T9) are left out. Both are free choices, so leaving them out only adds behaviors, and every
+  invariant still holds. Liveness (Theorem 5) assumes they eventually hold.
 * W7 and T12's "no other plan names its phases" guard are about several plans at once. This file
   models one plan, so it states W7 only as the portfolio's inertness of proposals (Theorem 3).
 -/
@@ -25,7 +26,6 @@ Modeling choices that differ from the prose:
 namespace Planning
 
 /-! ## Alphabets -/
-
 /-- Phase statuses, declared in urgency order (most urgent first). -/
 inductive Phase where
   | inProgress
@@ -64,12 +64,10 @@ theorem Phase.u_le_planned (s : Phase) : s.u ≤ Phase.planned.u := by
   cases s <;> simp [Phase.u]
 
 /-! ## Derived status (D0 to D5) -/
-
 /-- The more urgent of two statuses. -/
 def Phase.min (a b : Phase) : Phase := if a.u ≤ b.u then a else b
 
-/-- D0 for committed plans: the most urgent status held. An empty list gives `planned`, the least
-urgent status, which is the identity for `Phase.min`. -/
+/-- D0 for committed plans: the most urgent status held. An empty list gives `planned`, the least urgent status, which is the identity for `Phase.min`. -/
 def urgent : List Phase → Phase
   | [] => .planned
   | s :: rest => Phase.min s (urgent rest)
@@ -140,9 +138,8 @@ def derive (proposed : Bool) (held : List Phase) : PlanStatus :=
   if proposed then .proposed else .phase (urgent held)
 
 /-! ### Seeded defects
-
-The model check's tests swap each precedence pair and expect a failure. Here the same swaps are
-shown to break the owner's rules on a concrete set of phase statuses. -/
+The model check's tests swap each precedence pair and expect a failure.
+Here the same swaps are shown to break the owner's rules on a concrete set of phase statuses. -/
 
 /-- `urgent` with an arbitrary urgency function. -/
 def urgentBy (u : Phase → Nat) : List Phase → Phase
@@ -178,7 +175,6 @@ example : urgentBy readyFirst [.inProgress, .ready] ≠ .inProgress := by decide
 example : urgentBy waitingFirst [.blocked, .waiting] ≠ .blocked := by decide
 
 /-! ## Epics (E0 to E3) -/
-
 /-- The statuses of an Epic's children that are not proposed. -/
 def committedStatuses : List PlanStatus → List Phase
   | [] => []
@@ -231,17 +227,14 @@ theorem e2_e3 {children : List PlanStatus} (ne : committedStatuses children ≠ 
   · simp_all
 
 /-! ## Configurations -/
-
-/-- A remaining phase: its ID, status, whether it passes the phase test (`x ∈ T`), and the IDs it
-names under `Prerequisites` (its row of `R`). -/
+/-- A remaining phase: its ID, status, whether it passes the phase test (`x ∈ T`), and the IDs it names under `Prerequisites` (its row of `R`). -/
 structure PhaseRec where
   id : Nat
   status : Phase
   tested : Bool
   requires : List Nat
 
-/-- A plan `(m, F, R, T)` plus its declared `status:` field, which is a cache. `phases` is
-newest first. -/
+/-- A plan `(m, F, R, T)` plus its declared `status:` field, which is a cache. `phases` is newest first. -/
 structure Plan where
   proposed : Bool
   phases : List PhaseRec
@@ -284,9 +277,8 @@ def Ordered : List PhaseRec → Prop
   | q :: older => (∀ r ∈ q.requires, r ∈ ids older) ∧ Ordered older
 
 /-! ## Well-formed plans
-
-W1 holds by construction: `Phase` and `PlanStatus` are the alphabets. W5 is stored in the
-stronger form "work phases have no prerequisites left"; `w5` below recovers the literal form. -/
+W1 holds by construction: `Phase` and `PlanStatus` are the alphabets.
+W5 is stored in the stronger form "work phases have no prerequisites left"; `w5` below recovers the literal form. -/
 
 /-- The invariant W. -/
 structure WellFormed (p : Plan) : Prop where
@@ -309,7 +301,6 @@ def State.ok : State → Prop
   | .retired => True
 
 /-! ## Transitions -/
-
 /-- Phase `x` remains, and every phase with ID `x` satisfies `P`. -/
 def allWith (ps : List PhaseRec) (x : Nat) (P : PhaseRec → Prop) : Prop :=
   (∃ q ∈ ps, q.id = x) ∧ ∀ q ∈ ps, q.id = x → P q
@@ -684,6 +675,11 @@ theorem reachable_ok {s t : State} (hs : s.ok) (r : Reach s t) : t.ok := by
   | refl => exact hs
   | step st _ ih => exact ih (invariance hs st)
 
+/-- **Theorem 2**, as `states.md` states it: every plan reachable from T1 or T2 is well formed. -/
+theorem reachable_wf {p q : Plan} (h : Initial p) (r : Reach (.live p) (.live q)) :
+    WellFormed q :=
+  reachable_ok (s := .live p) (initial_wf h) r
+
 /-- W5 as `states.md` states it: no prerequisite of a ready, started or waiting phase remains. -/
 theorem w5 {p : Plan} (wf : WellFormed p) {q : PhaseRec} (hq : q ∈ p.phases)
     (hw : q.status.isWork = true) : noneLeft p.phases q := by
@@ -879,7 +875,6 @@ theorem retirement_reachable : ∀ (n : Nat) (p : Plan), p.phases.length ≤ n �
         · exact setStatus_all q.id _ _
 
 /-! ## Portfolio (P1 to P3) -/
-
 /-- An Order table row: a plan link and whether that plan is proposed. -/
 structure Row where
   name : String
@@ -895,7 +890,9 @@ def top10 (rows : List Row) : List Row := ((order rows).take 10).filter (fun r =
 /-- P3: the executable count ranges over committed plans only. -/
 def executableCount (rows : List Row) : Nat := (rows.filter (fun r => !r.proposed)).length
 
-/-- **P1.** Every proposed plan follows every committed plan, and no row is lost or added. -/
+/-- **P1.** Every proposed plan follows every committed plan, and no row is lost or added.
+The first half holds by the definition of `order`.
+The second half is the substantive part: reordering keeps exactly the rows of the Order table. -/
 theorem p1 (rows : List Row) :
     (∃ front back, order rows = front ++ back ∧ (∀ r ∈ front, r.proposed = false) ∧
       ∀ r ∈ back, r.proposed = true) ∧ ∀ r, r ∈ order rows ↔ r ∈ rows := by
@@ -936,16 +933,46 @@ theorem p2_no_proposed (rows : List Row) : ∀ r ∈ top10 rows, r.proposed = fa
   intro r hr
   simpa using (List.mem_filter.mp hr).2
 
+/-- **P3.** Adding proposed plans changes neither the executable count nor the top 10. -/
+theorem p3 (rows extra : List Row) (h : ∀ r ∈ extra, r.proposed = true) :
+    executableCount (rows ++ extra) = executableCount rows ∧ top10 (rows ++ extra) = top10 rows := by
+  have none : extra.filter (fun r => !r.proposed) = [] :=
+    List.filter_eq_nil_iff.mpr fun r hr => by simp [h r hr]
+  constructor
+  · simp [executableCount, List.filter_append, none]
+  · rw [p2, p2, List.filter_append, none, List.append_nil]
+
 end Planning
 
 /-! ## Axioms
+`#guard_msgs` pins each main theorem's axioms, so checking the file prints nothing when they match and fails when they
+change: a `sorry` adds `sorryAx`, and any axiom beyond `propext`, `Classical.choice` and `Quot.sound` is new. A proof
+edit that legitimately changes this list updates the expected text in the same change. -/
 
-Each line should list at most `propext`, `Classical.choice` and `Quot.sound`. -/
-
+/-- info: 'Planning.urgent_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
 #print axioms Planning.urgent_unique
+/-- info: 'Planning.e1' depends on axioms: [propext] -/
+#guard_msgs in
 #print axioms Planning.e1
+/-- info: 'Planning.invariance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
 #print axioms Planning.invariance
+/-- info: 'Planning.reachable_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Planning.reachable_wf
+/-- info: 'Planning.acyclic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
 #print axioms Planning.acyclic
+/-- info: 'Planning.ready_checked' depends on axioms: [propext] -/
+#guard_msgs in
 #print axioms Planning.ready_checked
+/-- info: 'Planning.retirement_reachable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
 #print axioms Planning.retirement_reachable
+/-- info: 'Planning.p2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
 #print axioms Planning.p2
+/-- info: 'Planning.p3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Planning.p3
