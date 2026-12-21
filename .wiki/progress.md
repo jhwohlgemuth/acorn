@@ -9,7 +9,7 @@
 - ACDW-35 (`a5e836d1`, on the GitHub mirror only): `Makefile`, `.gitlab-ci.yml`, `.gitlab/ci/acornd.yml`, `scripts/check-windows-runtime.ps1`, new `scripts/install-xwin.sh`. Verified in the CI image under Docker (Docker volumes `acdw35-cache` and `acdw35-registry` hold the SDK, target dir and registry) and natively here, including SCM hosting on 2026-12-21 after the owner refreshed the service logon; see the plan's current evidence. Cross-built pair staged in ignored `bin/acornd-staging/x86_64-pc-windows-msvc/`. Budget: about 2 active hours used.
 - Decision (2026-12-21, superseded the same day): GitHub hosting while code.ornl.gov was down. The owner then chose the GitLab release job for ACDW-17; GitHub workflows now run only on pull requests and manual dispatch, except Pages.
 - ACDW-35 accepted 2026-12-21: GitHub run 50833474797 passed; artifact checked and started here (see the plan's current evidence). GitLab pipeline 1086907 skipped the build jobs because its test stage failed; those failures are being fixed separately (dependency shear, rubric baseline, planning skill eval coverage, trybuild output under the CI image's rustc 1.99.1).
-- Next action: ACDW-17 (GitLab release job) once `build-acornd-windows-amd64` passes in a GitLab pipeline and the owner adds the protected, masked signing variables.
+- Next action: ACDW-17 (GitLab release job) is in progress; the GitLab Windows build passed and the owner set the protected signing variables on 2026-12-21.
 ## Integration review — 2026-12-13
 
 - Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.

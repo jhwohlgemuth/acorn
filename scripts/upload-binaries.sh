@@ -1,27 +1,33 @@
 #!/bin/sh
 set -eu
 
-if [ "${1:-}" = "acornd-linux" ]; then
+# Signed daemon bundle modes; the Linux x86_64 acorn in bin/acornd-staging verifies every downloaded bundle.
+case "${1:-}" in
+    acornd-linux) acornd_targets="${DEFAULT_TARGET:-} ${DEFAULT_ARM64_TARGET:?DEFAULT_ARM64_TARGET is required to upload signed daemon bundles}" ;;
+    acornd-windows) acornd_targets="${ACORND_WINDOWS_TARGET:?ACORND_WINDOWS_TARGET is required to upload signed daemon bundles}" ;;
+    *) acornd_targets="" ;;
+esac
+
+if [ -n "$acornd_targets" ]; then
     : "${CI_JOB_TOKEN:?CI_JOB_TOKEN is required to upload signed daemon bundles}"
     : "${PKG_REGISTRY_URL:?PKG_REGISTRY_URL is required to upload signed daemon bundles}"
     : "${PKG_VERSION:?PKG_VERSION is required to upload signed daemon bundles}"
     : "${DEFAULT_TARGET:?DEFAULT_TARGET is required to upload signed daemon bundles}"
-    : "${DEFAULT_ARM64_TARGET:?DEFAULT_ARM64_TARGET is required to upload signed daemon bundles}"
     public_key=crates/acorn-cli/assets/acornd-release.pub
-    for target in "$DEFAULT_TARGET" "$DEFAULT_ARM64_TARGET"; do
+    for target in $acornd_targets; do
         bundle="bin/acornd-v${PKG_VERSION}-${target}.tar.gz"
         test -s "$bundle"
         test -s "$bundle.minisig"
         minisign -V -H -m "$bundle" -x "$bundle.minisig" -p "$public_key"
     done
-    for target in "$DEFAULT_TARGET" "$DEFAULT_ARM64_TARGET"; do
+    for target in $acornd_targets; do
         bundle="acornd-v${PKG_VERSION}-${target}.tar.gz"
         cargo xtask upload-artifact "bin/$bundle" "${PKG_REGISTRY_URL}/${target}/v${PKG_VERSION}/${bundle}"
         cargo xtask upload-artifact "bin/$bundle.minisig" "${PKG_REGISTRY_URL}/${target}/v${PKG_VERSION}/${bundle}.minisig"
     done
     downloaded=$(mktemp -d)
     trap 'rm -rf "$downloaded"' EXIT HUP INT TERM
-    for target in "$DEFAULT_TARGET" "$DEFAULT_ARM64_TARGET"; do
+    for target in $acornd_targets; do
         bundle="acornd-v${PKG_VERSION}-${target}.tar.gz"
         url="${PKG_REGISTRY_URL}/${target}/v${PKG_VERSION}/${bundle}"
         printf 'header = "JOB-TOKEN: %s"\n' "$CI_JOB_TOKEN" | curl -fsSL --config - "$url" -o "$downloaded/$bundle"

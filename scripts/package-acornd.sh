@@ -18,8 +18,8 @@ if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
 fi
 
 case "$target" in
-    x86_64-unknown-linux-musl|aarch64-unknown-linux-musl) ;;
-    *) echo "unsupported acornd Linux release target: $target" >&2; exit 2 ;;
+    x86_64-unknown-linux-musl|aarch64-unknown-linux-musl|x86_64-pc-windows-msvc) ;;
+    *) echo "unsupported acornd release target: $target" >&2; exit 2 ;;
 esac
 
 : "${ACORND_SIGNING_KEY:?ACORND_SIGNING_KEY must name a protected Minisign secret-key file}"
@@ -59,16 +59,35 @@ version, target, acorn_path, acornd_path, output = sys.argv[1:]
 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
     raise SystemExit("release version must be MAJOR.MINOR.PATCH")
 
-machine = 62 if target.startswith("x86_64-") else 183
+windows = target == "x86_64-pc-windows-msvc"
+suffix = ".exe" if windows else ""
+machine = 0x8664 if windows else 62 if target.startswith("x86_64-") else 183
+
+
+def elf_matches(source):
+    header = source.read(20)
+    return len(header) == 20 and header[:6] == b"\x7fELF\x02\x01" and int.from_bytes(header[18:20], "little") == machine
+
+
+# A PE image starts with the MZ stub, whose e_lfanew field at 0x3c locates the PE signature and COFF machine.
+def pe_matches(source):
+    stub = source.read(0x40)
+    offset = int.from_bytes(stub[0x3C:0x40], "little") if len(stub) == 0x40 and stub[:2] == b"MZ" else 0
+    source.seek(offset)
+    header = source.read(6) if offset >= 0x40 else b""
+    return len(header) == 6 and header[:4] == b"PE\0\0" and int.from_bytes(header[4:6], "little") == machine
+
+
 binaries = []
 sources = []
-for name, path in (("acorn", acorn_path), ("acornd", acornd_path)):
+for name, path in ((f"acorn{suffix}", acorn_path), (f"acornd{suffix}", acornd_path)):
     source = os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb")
     source_stat = os.fstat(source.fileno())
     if not stat.S_ISREG(source_stat.st_mode):
         raise SystemExit(f"{name} must be a regular file, not a symlink")
-    header = source.read(20)
-    if len(header) != 20 or header[:6] != b"\x7fELF\x02\x01" or int.from_bytes(header[18:20], "little") != machine:
+    if windows and not pe_matches(source):
+        raise SystemExit(f"{name} is not an x86-64 Windows PE binary")
+    if not windows and not elf_matches(source):
         raise SystemExit(f"{name} is not a matching 64-bit Linux ELF binary")
     source.seek(0)
     hasher = hashlib.sha256()

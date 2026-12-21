@@ -114,6 +114,33 @@ publish-acornd-linux:
       - bin/acornd-v*.tar.gz.minisig
     expire_in: 30 days
 
+publish-acornd-windows:
+  stage: release
+  image: ghcr.io/jhwohlgemuth/acorn:rust-latest
+  tags:
+    - amd64
+  variables:
+    ACORND_WINDOWS_TARGET: x86_64-pc-windows-msvc
+  needs:
+    - job: prepare-environment
+      artifacts: true
+    - job: build-acornd-linux-amd64
+      artifacts: true
+    - job: build-acornd-windows-amd64
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_TAG != null && $IS_VERSION_TAGGED && $ACORND_SIGNING_KEY && $ACORND_SIGNING_PASSPHRASE'
+  script:
+    - command -v minisign >/dev/null && command -v python3 >/dev/null || (apt-get update && apt-get install --no-install-recommends --yes minisign python3)
+    - sh scripts/package-acornd.sh "${PKG_VERSION}" "${ACORND_WINDOWS_TARGET}" "bin/acornd-staging/${ACORND_WINDOWS_TARGET}/acorn.exe" "bin/acornd-staging/${ACORND_WINDOWS_TARGET}/acornd.exe" bin
+    - bin/acornd-staging/${DEFAULT_TARGET}/acorn daemon verify-bundle "bin/acornd-v${PKG_VERSION}-${ACORND_WINDOWS_TARGET}.tar.gz"
+    - sh scripts/upload-binaries.sh acornd-windows
+  artifacts:
+    paths:
+      - bin/acornd-v*.tar.gz
+      - bin/acornd-v*.tar.gz.minisig
+    expire_in: 30 days
+
 publish-acornd-links:
   extends: .publish
   stage: release
@@ -122,11 +149,14 @@ publish-acornd-links:
     - amd64
   resource_group: gitlab-releases
   variables:
+    ACORND_WINDOWS_TARGET: x86_64-pc-windows-msvc
     GLAB_ENABLE_CI_AUTOLOGIN: "true"
   needs:
     - job: prepare-environment
       artifacts: true
     - job: publish-acornd-linux
+      artifacts: false
+    - job: publish-acornd-windows
       artifacts: false
   rules:
     - if: '$CI_COMMIT_TAG != null && $IS_VERSION_TAGGED && $ACORND_SIGNING_KEY && $ACORND_SIGNING_PASSPHRASE'
@@ -136,5 +166,7 @@ publish-acornd-links:
         {\"name\":\"acornd v${PKG_VERSION} (Linux x86_64 bundle)\",\"url\":\"${PKG_REGISTRY_URL}/${DEFAULT_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${DEFAULT_TARGET}.tar.gz\"},
         {\"name\":\"acornd v${PKG_VERSION} (Linux x86_64 signature)\",\"url\":\"${PKG_REGISTRY_URL}/${DEFAULT_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${DEFAULT_TARGET}.tar.gz.minisig\"},
         {\"name\":\"acornd v${PKG_VERSION} (Linux ARM64 bundle)\",\"url\":\"${PKG_REGISTRY_URL}/${DEFAULT_ARM64_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${DEFAULT_ARM64_TARGET}.tar.gz\"},
-        {\"name\":\"acornd v${PKG_VERSION} (Linux ARM64 signature)\",\"url\":\"${PKG_REGISTRY_URL}/${DEFAULT_ARM64_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${DEFAULT_ARM64_TARGET}.tar.gz.minisig\"}
+        {\"name\":\"acornd v${PKG_VERSION} (Linux ARM64 signature)\",\"url\":\"${PKG_REGISTRY_URL}/${DEFAULT_ARM64_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${DEFAULT_ARM64_TARGET}.tar.gz.minisig\"},
+        {\"name\":\"acornd v${PKG_VERSION} (Windows x86_64 bundle)\",\"url\":\"${PKG_REGISTRY_URL}/${ACORND_WINDOWS_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${ACORND_WINDOWS_TARGET}.tar.gz\"},
+        {\"name\":\"acornd v${PKG_VERSION} (Windows x86_64 signature)\",\"url\":\"${PKG_REGISTRY_URL}/${ACORND_WINDOWS_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${ACORND_WINDOWS_TARGET}.tar.gz.minisig\"}
       ]"
