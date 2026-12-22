@@ -982,7 +982,7 @@ if (document.addEventListener) {
     });
 }
 
-const SKILL_IDS = ["acorn", "planning", "praxis"];
+const SKILL_IDS = ["acorn", "diagrams", "planning", "praxis"];
 async function verifySkill(manifest, definition, archive, version, hash, id = "acorn", expected = null) {
     const compatible = id === "acorn" ? manifest.compatibility?.cli === version : typeof manifest.compatibility?.agents === "string";
     if (!SKILL_IDS.includes(id) || manifest.schemaVersion !== 1 || manifest.appVersion !== version || !compatible

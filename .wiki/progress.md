@@ -1,3 +1,9 @@
+## Implementation — Diagrams skill (FIG)
+- Plan: [diagrams-skill.md](features/diagrams-skill.md); active phase: none; state: FIG-01, FIG-07, FIG-10 and FIG-02 complete, uncommitted on `4e7f0f40` (origin/main pulled; wiki index conflicts resolved).
+- Verified state: `.agents/skills/diagrams/` (router `SKILL.md` about 426 tokens by chars/4, `references/style.md`, `references/pikchr.md`, labelled ACORN example in `references/examples.md`); `check_files` passes; `mdbook-pikchr` render of `workflow-map.pikchr` matches the committed SVG and all three examples render. Waza not installed, so `waza check` not run. FIG-07: `references/mermaid.md`, `assets/workflow-map.mmd` and its Mermaid 11.6.0 render `assets/workflow-map-mermaid.svg`; router about 447 tokens; GitHub/GitLab rendering not checked. FIG-10: Mermaid fences in plan Markdown; evidence in the plan; capture only at `/acorn/`.
+- FIG-02: catalog lists four skills; `SKILL_IDS` and the skills-eval suite gate added by owner decision; evidence in the plan.
+- Next action: FIG-03, FIG-04 or FIG-05; they can run in parallel.
+
 ## Implementation — Windows acornd service (ACDW)
 - Plan: [features/acornd-windows.md](features/acornd-windows.md); active phase: none (ACDW-35 accepted and pruned 2026-12-21; ACDW-17 blocked); state: ACDW-34, ACDW-12, ACDW-13 (`fdc68506`) and ACDW-26 (`0c5ecaf3`) complete and pruned; ACDW-17 is next and needs protected release signing access.
 - Authorized scope and decisions: ACDW-26 (2026-12-19) uses a named pipe through `interprocess`; the owner then replaced the server process-account check with a token HMAC challenge after it failed closed against the installed service.

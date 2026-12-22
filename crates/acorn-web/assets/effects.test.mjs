@@ -437,7 +437,7 @@ test("skill exports reject mismatched, corrupt and incomplete bundles", async ()
     const entry = { archive: planning.archive, definition: planning.definition, skillRevision: planning.skillRevision };
     assert.ok(await context.verifySkill(planning, definition, archive, "1.0", hash, "planning", entry));
     await assert.rejects(context.verifySkill(planning, definition, archive, "1.0", hash, "planning", { ...entry, skillRevision: "b".repeat(64) }), /catalog/);
-    const catalog = { schemaVersion: 1, appVersion: "1.0", skills: [{ id: "acorn" }, { id: "planning" }, { id: "praxis" }] };
+    const catalog = { schemaVersion: 1, appVersion: "1.0", skills: [{ id: "acorn" }, { id: "diagrams" }, { id: "planning" }, { id: "praxis" }] };
     assert.equal(context.verifySkillCatalog(catalog, "1.0"), catalog);
     assert.throws(() => context.verifySkillCatalog(catalog, "2.0"), /catalog/);
     assert.throws(() => context.verifySkillCatalog({ ...catalog, skills: catalog.skills.slice(1) }, "1.0"), /catalog/);

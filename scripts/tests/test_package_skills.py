@@ -88,7 +88,7 @@ class CatalogTests(unittest.TestCase):
     def test_repository_skills_package(self):
         artifacts, files, acorn = SKILLS.build(ROOT)
         catalog = json.loads(artifacts["catalog.json"])
-        self.assertEqual([entry["id"] for entry in catalog["skills"]], ["acorn", "planning", "praxis"])
+        self.assertEqual([entry["id"] for entry in catalog["skills"]], ["acorn", "diagrams", "planning", "praxis"])
         self.assertEqual(catalog["aliases"]["acorn-skill"], {"archive": "acorn-skill.zip", "skill": "acorn"})
         self.assertEqual(SKILLS.legacy(acorn, files)["acorn-skill.zip"], artifacts["acorn/acorn-skill.zip"])
         self.assertFalse(any(name.startswith(".agents/") for name in artifacts))

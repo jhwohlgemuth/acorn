@@ -96,3 +96,11 @@ mdbook build
 ```
 
 Inspect `book/examples.html`. When extracting standalone SVG, preserve its dimensions, normalize `viewbox` to `viewBox` if necessary, and set `font-family:Arial,Helvetica,sans-serif`. Inspect at the destination size before embedding in a PDF or slide. A successful build alone does not establish readable text or unobstructed arrowheads.
+
+## ACORN workflow roles
+
+This is a worked example of naming actors for one project, not a default for other projects. It records the role rules behind the Sponsor Highlights workflow map in `assets/workflow-map.pikchr`, the visual reference for ACORN workflow diagrams.
+
+In ACORN workflows, all CLI actions belong to **DEVELOPER**, including stage, inspect, apply, optional `run --index`, and report. Users submit and correct highlights. Use **DEV / REVIEWER** for shared operator duties such as downloading exports or triggering a review milestone. For other domains, adapt role names to the actual actors rather than forcing these roles onto the diagram.
+
+Acceptance for an ACORN workflow diagram adds one check: every action has the correct actor, and all ACORN commands are labeled DEVELOPER.

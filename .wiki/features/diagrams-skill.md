@@ -23,14 +23,17 @@ The owner asked for this plan on 2026-12-21 and widened it the same day to add M
 
 Inspected at `a5e836d` (clean tree) on 2026-12-21.
 
-- **Skill source.** `.agents/skills/pikchr-diagram/` holds `SKILL.md` (name `pikchr-diagram`, 1,240 words), `references/examples.md`, `assets/workflow-map.pikchr`, `assets/workflow-map.svg` and `agents/openai.yaml` (display name "Pikchr Diagrams", default prompt `$pikchr-diagram`). `.claude/skills` is a symlink to `.agents/skills`, so a rename reaches Claude Code with no second copy. No other file names `pikchr-diagram`. It was added in `0621854`.
+- **Skill source (FIG-01 done, 2026-12-21).** `.agents/skills/diagrams/` holds a router `SKILL.md` (name `diagrams`, about 426 tokens by a chars/4 estimate, so no `.waza.yaml` override), `references/style.md` (technology-neutral presentation standard), `references/pikchr.md` (Pikchr mapping, structure, rendering and acceptance), `references/examples.md` (unchanged Pikchr examples plus a labelled ACORN workflow roles example), the unchanged `assets/workflow-map.pikchr` and `assets/workflow-map.svg`, and `agents/openai.yaml` (display name "Diagrams", default prompt `$diagrams`). `check_files` from `scripts/package-skills.py` accepts the folder. Rendering `workflow-map.pikchr` with `mdbook-pikchr` reproduces the committed SVG element for element; `mdbook-pikchr` draws only the first statement of CRLF source, which `pikchr.md` now records. `.claude/skills` points at `.agents/skills`, so the rename reaches Claude Code with no second copy.
 - **ACORN-specific rules.** `SKILL.md` says every ACORN CLI action belongs to DEVELOPER and uses the Sponsor Highlights workflow as its visual reference. Those rules suit this repository but would mislead users who download the skill for other projects.
-- **Token limit.** `.waza.yaml` limits `SKILL.md` to 500 tokens by default and overrides only Planning and Praxis (1,500 each). At 1,240 words the current `SKILL.md` would fail `waza check` without trimming or an override.
+- **Token limit.** `.waza.yaml` limits `SKILL.md` to 500 tokens by default and overrides only Planning and Praxis (1,500 each); the diagrams router fits the default. Waza was not available to confirm with `waza check`.
 - **Catalog.** `scripts/package-skills.py` `SKILLS` declares `acorn`, `planning` and `praxis` and writes `target/skills/catalog.json` plus `<id>/SKILL.md`, `<id>/<id>-skill.zip` and `<id>/manifest.json`. `check_files` rejects dot-paths and links that leave the bundle; the skill's current links stay inside it. `scripts/skills-eval.py` derives its skill list from `SKILLS` and expects `tests/skills/<id>/{eval,routing,mock}.yaml` plus `graders/test_*.py`. `scripts/tests/test_package_skills.py` asserts the three IDs.
 - **Waza suites.** `tests/skills/praxis/` (two eval tasks, routing, unrelated, mock wiring, `graders/state.py` with `test_state.py`) is the closest model: executor `copilot-sdk`, `inject_skill_body: true`, a credential-free `mock` executor run. Waza v0.42.5 is not installed in this container.
 - **Browser.** `crates/acorn-web/src/util/constants/skills.rs` has `SKILLS: [(&str, &str, &str, &str); 3]`, one `Guide` per skill (`ACORN_GUIDE`, `PLANNING_GUIDE`, `PRAXIS_GUIDE`), `Guide::find` and `Guide::fragment_skill` with the three IDs. A `Guide` can carry a `Diagram` (landscape and portrait Pikchr sources), which the Skills page already renders with `PikchrDiagram`; Planning uses it. `crates/acorn-web/build.rs` copies the three skills' generated files and watches their source folders. `assets/effects.js` `SKILL_IDS` must match the catalog exactly (`verifySkillCatalog` rejects a different count). `ui.rs` About copy, `src/skill/tests/mod.rs`, `assets/effects.test.mjs`, `scripts/planning-closeout-smoke.mjs` and the `acorn-web` README name three skills.
 - **Desktop.** `crates/acorn-desktop/build.rs` copies three archives into `OUT_DIR`; `src/commands.rs` `save_skill_archive` matches three IDs. `release/contract.md`, the README and `acceptance/capability-matrix.md` and `abw-checklist.md` name three skills.
+- **Catalog (FIG-02 done, 2026-12-21).** `scripts/package-skills.py` declares `diagrams` between `acorn` and `planning`; `target/skills/catalog.json` lists four skills and `target/skills/diagrams/` holds `SKILL.md`, `diagrams-skill.zip` (68,426 bytes, SHA-256 `8492510c37886d9e9962961ac148ad805f0eb6d65e7570e32bc09f1cfde1ba0e` from an uncommitted tree, so the committed hash will differ) and `manifest.json`. Declaring a fourth skill alone would have broken two consumers, so the owner widened FIG-02 (2026-12-21): `assets/effects.js` `SKILL_IDS` now lists `diagrams`, because `verifySkillCatalog` rejects a catalog whose count differs, and `scripts/skills-eval.py` skips a declared skill until `tests/skills/<id>/eval.yaml` exists, printing a notice, so skill CI keeps passing until FIG-03 adds the suite. `.github/workflows/skills.yml` and `.gitlab-ci.yml` `.skill-paths` watch `.agents/skills/diagrams/`. `package-skills.py` and `--check`, the script unit tests (one pre-existing Windows symlink-privilege error in `test_package_acorn_skill.py` aside) and `effects.test.mjs` pass. Desktop embeds only the three older archives until FIG-05; the browser has no Diagrams tab until FIG-04.
+- **Mermaid in the workspace (FIG-10 done, 2026-12-21).** Plan Markdown now draws `mermaid` fences through `MermaidDiagram` in `src/planning/detail/render.rs` and `assets/mermaid.js`, which lazy-loads `assets/vendor/mermaid/mermaid.min.js` (an unchanged copy of `docs/mermaid.min.js`, Mermaid 11.6.0, 2,669,619 bytes; SHA-256 in `assets/NOTICE.md`; license in `assets/vendor/mermaid.LICENSE`) in strict security mode with the shared theme, one diagram at a time, as an `<img>` of the SVG with the source one disclosure away. Dark themes invert the finished image in CSS; the diagram CSS rules are shared with Pikchr. The loader adds 6 KB to every page. A Playwright capture at `/acorn/` of `rads-ontology-reasoning.md` drew all five Mermaid fences in light and dark themes with no page errors; the library was fetched once, only after that plan opened, and not for a plan without a Mermaid fence. `node --test` on `mermaid.test.mjs` and `pikchr.test.mjs`, `cargo nextest run -p acorn-web planning` (82 tests), clippy and `make web-pages` plus `make web-test-pages` at `/acorn` pass. The capture was not repeated at the root base path.
 - **Mermaid today.** The mdBook uses `mdbook-mermaid` 0.17.0 (`docs/book.toml` `[preprocessor.mermaid]`) with a vendored `docs/mermaid.min.js` (Mermaid 11.6.0, 2.7 MB) and `docs/mermaid-init.js`. Plans already use `mermaid` fences (`.wiki/features/rads-ontology-reasoning.md`, `.wiki/refactors/blaze-development-pilot/development-loop.md`), but the browser plan detail (`crates/acorn-web/src/planning/detail/render.rs`) draws only `pikchr` fences and shows every other fence, Mermaid included, as a code block. `acorn-web` vendors no Mermaid. `.github/instructions/mermaid.instructions.md` is a Copilot-only guide to the Mermaid VS Code extension, with no ACORN style.
+- **Mermaid reference (FIG-07 done, 2026-12-21).** `references/mermaid.md` maps every `style.md` value to Mermaid 11 (a first-line `%%{init}%%` block with the `base` theme, `fontFamily` set both at the top level and in `themeVariables`, one `classDef` per role with the badge colour as the border, role name first in HTML labels, solid and dashed links styled by index) and names `mmdc`, `mdbook-mermaid` and GitHub/GitLab Markdown with their limits. `assets/workflow-map.mmd` redraws the workflow map; `assets/workflow-map-mermaid.svg` (24 KB) is its Mermaid 11.6.0 render from `docs/mermaid.min.js` in headless Chromium under a host `dark` theme, which the init block overrides. Side by side with `workflow-map.svg` it uses the same ink, palette, sans-serif font and connector meaning. Found while rendering: Markdown-string labels clip bold text, a `themeVariables`-only font falls back to serif, and `linkStyle default` colours every arrowhead green; the reference avoids all three. Parity gaps Mermaid cannot close: automatic layout (one row, not the Pikchr rows), no role badge separate from the block, and no NEW oval (NEW is bold label text). GitHub and GitLab rendering of the init block was not checked, because that needs publishing a test page; FIG-06 or the owner should check it on a real page.
 - **Pikchr in the browser.** `assets/pikchr.js` draws `pikchr` fences with the vendored WebAssembly build as an `<img>` of the SVG, inverts colours on dark themes and keeps the source one disclosure away (`PikchrDiagram`).
 - **CI.** `.github/workflows/skills.yml`, `.github/workflows/acorn-web-pages.yml` and `.gitlab-ci.yml` (`.skill-paths`) list each skill's source folder in their path filters. `CONTRIBUTING.md` says "The three declared skills".
 
@@ -51,11 +54,11 @@ Inspected at `a5e836d` (clean tree) on 2026-12-21.
 
 # Dependencies and acceptance
 
-FIG-01 settles the name, folder and shared presentation standard that every later phase reads. FIG-07 (Mermaid reference) follows it and can run in parallel with FIG-02, which declares the skill in the catalog. FIG-03 (Waza suite for Pikchr) and FIG-05 (Desktop archive) need FIG-02. FIG-09 extends the Waza suite to Mermaid. FIG-04 (Skills tab) needs the catalog and both references. FIG-10 draws Mermaid fences in the workspace. FIG-06 updates the repository pointers and runs the combined checks last.
+FIG-01 settled the name, folder and shared presentation standard that every later phase reads. FIG-07 added the Mermaid reference. FIG-02 declared the skill in the catalog, with the browser ID list and a CI gate that waits for the Waza suite. FIG-03 (Waza suite for Pikchr) and FIG-05 (Desktop archive) need FIG-02. FIG-09 extends the Waza suite to Mermaid. FIG-04 (Skills tab) needs the catalog and both references. FIG-10 drew Mermaid fences in the workspace. FIG-06 updates the repository pointers and runs the combined checks last.
 
 The catalog edit in FIG-02 claims the Skill bundle and evaluation lock. FIG-04 edits `ui.rs` only in the About paragraph, so it does not need the browser Review and Format controls lock.
 
-Acceptance: every rule of the current Pikchr skill is present and no weaker (FIG-01 inventory), and the Pikchr Waza tasks keep passing after the Mermaid additions; `make skills-check` and `make skills-test` pass with four skills, including Mermaid tasks; the reference diagram rendered by Pikchr and by Mermaid uses the same palette, ink, fonts and caption style when inspected side by side; the browser Skills page shows a Diagrams tab whose workflows copy `$diagrams` prompts, whose diagram renders, and whose download matches the catalog hash at `/` and `/acorn/`; plan Markdown in the workspace draws `pikchr` and `mermaid` fences in light and dark themes without fetching Mermaid on pages that have none; Desktop saves the same archive through `save_skill_archive`.
+Acceptance: every rule of the former Pikchr skill is present and no weaker (FIG-01 inventory, kept in its PR description), and the Pikchr Waza tasks keep passing after the Mermaid additions; `make skills-check` and `make skills-test` pass with four skills, including Mermaid tasks; the reference diagram rendered by Pikchr and by Mermaid uses the same palette, ink, fonts and caption style when inspected side by side; the browser Skills page shows a Diagrams tab whose workflows copy `$diagrams` prompts, whose diagram renders, and whose download matches the catalog hash at `/` and `/acorn/`; plan Markdown in the workspace draws `pikchr` and `mermaid` fences in light and dark themes without fetching Mermaid on pages that have none; Desktop saves the same archive through `save_skill_archive`.
 
 # Validation
 
@@ -63,34 +66,12 @@ Render each reference diagram with the renderer named in its reference and inspe
 
 # Execution phases
 
-## FIG-01 — Rename and restructure the skill as diagrams
+## FIG-03 — Add the diagrams Waza suite
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `git mv .agents/skills/pikchr-diagram .agents/skills/diagrams`; `.agents/skills/diagrams/SKILL.md`, `.agents/skills/diagrams/references/style.md` (new), `.agents/skills/diagrams/references/pikchr.md` (new), `.agents/skills/diagrams/references/examples.md`, `.agents/skills/diagrams/agents/openai.yaml`, `.waza.yaml` (only if an override is needed)
-- Primary integration lock: diagrams skill source
-- Outcome: The skill is named `diagrams`; `SKILL.md` routes by technology; the technology-neutral presentation standard (palette, ink, typography, roles, captions, alt text, sizes, dark theme) lives in `references/style.md` and the Pikchr mapping, structure, rendering and acceptance rules in `references/pikchr.md`; ACORN-only role rules live in a labelled example; every relative link resolves inside the folder.
-- Focused validation: a rule inventory listing every instruction in the current `pikchr-diagram/SKILL.md` and where it now lives, with none missing or weakened; `waza check .agents/skills/diagrams` (or, without Waza, a token count of `SKILL.md` and `check_files` from `scripts/package-skills.py` on the folder); render `assets/workflow-map.pikchr` and each example block and confirm the SVGs match the current ones.
-- Handoff: Keep the rule inventory in the PR description; record the final description and token count; FIG-02 and FIG-07 become ready.
-
-## FIG-02 — Declare diagrams in the skill catalog
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: FIG-01
-- Exact write set: `scripts/package-skills.py`, `scripts/tests/test_package_skills.py`, `scripts/tests/test_skills_eval.py`, `.github/workflows/skills.yml`, `.gitlab-ci.yml` (`.skill-paths`), `CONTRIBUTING.md` (agent skill evaluations)
-- Primary integration lock: Skill bundle and evaluation
-- Outcome: `target/skills/` contains a deterministic `diagrams/` definition, archive and manifest, `catalog.json` lists four skills in order, and skill CI runs when the diagrams folder changes.
-- Focused validation: `python3 scripts/package-skills.py`, `python3 scripts/package-skills.py --check`, `python3 -m unittest discover -s scripts/tests -p 'test_*.py'`.
-- Handoff: Record the archive size and hash; FIG-03, FIG-04 and FIG-05 become ready.
-
-## FIG-03 — Add the diagrams Waza suite
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: FIG-02
-- Exact write set: `tests/skills/diagrams/eval.yaml`, `tests/skills/diagrams/routing.yaml`, `tests/skills/diagrams/mock.yaml`, `tests/skills/diagrams/tasks/create-workflow.yaml`, `tests/skills/diagrams/tasks/revise-source.yaml`, `tests/skills/diagrams/tasks/routing.yaml`, `tests/skills/diagrams/tasks/unrelated.yaml`, `tests/skills/diagrams/tasks/mock-wiring.yaml`, `tests/skills/diagrams/graders/state.py`, `tests/skills/diagrams/graders/test_state.py`
+- Exact write set: `scripts/tests/test_skills_eval.py` (drop the diagrams exception from `test_every_declared_skill_except_diagrams_has_a_suite`), `tests/skills/diagrams/eval.yaml`, `tests/skills/diagrams/routing.yaml`, `tests/skills/diagrams/mock.yaml`, `tests/skills/diagrams/tasks/create-workflow.yaml`, `tests/skills/diagrams/tasks/revise-source.yaml`, `tests/skills/diagrams/tasks/routing.yaml`, `tests/skills/diagrams/tasks/unrelated.yaml`, `tests/skills/diagrams/tasks/mock-wiring.yaml`, `tests/skills/diagrams/graders/state.py`, `tests/skills/diagrams/graders/test_state.py`
 - Primary integration lock: `tests/skills/diagrams/`
 - Outcome: An offline suite modelled on Praxis: eval tasks that create a role-labelled workflow diagram and revise an existing `.pikchr` while keeping it the source of truth; a routing task and an unrelated task (a quantitative chart request must not route here); a credential-free mock-wiring task. The grader checks the produced `.pikchr` for named blocks, role badge text, palette colours, explicit-unit stroke thickness, arrows attached to anchors and, where asked, a NEW ellipse.
 - Focused validation: `python3 -m unittest discover -s tests/skills/diagrams/graders -p 'test_*.py'`, then `make skill-test SKILL=diagrams` with Waza v0.42.5 (spec verify, preflight, mock run).
@@ -98,10 +79,10 @@ Render each reference diagram with the renderer named in its reference and inspe
 
 ## FIG-04 — Add the Diagrams tab to the browser Skills page
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: FIG-02, FIG-07
-- Exact write set: `crates/acorn-web/src/util/constants/skills.rs`, `crates/acorn-web/build.rs`, `crates/acorn-web/src/skill/tests/mod.rs`, `crates/acorn-web/src/ui.rs` (About skills paragraph only), `crates/acorn-web/assets/effects.js` (`SKILL_IDS`), `crates/acorn-web/assets/effects.test.mjs`, `crates/acorn-web/scripts/planning-closeout-smoke.mjs`, `crates/acorn-web/README.md`, `.github/workflows/acorn-web-pages.yml`, `.agents/skills/diagrams/assets/workflow-map-portrait.pikchr` (only if needed)
+- Prerequisites: none
+- Exact write set: `crates/acorn-web/src/util/constants/skills.rs`, `crates/acorn-web/build.rs`, `crates/acorn-web/src/skill/tests/mod.rs`, `crates/acorn-web/src/ui.rs` (About skills paragraph only), `crates/acorn-web/scripts/planning-closeout-smoke.mjs`, `crates/acorn-web/README.md`, `.github/workflows/acorn-web-pages.yml`, `.agents/skills/diagrams/assets/workflow-map-portrait.pikchr` (only if needed)
 - Primary integration lock: browser Skills route
 - Outcome: `SKILLS` has four entries, `DIAGRAMS_GUIDE` supplies categories, workflows (including Mermaid prompts), `pikchr` and `mermaid` topics, commitments and the workflow-map diagram, `Guide::find` and `fragment_skill` know `diagrams`, and the tab downloads the hash-checked archive.
 - Focused validation: `cargo test -p acorn-web skill`, `node --test crates/acorn-web/assets/effects.test.mjs`, `planning-closeout-smoke.mjs` at `/` and `/acorn/`, and a captured screenshot of the Diagrams tab in light and dark themes.
@@ -109,9 +90,9 @@ Render each reference diagram with the renderer named in its reference and inspe
 
 ## FIG-05 — Save the diagrams archive from Desktop
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: FIG-02
+- Prerequisites: none
 - Exact write set: `crates/acorn-desktop/build.rs`, `crates/acorn-desktop/src/commands.rs` (`save_skill_archive`), `crates/acorn-web/scripts/desktop-chat-smoke.mjs` (skills section), `crates/acorn-desktop/release/contract.md`, `crates/acorn-desktop/README.md`
 - Primary integration lock: Desktop skill archive command
 - Outcome: Desktop embeds the diagrams archive and saves it after the same catalog hash check as the other three; release contract and README list four bundled skills.
@@ -122,43 +103,21 @@ Render each reference diagram with the renderer named in its reference and inspe
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: FIG-04, FIG-05, FIG-09, FIG-10
+- Prerequisites: FIG-04, FIG-05, FIG-09
 - Exact write set: `AGENTS.md` (skills table), `ARCHITECTURE.md` (skills sentence), `.github/instructions/mermaid.instructions.md` (one pointer to `references/style.md`), `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`, this plan and its index entries
 - Primary integration lock: Skill bundle and evaluation
 - Outcome: AGENTS.md routes diagram work (Pikchr, Mermaid) to `diagrams`, the Copilot Mermaid instructions point at the shared style, the acceptance documents list four skills, `make skills-check` and `make skills-test` pass, and this plan is retired.
 - Focused validation: `make skills-check`, `make skills-test`, `python3 .agents/skills/planning/scripts/validate_wiki.py .`.
 - Handoff: Retire the plan and remove its index, network and lane rows.
 
-## FIG-07 — Add the Mermaid reference
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: FIG-01
-- Exact write set: `.agents/skills/diagrams/references/mermaid.md` (new), `.agents/skills/diagrams/assets/workflow-map.mmd` (new), `.agents/skills/diagrams/assets/workflow-map-mermaid.svg` (new), `.agents/skills/diagrams/SKILL.md` (router line only)
-- Primary integration lock: diagrams skill source
-- Outcome: A Mermaid reference that maps every `style.md` value to Mermaid 11 syntax (an `%%{init}%%` block with the `base` theme and `themeVariables`, one `classDef` per role, role name first in each label, solid and dashed link styles), says when to prefer Mermaid over Pikchr, names portable renderers (mermaid-cli, `mdbook-mermaid`, GitHub and GitLab Markdown) and their limits, and redraws the reference workflow map in Mermaid.
-- Focused validation: render `workflow-map.mmd` with the Mermaid 11.6.0 build in `docs/mermaid.min.js` in headless Chromium and inspect it next to `workflow-map.svg` for palette, ink, font and caption parity; check that GitHub's Mermaid renders it without the init block failing.
-- Handoff: Record the parity gaps Mermaid cannot close (no separate role badges, automatic layout); FIG-09 and FIG-10 use this reference.
-
-
 ## FIG-09 — Extend the Waza suite to Mermaid
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: FIG-03, FIG-07
+- Prerequisites: FIG-03
 - Exact write set: `tests/skills/diagrams/eval.yaml`, `tests/skills/diagrams/routing.yaml`, `tests/skills/diagrams/tasks/mermaid-sequence.yaml` (new), `tests/skills/diagrams/tasks/choose-technology.yaml` (new), `tests/skills/diagrams/graders/state.py`, `tests/skills/diagrams/graders/test_state.py`
 - Primary integration lock: `tests/skills/diagrams/`
 - Outcome: Tasks that ask for a Mermaid sequence diagram and for a diagram where the skill must pick the technology. The grader checks Mermaid output for the init block, the shared palette and a `classDef` per role; the choose-technology task checks the chosen format.
 - Focused validation: `python3 -m unittest discover -s tests/skills/diagrams/graders -p 'test_*.py'`, then `make skill-test SKILL=diagrams`.
 - Handoff: Record grader coverage per technology.
 
-## FIG-10 — Draw Mermaid fences in workspace plan Markdown
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: FIG-07
-- Exact write set: `crates/acorn-web/assets/vendor/mermaid/mermaid.min.js` (new, copied from the pinned release), `crates/acorn-web/assets/vendor/mermaid.LICENSE` (new), `crates/acorn-web/assets/NOTICE.md`, `crates/acorn-web/assets/mermaid.js` (new), `crates/acorn-web/assets/mermaid.test.mjs` (new), `crates/acorn-web/src/planning/detail/render.rs`, `crates/acorn-web/src/main.rs` (script tag), `crates/acorn-web/assets/app.css` (diagram rules shared with Pikchr), `Makefile` (web asset test list)
-- Primary integration lock: plan Markdown fence rendering
-- Outcome: A `mermaid` fence in plan Markdown renders through a `MermaidDiagram` component that mirrors `PikchrDiagram`: lazy-loaded vendored Mermaid in strict security mode with the shared theme, an `<img>` of the SVG, a status line on error and the source one disclosure away. Pages without a Mermaid fence never fetch it.
-- Focused validation: `node --test crates/acorn-web/assets/mermaid.test.mjs`, focused `cargo test -p acorn-web planning::detail`, and a Playwright capture of `rads-ontology-reasoning.md` in light and dark themes with a network log showing Mermaid is fetched only there.
-- Handoff: Record the added asset size; FIG-06 becomes ready once FIG-04, FIG-05 and FIG-09 are done.

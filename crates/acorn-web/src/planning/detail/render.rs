@@ -99,6 +99,21 @@ fn link(
         | Href::Unsafe(target) => rsx! { span { class: "plan-markdown-missing", title: "Link blocked: {target}", {label.into_iter()} } },
     }
 }
+/// A Mermaid diagram, drawn in the browser by `assets/mermaid.js` from `source` in Mermaid's strict security level. The
+/// source stays one disclosure away, and is shown open when the diagram cannot be drawn.
+#[component]
+pub(crate) fn MermaidDiagram(source: String, label: String) -> Element {
+    rsx! {
+        figure { class: "plan-detail-mermaid", "data-mermaid-state": "pending",
+            div { class: "plan-detail-mermaid-canvas", role: "img", "aria-label": "Mermaid diagram {label}" }
+            p { class: "plan-detail-mermaid-error small", role: "status", "aria-live": "polite" }
+            details { class: "plan-detail-mermaid-source",
+                summary { "Diagram source" }
+                pre { class: "plan-detail-source", tabindex: "0", code { "{source}" } }
+            }
+        }
+    }
+}
 /// A Pikchr diagram, drawn in the browser by `assets/pikchr.js` from `source`. The source stays one disclosure away,
 /// and is shown open when the diagram cannot be drawn.
 #[component]
@@ -135,6 +150,9 @@ pub(super) fn view(
         | Node::Code(text) => rsx! { code { "{text}" } },
         | Node::CodeBlock(language, text) if fence_language(language) == "pikchr" => {
             rsx! { PikchrDiagram { source: text.clone(), label: "in this document" } }
+        }
+        | Node::CodeBlock(language, text) if fence_language(language) == "mermaid" => {
+            rsx! { MermaidDiagram { source: text.clone(), label: "in this document" } }
         }
         | Node::CodeBlock(language, text) => rsx! { CodeBlock { text: text.clone(), language: fence_language(language) } },
         | Node::Emphasis(nodes) => rsx! { em { {children(nodes)} } },

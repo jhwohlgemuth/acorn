@@ -1,0 +1,22 @@
+%%{init: {"theme": "base", "fontFamily": "Arial, Helvetica, sans-serif", "themeVariables": {"background": "#FFFFFF", "primaryColor": "#E8F1FB", "primaryTextColor": "#183C43", "primaryBorderColor": "#183C43", "textColor": "#183C43", "lineColor": "#00662C", "fontFamily": "Arial, Helvetica, sans-serif", "fontSize": "16px"}, "flowchart": {"curve": "linear", "htmlLabels": true}}}%%
+flowchart LR
+    E("<b>USER</b><br/><b>My submissions</b><br/>Edit selected<br/>Latest confirmed highlight"):::user
+    C("<b>USER</b><br/><b>Save correction</b><br/>New receipt ID<br/>Links original + previous"):::user
+    S("<b>NEW</b> · <b>USER</b><br/><b>Submit highlight</b><br/>New highlight"):::user
+    SL("<b>AUTOMATED</b><br/><b>Keep every receipt</b><br/>Receipt export + Teams<br/>Logbook: every 5 min"):::automated
+    SD("<b>DEV / REVIEWER</b><br/><b>Download JSONL</b><br/>All originals + corrections<br/>Check export freshness"):::reviewer
+    R("<b>DEVELOPER</b><br/><b>Stage + inspect</b><br/>Review latest content"):::developer
+    A("<b>DEVELOPER</b><br/><b>Apply</b><br/>Confirm changes"):::developer
+    P("<b>DEVELOPER</b><br/><b>run --index</b><br/>Optional promotion"):::developer
+    F("<b>DEVELOPER</b><br/><b>Report</b><br/>New local PDF"):::developer
+    N("<b>DEV / REVIEWER</b><br/><b>OWNER-TRIGGERED MILESTONES</b><br/>Teams: workspace created / no report changes<br/>Email: review requested / report ready / actionable failure"):::reviewer
+    E --> C --> SL
+    S --> SL --> SD --> R --> A --> P --> F
+    A -.-> N
+    F -.-> N
+    classDef user fill:#E8F1FB,stroke:#205795,stroke-width:2px,color:#183C43
+    classDef automated fill:#E7F3E9,stroke:#00662C,stroke-width:2px,color:#183C43
+    classDef developer fill:#F3F0FF,stroke:#62408A,stroke-width:2px,color:#183C43
+    classDef reviewer fill:#FFF4D6,stroke:#805A0B,stroke-width:2px,color:#183C43
+    linkStyle 0,1,2,3,4,5,6,7 stroke:#00662C,stroke-width:2px
+    linkStyle 8,9 stroke:#506A70,stroke-width:2px,stroke-dasharray:6 4

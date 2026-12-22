@@ -2,6 +2,7 @@
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
+import tempfile
 import unittest
 
 
@@ -17,11 +18,23 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(module.selected([".agents/skills/praxis/SKILL.md"]), ["praxis"])
 
     def test_shared_change_selects_all(self):
-        self.assertEqual(module.selected([".github/workflows/skills.yml"]), sorted(module.SKILLS))
-        self.assertEqual(module.selected([".gitlab-ci.yml"]), sorted(module.SKILLS))
+        self.assertEqual(module.selected([".github/workflows/skills.yml"]), module.evaluated())
+        self.assertEqual(module.selected([".gitlab-ci.yml"]), module.evaluated())
 
     def test_unrelated_change_selects_none(self):
         self.assertEqual(module.selected(["README.md"]), [])
+
+    def test_skill_without_suite_is_not_selected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "praxis").mkdir()
+            (root / "praxis" / "eval.yaml").write_text("name: praxis\n")
+            self.assertEqual(module.evaluated(root), ["praxis"])
+            self.assertEqual(module.selected([".gitlab-ci.yml"], root), ["praxis"])
+            self.assertEqual(module.selected([".agents/skills/diagrams/SKILL.md"], root), [])
+
+    def test_every_declared_skill_except_diagrams_has_a_suite(self):
+        self.assertEqual(sorted(set(module.SKILLS) - set(module.evaluated())), ["diagrams"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Diagrams"
+  short_description: "Create role-labeled Pikchr and Mermaid diagrams in one style"
+  default_prompt: "Use $diagrams to create a readable workflow diagram with explicit roles and clean arrows."

@@ -6,6 +6,7 @@ on:
       - .waza.yaml
       - tests/skills/**
       - crates/acorn-cli/assets/skills/acorn/**
+      - .agents/skills/diagrams/**
       - .agents/skills/planning/**
       - .agents/skills/praxis/**
       - scripts/skills-eval.py

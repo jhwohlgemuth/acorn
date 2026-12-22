@@ -25,12 +25,18 @@ def run(*args, env=None):
     subprocess.run(args, cwd=ROOT, env=env, check=True)
 
 
-def selected(paths):
+def evaluated(root=EVAL):
+    """Declared skills that have a Waza suite; a newly declared skill joins once its eval.yaml exists."""
+    return sorted(skill for skill in SKILLS if (root / skill / "eval.yaml").is_file())
+
+
+def selected(paths, root=EVAL):
     paths = set(paths)
     shared = any(path in {".gitlab-ci.yml", ".waza.yaml", "Makefile", ".github/workflows/skills.yml"} or path.startswith(("scripts/skills-eval.py", "scripts/package-skills.py", "tests/skills/shared/")) for path in paths)
+    suites = evaluated(root)
     if shared:
-        return sorted(SKILLS)
-    return sorted(skill for skill, source in SKILLS.items() if any(path.startswith((source + "/", f"tests/skills/{skill}/")) for path in paths))
+        return suites
+    return sorted(skill for skill, source in SKILLS.items() if skill in suites and any(path.startswith((source + "/", f"tests/skills/{skill}/")) for path in paths))
 
 
 def main():
@@ -47,7 +53,12 @@ def main():
         parser.error("--skill is required for interactive and model-backed runs")
     if args.action == "real" and not args.model:
         parser.error("--model is required for opt-in model-backed runs")
-    skills = [args.skill] if args.skill else sorted(SKILLS)
+    suites = evaluated()
+    if args.skill and args.skill not in suites:
+        parser.error(f"{args.skill} has no Waza suite yet (tests/skills/{args.skill}/eval.yaml)")
+    for skill in sorted(set(SKILLS) - set(suites)):
+        print(f"{skill}: declared without a Waza suite; skipped until tests/skills/{skill}/eval.yaml exists")
+    skills = [args.skill] if args.skill else suites
     if args.action in {"check", "test"}:
         run(sys.executable, "scripts/package-skills.py")
         run(sys.executable, "scripts/package-skills.py", "--check")

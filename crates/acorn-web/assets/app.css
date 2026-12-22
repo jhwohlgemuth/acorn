@@ -2328,18 +2328,19 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 .workspace button.plan-markdown-link:hover{background:none;text-decoration-thickness:2px}
 .plan-detail-source{max-height:420px;margin:0 0 12px;padding:10px;overflow:auto;border:1px solid var(--border);border-radius:6px;background:var(--canvas);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .plan-detail-assets li{display:flex;flex-direction:column;gap:8px;margin:0;padding:10px;border:1px solid var(--border);border-radius:8px}
-.plan-detail-assets li>:is(.plan-detail-source,.plan-detail-pikchr){margin-bottom:0}
+.plan-detail-assets li>:is(.plan-detail-source,.plan-detail-pikchr,.plan-detail-mermaid){margin-bottom:0}
 .plan-detail-assets li:focus{outline:2px solid var(--focus);outline-offset:2px}
 .plan-detail-assets .actions{display:flex;flex-wrap:wrap;gap:8px}
 .plan-detail-pdf{width:100%;height:min(70vh,640px);border:1px solid var(--border);border-radius:6px}
-.plan-detail-pikchr{margin:0 0 12px}
-.plan-detail-pikchr-canvas{display:flex;justify-content:center;padding:12px;overflow:auto;border:1px solid var(--border);border-radius:6px;background:var(--canvas)}
-.plan-detail-pikchr-canvas img{display:block;max-width:100%;height:auto}
-.plan-detail-pikchr:not([data-pikchr-state=ready]) .plan-detail-pikchr-canvas{display:none}
-.plan-detail-pikchr-error{margin:0 0 8px;color:#eb858c;white-space:pre-wrap}
-:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .plan-detail-pikchr-error{color:#9b332d}
-.plan-detail-pikchr-error:empty{display:none}
-.plan-detail-pikchr-source>summary{margin:6px 0;color:var(--muted);font-size:12px;cursor:pointer}
+:is(.plan-detail-pikchr,.plan-detail-mermaid){margin:0 0 12px}
+:is(.plan-detail-pikchr-canvas,.plan-detail-mermaid-canvas){display:flex;justify-content:center;padding:12px;overflow:auto;border:1px solid var(--border);border-radius:6px;background:var(--canvas)}
+:is(.plan-detail-pikchr-canvas,.plan-detail-mermaid-canvas) img{display:block;max-width:100%;height:auto}
+.plan-detail-pikchr:not([data-pikchr-state=ready]) .plan-detail-pikchr-canvas,.plan-detail-mermaid:not([data-mermaid-state=ready]) .plan-detail-mermaid-canvas{display:none}
+.plan-detail-mermaid[data-mermaid-dark] .plan-detail-mermaid-canvas img{filter:invert(1) hue-rotate(180deg)}
+:is(.plan-detail-pikchr-error,.plan-detail-mermaid-error){margin:0 0 8px;color:#eb858c;white-space:pre-wrap}
+:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.plan-detail-pikchr-error,.plan-detail-mermaid-error){color:#9b332d}
+:is(.plan-detail-pikchr-error,.plan-detail-mermaid-error):empty{display:none}
+:is(.plan-detail-pikchr-source,.plan-detail-mermaid-source)>summary{margin:6px 0;color:var(--muted);font-size:12px;cursor:pointer}
 .plan-detail-assets li{cursor:zoom-in;transition:border-color .12s}
 .plan-detail-assets li:hover{border-color:var(--link)}
 .plan-detail-asset-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
@@ -2362,7 +2363,7 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 .slideshow .slideshow-close{position:absolute;top:10px;right:16px;z-index:2;width:40px;height:40px;min-height:0;opacity:1}
 @media(max-width:600px){.slideshow{padding:56px 6px 12px}}
 @media(forced-colors:active){.slideshow-backdrop{background:Canvas}.slideshow-note,.slideshow-carousel figcaption{color:CanvasText}.workspace .slideshow .slideshow-close{border:1px solid ButtonText}}
-@media(forced-colors:active){.plan-markdown img,.plan-detail-image,.plan-detail-source,.plan-detail-pdf,.plan-detail-pikchr-canvas,.plan-detail-assets li,.plan-detail-commands li,.plan-detail-command-prompt{border-color:CanvasText}.plan-markdown-missing,.plan-markdown-html{color:GrayText}.plan-markdown-link{color:LinkText}}
+@media(forced-colors:active){.plan-markdown img,.plan-detail-image,.plan-detail-source,.plan-detail-pdf,.plan-detail-pikchr-canvas,.plan-detail-mermaid-canvas,.plan-detail-assets li,.plan-detail-commands li,.plan-detail-command-prompt{border-color:CanvasText}.plan-markdown-missing,.plan-markdown-html{color:GrayText}.plan-markdown-link{color:LinkText}}
 .details-related small{display:block;color:var(--muted);margin-top:5px}
 .details-empty{text-align:center;color:var(--muted);font-size:13px;line-height:1.7;padding:30px 12px}
 .details-empty>.nav-icon{width:28px;height:28px;color:var(--focus)}

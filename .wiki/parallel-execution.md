@@ -43,9 +43,9 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | DRN-06 then DRN-12; serialize with BWA-03 route acceptance. |
 | RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-11 serializes with TPL-06 acceptance. |
 | map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | Accepted 2026-12-21 in Chromium, Firefox and WebKit (DRN-03); DRN-13 adds drone runs. |
-| diagrams skill source | `.agents/skills/diagrams/` (renamed from `pikchr-diagram`) | FIG-01 owns the rename and restructure; later FIG phases read it. |
+| diagrams skill source | `.agents/skills/diagrams/` | FIG-01 renamed and restructured it and FIG-07 added the Mermaid reference; FIG-04 may add a portrait map only. |
 | browser Skills route | `crates/acorn-web/src/util/constants/skills.rs`, `src/skill/`, `assets/effects.js` skill IDs and the skills smoke | FIG-04 owns it; serialize with other Skills page edits. |
-| plan Markdown fence rendering | `crates/acorn-web/src/planning/detail/render.rs` fence dispatch and its figure components | FIG-10 owns it. |
+| plan Markdown fence rendering | `crates/acorn-web/src/planning/detail/render.rs` fence dispatch and its figure components | FIG-10 added Mermaid fences; serialize further fence changes. |
 | Desktop skill archive command | `crates/acorn-desktop/build.rs` skill copies and `save_skill_archive` | FIG-05 owns it. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
@@ -60,7 +60,9 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
 | DRN-05 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | map model staging |
-| FIG-01 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | diagrams skill source |
+| FIG-03 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | `tests/skills/diagrams/` |
+| FIG-04 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | browser Skills route |
+| FIG-05 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | Desktop skill archive command |
 | DRN-08 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | project-aware geospatial DTO and Cesium selection state |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |

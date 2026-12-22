@@ -24,6 +24,7 @@ import zipfile
 
 SKILLS = (
     ("acorn", "crates/acorn-cli/assets/skills/acorn"),
+    ("diagrams", ".agents/skills/diagrams"),
     ("planning", ".agents/skills/planning"),
     ("praxis", ".agents/skills/praxis"),
 )

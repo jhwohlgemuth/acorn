@@ -369,6 +369,7 @@ fn app() -> Element {
         document::Link { rel: "license", title: "Simple Icons license", href: asset!("/assets/vendor/simple-icons.LICENSE") }
         document::Link { rel: "license", title: "KaTeX license", href: asset!("/assets/vendor/katex.LICENSE") }
         document::Link { rel: "license", title: "Pikchr license", href: asset!("/assets/vendor/pikchr/LICENSE") }
+        document::Link { rel: "license", title: "Mermaid license", href: asset!("/assets/vendor/mermaid.LICENSE") }
         document::Link { id: "app-stylesheet", rel: "stylesheet", href: asset!("/assets/app.css") }
         document::Script { src: asset!("/assets/debug-log.js") }
         document::Script { src: asset!("/assets/url-state.js") }
@@ -384,6 +385,7 @@ fn app() -> Element {
         document::Script { src: asset!("/assets/syntax.js"), "data-prism": asset!("/assets/vendor/prism.js") }
         document::Script { src: asset!("/assets/complexity-math.js"), "data-katex": asset!("/assets/vendor/katex.min.js") }
         document::Script { src: asset!("/assets/pikchr.js"), "data-pikchr": asset!("/assets/vendor/pikchr") }
+        document::Script { src: asset!("/assets/mermaid.js"), "data-mermaid": asset!("/assets/vendor/mermaid") }
         if restored() {
             if recovery_timed_out() {
                 div { class: "startup-recovery-warning error", role: "alert",

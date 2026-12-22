@@ -209,6 +209,7 @@ test-docs:
 .skill-paths: &skill-paths
   - .gitlab-ci.yml
   - .waza.yaml
+  - .agents/skills/diagrams/**/*
   - .agents/skills/planning/**/*
   - .agents/skills/praxis/**/*
   - Makefile
