@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web]
 tags: [feature, rads, ontology, reasoning, owl, shacl, provenance, enrichment, graph, documentation]
-status: ready
+status: planned
 execution: phased
 phase_budget_hours: 5
 ---
@@ -21,7 +21,7 @@ Under [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md), 
 
 The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology/mod.rs) consumes the same typed inputs as the display graph. The reference checks compare the entire fixture closure with and without 15 redundant mappings, run the entailment query, exercise 20 negative SHACL cases and two completeness warnings, and check all 66 migration mappings. Product integration and parity remain open.
 
-- [Ontology](../../docs/src/_assets/ontology/rads.owl), [shapes](../../docs/src/_assets/ontology/rads-shapes.ttl), [fixture](../../docs/src/_assets/ontology/rads-entailment-fixture.ttl), [ASK](../../docs/src/_assets/ontology/rads-entailment-tests.sparql) and [migration](../../docs/src/_assets/ontology/rads-v1-migration.sparql) are checked by the [reference runner](../../scripts/qa/ontology.py). Keep Java, ROBOT, uv and Python in development and CI only.
+- [Ontology](../../docs/src/_assets/ontology/rads.owl), [shapes](../../docs/src/_assets/ontology/rads-shapes.ttl), [fixture](../../docs/src/_assets/ontology/rads-entailment-fixture.ttl), [ASK](../../docs/src/_assets/ontology/rads-entailment-tests.sparql) and [migration](../../docs/src/_assets/ontology/rads-v1-migration.sparql) are checked by the [reference runner](../../scripts/qa/ontology.py). Keep Java, ROBOT, uv and Python in development and CI only. Since 2026-12-21 the `test-ontology` job in [`.gitlab-ci.yml`](../../.gitlab-ci.yml) runs `make ontology` on the default branch and on merge requests touching these assets, `scripts/qa/`, the `Makefile` or the Rust semantic consumers. It pins Java (Temurin JRE image digest), uv and Python, caches by lockfile and ROBOT digest, and requires all four PASS lines. [CONTRIBUTING](../../CONTRIBUTING.md#ontology-checks-in-ci) documents clean setup and cache refresh. Local cold, warm and drift-failure runs passed; no GitLab runner log exists yet.
 - The [v1 guide](../../docs/src/concepts/rads-ontology.md) (2026-12-21) links all five assets, walks through Ontology Playground and the runner's migrate, reason, ASK and validate steps, and works four questions whose answers the entailment ASK pins. It labels CLI, evaluator and Graph paths as planned.
 - [RAD metadata](../../crates/acorn-schema/src/standard/rads/mod.rs) carries roles, funders, outputs, resources and subjects. An [award](../../crates/acorn-schema/src/standard/rads/output.rs) can omit its title. A missing award title or output identifier triggers a completeness warning. Authoring accepts those warnings and strict exports require resolution. A valid source record can have an incomplete semantic projection.
 - [GraphRecord and ResearchGraph](../../crates/acorn-schema/src/standard/rads/graph.rs) retain source identity and authored field paths. [Existing Turtle](../../crates/acorn-schema/src/standard/rads/graph_rdf.rs) uses `urn:acorn:graph:` terms. [Graph tests](../../crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs) pin that export. The [browser](../../crates/acorn-web/src/research_graph.rs) sends edge endpoints to undirected analysis. Feeding closure edges into this calculation would change centrality.
@@ -224,22 +224,11 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 # Coordination and acceptance
 
-- Start RDO-02 independently against the existing assets. ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications, dPID and [GPH-07](browser-research-graph.md) live acceptance do not block local RADS work.
+- ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications, dPID and [GPH-07](browser-research-graph.md) live acceptance do not block local RADS work.
 - Serialize graph edits with ORN-06 and GPH, CLI edits with ORN-07, workflow edits with [AEN](automatic-rad-enrichment.md) and [ENR](../refactors/core/research-activity-enrichment-integration.md). They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
 - Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, rejection of stale writes, reprojection after save, accessibility, bounded execution, preserved graph metrics and legacy export compatibility. CI must detect rule, mapping, shape and fixture drift.
 
 # Execution phases
-
-## RDO-02 — Enforce the existing reference suite in CI
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `.gitlab-ci.yml`, `CONTRIBUTING.md`
-- Primary integration lock: CI/build
-- Outcome: Add a pinned uv, Python and Java job for merge requests touching ontology assets, QA files, the Makefile or semantic consumers, and the default branch. Cache by lockfile and ROBOT digest. Preserve checksum verification and fail on nonzero status. Document clean setup and cache refresh.
-- Focused validation: Validate the merged CI configuration and run `make ontology` cold and warm. In a disposable copy, verify a changed mapping and a bad jar each fail. Separate unavailable runner evidence from a local pass.
-- Handoff: Retain job logs for all four checks. No runtime dependency enters the shipped binaries.
 
 ## RDO-03 — Generate a versioned portable vocabulary
 
@@ -454,7 +443,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RDO-02, RDO-10 and RDO-21
+- Prerequisites: RDO-10 and RDO-21
 - Exact write set: `.gitlab-ci.yml`, `Makefile`, `crates/acorn-web/src/tests/operations_wasm.rs`, `scripts/qa/ontology.py`, `.wiki/features/rads-ontology-reasoning.md`, `.wiki/features/ontology-reasoning/index.md`, `.wiki/features/knowledge-graph-concepts.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: CI/build
 - Outcome: Wire equivalent fixtures and the default/skip matrix into CI. Compare normalized assertions, scoped closure, forbidden triples and shape codes against the Python reference. Compare proof IDs and premise chains between native and WASM. Publish scope, incomplete cases, runtime and size measurements. Gate forbidden transitions with the RDO-13 doctests and require the RDO-14 guarded save tests.

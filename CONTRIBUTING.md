@@ -266,6 +266,33 @@ The last three tasks run separately from `make ontology`. To see the asserted fa
 
 The [Rust projection](./crates/acorn-schema/src/standard/rads/ontology/mod.rs) exports the provider, discovery time and an opaque lookup key for accepted logbook discoveries. Raw lookup fields and local paths stay in the record. Both RDF exports use opaque node IDs. Regenerate saved display-graph exports before comparing node IDs with a new export. Authored titles, identifiers and labels remain visible. See the [diagrams and worked questions](./.wiki/features/rads-ontology-reasoning.md#how-to-read-the-graph) for current coverage and the planned CLI and browser integration.
 
+#### Ontology checks in CI
+
+The `test-ontology` job in [`.gitlab-ci.yml`](./.gitlab-ci.yml) runs `make ontology` on every default-branch pipeline. It also runs for merge requests that change ontology assets, `scripts/qa/`, the `Makefile`, `.gitlab-ci.yml`, the Rust projection under `crates/acorn-schema/src/standard/rads/ontology/` or `crates/acorn-schema/src/knowledge/`. The job pins its tools:
+
+- Java: the Temurin 25.0.5 JRE image, by digest.
+- uv: version 0.12.10, verified against the SHA-256 recorded in the job.
+- Python: 3.12.8, managed by uv.
+
+The job fails on any nonzero status and requires all four `PASS` lines. It keeps `target/ontology-report.log` as an artifact for 30 days. Java, ROBOT, uv and Python stay development and CI tools. None of them enters a shipped binary.
+
+To reproduce the job from a clean state, point uv at empty directories, remove the cached jar and run the suite twice. The first run downloads Python, the locked packages and ROBOT. The second must finish without downloading anything.
+
+```sh
+rm -rf target/ontology target/ontology-ci
+export UV_CACHE_DIR="$PWD/target/ontology-ci/uv" UV_PYTHON_INSTALL_DIR="$PWD/target/ontology-ci/python"
+export UV_PYTHON=3.12.8 UV_PYTHON_PREFERENCE=only-managed
+make ontology
+make ontology
+```
+
+The job keeps two caches. The ROBOT cache holds `target/ontology/` and is keyed by `ROBOT_SHA256`. The uv cache holds the package and Python caches and is keyed by the uv version, the Python version and `scripts/qa/ontology.py.lock`. The runner checks the jar's SHA-256 before every use, so a corrupt or replaced cached jar fails the job instead of being trusted. To refresh a cache, change what its key is built from:
+
+- **ROBOT upgrade:** update `ROBOT_VERSION` and `ROBOT_SHA256` in [`scripts/qa/ontology.py`](./scripts/qa/ontology.py), then set the same `ROBOT_SHA256` in the job. The job fails when the two digests differ.
+- **Python dependencies:** edit the script header, then run `uv lock --script scripts/qa/ontology.py` to rewrite the lockfile.
+- **uv or Python:** change `UV_VERSION` and both `UV_SHA256_*` values, or `UV_PYTHON`. Take the digests from the `.sha256` files on the uv release page.
+- **Damaged cache:** use **Clear runner caches** on the project's **Build › Pipelines** page.
+
 #### Evaluate extraction offline
 
 Run `make ontology` once to populate the Python cache. To reproduce the [extraction experiment](./.wiki/features/rads-ontology-reasoning.md#offline-discovery-evaluation), install the pinned [Ontology Anything revision](https://github.com/gogoymh/ontology-anything/tree/7f6eedcb1da5a9fb4a8ee4c912292d7456b44f42) with default features. The v0.1.0 release binary lacks the required schema command.
