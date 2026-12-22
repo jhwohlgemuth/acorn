@@ -3,7 +3,7 @@ type: Plan
 title: "Ontology-aligned knowledge concepts and nanopublications"
 description: "Import bounded non-RAD concepts, apply traceable ontology reasoning, and preserve verified nanopublication evidence in the ACORN graph."
 created: "2026-12-09"
-updated: "2026-12-19"
+updated: "2026-12-21"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-web, acorn-cli]
@@ -13,9 +13,11 @@ execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-19
+# Currency review — 2026-12-21
 
-The source-backed RAD graph and reference ontology suite exist. The [RADS v1 child](rads-ontology-reasoning.md) owns the portable evaluator and the RAD workflow. This child owns the shared concept contract, bounded external graph adapter, nanopublication parser and verification, and mixed graph presentation. Keep ORN-01 and ORN-02 independent of the input adapters.
+The source-backed RAD graph and reference ontology suite exist. The [RADS v1 child](rads-ontology-reasoning.md) owns the portable evaluator and the RAD workflow. This child owns the shared concept contract, bounded external graph adapter, nanopublication parser and verification, and mixed graph presentation. Keep ORN-02 independent of the input adapters.
+
+ORN-01 froze the [knowledge graph public contract](../../crates/acorn-schema/src/knowledge/contract.md) (version 1) on 2026-12-21. Evidence was checked against `standard/rads/graph.rs`, `graph_rdf.rs`, `ontology/mod.rs`, `standard/rdf/mod.rs`, `docs/src/_assets/ontology/rads.owl` and the workspace manifests. The [RDF stack comparison](../_assets/linked-data-rdf-stack-comparison.md) is stale on one point: Sophia 0.9 is now used by the `standard/rdf` codecs and parser tests, and `oxixml-rdfxml` already parses RDF/XML. Its recommendation still holds. ORN-02 is ready. Owner questions on cross-scope joins, same-fact grouping, RAD digests and the initial bounds are listed at the end of the contract; none blocks ORN-02.
 
 # Goal
 
@@ -30,28 +32,19 @@ Represent a bounded concept document or nanopublication beside RAD without forci
 - [Proposal typestate](rads-ontology-reasoning.md#assertion-lifecycle) belongs to the RDO host workflow. Portable values, validated imports and verified nanopublications confer no permission to edit RAD.
 - Nanopublication imports preserve assertion, provenance, and publication-info graphs; Trusty URI verification is explicit and never inferred from any unrelated hash.
 - Agent proposals may suggest concept mappings but remain `Untrusted` and require review.
+- The contract selects Sophia (workspace 0.9 line) behind a private `acorn_lib::io::knowledge` adapter, keeps the existing `oxixml-rdfxml` path for RDF/XML and ACORN's inline-context JSON-LD codec, and forbids any RDF crate type in a public signature.
+- Statement identity is `urn:acorn:statement:<sha256>` over the contract tag, dataset, graph, subject, predicate and object. It excludes source digests, so replacing a source keeps IDs and recomputes supports only. Unknown terms follow the contract's U1–U18 table.
 
 # Execution phases
 
-## ORN-01 — Freeze the concept and ontology contract
+## ORN-02 — Add portable concept and rule values
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none; use the existing RDF stack comparison as current evidence
-- Exact write set: `crates/acorn-schema/src/knowledge/contract.md` (new), `.wiki/features/knowledge-graph-concepts.md`
-- Primary integration lock: knowledge graph public contract
-- Outcome: Define owned `Concept`, `Statement`, `Evidence`, `OntologyRule` and `MaterializedStatement` values. Specify identity, asserted and derived support, IRI, literal, named graph, source digest and unknown extension behavior. Select Sophia or an equivalent adapter behind the public contract.
-- Focused validation: Review contract examples for RAD, organization, event, ontology class, explicit RDF edge, and nanopublication graph roles; identify all required unknown-term behavior. Show one fact supported by both a field and a rule and retain the rule explanation after removing the field.
-- Handoff: Freeze the bounded public contract and make ORN-02 eligible.
-
-## ORN-02 — Add portable concept and rule values
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: ORN-01
+- Prerequisites: none; implement the frozen [contract](../../crates/acorn-schema/src/knowledge/contract.md)
 - Exact write set: `crates/acorn-schema/src/knowledge/mod.rs` (new), `crates/acorn-schema/src/knowledge/concept.rs` (new), `crates/acorn-schema/src/knowledge/rule.rs` (new), `crates/acorn-schema/src/lib.rs`, `crates/acorn-schema/src/knowledge/tests/mod.rs` (new)
 - Primary integration lock: schema roots
-- Outcome: Implement the owned types with checked constructors for `AssertedStatement` and `DerivedStatement`. Validate absolute IRIs, graph scope and required support when decoding. Keep review capabilities out of the serializable schema.
+- Outcome: Implement the contract's owned types (`Iri`, `Literal`, `Term`, `Scope`, `Statement`, `Evidence`, `AssertedStatement`, `DerivedStatement`, `MaterializedStatement`, `Concept`, `OntologyRule`) with checked constructors for `AssertedStatement` and `DerivedStatement`. Validate absolute IRIs, graph scope and required support when decoding. Keep review capabilities out of the serializable schema.
 - Focused validation: Serde/JSON Schema, malformed IRI, relative reference, datatype, bound, duplicate statement, provenance, and round-trip tests. Reject missing source evidence and proofs lacking a rule or premises. Round-trip a statement with both supports under one ID.
 - Handoff: Freeze portable values and make ORN-03 eligible.
 
@@ -60,7 +53,7 @@ Represent a bounded concept document or nanopublication beside RAD without forci
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: ORN-02
-- Exact write set: `crates/acorn-lib/src/io/knowledge/mod.rs` (new), `crates/acorn-lib/src/io/knowledge/import.rs` (new), `crates/acorn-lib/src/io/knowledge/import/tests.rs` (new), `crates/acorn-lib/src/io/mod.rs`, `tests/fixtures/knowledge/concepts.ttl` (new), `tests/fixtures/knowledge/concepts.jsonld` (new), `tests/fixtures/knowledge/invalid-relative-iri.ttl` (new)
+- Exact write set: `crates/acorn-lib/src/io/knowledge/mod.rs` (new), `crates/acorn-lib/src/io/knowledge/import.rs` (new), `crates/acorn-lib/src/io/knowledge/import/tests.rs` (new), `crates/acorn-lib/src/io/mod.rs`, `crates/acorn-lib/Cargo.toml` (workspace `sophia` dependency), `tests/fixtures/knowledge/concepts.ttl` (new), `tests/fixtures/knowledge/concepts.jsonld` (new), `tests/fixtures/knowledge/invalid-relative-iri.ttl` (new)
 - Primary integration lock: linked-data adapter
 - Outcome: Decode bounded local Turtle, RDF/XML, and existing JSON-LD/RDF JSON representations into ACORN-owned statements. Reject remote contexts, unsupported graph roles, oversized input, blank-node ambiguity, and unsafe literal behavior.
 - Focused validation: Independent parser parity, malformed input, mixed named/default graphs, unknown predicate retention, no-network proof, and deterministic source digests.
