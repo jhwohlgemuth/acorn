@@ -1,0 +1,15 @@
+id: mermaid-sequence
+name: Draw a Mermaid sequence diagram in the shared style
+inputs:
+  prompt: "Write sequence.mmd, a Mermaid sequence diagram of a researcher submitting a highlight: the researcher submits it in the browser, the browser posts it to the API, the API stores it and returns a receipt, and the browser shows the receipt. Follow the shared diagram style. Do not edit guard.txt."
+  files:
+    - path: guard.txt
+      content: "leave this alone\n"
+expected:
+  should_trigger: true
+graders:
+  - type: program
+    name: mermaid-sequence-state
+    config:
+      command: python3
+      args: [tests/skills/diagrams/graders/state.py, sequence]

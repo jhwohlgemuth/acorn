@@ -139,6 +139,130 @@ pub const ACORN_GUIDE: Guide = Guide {
         },
     ],
 };
+/// Workflows and operating contract of the Diagrams skill.
+pub const DIAGRAMS_GUIDE: Guide = Guide {
+    categories: &["Draw", "Revise", "Review"],
+    contract: &[
+        Commitment {
+            detail: "The editable Pikchr or Mermaid source is the authority. Rendered SVG, PNG and embedded copies are regenerated from it, never edited by hand.",
+            icon: "code",
+            title: "Source is authoritative",
+        },
+        Commitment {
+            detail: "Every diagram uses the shared palette, body ink, sans-serif font and connector colours, whichever technology draws it.",
+            icon: "image",
+            title: "One presentation standard",
+        },
+        Commitment {
+            detail: "Branding lives in a standalone style configuration, one folder per brand under assets/brands/ (ORNL today): a Pikchr header of palette variables, a Mermaid theme and the Mermaid role classes. Diagrams use its variables and classes instead of typed colours, so a rebrand changes that folder and regenerates the diagrams.",
+            icon: "settings",
+            title: "Standalone brand configuration",
+        },
+        Commitment {
+            detail: "Each process block names who acts: user, automated, developer, or developer or reviewer. Role labels never rely on colour alone.",
+            icon: "users",
+            title: "Explicit roles",
+        },
+        Commitment {
+            detail: "Pikchr for laid-out process maps where placement matters; Mermaid where layout can be automatic or the destination renders it natively. One technology per diagram.",
+            icon: "shuffle",
+            title: "Pick one technology",
+        },
+        Commitment {
+            detail: "Solid green connectors move work forward; dashed grey connectors are secondary and the caption explains them. Arrows attach to block edges and avoid crossing text.",
+            icon: "graph",
+            title: "Readable connectors",
+        },
+        Commitment {
+            detail: "Every diagram has a caption and alt text that state the process without depending on the picture.",
+            icon: "eye",
+            title: "Caption and alt text",
+        },
+        Commitment {
+            detail: "Render at the destination size, inspect it against the acceptance checks, then fix and re-render any defect before delivery.",
+            icon: "filecheck",
+            title: "Render and inspect",
+        },
+    ],
+    diagram: Some(Diagram {
+        caption: "The skill's reference process map. Blue blocks are user actions, green automated, purple developer and amber developer or reviewer; each role is also named in a badge. Green arrows move work forward and dashed grey arrows lead to notifications. The yellow oval marks a new step. It illustrates the style, not a process in this app.",
+        landscape: include_str!("../../../../../.agents/skills/diagrams/assets/workflow-map.pikchr"),
+        portrait: include_str!("../../../../../.agents/skills/diagrams/assets/workflow-map.pikchr"),
+        title: "Example workflow map",
+    }),
+    icon: "image",
+    proofs: None,
+    topics: &[
+        Topic {
+            detail: "Choose Pikchr or Mermaid from the request and its destination, then draw or revise the diagram in the shared style.",
+            name: "",
+        },
+        Topic {
+            detail: "Draw, revise or render a Pikchr process map with role badges, routed arrows and NEW callouts.",
+            name: "pikchr",
+        },
+        Topic {
+            detail: "Draw, revise or render a Mermaid diagram: sequence, state, class, Gantt or a simple flowchart for GitHub or GitLab Markdown.",
+            name: "mermaid",
+        },
+    ],
+    workflows: &[
+        Workflow {
+            category: "Draw",
+            description: "Draw a laid-out process map with a role badge on every step.",
+            icon: "image",
+            prompt: "Use $diagrams pikchr to draw <process> as a left-to-right process map in diagram.pikchr, naming the role of every step and marking new steps, then render it and check it against the acceptance list.",
+            slug: "process-map",
+            title: "Draw a process map",
+            tool: None,
+        },
+        Workflow {
+            category: "Draw",
+            description: "Draw a sequence diagram that GitHub, GitLab and this book render from Markdown.",
+            icon: "list",
+            prompt: "Use $diagrams mermaid to draw <interaction> as a Mermaid sequence diagram in sequence.mmd, starting with the shared init block, then render it and check it against the acceptance list.",
+            slug: "sequence",
+            title: "Draw a sequence diagram",
+            tool: None,
+        },
+        Workflow {
+            category: "Draw",
+            description: "Add a diagram to a Markdown page and let the destination decide the technology.",
+            icon: "file",
+            prompt: "Use $diagrams to add a diagram of <process> to <page>.md, choosing Pikchr or Mermaid from where the page is read, and write its caption and alt text.",
+            slug: "markdown",
+            title: "Add a diagram to a page",
+            tool: None,
+        },
+        Workflow {
+            category: "Revise",
+            description: "Change an existing diagram in its source and regenerate its renders.",
+            icon: "code",
+            prompt: "Use $diagrams to revise <diagram source> so that <change>, keeping the source as the authority and regenerating every rendered copy from it.",
+            slug: "revise",
+            title: "Revise a diagram",
+            tool: None,
+        },
+        Workflow {
+            category: "Revise",
+            description: "Bring an older diagram into the shared palette, roles and connector style.",
+            icon: "format",
+            prompt: "Use $diagrams to restyle <diagram source> to the shared presentation standard: palette, ink, font, role labels and connectors. Keep its process unchanged and list what changed.",
+            slug: "restyle",
+            title: "Restyle to the standard",
+            tool: None,
+        },
+        Workflow {
+            category: "Review",
+            description: "Render a diagram at its destination size and report each failed acceptance check.",
+            icon: "eye",
+            prompt: "Use $diagrams to render <diagram source> at its destination size and review it against the acceptance checks. Report each failed check with the smallest source fix; do not edit files.",
+            slug: "review",
+            title: "Review a diagram",
+            tool: None,
+        },
+    ],
+};
 /// Guide shown for a skill ID without bundled content.
 pub const EMPTY_GUIDE: Guide = Guide {
     categories: &[],
@@ -572,7 +696,7 @@ pub const PRAXIS_GUIDE: Guide = Guide {
 /// Coding agents whose skill invocation syntax the workflow prompts support, in display order; the first is the default.
 pub const SKILL_AGENTS: [Harness; 4] = [Harness::Codex, Harness::ClaudeCode, Harness::Copilot, Harness::OpenCode];
 /// One bundled skill's catalog ID, tab label, purpose and repository source path.
-pub const SKILLS: [(&str, &str, &str, &str); 3] = [
+pub const SKILLS: [(&str, &str, &str, &str); 4] = [
     (
         "acorn",
         "ACORN",
@@ -590,6 +714,12 @@ pub const SKILLS: [(&str, &str, &str, &str); 3] = [
         "Praxis",
         "Rules, code review, declaration order, rubric checks and commit messages for sustainable scientific software written in Rust, including projects built on ACORN's published acorn-* crates.",
         ".agents/skills/praxis",
+    ),
+    (
+        "diagrams",
+        "Diagrams",
+        "Editable process and workflow diagrams in Pikchr or Mermaid with one presentation standard: shared palette and ink, explicit role labels, clean routed connectors, distinct NEW callouts, captions and alt text. For documentation, Markdown, PDFs and presentations; not for quantitative plots.",
+        ".agents/skills/diagrams",
     ),
 ];
 /// Lean toolchain manager, which installs the toolchain a skill's proofs pin.
@@ -682,6 +812,7 @@ impl Guide {
     pub fn find(id: &str) -> &'static Self {
         match id {
             | "acorn" => &ACORN_GUIDE,
+            | "diagrams" => &DIAGRAMS_GUIDE,
             | "planning" => &PLANNING_GUIDE,
             | "praxis" => &PRAXIS_GUIDE,
             | _ => &EMPTY_GUIDE,
@@ -689,8 +820,9 @@ impl Guide {
     }
     /// Returns the skill whose tab a URL fragment names: the skill ID itself, or a `{id}-{section}` anchor.
     pub fn fragment_skill(fragment: &str) -> Option<&'static str> {
-        ["acorn", "planning", "praxis"]
+        SKILLS
             .into_iter()
+            .map(|(id, _, _, _)| id)
             .find(|id| fragment.strip_prefix(id).is_some_and(|rest| rest.is_empty() || rest.starts_with('-')))
     }
     /// Returns the accent tone index for a category.

@@ -30,8 +30,10 @@ try {
         await page.getByRole("heading", { name: heading }).waitFor();
     }
     await page.getByRole("link", { name: "View Skills" }).click();
-    for (const name of ["ACORN", "Planning", "Praxis"]) {
+    for (const name of ["ACORN", "Planning", "Praxis", "Diagrams"]) {
         await page.getByRole("tab", { name, exact: true }).click();
+        const install = page.getByRole("tabpanel").locator(".skill-install");
+        if (!(await install.evaluate((details) => details.open))) await install.locator(":scope > summary").click();
         const downloadButton = page.getByRole("tabpanel").getByRole("button", { name: "Download skill folder" });
         await downloadButton.waitFor();
         const pending = page.waitForEvent("download");

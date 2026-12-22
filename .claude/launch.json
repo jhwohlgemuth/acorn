@@ -43,6 +43,17 @@
         "storybook"
       ],
       "port": 6006
+    },
+    {
+      "name": "acorn-web-preview",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "crates/acorn-web/scripts/preview.py",
+        "target/dx/acorn-web/release/web/public",
+        "--port",
+        "8090"
+      ],
+      "port": 8090
     }
   ]
 }

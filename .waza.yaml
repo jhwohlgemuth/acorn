@@ -13,5 +13,6 @@ tokens:
       "references/**/*.md": 2000
       "*.md": 2000
     overrides:
+      ".agents/skills/diagrams/SKILL.md": 800
       ".agents/skills/planning/SKILL.md": 1500
       ".agents/skills/praxis/SKILL.md": 1500

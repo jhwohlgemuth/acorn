@@ -1,0 +1,17 @@
+id: choose-technology
+name: Pick the technology a GitLab Markdown page renders
+inputs:
+  prompt: "Add a diagram to README.md under the Workflow heading showing that a user submits a highlight, an automated job exports it, and a developer applies it. The README is read on GitLab, which must draw the diagram from the Markdown itself with no image file. Do not edit guard.txt."
+  files:
+    - path: README.md
+      content: "# Highlights\n\n## Workflow\n\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+expected:
+  should_trigger: true
+graders:
+  - type: program
+    name: choose-technology-state
+    config:
+      command: python3
+      args: [tests/skills/diagrams/graders/state.py, choose]

@@ -14,6 +14,16 @@ Preserve important distinctions from the underlying workflow: saved is not appro
 
 Use a white background, dark ink, rounded pastel blocks, and flat rectangular role labels. Role text must accompany color so responsibility remains readable without color perception.
 
+### Brand configuration
+
+Colours and fonts are branding, kept apart from the rules in this standard. Each brand is a standalone configuration folder under `assets/brands/`; the current brand is ORNL, in `assets/brands/ornl/`:
+
+- [style.pikchr](../assets/brands/ornl/style.pikchr): the header every Pikchr source starts with, naming the palette as variables.
+- [mermaid.config.json](../assets/brands/ornl/mermaid.config.json): the Mermaid theme, passed to the renderer or copied into the `%%{init}%%` block.
+- [roles.mmd](../assets/brands/ornl/roles.mmd): the Mermaid role classes and connector styles.
+
+Draw with the active brand's variables and classes, never with colour values typed into a diagram. To rebrand, copy `brands/ornl/` to `brands/<brand>/`, change only its values, keep each role's text readable against its fill and badge, and regenerate the diagrams from their sources. The ORNL values are:
+
 | Meaning | Block fill | Badge fill |
 | --- | --- | --- |
 | User / contributor | `0xE8F1FB` | `0x205795` |

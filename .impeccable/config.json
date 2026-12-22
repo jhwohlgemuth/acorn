@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "crates/acorn-web/design-system/index.html"
+        ],
+        "createdAt": "2026-12-22T17:10:51.898Z",
+        "reason": "Claude: catalog specimens must mirror production plan rows, whose left accent stripe is app.css .planning-plan border-left; the stripe is fixed in the app, not the catalog"
+      }
+    ]
+  }
+}

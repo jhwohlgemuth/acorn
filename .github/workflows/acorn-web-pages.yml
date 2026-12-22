@@ -20,6 +20,7 @@ on:
       - crates/acorn-web/**
       - docs/**
       - rust-toolchain.toml
+      - .agents/skills/diagrams/**
       - .agents/skills/planning/**
       - .agents/skills/praxis/**
       - scripts/package-acorn-skill.py

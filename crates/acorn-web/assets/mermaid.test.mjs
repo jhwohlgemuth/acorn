@@ -16,6 +16,11 @@ test("diagrams render in strict mode with the shared diagrams palette, ink and f
     assert.equal(config.themeVariables.lineColor, "#00662C");
     assert.equal(config.themeVariables.background, "#FFFFFF");
 });
+test("the workspace applies the diagrams skill's ORNL brand Mermaid configuration", async () => {
+    const standalone = JSON.parse(await readFile(new URL("../../../.agents/skills/diagrams/assets/brands/ornl/mermaid.config.json", import.meta.url), "utf8"));
+    const config = context.mermaidConfig();
+    for (const [key, value] of Object.entries(standalone)) assert.deepEqual(JSON.parse(JSON.stringify(config[key])), value, key);
+});
 test("oversized sources are refused before Mermaid sees them", () => {
     assert.equal(context.mermaidCheck("flowchart LR\n  A --> B"), null);
     assert.match(context.mermaidCheck("x".repeat(50_001)).error, /not drawn/);

@@ -641,7 +641,8 @@
         ".vocabulary-choices",
         ".skip-check-choices",
         ".result-filters",
-        ".grid-accent-choices"
+        ".grid-accent-choices",
+        ".planning-wiki-filter"
       ],
       "semantics": {
         "role": "group of toggle buttons",
@@ -676,6 +677,11 @@
           "id": "overflow",
           "name": "Chevron overflow",
           "communication": "Previous and next arrows with accessible names page three options."
+        },
+        {
+          "id": "counted",
+          "name": "Counted chips",
+          "communication": "Each chip names its option and count; pressed chips keep the count readable in every theme, unpressed chips are struck through."
         },
         {
           "id": "focus",
@@ -772,6 +778,11 @@
           "kind": "dioxus",
           "path": "crates/acorn-web/src/ui.rs",
           "symbol": "ChoiceField"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".planning-wiki-chip-count"
         }
       ],
       "recipe": {
@@ -867,6 +878,102 @@
       "recipe": {
         "html": "index.html",
         "story": "feedback-status-and-alerts--docs"
+      },
+      "stability": "stable"
+    },
+    {
+      "id": "badges",
+      "name": "Badges and pills",
+      "category": "feedback",
+      "summary": "Small text labels: priority ranks, kind and ID pills, and count badges.",
+      "selectors": [
+        ".planning-top-badge",
+        ".planning-kind",
+        ".planning-plan-code",
+        ".source-mode-badge"
+      ],
+      "semantics": {
+        "role": "text",
+        "accessibleName": "Visible text; rank badges also carry a title.",
+        "elements": [
+          "span",
+          "li"
+        ]
+      },
+      "states": [
+        {
+          "id": "rank-medal",
+          "name": "Medal rank",
+          "communication": "Ranks 1 to 3 use gold, silver and bronze cells with dark numbers."
+        },
+        {
+          "id": "rank",
+          "name": "Rank",
+          "communication": "Ranks 4 and up use the border colour; Retro writes the number in the canvas colour so it stays readable."
+        },
+        {
+          "id": "kind",
+          "name": "Kind and ID",
+          "communication": "Outlined pills; Epics use a dashed border and the Epic colour."
+        },
+        {
+          "id": "count",
+          "name": "Count",
+          "communication": "Outlined muted badge with the count written first."
+        }
+      ],
+      "keyboard": {
+        "focusable": false,
+        "focusOwner": "none",
+        "interactions": []
+      },
+      "responsive": {
+        "constraints": [
+          "Badges never wrap internally; rows of badges wrap."
+        ],
+        "zoom": "Remains legible at 200% zoom.",
+        "forcedColors": "Borders and text use system colors; rank and kind are written as text.",
+        "reducedMotion": "No motion."
+      },
+      "tokens": [
+        "border",
+        "text",
+        "muted",
+        "canvas",
+        "card"
+      ],
+      "assets": [],
+      "accessibility": [
+        "Rank, kind and count are text, never color alone.",
+        "Light text on dark cells in every theme."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [],
+        "nonportable": [
+          "Plan ranking and counts."
+        ]
+      },
+      "source": [
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".planning-top-rank"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".planning-kind"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".source-mode-badge"
+        }
+      ],
+      "recipe": {
+        "html": "index.html",
+        "story": "feedback-badges-and-pills--docs"
       },
       "stability": "stable"
     },
@@ -1178,6 +1285,11 @@
           "communication": "Native open attribute."
         },
         {
+          "id": "section-header",
+          "name": "Section headers",
+          "communication": "Settings and Tags summaries share one size and sit one panel gap apart above the control bar."
+        },
+        {
           "id": "focus",
           "name": "Focus",
           "communication": "2px outline in --focus offset by 2px; never removed.",
@@ -1226,6 +1338,11 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": "summary:focus-visible"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".tag-filter-summary"
         }
       ],
       "recipe": {
@@ -1448,7 +1565,8 @@
       "summary": "Research activity tiles and list rows.",
       "selectors": [
         ".catalog-activity-card",
-        ".catalog-activity-row"
+        ".catalog-activity-row",
+        ".planning-plans[data-layout=list]"
       ],
       "semantics": {
         "role": "list of buttons or links",
@@ -1467,6 +1585,11 @@
           "id": "list",
           "name": "List",
           "communication": "Row layout."
+        },
+        {
+          "id": "plan-list",
+          "name": "Plan list row",
+          "communication": "One line per plan; content is vertically centred in the row."
         },
         {
           "id": "empty",
@@ -1535,6 +1658,11 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".catalog-activity-row"
+        },
+        {
+          "kind": "css",
+          "path": "crates/acorn-web/assets/app.css",
+          "selector": ".planning-plans[data-layout=list]"
         }
       ],
       "recipe": {

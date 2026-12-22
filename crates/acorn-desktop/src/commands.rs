@@ -407,6 +407,7 @@ pub(crate) async fn run_local(
 pub(crate) async fn save_skill_archive(skill: String, version: String, sha256: String) -> Result<bool, String> {
     let archive: &'static [u8] = match skill.as_str() {
         | "acorn" => include_bytes!(concat!(env!("OUT_DIR"), "/skills/acorn/acorn-skill.zip")),
+        | "diagrams" => include_bytes!(concat!(env!("OUT_DIR"), "/skills/diagrams/diagrams-skill.zip")),
         | "planning" => include_bytes!(concat!(env!("OUT_DIR"), "/skills/planning/planning-skill.zip")),
         | "praxis" => include_bytes!(concat!(env!("OUT_DIR"), "/skills/praxis/praxis-skill.zip")),
         | _ => &[],

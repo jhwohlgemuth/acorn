@@ -54,7 +54,7 @@ Screenshot: target/abw-parity/geospatial-layers.png
 - **Accessibility and recovery.** Keyboard-only map/list controls, screen reader, reduced motion, index failure/retry and WebGL-unavailable mode. Expected: visible focus, named controls and usable non-map project access.
 
 ## Exports, reports and Skill archive
-For the Planning migration, repeat the archive case for ACORN, Planning and Praxis. Check raw definition, extracted archive contents, catalog revision and hash, then perform native Save and cancel/deny cases for each. Load a local project wiki and a standalone wiki in the packaged app; inspect Overview, Phase Tracker, Graph, Search, plan and adjacent-document detail. Record keyboard focus return, 200% zoom, forced-colors/high-contrast and screen-reader observations separately. These are pending owner observations, not accepted by this checklist's presence.
+For the Planning migration, repeat the archive case for ACORN, Diagrams, Planning and Praxis. Check raw definition, extracted archive contents, catalog revision and hash, then perform native Save and cancel/deny cases for each. Load a local project wiki and a standalone wiki in the packaged app; inspect Overview, Phase Tracker, Graph, Search, plan and adjacent-document detail. Record keyboard focus return, 200% zoom, forced-colors/high-contrast and screen-reader observations separately. These are pending owner observations, not accepted by this checklist's presence.
 
 Phases: BWA-01, DLW-02, DLW-03, BWA-02
 Screenshot: target/abw-parity/skill-light.png

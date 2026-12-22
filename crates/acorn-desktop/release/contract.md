@@ -24,7 +24,7 @@ Available rows require the exact workspace version, source commit, artifact hash
 and frontend, Skill ZIP, companion and paired daemon SHA-256 values from the accepted build.
 `skill_sha256` is the ACORN skill's `acorn-skill.zip`, kept as the compatibility alias;
 the optional `skills_sha256` is the bundled `skills/catalog.json`, which records each
-bundled skill's (ACORN, Planning, Praxis) definition, archive and manifest hashes.
+bundled skill's (ACORN, Diagrams, Planning, Praxis) definition, archive and manifest hashes.
 `scripts/package-skills.py` builds both; the ACORN archive is the same bytes in both places.
 The owner confirmed the ACORN GitLab project as binary hosting. Their public URL must equal:
 

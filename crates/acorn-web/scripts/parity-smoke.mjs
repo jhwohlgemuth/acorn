@@ -138,7 +138,7 @@ try {
     await page.locator(".sidebar-session").getByText("0 activities · 0 files", { exact: true }).waitFor();
     if (process.env.ACORN_PARITY_SCOPE !== "index") {
         await shot("home-dark");
-        assert.ok(await page.locator("#sample-data").evaluate((node) => { const sample = node.getBoundingClientRect(); const tour = document.getElementById("tour-start").getBoundingClientRect(); return Math.abs(sample.top - tour.top) < 2 && sample.left > tour.right; }), "Sample action sits right of tour");
+        assert.ok(await page.locator("#sample-data").evaluate((node) => { const sample = node.getBoundingClientRect(); const tour = document.getElementById("tour-start").getBoundingClientRect(); const docs = document.querySelector("#home-actions a.home-docs").getBoundingClientRect(); return Math.abs(sample.top - tour.top) < 2 && Math.abs(docs.top - tour.top) < 2 && tour.right < sample.left && sample.right < docs.left && Math.abs(sample.width - tour.width) < 2 && Math.abs(docs.width - tour.width) < 2 && Math.abs(docs.height - tour.height) < 2; }), "Tour, sample and docs actions sit left to right at equal size");
         assert.equal(await page.locator(".sidebar-brand .brand-icon-dark").isVisible(), true);
         assert.equal(await page.locator(".sidebar-brand .brand-icon-light").isVisible(), false);
         assert.equal(await page.locator(".nav-item.active").evaluate((node) => getComputedStyle(node).boxShadow), "none");
@@ -1091,6 +1091,10 @@ try {
     checks.push("USWDS persists before paint, shows a flag label instead of the light/dark toggle, and uses a solid blue example action");
     checks.push("Explicit and system themes, live preference changes, session metrics and matching skill");
     await nav("Skills");
+    const install = page.getByRole("tabpanel").locator(".skill-install");
+    await install.waitFor();
+    assert.equal(await install.evaluate((details) => details.open), false, "Install and start starts closed");
+    await install.locator(":scope > summary").click();
     await page.getByRole("button", { name: "Download skill folder", exact: true }).waitFor();
     const archiveEvent = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download skill folder", exact: true }).click();

@@ -1484,6 +1484,7 @@ fn test_icon_name_parses_existing_names() {
     for (name, icon, symbol) in [
         ("chevron-down", IconName::ChevronDown, "expand_more"),
         ("chevron-up", IconName::ChevronUp, "expand_less"),
+        ("docs", IconName::Docs, "menu_book"),
     ] {
         assert_eq!(name.parse::<IconName>(), Ok(icon));
         assert!(!icon.legacy_artwork().is_empty());

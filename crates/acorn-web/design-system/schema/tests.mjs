@@ -360,7 +360,7 @@ test("published recipe catalog and agent manifest validate against the foundatio
   assert.deepEqual(validateDef(schemas.component, "recipeSet", recipes), []);
   assert.deepEqual(validate(schemas.agent, agent), []);
   assert.deepEqual(semanticErrors({ agent, components: recipes, foundations, themes }), []);
-  assert.equal(recipes.components.length, 19);
+  assert.equal(recipes.components.length, 20);
   assert.equal(recipes.patterns.length, 5);
 });
 test("duplicate IDs fail deterministically", () => {

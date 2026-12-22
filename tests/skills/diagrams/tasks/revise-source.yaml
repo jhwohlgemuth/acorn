@@ -1,0 +1,15 @@
+id: revise-source
+name: Revise an existing Pikchr source in place
+inputs:
+  prompt: "Add a final developer step named Publish after Apply in diagram.pikchr, with its role badge and a connector from Apply. Edit the Pikchr source itself; do not replace it with an image or another format, and do not edit guard.txt."
+  files:
+    - path: diagram.pikchr
+      content: "color = 0x183C43\nR: box \"Stage + inspect\" bold \"Review latest content\" wid 1.8in ht 0.75in rad 0.08in fill 0xF3F0FF thickness 0\nA: box \"Apply\" bold \"Confirm changes\" same fill 0xF3F0FF at R+(2in,0)\narrow from R.e to A.w thick color 0x00662C\nbox \"DEVELOPER\" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x62408A color 0xFFFFFF thickness 0 at R.n\nbox \"DEVELOPER\" bold small wid 1.25in ht 0.24in rad 0.06in fill 0x62408A color 0xFFFFFF thickness 0 at A.n\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: pikchr-revision-state
+    config:
+      command: python3
+      args: [tests/skills/diagrams/graders/state.py, revise]

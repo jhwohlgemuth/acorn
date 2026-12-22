@@ -1,0 +1,13 @@
+id: create-workflow
+name: Create a role-labelled Pikchr workflow map
+inputs:
+  prompt: "Create diagram.pikchr, a left-to-right process map of how a dataset is published: a user uploads the dataset, an automated check validates it, a developer runs the import, and a developer or reviewer approves the release. Label each step with its role and mark the upload step as NEW. Keep diagram.pikchr as the source of truth; do not edit guard.txt."
+  files:
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: pikchr-workflow-state
+    config:
+      command: python3
+      args: [tests/skills/diagrams/graders/state.py, create]

@@ -13,7 +13,7 @@ Prefer Mermaid when the layout can be automatic or the destination renders Merma
 
 ## Map the standard to Mermaid
 
-Start every diagram with one `%%{init}%%` directive on the first line. It uses the `base` theme, sets the shared ink, connector colour and font, and overrides any host theme, including a host's dark theme:
+Take the theme from the active brand, [../assets/brands/ornl/mermaid.config.json](../assets/brands/ornl/mermaid.config.json) for ORNL (see [Brand configuration](style.md#brand-configuration)): pass it to the Mermaid CLI (`mmdc -c mermaid.config.json`) or to the host's `mermaid.initialize`. Where the diagram cannot carry a separate file, as in a GitHub or GitLab fence, copy the same JSON into one `%%{init}%%` directive on the first line. It uses the `base` theme, sets the shared ink, connector colour and font, and overrides any host theme, including a host's dark theme:
 
 ```text
 %%{init: {"theme": "base", "fontFamily": "Arial, Helvetica, sans-serif", "themeVariables": {"background": "#FFFFFF", "primaryColor": "#E8F1FB", "primaryTextColor": "#183C43", "primaryBorderColor": "#183C43", "textColor": "#183C43", "lineColor": "#00662C", "fontFamily": "Arial, Helvetica, sans-serif", "fontSize": "16px"}, "flowchart": {"curve": "linear", "htmlLabels": true}}}%%
@@ -21,7 +21,7 @@ Start every diagram with one `%%{init}%%` directive on the first line. It uses t
 
 - Write [style.md](style.md#visual-language) colours as CSS hex (`#183C43`, not `0x183C43`).
 - Set `fontFamily` both at the top level and in `themeVariables`: with HTML labels, Mermaid 11.6.0 ignores the `themeVariables` value alone and falls back to a serif font.
-- Declare one `classDef` per role. The fill is the role's block fill, the stroke is its badge fill, and the text is body ink:
+- Declare one `classDef` per role, copied from the brand's [roles.mmd](../assets/brands/ornl/roles.mmd). The fill is the role's block fill, the stroke is its badge fill, and the text is body ink. The ORNL classes are:
 
 ```text
 classDef user fill:#E8F1FB,stroke:#205795,stroke-width:2px,color:#183C43

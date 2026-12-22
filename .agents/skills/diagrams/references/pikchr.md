@@ -12,7 +12,7 @@ Use the workflow map in `assets/` as the visual reference, while adapting its st
 
 ## Map the standard to Pikchr
 
-Write colors from the [style.md](style.md#visual-language) palette as Pikchr hex literals (`fill 0xE8F1FB`, `color 0x183C43`). Draw role labels as flat rectangular badges with badge text `0xFFFFFF`.
+Start every source with the active brand's header, [../assets/brands/ornl/style.pikchr](../assets/brands/ornl/style.pikchr) for ORNL (see [Brand configuration](style.md#brand-configuration)): it sets the scale, font scale and ink and names the [style.md](style.md#visual-language) palette as variables (`fill $userfill`, `color $forward`, `fill $newfill`). Use the variables rather than retyping hex values, and change a colour only in the brand folder. Draw role labels as flat rectangular badges with badge text `$badgeink`.
 
 - Set body ink with `color = 0x183C43`.
 - Default `scale = 1`, `fontscale = 1.15`; set Arial/Helvetica/sans-serif in the rendered SVG.
@@ -22,13 +22,13 @@ Write colors from the [style.md](style.md#visual-language) palette as Pikchr hex
 
 ### NEW callouts
 
-Use NEW only where the requested process needs that distinction; it is not a role. Keep it visually different from the common role-label design: a yellow **oval**, dark outline, and larger bold lettering at the upper-left edge. When a block also has a role badge, move that role badge toward the upper-right edge.
+Use NEW only where the requested process needs that distinction; it is not a role. Keep it visually different from the common role-label design: a yellow **oval**, dark outline, and larger bold lettering, centred on the block's top-left corner (`at S.nw`) so it overhangs that corner. Draw it after the block so it sits on top. A block with NEW keeps its role badge centred on the top edge, like every other block; the corner oval leaves room for it.
 
 This decoration snippet assumes a process block named `S`; the [standalone example](examples.md#3-distinct-new-callout) includes its definition.
 
 ```pikchr
-ellipse "NEW" bold wid 0.7in ht 0.34in fill 0xFFE466 color 0x754300 thickness 0.012in at S.nw+(0.4in,0)
-box "USER" bold small wid 0.7in ht 0.24in rad 0.06in fill 0x205795 color 0xFFFFFF thickness 0 at S.ne+(-0.5in,0)
+ellipse "NEW" bold wid 0.58in ht 0.36in fill $newfill color $newink thickness 0.012in at S.nw
+box "USER" bold small wid 0.7in ht 0.24in rad 0.06in fill $userbadge color $badgeink thickness 0 at S.n
 ```
 
 Pikchr stroke thickness uses diagram lengths. Specify a small explicit unit such as `0.012in`; a bare `1.5` is not a 1.5-point stroke and can overwhelm the drawing.
@@ -54,6 +54,6 @@ Then distribute as [style.md](style.md#render-and-distribute) describes.
 
 In addition to the [shared checks](style.md#visual-acceptance), verify:
 
-- Role badges are explicit and their colors agree across copies; NEW remains distinct and on the left.
+- Role badges are explicit and their colors agree across copies; NEW remains distinct and sits over its block's top-left corner.
 - Badges do not hide arrowheads, and badge text does not collide with block text.
 - Stroke thicknesses use explicit small units.

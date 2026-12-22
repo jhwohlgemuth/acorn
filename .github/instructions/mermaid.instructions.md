@@ -6,6 +6,10 @@ applyTo: "**"
 When the user asks to create, edit, or visualize any diagram, use the Mermaid
 VS Code extension tools and commands described below.
 
+Style every diagram by the repository's shared presentation standard in
+`.agents/skills/diagrams/references/style.md` (palette, roles, connectors,
+captions); its `references/mermaid.md` maps that standard to Mermaid.
+
 ## Workflow
 
 1. Determine the diagram type and generate Mermaid syntax.

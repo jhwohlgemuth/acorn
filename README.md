@@ -12,7 +12,7 @@
 [<img alt="AI Assisted" src="https://www.aihonestybadge.com/badges/ai-assisted.svg" height="20">](https://www.aihonestybadge.com)
 > Accessible Content Optimization for Research Needs
 
-:seedling: ACORN is a Rust CLI and library for validating research activity data (RAD), adding linked-data context, and exporting records as PDF, PowerPoint, CFF, Markdown, JSON, YAML, or ZON. Records are portable files you can keep in version control and process locally.
+:seedling: ACORN is a collection of tools, libraries, and apps for validating research activity data (RAD), adding linked-data context, exporting records as PDF, PowerPoint, CFF, Markdown, JSON, YAML, or ZON, and other research intelligence tasks. Records are portable files you can keep in version control and process locally.
 
 A browser workspace and a desktop app share the same tools, and they can also browse `.wiki` planning portfolios.
 

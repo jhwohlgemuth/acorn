@@ -624,6 +624,11 @@ try {
   assert.equal((await page.locator("body").textContent()).includes("synthetic-secret-must-not-echo"), false);
   assert.equal(await credential.inputValue(), "");
   await page.goto(`http://127.0.0.1:${server.address().port}/skill`);
+  const openInstall = async () => {
+    const card = page.getByRole("tabpanel").locator(".skill-install");
+    if (!(await card.evaluate((details) => details.open))) await card.locator(":scope > summary").click();
+  };
+  await openInstall();
   const saveSkill = page.getByRole("button", {name: "Download SKILL.md", exact: true});
   await saveSkill.waitFor();
   await page.evaluate(() => {
@@ -660,12 +665,25 @@ try {
   await page.waitForFunction(() => window.skillNotices.length === 1);
   assert.deepEqual(await page.evaluate(() => window.skillNotices), [{message: "Could not export the bundled Skill archive. Reload the matching app and try again.", kind: "warning"}]);
   await page.evaluate(() => {window.skillArchiveFailure = false; window.skillNotices = [];});
-  const praxisTab = page.getByRole("tab", {name: "Praxis", exact: true});
+  const diagramsTab = page.getByRole("tab", {name: "Diagrams", exact: true});
   await page.getByRole("tab", {name: "ACORN", exact: true}).focus();
   await page.keyboard.press("End");
+  assert.equal(await diagramsTab.getAttribute("aria-selected"), "true");
+  await page.getByRole("heading", {name: "🚦 Example workflow map"}).waitFor();
+  const diagramsManifest = JSON.parse(await readFile(`${root}/skills/diagrams/manifest.json`, "utf8"));
+  await openInstall();
+  await saveArchive.click();
+  await page.waitForFunction(() => window.desktopCalls.some(({name, payload}) => name === "save_skill_archive" && payload.skill === "diagrams"));
+  assert.deepEqual(await page.evaluate(() => window.desktopCalls.findLast(({name}) => name === "save_skill_archive").payload), {
+    skill: "diagrams", version: diagramsManifest.appVersion, sha256: diagramsManifest.archive.sha256,
+  });
+  const praxisTab = page.getByRole("tab", {name: "Praxis", exact: true});
+  await diagramsTab.focus();
+  await page.keyboard.press("ArrowLeft");
   assert.equal(await praxisTab.getAttribute("aria-selected"), "true");
   await page.getByRole("heading", {name: "📏 Rubric rules"}).waitFor();
   const praxisManifest = JSON.parse(await readFile(`${root}/skills/praxis/manifest.json`, "utf8"));
+  await openInstall();
   await saveArchive.click();
   await page.waitForFunction(() => window.desktopCalls.some(({name, payload}) => name === "save_skill_archive" && payload.skill === "praxis"));
   assert.deepEqual(await page.evaluate(() => window.desktopCalls.findLast(({name}) => name === "save_skill_archive").payload), {

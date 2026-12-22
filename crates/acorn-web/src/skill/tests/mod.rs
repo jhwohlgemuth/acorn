@@ -1,7 +1,7 @@
 use super::guide::{SkillAgent, SkillRelease};
 use crate::icon::IconName;
 use acorn_schema::agent::Harness;
-use acorn_web::util::constants::skills::{Guide, SKILL_AGENTS};
+use acorn_web::util::constants::skills::{Guide, SKILLS, SKILL_AGENTS};
 use alloc::collections::BTreeSet;
 
 #[test]
@@ -38,7 +38,7 @@ fn test_copilot_moves_slash_command_to_start() {
 }
 #[test]
 fn test_every_contract_item_has_a_known_icon() {
-    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+    SKILLS.into_iter().map(|(id, _, _, _)| id).for_each(|skill| {
         Guide::find(skill).contract.iter().for_each(|commitment| {
             assert!(
                 commitment.icon.parse::<IconName>().is_ok_and(|icon| icon != IconName::Unknown),
@@ -49,13 +49,24 @@ fn test_every_contract_item_has_a_known_icon() {
     });
 }
 #[test]
+fn test_every_diagrams_topic_names_a_routed_reference() {
+    let router = include_str!("../../../../../.agents/skills/diagrams/SKILL.md");
+    Guide::find("diagrams")
+        .topics
+        .iter()
+        .filter(|topic| !topic.name.is_empty())
+        .for_each(|topic| {
+            assert!(router.contains(&format!("references/{}.md", topic.name)), "{}", topic.name);
+        });
+}
+#[test]
 fn test_diagrams_and_proofs_spell_out_rule_codes() {
     let coded = |text: &str| {
         text.split(|character: char| !character.is_ascii_alphanumeric())
             .find(|word| word.len() > 1 && word.starts_with(['D', 'E', 'P', 'T', 'W']) && word[1..].bytes().all(|byte| byte.is_ascii_digit()))
             .map(str::to_owned)
     };
-    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+    SKILLS.into_iter().map(|(id, _, _, _)| id).for_each(|skill| {
         let guide = Guide::find(skill);
         let diagram = guide.diagram.iter().flat_map(|diagram| [diagram.caption, diagram.title]);
         let labels = guide
@@ -77,7 +88,7 @@ fn test_diagrams_and_proofs_spell_out_rule_codes() {
 }
 #[test]
 fn test_every_proof_file_ships_in_its_skill() {
-    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+    SKILLS.into_iter().map(|(id, _, _, _)| id).for_each(|skill| {
         Guide::find(skill).proofs.iter().for_each(|proofs| {
             let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.agents/skills").join(skill);
             assert!(folder.join(proofs.file).is_file(), "{skill}: {}", proofs.file);
@@ -86,8 +97,14 @@ fn test_every_proof_file_ships_in_its_skill() {
     });
 }
 #[test]
+fn test_every_skill_has_a_guide() {
+    SKILLS.into_iter().for_each(|(id, _, _, _)| {
+        assert!(!Guide::find(id).workflows.is_empty(), "{id}");
+    });
+}
+#[test]
 fn test_every_workflow_starts_with_its_invocation() {
-    ["acorn", "planning", "praxis"].into_iter().for_each(|skill| {
+    SKILLS.into_iter().map(|(id, _, _, _)| id).for_each(|skill| {
         Guide::find(skill).workflows.iter().for_each(|workflow| {
             SKILL_AGENTS.iter().for_each(|agent| {
                 let prompt = agent.prompt(workflow.prompt, skill);
@@ -116,6 +133,7 @@ fn test_every_praxis_topic_is_listed() {
 #[test]
 fn test_fragment_names_tab_or_section() {
     assert_eq!(Guide::fragment_skill("planning"), Some("planning"));
+    assert_eq!(Guide::fragment_skill("diagrams-topics"), Some("diagrams"));
     assert_eq!(Guide::fragment_skill("praxis-rubric"), Some("praxis"));
     assert_eq!(Guide::fragment_skill("acorn-contract"), Some("acorn"));
     assert_eq!(Guide::fragment_skill("planningx"), None);

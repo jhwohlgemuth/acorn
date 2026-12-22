@@ -33,8 +33,8 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(module.selected([".gitlab-ci.yml"], root), ["praxis"])
             self.assertEqual(module.selected([".agents/skills/diagrams/SKILL.md"], root), [])
 
-    def test_every_declared_skill_except_diagrams_has_a_suite(self):
-        self.assertEqual(sorted(set(module.SKILLS) - set(module.evaluated())), ["diagrams"])
+    def test_every_declared_skill_has_a_suite(self):
+        self.assertEqual(module.evaluated(), sorted(module.SKILLS))
 
 
 if __name__ == "__main__":

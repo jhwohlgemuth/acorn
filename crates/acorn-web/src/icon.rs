@@ -18,6 +18,7 @@ pub(crate) enum IconName {
     Copy,
     Database,
     Diff,
+    Docs,
     Download,
     Expand,
     External,
@@ -100,6 +101,7 @@ impl IconName {
                 r#"<ellipse class="s" cx="12" cy="5" rx="8" ry="3"/><path class="s" d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>"#
             }
             | Self::Diff => r#"<path class="s" d="M18 3v18M6 8V3M3 6l3-3 3 3M3 18l3 3 3-3M6 21v-5M15 7h6M15 17h6" />"#,
+            | Self::Docs => r#"<path class="s" d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z" />"#,
             | Self::Download => {
                 r#"<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />"#
             }
@@ -218,6 +220,7 @@ impl IconName {
             | Self::Copy => Some("content_copy"),
             | Self::Database => Some("storage"),
             | Self::Diff => Some("difference"),
+            | Self::Docs => Some("menu_book"),
             | Self::Download => Some("file_download"),
             | Self::Expand => Some("unfold_more"),
             | Self::External => Some("launch"),

@@ -75,6 +75,7 @@ export const EqualDisabled = { args: { specimen: "toggle-groups-equal-disabled" 
 export const IconOptions = { args: { specimen: "toggle-groups-icon" } };
 export const SortKeyAndDirection = { args: { specimen: "toggle-groups-sort" } };
 export const FilterChips = { args: { specimen: "toggle-groups-filters" } };
+export const CountedChips = { args: { specimen: "toggle-groups-counted-chips" } };
 export const MultiSelect = { args: { specimen: "toggle-groups-multiple" } };
 export const Swatches = { args: { specimen: "toggle-groups-accents" }, globals: { appearance: "grid" } };
 export const MobileChevron = {

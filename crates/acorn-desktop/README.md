@@ -530,7 +530,7 @@ Bot provisioning accepts an existing Docker context and optional deployment-spec
 The [owner checklist](acceptance/abw-checklist.md) separates implementation from the remaining native, provider, browser, accessibility and release checks. Render its twelve US Letter worksheets with `python3 crates/acorn-desktop/acceptance/build-checklist.py` using ReportLab and any available referenced parity screenshots. Output is `output/pdf/abw-acceptance-checklist.pdf`. Fixture screenshots are navigation aids, not proof of native acceptance. The current macOS test app has a disabled Save panel; its cause remains unresolved. Rebuild from the current checkout before testing the new workflows.
 
 ### Repeatable packaging and acceptance tasks
-The shared Planning page is read-only in Desktop. The ACORN, Planning and Praxis skill archives use the same native Save dialog and hash-checked catalog. The Planning and three-skill acceptance cases in `acceptance/abw-checklist.md` require a package built from the checkout and observed native behavior; browser fixture tests alone do not establish Desktop acceptance.
+The shared Planning page is read-only in Desktop. The ACORN, Diagrams, Planning and Praxis skill archives use the same native Save dialog and hash-checked catalog. The Planning and bundled-skill acceptance cases in `acceptance/abw-checklist.md` require a package built from the checkout and observed native behavior; browser fixture tests alone do not establish Desktop acceptance.
 
 
 | Task | Result / prerequisites |

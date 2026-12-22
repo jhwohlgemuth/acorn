@@ -686,8 +686,8 @@ fn Home() -> Element {
             div { class: "home-cta",
                 p { class: "home-tagline", "Plant an acorn, grow your science 🌱" }
                 div { id: "home-actions", class: "actions centered",
-                    button { id: "tour-start", class: "primary", "data-driver": asset!("/assets/vendor/driver.js"), onclick: move |_| { script::start_tour(); }, Icon { name: "compass" } "Take a tour" }
-                    if !sample_loaded { button { id: "sample-data", class: "sample-action", disabled: loading(), "aria-busy": loading(), onclick: move |_| async move {
+                    button { id: "tour-start", class: "primary home-action", "data-driver": asset!("/assets/vendor/driver.js"), onclick: move |_| { script::start_tour(); }, Icon { name: "compass" } "Take a tour" }
+                    if !sample_loaded { button { id: "sample-data", class: "sample-action home-action", disabled: loading(), "aria-busy": loading(), onclick: move |_| async move {
                         loading.set(true);
                         let mut loaded = Workspace::default().replace(Selection { files: sample::files(), skipped: 0 });
                         loaded.validations = validate_files(loaded.files.iter().filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json)).cloned().collect()).await.into_iter().filter_map(|(path, result)| result.ok().map(|value| (path, value))).collect();
@@ -696,6 +696,7 @@ fn Home() -> Element {
                         session.set(loaded.content()); workspace.set(loaded); nav.push(Route::Page { page: "portfolio".into() });
                         script::notify_sample_loaded();
                     }, Icon { name: "database" } if loading() { "Loading samples…" } else { "Try Sample Data" } } }
+                    if !desktop_chat::available() { a { class: "dashboard-open home-action home-docs", href: "{dioxus::cli_config::base_path().unwrap_or_default().trim_end_matches('/')}/docs/", Icon { name: "docs" } "Read the docs" } }
                 }
             }
             Loader { ontemplate: move |selection| { template_error.set(String::new()); selected_template.set(Some(selection)); } }
@@ -1036,7 +1037,7 @@ fn InfoPage(page: String) -> Element {
                         }
                     }
                 },
-                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { "ACORN Research Intelligence provides local research tools. The matching ACORN, Planning and Praxis skills explain their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools, read-only planning portfolios and three agent skills. Desktop development builds add native file dialogs and opt-in agent assistance." } } } PlanningAbout {} Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
+                "about" => rsx! { p { class: "lede", "Accessible Content Optimization for Research Needs" } a { class: "card source-card", href: "https://code.ornl.gov/metascience/acorn", target: "_blank", rel: "noopener noreferrer", div { img { src: BANNER_ACORN, alt: "", width: "32" } h2 { AppName {} } } span { "View source ↗" } } h2 { "Agent skills" } p { "ACORN Research Intelligence provides local research tools. The matching ACORN, Diagrams, Planning and Praxis skills explain their workflows in your agent environment." } div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "Explore the skills →" } Link { to: Route::Page { page: "install".into() }, "Install options →" } } div { class: "about-principles", div { class: "card", h2 { "Local by default" } p { "Local tools run on this device. Remote sources load when requested. Desktop agents receive content only with your consent. No telemetry." } } div { class: "card", h2 { "One workspace" } p { "ACORN Research Intelligence combines portable research tools, read-only planning portfolios and four agent skills. Desktop development builds add native file dialogs and opt-in agent assistance." } } } PlanningAbout {} Technology {} div { class: "card ai-disclosure", a { href: "https://www.aihonestybadge.com/ai-assisted-badge", target: "_blank", rel: "noopener noreferrer", img { src: asset!("/assets/ai-assisted.svg"), alt: "AI Assisted", width: "113", height: "20" } } h2 { "AI-use disclosure" } p { "AI tools assisted with code, documentation and design under human direction. The maintainer reviews and tests the work. Review generated code before use." } div { class: "agent-links",
                     for (id, name, url) in [("claude", "Claude", "https://claude.com/product/overview"), ("codex", "Codex", "https://openai.com/codex/"), ("copilot", "GitHub Copilot", "https://github.com/features/copilot"), ("microsoft", "Microsoft 365 Copilot", "https://www.microsoft.com/microsoft-365/copilot")] {
                         a { href: url, target: "_blank", rel: "noopener noreferrer", img { src: format!("{}#{id}", asset!("/assets/agent-marks.svg")), alt: "", width: "20", height: "20", "data-mark": id } "{name}" }
                     }
@@ -1183,7 +1184,7 @@ fn PlanningAbout() -> Element {
             p { class: "small muted", "OKF v0.3 · Apache-2.0 · announced June 12, 2026." }
         }
         section { class: "card about-planning", h2 { "Skills and releases" }
-            p { "The ACORN, Planning and Praxis agent skills can be inspected and downloaded. Contributors can check them with offline Waza evaluations; model-backed comparisons are optional and may contact a configured provider." }
+            p { "The ACORN, Diagrams, Planning and Praxis agent skills can be inspected and downloaded. Contributors can check them with offline Waza evaluations; model-backed comparisons are optional and may contact a configured provider." }
             p { "Browser tools run locally by default. Repository downloads contact the selected host, and Desktop agent assistance requires a separate selection and consent. Desktop installation channels are listed on Install with their current availability." }
             div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "View Skills →" } Link { to: Route::Page { page: "install".into() }, "View release options →" } }
         }

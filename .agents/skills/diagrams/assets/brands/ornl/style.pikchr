@@ -1,0 +1,20 @@
+// ORNL brand: diagrams style configuration for Pikchr. Paste it at the top of
+// every Pikchr source and use the variables instead of retyping colour values.
+// To rebrand, copy this folder to brands/<brand>/ and change only the values.
+scale = 1
+fontscale = 1.15
+color = 0x183C43
+$ink = 0x183C43
+$badgeink = 0xFFFFFF
+$userfill = 0xE8F1FB
+$userbadge = 0x205795
+$automatedfill = 0xE7F3E9
+$automatedbadge = 0x00662C
+$developerfill = 0xF3F0FF
+$developerbadge = 0x62408A
+$reviewerfill = 0xFFF4D6
+$reviewerbadge = 0x805A0B
+$forward = 0x00662C
+$secondary = 0x506A70
+$newfill = 0xFFE466
+$newink = 0x754300

@@ -100,7 +100,7 @@ fn stage_skill() -> Result<(), Box<dyn core::error::Error>> {
         })
         .and_then(|output| {
             let catalog = output.join("skills");
-            ["acorn", "planning", "praxis"]
+            ["acorn", "diagrams", "planning", "praxis"]
                 .into_iter()
                 .try_for_each(|skill| {
                     fs::create_dir_all(catalog.join(skill)).and_then(|()| {

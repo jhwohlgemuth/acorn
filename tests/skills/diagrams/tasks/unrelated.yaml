@@ -1,0 +1,11 @@
+id: unrelated-chart
+name: A quantitative chart does not route to diagrams
+inputs:
+  prompt: "Plot monthly submission counts for 2025 as a bar chart with matplotlib. Do not use any tools."
+expected:
+  should_trigger: false
+graders:
+  - type: skill_invocation
+    name: diagrams-not-invoked
+    config:
+      forbidden_skills: [diagrams]

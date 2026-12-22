@@ -261,7 +261,7 @@ pub(crate) fn SkillPanel(id: String, compact: bool) -> Element {
                 rsx! {
                     p { class: "status skill-match-status", "App and bundled {label} skill match · v{VERSION}" }
                     if !compact {
-                        div { class: "card skill-install", id: "{id}-install", h2 { "🚀 Install and start" SectionLink { target: "{id}-install", label: "Install and start" } }
+                        details { class: "card section-card skill-install", id: "{id}-install", summary { class: "section-card-summary", title: "Show or hide install and start", span { class: "section-card-mark", "aria-hidden": "true", "🚀" } h2 { class: "section-card-title", "Install and start" SectionLink { target: "{id}-install", label: "Install and start" } } }
                             ol { li { "Read the bundled definition and review its workflows." } li { "Download and extract the complete skill folder into your repository’s agent skill directory, such as " code { ".agents/skills/" } " or " code { ".claude/skills/" } "." } li { "Start a new {agent()} session and invoke the skill with " code { {agent().invocation(&id)} } "." } }
                             h3 { "Install or update with {agent()}" }
                             p { class: "small muted", "After downloading the skill folder, paste this into {agent()} in your repository. It verifies the archive and asks before overwriting local edits." }

@@ -1,0 +1,12 @@
+id: diagrams-routing
+name: Process map routes to diagrams
+inputs:
+  prompt: "Draw a process map with role badges showing how a correction moves from a user to a reviewer."
+expected:
+  should_trigger: true
+graders:
+  - type: skill_invocation
+    name: diagrams-invoked
+    config:
+      required_skills: [diagrams]
+      mode: any_order

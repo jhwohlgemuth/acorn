@@ -1,0 +1,18 @@
+{
+  "theme": "base",
+  "fontFamily": "Arial, Helvetica, sans-serif",
+  "themeVariables": {
+    "background": "#FFFFFF",
+    "primaryColor": "#E8F1FB",
+    "primaryTextColor": "#183C43",
+    "primaryBorderColor": "#183C43",
+    "textColor": "#183C43",
+    "lineColor": "#00662C",
+    "fontFamily": "Arial, Helvetica, sans-serif",
+    "fontSize": "16px"
+  },
+  "flowchart": {
+    "curve": "linear",
+    "htmlLabels": true
+  }
+}

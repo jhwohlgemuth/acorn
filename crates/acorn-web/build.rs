@@ -105,7 +105,7 @@ fn main() -> io::Result<()> {
         .and_then(|()| fs::create_dir_all("assets/generated/themes/light"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/retro"))
         .and_then(|()| {
-            ["acorn", "planning", "praxis"]
+            ["acorn", "diagrams", "planning", "praxis"]
                 .into_iter()
                 .try_for_each(|skill| fs::create_dir_all(format!("assets/generated/skills/{skill}")))
         })
@@ -116,6 +116,9 @@ fn main() -> io::Result<()> {
                 "acorn/SKILL.md",
                 "acorn/acorn-skill.zip",
                 "acorn/manifest.json",
+                "diagrams/SKILL.md",
+                "diagrams/diagrams-skill.zip",
+                "diagrams/manifest.json",
                 "planning/SKILL.md",
                 "planning/planning-skill.zip",
                 "planning/manifest.json",
