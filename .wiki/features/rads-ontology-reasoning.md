@@ -3,7 +3,7 @@ type: Plan
 title: "RADS v1 reasoning across docs, CLI and the workspace graph"
 description: "Project validated RAD into the v1 vocabulary, explain local inferences by default and guard reviewed edits with Rust typestate."
 created: "2026-12-18"
-updated: "2026-12-19"
+updated: "2026-12-21"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web]
@@ -22,6 +22,7 @@ Under [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md), 
 The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology/mod.rs) consumes the same typed inputs as the display graph. The reference checks compare the entire fixture closure with and without 15 redundant mappings, run the entailment query, exercise 20 negative SHACL cases and two completeness warnings, and check all 66 migration mappings. Product integration and parity remain open.
 
 - [Ontology](../../docs/src/_assets/ontology/rads.owl), [shapes](../../docs/src/_assets/ontology/rads-shapes.ttl), [fixture](../../docs/src/_assets/ontology/rads-entailment-fixture.ttl), [ASK](../../docs/src/_assets/ontology/rads-entailment-tests.sparql) and [migration](../../docs/src/_assets/ontology/rads-v1-migration.sparql) are checked by the [reference runner](../../scripts/qa/ontology.py). Keep Java, ROBOT, uv and Python in development and CI only.
+- The [v1 guide](../../docs/src/concepts/rads-ontology.md) (2026-12-21) links all five assets, walks through Ontology Playground and the runner's migrate, reason, ASK and validate steps, and works four questions whose answers the entailment ASK pins. It labels CLI, evaluator and Graph paths as planned.
 - [RAD metadata](../../crates/acorn-schema/src/standard/rads/mod.rs) carries roles, funders, outputs, resources and subjects. An [award](../../crates/acorn-schema/src/standard/rads/output.rs) can omit its title. A missing award title or output identifier triggers a completeness warning. Authoring accepts those warnings and strict exports require resolution. A valid source record can have an incomplete semantic projection.
 - [GraphRecord and ResearchGraph](../../crates/acorn-schema/src/standard/rads/graph.rs) retain source identity and authored field paths. [Existing Turtle](../../crates/acorn-schema/src/standard/rads/graph_rdf.rs) uses `urn:acorn:graph:` terms. [Graph tests](../../crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs) pin that export. The [browser](../../crates/acorn-web/src/research_graph.rs) sends edge endpoints to undirected analysis. Feeding closure edges into this calculation would change centrality.
 - [Category definitions](../../crates/acorn-analysis/src/check.rs) have eight summary slots, explicit skip names and several exclusion-based standard checks. [CLI parsing](../../crates/acorn-cli/src/cli/parse.rs) checks variant names before conversion. [Check and export](../../crates/acorn-cli/src/cli/arguments/mod.rs) accept category lists. Format and gather need command-local plumbing. [Host analysis](../../crates/acorn-lib/src/analyzer/host/service/mod.rs) filters skips before dispatch. [Execution reporting](../../crates/acorn-cli/src/commands/check/execution.rs) distinguishes skipped and unsupported categories.
@@ -223,22 +224,11 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 # Coordination and acceptance
 
-- Start RDO-01 and RDO-02 independently against the existing assets. ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications, dPID and [GPH-07](browser-research-graph.md) live acceptance do not block local RADS work.
+- Start RDO-02 independently against the existing assets. ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications, dPID and [GPH-07](browser-research-graph.md) live acceptance do not block local RADS work.
 - Serialize graph edits with ORN-06 and GPH, CLI edits with ORN-07, workflow edits with [AEN](automatic-rad-enrichment.md) and [ENR](../refactors/core/research-activity-enrichment-integration.md). They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
 - Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, rejection of stale writes, reprojection after save, accessibility, bounded execution, preserved graph metrics and legacy export compatibility. CI must detect rule, mapping, shape and fixture drift.
 
 # Execution phases
-
-## RDO-01 — Publish the v1 guide and worked questions
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `docs/src/concepts/rads-ontology.md`, `docs/src/concepts/acorn.md`, `docs/src/concepts/standards.md`, `docs/src/concepts/enrichment.md`, `docs/src/SUMMARY.md`
-- Primary integration lock: Documentation generation
-- Outcome: Link the five assets from one indexed chapter. Walk through opening the standalone .owl in Microsoft Ontology Playground, then separately show migration union, reasoning, ASK and validation in the reference runner. Cover open-world semantics, direct versus inferred facts, field coverage, example queries, the reference, view, evaluation and Rust projection targets and prerequisites. Label future product paths as planned.
-- Focused validation: Build mdBook to target/ontology/book, compare all five downloads to source, follow relative links at both site roots and reproduce the worked answers with `make ontology`.
-- Handoff: Leave a usable reference chapter independent of product rollout.
 
 ## RDO-02 — Enforce the existing reference suite in CI
 
@@ -453,7 +443,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RDO-01, RDO-12, RDO-15, RDO-16 and RDO-20
+- Prerequisites: RDO-12, RDO-15, RDO-16 and RDO-20
 - Exact write set: `README.md`, `ARCHITECTURE.md`, `CommandLineHelp.md`, `completions/acorn.bash`, `completions/_acorn`, `completions/acorn.fish`, `completions/_acorn.ps1`, `docs/src/concepts/rads-ontology.md`, `docs/src/concepts/enrichment.md`, `docs/src/cli-reference/commands/check.md`, `docs/src/cli-reference/commands/format.md`, `docs/src/cli-reference/commands/gather.md`, `docs/src/cli-reference/commands/export.md`
 - Primary integration lock: Documentation generation
 - Outcome: Replace planned examples with tested defaults, opt-out, inference limits, approval, privacy, evidence and browser instructions. Explain local reasoning versus provider enrichment and linked JSON-LD. Regenerate CLI help and all four completions. Keep the coverage table tied to the runtime manifest. Include the reviewed subject URI example, lifecycle diagram and a stale edit.

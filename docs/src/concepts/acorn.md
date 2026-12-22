@@ -17,7 +17,7 @@ List-shaped metadata is also permissive at the authoring boundary. `keywords`, `
 Context-aware operation does not mean that ACORN knows facts absent from its inputs or that it has consciousness. Missing or unsupported information remains missing until a person or a defined provider supplies it. This boundary lets context reveal documented connections and gaps without turning an inference into project data.
 
 > [!NOTE]
-> See [Standards, formats, and interoperability](standards.md) for the metadata models, ISO and RFC representations, field profiles, crosswalks, artifact formats, and protocol boundaries that ACORN implements. [Persistent identifier lifecycle](persistent-identifiers.md) documents each local identifier check and resolver boundary.
+> See [Standards, formats, and interoperability](standards.md) for the metadata models, ISO and RFC representations, field profiles, crosswalks, artifact formats, and protocol boundaries that ACORN implements. [Persistent identifier lifecycle](persistent-identifiers.md) documents each local identifier check and resolver boundary. [RADS v1 ontology and reasoning](rads-ontology.md) publishes the OWL ontology, SHACL shapes and worked questions for reasoning over RAD.
 
 <div style="height: 2rem" aria-hidden="true"></div>
 
