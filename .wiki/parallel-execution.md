@@ -51,7 +51,7 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-RDO has first priority. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. RDO-02 can proceed independently under its lock. Prioritize ORN-01 and ORN-02 when scheduling the shared types needed for RDO. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+RDO has first priority. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. RDO-02 can proceed independently under its lock. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. [ACK](features/assisted-rad-workspace.md) has no ready phase. ACK-08 waits for observed DSH-02/DSH-03 acceptance. ACK-09 and its repairs ACK-12 and ACK-13 completed on 2026-12-18. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
@@ -100,7 +100,9 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | VMS-01 | [Visual media similarity and duplicate evidence](features/visual-media-similarity.md) | media similarity evaluation corpus |
 | TER-01 | [ACORN Terminal page in Desktop](features/desktop-terminal.md) | Desktop command allowlist |
 | CPL-01 | [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | Copilot CLI protocol qualification |
-| ORN-01 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | knowledge graph public contract |
+| ORN-03 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | linked-data adapter |
+| RDO-03 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | RADS vocabulary |
+| RDO-06 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | ontology reasoning |
 | AEN-01 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | enrichment capability contract |
 | WDS-07 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | CI/build |
 
@@ -133,7 +135,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Accept and publish the Windows desktop app](features/acorn-browser-workspace/windows-desktop/index.md) | DWN-01 (planned) | Windows daemon control adapter |
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
-| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | ORN-02 supplies shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
+| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-17 (in progress) | CI/build |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |

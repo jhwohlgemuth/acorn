@@ -59,7 +59,7 @@ The redundant Research Activity Index coordination record was retired; its outst
 
 ### Top 10 priorities
 
-The first ten rows of the [executable plan order](#executable-plans) are the top 10 priorities (planning skill, 2026-12-18). Ranks 1 to 3 are highlighted; the planning browser colours them and shows impact, and shows ranks 4 to 10 with a neutral priority number. RDO holds first priority, followed by ACK and ASV. Schedule ORN-01 and ORN-02 early for the shared reasoning types. Claim each phase's named primary lock and exact write set first.
+The first ten rows of the [executable plan order](#executable-plans) are the top 10 priorities (planning skill, 2026-12-18). Ranks 1 to 3 are highlighted; the planning browser colours them and shows impact, and shows ranks 4 to 10 with a neutral priority number. RDO holds first priority, followed by ACK and ASV. ORN-02 landed the shared reasoning types on 2026-12-21, so RDO-03 and RDO-06 can consume them. Claim each phase's named primary lock and exact write set first.
 
 | Rank | Plan | Next phase | Primary lock |
 | ---: | --- | --- | --- |
@@ -138,7 +138,7 @@ Owner priority places RDO first; the remaining order favors capability work and 
 | 52 | [Visual media similarity and duplicate evidence](features/visual-media-similarity.md) | ready | medium | high | not-assessed | High | VMS-01 defines a licensed pair corpus; exact/perceptual baselines precede FastEmbed qualification and a read-only similarity report. |
 | 53 | [ACORN Terminal page in Desktop](features/desktop-terminal.md) | ready | high | high | not-assessed | High | TER-01 freezes a fixed ACORN command catalog; native execution, streaming, cancellation and the Dioxus page follow without exposing an arbitrary shell. |
 | 54 | [Support GitHub Copilot CLI as an agent](features/copilot-cli-agent.md) | ready | high | high | not-assessed | High | CPL-01 must verify Copilot CLI transport, authentication and permission semantics before adding a profile beside Claude, Codex and OpenCode. |
-| 55 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | ready | high | high | not-assessed | High | ORN-01 freezes owned concept/statement/rule types; bounded RDF import, traceable reasoning and nanopublication evidence follow. |
+| 55 | [Ontology-aligned knowledge concepts and nanopublications](features/knowledge-graph-concepts.md) | ready | high | high | not-assessed | High | ORN-02 landed the owned concept/statement/rule values in `acorn_schema::knowledge`; ORN-03 bounded RDF import is next, then traceable reasoning and nanopublication evidence. |
 | 56 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | ready | high | high | not-assessed | High | AEN-01 freezes deterministic-first capability ordering; optional agents receive only unresolved, bounded fields and cannot bypass review. |
 | 57 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | ready | high | high | not-assessed | High | WDS-06 builds a deterministic archive and OCI layout (nothing uploaded); WDS-07 drift gates are ready. |
 | 58 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | ready | medium | medium | not-assessed | High | RBC-01 freezes GitHub/GitLab credential forms from primary docs; GitHub env token, repository-bucket netrc, CLI/docs and integration follow. |
