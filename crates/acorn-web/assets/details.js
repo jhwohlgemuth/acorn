@@ -18,6 +18,13 @@
     const preferredWidth = () => Math.round(innerWidth * 0.45);
     const widest = () => Math.max(360, Math.round(innerWidth * 0.9));
     const dialog = () => document.getElementById("details-drawer");
+    // Beside the page on desktop widths the drawer is non-modal: the page stays usable and scrollable, and opening it
+    // does not make every element inert, which restyled the whole document (about 100 ms beside a 1,000-row table).
+    // Narrow screens, where the drawer covers the page, keep the modal dialog.
+    const desktop = "(min-width: 601px)";
+    // A full-screen element (native, in the top layer, or the pseudo-fullscreen fallback) covers a non-modal drawer, so the
+    // drawer opens modally above it.
+    const fullscreen = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? document.querySelector(".is-pseudo-fullscreen");
     // Return the page to `place` now and over the next two frames, which outlasts Safari's deferred jump.
     function keepScroll(place) {
         const keep = () => { if (scrollX !== place.x || scrollY !== place.y) window.scrollTo(place.x, place.y); };
@@ -124,13 +131,14 @@
         },
         requests: () => requests,
         // Changes whenever the open logic does, so the debug log shows which copy a device is running.
-        version: "open-retry-1",
+        version: "open-nonmodal-2",
         open() {
             const panel = dialog();
             if (!panel?.querySelector("#details-title")) return;
             setup(panel);
             resize(panel, width, false);
-            if (!panel.open) {
+            if (!panel.open && matchMedia(desktop).matches && !fullscreen()) panel.show();
+            else if (!panel.open) {
                 lockedScroll = { x: scrollX, y: scrollY };
                 previousOverflow = document.documentElement.style.overflow;
                 document.documentElement.style.overflow = "hidden";

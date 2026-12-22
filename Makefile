@@ -1,6 +1,22 @@
 #!make
 -include .env
 
+WAZA ?= waza
+SKILL ?=
+WAZA_MODEL ?=
+
+.DEFAULT_GOAL := setup
+
+abw-checklist: ## Generate the printable acceptance PDF and ABW worksheet reference.
+	@$(PDF_PYTHON) crates/acorn-desktop/acceptance/build-checklist.py
+
+abw-checklist-render: abw-checklist ## Render acceptance PDF pages for visual inspection (requires Poppler).
+	@mkdir -p tmp/pdfs/abw-checklist
+	@pdftoppm -scale-to 1150 -png output/pdf/abw-acceptance-checklist.pdf tmp/pdfs/abw-checklist/page
+
+abw-plan-check: ## Validate ABW and the surrounding planning wiki.
+	@python3 .agents/skills/planning/scripts/validate_wiki.py .
+
 acorn-clean: ## Remove ACORN Docker images from the local registry.
 	@docker rmi -f acorn:$(VERSION)
 	@docker rmi -f acorn:latest
@@ -45,6 +61,32 @@ acorn-push-savannah: ## Push ACORN images to the Savannah registry.
 	@docker --context $(IMAGE_AMD64_CONTEXT) push $(ACORN_IMAGE_AMD64)
 	@docker --context $(IMAGE_ARM64_CONTEXT) push $(ACORN_IMAGE_ARM64)
 	@docker buildx imagetools create --tag $(REGISTRY)/acorn/runner:$(VERSION) --tag $(REGISTRY)/acorn/runner:latest $(ACORN_IMAGE_AMD64) $(ACORN_IMAGE_ARM64)
+
+acornd-build-linux-amd64: ## Build paired AMD64 Linux daemon release binaries.
+	@$(MUSL_BUILD) --release --package acorn-cli --package acorn-daemon --target $(DEFAULT_TARGET)
+	@mkdir -p "bin/acornd-staging/$(DEFAULT_TARGET)"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_TARGET)/release/acorn" "bin/acornd-staging/$(DEFAULT_TARGET)/acorn"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_TARGET)/release/acornd" "bin/acornd-staging/$(DEFAULT_TARGET)/acornd"
+
+acornd-build-linux-arm64: ## Build paired ARM64 Linux daemon release binaries.
+	@$(MUSL_BUILD) --release --package acorn-cli --package acorn-daemon --target $(DEFAULT_ARM64_TARGET)
+	@mkdir -p "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_ARM64_TARGET)/release/acorn" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acorn"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_ARM64_TARGET)/release/acornd" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acornd"
+
+acornd-build-windows-amd64: ## Cross-build paired AMD64 Windows MSVC daemon release binaries with cargo-xwin.
+	@CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" cargo xwin build --release --package acorn-cli --package acorn-daemon --target $(ACORND_WINDOWS_TARGET)
+	@pwsh -NoProfile -File scripts/check-windows-runtime.ps1 -Binary "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acorn.exe" -Objdump x86_64-w64-mingw32-objdump
+	@pwsh -NoProfile -File scripts/check-windows-runtime.ps1 -Binary "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acornd.exe" -Objdump x86_64-w64-mingw32-objdump
+	@mkdir -p "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acorn.exe" "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)/acorn.exe"
+	@cp "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acornd.exe" "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)/acornd.exe"
+
+acornd-bundle-linux-amd64: acornd-build-linux-amd64 ## Sign and verify the paired AMD64 daemon bundle.
+	@sh scripts/package-acornd.sh "$(VERSION)" "$(DEFAULT_TARGET)" "bin/acornd-staging/$(DEFAULT_TARGET)/acorn" "bin/acornd-staging/$(DEFAULT_TARGET)/acornd" bin
+
+acornd-bundle-linux-arm64: acornd-build-linux-arm64 ## Sign and verify the paired ARM64 daemon bundle.
+	@sh scripts/package-acornd.sh "$(VERSION)" "$(DEFAULT_ARM64_TARGET)" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acorn" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acornd" bin
 
 # RUSTSEC-2026-0367/0368/0369/0429/0545/0546/0547/0548: zip 8 via chromiumoxide_fetcher, which only unpacks the pinned
 # Chrome for Testing archive from Google's CDN. Reviewed exception; recheck for a zip 9 fetcher (workspace-dependency-audit AUD-06).
@@ -175,32 +217,6 @@ build-linux-arm64: ## Build the ARM64 Linux release binary.
 	@mkdir -p ./bin
 	@$(MUSL_BUILD) --release --package acorn-cli --target $(DEFAULT_ARM64_TARGET)
 
-acornd-build-linux-amd64: ## Build paired AMD64 Linux daemon release binaries.
-	@$(MUSL_BUILD) --release --package acorn-cli --package acorn-daemon --target $(DEFAULT_TARGET)
-	@mkdir -p "bin/acornd-staging/$(DEFAULT_TARGET)"
-	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_TARGET)/release/acorn" "bin/acornd-staging/$(DEFAULT_TARGET)/acorn"
-	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_TARGET)/release/acornd" "bin/acornd-staging/$(DEFAULT_TARGET)/acornd"
-
-acornd-build-linux-arm64: ## Build paired ARM64 Linux daemon release binaries.
-	@$(MUSL_BUILD) --release --package acorn-cli --package acorn-daemon --target $(DEFAULT_ARM64_TARGET)
-	@mkdir -p "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)"
-	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_ARM64_TARGET)/release/acorn" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acorn"
-	@cp "$(ARTIFACT_TARGET_DIR)/$(DEFAULT_ARM64_TARGET)/release/acornd" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acornd"
-
-acornd-build-windows-amd64: ## Cross-build paired AMD64 Windows MSVC daemon release binaries with cargo-xwin.
-	@CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static" cargo xwin build --release --package acorn-cli --package acorn-daemon --target $(ACORND_WINDOWS_TARGET)
-	@pwsh -NoProfile -File scripts/check-windows-runtime.ps1 -Binary "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acorn.exe" -Objdump x86_64-w64-mingw32-objdump
-	@pwsh -NoProfile -File scripts/check-windows-runtime.ps1 -Binary "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acornd.exe" -Objdump x86_64-w64-mingw32-objdump
-	@mkdir -p "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)"
-	@cp "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acorn.exe" "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)/acorn.exe"
-	@cp "$(ARTIFACT_TARGET_DIR)/$(ACORND_WINDOWS_TARGET)/release/acornd.exe" "bin/acornd-staging/$(ACORND_WINDOWS_TARGET)/acornd.exe"
-
-acornd-bundle-linux-amd64: acornd-build-linux-amd64 ## Sign and verify the paired AMD64 daemon bundle.
-	@sh scripts/package-acornd.sh "$(VERSION)" "$(DEFAULT_TARGET)" "bin/acornd-staging/$(DEFAULT_TARGET)/acorn" "bin/acornd-staging/$(DEFAULT_TARGET)/acornd" bin
-
-acornd-bundle-linux-arm64: acornd-build-linux-arm64 ## Sign and verify the paired ARM64 daemon bundle.
-	@sh scripts/package-acornd.sh "$(VERSION)" "$(DEFAULT_ARM64_TARGET)" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acorn" "bin/acornd-staging/$(DEFAULT_ARM64_TARGET)/acornd" bin
-
 build-wasm: ## Build and test the WebAssembly package.
 	@wasm-pack build $(WASM_PACK_BUILD_ARGS) crates/acorn-wasm --target web --out-dir ../../target/acorn-wasm/pkg --out-name acorn
 	@cp crates/acorn-wasm/web/webmcp.js crates/acorn-wasm/web/webmcp.d.ts target/acorn-wasm/pkg/
@@ -227,6 +243,12 @@ changelog-release: ## Generate the latest release changelog entry.
 	@git-cliff --output CHANGELOG.md --gitlab-token ${GITLAB_TOKEN} --latest
 
 check: check-dependencies check-portable check-host ## Run the full validation suite for the project.
+
+check-completions: ## Check ACORN shell completion files against the CLI.
+	@set -eu; for entry in 'bash acorn.bash' 'fish acorn.fish' 'powershell _acorn.ps1' 'zsh _acorn'; do \
+		set -- $$entry; \
+		cargo run --quiet --bin acorn -- --show-completions "$$1" | cmp -s "completions/$$2" - || { echo "Outdated completion: completions/$$2" >&2; exit 1; }; \
+	done
 
 check-dependencies: ## Validate workspace dependency declarations and source linkage.
 	@cargo fetch --locked
@@ -328,6 +350,13 @@ clean: ## Remove build artifacts and generated binaries.
 	@cargo clean
 	@$(CLEAN_BIN_CMD)
 
+completions: ## Regenerate checked-in ACORN shell completion files.
+	@mkdir -p completions
+	@cargo run --quiet --bin acorn -- --show-completions bash > completions/acorn.bash
+	@cargo run --quiet --bin acorn -- --show-completions fish > completions/acorn.fish
+	@cargo run --quiet --bin acorn -- --show-completions powershell > completions/_acorn.ps1
+	@cargo run --quiet --bin acorn -- --show-completions zsh > completions/_acorn
+
 cover: ## Run coverage analysis of product crates with tarpaulin, reusing instrumented build artifacts.
 	@cargo build --package acorn-cli --bin acorn --profile coverage
 	@CARGO_BIN_EXE_acorn="$(COVER_TEST_BIN)" cargo tarpaulin $(COVER_JOBS) $(COVER_ARGS) $(COVER_SCOPE)
@@ -346,12 +375,106 @@ cover-cli: ## Run scoped coverage analysis for acorn-cli.
 cover-lib: ## Run scoped coverage analysis for acorn-lib.
 	@cargo tarpaulin $(COVER_JOBS) -p acorn-lib $(COVER_ARGS)
 
+design-package: ## Build the design-system archive, OCI layout and checksums in target/design-system (nothing is uploaded).
+	@node crates/acorn-web/design-system/build.mjs --check
+	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
+	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(CURDIR)/target/design-system-storybook"
+	@node crates/acorn-web/design-system/scripts/package.mjs --storybook target/design-system-storybook
+
+design-package-check: ## Verify the design-system distributions and a clean install (add DIOXUS_CHECK=1 to build the Dioxus consumer).
+	@node crates/acorn-web/design-system/scripts/check-package.mjs --storybook target/design-system-storybook $(if $(filter 1,$(DIOXUS_CHECK)),--with-dioxus)
+
+design-preview: ## Serve and open the browser component catalog.
+	@python3 crates/acorn-web/scripts/preview.py crates/acorn-web --port $(DESIGN_SYSTEM_PORT) --path /design-system/ --open
+
+desktop-bot-test: ## Check Bot observation with loopback SSE and fixture credentials in Chromium and WebKit.
+	@node --test crates/acorn-web/assets/remote.bot.test.mjs
+	@node crates/acorn-web/scripts/bot-smoke.mjs "$(WEB_PUBLIC)" chromium
+	@node crates/acorn-web/scripts/bot-smoke.mjs "$(WEB_PUBLIC)" webkit
+
+desktop-build: ## Build the native application with the shared release frontend.
+	@cd crates/acorn-desktop && cargo tauri build --config tauri.bundle.conf.json --no-bundle
+
+desktop-check: ## Check the native Tauri shell (requires platform webview development libraries).
+	@python3 crates/acorn-web/scripts/rust.py cargo check -p acorn-desktop --locked
+
+desktop-companion: ## Stage the version-matched fixed native companion.
+	@python3 crates/acorn-web/scripts/rust.py cargo build --bin acorn --features exec --locked
+	@python3 crates/acorn-web/scripts/rust.py cargo build --bin acornd --locked
+	@python3 crates/acorn-desktop/stage-companion.py
+
+desktop-dev: desktop-companion ## Start the native shell after the shared frontend payload is ready.
+	@$(MAKE) web-dev WEB_DESKTOP=1
+
+desktop-dev-test: ## Test development readiness, launch ordering and watcher cleanup.
+	@python3 -m unittest discover -s scripts/tests -p 'test_web_dev.py'
+
+desktop-package-dev: ## Rebuild and archive the macOS development app with evidence and checksums.
+	@python3 crates/acorn-desktop/release/manual.py --profile debug
+
+desktop-package-manual: ## Build optimized, ad-hoc signed macOS manual-download artifacts; no notarization.
+	@python3 crates/acorn-desktop/release/manual.py --profile release
+
+desktop-preview-brew-check: ## Add the published preview tap, load the cask and verify its download without installing the app.
+	@brew tap metascience/acorn https://code.ornl.gov/metascience/homebrew-acorn.git
+	@git -C "$$(brew --repository metascience/acorn)" pull --ff-only
+	@brew info --json=v2 --cask metascience/acorn/acorn-desktop-preview
+	@brew fetch --cask metascience/acorn/acorn-desktop-preview
+
+desktop-preview-cask: ## Generate a Homebrew preview cask for a publicly verified manual package.
+	@test -n "$(DESKTOP_RELEASE_DIR)"
+	@python3 crates/acorn-desktop/release/preview-cask.py "$(DESKTOP_RELEASE_DIR)"
+
+desktop-preview-cask-check: desktop-preview-cask ## Check the generated cask with Homebrew style.
+	@brew style "$(DESKTOP_RELEASE_DIR)/acorn-desktop-preview.rb"
+
+desktop-publish-manual: ## Publish the manual package directory to ACORN GitLab previews using the existing glab login.
+	@test -n "$(DESKTOP_RELEASE_DIR)"
+	@python3 crates/acorn-desktop/release/publish-manual.py "$(DESKTOP_RELEASE_DIR)"
+
+desktop-publish-preview-cask: ## Publish only the preview cask to the existing ACORN tap; requires glab login.
+	@test -n "$(DESKTOP_RELEASE_DIR)"
+	@python3 crates/acorn-desktop/release/preview-cask.py "$(DESKTOP_RELEASE_DIR)" --publish
+
+desktop-release-candidate: ## Build the clean tagged native release candidate (macOS requires Developer ID/notarization).
+	@python3 crates/acorn-desktop/release/build.py
+
+desktop-release-publish: ## Publish accepted immutable artifacts and verify anonymous downloads; requires CI_JOB_TOKEN.
+	@test -n "$(DESKTOP_RELEASE_CATALOG)" && test -n "$(DESKTOP_RELEASE_DIR)"
+	@cargo xtask publish-desktop "$(DESKTOP_RELEASE_CATALOG)" "$(DESKTOP_RELEASE_DIR)"
+
+desktop-release-review: ## Review accepted desktop artifacts offline; set DESKTOP_RELEASE_CATALOG and DESKTOP_RELEASE_DIR.
+	@test -n "$(DESKTOP_RELEASE_CATALOG)" && test -n "$(DESKTOP_RELEASE_DIR)"
+	@cargo xtask review-desktop "$(DESKTOP_RELEASE_CATALOG)" "$(DESKTOP_RELEASE_DIR)"
+
+desktop-release-tools-test: ## Test release packaging and publication safeguards without publishing.
+	@python3 -m unittest discover -s crates/acorn-desktop/release -p 'test_*.py'
+
+desktop-save-diagnostics: ## Capture macOS version and recent native Save logs after the documented manual probe.
+	@mkdir -p target/desktop-validation/save-diagnostics
+	@sw_vers > target/desktop-validation/save-diagnostics/system.txt
+	@/usr/bin/log show --last 5m --style compact --predicate 'process == "acorn-desktop" OR process == "TextEdit" OR subsystem == "com.apple.synapse"' > target/desktop-validation/save-diagnostics/events.log
+
+desktop-service-test: ## Test native daemon installation guards without changing services.
+	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-desktop --locked --offline commands::daemon::tests
+
+desktop-signing-status: ## List available macOS code-signing identities without revealing private keys.
+	@security find-identity -v -p codesigning
+
+desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and WebKit against WEB_PUBLIC.
+	@python3 scripts/package-skills.py --output "$(WEB_PUBLIC)/skills"
+	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" chromium
+	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" webkit
+
 doc: ## Build the Rust documentation for the workspace.
 	@cargo clean --doc
 	@cargo doc --no-deps --all-features
 
 doctest: ## Run the project doctests.
 	@cargo test --doc
+
+formal: ## Check the Lean proofs of the planning state machine (needs elan; the toolchain is pinned in lean/lean-toolchain).
+	@cd .agents/skills/planning/lean && lean Skill.lean
 
 fuzz: ## Run the configured fuzz target.
 	@cargo +nightly fuzz run --fuzz-dir fuzz $(FUZZ_TARGET) $(FUZZ_ARGS)
@@ -373,19 +496,6 @@ help: ## Show the available development tasks.
 help-cli: ## Regenerate the ACORN CLI markdown help reference.
 	@cargo run --bin acorn -- --markdown-help | awk 'length($$0) > 0 { while (blank > 0) { print ""; blank-- } print; next } { blank++ }' > CommandLineHelp.md
 	@printf "Updated CommandLineHelp.md with the current ACORN CLI help.\n"
-
-completions: ## Regenerate checked-in ACORN shell completion files.
-	@mkdir -p completions
-	@cargo run --quiet --bin acorn -- --show-completions bash > completions/acorn.bash
-	@cargo run --quiet --bin acorn -- --show-completions fish > completions/acorn.fish
-	@cargo run --quiet --bin acorn -- --show-completions powershell > completions/_acorn.ps1
-	@cargo run --quiet --bin acorn -- --show-completions zsh > completions/_acorn
-
-check-completions: ## Check ACORN shell completion files against the CLI.
-	@set -eu; for entry in 'bash acorn.bash' 'fish acorn.fish' 'powershell _acorn.ps1' 'zsh _acorn'; do \
-		set -- $$entry; \
-		cargo run --quiet --bin acorn -- --show-completions "$$1" | cmp -s "completions/$$2" - || { echo "Outdated completion: completions/$$2" >&2; exit 1; }; \
-	done
 
 homebrew-formula: ## Generate the Homebrew formula for the CLI.
 	@./scripts/homebrew/generate-formula.sh $(VERSION) ./Formula/acorn-cli.rb
@@ -422,19 +532,22 @@ mcpb: ## Build the MCP bundle artifacts for release packaging.
 	@$(call WRITE_SHA256,./bin/acorn-v$(VERSION)-x86_64-unknown-linux-musl.mcpb)
 	@$(call WRITE_SHA256,./bin/acorn-v$(VERSION)-x86_64-pc-windows-gnu.mcpb)
 
+oakley-preview: ## Serve and open the Oakley agent avatar design preview.
+	@python3 crates/acorn-web/scripts/preview.py crates/acorn-web --port $(DESIGN_SYSTEM_PORT) --path /design-system/oakley/ --open
+
 ontology: ontology-check ontology-test ontology-validate ontology-migrate ## Run all RADS v1 ontology checks.
+
+ontology-check: ## Check RADS v1 metadata and the OWL 2 RL profile.
+	@uv run --locked --script scripts/qa/ontology.py check
 
 ontology-evaluate: ## Compare three offline Ontology Anything extraction modes on local fixtures.
 	@uv run --offline --locked --script scripts/qa/ontology.py evaluate
 
+ontology-migrate: ## Test all 66 RADS v1 vocabulary mappings in memory.
+	@uv run --locked --script scripts/qa/ontology.py migrate
+
 ontology-projection: ## Materialize and validate the Rust example with the reference tools.
 	@uv run --locked --script scripts/qa/ontology.py projection
-
-ontology-view: ## Show RADS classes, fields and chains with inverse pairs collapsed.
-	@uv run --locked --script scripts/qa/ontology.py view
-
-ontology-check: ## Check RADS v1 metadata and the OWL 2 RL profile.
-	@uv run --locked --script scripts/qa/ontology.py check
 
 ontology-test: ## Test expected and forbidden RADS inferences.
 	@uv run --locked --script scripts/qa/ontology.py test
@@ -442,8 +555,13 @@ ontology-test: ## Test expected and forbidden RADS inferences.
 ontology-validate: ## Validate inferred RADS data and negative cases with SHACL.
 	@uv run --locked --script scripts/qa/ontology.py validate
 
-ontology-migrate: ## Test all 66 RADS v1 vocabulary mappings in memory.
-	@uv run --locked --script scripts/qa/ontology.py migrate
+ontology-view: ## Show RADS classes, fields and chains with inverse pairs collapsed.
+	@uv run --locked --script scripts/qa/ontology.py view
+
+plan-rubric-test: ## Run the planning PLN rubric: ast-grep rule tests, Python rule cases, the state-machine model check and the .wiki validator.
+	@python3 -m unittest discover -s .agents/skills/planning/scripts -p 'test_*.py'
+	@python3 .agents/skills/planning/scripts/state_machine.py
+	@python3 .agents/skills/planning/scripts/validate_wiki.py .
 
 protolint: ## Lint protobuf definitions with buf.
 	@command -v buf >/dev/null 2>&1 || (echo "buf not found; install it from https://buf.build/docs/cli/installation/" >&2; exit 1)
@@ -478,14 +596,6 @@ release-view: ## Show the GitLab release and assets for TAG.
 release-watch: ## Watch the latest RELEASE_REF pipeline used to publish a release.
 	@$(MAKE) ci-watch CI_REF="$(RELEASE_REF)"
 
-plan-rubric-test: ## Run the planning PLN rubric: ast-grep rule tests, Python rule cases, the state-machine model check and the .wiki validator.
-	@python3 -m unittest discover -s .agents/skills/planning/scripts -p 'test_*.py'
-	@python3 .agents/skills/planning/scripts/state_machine.py
-	@python3 .agents/skills/planning/scripts/validate_wiki.py .
-
-formal: ## Check the Lean proofs of the planning state machine (needs elan; the toolchain is pinned in lean/lean-toolchain).
-	@cd .agents/skills/planning/lean && lean Skill.lean
-
 rubric-baseline: ## Compare Praxis ast-grep findings in crates/ with the per-rule legacy baseline.
 	@python3 .agents/skills/praxis/scripts/rubric.py baseline
 
@@ -494,28 +604,6 @@ rubric-check: ## Report Praxis ast-grep findings on Rust lines changed against R
 
 rubric-test: ## Run Praxis ast-grep rule tests, fixture expectations and catalog linkage.
 	@python3 .agents/skills/praxis/scripts/rubric.py test
-
-WAZA ?= waza
-SKILL ?=
-WAZA_MODEL ?=
-
-skills-check: ## Check every declared skill and Waza spec without model calls.
-	@python3 scripts/skills-eval.py check --waza $(WAZA)
-
-skill-check: ## Check one skill: make skill-check SKILL=praxis.
-	@python3 scripts/skills-eval.py check --skill $(SKILL) --waza $(WAZA)
-
-skills-test: ## Run offline graders, mock harness and rule suite for every skill.
-	@python3 scripts/skills-eval.py test --waza $(WAZA)
-
-skill-test: ## Run one skill's offline suite: make skill-test SKILL=planning.
-	@python3 scripts/skills-eval.py test --skill $(SKILL) --waza $(WAZA)
-
-skills-dev: ## Open the interactive Waza loop for SKILL.
-	@python3 scripts/skills-eval.py dev --skill $(SKILL) --waza $(WAZA)
-
-skill-test-real: ## Opt-in model runs: SKILL=name WAZA_MODEL=model-id.
-	@python3 scripts/skills-eval.py real --skill $(SKILL) --model $(WAZA_MODEL) --waza $(WAZA)
 
 rust-clean: ## Remove Rust toolchain Docker images from the local registry.
 	@docker rmi -f $(REGISTRY)/acorn/rust:$(VERSION)
@@ -568,16 +656,41 @@ shellcheck: ## Run shellcheck across the project scripts.
 		find scripts -type f -name '*.sh' -print0 | sort -z | xargs -0 shellcheck; \
 	else echo "shellcheck not found, skipping"; fi
 
+skill-check: ## Check one skill: make skill-check SKILL=praxis.
+	@python3 scripts/skills-eval.py check --skill $(SKILL) --waza $(WAZA)
+
+skill-test: ## Run one skill's offline suite: make skill-test SKILL=planning.
+	@python3 scripts/skills-eval.py test --skill $(SKILL) --waza $(WAZA)
+
+skill-test-real: ## Opt-in model runs: SKILL=name WAZA_MODEL=model-id.
+	@python3 scripts/skills-eval.py real --skill $(SKILL) --model $(WAZA_MODEL) --waza $(WAZA)
+
+skills-check: ## Check every declared skill and Waza spec without model calls.
+	@python3 scripts/skills-eval.py check --waza $(WAZA)
+
+skills-dev: ## Open the interactive Waza loop for SKILL.
+	@python3 scripts/skills-eval.py dev --skill $(SKILL) --waza $(WAZA)
+
+skills-test: ## Run offline graders, mock harness and rule suite for every skill.
+	@python3 scripts/skills-eval.py test --waza $(WAZA)
+
 sqlcheck: ## Run SQL linting and formatting for migrations.
 	@if command -v sqruff >/dev/null 2>&1; then \
 		sqruff fix crates/acorn-lib/assets/migrations && sqruff lint crates/acorn-lib/assets/migrations; \
 	else echo "sqruff not found, skipping"; fi
 
+storybook: ## Start the component Storybook and Oakley playground on port 6006.
+	@npm --prefix crates/acorn-web/design-system/storybook run dev
+
+storybook-build: ## Build Storybook and Oakley into the Pages artifact's design directory.
+	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
+	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(CURDIR)/$(WEB_PUBLIC)/design"
+
+storybook-test: ## Test the published Storybook at WEB_BASE_PATH/design with Chromium.
+	@MSYS2_ENV_CONV_EXCL="ACORN_STORYBOOK_BASE" ACORN_STORYBOOK_ROOT="$(CURDIR)/$(WEB_PUBLIC)/design" ACORN_STORYBOOK_BASE="$(WEB_BASE_PATH)/design" npm --prefix crates/acorn-web/design-system/storybook test
+
 test: ## Run the main test suite with nextest.
 	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" cargo nextest run
-
-test-export-pdf: ## Check direct/native PDF rendering and rejection of broken images (requires Chromium and pdfimages).
-	@python3 crates/acorn-web/scripts/rust.py cargo nextest run -p acorn-cli --bin acorn --test registry --locked --offline --run-ignored all -E 'test(test_direct_and_shared_pdf_renderers_create_valid_artifacts) | test(test_direct_and_shared_updates_pdf_render) | test(test_export_pdf_rejects_unavailable_images_before_replacing_output)'
 
 test-acp: ## Run interoperability tests for ACP_AGENT=opencode|codex|claude.
 	@case "$(ACP_AGENT)" in claude|codex|opencode) ;; *) echo "Unsupported ACP_AGENT '$(ACP_AGENT)'; expected claude, codex, or opencode"; exit 2;; esac
@@ -604,6 +717,9 @@ test-ci: lint ## Run the CI-style test workflow.
 	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" XDG_CACHE_HOME=$(CURDIR)/.cache cargo test --lib --bins --tests
 	@cargo build --package acorn-cli --bin acorn --no-default-features
 	@CARGO_BIN_EXE_acorn="$(CLI_TEST_BIN)" XDG_CACHE_HOME=$(CURDIR)/.cache cargo test --lib --bins --tests --no-default-features
+
+test-export-pdf: ## Check direct/native PDF rendering and rejection of broken images (requires Chromium and pdfimages).
+	@python3 crates/acorn-web/scripts/rust.py cargo nextest run -p acorn-cli --bin acorn --test registry --locked --offline --run-ignored all -E 'test(test_direct_and_shared_pdf_renderers_create_valid_artifacts) | test(test_direct_and_shared_updates_pdf_render) | test(test_export_pdf_rejects_unavailable_images_before_replacing_output)'
 
 test-ollama: ## Run configured Ollama interoperability tests.
 	@test -n "$(TEST_OLLAMA_MODEL)" || (echo "TEST_OLLAMA_MODEL must be set in .env or the make environment"; exit 2)
@@ -632,30 +748,9 @@ test-webmcp-workspace: ## Smoke-test WebMCP against a built browser release (run
 version: ## Print the project version string.
 	@echo $(VERSION)
 
-design-preview: ## Serve and open the browser component catalog.
-	@python3 crates/acorn-web/scripts/preview.py crates/acorn-web --port $(DESIGN_SYSTEM_PORT) --path /design-system/ --open
-
-oakley-preview: ## Serve and open the Oakley agent avatar design preview.
-	@python3 crates/acorn-web/scripts/preview.py crates/acorn-web --port $(DESIGN_SYSTEM_PORT) --path /design-system/oakley/ --open
-
-design-package: ## Build the design-system archive, OCI layout and checksums in target/design-system (nothing is uploaded).
-	@node crates/acorn-web/design-system/build.mjs --check
-	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
-	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(CURDIR)/target/design-system-storybook"
-	@node crates/acorn-web/design-system/scripts/package.mjs --storybook target/design-system-storybook
-
-design-package-check: ## Verify the design-system distributions and a clean install (add DIOXUS_CHECK=1 to build the Dioxus consumer).
-	@node crates/acorn-web/design-system/scripts/check-package.mjs --storybook target/design-system-storybook $(if $(filter 1,$(DIOXUS_CHECK)),--with-dioxus)
-
-storybook: ## Start the component Storybook and Oakley playground on port 6006.
-	@npm --prefix crates/acorn-web/design-system/storybook run dev
-
-storybook-build: ## Build Storybook and Oakley into the Pages artifact's design directory.
-	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
-	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(CURDIR)/$(WEB_PUBLIC)/design"
-
-storybook-test: ## Test the published Storybook at WEB_BASE_PATH/design with Chromium.
-	@MSYS2_ENV_CONV_EXCL="ACORN_STORYBOOK_BASE" ACORN_STORYBOOK_ROOT="$(CURDIR)/$(WEB_PUBLIC)/design" ACORN_STORYBOOK_BASE="$(WEB_BASE_PATH)/design" npm --prefix crates/acorn-web/design-system/storybook test
+web-bucket-test: ## Test repository refresh provenance, selections and bounded remote loading.
+	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-web --locked --offline --bin acorn-web buckets::
+	@node --test crates/acorn-web/assets/remote.test.mjs
 
 web-build: web-cli web-map web-prepare ## Build the release browser and verify its single WASM payload.
 	@python3 crates/acorn-web/scripts/clean-output.py
@@ -664,95 +759,6 @@ web-build: web-cli web-map web-prepare ## Build the release browser and verify i
 	@python3 scripts/package-skills.py --output $(WEB_PUBLIC)/skills
 	@python3 scripts/package-skills.py --output $(WEB_PUBLIC)/skills --check
 	@node crates/acorn-web/scripts/check-package.mjs $(WEB_PUBLIC)
-
-desktop-companion: ## Stage the version-matched fixed native companion.
-	@python3 crates/acorn-web/scripts/rust.py cargo build --bin acorn --features exec --locked
-	@python3 crates/acorn-web/scripts/rust.py cargo build --bin acornd --locked
-	@python3 crates/acorn-desktop/stage-companion.py
-
-desktop-check: ## Check the native Tauri shell (requires platform webview development libraries).
-	@python3 crates/acorn-web/scripts/rust.py cargo check -p acorn-desktop --locked
-
-desktop-service-test: ## Test native daemon installation guards without changing services.
-	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-desktop --locked --offline commands::daemon::tests
-
-desktop-dev: desktop-companion ## Start the native shell after the shared frontend payload is ready.
-	@$(MAKE) web-dev WEB_DESKTOP=1
-
-desktop-bot-test: ## Check Bot observation with loopback SSE and fixture credentials in Chromium and WebKit.
-	@node --test crates/acorn-web/assets/remote.bot.test.mjs
-	@node crates/acorn-web/scripts/bot-smoke.mjs "$(WEB_PUBLIC)" chromium
-	@node crates/acorn-web/scripts/bot-smoke.mjs "$(WEB_PUBLIC)" webkit
-
-desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and WebKit against WEB_PUBLIC.
-	@python3 scripts/package-skills.py --output "$(WEB_PUBLIC)/skills"
-	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" chromium
-	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" webkit
-
-desktop-dev-test: ## Test development readiness, launch ordering and watcher cleanup.
-	@python3 -m unittest discover -s scripts/tests -p 'test_web_dev.py'
-
-desktop-build: ## Build the native application with the shared release frontend.
-	@cd crates/acorn-desktop && cargo tauri build --config tauri.bundle.conf.json --no-bundle
-
-abw-checklist: ## Generate the printable acceptance PDF and ABW worksheet reference.
-	@$(PDF_PYTHON) crates/acorn-desktop/acceptance/build-checklist.py
-
-abw-checklist-render: abw-checklist ## Render acceptance PDF pages for visual inspection (requires Poppler).
-	@mkdir -p tmp/pdfs/abw-checklist
-	@pdftoppm -scale-to 1150 -png output/pdf/abw-acceptance-checklist.pdf tmp/pdfs/abw-checklist/page
-
-desktop-package-dev: ## Rebuild and archive the macOS development app with evidence and checksums.
-	@python3 crates/acorn-desktop/release/manual.py --profile debug
-
-desktop-package-manual: ## Build optimized, ad-hoc signed macOS manual-download artifacts; no notarization.
-	@python3 crates/acorn-desktop/release/manual.py --profile release
-
-desktop-publish-manual: ## Publish the manual package directory to ACORN GitLab previews using the existing glab login.
-	@test -n "$(DESKTOP_RELEASE_DIR)"
-	@python3 crates/acorn-desktop/release/publish-manual.py "$(DESKTOP_RELEASE_DIR)"
-
-desktop-release-tools-test: ## Test release packaging and publication safeguards without publishing.
-	@python3 -m unittest discover -s crates/acorn-desktop/release -p 'test_*.py'
-
-desktop-preview-cask: ## Generate a Homebrew preview cask for a publicly verified manual package.
-	@test -n "$(DESKTOP_RELEASE_DIR)"
-	@python3 crates/acorn-desktop/release/preview-cask.py "$(DESKTOP_RELEASE_DIR)"
-
-desktop-preview-cask-check: desktop-preview-cask ## Check the generated cask with Homebrew style.
-	@brew style "$(DESKTOP_RELEASE_DIR)/acorn-desktop-preview.rb"
-
-desktop-preview-brew-check: ## Add the published preview tap, load the cask and verify its download without installing the app.
-	@brew tap metascience/acorn https://code.ornl.gov/metascience/homebrew-acorn.git
-	@git -C "$$(brew --repository metascience/acorn)" pull --ff-only
-	@brew info --json=v2 --cask metascience/acorn/acorn-desktop-preview
-	@brew fetch --cask metascience/acorn/acorn-desktop-preview
-
-desktop-publish-preview-cask: ## Publish only the preview cask to the existing ACORN tap; requires glab login.
-	@test -n "$(DESKTOP_RELEASE_DIR)"
-	@python3 crates/acorn-desktop/release/preview-cask.py "$(DESKTOP_RELEASE_DIR)" --publish
-
-abw-plan-check: ## Validate ABW and the surrounding planning wiki.
-	@python3 .agents/skills/planning/scripts/validate_wiki.py .
-
-desktop-release-candidate: ## Build the clean tagged native release candidate (macOS requires Developer ID/notarization).
-	@python3 crates/acorn-desktop/release/build.py
-
-desktop-signing-status: ## List available macOS code-signing identities without revealing private keys.
-	@security find-identity -v -p codesigning
-
-desktop-save-diagnostics: ## Capture macOS version and recent native Save logs after the documented manual probe.
-	@mkdir -p target/desktop-validation/save-diagnostics
-	@sw_vers > target/desktop-validation/save-diagnostics/system.txt
-	@/usr/bin/log show --last 5m --style compact --predicate 'process == "acorn-desktop" OR process == "TextEdit" OR subsystem == "com.apple.synapse"' > target/desktop-validation/save-diagnostics/events.log
-
-desktop-release-review: ## Review accepted desktop artifacts offline; set DESKTOP_RELEASE_CATALOG and DESKTOP_RELEASE_DIR.
-	@test -n "$(DESKTOP_RELEASE_CATALOG)" && test -n "$(DESKTOP_RELEASE_DIR)"
-	@cargo xtask review-desktop "$(DESKTOP_RELEASE_CATALOG)" "$(DESKTOP_RELEASE_DIR)"
-
-desktop-release-publish: ## Publish accepted immutable artifacts and verify anonymous downloads; requires CI_JOB_TOKEN.
-	@test -n "$(DESKTOP_RELEASE_CATALOG)" && test -n "$(DESKTOP_RELEASE_DIR)"
-	@cargo xtask publish-desktop "$(DESKTOP_RELEASE_CATALOG)" "$(DESKTOP_RELEASE_DIR)"
 
 web-check: web-prepare ## Check browser Rust, WASM portability, formatting and lint.
 	@python3 crates/acorn-web/scripts/rust.py cargo fmt -p acorn-web -- --check
@@ -837,10 +843,6 @@ web-skill: ## Stage and verify the release-matched skill catalog and the acorn-s
 web-stop: ## Stop this checkout's web-dev and browser preview processes.
 	@python3 crates/acorn-web/scripts/stop.py
 
-web-bucket-test: ## Test repository refresh provenance, selections and bounded remote loading.
-	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-web --locked --offline --bin acorn-web buckets::
-	@node --test crates/acorn-web/assets/remote.test.mjs
-
 web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMCP.
 	@python3 -m unittest discover -s scripts/tests -p 'test_package_acorn_skill.py'
 	@python3 -m unittest discover -s scripts/tests -p 'test_package_skills.py'
@@ -876,7 +878,6 @@ yamllint: ## Lint tracked and new YAML files with yamllint (configured in .yamll
 		git ls-files -co --exclude-standard -z '*.yml' '*.yaml' | xargs -0 yamllint --strict; \
 	else echo "yamllint not found, skipping"; fi
 
-.DEFAULT_GOAL := setup
 ACORND_WINDOWS_TARGET = x86_64-pc-windows-msvc
 ACORN_DOCKER_AMD64 = jhwohlgemuth/acorn:$(VERSION)-amd64
 ACORN_DOCKER_ARM64 = jhwohlgemuth/acorn:$(VERSION)-arm64
@@ -975,123 +976,30 @@ TARGETS = \
 	x86_64-pc-windows-gnu \
 	wasm32-unknown-unknown
 PDF_PYTHON ?= python3
-TASKS = abw-checklist abw-checklist-render abw-plan-check desktop-bot-test desktop-build desktop-check desktop-companion desktop-dev desktop-dev-test desktop-ui-test \
-	desktop-package-dev desktop-package-manual desktop-publish-manual desktop-release-candidate desktop-release-review desktop-release-publish desktop-release-tools-test \
-	desktop-preview-cask desktop-preview-cask-check desktop-preview-brew-check desktop-publish-preview-cask \
-	desktop-save-diagnostics desktop-signing-status \
-	acorn-build-in-image \
-	acorn-clean \
-	acorn-image \
-	acorn-push \
-	acorn-push-docker \
-	acorn-push-ghcr \
-	acornd-build-linux-amd64 \
-	acornd-build-linux-arm64 \
-	acornd-build-windows-amd64 \
-	acornd-bundle-linux-amd64 \
-	acornd-bundle-linux-arm64 \
-	audit \
-	bench \
-	bench-baseline \
-	bench-compare \
-	bench-report \
-	book \
-	bucket-clean \
-	bucket-image \
-	bucket-push \
-	bucket-push-docker \
-	bucket-push-ghcr \
-	build \
-	build-linux-amd64 \
-	build-linux-arm64 \
-	build-wasm \
-	build-windows-amd64 \
-	changelog \
-	changelog-release \
-	check-completions \
-	check-dependencies \
-	check-release-apps \
-	check-release-crates \
-	check-version \
-	check-wasm \
-	ci-retry \
-	ci-watch \
-	clean \
-	completions \
-	cover \
-	cover-all \
-	cover-clean \
-	design-preview \
-	doc \
-	formal \
-	fuzz \
-	fuzz-repro \
-	help \
-	help-cli \
-	homebrew-formula \
-	lint \
-	linux-package-amd64 \
-	linux-package-arm64 \
-	linux-packages \
-	mcpb \
-	oakley-preview \
-	ontology ontology-check ontology-test ontology-validate ontology-migrate ontology-view ontology-projection ontology-evaluate \
-	publish-book \
-	release-checksums \
-	release-download \
-	release-list \
-	release-retry \
-	release-version \
-	release-view \
-	release-watch \
-	rust-image \
-	rust-image-amd64 \
-	rust-image-arm64 \
-	rust-publish-ghcr \
-	rust-push \
-	rust-push-ghcr \
-	rust-push-savannah \
-	setup \
-	shellcheck \
-	sqlcheck \
-	storybook \
-	storybook-build \
-	storybook-test \
-	test \
-	test-acp \
-	test-ci \
-	test-ollama \
-	test-openai \
-	test-quick \
-	test-slow \
-	test-webmcp \
-	test-webmcp-package \
-	version \
-	web-build \
-	web-check \
-	web-cli \
-	web-deps \
-	web-dev \
-	web-doctor \
-	web-editor-bundle \
-	web-fix \
-	web-format \
-	web-lint \
-	web-map \
-	web-package \
-	web-pages \
-	web-pages-check \
-	web-prepare \
-	web-preview \
-	web-publish \
-	web-setup \
-	web-skill \
-	web-stop \
-	web-test \
-	web-test-engines \
-	web-test-pages \
-	web-test-wasm \
-	yamllint
+TASKS = abw-checklist abw-checklist-render abw-plan-check acorn-build-in-image acorn-clean acorn-image \
+	acorn-push acorn-push-docker acorn-push-ghcr acornd-build-linux-amd64 acornd-build-linux-arm64 acornd-build-windows-amd64 \
+	acornd-bundle-linux-amd64 acornd-bundle-linux-arm64 audit bench bench-baseline bench-compare \
+	bench-report book bucket-clean bucket-image bucket-push bucket-push-docker \
+	bucket-push-ghcr build build-linux-amd64 build-linux-arm64 build-wasm build-windows-amd64 \
+	changelog changelog-release check-completions check-dependencies check-release-apps check-release-crates \
+	check-version check-wasm ci-retry ci-watch clean completions \
+	cover cover-all cover-clean design-preview desktop-bot-test desktop-build \
+	desktop-check desktop-companion desktop-dev desktop-dev-test desktop-package-dev desktop-package-manual \
+	desktop-preview-brew-check desktop-preview-cask desktop-preview-cask-check desktop-publish-manual desktop-publish-preview-cask desktop-release-candidate \
+	desktop-release-publish desktop-release-review desktop-release-tools-test desktop-save-diagnostics desktop-signing-status desktop-ui-test \
+	doc formal fuzz fuzz-repro help help-cli \
+	homebrew-formula lint linux-package-amd64 linux-package-arm64 linux-packages mcpb \
+	oakley-preview ontology ontology-check ontology-evaluate ontology-migrate ontology-projection \
+	ontology-test ontology-validate ontology-view publish-book release-checksums release-download \
+	release-list release-retry release-version release-view release-watch rust-image \
+	rust-image-amd64 rust-image-arm64 rust-publish-ghcr rust-push rust-push-ghcr rust-push-savannah \
+	setup shellcheck sqlcheck storybook storybook-build storybook-test \
+	test test-acp test-ci test-ollama test-openai test-quick \
+	test-slow test-webmcp test-webmcp-package version web-build web-check \
+	web-cli web-deps web-dev web-doctor web-editor-bundle web-fix \
+	web-format web-lint web-map web-package web-pages web-pages-check \
+	web-prepare web-preview web-publish web-setup web-skill web-stop \
+	web-test web-test-engines web-test-pages web-test-wasm yamllint
 TEST_OLLAMA_BASE_URL ?= http://localhost:11434
 VERSION = `awk -F ' = ' '$$1 ~ /^version/ { gsub(/["\r]/, "", $$2); printf("%s",$$2) }' Cargo.toml`
 WASM_PACK_BUILD_ARGS =

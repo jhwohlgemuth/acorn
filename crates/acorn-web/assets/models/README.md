@@ -91,4 +91,21 @@ Collection verification uses deterministic regeneration, Khronos glTF Validator 
 
 The current ACORN collection contains 77 models; the separate Risk collection contains 24, for 101 total across both libraries. The twelve generic game pieces and their previews moved from ACORN to Risk without changing their stable IDs. Subsequent game-piece revisions are authored and validated in Risk. Yellowstone, Statue of Liberty and all Wonder models have been removed from the active inventory. Historical concept sheets remain as design references.
 
-Live Geospatial-page integration, terrain placement, repeated-instance performance, memory budgets, distance switching and accessible production selection remain with ABW-37 after DRN-03 measurements. Asset-level rendering does not accept those production gates. Future browser packaging should copy only catalog-listed runtime files using base-path-safe URLs; recipes, concepts and previews remain authoring material.
+Asset-level rendering does not accept production gates such as terrain placement, repeated-instance performance, memory budgets or accessible selection; the runtime contract below and its consuming phases own those.
+
+## Runtime integration
+
+This contract, frozen on December 21, 2026, lets the Geospatial globe use catalog models. The [drone model plan](../../../../.wiki/features/drone-model-integration.md) stages, renders and measures it; consumers do not change it.
+
+- **Reference form.** A model is named `acorn:<catalog id>`, for example `acorn:drone/dji-matrice-350-rtk`. Only IDs in the generated runtime manifest resolve; any other `acorn:` ID, URI or path is rejected. CZML (`model.gltf`) and RAD (`subjects[].valueUri`) use the same form.
+- **Runtime allowlist.** Initially every `category: drone` asset (34 GLBs, 16,882,092 bytes). Other categories need a separate decision. Recipes, previews, concept sheets and design sources are never staged.
+- **`runtime.json`.** The map build writes `Assets/Models/runtime.json` beside the staged GLBs. Each entry has `id`, `label`, `path` (relative to the manifest), `sha256`, `bytes`, `pedestal` (whether a `pedestal` node exists), `license` and `provenance`, all copied from [catalog.json](catalog.json). The build refuses a GLB whose bytes do not match the catalog hash. Browsers fetch a GLB only when an entity first uses it, resolving `path` with `new URL(path, manifestUrl)` so `/` and `/acorn/` both work.
+- **Display.** Hide the `pedestal` node with a node transformation (scale 0) rather than shipping second GLB variants. Models are fitted miniatures (meters, +Y up, +Z front, origin at bottom center), not real aircraft sizes. Place them at an illustrative scale with a `minimumPixelSize`, and say on the map that sizes are illustrative. The catalog `label` is the entity name. Attribution and license come from the catalog entry.
+- **Campaign site encoding (no schema change).** The aircraft is a `meta.subjects` entry with `subjectScheme: "ACORN model"`, the catalog label as `subject`, and `valueUri: "acorn:drone/<name>"`. The site is a `meta.spatialCoverage` entry whose `id` is an [RFC 5870](https://www.rfc-editor.org/rfc/rfc5870) `geo:` URI (`geo:<latitude>,<longitude>`, WGS 84 decimal degrees), with the readable name in `place[].text`. Leave out `schemaUri`: with it, the DataCite crosswalk reports a simplification. The first `ACORN model` subject applies to every `geo:` site of the record. A record with a site and no aircraft shows a site point; a record with an aircraft and no site gets no invented location.
+
+```json
+"subjects": [{ "subject": "DJI Matrice 350 RTK", "subjectScheme": "ACORN model", "valueUri": "acorn:drone/dji-matrice-350-rtk" }],
+"spatialCoverage": [{ "id": "geo:35.9312,-84.3101", "place": [{ "text": "Oak Ridge test site" }] }]
+```
+
+Evidence: `cargo nextest run -p acorn-schema drone_campaign` passes two RAD tests. In the first, a deposit-ready record with this subject and site validates (the `acorn:` value passes `#[validate(url)]`) and round-trips canonically; its DataCite Project crosswalk keeps the place name with no `meta.spatialCoverage` or `meta.subjects` warning. In the second, the same site with a `schemaUri` reports the simplification. DataCite `geoLocationPoint` output from `geo:` sites is a separate crosswalk change.

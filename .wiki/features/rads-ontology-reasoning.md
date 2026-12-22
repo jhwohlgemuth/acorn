@@ -8,7 +8,7 @@ difficulty: high
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web]
 tags: [feature, rads, ontology, reasoning, owl, shacl, provenance, enrichment, graph, documentation]
-status: planned
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
@@ -25,6 +25,7 @@ The [portable projection](../../crates/acorn-schema/src/standard/rads/ontology/m
 - The [v1 guide](../../docs/src/concepts/rads-ontology.md) (2026-12-21) links all five assets, walks through Ontology Playground and the runner's migrate, reason, ASK and validate steps, and works four questions whose answers the entailment ASK pins. It labels CLI, evaluator and Graph paths as planned.
 - [RAD metadata](../../crates/acorn-schema/src/standard/rads/mod.rs) carries roles, funders, outputs, resources and subjects. An [award](../../crates/acorn-schema/src/standard/rads/output.rs) can omit its title. A missing award title or output identifier triggers a completeness warning. Authoring accepts those warnings and strict exports require resolution. A valid source record can have an incomplete semantic projection.
 - [GraphRecord and ResearchGraph](../../crates/acorn-schema/src/standard/rads/graph.rs) retain source identity and authored field paths. [Existing Turtle](../../crates/acorn-schema/src/standard/rads/graph_rdf.rs) uses `urn:acorn:graph:` terms. [Graph tests](../../crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs) pin that export. The [browser](../../crates/acorn-web/src/research_graph.rs) sends edge endpoints to undirected analysis. Feeding closure edges into this calculation would change centrality.
+- **Graph model assessment (2026-12-21).** The Graph page and its `.ttl` download use only `ResearchGraph`: 6 node kinds (Activity, Project, Contributor, Organization, Identifier, Reference), 5 edge kinds (contains, credits, involves, hasIdentifier, relatesTo) and unversioned `urn:acorn:graph:class:*`/`predicate:*` terms. It reads identifiers, organizations, contributors and related resources only. The RADS `Projection` is used only by `examples/rads_ontology.rs`. Against rads.owl: Project has no RADS class (it is `hasActivityPID`) and adds a hop that changes centrality. `credits` drops the Participation role and dates. `to_turtle` drops the `relatesTo` relation type and all provenance. Reference nodes turn unresolved targets into entities. Node IDs carry no ORN scope or statement ID. Awards, outputs, subjects and resources never appear. The owner decided on 2026-12-21 that the Graph page and its Turtle must derive from the RADS projection (RDO-23 to RDO-26), with `ResearchGraph` and its `urn:acorn:graph:` Turtle retired after one release as a labeled legacy download.
 - [Category definitions](../../crates/acorn-analysis/src/check.rs) have eight summary slots, explicit skip names and several exclusion-based standard checks. [CLI parsing](../../crates/acorn-cli/src/cli/parse.rs) checks variant names before conversion. [Check and export](../../crates/acorn-cli/src/cli/arguments/mod.rs) accept category lists. Format and gather need command-local plumbing. [Host analysis](../../crates/acorn-lib/src/analyzer/host/service/mod.rs) filters skips before dispatch. [Execution reporting](../../crates/acorn-cli/src/commands/check/execution.rs) distinguishes skipped and unsupported categories.
 - [Workflow planning](../../crates/acorn-lib/src/io/workflow/mod.rs) separates changes and decisions. `EnrichmentDecision` already carries the source, field and original value for stale-value checks. Its serializable candidate list can support review. Current origins cover providers and vocabulary. [Provider enrichment](../../docs/src/concepts/enrichment.md) requires explicit network consent. [Gather](../../crates/acorn-cli/src/commands/gather/mod.rs) has its own source and output handling.
 
@@ -100,7 +101,7 @@ flowchart TB
     G -.-> W
 ```
 
-Solid lines are available today. Dashed lines are planned. The evaluator consumes statements directly. It never reparses a rendering. `--skip ontology` will bypass local reasoning and ontology proposals. Graph metrics continue to use the authored display graph. Keep the asserted graph available when a reviewer hides inferred links.
+Solid lines are available today. Dashed lines are planned. The evaluator consumes statements directly. It never reparses a rendering. `--skip ontology` will bypass local reasoning and ontology proposals. Graph metrics use the asserted metric edge set of the RADS Graph view (RDO-23), never inferred edges. Keep the asserted graph available when a reviewer hides inferred links.
 
 ## Offline discovery evaluation
 
@@ -209,7 +210,7 @@ Use the same local fixture for every pair. Capture the semantic stage invocation
 
 # Shared semantics
 
-Start from validated `GraphRecord` inputs before the display projection loses detail. Reuse the [ORN](knowledge-graph-concepts.md) owned terms and statement IDs. Keep pure mapping in `acorn-schema` and one allocation-only, deterministic evaluator in `acorn-analysis`. Host and WASM adapters consume the same explicit facts, derived facts, shape findings and traces. The reference suite exercises full OWL 2 RL and SHACL. Publish a versioned list of supported runtime rules and constraints and flag unsupported cases. Avoid claims of general OWL or SHACL support.
+Start from validated `GraphRecord` inputs. The Graph page view derives from the asserted statements, not from a second projection. Reuse the [ORN](knowledge-graph-concepts.md) owned terms and statement IDs. Keep pure mapping in `acorn-schema` and one allocation-only, deterministic evaluator in `acorn-analysis`. Host and WASM adapters consume the same explicit facts, derived facts, shape findings and traces. The reference suite exercises full OWL 2 RL and SHACL. Publish a versioned list of supported runtime rules and constraints and flag unsupported cases. Avoid claims of general OWL or SHACL support.
 
 | Source or test | Expected interpretation | Boundary to test |
 | --- | --- | --- |
@@ -226,7 +227,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 - ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications, dPID and [GPH-07](browser-research-graph.md) live acceptance do not block local RADS work.
 - Serialize graph edits with ORN-06 and GPH, CLI edits with ORN-07, workflow edits with [AEN](automatic-rad-enrichment.md) and [ENR](../refactors/core/research-activity-enrichment-integration.md). They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
-- Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, rejection of stale writes, reprojection after save, accessibility, bounded execution, preserved graph metrics and legacy export compatibility. CI must detect rule, mapping, shape and fixture drift.
+- Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, rejection of stale writes, reprojection after save, accessibility, bounded execution, Graph metrics computed from the documented asserted metric edge set with recorded deltas from the legacy graph, and a labeled legacy export until its retirement. CI must detect rule, mapping, shape and fixture drift.
 
 # Execution phases
 
@@ -303,7 +304,7 @@ The projection hashes length-delimited source, path, class and field coordinates
 - Prerequisites: RDO-05 and RDO-07
 - Exact write set: `crates/acorn-schema/src/knowledge/mod.rs`, `crates/acorn-schema/src/knowledge/turtle.rs`, `crates/acorn-schema/src/knowledge/turtle/tests.rs`, `tests/fixtures/ontology/asserted.ttl`, `tests/fixtures/ontology/derived.ttl`, `tests/fixtures/ontology/trace.json`
 - Primary integration lock: RADS serialization
-- Outcome: Extend the asserted Turtle writer to ORN statements and combined views. Export a deterministic JSON trace keyed by statement ID with rule and premise references. Redact private paths and credentials. Keep the opaque ResearchGraph node identifiers and its distinct graph vocabulary.
+- Outcome: Extend the asserted Turtle writer to ORN statements and combined views. Export a deterministic JSON trace keyed by statement ID with rule and premise references. Redact private paths and credentials. The same writer serves the Graph page download (RDO-25); the legacy `ResearchGraph` Turtle is not extended.
 - Focused validation: Run `cargo test -p acorn-schema turtle`. Parse both files with RDFLib, compare sorted triples and trace identity, exercise escaping, typed literals, duplicate edges, secret-like source paths and a fact with both forms of support.
 - Handoff: Provide one serializer and trace format for browser and CLI consumers.
 
@@ -399,18 +400,62 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RDO-07 and RDO-08
+- Prerequisites: RDO-07, RDO-08 and RDO-24
 - Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/research_graph/ontology.rs`, `crates/acorn-web/src/operations.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/worker.js`
 - Primary integration lock: mixed knowledge graph projection
-- Outcome: Project original workspace records into a separate source-backed semantic view. Compute through the operation worker with bounded fallback. Cancel or discard stale responses by snapshot identity. Cap displayed nodes and edges independently of complete result counts. Keep the authored graph as the sole default metric input. Bind displayed review status to the same snapshot as its evidence.
-- Focused validation: Run `cargo test -p acorn-web research_graph` with local and bucket cases, repeated paths, changed revisions, replacement, removal, cycles, large inputs, stale replies and missing worker. Compare original metrics and graph export bytes before and after.
+- Outcome: Add derived statements as an inferred layer on the RADS Graph view from RDO-24. Compute through the operation worker with bounded fallback. Cancel or discard stale responses by snapshot identity. Cap displayed nodes and edges independently of complete result counts. Keep the asserted metric edge set as the sole metric input; inferred edges never change scores. Bind displayed review status to the same snapshot as its evidence.
+- Focused validation: Run `cargo test -p acorn-web research_graph` with local and bucket cases, repeated paths, changed revisions, replacement, removal, cycles, large inputs, stale replies and missing worker. Compare metrics and asserted export bytes with the inferred layer on and off.
 - Handoff: Provide an immutable overlay with trace and field lookups and explicit truncation state.
+
+## RDO-23 — Derive a RADS Graph view from asserted statements
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: RDO-04
+- Exact write set: `crates/acorn-schema/src/knowledge/mod.rs`, `crates/acorn-schema/src/knowledge/view.rs` (new), `crates/acorn-schema/src/knowledge/view/tests.rs` (new)
+- Primary integration lock: mixed knowledge graph projection
+- Outcome: Add a portable, read-only `GraphView` built from ORN asserted statements. Node kinds are the projected rads.owl classes (`ResearchActivity`, `ResearchOutput` with `Dataset`/`Software`/`Model`, `FundingAward`, `Organization`, `Person`, `Agent`, `Participation`, `Subject`, `ResearchResource`, `ResearchEvent`, `ResearchStatement`, `PersistentIdentifier`), taken from the generated v1 vocabulary. Edge kinds are rads.owl properties with direction, keyed by ORN statement ID, with evidence lookups. One direction of each inverse pair is kept, as `make ontology-view` does. A record's `meta.identifier` becomes `hasActivityPID` on its `ResearchActivity`, not a separate node. Contributor credit goes through `Participation` with its role. Unresolved relation targets stay in an unresolved list, not in the node set. Define and document the asserted metric edge set (the authored activity, participation, organization, identifier and relation links). Add a correspondence table from legacy `GraphNodeKind`/`GraphEdgeKind` to view kinds.
+- Focused validation: Run `cargo test -p acorn-schema view` and `make check-wasm`. Cover every vocabulary class and property, so a new term fails until the view maps it. Test two files sharing a `meta.identifier`, the same path in two sources, repeated local person IDs, unresolved targets, inverse-pair suppression and deterministic ordering. Check that every edge resolves to a statement ID with evidence.
+- Handoff: Freeze the view kinds, metric edge set and legacy correspondence for RDO-24, RDO-19 and ORN-06.
+
+## RDO-24 — Render the Graph page from the RADS view
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: RDO-23
+- Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/graph-smoke.mjs`
+- Primary integration lock: mixed knowledge graph projection
+- Outcome: Build the Graph page from `GraphView` in place of `ResearchGraph`. Give each RADS node kind a label, an icon or shape and a legend entry, and label each edge with its RADS property. Classes with no facts get no legend entry. Compute metrics over the asserted metric edge set. Keep source navigation, selection, bounds and the accessible table. Record the metric deltas from the legacy graph on the checked-in fixtures in `crates/acorn-web/README.md` under RDO-25.
+- Focused validation: Run `cargo test -p acorn-web research_graph` and `node crates/acorn-web/scripts/graph-smoke.mjs` at `/` and `/acorn/`. Cover every view kind's legend and table text, source navigation from an edge to its RAD field, a shared `meta.identifier` across two files, multi-source snapshots and large bounded fixtures. Compare metrics with the legacy graph and assert the recorded deltas.
+- Handoff: The Graph page no longer reads `ResearchGraph`; make RDO-18 and RDO-25 eligible.
+
+## RDO-25 — Switch the Graph Turtle download to RADS
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: RDO-09 and RDO-24
+- Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/README.md`, `CHANGELOG.md`
+- Primary integration lock: RADS serialization
+- Outcome: The Graph page's primary `.ttl` download is asserted RADS v1 Turtle from the RDO-09 writer, covering the whole snapshot. The `urn:acorn:graph:` Turtle stays available for one release as a download labeled legacy, with a deprecation note in the changelog and README naming the release that removes it. Record the RDO-24 metric deltas and the term correspondence in the README.
+- Focused validation: Run `cargo test -p acorn-web research_graph`. Parse the RADS download with the reference runner's tools, compare it to the RDO-09 goldens for the same fixture, and check that the legacy download is byte-identical to the current export.
+- Handoff: Name the removal release; make RDO-26 eligible after that release ships.
+
+## RDO-26 — Retire the legacy ResearchGraph projection
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: RDO-25 and one shipped release carrying the labeled legacy download
+- Exact write set: `crates/acorn-schema/src/standard/rads/graph.rs`, `crates/acorn-schema/src/standard/rads/graph_rdf.rs`, `crates/acorn-schema/src/standard/rads/tests/graph.rs`, `crates/acorn-schema/src/standard/rads/tests/graph_rdf.rs`, `crates/acorn-schema/src/standard/rads/mod.rs`, `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/README.md`, `CHANGELOG.md`
+- Primary integration lock: mixed knowledge graph projection
+- Outcome: Remove `ResearchGraph`, `GraphNodeKind`, `GraphEdgeKind`, the `urn:acorn:graph:` Turtle and the legacy download. Keep `GraphRecord` as the projection input. Move any remaining test value to `GraphView` tests.
+- Focused validation: Run `cargo test -p acorn-schema`, `cargo test -p acorn-web research_graph`, `make check-wasm` and `graph-smoke.mjs`; search the workspace for remaining `urn:acorn:graph:` uses.
+- Handoff: One graph model remains; update `ARCHITECTURE.md` in RDO-21.
 
 ## RDO-19 — Expose evidence, filters and questions in Graph
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RDO-17 and RDO-18
+- Prerequisites: RDO-17, RDO-18 and RDO-23
 - Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/research_graph/ontology.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`
 - Primary integration lock: mixed knowledge graph projection
 - Outcome: Add independent asserted and inferred visibility controls, line style and text legend, output, award, subject and resource filters, and an accessible table. Select a connection to inspect its rule, premises and source fields or open a shape finding. Add local question presets for award attribution versus direct funding, creator credit, dataset use and ancestor affiliations. Show unknown and partial states explicitly. Show a fact with direct and inferred support once with both explanations.
@@ -421,10 +466,10 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: RDO-09 and RDO-19
+- Prerequisites: RDO-19 and RDO-25
 - Exact write set: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/scripts/graph-smoke.mjs`
 - Primary integration lock: browser acceptance and documentation
-- Outcome: Keep the existing graph Turtle download. Add clearly labeled asserted and combined RADS downloads plus trace JSON. Explain whether exports cover the whole snapshot or the view. Use the full snapshot and guard partial results. Test keyboard, reduced motion, source attribution and download privacy. Keep review capabilities and private approval data out of downloads.
+- Outcome: Beside the RDO-25 asserted download, add a clearly labeled combined RADS download plus trace JSON. Explain whether exports cover the whole snapshot or the view. Use the full snapshot and guard partial results. Test keyboard, reduced motion, source attribution and download privacy. Keep review capabilities and private approval data out of downloads.
 - Focused validation: Run graph tests and `node crates/acorn-web/scripts/graph-smoke.mjs` with the built public directory at root and with its matching /acorn/ build and prefix. Parse all downloads, compare against CLI goldens and check no upload or ontology fetch occurs.
 - Handoff: Record browser fixture evidence independently of live multi-bucket acceptance.
 

@@ -43,7 +43,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 
 # Dependencies and boundaries
 
-Serialize measurements and edits to the browser README. The compact ROR dataset is a baseline for [DRN-03](../features/drone-model-integration.md#drn-03--accept-project-aware-map-resource-and-performance-budgets), which owns final map budgets. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with DRN-03/ABW-35 and FBQ-04.
+Serialize measurements and edits to the browser README. The compact ROR dataset was the baseline for the project-map budget, accepted on 2026-12-21 in the [drone map plan](../features/drone-model-integration.md); DRN-13 owns later map measurements. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with DRN-03/ABW-35 and FBQ-04.
 
 WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
 
@@ -81,7 +81,7 @@ WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any 
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: not concurrent with DRN-03 or FBQ-04 asset assembly
+- Prerequisites: not concurrent with DRN-13 map measurement or FBQ-04 asset assembly
 - Exact write set: `crates/acorn-web/assets/service-worker.js` (new), `crates/acorn-web/assets/effects.js`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/README.md`
 - Primary integration lock: final static-asset assembly
 - Outcome: A cache-first service worker for content-hashed assets and network-first `index.html`, scoped to the deployment base path, with old caches cleared on activation. It adds no network destinations and never caches repository responses (`raw.githubusercontent.com`, GitHub and GitLab APIs), which `remote` buckets require to stay out of every cache.

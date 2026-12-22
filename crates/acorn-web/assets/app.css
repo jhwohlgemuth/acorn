@@ -662,7 +662,8 @@ main:not(:has(.home)) .page-toolbar{margin:0}
 .diagnostic{--diagnostic-color:var(--muted);padding:6px 9px;border:1px solid color-mix(in srgb,var(--diagnostic-color) 25%,var(--border));border-radius:7px;background:color-mix(in srgb,var(--diagnostic-color) 5%,var(--card));overflow-wrap:anywhere;min-width:0;line-height:1.35}
 .diagnostics>.diagnostic{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
 .diagnostics>.diagnostic>:not(.inspect-diagnostic){grid-column:1/-1;min-width:0}
-.diagnostics>.diagnostic:has(>.inspect-diagnostic)>:nth-last-child(2){grid-column:1;align-self:center}
+/* A class, not `:has(>.inspect-diagnostic)`: that non-subject `:has()` made Chrome restyle whole pages on attribute and insertion changes (about 90 ms with 1,000 map rows). */
+.diagnostics>.diagnostic.inspectable>:nth-last-child(2){grid-column:1;align-self:center}
 .diagnostic[data-tone=danger]{--diagnostic-color:#eb858c}
 .diagnostic[data-tone=warning]{--diagnostic-color:#e5c07b}
 .diagnostic[data-tone=suggestion]{--diagnostic-color:#d195e5}
@@ -2150,6 +2151,7 @@ main:has(.home) .page-toolbar{position:fixed;top:12px;right:80px;margin:0;z-inde
 .details-drawer{position:fixed;inset:0 0 0 auto;width:min(var(--details-width,45vw),100vw);height:100dvh;max-width:100vw;max-height:100dvh;margin:0;padding:0;border:0;border-left:1px solid var(--border);background:var(--card);color:var(--text);box-shadow:-16px 0 48px #0004;overflow:visible}
 .details-drawer[open]{display:flex;flex-direction:column;animation:details-enter .2s ease-out}
 .details-drawer::backdrop{background:#10151e55}
+.details-drawer[open]:not(:modal){z-index:999}
 .details-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:24px 22px 20px 30px;flex:none;border-bottom:1px solid var(--border)}
 .details-heading{display:flex;flex:1;flex-direction:column;gap:8px;min-width:0}
 .details-header h2{font-size:20px;line-height:1.35;margin:0;overflow-wrap:anywhere}
@@ -2375,6 +2377,7 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 .ror-map-button{color:var(--link)}
 .map-pins{margin:0 0 12px}
 .map-focus{display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px;border-radius:8px;background:var(--active)}
+.map-focus[hidden]{display:none}
 .map-focus>div{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
 .map-focus strong{font-size:13px;color:var(--heading)}
 .map-focus small{font-size:11px;color:var(--muted)}

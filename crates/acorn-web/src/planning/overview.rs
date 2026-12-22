@@ -357,6 +357,7 @@ pub(crate) fn Overview(selected: String) -> Element {
         }
     };
     let saved = use_context::<Signal<Bookmarks>>().read().clone();
+    let listed = saved.arranged(&portfolio.plans, &shown);
     let phase_cards = cards(portfolio);
     let all_plans = scope.all.read().portfolio.plans.clone();
     let bookmark_view = |bookmark: &Bookmark| {
@@ -409,7 +410,6 @@ pub(crate) fn Overview(selected: String) -> Element {
                 }
             }
             TagFilter { counts: tag_counts, colors: tag_colors, tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "plans", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
-            if !saved.is_empty() { BookmarkGroup { count: saved.len(), for bookmark in saved.iter() { {bookmark_view(bookmark)} } } }
             div { class: "catalog-toolbar planning-toolbar",
                 p { class: "planning-count", role: "status", "{shown.len()} of {rows.len()} plans and Epics" }
                 div { class: "actions catalog-view-controls",
@@ -428,6 +428,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                 }
             }
             if shown.is_empty() { p { class: "muted", "No plans match the current Settings." } }
+            if !listed.is_empty() { BookmarkGroup { count: listed.len(), layout: layout().to_string(), for bookmark in listed.iter() { {bookmark_view(bookmark)} } } }
             if !epic_rows.is_empty() {
                 details { class: "planning-group planning-epic-group",
                     summary { title: "Show or hide Epics",
@@ -436,17 +437,24 @@ pub(crate) fn Overview(selected: String) -> Element {
                     ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Epics", for row in epic_rows.iter() { {row_view(row)} } }
                 }
             }
-            if grouped() {
-                for (key, members) in groups(&plan_rows) {
-                    details { key: "{key.label()}", class: "planning-group", open: true, "data-wiki": members.first().and_then(|row| row.plan.wiki_color(&roots, WIKI_COLORS)).map(|index| index.to_string()),
-                        summary { title: "Show or hide plans in {key.label()}",
-                            h3 { span { class: "planning-group-name", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{key.label()}" } span { class: "planning-column-count", "{members.len()}" } }
+            if !plan_rows.is_empty() {
+                details { class: "planning-group planning-plan-group", open: true,
+                    summary { title: "Show or hide plans",
+                        h3 { span { class: "planning-group-name", Icon { name: "planning" } "Plans" } span { class: "planning-column-count", "{plan_rows.len()}" } }
+                    }
+                    if grouped() {
+                        for (key, members) in groups(&plan_rows) {
+                            details { key: "{key.label()}", class: "planning-group", open: true, "data-wiki": members.first().and_then(|row| row.plan.wiki_color(&roots, WIKI_COLORS)).map(|index| index.to_string()),
+                                summary { title: "Show or hide plans in {key.label()}",
+                                    h3 { span { class: "planning-group-name", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{key.label()}" } span { class: "planning-column-count", "{members.len()}" } }
+                                }
+                                ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans in {key.label()}", for row in members.iter() { {row_view(row)} } }
+                            }
                         }
-                        ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans in {key.label()}", for row in members.iter() { {row_view(row)} } }
+                    } else {
+                        ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans", for row in plan_rows.iter() { {row_view(row)} } }
                     }
                 }
-            } else {
-                ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans", for row in plan_rows.iter() { {row_view(row)} } }
             }
             if chosen.is_none() && !selected.is_empty() { p { role: "status", class: "status", "The linked plan is not in the loaded workspace." } }
         }

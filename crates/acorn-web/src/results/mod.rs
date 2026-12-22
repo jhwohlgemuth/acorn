@@ -474,7 +474,7 @@ fn Fair(value: Rc<Value>, source: Option<Rc<String>>) -> Element {
             if visible.is_empty() { p { class: "muted small", if findings.is_empty() { "No FAIR checks were run." } else { "No findings match this filter." } } }
             ol { class: "diagnostics", role: "list", for finding in presentation::sort_diagnostics(visible, DiagnosticList::Fair, sort(), descending()) {
                 {let (severity, tone) = presentation::severity_style(&presentation::finding_severity(finding)); rsx! {
-                li { class: "diagnostic", "data-tone": tone,
+                li { class: if source.is_some() { "diagnostic inspectable" } else { "diagnostic" }, "data-tone": tone,
                     div { class: "diagnostic-heading", Icon { name: category_icon } strong { "{text(&finding[\"indicator\"], \"id\")}" } span { class: "badge diagnostic-badge", "{severity}" } }
                     p { class: "finding-state", {text(finding, "state").replace('-', " ").to_capitalized()} }
                     p { "{text(&finding[\"indicator\"], \"description\")}" }
@@ -673,7 +673,7 @@ pub(crate) fn ResultView(
                 if warnings.len() > 1 { p { class: if query().trim().is_empty() { "small muted result-summary idle" } else { "small muted result-summary" }, role: "status", "Showing {visible_warnings.len()} of {warnings.len()} warnings" } }
                 if visible_warnings.is_empty() { p { class: "muted small", "No warnings match this filter." } }
                 ol { class: "diagnostics", role: "list", for warning in presentation::sort_diagnostics(visible_warnings, DiagnosticList::Crosswalk, sort(), descending()) {
-                    li { class: "diagnostic", "data-tone": warning_tone,
+                    li { class: if source.is_some() { "diagnostic inspectable" } else { "diagnostic" }, "data-tone": warning_tone,
                         div { class: "diagnostic-heading", Icon { name: crosswalk_icon } strong { "{text(warning, \"field\")}" } span { class: "badge diagnostic-badge", "{warning_label}" } }
                         p { "{text(warning, \"lossType\")}" }
                         if warning["details"].is_string() { p { "{text(warning, \"details\")}" } }
@@ -836,7 +836,7 @@ fn Validation(value: Rc<Value>, source: Option<Rc<String>>, tool: Tool) -> Eleme
                         .filter(|path| !path.is_empty() && !(category == "document" && matches!(*path, "." | "$")))
                         .unwrap_or(if category == "document" { "Document" } else { "root" });
                     rsx! {
-                    li { class: "diagnostic", "data-tone": tone,
+                    li { class: if source.is_some() { "diagnostic inspectable" } else { "diagnostic" }, "data-tone": tone,
                         div { class: "diagnostic-heading", Icon { name: icon }
                             strong { "{path}" }
                             span { class: "badge diagnostic-badge", "{severity}" }

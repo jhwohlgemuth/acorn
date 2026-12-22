@@ -192,6 +192,8 @@ try {
     }
     await page.locator('#workspace-navigation nav a[title="Skills"]').click();
     await page.getByRole("heading", { name: "Skills", exact: true }).waitFor();
+    // Skill diagrams load the Pikchr renderer lazily; let it settle so the reload below cannot abort its fetch.
+    await page.waitForFunction(() => [...document.querySelectorAll(".plan-detail-pikchr")].every((host) => ["ready", "unavailable", "error"].includes(host.dataset.pikchrState)));
     assert.equal(await page.locator(".sidebar").evaluate((sidebar) => sidebar.getBoundingClientRect().width), 62, "Skill navigation keeps the sidebar narrow");
     await page.locator('#workspace-navigation nav a[title="Home"]').click();
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();

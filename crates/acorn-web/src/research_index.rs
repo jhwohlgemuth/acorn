@@ -85,20 +85,33 @@ impl Activity {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
+        // `meta.ror` values are parsed as RORs first: detecting the type of each of thousands of them tries every PID pattern in turn and dominated workspace loads.
+        // Other fields keep full detection, which leaves ambiguous values (an ORCID that is also a valid ISNI) unclassified.
         let identifiers = PID::iter()
             .filter(PID::supports_discovery)
-            .flat_map(|kind| many(&meta[kind.as_ref()]))
-            .filter_map(string)
+            .flat_map(|kind| {
+                let declared = if kind == PID::ROR { PID::ROR } else { PID::Unknown };
+                many(&meta[kind.as_ref()])
+                    .into_iter()
+                    .filter_map(string)
+                    .map(move |value| (declared.clone(), value))
+            })
             .chain([&meta["organizations"], &meta["contributors"]].into_iter().flat_map(|values| {
                 many(values)
                     .into_iter()
                     .flat_map(|entity| many(&entity["identifiers"]))
                     .filter_map(|identifier| string(&identifier["value"]))
+                    .map(|value| (PID::Unknown, value))
                     .collect::<Vec<_>>()
             }))
-            .map(|value| {
-                Identifier::new(value)
-                    .normalized()
+            .map(|(kind, value)| {
+                let typed = Identifier {
+                    kind,
+                    value: value.to_owned(),
+                }
+                .normalized();
+                typed
+                    .or_else(|| Identifier::new(value).normalized())
                     .map_or_else(|| value.trim().to_lowercase(), |identifier| identifier.identity_key())
             })
             .collect::<BTreeSet<_>>()

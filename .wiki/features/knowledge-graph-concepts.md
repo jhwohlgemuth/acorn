@@ -76,10 +76,10 @@ Represent a bounded concept document or nanopublication beside RAD without forci
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ORN-04 and ORN-05; GPH-07 evidence remains independent
-- Exact write set: `crates/acorn-schema/src/standard/rads/graph.rs`, `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`
+- Prerequisites: ORN-04, ORN-05 and RDO-24; GPH-07 evidence remains independent
+- Exact write set: `crates/acorn-schema/src/knowledge/view.rs`, `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`
 - Primary integration lock: mixed knowledge graph projection
-- Outcome: Extend the read-only graph with imported concept and nanopublication evidence. Reuse the RADS overlay and evidence controls when available, preserve default authored metrics and keep imported facts out of the direct RAD export. Coordinate shared files with RDO-18 through RDO-20.
+- Outcome: Extend the read-only graph with imported concept and nanopublication evidence. Extend the RDO-23 `GraphView` and reuse the RDO-19 evidence controls, adding distinct node and edge kinds for imported concepts and nanopublication graph roles, keep imported facts out of the asserted metric edge set and the direct RAD export. Coordinate shared files with RDO-18 through RDO-20 and RDO-23 through RDO-26.
 - Focused validation: Mixed graph counts, source navigation, inference trace, graph omission rules, Turtle/RDF parse, accessibility list parity, and bounded large fixtures.
 - Handoff: Freeze the mixed graph view and make ORN-07 eligible.
 

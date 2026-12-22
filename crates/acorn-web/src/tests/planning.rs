@@ -1134,6 +1134,46 @@ fn test_planning_bookmarks_are_cleared_with_all_data() {
     assert!(script.contains(&format!("localStorage.removeItem('{BOOKMARK_STORAGE}')")));
 }
 #[test]
+fn test_planning_bookmarks_arranged_follow_overview_order_and_filters() {
+    let planning = sampled().planning();
+    let plans = &planning.portfolio.plans;
+    let rows = queue(&planning.portfolio);
+    let by_title = arrange(
+        &rows,
+        &Arrangement {
+            sort: PlanSort::Title,
+            ..Arrangement::default()
+        },
+    )
+    .unwrap();
+    let [first, second, third] = [&by_title[0], &by_title[1], &by_title[2]].map(|row| row.plan);
+    let phase = first.phases.first().expect("first plan by title has phases").id.to_string();
+    let saved = [
+        Bookmark::plan(first.id.as_str()),
+        Bookmark::plan("missing/plan.md"),
+        Bookmark::plan(third.id.as_str()),
+        Bookmark::phase(first.id.as_str(), &phase),
+        Bookmark::plan(second.id.as_str()),
+    ]
+    .into_iter()
+    .fold(Bookmarks::default(), |list, bookmark| list.toggled(bookmark));
+    let order = |shown: &[Row<'_>]| saved.arranged(plans, shown).into_iter().map(Bookmarkable::label).collect::<Vec<_>>();
+    let plan = |plan: &Plan| Bookmark::plan(plan.id.as_str()).label();
+    let phased = Bookmark::phase(first.id.as_str(), &phase).label();
+    let missing = Bookmark::plan("missing/plan.md").label();
+    assert_eq!(
+        order(&by_title),
+        [plan(first), phased.clone(), plan(second), plan(third), missing.clone()]
+    );
+    let reversed = by_title.iter().rev().cloned().collect::<Vec<_>>();
+    assert_eq!(
+        order(&reversed),
+        [plan(third), plan(second), plan(first), phased.clone(), missing.clone()]
+    );
+    let filtered = by_title.iter().filter(|row| row.plan.id != second.id).cloned().collect::<Vec<_>>();
+    assert_eq!(order(&filtered), [plan(first), phased, plan(third), missing]);
+}
+#[test]
 fn test_planning_bookmarks_parse_drop_duplicates_and_bad_input() {
     let saved = r#"[{"plan":"a.md"},{"plan":"a.md","phase":"A-01"},{"plan":"a.md"}]"#;
     let bookmarks = Bookmarks::parse(saved);

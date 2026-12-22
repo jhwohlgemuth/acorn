@@ -22,7 +22,7 @@
     "images": [
       {
         "path": "drone-campaign/00.svg",
-        "asset": "illustrations/research.svg"
+        "asset": "illustrations/drone-survey-multirotor.svg"
       }
     ]
   },
@@ -49,7 +49,7 @@
     "images": [
       {
         "path": "drone-dataset/00.svg",
-        "asset": "illustrations/research.svg"
+        "asset": "illustrations/drone-mapping-fixed-wing.svg"
       }
     ]
   },
@@ -76,7 +76,7 @@
     "images": [
       {
         "path": "drone-software/00.svg",
-        "asset": "illustrations/research.svg"
+        "asset": "illustrations/drone-dock-station.svg"
       }
     ]
   },

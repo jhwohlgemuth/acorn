@@ -10,9 +10,12 @@ use acorn_web::{
     session::Workspace,
 };
 use alloc::collections::BTreeSet;
+use dioxus::core::Task;
 use dioxus::prelude::*;
 use serde_json::Value;
 
+/// Organization table rows added per frame after a page change, so no single task styles and lays out a whole 1,000-row page.
+const ROW_CHUNK: usize = 100;
 /// Retained ROR subset and the identifiers used to load it.
 #[derive(Default)]
 pub(crate) struct LocationIndexCache {
@@ -36,14 +39,32 @@ pub(crate) fn Geospatial() -> Element {
     let mut country = use_signal(String::new);
     let mut project = use_signal(String::new);
     let mut selected = use_signal(|| pins().selected);
-    let mut expanded_projects = use_signal(|| None::<String>);
+    let expanded_projects = use_signal(|| None::<String>);
     let mut error = use_signal(String::new);
     let mut descending = use_signal(|| false);
     let mut marker_page = use_signal(|| 0_usize);
-    let requested_identifiers = geospatial::referenced_identifiers(&workspace.read(), &pins.read().identifiers);
-    use_effect(use_reactive((&requested_identifiers,), move |(identifiers,)| {
-        reload_index(index, identifiers, false);
-    }));
+    let mut rows_shown = use_signal(|| (String::new(), ROW_CHUNK));
+    let mut row_growth = use_signal(|| None::<Task>);
+    // Memoized projections: selection, paging and each row chunk re-render the page without rebuilding the catalog,
+    // the referenced identifiers or every marker; markers reuse the catalog instead of building their own.
+    let catalog_memo = use_memo(move || ResearchIndex::from(&*workspace.read()));
+    let requested_memo = use_memo(move || geospatial::referenced_identifiers(&workspace.read(), &pins.read().identifiers));
+    let all_memo = use_memo(move || {
+        index
+            .read()
+            .result
+            .as_ref()
+            .and_then(|result| result.as_ref().ok())
+            .map(|index| {
+                catalog_memo
+                    .read()
+                    .organization_markers(&workspace.read(), index, &pins.read().identifiers)
+            })
+            .unwrap_or_default()
+    });
+    use_effect(move || {
+        reload_index(index, requested_memo(), false);
+    });
     use_future(move || async move {
         let base = asset!("/assets/generated/geospatial").to_string();
         #[cfg(debug_assertions)]
@@ -62,13 +83,8 @@ pub(crate) fn Geospatial() -> Element {
             if event.get("type").unwrap_or(&Value::Null) == "select" {
                 let id = event.get("id").and_then(Value::as_str).map(str::to_owned);
                 selected.set(id.clone());
-                if let Some(Ok(index)) = index.peek().result.as_ref() {
-                    if let Some(marker) = geospatial::markers_with_identifiers(&workspace.read(), index, &pins.read().identifiers)
-                        .iter()
-                        .find(|marker| Some(&marker.id) == id.as_ref())
-                    {
-                        details::open(drawer, Detail::organization(marker));
-                    }
+                if let Some(marker) = all_memo.peek().iter().find(|marker| Some(&marker.id) == id.as_ref()) {
+                    details::open(drawer, Detail::organization(marker));
                 }
             } else if event.get("type").unwrap_or(&Value::Null) == "error" {
                 error.set(
@@ -87,19 +103,14 @@ pub(crate) fn Geospatial() -> Element {
     });
     let data = index.read();
     let snapshot = workspace.read();
-    let catalog = ResearchIndex::from(&*snapshot);
+    let catalog = catalog_memo.read();
     let active_project = project();
     let active_project = if catalog.projects.iter().any(|item| item.id == active_project) {
         active_project
     } else {
         String::new()
     };
-    let all = data
-        .result
-        .as_ref()
-        .and_then(|result| result.as_ref().ok())
-        .map(|index| geospatial::markers_with_identifiers(&snapshot, index, &pins.read().identifiers))
-        .unwrap_or_default();
+    let all = all_memo.read();
     let countries = all
         .iter()
         .filter_map(|marker| marker.location.as_ref().map(|location| location.country.clone()))
@@ -137,6 +148,32 @@ pub(crate) fn Geospatial() -> Element {
     let selection = selected().filter(|id| visible.iter().any(|marker| &marker.id == id));
     let focused = visible.iter().find(|marker| Some(&marker.id) == selection.as_ref());
     let organization_noun = format!("organization{}", suffix(visible.len()));
+    // Rows grow by `ROW_CHUNK` per frame for each new page or filter result; a selection keeps the rows already drawn.
+    let page_key = format!(
+        "{start}:{end}:{}:{}",
+        visible.first().map_or("", |marker| marker.id.as_str()),
+        visible.last().map_or("", |marker| marker.id.as_str())
+    );
+    let shown_rows = if rows_shown.read().0 == page_key {
+        rows_shown.read().1
+    } else {
+        ROW_CHUNK
+    };
+    use_effect(use_reactive((&page_key, &visible.len()), move |(key, count)| {
+        if let Some(task) = row_growth.write().take() {
+            task.cancel();
+        }
+        rows_shown.set((key.clone(), ROW_CHUNK));
+        let task = spawn(async move {
+            let mut limit = ROW_CHUNK;
+            while limit < count {
+                script::next_frame().await;
+                limit = limit.saturating_add(ROW_CHUNK);
+                rows_shown.set((key.clone(), limit));
+            }
+        });
+        row_growth.set(Some(task));
+    }));
     let payload = geospatial::map_payload(&visible, &catalog.projects, selection.as_deref());
     use_effect(use_reactive((&payload,), move |(payload,)| {
         script::update_map(&payload);
@@ -150,9 +187,10 @@ pub(crate) fn Geospatial() -> Element {
                 button { r#type: "button", onclick: move |_| { pins.set(MapPins::default()); selected.set(None); }, "Clear added locations" }
             }
         }
-        if let Some(marker) = focused {
-            {let detail = Detail::organization(marker); rsx! {
-                div { class: "map-focus", role: "status",
+        // Always present, so a selection changes this panel's content rather than inserting an element ahead of the table, which would restyle every table row.
+        div { class: "map-focus", role: "status", hidden: focused.is_none(),
+            if let Some(marker) = focused {
+                {let detail = Detail::organization(marker); rsx! {
                     Icon { name: "globe" }
                     div { strong { "{marker.name}" } small { "{marker.id}" }
                         if !marker.project_ids.is_empty() { small { "Associated projects: {marker.project_ids.len()}" } }
@@ -160,8 +198,8 @@ pub(crate) fn Geospatial() -> Element {
                         else { small { if marker.resolved { "This ROR record has no usable coordinates in the local index." } else { "This ROR is not in the local index. No map location is available." } } }
                     }
                     button { r#type: "button", onclick: move |_| details::open(drawer, detail.clone()), "Inspect" }
-                }
-            }}
+                }}
+            }
         }
         div { class: "options",
             label { class: "field", "Project" select { value: active_project, onchange: move |event| { project.set(event.value()); marker_page.set(0); selected.set(None); }, option { value: "", "All projects" } for item in &catalog.projects { option { value: "{item.id}", "{item.title}" } } } }
@@ -188,19 +226,47 @@ pub(crate) fn Geospatial() -> Element {
         if filtered.is_empty() && !all.is_empty() { div { class: "card empty", h2 { "No matching organizations" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); country.set(String::new()); project.set(String::new()); }, "Reset filters" } } }
         table { class: "organization-table", caption { "{visible.len()} visible {organization_noun} of {total} matching" }
             thead { tr { th { scope: "col", "aria-sort": if descending() { "descending" } else { "ascending" }, button { onclick: move |_| descending.toggle(), "Organization and projects" } } th { scope: "col", "Country" } th { scope: "col", "Coordinates" } th { scope: "col", "References" } } }
-            tbody { for marker in &visible { {let id = marker.id.clone(); let detail = Detail::organization(marker); let expanded = expanded_projects().as_ref() == Some(&marker.id); let expand_id = marker.id.clone(); rsx! {
-                tr { td { button { "aria-pressed": selection.as_ref() == Some(&id), onclick: move |_| { selected.set(Some(id.clone())); details::open(drawer, detail.clone()); }, "{marker.name}" } small { a { href: marker.id.clone(), target: "_blank", rel: "noopener noreferrer", "{marker.id}" } }
-                    if !marker.project_ids.is_empty() { small { "Projects ({marker.project_ids.len()}):" } for project_id in marker.project_ids.iter().take(if expanded { marker.project_ids.len() } else { 5 }) { if let Some(item) = catalog.projects.iter().find(|item| &item.id == project_id) { {let project_detail = Detail::from(item); rsx! { button { r#type: "button", onclick: move |_| details::open(drawer, project_detail.clone()), "{item.title}" } } } } }
-                        if marker.project_ids.len() > 5 { button { r#type: "button", onclick: move |_| expanded_projects.set(if expanded { None } else { Some(expand_id.clone()) }), if expanded { "Show fewer projects" } else { "Show all projects" } } }
-                    }
-                }
-                    if let Some(location) = &marker.location { td { "{location.country}" } td { "{location.latitude:.4}, {location.longitude:.4}" } }
-                    else { td { "Not available" } td { if marker.resolved { "No coordinates" } else { "Not in local registry" } } }
-                    td { "{marker.references}" }
-                }
-            }} } }
+            tbody { for marker in visible.iter().take(shown_rows) { {
+                let expanded = expanded_projects().as_ref() == Some(&marker.id);
+                let titles = marker
+                    .project_ids
+                    .iter()
+                    .take(if expanded { marker.project_ids.len() } else { 5 })
+                    .filter_map(|id| catalog.projects.iter().find(|item| &item.id == id).map(|item| (item.id.clone(), item.title.clone())))
+                    .collect::<Vec<_>>();
+                rsx! { OrganizationRow { marker: marker.clone(), titles, pressed: selection.as_ref() == Some(&marker.id), expanded, catalog: catalog_memo, selected, expanded_projects } }
+            } } }
         }
         if filtered.is_empty() && !snapshot.activities().is_empty() { p { "No referenced ROR organizations match this view." } }
+    }
+}
+/// One organization table row.
+/// Its props are compared, so a selection re-renders only the two rows whose pressed state changes, and organization or project details are built only when a row is clicked.
+#[component]
+fn OrganizationRow(
+    marker: Marker,
+    titles: Vec<(String, String)>,
+    pressed: bool,
+    expanded: bool,
+    catalog: Memo<ResearchIndex>,
+    selected: Signal<Option<String>>,
+    expanded_projects: Signal<Option<String>>,
+) -> Element {
+    let drawer = use_context::<Signal<Option<Detail>>>();
+    let mut selected = selected;
+    let mut expanded_projects = expanded_projects;
+    let chosen = marker.clone();
+    let expand_id = marker.id.clone();
+    rsx! {
+        tr { td { button { "aria-pressed": pressed, onclick: move |_| { selected.set(Some(chosen.id.clone())); details::open(drawer, Detail::organization(&chosen)); }, "{marker.name}" } small { a { href: marker.id.clone(), target: "_blank", rel: "noopener noreferrer", "{marker.id}" } }
+            if !marker.project_ids.is_empty() { small { "Projects ({marker.project_ids.len()}):" } for (project_id, title) in titles { button { r#type: "button", onclick: move |_| { if let Some(item) = catalog.read().projects.iter().find(|item| item.id == project_id) { details::open(drawer, Detail::from(item)); } }, "{title}" } }
+                if marker.project_ids.len() > 5 { button { r#type: "button", onclick: move |_| expanded_projects.set(if expanded { None } else { Some(expand_id.clone()) }), if expanded { "Show fewer projects" } else { "Show all projects" } } }
+            }
+        }
+            if let Some(location) = &marker.location { td { "{location.country}" } td { "{location.latitude:.4}, {location.longitude:.4}" } }
+            else { td { "Not available" } td { if marker.resolved { "No coordinates" } else { "Not in local registry" } } }
+            td { "{marker.references}" }
+        }
     }
 }
 fn needs_index_load(cache: &LocationIndexCache, identifiers: &BTreeSet<String>, retry: bool) -> bool {

@@ -395,6 +395,14 @@ pub(crate) fn focus_content() {
 pub(crate) fn focus_content_editor() {
     EventName::from(["focus", "content", "editor"]).fire(js!("requestAnimationFrame(() => document.getElementById('content-editor')?.focus())"));
 }
+/// Resolve after the next animation frame and the task that follows it, so DOM changes made before it are painted.
+pub(crate) async fn next_frame() {
+    let _ = query::<bool>(
+        "next_frame",
+        js!("await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0))); return true;"),
+    )
+    .await;
+}
 pub(crate) fn focus_content_next_frame() {
     EventName::from(["focus", "content", "next", "frame"]).fire(js!(
         "requestAnimationFrame(() => (document.getElementById('content-editor') || document.getElementById('content'))?.focus())"

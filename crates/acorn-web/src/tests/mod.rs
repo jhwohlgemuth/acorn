@@ -1556,6 +1556,54 @@ fn test_index_normalizes_pid_relations() {
     assert!(index.related("b.json").is_empty());
 }
 #[test]
+fn test_index_parses_ror_fields_as_type_detection_would() {
+    use acorn_schema::pid::{Identifier, PID};
+    use alloc::collections::BTreeSet;
+    let shard = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/geospatial/ror-shards/000.json")).expect("ROR shard");
+    let shard: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&shard).expect("ROR shard JSON");
+    let rors = shard
+        .keys()
+        .take(300)
+        .flat_map(|id| {
+            let bare = id.trim_start_matches("https://ror.org/").to_owned();
+            [
+                bare.clone(),
+                format!("https://ror.org/{bare}"),
+                format!("http://ror.org/{bare}"),
+                format!(" {bare}. "),
+            ]
+        })
+        .collect::<Vec<_>>();
+    let dois = ["10.1000/Example", "https://doi.org/10.1000/other", "doi:10.5072/acorn"];
+    let orcids = ["0000-0002-1825-0097", "https://orcid.org/0000-0001-5109-3700"];
+    let mut workspace = Workspace::default().replace(Selection {
+        files: vec![SuppliedFile {
+            path: "typed.json".into(),
+            content: "{}".into(),
+        }],
+        skipped: 0,
+    });
+    workspace.validations.insert(
+        "typed.json".into(),
+        json!({"valid":true,"value":{"title":"Typed","meta":{"identifier":"typed",PID::ROR.as_ref():rors,PID::DOI.as_ref():dois,PID::ORCID.as_ref():orcids}}}),
+    );
+    let detected = rors
+        .iter()
+        .map(String::as_str)
+        .chain(dois)
+        .chain(orcids)
+        .map(|value| {
+            Identifier::new(value)
+                .normalized()
+                .map_or_else(|| value.trim().to_lowercase(), |identifier| identifier.identity_key())
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let index = ResearchIndex::from(&workspace);
+    assert_eq!(index.activities.first().expect("one activity").identifiers, detected);
+}
+#[test]
 fn test_index_search_and_identity_survive_restore() {
     let mut workspace = Workspace::default().replace(Selection {
         files: ["a.json", "b.json"]

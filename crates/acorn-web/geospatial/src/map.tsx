@@ -1,8 +1,9 @@
-import { Cartesian3, Color, createOsmBuildingsAsync, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, SceneMode, Terrain, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
-import { Component, useEffect, useMemo, useRef, useState } from "react";
-import { type CesiumComponentRef, Entity, Scene, Viewer } from "resium";
-import type { State } from "./bridge";
+import { Cartesian3, Color, ConstantProperty, createOsmBuildingsAsync, type Entity as CesiumEntity, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, SceneMode, Terrain, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CesiumComponentRef, Entity, Scene, useCesium, Viewer } from "resium";
+import type { Marker, State } from "./bridge";
 import { LocalCzml } from "./czml";
+import { viewerConstructionFailed, viewerUnavailable } from "./viewer-failure";
 import { Checkbox } from "./components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
 import { configureHome, configureNavigation, fitTilt, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition } from "./home";
@@ -17,7 +18,7 @@ type LayerId = typeof layers[number]["id"];
 export class MapBoundary extends Component<{ children: React.ReactNode; onError: (message: string) => void }, { failed: boolean }> {
     state = { failed: false };
     static getDerivedStateFromError() { return { failed: true }; }
-    componentDidCatch() { this.props.onError("The map is unavailable. All organization locations remain in the table."); }
+    componentDidCatch() { this.props.onError(viewerUnavailable); }
     render() { return this.state.failed ? null : this.props.children; }
 }
 function createImagery(id: LayerId, base: string, onError: (message: string) => void) {
@@ -59,12 +60,123 @@ function FullscreenButton() {
         <svg viewBox="0 0 24 24" aria-hidden="true">{active ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
     </button></div>;
 }
+const markerColor = (marker: Marker) => Color.fromCssColorString(marker.project_ids.length > 1 ? "#f0b84b" : "#39ab68");
+const markerSize = (marker: Marker, selected: string | null) => marker.id === selected ? 15 : Math.min(12, 8 + marker.project_ids.length);
+/** Marker entities added per animation frame. */
+const markerBatch = 250;
+/** Everything a marker entity shows apart from its selection size; an unchanged signature keeps the entity. */
+const markerSignature = (marker: Marker) => JSON.stringify([marker.name, marker.references, marker.project_ids.length, marker.location]);
+/**
+ * Keeps one Cesium entity per located marker, changed in suspended batches instead of one Resium component each.
+ * Page changes remove stale markers at once and add new ones over a few frames; selection restyles only the previous
+ * and next point, so neither re-renders the other 1,000 entities.
+ */
+function useMarkerEntities(viewer: CesiumViewer | null, markers: Marker[], selected: string | null) {
+    const shown = useRef(new Map<string, { signature: string; entity: CesiumEntity; marker: Marker }>());
+    const sized = useRef<string | null>(null);
+    // Entities belong to one viewer; a re-created viewer (a read-only prop such as the base layer changed) starts empty.
+    const owner = useRef<CesiumViewer | null>(null);
+    useEffect(() => {
+        if (owner.current !== viewer) { shown.current.clear(); owner.current = viewer; }
+        if (!viewer || viewer.isDestroyed()) return;
+        const entities = viewer.entities;
+        const located = new Set<string>();
+        const pending: Marker[] = [];
+        entities.suspendEvents();
+        try {
+            for (const marker of markers) {
+                if (!marker.location) continue;
+                located.add(marker.id);
+                const current = shown.current.get(marker.id);
+                if (current?.signature === markerSignature(marker)) current.marker = marker;
+                else pending.push(marker);
+            }
+            for (const [id, item] of shown.current) {
+                if (!located.has(id) || pending.some((marker) => marker.id === id)) { entities.remove(item.entity); shown.current.delete(id); }
+            }
+        } finally {
+            entities.resumeEvents();
+        }
+        viewer.scene.requestRender();
+        // New markers join the globe in frame-sized batches, so a full page does not build 1,000 points in one task.
+        let frame = 0;
+        const addBatch = () => {
+            if (viewer.isDestroyed()) return;
+            entities.suspendEvents();
+            try {
+                for (const marker of pending.splice(0, markerBatch)) {
+                    const location = marker.location!;
+                    const projects = marker.project_ids.length;
+                    const entity = entities.add({
+                        id: marker.id,
+                        name: projects ? `${marker.name} · ${projects} ${projects === 1 ? "project" : "projects"}` : marker.name,
+                        properties: { ror: marker.id, country: location.country, latitude: location.latitude, longitude: location.longitude, references: marker.references, projectCount: projects },
+                        position: Cartesian3.fromDegrees(location.longitude, location.latitude),
+                        point: { pixelSize: markerSize(marker, sized.current), color: markerColor(marker), outlineColor: Color.WHITE, outlineWidth: 2 },
+                    });
+                    shown.current.set(marker.id, { signature: markerSignature(marker), entity, marker });
+                }
+            } finally {
+                entities.resumeEvents();
+            }
+            viewer.scene.requestRender();
+            if (pending.length) frame = requestAnimationFrame(addBatch);
+        };
+        if (pending.length) frame = requestAnimationFrame(addBatch);
+        return () => cancelAnimationFrame(frame);
+    }, [viewer, markers]);
+    useEffect(() => {
+        if (!viewer || viewer.isDestroyed() || owner.current !== viewer) return;
+        for (const id of new Set([sized.current, selected])) {
+            const item = id ? shown.current.get(id) : undefined;
+            if (item?.entity.point) item.entity.point.pixelSize = new ConstantProperty(markerSize(item.marker, selected));
+        }
+        sized.current = selected;
+        viewer.scene.requestRender();
+    }, [viewer, markers, selected]);
+    useEffect(() => () => shown.current.clear(), []);
+}
+/**
+ * Reports the current Cesium viewer from inside `<Viewer>`. Resium's context follows re-creation after a read-only prop
+ * change, while the component ref can keep the destroyed instance when React batches its unmount and remount.
+ */
+function ViewerWatch({ onViewer }: { onViewer: (viewer: CesiumViewer | null) => void }) {
+    const { viewer } = useCesium();
+    useEffect(() => {
+        onViewer(viewer ?? null);
+        return () => onViewer(null);
+    }, [viewer]);
+    return null;
+}
 export function MapView({ state, base, select, error }: { state: State; base: string; select: (id: string) => void; error: (message: string) => void }) {
     const [layerId, setLayerId] = useState<LayerId>("natural-earth");
     const [ionToken, setIonToken] = useState("");
     const [ionEnabled, setIonEnabled] = useState(false);
     const [buildingsEnabled, setBuildingsEnabled] = useState(false);
     const viewerRef = useRef<CesiumComponentRef<CesiumViewer>>(null);
+    const [viewer, setViewer] = useState<CesiumViewer | null>(null);
+    const constructed = useRef(false);
+    const watchViewer = useCallback((value: CesiumViewer | null) => {
+        if (value) constructed.current = true;
+        setViewer(value);
+    }, []);
+    const [failed, setFailed] = useState(false);
+    // A layout effect, so the listener exists before Resium's async viewer creation can reject in this commit. Only the first
+    // construction can fail this way: once a viewer has existed, later rejections are not construction failures.
+    useLayoutEffect(() => {
+        let reported = false;
+        const listener = (event: PromiseRejectionEvent) => {
+            if (constructed.current || !viewerConstructionFailed(event.reason, import.meta.url)) return;
+            // One failed construction rejects several times; each is handled, and the failure is reported once.
+            event.preventDefault();
+            if (reported) return;
+            reported = true;
+            setFailed(true);
+            error(viewerUnavailable);
+        };
+        window.addEventListener("unhandledrejection", listener);
+        return () => window.removeEventListener("unhandledrejection", listener);
+    }, []);
     const imagery = useMemo(() => createImagery(layerId, base, error), [base, layerId]);
     const terrain = useMemo(() => new EllipsoidTerrainProvider(), []);
     const ionTerrain = useMemo(() => {
@@ -98,27 +210,25 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         document.addEventListener("acorn-fullscreenchange", refit);
         return () => document.removeEventListener("acorn-fullscreenchange", refit);
     }, []);
+    useMarkerEntities(viewer, state.markers, state.selected);
     const chosen = state.markers.find((marker) => marker.id === state.selected)?.location;
     useEffect(() => {
         const viewer = viewerRef.current && viewerRef.current.cesiumElement;
         if (viewer && chosen) focusLocation(viewer, chosen);
     }, [state.selected, chosen && chosen.latitude, chosen && chosen.longitude]);
     const selectedLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
+    if (failed) return null;
     return <><LocalCzml viewerRef={viewerRef} /><Viewer ref={viewerRef} full extend={[configureHome, configureNavigation]} animation={false} timeline={false} baseLayer={imagery} terrain={ionTerrain} terrainProvider={ionTerrain ? undefined : terrain}
         baseLayerPicker={false} geocoder={false} homeButton={true} sceneMode={SceneMode.COLUMBUS_VIEW} sceneModePicker={true} navigationHelpButton={false}
-        infoBox={false} selectionIndicator={true} fullscreenButton={false} requestRenderMode={true}
-        onSelectedEntityChange={(entity) => { if (entity && viewerRef.current?.cesiumElement?.entities.contains(entity)) select(entity.id); }}
+        infoBox={false} selectionIndicator={true} fullscreenButton={false} requestRenderMode={true} showRenderLoopErrors={false}
+        onSelectedEntityChange={(entity) => { if (entity && viewer && !viewer.isDestroyed() && viewer.entities.contains(entity)) select(entity.id); }}
         >
+        <ViewerWatch onViewer={watchViewer} />
         <Scene onRenderError={() => error("WebGL rendering stopped. Use the organization table.")} />
         <Entity id="ornl-landmark" name="Oak Ridge National Laboratory (ORNL)"
             position={ornlLandmarkPosition}
             orientation={ornlLandmarkOrientation}
             model={{ uri: new URL("Assets/Models/ornl-marker.glb", base).href, minimumPixelSize: 64, scale: 1000, silhouetteColor: Color.WHITE, silhouetteSize: 1 }} />
-        {state.markers.filter((marker) => marker.location).map((marker) => <Entity key={marker.id} id={marker.id}
-            name={marker.project_ids.length ? `${marker.name} · ${marker.project_ids.length} ${marker.project_ids.length === 1 ? "project" : "projects"}` : marker.name}
-            properties={{ ror: marker.id, country: marker.location!.country, latitude: marker.location!.latitude, longitude: marker.location!.longitude, references: marker.references, projectCount: marker.project_ids.length }}
-            position={Cartesian3.fromDegrees(marker.location!.longitude, marker.location!.latitude)}
-            point={{ pixelSize: marker.id === state.selected ? 15 : Math.min(12, 8 + marker.project_ids.length), color: Color.fromCssColorString(marker.project_ids.length > 1 ? "#f0b84b" : "#39ab68"), outlineColor: Color.WHITE, outlineWidth: 2 }} />)}
     </Viewer>
     <FullscreenButton />
     <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: ACORN (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>

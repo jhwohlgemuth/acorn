@@ -17,6 +17,16 @@ use acorn_web::session::{FileSet, Workspace};
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
 
+/// A plan linked from the Related tab: its title and, when it declares one, its plan ID.
+#[derive(Clone, Debug, PartialEq)]
+struct RelatedPlan {
+    /// The [plan ID](Plan::code): an Epic's code or a plan's phase prefix.
+    code: Option<String>,
+    /// Whether the plan is an Epic, so the ID is labelled as an Epic ID.
+    epic: bool,
+    /// The plan's title, or its path when the plan is not in the portfolio.
+    title: String,
+}
 /// A button that opens plan `id`'s details over the current tab, so selecting a plan never switches tabs.
 #[component]
 pub(crate) fn OpenPlanDetail(id: String, class: String, title: String, children: Element) -> Element {
@@ -106,8 +116,12 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                     section { class: "plan-detail-relation-group", key: "{label}",
                                         h4 { Icon { name: relation_icon(label) } "{label}" span { class: "graph-count-badge", "{targets.len()}" } }
                                         ul { class: "plan-detail-relation-list",
-                                            for (target, title) in targets {
-                                                li { key: "{target}", button { r#type: "button", class: "plan-markdown-link", title: "Open {target}", onclick: { let target = target.clone(); move |_| open_plan(target.clone()) }, "{title}" } code { "{target}" } }
+                                            for (target, related) in targets {
+                                                li { key: "{target}",
+                                                    if let Some(code) = &related.code { span { class: "planning-plan-code", title: if related.epic { "Epic ID" } else { "Plan ID (phase prefix)" }, "{code}" } }
+                                                    button { r#type: "button", class: "plan-markdown-link", title: "Open {target}", onclick: { let target = target.clone(); move |_| open_plan(target.clone()) }, "{related.title}" }
+                                                    code { "{target}" }
+                                                }
                                             }
                                         }
                                     }
@@ -307,15 +321,23 @@ fn relation_icon(label: &str) -> &'static str {
         | _ => "link",
     }
 }
-/// Plans this plan links to and plans that link to it, grouped by relationship, with titles.
-fn relations(plan: &Plan, portfolio: &Portfolio) -> Vec<(&'static str, Vec<(String, String)>)> {
+/// Plans this plan links to and plans that link to it, grouped by relationship, with titles and plan IDs.
+fn relations(plan: &Plan, portfolio: &Portfolio) -> Vec<(&'static str, Vec<(String, RelatedPlan)>)> {
     let title = |id: &str| {
         portfolio
             .plans
             .iter()
             .find(|other| other.id.as_str() == id)
-            .map(|other| other.title().to_string())
-            .unwrap_or_else(|| id.to_owned())
+            .map(|other| RelatedPlan {
+                code: other.code(),
+                epic: other.kind == Kind::Epic,
+                title: other.title().to_string(),
+            })
+            .unwrap_or_else(|| RelatedPlan {
+                code: None,
+                epic: false,
+                title: id.to_owned(),
+            })
     };
     let outgoing = |kind: LinkKind| {
         portfolio

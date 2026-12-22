@@ -4,7 +4,7 @@ title: "Ontology, Reasoning, and Nanopublications"
 code: E-ONT
 description: "Coordinate default local RADS v1 reasoning, source-backed graph views, explicit review before writes, bounded concept import and immutable nanopublication evidence."
 created: "2026-12-09"
-updated: "2026-12-19"
+updated: "2026-12-21"
 difficulty: mixed
 impact: critical
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web, acorn-desktop]
@@ -32,7 +32,7 @@ Let authors inspect how RAD records, external research concepts and nanopublicat
 
 Start with the [RDO diagrams and worked questions](../rads-ontology-reasoning.md#how-to-read-the-graph). The shared Rust projection emits asserted facts and indexes local evidence. Use `make ontology-projection` for the reference inference and validation check.
 
-The planned CLI rollout will run local RADS v1 reasoning by default on applicable check, format, gather and direct RAD Turtle export paths. Support `--skip ontology` or `-S ontology` to opt out. Keep network enrichment opt-in and require explicit review for any promotion. Preserve the display graph vocabulary and default metrics.
+The planned CLI rollout will run local RADS v1 reasoning by default on applicable check, format, gather and direct RAD Turtle export paths. Support `--skip ontology` or `-S ontology` to opt out. Keep network enrichment opt-in and require explicit review for any promotion. The Graph page and its Turtle derive from the RADS projection (RDO-23 to RDO-26); the legacy `urn:acorn:graph:` vocabulary is retired after one release, and metrics use only asserted edges.
 
 ORN-01/02 own portable statement and evidence types. RDO-06 owns the shared bounded evaluator in `acorn-analysis`. ORN-04 adapts imported graphs to it. Neither external RDF import nor nanopublication verification gates the local RADS path. Serialize edits to the same Graph and CLI files.
 

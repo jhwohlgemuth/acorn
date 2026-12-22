@@ -1,5 +1,6 @@
 //! Bookmarks kept in browser local storage: plans and phases listed on Planning > Overview, and research activities
 //! listed on Portfolio, each drawn like its source.
+use super::overview::Row;
 use crate::ui::Icon;
 use crate::view_memory;
 use acorn_schema::planning::{Phase, Plan};
@@ -104,6 +105,29 @@ impl Bookmarkable for Bookmark {
         }
     }
 }
+impl BookmarkList<Bookmark> {
+    /// Bookmarks to list on Overview, in the order of `shown` (the plan rows after Settings, sort and direction):
+    /// a plan's own bookmark before its phases, saved order among equals.
+    /// Bookmarks whose plan the Settings hide are left out;
+    /// bookmarks with no target in `plans` follow at the end so they can still be removed.
+    pub(crate) fn arranged(&self, plans: &[Plan], shown: &[Row<'_>]) -> Vec<&Bookmark> {
+        let at = |plan: &Plan| shown.iter().position(|row| row.plan.id == plan.id);
+        let mut kept = self
+            .0
+            .iter()
+            .filter_map(|bookmark| {
+                let place = match bookmark.target(plans) {
+                    | Target::Phase(plan, _) => at(plan).map(|index| (index, 1)),
+                    | Target::Plan(plan) => at(plan).map(|index| (index, 0)),
+                    | Target::Missing => Some((usize::MAX, 2)),
+                };
+                place.map(|place| (place, bookmark))
+            })
+            .collect::<Vec<_>>();
+        kept.sort_by_key(|(place, _)| *place);
+        kept.into_iter().map(|(_, bookmark)| bookmark).collect()
+    }
+}
 impl<T: Bookmarkable> BookmarkList<T> {
     /// Whether `bookmark` is saved.
     pub(crate) fn contains(&self, bookmark: &T) -> bool {
@@ -164,16 +188,16 @@ impl<T> Default for BookmarkList<T> {
         Self(Vec::new())
     }
 }
-/// Overview section listing saved bookmarks; `children` are the entries, each drawn as it is where it came from: an
-/// Overview row for a plan or Epic and a Phase Tracker card for a phase.
+/// Overview section listing saved bookmarks; `children` are the entries, each drawn as it is where it came from:
+/// an Overview row for a plan or Epic and a Phase Tracker card for a phase. `layout` is the Overview's List or Cards choice.
 #[component]
-pub(crate) fn BookmarkGroup(count: usize, children: Element) -> Element {
+pub(crate) fn BookmarkGroup(count: usize, layout: String, children: Element) -> Element {
     rsx! {
         details { class: "planning-group planning-bookmark-group", open: true,
             summary { title: "Show or hide bookmarks",
                 h3 { span { class: "planning-group-name", Icon { name: "bookmark" } "Bookmarks" } span { class: "planning-column-count", "{count}" } }
             }
-            ol { class: "planning-plans planning-bookmarks", "aria-label": "Bookmarks", {children} }
+            ol { class: "planning-plans planning-bookmarks", "data-layout": "{layout}", "aria-label": "Bookmarks", {children} }
         }
     }
 }

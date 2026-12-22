@@ -3,7 +3,7 @@ type: Plan
 title: Research activity graph in the ACORN browser
 description: Add an accessible, interactive Graph page over validated RAD connections with a portable linked-data projection and Turtle export.
 created: "2026-11-25"
-updated: "2026-12-01"
+updated: "2026-12-21"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-schema]
@@ -15,7 +15,7 @@ phase_budget_hours: 5
 
 # Currency review — 2026-12-01
 
-Scope: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `graph-smoke.mjs`; overlapping history through `b8579271` and the existing uncommitted tree. Graph, Turtle and per-file bucket provenance are implemented, including the repeated-project-identifier regression. ABW-63/64 are satisfied implementation prerequisites. GPH-07 retains the combined-source/browser/accessibility acceptance matrix with RIX-02; no missing Graph-page implementation remains. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Scope: `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/src/session.rs`, `crates/acorn-schema/src/standard/rads/graph.rs`, `graph-smoke.mjs`; overlapping history through `b8579271` and the existing uncommitted tree. Graph, Turtle and per-file bucket provenance are implemented, including the repeated-project-identifier regression. ABW-63/64 are satisfied implementation prerequisites. GPH-07 retains the combined-source/browser/accessibility acceptance matrix with RIX-02; no missing Graph-page implementation remains. Source/fixture inspection is distinguished from executed checks in the root portfolio review. On 2026-12-21 the owner decided the Graph page will derive from the RADS projection ([RDO-23 to RDO-26](rads-ontology-reasoning.md)); GPH-07 accepts the current graph, and RDO-24 reruns `graph-smoke.mjs` on the new model.
 
 # Outcome
 

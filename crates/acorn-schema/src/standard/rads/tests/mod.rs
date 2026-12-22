@@ -20,6 +20,53 @@ use acorn_core::util::{LinkedData, MarkdownSupport, MimeType, SemanticVersion};
 use pretty_assertions::assert_eq;
 use std::path::PathBuf;
 
+/// Deposit-ready drone campaign naming its aircraft as an `ACORN model` subject and its site as a `geo:` spatial coverage.
+fn drone_campaign_activity(coverage: serde_json::Value) -> ResearchActivity {
+    let publisher_identifier = TypedIdentifier::init()
+        .value("https://ror.org/01qz5mb56".to_string())
+        .scheme("ROR".to_string())
+        .scheme_uri("https://ror.org".to_string())
+        .build();
+    let publisher = ActivityOrganization::init()
+        .name("Example Repository".to_string())
+        .identifiers(vec![publisher_identifier.clone()])
+        .roles(vec![DatedOrganizationRole::init()
+            .organization(publisher_identifier)
+            .role("Publisher".to_string())
+            .build()])
+        .build();
+    ResearchActivity {
+        meta: ResearchActivityMetadata {
+            identifier: "drone-campaign".to_string(),
+            doi: Some(OneOrMany::One("https://doi.org/10.5072/acorn-drone-campaign".to_string())),
+            typed_dates: Some(OneOrMany::One(
+                TypedActivityDate::init()
+                    .date_type(ActivityDateType::Issued)
+                    .date("2026-12-21T09:00:00-05:00".to_string())
+                    .build(),
+            )),
+            organizations: Some(OneOrMany::One(publisher)),
+            subjects: Some(
+                serde_json::from_value(serde_json::json!([{
+                    "subject": "DJI Matrice 350 RTK",
+                    "subjectScheme": "ACORN model",
+                    "valueUri": "acorn:drone/dji-matrice-350-rtk"
+                }]))
+                .expect("aircraft subject should deserialize"),
+            ),
+            spatial_coverage: Some(serde_json::from_value(serde_json::json!([coverage])).expect("campaign site should deserialize")),
+            ..ResearchActivityMetadata::default()
+        },
+        title: "Drone campaign".to_string(),
+        contact: ContactPoint::init()
+            .given_name("Jane".to_string())
+            .family_name("Doe".to_string())
+            .identifier("https://orcid.org/0000-0002-1825-0097".to_string())
+            .organization("Example Repository".to_string())
+            .build(),
+        ..ResearchActivity::default()
+    }
+}
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
 }
@@ -651,6 +698,48 @@ fn test_deserialize_metadata_with_unit_resources() {
     assert!(matches!(resources[3], Resource::ASIC { .. }));
     assert!(matches!(resources[4], Resource::DSP { .. }));
     assert!(matches!(&resources[5], Resource::Other(s) if s == "unique-hardware"));
+}
+#[test]
+fn test_drone_campaign_schema_uri_on_the_site_is_simplified_for_datacite() {
+    let activity = drone_campaign_activity(serde_json::json!({
+        "id": "geo:35.9312,-84.3101",
+        "schemaUri": "https://www.rfc-editor.org/rfc/rfc5870",
+        "place": [{ "text": "Oak Ridge test site" }]
+    }));
+    let (_, warnings) = activity.to_datacite_project().expect("drone campaign should crosswalk to DataCite");
+    assert!(warnings.iter().any(|warning| warning.field == "meta.spatialCoverage[0]"), "{warnings:?}");
+}
+#[test]
+fn test_drone_campaign_site_and_aircraft_validate_round_trip_and_crosswalk_without_simplification() {
+    let activity = drone_campaign_activity(serde_json::json!({ "id": "geo:35.9312,-84.3101", "place": [{ "text": "Oak Ridge test site" }] }));
+    let validation = activity.validate();
+    assert!(validation.is_ok(), "drone campaign should validate: {validation:?}");
+    let json = serde_json::to_string(&activity).expect("drone campaign should serialize");
+    let parsed: ResearchActivity = eserde::json::from_str(&json).expect("drone campaign should deserialize");
+    // Deserializing canonicalizes single values into lists, so compare the canonical form with its own round trip.
+    let canonical = serde_json::to_string(&parsed).expect("drone campaign should reserialize");
+    let again: ResearchActivity = eserde::json::from_str(&canonical).expect("canonical drone campaign should deserialize");
+    assert_eq!(
+        serde_json::to_value(&again).expect("serialize again"),
+        serde_json::to_value(&parsed).expect("serialize canonical")
+    );
+    let subjects = parsed.meta.subjects.as_ref().expect("aircraft subject").clone().into_vec();
+    assert_eq!(subjects[0].subject_scheme.as_deref(), Some("ACORN model"));
+    assert_eq!(subjects[0].value_uri.as_deref(), Some("acorn:drone/dji-matrice-350-rtk"));
+    let coverage = parsed.meta.spatial_coverage.as_ref().expect("campaign site").clone().into_vec();
+    assert_eq!(coverage[0].id, "geo:35.9312,-84.3101");
+    assert_eq!(coverage[0].schema_uri, None);
+    let (record, warnings) = parsed.to_datacite_project().expect("drone campaign should crosswalk to DataCite");
+    let lossy = warnings
+        .iter()
+        .filter(|warning| warning.field.starts_with("meta.spatialCoverage") || warning.field.starts_with("meta.subjects"))
+        .collect::<Vec<_>>();
+    assert!(
+        lossy.is_empty(),
+        "site and aircraft should cross to DataCite without simplification: {lossy:?}"
+    );
+    let places = record.attributes.geo_locations.expect("DataCite geo locations");
+    assert_eq!(places[0].geo_location_place.as_deref(), Some("Oak Ridge test site"));
 }
 #[test]
 fn test_invalid_datacite_aligned_metadata_fixture_reports_nested_errors() {

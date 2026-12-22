@@ -117,40 +117,7 @@ pub fn markers(workspace: &Workspace, index: &LocationIndex) -> Vec<Marker> {
 }
 /// Include explicitly selected RORs without inventing activity references or changing RAD.
 pub fn markers_with_identifiers(workspace: &Workspace, index: &LocationIndex, identifiers: &BTreeSet<String>) -> Vec<Marker> {
-    let catalog = ResearchIndex::from(workspace);
-    let projects_by_path = catalog
-        .activities
-        .iter()
-        .map(|activity| (activity.path.as_str(), activity.project_id.as_str()))
-        .collect::<BTreeMap<_, _>>();
-    references(workspace, identifiers)
-        .into_iter()
-        .map(|(id, (count, activities))| {
-            let organization = index.organizations.get(&id);
-            Marker {
-                name: organization.map(|org| org.name.clone()).unwrap_or_else(|| id.clone()),
-                references: count,
-                project_ids: activities
-                    .iter()
-                    .filter_map(|path| projects_by_path.get(path.as_str()).copied())
-                    .map(str::to_owned)
-                    .collect(),
-                activities,
-                location: organization
-                    .and_then(|org| {
-                        org.locations.iter().find(|location| {
-                            location.latitude.is_finite()
-                                && location.longitude.is_finite()
-                                && location.latitude.abs() <= 90.0
-                                && location.longitude.abs() <= 180.0
-                        })
-                    })
-                    .cloned(),
-                resolved: organization.is_some(),
-                id,
-            }
-        })
-        .collect()
+    ResearchIndex::from(workspace).organization_markers(workspace, index, identifiers)
 }
 /// Canonical ROR records needed to resolve the current validated workspace and added locations.
 pub fn referenced_identifiers(workspace: &Workspace, identifiers: &BTreeSet<String>) -> BTreeSet<String> {
@@ -165,4 +132,45 @@ fn references(workspace: &Workspace, identifiers: &BTreeSet<String>) -> BTreeMap
         references.entry(id).or_default();
     }
     references
+}
+impl ResearchIndex {
+    /// Join this catalog's validated records, and the added locations, to the local index.
+    ///
+    /// Equals [`markers_with_identifiers`] for the workspace this catalog was built from, without building the catalog
+    /// again.
+    pub fn organization_markers(&self, workspace: &Workspace, index: &LocationIndex, identifiers: &BTreeSet<String>) -> Vec<Marker> {
+        let projects_by_path = self
+            .activities
+            .iter()
+            .map(|activity| (activity.path.as_str(), activity.project_id.as_str()))
+            .collect::<BTreeMap<_, _>>();
+        references(workspace, identifiers)
+            .into_iter()
+            .map(|(id, (count, activities))| {
+                let organization = index.organizations.get(&id);
+                Marker {
+                    name: organization.map(|org| org.name.clone()).unwrap_or_else(|| id.clone()),
+                    references: count,
+                    project_ids: activities
+                        .iter()
+                        .filter_map(|path| projects_by_path.get(path.as_str()).copied())
+                        .map(str::to_owned)
+                        .collect(),
+                    activities,
+                    location: organization
+                        .and_then(|org| {
+                            org.locations.iter().find(|location| {
+                                location.latitude.is_finite()
+                                    && location.longitude.is_finite()
+                                    && location.latitude.abs() <= 90.0
+                                    && location.longitude.abs() <= 180.0
+                            })
+                        })
+                        .cloned(),
+                    resolved: organization.is_some(),
+                    id,
+                }
+            })
+            .collect()
+    }
 }

@@ -38,11 +38,11 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | ASV-01 freezes it and ASV-12 retires the Node service; ACK acceptance consumes the contract unchanged. |
 | assistant service crate | `crates/acorn-assistant/` config, server and provider modules | ASV-03, ASV-10 and ASV-11 serialize on it after ASV-04 creates the crate under the Workspace graph lock. |
-| model runtime contract | `acorn:` catalog reference form, runtime allowlist and campaign-site encoding in `crates/acorn-web/assets/models/README.md` | DRN-04 freezes it; DRN consumers do not change it. |
+| model runtime contract | `acorn:` catalog reference form, runtime allowlist and campaign-site encoding in `crates/acorn-web/assets/models/README.md` | Frozen by DRN-04 on 2026-12-21; DRN consumers do not change it. |
 | map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | DRN-05 owns it; serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
 | geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | DRN-06 then DRN-12; serialize with BWA-03 route acceptance. |
-| RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-07 and DRN-11 serialize with each other and with TPL-06 acceptance. |
-| map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | DRN-03 owns final acceptance; DRN-13 adds drone runs and serializes with it. |
+| RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-11 serializes with TPL-06 acceptance. |
+| map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | Accepted 2026-12-21 in Chromium, Firefox and WebKit (DRN-03); DRN-13 adds drone runs. |
 | diagrams skill source | `.agents/skills/diagrams/` (renamed from `pikchr-diagram`) | FIG-01 owns the rename and restructure; later FIG phases read it. |
 | browser Skills route | `crates/acorn-web/src/util/constants/skills.rs`, `src/skill/`, `assets/effects.js` skill IDs and the skills smoke | FIG-04 owns it; serialize with other Skills page edits. |
 | plan Markdown fence rendering | `crates/acorn-web/src/planning/detail/render.rs` fence dispatch and its figure components | FIG-10 owns it. |
@@ -59,10 +59,9 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | --- | --- | --- |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
-| DRN-02 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | Cesium viewer data-source and local drop lifecycle |
-| DRN-04 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | model runtime contract |
+| DRN-05 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | map model staging |
 | FIG-01 | [Publish a diagrams skill for consistent Pikchr and Mermaid diagrams](features/diagrams-skill.md) | diagrams skill source |
-| DRN-07 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | RADS template catalog |
+| DRN-08 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | project-aware geospatial DTO and Cesium selection state |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
@@ -134,7 +133,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Accept and publish the Windows desktop app](features/acorn-browser-workspace/windows-desktop/index.md) | DWN-01 (planned) | Windows daemon control adapter |
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
-| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
+| [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20 and RDO-23–26, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-17 (in progress) | CI/build |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
