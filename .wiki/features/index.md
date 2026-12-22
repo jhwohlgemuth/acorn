@@ -21,7 +21,7 @@ RDO is the highest-priority plan as of 2026-12-19. See the [portfolio review](..
 - [Visual media similarity and duplicate evidence](visual-media-similarity.md) — VMS-01 freezes a licensed image-pair corpus; exact/perceptual baselines precede optional FastEmbed ranking and a read-only Desktop report.
 - [ACORN Terminal page in Desktop](desktop-terminal.md) — TER-01 defines a fixed ACORN command catalog before bounded process streaming, cancellation, and an in-app Terminal page.
 - [Support GitHub Copilot CLI as an agent](copilot-cli-agent.md) — CPL-01 verifies the actual Copilot CLI transport, auth and permissions before adding it beside Claude, Codex and OpenCode.
-- [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — ORN-01 defines portable concept, statement, evidence and rule values for bounded non-RAD RDF, reasoning and nanopublication evidence.
+- [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — Portable concept, statement, evidence and rule values have landed; ORN-03 bounded non-RAD RDF import is next, then reasoning and nanopublication evidence.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
 - [Mint persistent names for research activities](rad-activity-identifiers.md) — Mintability is characterized; owner decisions on namespace authority, mintability compatibility and stability gate derivation, configuration and crosswalk emission.

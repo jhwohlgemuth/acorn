@@ -232,9 +232,9 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 ## RDO-03 — Generate a versioned portable vocabulary
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: ORN-02
+- Prerequisites: none; consume the portable values in `acorn_schema::knowledge`
 - Exact write set: `scripts/qa/ontology.py`, `crates/acorn-schema/src/knowledge/mod.rs`, `crates/acorn-schema/src/knowledge/rads_v1.rs`, `crates/acorn-schema/src/knowledge/tests/mod.rs`, `Makefile`
 - Primary integration lock: RADS vocabulary
 - Outcome: Extract deterministic term IDs, typed ranges, controlled individuals and supported rule descriptors from the checked-in ontology, migration and shapes. Generate a small checked-in Rust table with source digests and coverage manifest. Fail on unknown or changed constructs until classified. Keep source assets canonical.
@@ -265,9 +265,9 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 ## RDO-06 — Implement a bounded shared rule evaluator
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: ORN-02
+- Prerequisites: none; consume the portable values in `acorn_schema::knowledge`
 - Exact write set: `crates/acorn-analysis/src/lib.rs`, `crates/acorn-analysis/src/ontology/mod.rs`, `crates/acorn-analysis/src/ontology/tests.rs`, `ARCHITECTURE.md`
 - Primary integration lock: ontology reasoning
 - Outcome: Implement a reusable fixed-point evaluator over the ORN statement and rule types with stable ordering, direct premise references, inverse links, subclass, subproperty, domain and range. Emit `DerivedStatement` support keyed by the same scoped IDs as explicit inputs. Index by predicate. Bound nodes, facts, rounds, join attempts and proofs per fact. Stop with a typed incomplete result on exhaustion. Keep I/O and imported graph policy in adapters.

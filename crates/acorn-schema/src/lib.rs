@@ -28,6 +28,8 @@ pub mod geonames;
 pub mod graph;
 pub mod hardware;
 pub mod infrastructure;
+#[cfg(feature = "alloc")]
+pub mod knowledge;
 pub mod namespaces;
 pub mod oci;
 pub mod pid;
