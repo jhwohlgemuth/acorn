@@ -82,3 +82,5 @@ acorn check path/to/project/index.json
 ```
 
 Use `gather --raw --enrich` when a pipeline needs enriched RAD candidates as JSON Lines without modifying inputs. Use `format --enrich` when the maintained local RAD itself should be updated.
+
+A provider lookup is evidence of discovery, not of authorship or identifier ownership. The [RADS v1 ontology](rads-ontology.md#which-provider-found-an-event-and-when) models that boundary with `DiscoveryEvidence`. Local, offline reasoning suggestions that a reviewer must approve before any write are planned.

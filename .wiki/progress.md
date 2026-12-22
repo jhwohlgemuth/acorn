@@ -10,6 +10,12 @@
 - Decision (2026-12-21, superseded the same day): GitHub hosting while code.ornl.gov was down. The owner then chose the GitLab release job for ACDW-17; GitHub workflows now run only on pull requests and manual dispatch, except Pages.
 - ACDW-35 accepted 2026-12-21: GitHub run 50833474797 passed; artifact checked and started here (see the plan's current evidence). GitLab pipeline 1086907 skipped the build jobs because its test stage failed; those failures are being fixed separately (dependency shear, rubric baseline, planning skill eval coverage, trybuild output under the CI image's rustc 1.99.1).
 - Next action: ACDW-17 (GitLab release job) is in progress; the GitLab Windows build passed and the owner set the protected signing variables on 2026-12-21.
+## Implementation — RADS v1 guide (RDO-01, complete)
+- Plan: [features/rads-ontology-reasoning.md](features/rads-ontology-reasoning.md); active phase: none; state: RDO-01 complete and pruned 2026-12-21. RDO-02 is next under CI/build.
+- Local work: new `docs/src/concepts/rads-ontology.md`, indexed under RADS in `docs/src/SUMMARY.md`, with cross-links from `acorn.md`, `standards.md` and `enrichment.md`. The five ontology assets are unchanged.
+- Verified state: `mdbook build docs --dest-dir target/ontology/book` succeeded; all five served downloads are byte-identical to source at `/` and `/acorn/`; 378 relative links on the four edited pages resolve at both roots; `make ontology` passed all four checks and `make ontology-projection` passed (51 assertions); the wiki validator passed with 0 warnings (on Windows it needs a local ast-grep 0.51.4 in `AST_GREP` and `shell=False`, because the npx call exceeds the cmd.exe line limit). Worked answers were also confirmed with ad hoc SELECT queries before and after OWL RL.
+- Next action: RDO-02 (CI job for the reference suite).
+
 ## Integration review — 2026-12-13
 
 - Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.

@@ -51,13 +51,12 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 
 ## Ready phase inventory
 
-RDO has first priority. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. RDO-01 and RDO-02 can proceed independently under their respective locks. Prioritize ORN-01 and ORN-02 when scheduling the shared types needed for RDO. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+RDO has first priority. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. RDO-02 can proceed independently under its lock. Prioritize ORN-01 and ORN-02 when scheduling the shared types needed for RDO. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. [ACK](features/assisted-rad-workspace.md) has no ready phase. ACK-08 waits for observed DSH-02/DSH-03 acceptance. ACK-09 and its repairs ACK-12 and ACK-13 completed on 2026-12-18. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
-| RDO-01 | [RADS v1 guide and worked questions](features/rads-ontology-reasoning.md) | Documentation generation |
 | RDO-02 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | CI/build |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |

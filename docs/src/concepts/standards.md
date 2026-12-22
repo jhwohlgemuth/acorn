@@ -141,6 +141,8 @@ RAD formatting resolves known keywords, technologies, sponsors, partners, organi
 
 `acorn link` writes JSON-LD context for RAD using terms from [Schema.org](https://schema.org/), [Dublin Core Terms](https://www.dublincore.org/specifications/dublin-core/dcmi-terms/), [CodeMeta](https://codemeta.github.io/), DCAT, FOAF, BIBO, PROV-O, SKOS, and SPDX where the schema defines a mapping. A mapped term records the intended vocabulary relationship. It does not assert that every RAD record is a complete RDF graph for each vocabulary.
 
+The [RADS v1 ontology](rads-ontology.md) defines RAD activities, outputs, awards, agents and subjects as OWL 2 RL classes and properties, with SHACL shapes and a vocabulary migration. Its reference checks run in development and CI. Reasoning in ACORN commands is planned.
+
 Contributor roles can use the [CRediT taxonomy](https://credit.niso.org/). Infrastructure metadata can record a referenced standard, its authority and version, the asserted relationship, and whether the claim is declared, inferred, or verified. Verified claims require evidence. OCP contribution, recognition, and management-profile records preserve authority data and test evidence; ACORN does not infer recognition or grant conformance.
 
 ## Product-wide formats and protocols

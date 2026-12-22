@@ -12,6 +12,7 @@
 - [🎯 Quick Quest: Your first RAD](./learn/quick-quest.md)
 - [🧠 Concepts](./concepts/README.md)
   - [RADS](./concepts/acorn.md)
+    - [RADS v1 ontology and reasoning](./concepts/rads-ontology.md)
   - [ACRE](./concepts/acre.md)
   - [ASPECT](./concepts/aspect/README.md)
     - [📦 Portability](./concepts/aspect/portability.md)
