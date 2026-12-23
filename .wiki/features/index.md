@@ -30,7 +30,8 @@ DCK is the highest-priority plan as of 2026-12-22, followed by RDO. See the [por
 - [Release-gated Beam inference integration](beam-inference-integration.md) — Verified model release/license/serving contract before Beam fixtures or integration.
 - [Swift SLM capability profile](swift-slm-profile.md) — Swift license/host/runner/quality gates remain; an available Mac is not a model acceptance result.
 - [Julia decision sidecar profile](julia-decision-sidecar.md) — Julia protocol, pinned runner/assets, parity and quality gates remain; final release depends on ADP.
-- [Install and operate the acornd background service](acornd-service.md) — macOS ARM64 daemon release wiring/publication, signed activation and SSH; final docs/gates. Recorded native runner/key readiness is not release acceptance.
+- [macOS acornd bundle, activation, and SSH acceptance](acornd-macos.md) — ACDM-16 is ready: build, sign and publish the macOS ARM64 daemon bundle; then local signed activation, SSH support and SSH acceptance follow.
+- [Install and operate the acornd background service](acornd-service.md) — Shared daemon documentation and final closeout, after the macOS and Windows plans finish.
 - [Automated JSONL management with the Vergil GitLab bot](vergil-gitlab-jsonl-automation/index.md) — BOT authority/boot/intake/recovery/review/report/schedule acceptance first; PA integration deferred until BOT-03.
 - [Power Automate Teams workflow bot](powerautomate-teams-bot/index.md) — Owner-only slice exists; PAB-02 interaction/privacy gate then governed solution, durable effects and pilot release.
 - [Intake approval pilot acceptance and cutover](powerapps-jsonl-intake/approval-release/index.md) — Participant/usability, role denial and real service-fault evidence before explicitly approved cutover.

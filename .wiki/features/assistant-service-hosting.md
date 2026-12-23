@@ -11,7 +11,7 @@ status: ready
 execution: phased
 phase_budget_hours: 5
 created: "2026-12-18"
-updated: "2026-12-18"
+updated: "2026-12-23"
 ---
 
 # Priority
@@ -88,7 +88,7 @@ Inspected at `75c61704` plus the uncommitted working tree.
   - ACRE is offered on the browser Review and Format pages (`b42dab51`).
 - **acornd.** `crates/acorn-daemon/src/lib.rs` `run_composed` starts the job scheduler and then the listeners.
   - Jobs already run the installed `acorn` binary as a child process (`runner.rs`, `targets.binary()`). There is no long-running child kind.
-  - Service registration covers Linux and macOS only. Windows is the owner-deferred [ACDW](acornd-windows.md), and the macOS ARM64 bundle, activation and SSH remain in [ACD](acornd-service.md).
+  - Service registration covers Linux, macOS and Windows. Live Windows SSH acceptance remains in [ACDW](acornd-windows.md), and the macOS ARM64 bundle, activation and SSH remain in [ACDM](acornd-macos.md).
   - The signed bundle (`scripts/package-acornd.sh`) already ships `acorn` and `acornd`, so the Rust service needs no extra packaging.
 
 # Boundaries
@@ -327,7 +327,7 @@ One shared fixture table of valid and invalid settings is read by the `acorn-acr
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ASV-06, ASV-08, ASV-12; an available Linux user-service host without Node installed (the macOS row follows ACD-32)
+- Prerequisites: ASV-06, ASV-08, ASV-12; an available Linux user-service host without Node installed (the macOS row follows ACDM-32)
 - Exact write set: `crates/acorn-web/assistant/acceptance.md` (new), `docs/src/packages/acorn-web.md`, `docs/src/cli-reference.md`, `ARCHITECTURE.md`, `.wiki/features/assistant-service-hosting.md`; external systems: the Linux user-service host, plus an optional Ollama host
 - Primary integration lock: assistant hosting acceptance
 - Outcome: Observed evidence, on a host with no Node, that the fixture service under `acorn serve assistant` and under the installed acornd user service answers Oakley at both base paths:
@@ -337,7 +337,7 @@ One shared fixture table of valid and invalid settings is read by the `acorn-acr
 
   One opt-in live Ollama chat is recorded outside CI, and ARCHITECTURE.md records the supervision boundary.
 - Focused validation: the acceptance worksheet, `mdbook build`, `make web-pages-check`, the wiki validator and `git diff --check`. Serialize the final `make lint` / `make test`.
-- Handoff: Retire this plan when acceptance is recorded. Hand any macOS or Windows rows to ACD and ACDW.
+- Handoff: Retire this plan when acceptance is recorded. Hand any macOS or Windows rows to ACDM and ACDW.
 
 # Dependencies
 
@@ -348,5 +348,5 @@ One shared fixture table of valid and invalid settings is read by the `acorn-acr
 - ASV-05 + ASV-06 + ASV-12 → ASV-08 → ASV-09.
 - The former ASV-07 (packaging the Node service in the signed bundle) was removed when the owner chose the Rust port. `acorn` already ships in the bundle.
 - **Feeds [ACK](assisted-rad-workspace.md):** ACK-10 can use `acorn serve assistant` once ASV-05 lands. ACK doesn't wait on this plan, and its Node-based fixture smoke keeps working until ASV-12.
-- **Consumes [ACD](acornd-service.md) and [ACDW](acornd-windows.md):** Linux supervision is in scope here. macOS ARM64 acceptance follows ACD-32, and Windows follows ACDW.
+- **Consumes [ACD](acornd-service.md), [ACDM](acornd-macos.md) and [ACDW](acornd-windows.md):** Linux supervision is in scope here. macOS ARM64 acceptance follows ACDM-32, and Windows follows ACDW.
 - **Coordinates with [CMD](../refactors/command-macro-convergence.md):** ASV-06 builds the child process with the existing `cmd!`/`args!` forms.

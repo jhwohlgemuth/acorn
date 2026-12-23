@@ -4,7 +4,7 @@ title: "Browser Workspace"
 code: E-BWS
 description: "Coordinate acceptance and channel delivery for the implemented Rust browser and Tauri desktop workspace across shell, local, intake, agent, index, map, browser, release and Windows plans."
 created: "2026-11-07"
-updated: "2026-12-21"
+updated: "2026-12-23"
 difficulty: high
 impact: high
 package: [workspace, acorn-web, acorn-desktop, acorn-wasm, acorn-host, acorn-service, acorn-analysis, acorn-schema, acorn-cli, acorn-daemon, acorn-server]
@@ -68,7 +68,7 @@ Retain the [transfer](transfer-contract.md), [callback delivery](intake-delivery
 
 - No active implementation lock is held merely because acceptance is pending. Claim the exact test/evidence files before a session; shared manifests/UI/commands require coordination for a discovered repair.
 - Needle work is indefinitely deferred. Missing Windows evidence does not block shared/macOS/Linux capability work.
-- Developer ID signing/notarization are owner-deferred alongside acceptance. Manual preview artifacts remain a separate supported delivery path. Daemon Minisign releases have their own ACD plan and are not Apple signing.
+- Developer ID signing/notarization are owner-deferred alongside acceptance. Manual preview artifacts remain a separate supported delivery path. macOS daemon Minisign releases have their own ACDM plan and are not Apple signing.
 - Native shell/file/companion/credential APIs are implemented prerequisites for TPL and ACK. Each consumer retains its own integration and acceptance criteria; broad ABW acceptance is not an implementation gate.
 - Run focused checks after a repair, then the final matrix and serialized workspace gates. Do not infer native dialogs, live providers, assistive technology, signing or package installation from mocked browser tests.
 

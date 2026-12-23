@@ -44,4 +44,4 @@ The owner reran the persistent daemon's supported `uninstall` with private PIV a
 
 ## Resume
 
-All local source-built macOS MVP gates passed. ACD-16 and ACD-32 separately own signed macOS bundles and local signed activation; this record does not claim those release gates.
+All local source-built macOS MVP gates passed. ACDM-16 and ACDM-32 separately own signed macOS bundles and local signed activation; this record does not claim those release gates.

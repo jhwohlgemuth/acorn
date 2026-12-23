@@ -76,6 +76,7 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | CLI-01 | [Establish the CLI composition boundary](refactors/core/cli-composition-boundary.md) | CLI syntax and generated help |
 | RCC-01 | [Harden container creation on remote Docker hosts](refactors/core/remote-create-container-targets.md) | create-runner workflow |
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
+| ACDM-16 | [macOS acornd bundle, activation, and SSH acceptance](features/acornd-macos.md) | CI/build |
 | AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
 | ZON-01 | [Review and harden the ZON codec](refactors/zon-codec-hardening.md) | ZON codec |
 | COV-04 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | serve command tests |
@@ -102,7 +103,7 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 
 The Browser Workspace implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in the child plans' matrix. ACK phases can consume the implemented host contracts before broad acceptance. TPL, GPH and USW retain their specific unobserved acceptance rows. BWA-02 is a host-session blocker, not an ongoing product-code lock.
 
-Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACD macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
+Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACDM macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 
 Needle remains indefinitely deferred; PAR-16 and dependent ADP release are not ready. Windows desktop work resumed on 2026-12-21 in DWN; other Windows-native rows keep their own plan gates. Historical runner failures and licenses/host checks are evidence to revalidate, not standing authority or present-day availability guarantees. MTH-01 and later capture phases change no product code. MTH's product phases need complete browser and native baselines plus owner authorization, and a concurrent UI change needs a new versioned reference.
 
@@ -128,7 +129,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Automated image caption enrichment](features/automated-caption-enrichment.md) | CAP-01 (blocked) | research-activity media schema contract |
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
 | [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20 and RDO-23–26, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
-| [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
+| [Install and operate the acornd background service](features/acornd-service.md) | ACD-23 (planned) | Documentation generation |
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-22 (blocked) | External Windows service host |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
 | [Release-gated Beam inference integration](features/beam-inference-integration.md) | BEAM-01 (blocked) | Beam adoption decision |

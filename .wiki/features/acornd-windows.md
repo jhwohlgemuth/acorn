@@ -19,7 +19,7 @@ Scope: `crates/acorn-daemon/` (`main.rs`, `lib.rs`, `install/`), `crates/acorn-s
 
 # Goal
 
-Deliver the Windows-only remainder of the [acornd background service](acornd-service.md): SCM hosting, persistent service registration, owner-verified local control, a signed Windows x86_64 bundle, local signed activation, and SSH installation. Platform-neutral, Linux, and macOS work stays in the ACD plan; every phase here needs a native Windows OS host or VM with administrator access.
+Deliver the Windows-only remainder of the [acornd background service](acornd-service.md): SCM hosting, persistent service registration, owner-verified local control, a signed Windows x86_64 bundle, local signed activation, and SSH installation. Platform-neutral and Linux work stays in the ACD plan, and macOS work in [ACDM](acornd-macos.md); every phase here needs a native Windows OS host or VM with administrator access.
 
 # Current evidence — December 19, 2026
 
