@@ -384,6 +384,15 @@ fn test_string_conversion_truncates_at_utf8_boundary() {
     assert_eq!("aéz".truncate_utf8(4), "aéz");
 }
 #[test]
+fn test_string_ext_compact_lines_drops_comments_and_indentation() {
+    let script = "# note\r\nif (a) {\r\n\r\n    b # kept\r\n    # note\r\n}\r\n";
+    let expected = "if (a) {\nb # kept\n}";
+    assert_eq!(script.compact_lines("#"), expected);
+    assert_eq!(script.to_string().compact_lines("#"), expected);
+    assert_eq!(vec![" a", "", "# note", "b "].compact_lines("#"), "a\nb");
+    assert_eq!(vec![" a".to_string(), "# note".to_string()].compact_lines("#"), "a");
+}
+#[test]
 fn test_string_ext_default_compaction_is_identity() {
     let value = " value ".to_string();
     assert_eq!(value.clone().trim_and_compact(), value);

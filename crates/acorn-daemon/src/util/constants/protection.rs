@@ -21,6 +21,9 @@ pub(crate) const POWERSHELL: &str = r"System32\WindowsPowerShell\v1.0\powershell
 /// Windows PowerShell's built-in module directory relative to the system root.
 #[cfg(windows)]
 pub(crate) const POWERSHELL_MODULES: &str = r"System32\WindowsPowerShell\v1.0\Modules";
+/// Script that prints the security descriptor of each path it is given.
+#[cfg(any(windows, test))]
+pub(crate) const SECURITY_DESCRIPTORS: &str = include_str!("../../../assets/scripts/security-descriptors.ps1");
 /// Principals, besides the current user, that may own a protected file.
 ///
 /// `LA` is the SDDL alias for the built-in local Administrator account, a member of Administrators.

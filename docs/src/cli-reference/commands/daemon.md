@@ -2,7 +2,7 @@
 
 `acornd` runs configured `check` and `gather` jobs when inputs change or on a schedule. It also serves ACORN's authenticated JSON-RPC and gRPC APIs. Use `acorn daemon` to install the service and control its jobs; use `acornd run CONFIG` when you need to run it in the foreground.
 
-The signed bundle workflow below is available locally and over SSH on Linux. Local macOS service registration uses paired source-built `acorn` and `acornd` binaries. Signed macOS bundles, macOS SSH management, and Windows service registration are separate work.
+The signed bundle workflow below is available locally and over SSH on Linux and Windows x86_64. Local macOS service registration uses paired source-built `acorn` and `acornd` binaries. Signed macOS bundles and macOS SSH management are separate work.
 
 ## Prepare a configuration
 
@@ -26,7 +26,7 @@ Save an [ACRE configuration](../configuration.md) on the machine that will run t
 }
 ```
 
-Replace `root` with an existing absolute project directory and `input` with an existing path inside it. For macOS, use a path such as `/Users/alice/project`. Keep the configuration private to the service user (`chmod 600 PATH`). The JSON-RPC listener is needed for `acorn daemon` job commands; this example disables the optional gRPC listener. See [Serve](serve.md) for the API transports and authentication.
+Replace `root` with an existing absolute project directory and `input` with an existing path inside it. For macOS, use a path such as `/Users/alice/project`; for Windows, `C:/Users/alice/project`. Keep the configuration private to the service user (`chmod 600 PATH` on Linux and macOS). The JSON-RPC listener is needed for `acorn daemon` job commands; this example disables the optional gRPC listener. See [Serve](serve.md) for the API transports and authentication.
 
 ## Install locally on Linux
 
@@ -69,9 +69,24 @@ Run the paired CLI as the selected unprivileged user, using the persistent confi
 
 Installation may ask for administrator authentication to register a system LaunchDaemon. `acornd` itself runs as the selected user. `--linger` applies only to Linux. The macOS source-built service and its job control passed local reboot and logout acceptance; signed bundle activation and SSH management are not available there yet.
 
-## Install and control a Linux host over SSH
+## Install locally on Windows
 
-Put the private configuration and its project files on the Linux host first. The `--config` path below is **on that host**; the `--bundle` path is **on the computer running `acorn`**. SSH must already work with noninteractive authentication.
+Get the signed `x86_64-pc-windows-msvc` archive and keep its `.minisig` file beside it. In PowerShell, from the account that will own the service and without starting it as administrator, run:
+
+```powershell
+acorn daemon verify-bundle C:\path\to\acornd-vVERSION-x86_64-pc-windows-msvc.tar.gz
+acorn daemon install --config C:\path\to\.acorn.jsonc --bundle C:\path\to\acornd-vVERSION-x86_64-pc-windows-msvc.tar.gz
+acorn daemon service-status
+acorn daemon list
+```
+
+The installer creates an owner-only data directory and token, asks for administrator approval, and then asks for the account's password, which goes only to the Windows Service Control Manager. For an account linked to a Microsoft account, use that account's password, not a PIN. Updating a service installed by a release later than v0.9.0 asks for approval but not for the password. As on Linux, a failed readiness check restores the prior release. `--linger` does not apply: the service starts with Windows.
+
+Uninstall a source-built service with `acorn daemon uninstall` before its first signed installation.
+
+## Install and control a host over SSH
+
+Put the private configuration and its project files on the host first. The `--config` path below is **on that host**; the `--bundle` path is **on the computer running `acorn`**. SSH must already work with noninteractive authentication.
 
 ```sh
 acorn daemon verify-bundle /local/path/acornd-vVERSION-TARGET.tar.gz
@@ -85,11 +100,13 @@ acorn daemon --host lab-linux history project-check --limit 10
 
 `lab-linux` can be an SSH alias or an `ssh://user@host` URI. The CLI detects the Linux architecture, verifies the archive and signature locally, checks the transferred bytes, and invokes the paired host CLI to install and check readiness. The control token stays on the host. To keep the service running after logout, arrange `Linger=yes` for its user or add `--linger` to the install command when the host permits it.
 
+On a Windows x86_64 host, install the service once from a desktop session there, because an SSH session cannot show the approval and password prompts. After that, the same `--host` commands update, control and uninstall it. Connect as the account that runs the service, which must be a member of Administrators for `install` and `uninstall`, and give `--config` an absolute Windows path such as `C:/Users/alice/.acorn.jsonc`. The service must have been installed by a release later than v0.9.0.
+
 If you omit `--bundle`, a release CLI can use its embedded package registry. A CLI without an embedded release URL needs `--release-url HTTPS_BASE_URL` for a public registry. Access-controlled registries require a locally downloaded archive and adjacent `.minisig` passed with `--bundle`; global `--offline` mode also requires `--bundle`.
 
 ## Manage jobs and update the service
 
-The same subcommands work locally or, on Linux, with `--host HOST` after `daemon`:
+The same subcommands work locally or, on Linux and Windows, with `--host HOST` after `daemon`:
 
 ```sh
 acorn daemon status project-check
@@ -105,6 +122,6 @@ acorn daemon start
 
 `reload` applies a complete change to the configured jobs without restarting the process. Changing a listener address or TLS settings requires `restart`. For local job commands using a non-default configuration path, pass `--config PATH` to the command, as in the macOS example. `service-status` shows the operating system's service state; `status` shows one job and its latest run.
 
-Install a newer signed Linux bundle with the same `install --config ... --bundle ...` command to update the service. A failed readiness check restores the prior release. `acorn daemon uninstall` (or `acorn daemon --host HOST uninstall`) removes the service registration and socket but keeps the configuration, token, history, and reports. Uninstall does not purge that data.
+Install a newer signed bundle with the same `install --config ... --bundle ...` command to update the service. A failed readiness check restores the prior release. `acorn daemon uninstall` (or `acorn daemon --host HOST uninstall`) removes the service registration and socket but keeps the configuration, token, history, and reports. Uninstall does not purge that data.
 
 Run `acorn daemon --help` and `acorn daemon <command> --help` for the exact options in your installed CLI.

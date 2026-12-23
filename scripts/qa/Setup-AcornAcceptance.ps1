@@ -1,4 +1,5 @@
 [CmdletBinding()]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '', Justification = 'Keeps the earlier database path for the calling session.')]
 param(
     [string]$AcornPath
 )

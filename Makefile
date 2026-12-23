@@ -517,7 +517,7 @@ images-push-amd64: acorn-push-amd64 bucket-push-amd64 rust-push-amd64 ## Push al
 
 images-push-arm64: acorn-push-arm64 bucket-push-arm64 rust-push-arm64 ## Push all ARM64 release images from their native builder.
 
-lint: protolint shellcheck sqlcheck yamllint ## Format and lint the entire workspace.
+lint: protolint pslint shellcheck sqlcheck yamllint ## Format and lint the entire workspace.
 	@cargo fmt --all
 	@cargo clippy --fix --allow-dirty --workspace --no-deps --all-features --all-targets -- -D warnings
 
@@ -569,6 +569,11 @@ plan-rubric-test: ## Run the planning PLN rubric: ast-grep rule tests, Python ru
 protolint: ## Lint protobuf definitions with buf.
 	@command -v buf >/dev/null 2>&1 || (echo "buf not found; install it from https://buf.build/docs/cli/installation/" >&2; exit 1)
 	@buf lint
+
+pslint: ## Lint PowerShell scripts and check their formatting with PSScriptAnalyzer.
+	@if command -v pwsh >/dev/null 2>&1; then \
+		pwsh -NoLogo -NoProfile -NonInteractive -File scripts/lint-powershell.ps1; \
+	else echo "pwsh not found, skipping"; fi
 
 publish-book: book ## Publish the built docs site to the configured destination.
 	@git clone "https://user:${ACCESS_TOKEN}@code-int.ornl.gov/sites/acorn.git" site
@@ -996,7 +1001,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check acorn-build-in-image a
 	doc formal fuzz fuzz-repro help help-cli \
 	homebrew-formula lint linux-package-amd64 linux-package-arm64 linux-packages mcpb \
 	oakley-preview ontology ontology-check ontology-evaluate ontology-migrate ontology-projection \
-	ontology-test ontology-validate ontology-view publish-book release-checksums release-download \
+	ontology-test ontology-validate ontology-view pslint publish-book release-checksums release-download \
 	release-list release-retry release-version release-view release-watch rust-image \
 	rust-image-amd64 rust-image-arm64 rust-publish-ghcr rust-push rust-push-ghcr rust-push-savannah \
 	setup shellcheck sqlcheck storybook storybook-build storybook-test \

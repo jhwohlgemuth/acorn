@@ -55,6 +55,7 @@ dependencies = [
  "acorn-analysis",
  "acorn-cmd",
  "acorn-core",
+ "acorn-daemon",
  "acorn-diff",
  "acorn-host",
  "acorn-lib",

@@ -6,24 +6,34 @@
 //! to `New-Service`, so the password never enters arguments, configuration or logs. When the account lacks the
 //! `SeServiceLogonRight` user right, the script grants it with `secedit /configure`, keeping every existing holder, and
 //! records the grant in the service's registry key; uninstall, or a failed install, revokes only a grant it recorded.
-//! The registered service starts automatically, restarts after failures, and lets the selected user start, stop and
-//! query it without elevation.
+//! The registered service starts automatically, restarts after failures, and lets the selected user start, stop and query it without elevation.
+//!
+//! Installing over a managed service that already runs as the selected user only changes its binary and configuration
+//! paths, so an upgrade or rollback keeps the stored credential and asks for no password.
+//! When Windows no longer accepts that credential, the script falls back to the full registration.
+//!
+//! An SSH session can show neither the UAC prompt nor the credential prompt. There the script runs directly and only
+//! when the session already has administrator rights, so SSH can update, roll back and remove a service but the first
+//! registration has to happen on the desktop.
 use crate::config::DaemonConfig;
 use crate::install::TargetPaths;
-use crate::protection::windows::{open_owner_only, system_binary, windows_powershell};
+use crate::protection::windows::{open_owner_only, protect_directory, system_binary, windows_powershell};
 use crate::util::constants::protection::{POWERSHELL, WHOAMI};
 use crate::util::constants::service::{
-    DESCRIPTION, DISPLAY_NAME, EXIT_CREDENTIAL_CANCELLED, EXIT_DELETE_PENDING, EXIT_FAILED, EXIT_NO_LOGON_RIGHT, EXIT_START_FAILED, EXIT_UNMANAGED,
-    GRANTED_LOGON_RIGHT, LOGON_RIGHT_TEMPLATE, MANAGED_MARKER, SC, SC_SERVICE_MISSING, SECEDIT, SELECTED_USER_RIGHTS, SERVICE_DACL, SERVICE_KEY,
-    SERVICE_NAME, SERVICE_SACL,
+    DESCRIPTION, DISPLAY_NAME, ELEVATED_LEVELS, EXIT_CREDENTIAL_CANCELLED, EXIT_DELETE_PENDING, EXIT_FAILED, EXIT_NEEDS_DESKTOP, EXIT_NO_LOGON_RIGHT,
+    EXIT_START_FAILED, EXIT_UNMANAGED, GRANTED_LOGON_RIGHT, LOGON_RIGHT_TEMPLATE, MANAGED_MARKER, SC, SC_SERVICE_MISSING, SECEDIT,
+    SELECTED_USER_RIGHTS, SERVICE_DACL, SERVICE_KEY, SERVICE_NAME, SERVICE_SACL, SSH_SESSION,
 };
 use acorn_cmd::{args, cmd};
+use assets::ServiceScript;
 use data_encoding::BASE64;
 use std::env;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use tracing::info;
+
+mod assets;
 
 /// Run a script elevated and return its exit code.
 type Elevate = fn(&str) -> io::Result<i32>;
@@ -62,49 +72,21 @@ impl Registration {
     pub(crate) fn binary_path_name(&self) -> io::Result<String> {
         service_path(&self.binary).and_then(|binary| service_path(&self.config).map(|config| format!("\"{binary}\" service \"{config}\"")))
     }
-    /// Elevated script that checks the logon right, replaces only a managed service, registers, protects and starts it.
+    /// Elevated script that checks the logon right, repoints or replaces only a managed service, registers, protects and starts it.
+    ///
+    /// Windows restarts a crashed service on its own, perhaps from the earlier paths while the script changes them.
+    /// A service that already runs when the script starts it is therefore stopped and started again.
     pub(crate) fn install_script(&self) -> io::Result<String> {
         self.binary_path_name().map(|binary_path_name| {
-            let sids = core::iter::once(&self.account.sid)
-                .chain(&self.account.groups)
-                .map(|sid| literal(sid))
-                .collect::<Vec<_>>()
-                .join(",");
+            let sids = self.account.sid_list();
             let account = literal(&self.account.name);
             let path = literal(&binary_path_name);
             let descriptor = literal(&self.security_descriptor());
             let user_sid = literal(&self.account.sid);
-            let wait_for_removal = "foreach ($i in 1..40) { if (-not (Get-CimInstance -ClassName Win32_Service -Filter \"Name='$name'\")) { break }; Start-Sleep -Milliseconds 250 }";
-            format!(
-                "{prelude}\
-                 $account = {account}; $userSid = {user_sid}; $binPath = {path}; $sddl = {descriptor}; $sids = @({sids}); \
-                 $rights = @(Get-LogonRight); \
-                 $short = ($account -split '\\\\')[-1]; \
-                 $forms = @($userSid, $account, $short); \
-                 $holding = Get-Holders $rights (@($sids) + $account + $short); \
-                 $existing = Get-CimInstance -ClassName Win32_Service -Filter \"Name='$name'\"; \
-                 if ($existing -and -not (Test-Managed $existing)) {{ Fail {EXIT_UNMANAGED} \"A Windows service named $name exists that ACORN does not manage.\" }}; \
-                 $credential = Get-Credential -UserName $account -Message \"Password for $account, which runs the ACORN service\"; \
-                 if (-not $credential) {{ Fail {EXIT_CREDENTIAL_CANCELLED} 'The credential prompt was cancelled.' }}; \
-                 $prior = @(); if ($existing) {{ $prior = @((Get-ItemProperty -LiteralPath $key -Name $grantValue -ErrorAction SilentlyContinue).$grantValue | Where-Object {{ $_ }}) }}; \
-                 $priorOwn = $prior.Count -gt 0 -and $prior[0] -eq $userSid; \
-                 if ($holding.Count -eq 0) {{ Set-LogonRight (@($rights) + ('*' + $userSid)); $grantedNow = $true; \
-                 if ((Get-Holders @(Get-LogonRight) $forms).Count -eq 0) {{ Revoke-LogonRight $forms; Fail {EXIT_NO_LOGON_RIGHT} \"Windows did not keep the 'Log on as a service' right for $account.\" }} }}; \
-                 if ($existing) {{ Stop-Service -Name $name -Force -ErrorAction SilentlyContinue; & $sc delete $name | Out-Null; {wait_for_removal}; \
-                 if (Get-CimInstance -ClassName Win32_Service -Filter \"Name='$name'\") {{ Fail {EXIT_DELETE_PENDING} \"The earlier $name service is still marked for deletion.\" }} }}; \
-                 New-Service -Name $name -BinaryPathName $binPath -DisplayName $display -Description $description -StartupType Automatic -Credential $credential | Out-Null; \
-                 if ($grantedNow -or $priorOwn) {{ New-ItemProperty -LiteralPath $key -Name $grantValue -PropertyType MultiString -Value $forms -Force | Out-Null }}; \
-                 if ($prior.Count -gt 0 -and -not $priorOwn) {{ Revoke-LogonRight $prior }}; \
-                 & $sc failure $name reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null; \
-                 if ($LASTEXITCODE -ne 0) {{ Fail {EXIT_FAILED} \"sc.exe failure exited with $LASTEXITCODE.\" }}; \
-                 & $sc sdset $name $sddl | Out-Null; \
-                 if ($LASTEXITCODE -ne 0) {{ Fail {EXIT_FAILED} \"sc.exe sdset exited with $LASTEXITCODE.\" }}; \
-                 try {{ Start-Service -Name $name }} catch {{ Fail {EXIT_START_FAILED} ('The service was registered but did not start: ' + $_.Exception.Message) }}; exit 0 \
-                 }} catch {{ $message = $_.Exception.Message; \
-                 if ($grantedNow -and -not (Get-CimInstance -ClassName Win32_Service -Filter \"Name='$name'\")) {{ try {{ Revoke-LogonRight $forms }} catch {{ }} }}; \
-                 Fail {EXIT_FAILED} $message }}",
-                prelude = prelude(),
-            )
+            let install = ServiceScript::Install.call(&format!(
+                "-Account {account} -UserSid {user_sid} -BinPath {path} -Sddl {descriptor} -Sids (({sids}) -split ',')"
+            ));
+            format!("{}\n{install}", prelude())
         })
     }
     /// Service security descriptor: the default entries plus start, stop and query access for the selected user.
@@ -129,10 +111,37 @@ impl ServiceAccount {
             })
         })
     }
+    /// Run `script` in this session without any prompt, refusing an account whose process has no administrator rights.
+    ///
+    /// No window shows a failure here, so the script's own message becomes the error.
+    pub(crate) fn elevate_in_session(&self, script: &str) -> io::Result<i32> {
+        if self.is_elevated() {
+            windows_powershell(args!["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded(script)]).and_then(|output| {
+                let code = output.status.code().unwrap_or(EXIT_FAILED);
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let message = stdout.split_whitespace().collect::<Vec<_>>().join(" ");
+                if message.is_empty() || matches!(code, 0 | EXIT_NEEDS_DESKTOP) {
+                    Ok(code)
+                } else {
+                    Err(io::Error::other(message))
+                }
+            })
+        } else {
+            let message = "This SSH session has no administrator rights; connect as a member of Administrators";
+            Err(io::Error::new(ErrorKind::PermissionDenied, message))
+        }
+    }
+    /// Whether the process that listed these groups already runs with administrator rights.
+    pub(crate) fn is_elevated(&self) -> bool {
+        self.groups.iter().any(|group| ELEVATED_LEVELS.contains(&group.as_str()))
+    }
     /// Parse `whoami /user /fo csv /nh` and `whoami /groups /fo csv /nh` output.
     pub(crate) fn parse(user: &str, groups: &str) -> Option<Self> {
         let fields = |line: &str| line.trim().trim_matches('"').split("\",\"").map(str::to_string).collect::<Vec<_>>();
-        let is_sid = |value: &String| value.starts_with("S-1-") && !value.contains(char::is_whitespace);
+        let is_sid = |value: &String| {
+            let digits = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+            value.strip_prefix("S-1-").is_some_and(|rest| rest.split('-').all(digits))
+        };
         let user = user.lines().find(|line| !line.trim().is_empty()).map(fields);
         let groups = groups
             .lines()
@@ -153,6 +162,32 @@ impl ServiceAccount {
             | _ => None,
         })
     }
+    /// PowerShell expression for the comma-separated SIDs that can hold the logon right: the account and its groups.
+    ///
+    /// The list has to fit an encoded command line, so SIDs of the account's own domain are shortened to `~RID`, and
+    /// integrity levels and logon sessions, which cannot hold a user right, are left out.
+    fn sid_list(&self) -> String {
+        let domain = self.sid.rsplit_once('-').map_or("", |(domain, _)| domain);
+        let sids = core::iter::once(&self.sid)
+            .chain(&self.groups)
+            .filter(|sid| !sid.starts_with("S-1-16-") && !sid.starts_with("S-1-5-5-"))
+            .map(|sid| match sid.rsplit_once('-') {
+                | Some((prefix, rid)) if prefix == domain => format!("~{rid}"),
+                | _ => sid.clone(),
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        format!("'{sids}' -replace '~','{domain}-'")
+    }
+    /// This account with its name looked up as Unicode text, since `whoami` writes piped names in the OEM code page.
+    pub(crate) fn with_unicode_name(self) -> Self {
+        let lookup = ServiceScript::AccountName.call(&format!("-Sid '{}'", self.sid));
+        let name = query_text(&lookup).ok().flatten().filter(|name| !name.starts_with('\\'));
+        Self {
+            name: name.unwrap_or_else(|| self.name.clone()),
+            ..self
+        }
+    }
 }
 impl ServiceAction {
     /// PowerShell cmdlet that performs the action and waits for it to finish.
@@ -169,40 +204,34 @@ impl ServiceAction {
     ///
     /// Returns the Service Control Manager's error, for example when the service is not installed or the user lacks access.
     pub fn run(self) -> io::Result<()> {
-        let script = format!("$ErrorActionPreference = 'Stop'; {} -Name '{SERVICE_NAME}'", self.cmdlet());
+        let script = ServiceScript::Control.call(&format!("-Cmdlet {} -Name {SERVICE_NAME}", self.cmdlet()));
         powershell(&script).and_then(|output| {
             let message = || first_line(&output.stderr).unwrap_or_else(|| format!("{} failed", self.cmdlet()));
             output.status.success().then_some(()).ok_or_else(|| io::Error::other(message()))
         })
     }
 }
-/// Map an elevated script's exit code to the result of `action`.
-pub(crate) fn elevated_outcome(code: i32, action: &str) -> io::Result<()> {
-    let no_logon_right = "Windows did not keep the 'Log on as a service' right that install granted; Group Policy may manage it on this computer";
-    let unmanaged = format!("Refusing to {action} a Windows service named {SERVICE_NAME} that ACORN does not manage");
-    let pending = format!("The earlier {SERVICE_NAME} service is still marked for deletion; close Services and Event Viewer, then retry");
-    let failed = format!("Windows service {action} failed; the elevated window showed the cause");
-    let not_started = format!(
-        "{SERVICE_NAME} was registered but did not start. A logon failure means Windows rejected the password: for an account linked to a \
-         Microsoft account, use that account's password, not a PIN, and turn off Windows Hello-only sign-in if it is on. Run acornd install \
-         again to replace the registration, or acornd uninstall to remove it"
-    );
-    let failure = match code {
-        | 0 => None,
-        | EXIT_NO_LOGON_RIGHT => Some((ErrorKind::PermissionDenied, no_logon_right.to_string())),
-        | EXIT_UNMANAGED => Some((ErrorKind::AlreadyExists, unmanaged)),
-        | EXIT_CREDENTIAL_CANCELLED => Some((ErrorKind::Interrupted, "The credential prompt was cancelled".to_string())),
-        | EXIT_DELETE_PENDING => Some((ErrorKind::Other, pending)),
-        | EXIT_FAILED => Some((ErrorKind::Other, failed)),
-        | EXIT_START_FAILED => Some((ErrorKind::Other, not_started)),
-        | other => Some((ErrorKind::Other, format!("Windows service {action} exited with code {other}"))),
-    };
-    failure.map_or(Ok(()), |(kind, message)| Err(io::Error::new(kind, message)))
+/// Executable of a service command line, quoted or not.
+pub(crate) fn configured_binary(command: &str) -> Option<PathBuf> {
+    let command = command.trim();
+    match command.strip_prefix('"') {
+        | Some(quoted) => quoted.split('"').next(),
+        | None => command.split_whitespace().next(),
+    }
+    .filter(|path| !path.is_empty())
+    .map(PathBuf::from)
+}
+/// Run `script` with administrator rights: directly in an SSH session that already has them, otherwise through UAC.
+fn elevate(script: &str) -> io::Result<i32> {
+    match is_ssh_session() {
+        | true => ServiceAccount::current().and_then(|account| account.elevate_in_session(script)),
+        | false => elevate_with_prompt(script),
+    }
 }
 /// Run `script` through UAC in an elevated Windows PowerShell and return its exit code.
 ///
 /// The script travels as `-EncodedCommand`, never through a file another process could change before it runs.
-fn elevate(script: &str) -> io::Result<i32> {
+fn elevate_with_prompt(script: &str) -> io::Result<i32> {
     system_binary(env::var_os("SystemRoot"), POWERSHELL).and_then(|binary| {
         powershell(&launcher(script, &binary)).and_then(|output| {
             let refused = || {
@@ -216,6 +245,39 @@ fn elevate(script: &str) -> io::Result<i32> {
             }
         })
     })
+}
+/// Map an elevated script's exit code to the result of `action`.
+pub(crate) fn elevated_outcome(code: i32, action: &str) -> io::Result<()> {
+    let no_logon_right = "Windows did not keep the 'Log on as a service' right that install granted; Group Policy may manage it on this computer";
+    let cancelled = "The credential prompt was cancelled; a service whose stored password Windows rejected stays stopped";
+    let unmanaged = format!("Refusing to {action} a Windows service named {SERVICE_NAME} that ACORN does not manage");
+    let pending = format!("The earlier {SERVICE_NAME} service is still marked for deletion; close Services and Event Viewer, then retry");
+    let failed = format!("Windows service {action} failed; the elevated window showed the cause");
+    let needs_desktop = format!(
+        "Install {SERVICE_NAME} from a desktop session on that computer: its first install, and any after the account's credential changed, \
+         cannot run over SSH. A service whose stored credential Windows rejected stays stopped until then"
+    );
+    let not_started = format!(
+        "{SERVICE_NAME} was registered but did not start. A logon failure means Windows rejected the password: for an account linked to a \
+         Microsoft account, use that account's password, not a PIN, and turn off Windows Hello-only sign-in if it is on. Run acornd install \
+         again to replace the registration, or acornd uninstall to remove it"
+    );
+    let failure = match code {
+        | 0 => None,
+        | EXIT_NO_LOGON_RIGHT => Some((ErrorKind::PermissionDenied, no_logon_right.to_string())),
+        | EXIT_UNMANAGED => Some((ErrorKind::AlreadyExists, unmanaged)),
+        | EXIT_CREDENTIAL_CANCELLED => Some((ErrorKind::Interrupted, cancelled.to_string())),
+        | EXIT_DELETE_PENDING => Some((ErrorKind::Other, pending)),
+        | EXIT_FAILED => Some((ErrorKind::Other, failed)),
+        | EXIT_NEEDS_DESKTOP => Some((ErrorKind::PermissionDenied, needs_desktop)),
+        | EXIT_START_FAILED => Some((ErrorKind::Other, not_started)),
+        | other => Some((ErrorKind::Other, format!("Windows service {action} exited with code {other}"))),
+    };
+    failure.map_or(Ok(()), |(kind, message)| Err(io::Error::new(kind, message)))
+}
+/// `script` as the Base64 UTF-16 text that `-EncodedCommand` takes.
+fn encoded(script: &str) -> String {
+    BASE64.encode(&script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>())
 }
 /// First nonempty line of command output.
 fn first_line(bytes: &[u8]) -> Option<String> {
@@ -248,7 +310,13 @@ pub(crate) fn install_with(config: &Path, elevate: Elevate) -> io::Result<()> {
             env::current_exe()
                 .and_then(fs::canonicalize)
                 .map(|binary| strip_verbatim(&binary))
-                .and_then(|binary| ServiceAccount::current().map(|account| Registration { account, binary, config }))
+                .and_then(|binary| {
+                    ServiceAccount::current().map(|account| Registration {
+                        account: account.with_unicode_name(),
+                        binary,
+                        config,
+                    })
+                })
         })
         .and_then(|registration| registration.install_script())
         .and_then(|script| elevate(&script))
@@ -261,14 +329,13 @@ fn installed() -> io::Result<bool> {
         .and_then(|binary| cmd!(binary, args!["query", SERVICE_NAME]))
         .map(|output| output.status.code() != Some(SC_SERVICE_MISSING))
 }
+/// Whether this process runs in an SSH session, which can show neither the UAC prompt nor the credential prompt.
+pub fn is_ssh_session() -> bool {
+    env::var_os(SSH_SESSION).is_some()
+}
 /// Unelevated PowerShell command that runs `script` through UAC with the Windows PowerShell at `binary` and exits with its code.
 pub(crate) fn launcher(script: &str, binary: &str) -> String {
-    let bytes = script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>();
-    let encoded = BASE64.encode(&bytes);
-    format!(
-        "$ErrorActionPreference = 'Stop'; $p = Start-Process -FilePath {} -Verb RunAs -Wait -PassThru -ArgumentList '-NoLogo','-NoProfile','-EncodedCommand','{encoded}'; exit $p.ExitCode",
-        literal(binary)
-    )
+    ServiceScript::Elevate.call(&format!("-PowerShell {} -Encoded '{}'", literal(binary), encoded(script)))
 }
 /// PowerShell expression that rebuilds `text` from character codes, so no character in it needs quoting.
 pub(crate) fn literal(text: &str) -> String {
@@ -286,41 +353,67 @@ fn preflight_token() -> io::Result<()> {
         .and_then(|paths| open_owner_only(&paths.data().join("token")))
         .map(|_| ())
 }
-/// Shared start of every elevated script: names, system binaries, failure reporting and the managed-service check.
+/// Shared start of every elevated script: names, exit codes, system binaries and the functions both scripts use.
 fn prelude() -> String {
-    format!(
-        "$ErrorActionPreference = 'Stop'; $grantedNow = $false; \
-         function Fail($code, $message) {{ Write-Host $message -ForegroundColor Red; Read-Host 'Press Enter to close' | Out-Null; exit $code }}; \
-         function Test-Managed($service) {{ $text = [string]$service.Description; $text.EndsWith({marker}) }}; \
-         function Get-LogonRight {{ $inf = Join-Path $env:TEMP \"acornd-rights-$PID.inf\"; \
-         & $secedit /export /areas USER_RIGHTS /cfg $inf /quiet | Out-Null; \
-         if ($LASTEXITCODE -ne 0) {{ throw \"secedit /export exited with $LASTEXITCODE.\" }}; \
-         $line = Get-Content -LiteralPath $inf | Where-Object {{ $_ -like 'SeServiceLogonRight*' }} | Select-Object -First 1; \
-         Remove-Item -LiteralPath $inf -Force; $values = @(); \
-         if ($line) {{ $values = @((($line -split '=', 2)[1] -split ',') | ForEach-Object {{ $_.Trim() }} | Where-Object {{ $_ }}) }}; \
-         $values }}; \
-         function Set-LogonRight($values) {{ $inf = Join-Path $env:TEMP \"acornd-grant-$PID.inf\"; $db = Join-Path $env:TEMP \"acornd-grant-$PID.sdb\"; \
-         Set-Content -LiteralPath $inf -Value ($header + (@($values) -join ',')) -Encoding Unicode; \
-         & $secedit /configure /db $db /cfg $inf /areas USER_RIGHTS /quiet | Out-Null; $code = $LASTEXITCODE; \
-         Remove-Item -LiteralPath $inf, $db -Force -ErrorAction SilentlyContinue; \
-         Remove-Item -Path ($db -replace '\\.sdb$', '.jfm') -Force -ErrorAction SilentlyContinue; \
-         if ($code -ne 0) {{ throw \"secedit /configure exited with $code.\" }} }}; \
-         function Get-Holders($values, $forms) {{ @($values | Where-Object {{ $forms -contains $_.TrimStart('*') }}) }}; \
-         function Revoke-LogonRight($forms) {{ Set-LogonRight @(Get-LogonRight | Where-Object {{ -not ($forms -contains $_.TrimStart('*')) }}) }}; \
-         try {{ \
-         $name = {name}; $display = {display}; $description = {description}; \
-         $sc = Join-Path $env:SystemRoot {sc}; $secedit = Join-Path $env:SystemRoot {secedit}; \
-         $key = {key}; $grantValue = {grant_value}; $header = {header}; ",
-        marker = literal(MANAGED_MARKER),
-        name = literal(SERVICE_NAME),
-        display = literal(DISPLAY_NAME),
-        description = literal(DESCRIPTION),
-        sc = literal(SC),
-        secedit = literal(SECEDIT),
-        key = literal(SERVICE_KEY),
-        grant_value = literal(GRANTED_LOGON_RIGHT),
-        header = literal(LOGON_RIGHT_TEMPLATE),
-    )
+    let exits = format!(
+        "@{{ CredentialCancelled = {EXIT_CREDENTIAL_CANCELLED}; DeletePending = {EXIT_DELETE_PENDING}; Failed = {EXIT_FAILED}; \
+         NeedsDesktop = {EXIT_NEEDS_DESKTOP}; NoLogonRight = {EXIT_NO_LOGON_RIGHT}; StartFailed = {EXIT_START_FAILED}; Unmanaged = {EXIT_UNMANAGED} }}"
+    );
+    let parameters = [
+        ("Name", literal(SERVICE_NAME)),
+        ("Display", literal(DISPLAY_NAME)),
+        ("Description", literal(DESCRIPTION)),
+        ("Marker", literal(MANAGED_MARKER)),
+        ("Key", literal(SERVICE_KEY)),
+        ("GrantValue", literal(GRANTED_LOGON_RIGHT)),
+        ("Header", literal(LOGON_RIGHT_TEMPLATE)),
+        ("ServiceControl", literal(SC)),
+        ("SecurityEditor", literal(SECEDIT)),
+        ("Exits", exits),
+    ];
+    let parameters = parameters.map(|(name, value)| format!("-{name} {value}")).join(" ");
+    ServiceScript::Prelude.define(&parameters)
+}
+/// Create `directory` when missing and restrict it to the current user, SYSTEM and Administrators.
+///
+/// New children inherit the restriction, which is the Windows counterpart of a mode `0700` directory.
+pub fn prepare_private_dir(directory: &Path) -> io::Result<()> {
+    fs::create_dir_all(directory).and_then(|()| protect_directory(directory))
+}
+/// Text that a PowerShell `query` returns, or `None` when it is empty.
+///
+/// The text travels as UTF-16 code units, because Windows console tools and PowerShell write piped text in the OEM code
+/// page, which loses characters of other languages.
+pub(crate) fn query_text(query: &str) -> io::Result<Option<String>> {
+    let script = ServiceScript::QueryText.call(&format!("-Query {{ {query} }}"));
+    powershell(&script).and_then(|output| {
+        let codes = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        let units = codes.split(',').map(str::parse::<u16>).collect::<Result<Vec<_>, _>>();
+        let text = units.ok().and_then(|units| String::from_utf16(&units).ok());
+        let failed = || io::Error::other(first_line(&output.stderr).unwrap_or_else(|| "Windows PowerShell returned no text".to_string()));
+        match (output.status.success(), codes.is_empty()) {
+            | (true, true) => Ok(None),
+            | (true, false) => text.map(Some).ok_or_else(failed),
+            | (false, _) => Err(failed()),
+        }
+    })
+}
+/// Executable the registered service runs, or `None` when no service named `acornd` exists.
+///
+/// The path comes from the registry rather than `sc.exe qc`, whose field names are translated in some Windows languages.
+pub fn registered_binary() -> io::Result<Option<PathBuf>> {
+    installed().and_then(|present| match present {
+        | true => {
+            let query = ServiceScript::Command.call(&format!("-Key {}", literal(SERVICE_KEY)));
+            query_text(&query).and_then(|command| {
+                let binary = command.as_deref().and_then(configured_binary);
+                binary
+                    .map(Some)
+                    .ok_or_else(|| io::Error::other("The Windows service registration names no executable"))
+            })
+        }
+        | false => Ok(None),
+    })
 }
 /// Path text for a service command line: absolute, Unicode, with no quotes or control characters.
 pub(crate) fn service_path(path: &Path) -> io::Result<String> {
@@ -372,19 +465,7 @@ pub fn uninstall() -> io::Result<()> {
 }
 /// Elevated script that removes the service only when ACORN manages it.
 pub(crate) fn uninstall_script() -> String {
-    format!(
-        "{prelude}\
-         $existing = Get-CimInstance -ClassName Win32_Service -Filter \"Name='$name'\"; \
-         if (-not $existing) {{ exit 0 }}; \
-         if (-not (Test-Managed $existing)) {{ Fail {EXIT_UNMANAGED} \"A Windows service named $name exists that ACORN does not manage.\" }}; \
-         $granted = @((Get-ItemProperty -LiteralPath $key -Name $grantValue -ErrorAction SilentlyContinue).$grantValue | Where-Object {{ $_ }}); \
-         Stop-Service -Name $name -Force -ErrorAction SilentlyContinue; \
-         & $sc delete $name | Out-Null; \
-         if ($LASTEXITCODE -ne 0) {{ Fail {EXIT_FAILED} \"sc.exe delete exited with $LASTEXITCODE.\" }}; \
-         if ($granted.Count -gt 0) {{ Revoke-LogonRight $granted }}; exit 0 \
-         }} catch {{ Fail {EXIT_FAILED} $_.Exception.Message }}",
-        prelude = prelude(),
-    )
+    format!("{}\n{}", prelude(), ServiceScript::Uninstall.call(""))
 }
 /// [`uninstall`] with replaceable presence and elevation steps.
 pub(crate) fn uninstall_with(installed: fn() -> io::Result<bool>, elevate: Elevate) -> io::Result<()> {

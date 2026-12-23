@@ -9,9 +9,8 @@ use core::future::Future;
 pub use install::{TargetPathError, TargetPaths};
 use runner::RunLimits;
 use scheduler::{Scheduler, SchedulerError};
-use std::fs;
 #[cfg(not(windows))]
-use std::fs::{File, Metadata};
+use std::fs::{self, File, Metadata};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
@@ -96,7 +95,7 @@ fn prepare_data_directory(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     let result = acorn_server::local::prepare_private_dir(path);
     #[cfg(windows)]
-    let result = fs::create_dir_all(path).and_then(|()| protection::windows::protect_directory(path));
+    let result = install::windows::prepare_private_dir(path);
     #[cfg(not(any(unix, windows)))]
     let result = fs::create_dir_all(path);
     result

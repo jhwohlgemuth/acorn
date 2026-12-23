@@ -88,6 +88,9 @@ which = { version = "8.0.0", features = ["real-sys"], default-features = false }
 [target.'cfg(target_env = "musl")'.dependencies]
 openssl-sys = { version = "0.9.117", features = ["vendored"] }
 
+[target.'cfg(windows)'.dependencies]
+acorn-daemon = { workspace = true }
+
 [features]
 default = ["pdf", "tui"]
 auth = ["acorn-lib/auth", "acorn-host/auth"]

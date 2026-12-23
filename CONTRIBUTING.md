@@ -29,6 +29,7 @@ If you would like to generously provide a pull request to correct a verified iss
   ```
 - Install the [Buf CLI](https://buf.build/docs/cli/installation/) before running `make lint` (`brew install bufbuild/buf/buf` on macOS or `scoop install buf` on Windows).
 - Install [yamllint](https://yamllint.readthedocs.io/) (`pipx install yamllint`) so `make lint` checks YAML files against `.yamllint.yaml`; without it the check is skipped locally. CI installs it.
+- Install [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell) and [PSScriptAnalyzer](https://learn.microsoft.com/powershell/utility-modules/psscriptanalyzer/overview) (`pwsh -Command "Install-Module PSScriptAnalyzer -Scope CurrentUser"`) so `make lint` checks PowerShell scripts and their formatting (`make pslint` alone; `pwsh -File scripts/lint-powershell.ps1 -Fix` formats them); without them the check is skipped locally. CI installs it.
 
 ### Development Tasks
 | Purpose                                  | Command            |

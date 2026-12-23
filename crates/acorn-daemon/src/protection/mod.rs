@@ -2,7 +2,8 @@
 //!
 //! Windows exposes file ownership and access through security descriptors rather than Unix mode bits.
 //! The daemon reads a descriptor as an SDDL string and accepts it only when its owner is the current user or a trusted system principal and every access-granting entry names such a principal.
-use crate::util::constants::protection::{DENY_TYPES, TRUSTED_OWNERS, TRUSTED_TRUSTEES};
+use crate::util::constants::protection::{DENY_TYPES, SECURITY_DESCRIPTORS, TRUSTED_OWNERS, TRUSTED_TRUSTEES};
+use acorn_core::util::StringExt;
 
 #[cfg(windows)]
 pub(crate) mod windows;
@@ -99,7 +100,7 @@ pub(crate) fn query_script(paths: &[Vec<u16>]) -> String {
         })
         .collect::<Vec<_>>()
         .join(",");
-    format!("$ErrorActionPreference='Stop'; foreach ($p in @({literals})) {{ (Get-Acl -LiteralPath $p).Sddl }}")
+    format!("& {{\n{}\n}} -Path {literals}", SECURITY_DESCRIPTORS.compact_lines("#"))
 }
 /// Security identifier in the last field of `whoami /user /fo csv /nh` output.
 pub(crate) fn user_from_whoami(output: &str) -> Option<String> {

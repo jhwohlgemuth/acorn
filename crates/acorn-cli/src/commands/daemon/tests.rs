@@ -13,6 +13,18 @@ async fn test_absent_config_reports_failure_without_token() {
     assert!(!error.is_empty());
     assert!(!error.contains("Bearer"));
 }
+#[cfg(windows)]
+#[tokio::test]
+async fn test_bundle_install_refuses_linger_before_staging() {
+    let command = DaemonCommand::Install {
+        config: "missing.jsonc".into(),
+        bundle: Some("not-a-bundle.tar.gz".into()),
+        linger: true,
+        release_url: None,
+    };
+    let error = run(&command, None, false).await.unwrap_err().to_string();
+    assert!(error.contains("--linger only applies to Linux"), "unexpected error: {error}");
+}
 #[cfg(unix)]
 #[tokio::test]
 async fn test_occupied_loopback_port_receives_no_token() {
@@ -121,7 +133,6 @@ fn test_token_requires_private_regular_file() {
     std::os::unix::fs::symlink(&token, &link).unwrap();
     assert!(read_token(&link).is_err());
 }
-
 #[cfg(unix)]
 mod remote_tests {
     use super::super::remote::{quote, release_base, stage, stderr_excerpt, target, transfer, visible_excerpt, Endpoint, MAX_VISIBLE_BYTES};
@@ -200,6 +211,9 @@ mod remote_tests {
         assert!(!secret.contains("private-value"));
         let long = stderr_excerpt(&vec![b'x'; 4096]).expect("bounded excerpt");
         assert_eq!(long.len(), 256);
+        let command = format!("WARN =>  RUN \u{25b6} powershell.exe {}\n", "token ".repeat(500));
+        let failed = format!("{command}{command}Error: use a desktop session\n");
+        assert_eq!(stderr_excerpt(failed.as_bytes()).as_deref(), Some("Error: use a desktop session"));
     }
     #[test]
     fn test_successful_remote_control_surfaces_stderr() {
@@ -212,5 +226,194 @@ mod remote_tests {
         );
         assert_eq!(visible_excerpt(b"Authorization: Bearer private-value"), "[redacted]");
         assert_eq!(visible_excerpt(&vec![b'x'; MAX_VISIBLE_BYTES + 1]).len(), MAX_VISIBLE_BYTES);
+    }
+}
+/// Runs the real Windows host scripts through a fake `ssh` that executes them locally under a temporary `LOCALAPPDATA`.
+#[cfg(windows)]
+mod remote_windows_host_tests {
+    use super::super::remote::{target, Endpoint, WINDOWS_TARGET};
+    use data_encoding::BASE64;
+    use flate2::{write::GzEncoder, Compression};
+    use std::fs;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::path::{Path, PathBuf};
+
+    const NAME: &str = "acornd-v0.9.0-x86_64-pc-windows-msvc.tar.gz";
+    /// Archive whose `acorn.exe` is the named system program.
+    fn archive(directory: &Path, program: &str) -> (PathBuf, PathBuf) {
+        let source = Path::new(&std::env::var_os("SystemRoot").expect("system root"))
+            .join("System32")
+            .join(program);
+        let archive = directory.join("bundle");
+        let encoder = GzEncoder::new(fs::File::create(&archive).unwrap(), Compression::fast());
+        let mut builder = tar::Builder::new(encoder);
+        builder.append_path_with_name(source, "acorn.exe").unwrap();
+        builder.into_inner().unwrap().finish().unwrap();
+        let signature = directory.join("signature");
+        fs::write(&signature, "signature bytes\n").unwrap();
+        (archive, signature)
+    }
+    fn fake_ssh(directory: &Path) -> Endpoint {
+        let program = directory.join("ssh.cmd");
+        let script = format!(
+            "@echo off\r\necho %* >> \"{log}\"\r\nset \"LOCALAPPDATA={home}\"\r\nset \"PSModulePath=\"\r\n:next\r\nif \"%~1\"==\"--\" goto run\r\nshift\r\ngoto next\r\n:run\r\nshift\r\nshift\r\necho \"%~1\" | findstr /c:\"/bin/sh\" >nul && exit /b 1\r\n%~1\r\nexit /b %ERRORLEVEL%\r\n",
+            log = directory.join("ssh.log").display(),
+            home = directory.join("home").display(),
+        );
+        fs::create_dir(directory.join("home")).unwrap();
+        fs::write(&program, script).unwrap();
+        Endpoint {
+            target: "owner@host".to_string(),
+            port: Some(2222),
+            program,
+        }
+    }
+    /// Decoded PowerShell scripts the fake host received, in order.
+    fn scripts(directory: &Path) -> Vec<String> {
+        fs::read_to_string(directory.join("ssh.log"))
+            .unwrap()
+            .lines()
+            .filter_map(|line| line.split_once("-EncodedCommand "))
+            .map(|(_, encoded)| {
+                let bytes = BASE64.decode(encoded.trim().trim_matches('"').as_bytes()).unwrap();
+                let units = bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect::<Vec<_>>();
+                String::from_utf16(&units).unwrap()
+            })
+            .collect()
+    }
+    fn transfers(directory: &Path) -> usize {
+        fs::read_dir(directory.join("home"))
+            .unwrap()
+            .filter(|entry| entry.as_ref().unwrap().file_name().to_string_lossy().starts_with("acorn-transfer-"))
+            .count()
+    }
+
+    #[test]
+    fn test_windows_host_control_uses_active_release_without_control_copy() {
+        let directory = tempfile::tempdir().unwrap();
+        let endpoint = fake_ssh(directory.path());
+        let missing = endpoint.control(WINDOWS_TARGET, &["list".into()]).unwrap_err().to_string();
+        assert!(missing.contains("No signed ACORN daemon release"), "unexpected error: {missing}");
+        let data = directory.path().join(r"home\ornl\acorn\data\daemon");
+        let release = data.join("releases").join("1.0.0-active");
+        fs::create_dir_all(&release).unwrap();
+        fs::write(data.join("active-release"), "1.0.0-active").unwrap();
+        let system = PathBuf::from(std::env::var_os("SystemRoot").expect("system root")).join("System32");
+        fs::copy(system.join("cmd.exe"), release.join("acorn.exe")).unwrap();
+        endpoint.control(WINDOWS_TARGET, &["list".into()]).unwrap();
+    }
+    #[test]
+    fn test_windows_host_failure_reports_the_error_after_logged_commands() {
+        let directory = tempfile::tempdir().unwrap();
+        let endpoint = fake_ssh(directory.path());
+        let native = "& $env:ComSpec /c 'echo =^>  RUN whoami token 1>&2 & echo Error: Install acornd from a desktop session 1>&2 & exit 1'; exit $LASTEXITCODE";
+        let error = endpoint.execute_powershell(native, None, true).unwrap_err().to_string();
+        assert!(error.contains("Install acornd from a desktop session"), "unexpected error: {error}");
+        assert!(!error.contains("whoami"), "unexpected error: {error}");
+    }
+    #[test]
+    fn test_windows_host_keeps_control_copy_only_after_install_succeeds() {
+        let directory = tempfile::tempdir().unwrap();
+        let endpoint = fake_ssh(directory.path());
+        let installed = directory.path().join(r"home\ornl\acorn\data\daemon\remote-control\acorn.exe");
+        let config = Path::new(r"C:\Users\o'brien\acorn.jsonc");
+        // `where.exe` rejects the daemon arguments, standing in for a refused or rolled-back install.
+        let (failing, signature) = archive(directory.path(), "where.exe");
+        assert!(endpoint.transfer_windows(NAME, &failing, &signature, config).is_err());
+        assert!(!installed.exists());
+        assert_eq!(transfers(directory.path()), 0, "a failed transfer is removed");
+        // `cmd.exe` ignores the daemon arguments and exits 0 at end of input, standing in for a successful install.
+        let (working, signature) = archive(directory.path(), "cmd.exe");
+        endpoint.transfer_windows(NAME, &working, &signature, config).unwrap();
+        assert!(installed.exists());
+        assert_eq!(transfers(directory.path()), 0, "a finished transfer is removed");
+        let log = scripts(directory.path());
+        let install = log
+            .iter()
+            .find(|script| script.contains("daemon install --config $Config --bundle $archive"));
+        assert!(install.is_some_and(|script| script.contains(r"-Config 'C:\Users\o''brien\acorn.jsonc'")));
+        assert!(!log.iter().any(|script| script.contains("token")));
+        let restricted = log.first().is_some_and(|script| script.contains("/inheritance:r"));
+        assert!(restricted, "the transfer directory is restricted before any file arrives");
+        endpoint.control(WINDOWS_TARGET, &["list".into()]).unwrap();
+        assert!(scripts(directory.path()).last().unwrap().contains("-Arguments @('list')"));
+        // A running control copy cannot be replaced; the finished install still succeeds and leaves no partial copy.
+        let before = fs::read(&installed).unwrap();
+        let held = fs::OpenOptions::new().read(true).share_mode(1).open(&installed).unwrap();
+        endpoint.transfer_windows(NAME, &working, &signature, config).unwrap();
+        drop(held);
+        assert_eq!(fs::read(&installed).unwrap(), before);
+        assert!(!installed.with_file_name("acorn.next.exe").exists());
+    }
+    #[test]
+    fn test_windows_host_target_is_detected_without_posix_shell() {
+        let directory = tempfile::tempdir().unwrap();
+        let endpoint = fake_ssh(directory.path());
+        assert_eq!(target(&endpoint).unwrap(), WINDOWS_TARGET);
+    }
+}
+mod remote_windows_tests {
+    use super::super::assets::HostScript;
+    use super::super::remote::{powershell_command, validate_install, WINDOWS_TARGET};
+    use std::path::Path;
+
+    #[test]
+    fn test_host_script_call_fits_the_cmd_command_line_limit() {
+        let parameters = format!("-Config '{}'", "x".repeat(600));
+        let call = HostScript::Install.call(&parameters);
+        assert!(call.starts_with("& {\nparam("), "comment lines are left out");
+        assert!(call.ends_with(&parameters));
+        let length = powershell_command(&call).len();
+        assert!(length < 8191, "cmd.exe refuses a command line of {length} characters");
+    }
+    #[test]
+    fn test_powershell_command_encodes_script_without_shell_characters() {
+        let command = powershell_command("& 'C:\\a b\\acorn.exe' | Out-Null");
+        let (options, encoded) = command.rsplit_once(' ').expect("encoded script");
+        assert!(options.ends_with("-EncodedCommand"));
+        assert!(encoded
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'=')));
+    }
+    #[test]
+    fn test_validate_install_matches_config_path_to_target() {
+        let windows = Path::new(r"C:\Users\alice\acorn.jsonc");
+        let linux = Path::new("/home/alice/acorn.jsonc");
+        assert!(validate_install(WINDOWS_TARGET, windows, false).is_ok());
+        assert!(validate_install(WINDOWS_TARGET, Path::new("C:/Users/alice/acorn.jsonc"), false).is_ok());
+        assert!(validate_install(WINDOWS_TARGET, windows, true).is_err());
+        assert!(validate_install(WINDOWS_TARGET, linux, false).is_err());
+        assert!(validate_install(WINDOWS_TARGET, Path::new("acorn.jsonc"), false).is_err());
+        assert!(validate_install("x86_64-unknown-linux-musl", linux, true).is_ok());
+        assert!(validate_install("x86_64-unknown-linux-musl", windows, false).is_err());
+    }
+}
+#[cfg(windows)]
+mod windows_install_tests {
+    use super::super::install::{previous_release, restores_over_ssh};
+    use std::fs;
+
+    #[test]
+    fn test_previous_release_requires_the_registered_binary() {
+        let releases = tempfile::tempdir().unwrap();
+        let active = releases.path().join("1.0.0-active");
+        fs::create_dir(&active).unwrap();
+        let binary = active.join("acornd.exe");
+        fs::write(&binary, "").unwrap();
+        let marker = || Some("1.0.0-active".to_string());
+        let previous = |registered, marker| previous_release(registered, releases.path(), marker);
+        assert_eq!(previous(Some(binary.clone()), marker()).unwrap(), marker());
+        assert_eq!(previous(None, marker()).unwrap(), None, "a marker without a service is stale");
+        assert_eq!(previous(None, None).unwrap(), None);
+        assert!(previous(Some(releases.path().join("acornd.exe")), marker()).is_err());
+        assert!(previous(Some(binary), None).is_err());
+    }
+    #[test]
+    fn test_restores_over_ssh_needs_a_release_after_0_9_0() {
+        assert!(!restores_over_ssh("0.9.0-x86_64-pc-windows-msvc-W-UvS4"));
+        assert!(!restores_over_ssh("0.8.12-x86_64-pc-windows-msvc-a"));
+        assert!(!restores_over_ssh("unknown"));
+        assert!(restores_over_ssh("0.9.1-x86_64-pc-windows-msvc-a"));
+        assert!(restores_over_ssh("0.10.0-x86_64-pc-windows-msvc-a"));
     }
 }

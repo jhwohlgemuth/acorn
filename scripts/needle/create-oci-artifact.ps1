@@ -94,38 +94,38 @@ $toolsSha256 = (Get-FileHash -LiteralPath $toolsPath -Algorithm SHA256).Hash.ToL
 $toolsSize = (Get-Item -LiteralPath $toolsPath).Length
 $manifest = [ordered]@{
     manifestVersion = "v1.0.0"
-    sourceRevision = $SourceRevision
-    platform = $Platform
-    sidecar = [ordered]@{
-        kind = "needle"
+    sourceRevision  = $SourceRevision
+    platform        = $Platform
+    sidecar         = [ordered]@{
+        kind            = "needle"
         protocolVersion = 2
     }
-    runner = [ordered]@{
-        path = $runnerName
-        size = $runnerSize
+    runner          = [ordered]@{
+        path   = $runnerName
+        size   = $runnerSize
         sha256 = $runnerSha256
     }
-    assets = @(
+    assets          = @(
         [ordered]@{
-            name = "license"
-            path = "LICENSE"
-            size = $licenseSize
+            name   = "license"
+            path   = "LICENSE"
+            size   = $licenseSize
             sha256 = $licenseSha256
         },
         [ordered]@{
-            name = "model"
-            path = "needle3.cact"
-            size = $modelSize
+            name   = "model"
+            path   = "needle3.cact"
+            size   = $modelSize
             sha256 = $modelSha256
         },
         [ordered]@{
-            name = "tools"
-            path = "tools.json"
-            size = $toolsSize
+            name   = "tools"
+            path   = "tools.json"
+            size   = $toolsSize
             sha256 = $toolsSha256
         }
     )
-    tools = "tools"
+    tools           = "tools"
 } | ConvertTo-Json -Depth 4
 $manifestPath = Join-Path $BundleDirectory "needle-modelkit.json"
 [System.IO.File]::WriteAllText($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))

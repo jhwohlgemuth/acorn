@@ -204,6 +204,15 @@ pub trait StringConversion {
 }
 /// Add persistent-identifier utilities to string values.
 pub trait StringExt {
+    /// Join lines with `\n` after trimming each one and dropping blank lines and lines that start with `comment`.
+    ///
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::StringExt;
+    ///
+    /// assert_eq!("# note\nif (a) {\n    b\n}\n".compact_lines("#"), "if (a) {\nb\n}");
+    /// ```
+    fn compact_lines(&self, comment: &str) -> String;
     /// Check whether all characters in a string are numeric.
     fn is_numeric(&self) -> bool;
     /// Trim list values and discard empty strings when supported.
@@ -1475,6 +1484,13 @@ impl StringConversion for str {
     }
 }
 impl StringExt for str {
+    fn compact_lines(&self, comment: &str) -> String {
+        self.lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with(comment))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
     fn is_numeric(&self) -> bool {
         self.chars().all(char::is_numeric)
     }
@@ -1517,6 +1533,9 @@ impl StringConversion for String {
     }
 }
 impl StringExt for String {
+    fn compact_lines(&self, comment: &str) -> String {
+        self.as_str().compact_lines(comment)
+    }
     fn is_numeric(&self) -> bool {
         self.as_str().is_numeric()
     }
@@ -1566,6 +1585,9 @@ impl ValueExt for Value {
     }
 }
 impl StringExt for Vec<&str> {
+    fn compact_lines(&self, comment: &str) -> String {
+        self.join("\n").compact_lines(comment)
+    }
     fn is_numeric(&self) -> bool {
         self.iter().any(|value| value.is_numeric())
     }
@@ -1586,6 +1608,9 @@ impl<P: AsRef<str>> MarkdownSupport for Vec<P> {
     }
 }
 impl StringExt for Vec<String> {
+    fn compact_lines(&self, comment: &str) -> String {
+        self.join("\n").compact_lines(comment)
+    }
     fn is_numeric(&self) -> bool {
         self.iter().any(|value| value.is_numeric())
     }

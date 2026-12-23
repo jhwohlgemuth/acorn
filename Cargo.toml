@@ -72,6 +72,7 @@ acorn-acre = { version = "0.9.0", path = "crates/acorn-acre", default-features =
 acorn-analysis = { version = "0.9.0", path = "crates/acorn-analysis", default-features = false }
 acorn-cmd = { version = "0.9.0", path = "crates/acorn-cmd", default-features = false }
 acorn-core = { version = "0.9.0", path = "crates/acorn-core", default-features = false }
+acorn-daemon = { version = "0.9.0", path = "crates/acorn-daemon", default-features = false }
 acorn-diff = { version = "0.9.0", path = "crates/acorn-diff", default-features = false }
 acorn-host = { version = "0.9.0", path = "crates/acorn-host", default-features = false }
 acorn-lib = { version = "0.9.0", path = "crates/acorn-lib", default-features = false }

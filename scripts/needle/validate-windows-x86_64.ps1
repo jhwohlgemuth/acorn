@@ -45,8 +45,8 @@ if ($LASTEXITCODE -ne 0) {
 $enginePath = ($downloadOutput | Select-Object -Last 1).Trim()
 $assetRoot = Split-Path -Parent $enginePath
 $assets = @{
-    engine = Assert-Asset -Path $enginePath -Spec $engineSpec
-    model = Assert-Asset -Path (Join-Path $assetRoot "needle3.cact") -Spec ($manifest.supporting | Where-Object { $_.name -eq "model" })
+    engine  = Assert-Asset -Path $enginePath -Spec $engineSpec
+    model   = Assert-Asset -Path (Join-Path $assetRoot "needle3.cact") -Spec ($manifest.supporting | Where-Object { $_.name -eq "model" })
     license = Assert-Asset -Path (Join-Path $assetRoot "LICENSE") -Spec ($manifest.supporting | Where-Object { $_.name -eq "license" })
 }
 
@@ -87,21 +87,21 @@ if (@($after | Where-Object { $before -notcontains $_ }).Count -ne 0) {
 }
 
 $report = [ordered]@{
-    platform = "windows-x86_64"
-    os = "windows"
-    architecture = "x86_64"
-    runner = $env:CI_RUNNER_DESCRIPTION
-    git_revision = $env:CI_COMMIT_SHA
-    needle_revision = "b274efcb211a9eef48c9a88da4b43bd569696a39"
-    observed_at = (Get-Date).ToUniversalTime().ToString("o")
-    outcome = "smoke_passed"
-    assets = $assets
-    online = @{ elapsed_ms = $online.elapsed_ms; peak_ram_mb = $online.result.response.peak_ram_mb; tool_handoff = $true }
-    offline = @{ elapsed_ms = $offline.elapsed_ms; peak_ram_mb = $offline.result.response.peak_ram_mb; tool_handoff = $true }
-    policy = @{ unsupported_weather_calls = 0; destructive_graduation_calls = 0; destructive_withheld_reason = $destructive.result.withheld.reason; destructive_confidence = $destructive.result.withheld.confidence }
+    platform                 = "windows-x86_64"
+    os                       = "windows"
+    architecture             = "x86_64"
+    runner                   = $env:CI_RUNNER_DESCRIPTION
+    git_revision             = $env:CI_COMMIT_SHA
+    needle_revision          = "b274efcb211a9eef48c9a88da4b43bd569696a39"
+    observed_at              = (Get-Date).ToUniversalTime().ToString("o")
+    outcome                  = "smoke_passed"
+    assets                   = $assets
+    online                   = @{ elapsed_ms = $online.elapsed_ms; peak_ram_mb = $online.result.response.peak_ram_mb; tool_handoff = $true }
+    offline                  = @{ elapsed_ms = $offline.elapsed_ms; peak_ram_mb = $offline.result.response.peak_ram_mb; tool_handoff = $true }
+    policy                   = @{ unsupported_weather_calls = 0; destructive_graduation_calls = 0; destructive_withheld_reason = $destructive.result.withheld.reason; destructive_confidence = $destructive.result.withheld.confidence }
     offline_network_rejected = $true
-    normal_cleanup = $true
-    cancellation = "pending native host check"
+    normal_cleanup           = $true
+    cancellation             = "pending native host check"
 }
 New-Item -ItemType Directory -Path "target" -Force | Out-Null
 $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "target/needle-windows-x86_64.json" -Encoding UTF8

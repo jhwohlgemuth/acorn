@@ -3,392 +3,523 @@ type: Plan
 title: "Modular web and desktop themes with complete Retro settings coverage"
 description: "Keep the Dioxus UI, migrate all themes to automatic package discovery with screenshot-proven parity, and deliver Retro across every settings control."
 created: "2026-11-30"
-updated: "2026-12-15"
+updated: "2026-12-23"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
-tags: [themes, design-system, accessibility, storybook, os:macos, os:linux]
-status: planned
+tags: [themes, design-system, accessibility, storybook, os:macos, os:linux, os:windows]
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-09
+# Outcome
 
-Scope: current `crates/acorn-web/assets/{app.css,effects.js}`, `src/ui.rs`, `main.rs`, `index.html`, geospatial bridge, 19-family component catalog, 151-story Storybook, generated artwork staging, `build.rs`, and recent UI changes through 2026-12-07. Theme IDs and styles still remain registered across separate consumers and there is no generated package-discovery registry. Retro is now a production-selectable hard-coded appearance with local artwork and substantial scoped CSS, so the plan's older premise that Retro does not yet exist is stale. No MTH package extraction or required immutable before/after matrix is recorded. Source, current behavior tests and documentation were inspected; no new visual baseline or migration run was performed.
+Adding or changing an ACORN theme takes one theme folder and a build, with no edits to routes, settings markup, startup code or Storybook. Dark, Light, USWDS, Grid and Retro all move to that system without visual change, and Retro then covers every settings control in the browser and desktop apps.
 
-## 2026-12-09 viability and difficulty assessment
+# Current evidence
 
-**Viability: high for modular themes, but the original plan must change starting conditions.** The current CSS and JS already show that a semantic token/cascade migration is feasible, and the Storybook/catalog provides much more coverage than was available when MTH was drafted. A generated theme registry remains a sound target.
+Reviewed 2026-12-23 at `cca3b1bf` (clean tree) by source inspection. No capture, browser or native run was performed.
 
-**Difficulty: high, not medium.**
+- **All five appearances are in production.** Retro is selectable in Settings and has its own [smoke test](../../../crates/acorn-web/scripts/retro-smoke.mjs). It is current behavior to preserve, not a proposal.
+- **Theme IDs are written by hand in several consumers:** `crates/acorn-web/index.html` (startup), `assets/effects.js` (preferences, labels, favicon), `src/ui.rs` (`InfoPage` picker, `Shell` brand icons), `src/main.rs` (favicon links), `geospatial/src/bridge.ts` (type and allowlist), Storybook's `preview.js`, the catalog page and `design-system/build.mjs`.
+- **LEAF already describes the themes.** The [design-system package](../../../crates/acorn-web/design-system/README.md) generates `tokens/tokens.css` and `themes/themes.json` from production `assets/app.css`, using a theme list written inside `build.mjs`. `make design-check` fails when the lists it compares disagree. This detects duplication; it does not remove it.
+- **Theme styling is mixed into shared CSS.** `assets/app.css` has 3,098 lines. Lines naming a theme in a `data-theme` selector number 188 for USWDS, 159 for Retro, 104 for Grid and 103 for Light, with many lines naming several. Dark is the unqualified base. `geospatial/src/map.css` has a smaller set.
+- **Light, Retro and USWDS share a selector group** that means "light color scheme" but lists theme names, so a new light theme would have to edit shared rules.
+- **No theme package, generated registry or frozen screenshot baseline exists.** `scripts/component-parity.mjs` compares catalog screenshots with a 1% tolerance, which is too loose for this plan.
+- **Startup reads the theme before first paint** in an inline script, so a registry must be available there without a network round trip.
+- **Desktop uses the same web build.** Tauri consumes the release web output, so one theme implementation reaches both products. Native rendering still needs its own evidence.
+- **Windows has no accepted desktop package yet.** The [capability matrix](../../../crates/acorn-desktop/acceptance/capability-matrix.md) records that, so a bundle must first be shown to build and launch. Windows uses WebView2, which [Playwright can drive](https://playwright.dev/docs/webview2) through a debugging port. This has not been tried with ACORN.
 
-- `app.css` is now a large production stylesheet with broad selectors and extensive theme-specific state rules, including many light/Retro/USWDS shared selectors.
-- Retro has moved from proposal to an actual hard-coded production appearance, with picker, boot, favicon/icon, banner, Oakley and route-specific treatment.
-- The theme contract is duplicated across `index.html`, `effects.js`, Dioxus picker/branding, Storybook preview, geospatial consumers, and asset staging.
-- Storybook is synthetic HTML plus production CSS. It is useful for visual contract review but cannot supply production Dioxus interaction or prove native parity.
-- No MTH baseline was frozen before recent Retro and UI changes. The correct pre-refactor baseline is the current stable implementation captured now, not a reconstructed November state.
-- The requested near-pixel-perfect matrix remains the dominant cost and scheduling risk. Code package extraction is smaller than preserving every route/control/state across existing themes and native hosts.
-- MTH remains useful only as the theme package/discovery/preservation work. Publication to other apps is a separate concern and now belongs to [Publish the ACORN workspace design system](../published-workspace-design-system.md).
+# Decisions
 
-**Updated estimate:** 60–110 active hours. The lower bound assumes MTH-01 captures a manageable matrix and no visual defects. The upper bound reflects baseline recapture, three browser engines, packaged native captures, extraction from the expanded stylesheet, and parallel UI drift. MTH can proceed, but it should be treated as a high-difficulty, acceptance-heavy migration rather than a small Retro packaging task.
+## Owner requirements
 
-MTH-01 must rebaseline the **current** production appearances, including Retro as a current-state row. Existing-theme preservation remains mandatory. Retro-specific “add package and activate preview” wording must be revised to “extract and validate the already active hard-coded appearance” so completed production behavior is not described as future implementation.
+- Keep Rust and Dioxus components, routing, state and event handlers. The React and shadcn migration was cancelled on 2026-11-30 and must not return through this plan.
+- Move every existing theme and Grid accent to the discovered package system. None stays on a hand-written path.
+- Freeze production screenshots before changing shared theme code, and accept each theme only against them under the [visual regression contract](visual-regression.md).
+- Theme every control in every settings section for Retro, as listed in the [settings coverage contract](settings-coverage.md).
+- Product code changes start only after the owner authorizes them. Inventory, harness and capture work does not need that authorization because it changes no product behavior.
 
-# Outcome and authority
+## Package contract
 
-Make a theme a versioned, locally bundled presentation artifact. Adding a theme should require a new theme directory, generation and review, without edits to route components, theme-name conditionals, settings markup or Storybook theme lists. Web and desktop consume the same artifact.
-
-**UI ownership:** retain Rust/Dioxus components, routing, reactive state and event handlers. The owner cancelled the full React/shadcn migration on November 30. MTH introduces no replacement frontend, React shell, Tailwind reset, second WASM runtime or speculative framework adapter. Existing JavaScript effects, CodeMirror, graph rendering and the bounded React/Resium map retain their current responsibilities. Rust changes are limited to registry consumption and measured styling hooks in existing components; theme packages contain no component implementations.
-
-**Mandatory migration scope:** ACORN Dark (`dark`), ACORN Light (`light`), USWDS (`uswds`) and Grid (`grid`, including Tron, Clu, Quorra, Rinzler/hot-pink and Neon accents) must all move to the same automatically discovered package workflow as Retro. Leaving existing themes on a hard-coded legacy path does not satisfy this plan. Preserve `system` resolution, aliases, saved IDs, independent syntax choices and branding. Existing themes are behavior-preserving refactors, not redesigns.
-
-**Mandatory visual-preservation requirement:** capture and freeze extensive production screenshots before refactoring any existing theme or shared theme machinery. Accept each migrated theme only against its matched before screenshots under the [visual regression contract](visual-regression.md). The baseline covers pages, every settings section, component states, overlays and specialized surfaces, not a few representative landing pages. Capture and compare separately for each browser/native environment. No baseline captures or migrated-theme acceptance have been completed by this planning update.
-
-The owner requested assessment and a plan, not implementation. The Field Terminal/Retro implementation now exists in production source and Storybook, but its complete settings/native acceptance and package migration are not evidenced by MTH. The catalog and composed workflows supplement, but do not replace, production route coverage.
-
-**Mandatory owner requirement:** Retro must theme every control inside every page's settings sections. This includes nested, conditional, result-dependent, empty, disabled, invalid, selected and expanded/collapsed states, plus desktop-only and Oakley settings. A top-level Settings page or generic control gallery is insufficient. The [settings coverage contract](settings-coverage.md) is part of acceptance.
-
-Keep the implementation ID `retro`; use **Retro** in the picker, with **Field Terminal** as the design's descriptive name. The proposed first version is light-only. A dark Retro variant is a separate design decision. Do not replace application layout or workflow with the mockup's simplified shell. OS-owned title bars, file pickers, credential prompts and system menus retain native rendering; controls that launch them are covered.
-
-# Inspected evidence — November 30, 2026
-
-Baseline: `b8579271` plus the current dirty worktree. Concurrent frontend, desktop and planning changes exist; recheck all write sets before implementation. November 29 is the recorded portfolio-wide currency review, current for this planning session.
-
-| Verified source | Consequence |
-| --- | --- |
-| `crates/acorn-desktop/tauri.conf.json:8–20` builds `web-pages` and consumes `target/dx/acorn-web/release/web/public`. | One shared theme implementation can reach both products; native verification is still separate. |
-| `crates/acorn-web/assets/app.css:1–85` has base variables, hard-coded primary/danger styling, appearance-specific branding, icons and pixel Oakley. The file has 1,813 physical lines in this snapshot, many compressed. | The palette is partly modular already; shape, state colors and assets need a common contract. Physical CSS line counts understate declarations. |
-| `crates/acorn-web/index.html:19–54` validates theme IDs and initializes loader colors before the app. | Theme discovery must cover startup, URL selection and the loading screen, not only runtime CSS. |
-| `crates/acorn-web/assets/effects.js:186–221,308–342` repeats ID lists, labels, favicon selection and Grid behavior; it persists `acorn.theme.v1` and separate syntax/accent choices. | Centralize metadata while preserving preference precedence, storage keys and cross-window synchronization. |
-| `crates/acorn-web/src/ui.rs:206–242,717–754,1773–1905` has fixed-width choice bars, an OFF/ON wrapper, explicit theme tiles and conditional tool settings. | Settings cannot be covered by generic input/button overrides alone; monospace labels and selected-indicator geometry require inspection. |
-| `crates/acorn-web/assets/app.css:241–261,328–336,545–547` styles selection pseudo-elements, filter chips and disclosure indicators. | Theme the indicator, text, focus and selected background together; retain meaningful geometry and hit targets. |
-| `crates/acorn-web/geospatial/src/bridge.ts` has a hard-coded theme union and runtime allowlist; `geospatial/src/map.css` mixes inherited tokens and hard-coded controls. | A production CSS appearance is incomplete if specialized consumers retain independent allowlists. |
-| `crates/acorn-web/assets/app.css` has independent syntax overrides and broad light/Retro/USWDS selectors; `editor/editor.js` uses class-based syntax highlighting. | Reuse the existing editor and CSS token mechanism while preserving Retro's active scheme and all explicit syntax preferences. |
-| `crates/acorn-web/design-system/storybook/.storybook/preview.js` currently lists five production appearances; `design-system/components.json` still lists three. | Registry duplication has increased rather than converged as production added Retro. |
-| `src/results/mod.rs`, `research_graph.rs`, `workspace.rs`, `desktop_chat/mod.rs` and `src/host/` render additional settings families. | Acceptance needs route, section, control and state coverage, including sections only rendered after results or native availability. |
-| `crates/acorn-web/build.rs` already stages local generated assets; `src/main.rs:186` loads the common stylesheet. | A deterministic build-time discovery step fits the existing local asset pipeline. |
-| `src/main.rs` composes Dioxus state/router and `src/ui.rs:206–242` renders choices and handles changes in Rust. | Keep that ownership; generated Rust descriptors feed the existing picker while CSS supplies presentation. |
-
-Inspected tests include theme persistence/URL override/syntax cases in `assets/effects.test.mjs`, map allowlist tests in `geospatial/tests/bridge.test.mjs`, and existing Storybook/browser smoke entrypoints. They were not rerun during this assessment. Prior prototype interaction checks establish only isolated mockup behavior, not production readiness.
-
-# Recommendation and effort
-
-Reassessment after the owner decision: this remains a viable, worthwhile Dioxus refactor. Use declarative bundled theme packages plus one generated registry. Retain existing component implementations and add the missing semantic styling hooks once. Do not introduce a runtime plugin loader, remote theme marketplace, per-theme executable JavaScript or a component tree per theme.
-
-Planning estimates for one developer familiar with this repository, including focused checks and the newly requested settings coverage:
-
-| Approach | Active effort | Approximate authored change |
-| --- | --- | --- |
-| Add Retro through current hard-coded seams | 12–20 hours | 300–700 lines of CSS/wiring/tests across roughly 10–15 files; future themes still require repeated edits. |
-| Dioxus modular foundation, migrate every existing theme with extensive before/after screenshot acceptance, complete Retro and verify settings | 60–100 hours | Roughly 1,500–2,800 new or substantively changed lines across 25–40 files, plus relocated CSS, generated output and baseline image assets. |
-| Later theme using the established contract and existing asset styles | 4–10 hours | Usually 3–5 authored files and about 100–300 lines of manifest/tokens/limited overrides; no app component edits. Review and acceptance remain necessary. |
-
-These are estimates, not measured implementation costs. Exclude design approval wait, build queues, unavailable native hosts, release signing/publication and new component behavior. Re-estimate after MTH-01 and the registry proof. Unexpected accessibility or cross-engine defects get bounded repair phases. A new layout, new control behavior, novel animation system or icon implementation is not a cheap token-only theme.
-
-Dropping the frontend migration removes a separate rewrite; the previous MTH estimate already excluded it, so there is no equivalent saving to subtract from MTH. The revised upper allowance covers earlier build/watch integration and separate USWDS/Grid extraction. Twenty-one initial phases are scheduling bounds, not a guarantee that the full matrix fits 105 hours. The census must split any oversized capture, settings or acceptance phase before execution; do not silently reduce coverage to meet an estimate.
-
-The screenshot requirement adds an estimated 20–30 active hours to the previous modular estimate, primarily for deterministic fixtures, extensive baseline capture, native capture and difference triage. MTH-01 freezes and counts the matrix; if it cannot fit the allotted phases, split capture/acceptance by theme, route family or platform rather than reducing coverage. Image count and storage cost are outputs of that inventory, not arbitrary acceptance targets. The one-off Retro approach above does not satisfy the owner's now-required migration of existing themes.
-
-# Artifact contract
-
-Proposed authored layout under `crates/acorn-web/themes/`:
+Each theme is a folder under `crates/acorn-web/themes/`, named by its saved ID:
 
 ```text
-contract.json
-acorn-dark/theme.json, tokens.css
-acorn-light/theme.json, tokens.css
-grid/theme.json, tokens.css, overrides.css
-uswds/theme.json, tokens.css, overrides.css
-retro/theme.json, tokens.css, overrides.css, assets/
+themes/
+  schema.json
+  README.md
+  dark/theme.json, tokens.css
+  light/theme.json, tokens.css
+  grid/theme.json, tokens.css, overrides.css
+  retro/theme.json, tokens.css, overrides.css
+  uswds/theme.json, tokens.css, overrides.css
 ```
 
-Directory names need not equal persisted IDs; preserve the existing `dark`, `light`, `grid`, `uswds` values. Each manifest declares a schema version, stable ID, display/group labels, light/dark color scheme, preview status, local asset references, default syntax treatment and existing icon/Oakley style capabilities. Grid's accent choices remain metadata. Existing optional effects use an explicit allowlist implemented by shared runtime code; packages supply no executable effects.
+- `theme.json` declares schema version, ID, label, color scheme, accents, brand and favicon assets, default syntax treatment and optional effects from a fixed list. It holds no code.
+- `tokens.css` is the only authored source of that theme's token values.
+- `overrides.css` holds styling that tokens cannot express, scoped to the theme. It may not hide controls or change behavior.
+- Shared rules select on a resolved `data-color-scheme` attribute, not on theme names.
+- `system` stays a preference that resolves to `dark` or `light`. It is not a package.
+- Artwork stays in `docs/src/_assets/`, the existing source of truth. Packages refer to it by path.
 
-`tokens.css` is the sole authored source of token values. `contract.json` describes required semantic names and constraints without duplicating their values. Cover surfaces and paired text, borders, primary/secondary/destructive actions and their states, selection, focus, success/warning/error/info, typography, control/container radii, border widths, shadows, spacing hooks, syntax and chart/map UI roles. Native radio and range semantics remain intact; do not apply a universal zero-radius or shadow rule to every element.
+One generator, `crates/acorn-web/scripts/build-themes.mjs`, discovers the folders and writes these files:
 
-`overrides.css` is optional and scoped to a theme root and documented component hooks. Use it for a visual treatment that cannot be expressed with existing tokens. Do not let it alter routing, hide required controls, redefine operation semantics or depend on incidental DOM nesting. New generic styling needs should expand the contract rather than accumulate page-specific overrides.
+| Output | Consumer |
+| --- | --- |
+| `crates/acorn-web/assets/themes/registry.js` | Startup and preferences |
+| `crates/acorn-web/assets/themes/themes.css` | App, catalog page and Storybook |
+| `crates/acorn-web/src/theme_registry.rs` | Dioxus picker and brand icons |
+| `crates/acorn-web/geospatial/src/themes.ts` | Map bridge |
 
-One deterministic generator discovers manifests and creates a registry for JavaScript/TypeScript, a small Rust descriptor table for the retained Dioxus settings renderer, and bundled styles/asset references. Use the same IDs and metadata for startup, settings previews, runtime selection, favicon/branding, map validation, catalog and Storybook. This is one contract with concrete existing consumers, not a generic rendering interface. Build-time discovery is not dynamic disk loading in a browser. Generated files are not manually edited.
+The outputs are tracked in Git, as LEAF's generated files are, so a clean checkout compiles and the catalog still opens as a local file. A `--check` mode fails on stale, missing or invalid output. `design-system/build.mjs` reads the same packages, so there is one theme list.
 
-Automatic detection must apply to existing and new packages alike. Adding, removing or changing a package is detected by generation and the development watcher; builds fail on stale/missing generated output. Do not retain separate hand-maintained IDs for existing themes, special-case picker markup, map unions, or catalog entries. The browser and packaged desktop consume the generated registry at runtime. Downloading/installing executable themes into a running released app is outside this workflow. Prove discovery by adding and removing a temporary fixture package with no handwritten application or registry edits.
+## Limits
 
-Use an explicit resolved color-scheme attribute rather than asking whether a theme ID equals `light` or `uswds`. Propagate theme tokens to the document root as well as the workspace, and scope preview roots so isolated stories can show another theme. This covers portals, dialogs, loading UI and detached editor windows. Preserve explicit syntax choices; `auto` consumes the theme's defaults. Preserve `system` as preference behavior, not a fifth physical theme package.
+- Preserve saved IDs, storage keys, URL overrides, the `gridcn` alias, accent and syntax preferences, and cross-window synchronization.
+- Extract first and improve later. A visual correction is a separate owner-reviewed change with its own references.
+- Retro stays light-only. The user's default theme does not change.
+- Runtime theme installation, per-theme JavaScript, a second component library, lazy loading, CLI and TUI themes, report styling and native window chrome are out of scope.
+- Native acceptance covers macOS ARM64, one supported Linux package and Windows 11 x86_64. The owner added Windows on 2026-12-23. Other architectures are not included and must not be reported as passed.
+- Windows captures use an unsigned local bundle. They do not wait for the signing, accessibility or store phases of the [Windows desktop plan](../../features/acorn-browser-workspace/windows-desktop/index.md), which also owns packaging defects.
 
-Keep all assets local and usable under both `/` and `/acorn/`, including packaged/offline Tauri. Start with the current bundled-theme delivery model; measure CSS bytes and startup behavior before considering lazy loading. Native window styling, CLI/TUI themes and exported report styling are outside this contract.
+# Shared validation
 
-Preserve current DOM and CSS cascade order during extraction. First package existing values and selectors without visual changes; then replace repeated literals with shared semantic tokens under screenshot checks. Theme-specific legacy treatment may live in scoped package overrides. Do not redesign existing themes merely to force identical token usage.
+Every phase that changes files under `crates/acorn-web/` runs these browser gates in addition to its focused checks. They follow the repository rule for browser workspace changes and do not stop local web servers.
 
-Wire directory discovery, asset staging and development regeneration before consumers depend on generated output. A clean checkout must generate before Rust asset expansion, map/editor builds and Storybook; theme folder additions/removals must trigger regeneration without restarting the watcher. The generator must publish consistent outputs, avoid rewriting unchanged bytes and reject incomplete packages. Prove root/subpath loading, offline Tauri assets and first paint before activation.
+```sh
+make design-check
+MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" make web-pages WEB_BASE_PATH=/acorn
+MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" make web-test-pages WEB_BASE_PATH=/acorn
+```
 
-Storybook remains HTML/Vite and does not execute Dioxus. Use it for design review with the same generated theme assets; production Dioxus screenshots and interaction checks are the acceptance source. Do not build a second component library solely to make theme stories interactive. Expose actual rendered states through fixtures and stable semantic locators where feasible.
+A visible or markup change also updates the matching specimen, recipe, story and changelog entry in LEAF.
 
-# Retro specifics
+# Acceptance criteria
 
-Carry the reviewed direction: canvas `#c7d1a4`, panel `#d3dbb2`, reading surface `#e6ebd2`, selected surface `#bcc794`, ink `#2c3618`, heading `#1e2610`, border `#3d4a24`, secondary `#445026`, warning `#5b4a0c`, error `#7a2a1a`, information/focus `#24506b`. The prototype darkens secondary/amber ink from the Oakley reference. These are proposed values pending component review.
+- Adding and then removing a temporary theme folder updates startup, Settings, the map, Storybook and LEAF checks with no other authored edit.
+- No hand-written theme list remains for startup, preferences, picker, favicon, map, Storybook or LEAF generation.
+- Every existing appearance and Grid accent passes its complete before and after comparison in each required environment. Missing images, unexplained differences and refreshed baselines fail.
+- Preferences, URL overrides, first paint, reload, offline use, editor windows and the map keep their current behavior at the root and `/acorn/` paths.
+- Every row of the settings inventory has an accepted Retro state or a recorded reason that it does not apply.
+- Invalid manifests, duplicate IDs, missing tokens and missing assets fail generation with a useful message.
+- Keyboard use, contrast, forced colors, reduced motion, 200% zoom and narrow layouts are checked on the real controls.
+- The authoring guide, regression gate and baseline evidence live outside `.wiki` before this plan is retired.
 
-Square control/container corners, quiet single-pixel content rules, two-pixel action outlines, selective three-pixel hard shadows and existing pixel Oakley. Keep passive tables/cards visually quiet. Check paired text/background states, not isolated swatches. Avoid all-caps paragraph text and aggressive monospace compression. Decide readable-body typography during design review; fixed-width segmented controls may need a shared sizing correction after measurement.
+# Risks
 
-# Dependencies and locks
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| The screenshot matrix is larger than the capture phases can hold. | High | MTH-01 counts rows per capture phase before any capture. Oversized work becomes additional phases before it starts. |
+| Other work changes the UI while the baseline is frozen. | High | Baselines name one clean commit. An unrelated visual change gets a new versioned reference captured from the old theme implementation. |
+| Rule order changes when styles move between files. | High | Move one theme at a time, load generated CSS at a fixed point, and compare computed styles and images after each move. |
+| macOS has no supported automation for the packaged webview. | Medium | MTH-01J proves a repeatable capture method before the macOS baseline depends on it. |
+| A package change alters LEAF's public output before or after its first release. | Medium | MTH-02B requires unchanged generated LEAF files. |
+| No Windows bundle has been accepted, so the Windows baseline may wait on packaging repairs. | High | MTH-01L starts only with a bundle that launches. MTH-02 and every later product phase wait for the Windows baseline, so check the bundle early. |
 
-MTH-01 can prepare review evidence; MTH-01A–01G establish immutable pre-refactor baselines. All applicable baseline rows must exist and pass capture-repeatability checks before MTH-02–08 may change shared theme presentation or discovery. Unavailable native hosts leave those rows pending and block their migration acceptance; a faithful frozen baseline build is retained so capture never relies on an already-refactored app. Product implementation requires a separate owner instruction and approval of the proposed controls, including the settings expansion. Existing ABW capabilities retain priority. All current shared CSS, effects, UI, map and build files have concurrent owners; claim one phase's exact write set before editing. Serialize shared frontend work with ABW, USW and ACK; CI/build wiring takes the existing CI/build lock. No blanket dependency on final ABW acceptance is introduced. MTH has no frontend-migration prerequisite or handoff.
+# Related plans
 
-Windows and Intel macOS remain owner-deferred in the existing portfolio. Native acceptance here covers macOS ARM64 and available Linux targets; Windows remains explicitly unverified. Native host availability and test data are prerequisites, not implied permission to access credentials or run live operations. Settings tests use local examples and mocked native responses for consequential controls.
-
-# Acceptance
-
-- Rust/Dioxus retains components, routing, reactive state and event handlers; no framework conversion or new domain/interaction bridge is required to add a theme.
-- Every existing theme and Grid accent is a first-class discovered package; none remains dependent on a separate legacy registration or theme-specific application path. Automatic addition/removal and development regeneration are demonstrated.
-- Each existing theme has a complete immutable before-image inventory and matching after/diff evidence under the visual regression contract. All required image pairs pass near-pixel-perfect checks and human difference review before that migrated theme is accepted. Missing snapshots, unexplained differences or auto-updated baselines fail acceptance.
-- Existing appearances, saved IDs, `system`, URL overrides, Grid accents, explicit syntax selections and cross-tab/editor synchronization retain behavior.
-- Retro is already selectable in normal application settings; MTH acceptance now means complete route/state coverage and package-owned presentation, not first activation.
-- Every entry in the settings coverage contract has an observed themed state or an explicit not-applicable explanation. No undocumented skipped route or collapsed section is accepted.
-- All controls and states in the component inventory are covered, including custom choice indicators, popovers, result filters, map controls, graph controls, nested native panels and Oakley settings.
-- Theme additions require only a package directory and generation/verification; a temporary additional fixture theme proves settings, Storybook and map integration without handwritten app edits.
-- Invalid manifests/unknown IDs have a tested fallback or build error; missing required tokens/assets fail generation. Switching never leaves old-theme presentation attributes behind.
-- Web root/subpath and packaged desktop use the same registry, local assets and CSS. First paint, reload, offline use and editor popouts retain the selected appearance.
-- Keyboard, contrast, forced colors, reduced motion, zoom and narrow layouts are checked against actual controls. Visual changes do not change native action authorization or stored data.
+- [Publish the workspace design system](../published-workspace-design-system.md) owns LEAF releases. Its first release does not wait for this plan. Serialize MTH-02B and MTH-04 with WDS-08.
+- [RevealJS presentations](../../features/revealjs-presentations.md) uses its own three deck themes and waits for these packages before adding Retro and Grid. Serialize `main.rs` and `effects.js` with it.
+- [Browser performance](../browser-performance.md) and [frontend build quality](../../testing/frontend-build-quality.md) share `effects.js`, `Dioxus.toml`, `main.rs`, `ui.rs`, `bridge.ts` and CI files.
+- [USWDS theme](../../features/uswds-browser-theme.md) owns screen-reader acceptance. This plan preserves its appearance and preference contract.
+- [Windows desktop](../../features/acorn-browser-workspace/windows-desktop/index.md) owns the Windows bundle. MTH-01L needs one that launches, not full DWN-02 acceptance.
+- [Browser Workspace](../../features/acorn-browser-workspace/index.md) owns desktop behavior and release acceptance.
 
 # Execution phases
 
-## MTH-01 — Expand the design and freeze settings coverage
+## MTH-01 — Freeze the theme and settings inventory
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: Current route and control sources rechecked; no product implementation permission needed for design work
-- Exact write set: this plan, `settings-coverage.md`, `visual-regression.md`, `_assets/retro-settings-review.html`, `_assets/retro-settings/`
-- Primary integration lock: Retro design evidence
-- Outcome: Complete the route/section/control/state manifest and extend the review design with real segmented choices, toggles, filters, nested native/Oakley sections and result-dependent settings. Enumerate and count the complete existing-theme before-screenshot matrix from `visual-regression.md`, including every Grid accent and capture environment. Decide Retro typography and active/disabled indicators explicitly.
-- Focused validation: Every current route and conditional settings branch mapped to review specimens; keyboard/narrow-layout inspection of the expanded proposal; no production changes.
-- Handoff: Owner-reviewable design and full coverage inventory. Product phases await design approval and implementation authorization.
-
-## MTH-01A — Establish repeatable pre-refactor capture
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: MTH-01 route/state matrix and chosen stable pre-refactor source snapshot; no product theme changes
-- Exact write set: `crates/acorn-web/scripts/theme-visual-capture.mjs`, `crates/acorn-web/scripts/theme-visual-compare.mjs`, `crates/acorn-web/scripts/theme-visual.test.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/`, `_assets/visual-baseline/environment/`, `_assets/visual-baseline/fixtures/`, `_assets/visual-baseline/manifest.json`, `visual-regression.md`, this plan
+- Prerequisites: none
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/inventory.json`, `.wiki/refactors/modular-app-themes/settings-coverage.md`, `.wiki/refactors/modular-app-themes/index.md`
 - Primary integration lock: Theme visual baseline
-- Outcome: Preserve a reproducible baseline build including the relevant dirty-worktree inputs; implement deterministic scene capture, comparator and before/after/diff reporting. Pin fixtures, environment, readiness, crop/mask rules and exact default tolerance. Verify actual native capture adapters are available; do not substitute browser rendering for a native webview.
-- Focused validation: Three-repeat self-comparisons on representative normal and specialized scenes plus fixture-only negative checks for one-pixel movement, color, missing focus, wrapping and missing controls. No changed production CSS or rendering logic.
-- Handoff: Stable capture protocol and frozen source/build/environment identifiers for every baseline family. Split unresolved capture infrastructure into bounded phases before migration begins.
+- Outcome: One machine-readable inventory lists every required scene by route, section, control, state, appearance, width and environment, with a row count for each capture phase.
+- Focused validation: Every route, tool and settings container in source maps to a row or a recorded reason; the JSON parses; row counts are recorded and fit each capture phase; no product file changes.
+- Handoff: Remove MTH-01 and mark MTH-01A ready. Add phases for any capture group whose count does not fit one window.
 
-## MTH-01B — Capture ACORN Dark and Light before images
+## MTH-01A — Build the browser capture harness
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-01A repeatable protocol and unmodified baseline build
-- Exact write set: `_assets/visual-baseline/before/browser/dark/`, `_assets/visual-baseline/before/browser/light/`, `_assets/visual-baseline/reports/acorn.json`, `visual-regression.md`, this plan
+- Prerequisites: MTH-01
+- Exact write set: `crates/acorn-web/scripts/theme-visual-capture.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/scenes.mjs`
 - Primary integration lock: Theme visual baseline
-- Outcome: Capture the complete Dark/Light route, settings, state, component, responsive and browser-engine matrix, including system resolution and syntax overrides. Review full-page/contact-sheet evidence and control crops for completeness.
-- Focused validation: All enumerated images exist, load correctly, identify the intended state, repeat within the frozen noise contract and have source/environment/fixture hashes. No generic-dark or generic-light surrogate is allowed.
-- Handoff: Immutable ACORN before references; missing/unstable scenes remain outstanding and block refactor start.
+- Outcome: One command captures any inventory row from a release web build with fixed data, clock, fonts, viewport and motion.
+- Focused validation: Three identical repeats of a form, a table, the graph, the map and an open settings section in Chromium, Firefox and WebKit; each image records its scene, build and environment.
+- Handoff: Remove MTH-01A and mark MTH-01H ready.
 
-## MTH-01C — Capture Grid and every accent before images
+## MTH-01H — Build the image comparator
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-01A repeatable protocol and unmodified baseline build
-- Exact write set: `_assets/visual-baseline/before/browser/grid/`, `_assets/visual-baseline/reports/grid.json`, `visual-regression.md`, this plan
+- Prerequisites: MTH-01A
+- Exact write set: `crates/acorn-web/scripts/theme-visual-compare.mjs`, `crates/acorn-web/scripts/theme-visual.test.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/baseline.json`
 - Primary integration lock: Theme visual baseline
-- Outcome: Capture the complete Grid matrix for Tron, Clu, Quorra, Rinzler/hot-pink and Neon, including accent-specific branding, pixel Oakley, glow, selected/focus states, map controls and documented effect keyframes.
-- Focused validation: Every accent has its own complete before references, stable repetitions and manifest linkage; one accent cannot stand in for the others.
-- Handoff: Immutable Grid references; split by accent/route family if necessary rather than dropping coverage.
+- Outcome: A comparator accepts identical scenes and rejects any difference beyond the visual regression contract, with a difference image and report.
+- Focused validation: `node --test crates/acorn-web/scripts/theme-visual.test.mjs`; it rejects a one-pixel shift, a color change, a missing focus outline, changed wrapping, a missing control and a size mismatch.
+- Handoff: Remove MTH-01H. Record the clean baseline commit in `baseline.json`; every capture phase uses that commit.
 
-## MTH-01D — Capture USWDS before images
+## MTH-01B — Freeze the Dark and Light browser baseline
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-01A repeatable protocol and unmodified baseline build
-- Exact write set: `_assets/visual-baseline/before/browser/uswds/`, `_assets/visual-baseline/reports/uswds.json`, `visual-regression.md`, this plan
+- Prerequisites: MTH-01H
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/baseline/dark.json`, `crates/acorn-web/scripts/fixtures/theme-visual/baseline/light.json`; image output in `target/theme-visual/before/`
 - Primary integration lock: Theme visual baseline
-- Outcome: Capture the complete USWDS route/settings/state and browser matrix, including icon substitutions, typography, control geometry and specialized surface styling.
-- Focused validation: Complete state/crop inventory, stable repetitions, no missing fonts or unresolved assets, and immutable per-image/source/environment hashes.
-- Handoff: USWDS before references ready for package extraction comparison.
+- Outcome: Every Dark and Light browser row, including system resolution and syntax overrides, has a reviewed image and recorded hash.
+- Focused validation: No missing inventory row, three stable repeats, and a reviewed contact sheet showing the intended state in each scene.
+- Handoff: Remove MTH-01B.
 
-## MTH-01G — Capture active Retro browser images
+## MTH-01C — Freeze the Grid browser baseline
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-01A repeatable protocol and the same stable current-production baseline build
-- Exact write set: `_assets/visual-baseline/before/browser/retro/`, `_assets/visual-baseline/reports/retro.json`, `settings-coverage.md`, `visual-regression.md`, this plan
+- Prerequisites: MTH-01H
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/baseline/grid.json`; image output in `target/theme-visual/before/`
 - Primary integration lock: Theme visual baseline
-- Outcome: Capture every route, settings/control state, specialized surface, responsive case, syntax choice and cross-window behavior for the already active Retro appearance before package extraction.
-- Focused validation: Complete state/crop inventory, three stable repetitions, no missing assets, and immutable per-image/source/environment hashes.
-- Handoff: Retro is now part of the frozen before matrix; package extraction must preserve current production behavior.
+- Outcome: Every Grid browser row has a reviewed image and hash for each of the Tron, Clu, Quorra, Rinzler and Neon accents.
+- Focused validation: No missing row for any accent, three stable repeats, fixed effect keyframes, and a reviewed contact sheet for each accent.
+- Handoff: Remove MTH-01C.
 
-## MTH-01E — Capture packaged macOS before images
+## MTH-01D — Freeze the USWDS browser baseline
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-01A protocol; reproducible unmodified macOS ARM64 baseline bundle and local fixture workspace
-- Exact write set: `_assets/visual-baseline/before/macos/`, `_assets/visual-baseline/reports/macos.json`, `_assets/visual-baseline/environment/macos.json`, `visual-regression.md`, this plan; named external system: local unmodified ACORN macOS ARM64 baseline bundle
+- Prerequisites: MTH-01H
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/baseline/uswds.json`; image output in `target/theme-visual/before/`
 - Primary integration lock: Theme visual baseline
-- Outcome: Capture every existing theme/accent on the actual native webview, including complete page/settings coverage, native-only branches, chat, editor/popouts, startup and supported window sizes. Separate app content from OS-owned chrome using fixed recorded boundaries.
-- Focused validation: Same-bundle repeat captures and exact OS/webview/font/device-scale identity; browser screenshots cannot fill missing native rows.
-- Handoff: Immutable macOS references tied to a preserved before bundle; unavailable host/scene remains a prerequisite.
+- Outcome: Every USWDS browser row, including its substituted icons and square controls, has a reviewed image and recorded hash.
+- Focused validation: No missing inventory row, three stable repeats, no missing font or icon, and a reviewed contact sheet.
+- Handoff: Remove MTH-01D.
 
-## MTH-01F — Capture packaged Linux before images
+## MTH-01G — Freeze the Retro browser baseline and gap list
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-01A protocol; reproducible unmodified Linux baseline bundle, selected supported host and local fixture workspace
-- Exact write set: `_assets/visual-baseline/before/linux/`, `_assets/visual-baseline/reports/linux.json`, `_assets/visual-baseline/environment/linux.json`, `visual-regression.md`, this plan; named external system: owner-provided Linux host running the unmodified ACORN baseline bundle
+- Prerequisites: MTH-01H
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/baseline/retro.json`, `.wiki/refactors/modular-app-themes/settings-coverage.md`; image output in `target/theme-visual/before/`
 - Primary integration lock: Theme visual baseline
-- Outcome: Capture every existing theme/accent and the full applicable settings/page/native-state matrix in the actual Linux webview, including fallback fonts and supported window sizes. Record the exact distribution, package and renderer.
-- Focused validation: Complete per-theme native coverage and repeatability under the frozen protocol; no inference from macOS or browser images. Reconcile all baseline manifests before migration starts.
-- Handoff: Immutable Linux before references; MTH-02 becomes eligible only when all required baseline families, owner design review and implementation authority are satisfied.
+- Outcome: Every Retro browser row has a reviewed image and hash, and each control that Retro misses or renders poorly is listed for owner review.
+- Focused validation: No missing inventory row, three stable repeats, and one gap entry with scene, problem and proposed treatment for each defect.
+- Handoff: Remove MTH-01G. Send the gap list to the owner; MTH-07 onward depends on the accepted list.
 
-## MTH-02 — Establish deterministic theme packages
+## MTH-01J — Prove repeatable macOS capture
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-01 accepted, MTH-01A–01G baseline matrix complete and frozen, and implementation authorized
-- Exact write set: `crates/acorn-web/themes/contract.json`, `crates/acorn-web/themes/README.md`, `crates/acorn-web/themes/acorn-dark/`, `crates/acorn-web/themes/acorn-light/`, `crates/acorn-web/themes/grid/`, `crates/acorn-web/themes/uswds/`, `crates/acorn-web/themes/retro/`, `crates/acorn-web/scripts/build-themes.py`, `crates/acorn-web/scripts/test-build-themes.py`, `crates/acorn-web/assets/generated/themes/`, `crates/acorn-web/src/generated/themes.rs`, this plan
+- Prerequisites: MTH-01A; an available macOS ARM64 host
+- Exact write set: `crates/acorn-web/scripts/theme-visual-macos.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/environments/macos.json`; named external system: the local ACORN macOS ARM64 bundle
+- Primary integration lock: Theme native capture
+- Outcome: A documented method captures application content from the packaged macOS webview repeatably and excludes system window chrome.
+- Focused validation: Three identical repeats of a shared page and a desktop-only settings section; OS, webview, font and display scale are recorded.
+- Handoff: Remove MTH-01J, or keep it blocked and record why no repeatable method exists.
+
+## MTH-01E — Freeze the packaged macOS baseline
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-01H, MTH-01J; a macOS bundle built from the baseline commit
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/baseline/macos.json`; image output in `target/theme-visual/before/`; named external system: the local ACORN macOS ARM64 bundle
+- Primary integration lock: Theme native capture
+- Outcome: Every macOS inventory row, including desktop-only settings, has a reviewed image and recorded hash.
+- Focused validation: No missing native row, stable repeats from one bundle, and no browser image standing in for a native one.
+- Handoff: Remove MTH-01E and keep the bundle digest in the baseline file.
+
+## MTH-01K — Prove repeatable Linux capture
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-01A; an available supported Linux host
+- Exact write set: `crates/acorn-web/scripts/theme-visual-linux.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/environments/linux.json`; named external system: the ACORN Linux desktop package on that host
+- Primary integration lock: Theme native capture
+- Outcome: A documented method captures application content from the packaged Linux webview repeatably.
+- Focused validation: Three identical repeats of a shared page and a desktop-only settings section; distribution, package, webview and fonts are recorded.
+- Handoff: Remove MTH-01K, or keep it blocked and record why no repeatable method exists.
+
+## MTH-01F — Freeze the packaged Linux baseline
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-01H, MTH-01K; a Linux package built from the baseline commit
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/baseline/linux.json`; image output in `target/theme-visual/before/`; named external system: the ACORN Linux desktop package on the recorded host
+- Primary integration lock: Theme native capture
+- Outcome: Every Linux inventory row, including desktop-only settings, has a reviewed image and recorded hash.
+- Focused validation: No missing native row, stable repeats from one package, and no macOS or browser image standing in for a Linux one.
+- Handoff: Remove MTH-01F and keep the package digest in the baseline file.
+
+## MTH-01L — Prove repeatable Windows capture
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-01A; an unsigned ACORN desktop bundle that launches on an available Windows 11 x86_64 host
+- Exact write set: `crates/acorn-web/scripts/theme-visual-windows.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/environments/windows.json`; named external system: the local ACORN Windows x86_64 bundle
+- Primary integration lock: Theme native capture
+- Outcome: A documented method captures application content from the packaged Windows webview repeatably and excludes system window chrome.
+- Focused validation: Three identical repeats of a shared page and a desktop-only settings section; Windows build, WebView2 version, fonts, text rendering and display scale are recorded; any debugging port is set only for the capture run, never in shipped configuration.
+- Handoff: Remove MTH-01L, or keep it blocked and record why no repeatable method exists.
+
+## MTH-01M — Freeze the packaged Windows baseline
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-01H, MTH-01L; a Windows x86_64 bundle built from the baseline commit
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/baseline/windows.json`; image output in `target/theme-visual/before/`; named external system: the local ACORN Windows x86_64 bundle
+- Primary integration lock: Theme native capture
+- Outcome: Every Windows inventory row, including desktop-only settings, has a reviewed image and recorded hash.
+- Focused validation: No missing native row, stable repeats from one bundle and one WebView2 version, and no Chromium browser image standing in for a WebView2 one.
+- Handoff: Remove MTH-01M and keep the bundle digest in the baseline file.
+
+## MTH-02 — Generate a registry from theme packages
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-01B, MTH-01C, MTH-01D, MTH-01G, MTH-01E, MTH-01F, MTH-01M; owner authorization for product changes
+- Exact write set: `crates/acorn-web/themes/schema.json`, `crates/acorn-web/themes/README.md`, `crates/acorn-web/themes/dark/theme.json`, `crates/acorn-web/themes/light/theme.json`, `crates/acorn-web/themes/grid/theme.json`, `crates/acorn-web/themes/retro/theme.json`, `crates/acorn-web/themes/uswds/theme.json`, `crates/acorn-web/scripts/build-themes.mjs`, `crates/acorn-web/scripts/build-themes.test.mjs`, `crates/acorn-web/assets/themes/registry.js`, `crates/acorn-web/src/theme_registry.rs`, `crates/acorn-web/geospatial/src/themes.ts`
 - Primary integration lock: Theme artifact contract
-- Outcome: Define metadata and required tokens, establish manifests for Dark, Light, USWDS, Grid/every accent, and the already active Retro appearance from current values, then generate consistent local CSS, JS/TS and Rust descriptors without changing presentation. MTH-04/04A/04B and MTH-06 own lossless stylesheet extraction; this phase does not normalize the entire application CSS. Specify version errors, local asset validation and deterministic ordering. Do not hand-register existing packages as exceptions.
-- Focused validation: Valid/invalid manifests, duplicate IDs, missing tokens/assets, path confinement and byte-stable regeneration; generated outputs can be built without remote resources.
-- Handoff: A single source of truth ready for runtime integration.
+- Outcome: A deterministic generator turns the five discovered manifests into matching JavaScript, Rust and TypeScript descriptors.
+- Focused validation: `node --test crates/acorn-web/scripts/build-themes.test.mjs`; byte-stable reruns, duplicate and invalid IDs, a missing asset, path escape, and descriptors equal to today's IDs, labels, accents and icons.
+- Handoff: Remove MTH-02 and mark MTH-02A ready.
 
-## MTH-02A — Wire discovery into the existing build and watcher
+## MTH-02A — Run theme generation in builds and development
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-02; frozen before baselines and implementation authority; CI/build ownership available
-- Exact write set: `Makefile`, `crates/acorn-web/build.rs`, `crates/acorn-web/Dioxus.toml`, `crates/acorn-web/scripts/build-themes.py`, `crates/acorn-web/scripts/test-build-themes.py`, `crates/acorn-web/themes/README.md`, generated theme outputs, this plan
+- Prerequisites: MTH-02
+- Exact write set: `Makefile`, `crates/acorn-web/Dioxus.toml`, `crates/acorn-web/scripts/dev.py`, `scripts/tests/test_web_dev.py`
 - Primary integration lock: CI/build
-- Outcome: Run discovery before existing Rust/map/Storybook consumers build; stage local assets and regenerate on package addition, removal and edits. Preserve existing release commands and renderer ownership. Avoid build loops and partial generated output.
-- Focused validation: Clean generation, unchanged second run, invalid package rejection, and temporary fixture package add/edit/remove through the running development watcher; prove offline assets at root and subpath. Do not activate a fifth appearance.
-- Handoff: Consumers can rely on generated metadata and assets during all following phases; final CI regression gating remains MTH-12.
+- Outcome: Web checks fail on stale theme output, and the development server regenerates it when a theme folder is added, edited or removed.
+- Focused validation: `python3 -m unittest discover -s scripts/tests -p 'test_web_dev.py'`; `make web-check` fails on a stale file and passes after generation; one edit causes one rebuild without a loop.
+- Handoff: Remove MTH-02A and mark MTH-02B and MTH-03 ready.
 
-## MTH-03 — Connect registry to startup and settings
+## MTH-02B — Build LEAF from the theme packages
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-02A; shared frontend ownership available
-- Exact write set: `crates/acorn-web/index.html`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/assets/effects.test.mjs`, `crates/acorn-web/scripts/theme-runtime-smoke.mjs`, this plan
-- Primary integration lock: Shared frontend theme runtime
-- Outcome: Consume generated descriptors for boot/URL/storage choices, Dioxus picker rendering, labels, scheme, assets and existing effects. Retain Dioxus handlers, state and DOM semantics. Preserve old IDs and syntax/accent precedence; no new default theme.
-- Focused validation: Existing theme preference tests plus invalid-ID, reload, boot and detached-window checks; compare changed entry surfaces with their frozen before images. No persistence migration unless current evidence demands one.
-- Handoff: Existing themes selected from one registry with unchanged behavior.
+- Prerequisites: MTH-02A
+- Exact write set: `crates/acorn-web/design-system/build.mjs`, `crates/acorn-web/design-system/scripts/check-drift.mjs`, `crates/acorn-web/design-system/scripts/check-drift.test.mjs`, `crates/acorn-web/design-system/storybook/.storybook/preview.js`, `crates/acorn-web/design-system/README.md`
+- Primary integration lock: workspace design-system release
+- Outcome: LEAF generation and the Storybook theme menu take their theme list from the packages while the published files stay unchanged.
+- Focused validation: `node crates/acorn-web/design-system/build.mjs` leaves `tokens/` and `themes/` byte-identical; `npm --prefix crates/acorn-web run test:design-system`; the browser gates.
+- Handoff: Remove MTH-02B.
 
-## MTH-04 — Extract shared tokens and Dark/Light packages
+## MTH-03 — Start the app from the theme registry
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-02A
+- Exact write set: `crates/acorn-web/index.html`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/assets/effects.js`, `crates/acorn-web/assets/effects.test.mjs`
+- Primary integration lock: Shared frontend theme runtime
+- Outcome: Startup, preferences, labels, favicon and the new color-scheme attribute come from the generated registry before first paint.
+- Focused validation: `node --test crates/acorn-web/assets/effects.test.mjs`; saved, URL, alias, invalid, `system` and cross-window cases; loader and first-paint scenes match the baseline; the browser gates.
+- Handoff: Remove MTH-03 and mark MTH-03A ready.
+
+## MTH-03A — Render the theme picker from the registry
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: MTH-03
-- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/contract.json`, the Dark, Light, Grid, USWDS and Retro package `tokens.css` and `overrides.css` files, `crates/acorn-web/assets/generated/themes/`, `crates/acorn-web/scripts/theme-contract.test.mjs`, this plan
-- Primary integration lock: Shared frontend styles
-- Outcome: Extract Dark/Light presentation and shared semantic hooks while preserving cascade, specificity and all five appearances. Keep USWDS/Grid/Retro values unchanged through compatibility aliases; their selector extraction belongs to MTH-04A/04B/06. Introduce only tokens needed by existing controls and the approved Retro design.
-- Focused validation: Run the frozen existing-theme screenshot matrix for all affected routes, settings and components, including each Grid accent. Compare exact geometry/computed states and produce before/after/diff images; satisfy the visual regression contract rather than approving representative samples only. Also run token-completeness checks and CSS lint.
-- Handoff: Generic control and surface styling driven by the contract.
+- Exact write set: `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/lib.rs` (module declaration only)
+- Primary integration lock: Shared frontend theme runtime
+- Outcome: The Settings theme picker, Grid accents and brand icons render from generated descriptors with unchanged markup and behavior.
+- Focused validation: `cargo nextest run -p acorn-web`; `node crates/acorn-web/scripts/retro-smoke.mjs`; appearance settings and header scenes match the baseline; the browser gates.
+- Handoff: Remove MTH-03A and mark MTH-04 ready.
 
-## MTH-04A — Extract the USWDS theme without visual changes
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: MTH-04; frozen USWDS before images
-- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/uswds/`, `crates/acorn-web/assets/generated/themes/`, `crates/acorn-web/scripts/theme-contract.test.mjs`, this plan
-- Primary integration lock: Shared frontend styles
-- Outcome: Move USWDS-specific values and rules into its discovered package, preserving typography, icons, layout and state styling. Keep shared control behavior in Dioxus.
-- Focused validation: All affected USWDS screenshots and Dark/Light/Grid regression scenes pass the frozen comparison contract; no changed preference or asset paths.
-- Handoff: USWDS is fully package-owned with matched before/after evidence.
-
-## MTH-04B — Extract Grid and all accent variants without visual changes
+## MTH-04 — Move token values into the packages
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-04A; frozen Grid before images for all five accents
-- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/grid/`, `crates/acorn-web/assets/generated/themes/`, `crates/acorn-web/scripts/theme-contract.test.mjs`, this plan
+- Prerequisites: MTH-02B, MTH-03A
+- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/dark/tokens.css`, `crates/acorn-web/themes/light/tokens.css`, `crates/acorn-web/themes/grid/tokens.css`, `crates/acorn-web/themes/retro/tokens.css`, `crates/acorn-web/themes/uswds/tokens.css`, `crates/acorn-web/assets/themes/themes.css`, `crates/acorn-web/scripts/build-themes.mjs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/design-system/build.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/storybook/.storybook/preview.js`
 - Primary integration lock: Shared frontend styles
-- Outcome: Move Grid-specific values and rules into its discovered package, preserving all accent metadata, artwork, indicators, glow and pixel Oakley treatment. Remove the superseded stylesheet definitions without altering shared interactions.
-- Focused validation: All affected Grid/accent images and other-theme regression scenes pass the frozen contract; saved accent and syntax preferences remain unchanged.
-- Handoff: Dark, Light, USWDS and Grid have package-owned styling; the already active Retro appearance is extracted in MTH-06 before specialized consumer integration closes.
+- Outcome: Each theme's token values are authored once in its package and load in the app, catalog and Storybook with no computed-value change.
+- Focused validation: `scripts/design-system-foundations.test.mjs` parity for all themes and accents; LEAF token files unchanged; every affected baseline scene passes; the browser gates.
+- Handoff: Remove MTH-04 and mark MTH-04C ready.
 
-## MTH-05 — Integrate specialized surfaces and previews
+## MTH-04C — Select shared light rules by color scheme
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-04
+- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/build.mjs`
+- Primary integration lock: Shared frontend styles
+- Outcome: Rules that mean "light color scheme" no longer list theme names, so a new light theme inherits them.
+- Focused validation: Light, Retro and USWDS baseline scenes pass, Dark and Grid are unchanged, computed specificity order is preserved; the browser gates.
+- Handoff: Remove MTH-04C and mark MTH-04A ready.
+
+## MTH-04A — Move USWDS rules into its package
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-04C
+- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/uswds/overrides.css`, `crates/acorn-web/assets/themes/themes.css`
+- Primary integration lock: Shared frontend styles
+- Outcome: All USWDS-only workspace styling lives in its package with unchanged typography, icons and controls.
+- Focused validation: No USWDS selector remains in `app.css`; every USWDS browser scene passes; a check of the other themes shows no difference; the browser gates.
+- Handoff: Remove MTH-04A and mark MTH-04B ready.
+
+## MTH-04B — Move Grid rules into its package
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-04A
+- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/grid/overrides.css`, `crates/acorn-web/assets/themes/themes.css`
+- Primary integration lock: Shared frontend styles
+- Outcome: All Grid-only workspace styling lives in its package with unchanged accents, glow and pixel artwork.
+- Focused validation: No Grid selector remains in `app.css`; every browser scene for all five accents passes; a check of the other themes shows no difference; the browser gates.
+- Handoff: Remove MTH-04B and mark MTH-06 ready.
+
+## MTH-06 — Move Retro rules into its package
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: MTH-04B
-- Exact write set: `crates/acorn-web/geospatial/src/bridge.ts`, `crates/acorn-web/geospatial/src/map.css`, `crates/acorn-web/geospatial/tests/bridge.test.mjs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/storybook/.storybook/preview.js`, `crates/acorn-web/design-system/storybook/story.js`, `crates/acorn-web/scripts/theme-contract.test.mjs`, this plan
-- Primary integration lock: Theme consumer adapters
-- Outcome: Replace the map's independent theme allowlist with the generated registry; connect map UI, automatic syntax and graph styling to semantic tokens. Derive preview options from the registry. Keep geographic imagery and explicit syntax choices intact.
-- Focused validation: Map valid/unknown-theme tests, editor/popout syntax selection, graph readability and Storybook build; every changed specialized surface must match its frozen existing-theme screenshots. Theme selection and preview options come exclusively from discovery.
-- Handoff: Specialized surfaces accept registered themes without new ID branches.
+- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/assets/themes/themes.css`
+- Primary integration lock: Shared frontend styles
+- Outcome: All Retro-only workspace styling lives in its package with its current appearance unchanged.
+- Focused validation: No Retro selector remains in `app.css`; every Retro browser scene passes before any gap is repaired; `node crates/acorn-web/scripts/retro-smoke.mjs`; the browser gates.
+- Handoff: Remove MTH-06 and mark MTH-05 ready.
 
-## MTH-06 — Extract the active Retro appearance into a package
+## MTH-05 — Theme the map from the registry
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-05 and accepted design
-- Exact write set: `crates/acorn-web/themes/retro/`, `crates/acorn-web/assets/generated/themes/`, `crates/acorn-web/src/generated/themes.rs`, `crates/acorn-web/design-system/storybook/stories/retro-settings.stories.js`, `crates/acorn-web/scripts/retro-theme-smoke.mjs`, this plan
+- Prerequisites: MTH-06
+- Exact write set: `crates/acorn-web/geospatial/src/bridge.ts`, `crates/acorn-web/geospatial/src/map.css`, `crates/acorn-web/geospatial/tests/bridge.test.mjs`
+- Primary integration lock: Shared frontend styles
+- Outcome: The map accepts every registered theme and styles its controls from tokens and color scheme instead of its own theme list.
+- Focused validation: `npm --prefix crates/acorn-web/geospatial test`; valid and invalid theme messages; every map control scene passes; imagery and attribution are unchanged; the browser gates.
+- Handoff: Remove MTH-05.
+
+## MTH-07 — Repair Retro in shared settings
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-05; the owner-accepted Retro gap list from the baseline review
+- Exact write set: `crates/acorn-web/themes/retro/tokens.css`, `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/assets/themes/themes.css`, `crates/acorn-web/design-system/storybook/stories/retro-settings.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/scripts/fixtures/theme-visual/baseline/retro.json`
 - Primary integration lock: Retro theme package
-- Outcome: Extract the already active Retro palette, type, shapes, shadows, paired action/status states, syntax defaults, icon/banner and pixel assets into the package contract without changing current selection behavior. Keep the evidence/compatibility status separate from its existing production availability.
-- Focused validation: Seventeen component families and five workflows, token contrasts, all state pairs and no runtime asset requests outside the application.
-- Handoff: Reviewable package demonstrating the modular add-theme path.
+- Outcome: Every control in global, tool and result settings has its accepted Retro treatment in every applicable state.
+- Focused validation: Each shared gap entry has a new reviewed reference; Retro scenes without a gap entry are unchanged; other themes are untouched; the browser gates.
+- Handoff: Remove MTH-07 and mark MTH-08 ready.
 
-## MTH-07 — Complete shared page settings controls
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: MTH-06 and the complete MTH-01 coverage inventory
-- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/themes/retro/tokens.css`, `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/scripts/theme-settings-coverage.json`, `crates/acorn-web/design-system/storybook/stories/retro-settings.stories.js`, `settings-coverage.md`, this plan
-- Primary integration lock: Shared frontend settings controls
-- Outcome: Theme ChoiceField/ToggleField, vocabulary/metric/skip groups, filters/sort, search modifiers, numeric controls, code inputs, disclosures and indicators across tool/result/global settings. Address measured label clipping through shared styling hooks, retaining control semantics.
-- Focused validation: Every shared settings control/state row mapped to a production specimen; focus/selected/disabled contrast, long labels, touch and reduced-motion behavior. Rerun frozen existing-theme control screenshots after any shared styling or sizing change; Retro-specific geometry cannot leak into migrated appearances.
-- Handoff: Complete common settings coverage, with specialist rows explicitly remaining for MTH-08.
-
-## MTH-08 — Complete specialized and native settings controls
+## MTH-08 — Repair Retro in graph, map, dashboard and Planning settings
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: MTH-07
-- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/geospatial/src/map.css`, `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/scripts/theme-settings-coverage.json`, `crates/acorn-web/design-system/storybook/stories/retro-settings.stories.js`, `settings-coverage.md`, this plan
-- Primary integration lock: Shared frontend settings controls
-- Outcome: Cover dashboard layout controls, graph entity/edge filters, map layer/provider/CZML controls, all host/native subsections and Oakley transport/model/context/permission settings. Use existing controls and fixture states, including unavailable capabilities.
-- Focused validation: Every specialist inventory row exercised, with collapsed/expanded, busy and validation states; compare all affected existing-theme images against their before baselines. No live destructive actions or credentials required.
-- Handoff: No unmapped application-owned settings control remains.
+- Exact write set: `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/assets/themes/themes.css`, `crates/acorn-web/geospatial/src/map.css`, `crates/acorn-web/design-system/storybook/stories/retro-settings.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/scripts/fixtures/theme-visual/baseline/retro.json`
+- Primary integration lock: Retro theme package
+- Outcome: Every graph, map, dashboard and Planning settings control has its accepted Retro treatment.
+- Focused validation: Each specialized gap entry has a new reviewed reference, including empty and unavailable states; other scenes are unchanged; the browser gates.
+- Handoff: Remove MTH-08 and mark MTH-08A ready.
 
-## MTH-09 — Verify browser and catalog coverage
+## MTH-08A — Repair Retro in desktop host settings
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: MTH-08
-- Exact write set: `crates/acorn-web/scripts/theme-settings-smoke.mjs`, `crates/acorn-web/scripts/retro-theme-smoke.mjs`, `crates/acorn-web/design-system/storybook/test.mjs`, `crates/acorn-web/scripts/theme-settings-coverage.json`, `settings-coverage.md`, `visual-regression.md`, `_assets/browser-acceptance/`, `_assets/visual-baseline/comparisons/browser/`, this plan
+- Exact write set: `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/assets/themes/themes.css`, `crates/acorn-web/design-system/storybook/stories/retro-settings.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/scripts/fixtures/theme-visual/baseline/retro.json`
+- Primary integration lock: Retro theme package
+- Outcome: Every settings section under `src/host/` has its accepted Retro treatment, including unavailable, busy and error states.
+- Focused validation: Each host gap entry has a new reviewed reference from mocked native responses; no real credential, publication, model or service action runs; the browser gates.
+- Handoff: Remove MTH-08A and mark MTH-08B ready.
+
+## MTH-08B — Repair Retro in Oakley and Bot settings
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-08A
+- Exact write set: `crates/acorn-web/themes/retro/overrides.css`, `crates/acorn-web/assets/themes/themes.css`, `crates/acorn-web/design-system/storybook/stories/retro-settings.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/scripts/fixtures/theme-visual/baseline/retro.json`
+- Primary integration lock: Retro theme package
+- Outcome: Oakley context, transport, model, permission and service-setup controls and all Bot settings have their accepted Retro treatment.
+- Focused validation: Each remaining gap entry has a new reviewed reference; no inventory row is left without a Retro result; `node crates/acorn-web/scripts/desktop-chat-smoke.mjs`; the browser gates.
+- Handoff: Remove MTH-08B and mark MTH-09, MTH-09A and MTH-09B ready.
+
+## MTH-09 — Accept every theme in three browser engines
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-08B
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/results/browser.json`; image output in `target/theme-visual/after/`
 - Primary integration lock: Theme browser acceptance
-- Outcome: Check web root/subpath, fresh/reloaded/offline boot, cross-tab/editor behavior and the route-by-settings matrix. Accept each migrated existing theme and every accent only after all of its required before/after/diff comparisons pass; record per-theme verdicts. Add and remove a temporary fixture package to prove registry-driven discovery and preview coverage without app edits.
-- Focused validation: Chromium, Firefox and WebKit where available; keyboard/focus, zoom, contrast, forced colors, reduced motion and 320/390/768/1280 px layouts. Record unavailable rows as pending, never passed.
-- Handoff: Browser evidence plus an explicit bounded repair phase for any defect that cannot fit this slice.
+- Outcome: Each appearance and Grid accent has a recorded pass or fail for its complete Chromium, Firefox and WebKit matrix.
+- Focused validation: No missing after image, every nonzero difference reviewed by a person, and no baseline refreshed to obtain a pass.
+- Handoff: Remove MTH-09. A failure becomes a new bounded repair phase.
 
-## MTH-10 — Verify packaged macOS appearance
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: MTH-09; usable macOS ARM64 development bundle and local test workspace
-- Exact write set: `_assets/macos-acceptance/`, `_assets/visual-baseline/comparisons/macos/`, `settings-coverage.md`, `visual-regression.md`, this plan; named external system: local ACORN macOS ARM64 development bundle
-- Primary integration lock: Theme native acceptance
-- Outcome: Compare every migrated existing theme/accent against MTH-01E's macOS before images and require near-pixel-perfect acceptance. Confirm the same Retro artifact in packaged WebKit, startup, native-only settings, chat, popup/editor windows and offline local assets. Visually inspect native control boundaries without attempting to replace them.
-- Focused validation: Packaged app keyboard/zoom/layout and state matrix; record exact bundle revision and host. OS-owned dialogs assessed only for readable application entry controls.
-- Handoff: macOS evidence, separate from signing or release publication.
-
-## MTH-11 — Verify packaged Linux appearance
+## MTH-09A — Check themes under accessibility conditions
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-09; available Linux native development bundle and host
-- Exact write set: `_assets/linux-acceptance/`, `_assets/visual-baseline/comparisons/linux/`, `settings-coverage.md`, `visual-regression.md`, this plan; named external system: owner-provided Linux ACORN test host
-- Primary integration lock: Theme native acceptance
-- Outcome: Compare every migrated existing theme/accent against MTH-01F's Linux before images and require near-pixel-perfect acceptance. Check actual Linux webview rendering, fallback fonts, settings controls, focus, scrolling and offline assets on the chosen supported package/host. Do not infer native success from Chromium screenshots.
-- Focused validation: Same applicable settings matrix as macOS; record distribution, webview and bundle. Windows/Intel macOS remain deferred.
-- Handoff: Linux evidence or an explicit host prerequisite; no false cross-platform completion.
+- Prerequisites: MTH-08B
+- Exact write set: `crates/acorn-web/scripts/theme-conditions-smoke.mjs`, `crates/acorn-web/scripts/fixtures/theme-visual/results/conditions.json`
+- Primary integration lock: Theme browser acceptance
+- Outcome: Settings controls in every appearance stay usable by keyboard and under contrast, forced-colors, reduced-motion, zoom and narrow-width conditions.
+- Focused validation: The new smoke test in Chromium, Firefox and WebKit at 320, 390, 768 and 1280 px and at 200% zoom; an unavailable condition is recorded as pending.
+- Handoff: Remove MTH-09A. A failure becomes a new bounded repair phase.
 
-## MTH-12 — Enforce regression gates and enable the accepted theme
+## MTH-09B — Prove folder-only theme addition
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: MTH-09/10/11 accepted; remaining design decisions resolved; stable shared tree and build ownership
-- Exact write set: `Makefile`, `crates/acorn-web/build.rs`, `crates/acorn-web/Dioxus.toml`, `crates/acorn-web/themes/retro/theme.json`, `crates/acorn-web/themes/README.md`, `crates/acorn-web/README.md`, `crates/acorn-web/scripts/fixtures/theme-visual/`, `README.md`, `ARCHITECTURE.md`, generated theme outputs, this plan
+- Prerequisites: MTH-08B
+- Exact write set: `crates/acorn-web/scripts/theme-package-smoke.mjs`, `crates/acorn-web/scripts/fixtures/theme-package/theme.json`, `crates/acorn-web/scripts/fixtures/theme-package/tokens.css`
+- Primary integration lock: Theme browser acceptance
+- Outcome: A test adds and removes a temporary theme and finds it in startup, Settings, the map and Storybook without another authored edit.
+- Focused validation: Root and `/acorn/` builds, saved selection of a removed theme falling back safely, offline reload, and a clean `git status` after the test.
+- Handoff: Remove MTH-09B.
+
+## MTH-10 — Accept themes in the packaged macOS app
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-09; a macOS ARM64 bundle of the accepted revision
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/results/macos.json`; image output in `target/theme-visual/after/`; named external system: the local ACORN macOS ARM64 bundle
+- Primary integration lock: Theme native capture
+- Outcome: Every appearance has a recorded result against the macOS baseline, including startup, editor windows, offline assets and desktop-only settings.
+- Focused validation: Complete native comparison plus keyboard and zoom checks; bundle digest and host recorded; browser evidence is not reused.
+- Handoff: Remove MTH-10. A failure becomes a new bounded repair phase.
+
+## MTH-11 — Accept themes in the packaged Linux app
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-09; a Linux package of the accepted revision on the recorded host
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/results/linux.json`; image output in `target/theme-visual/after/`; named external system: the ACORN Linux desktop package on the recorded host
+- Primary integration lock: Theme native capture
+- Outcome: Every appearance has a recorded result against the Linux baseline, including fallback fonts, focus, scrolling and desktop-only settings.
+- Focused validation: Complete native comparison plus keyboard and zoom checks; package digest, distribution and webview recorded; macOS evidence is not reused.
+- Handoff: Remove MTH-11. A failure becomes a new bounded repair phase.
+
+## MTH-11A — Accept themes in the packaged Windows app
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-09; a Windows x86_64 bundle of the accepted revision on the recorded host
+- Exact write set: `crates/acorn-web/scripts/fixtures/theme-visual/results/windows.json`; image output in `target/theme-visual/after/`; named external system: the local ACORN Windows x86_64 bundle
+- Primary integration lock: Theme native capture
+- Outcome: Every appearance has a recorded result against the Windows baseline, including startup, editor windows, offline assets and desktop-only settings.
+- Focused validation: Complete native comparison plus keyboard, zoom and Windows contrast-theme checks; bundle digest, Windows build and WebView2 version recorded and equal to the reference environment; Chromium evidence is not reused.
+- Handoff: Remove MTH-11A. A failure becomes a new bounded repair phase.
+
+## MTH-12 — Add the theme regression gate
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-09, MTH-09A, MTH-09B
+- Exact write set: `Makefile`, `.github/workflows/acorn-web-pages.yml`, `.gitlab-ci.yml`, `crates/acorn-web/package.json`
 - Primary integration lock: CI/build
-- Outcome: Enforce the MTH-02A directory discovery/generation/drift checks and screenshot regression checks in normal development/release paths, verify watcher behavior under the complete package set, and preserve Retro's already available picker behavior without changing the user's default. Document authoring and baseline-review rules. Preserve baseline fixtures, images, hashes and accepted comparisons in durable repository test artifacts or an immutable artifact store before this plan is retired. All existing themes must already be accepted as discovered packages; retain the existing Dioxus release frontend.
-- Focused validation: `make web-lint`, `make web-test`, Storybook build/checks, release `web-pages` root/subpath packaging; serialize applicable Rust formatting/Clippy/tests and portability gates with the integration owner. Final checks must demonstrate no per-theme application edits for the temporary fixture package.
-- Handoff: Durable authoring/architecture documentation and verified theme. Retire this plan only after all remaining acceptance is satisfied; publication is separate work.
+- Outcome: Continuous integration rejects stale theme output, a broken folder-only addition and a visual change in a fast representative scene set.
+- Focused validation: The gate passes on the accepted revision, fails on a seeded one-pixel change and a stale registry, and reports its run time.
+- Handoff: Remove MTH-12.
+
+## MTH-13 — Document themes and retire the plan
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: MTH-10, MTH-11, MTH-11A, MTH-12; an owner-chosen archive for the baseline and result images
+- Exact write set: `crates/acorn-web/themes/README.md`, `crates/acorn-web/README.md`, `README.md`, `ARCHITECTURE.md`, `.wiki/refactors/modular-app-themes/`, `.wiki/refactors/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
+- Primary integration lock: Theme artifact contract
+- Outcome: Authors have one guide to add a theme and review its baseline, the evidence is archived, and the plan is retired.
+- Focused validation: A reader adds a sample theme from the guide alone; archived images match their recorded hashes; `make lint`; `make test`; planning wiki validation.
+- Handoff: Delete this folder and every index, network and lane entry.

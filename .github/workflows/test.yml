@@ -6,6 +6,7 @@ on:
 
 env:
   BUF_VERSION: "1.73.0"
+  PSSCRIPTANALYZER_VERSION: "1.24.0"
   YAMLLINT_VERSION: "1.37.1"
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-Dwarnings"
@@ -45,6 +46,11 @@ jobs:
         run: |
           pipx install "yamllint==${YAMLLINT_VERSION}"
           yamllint --version
+
+      # `make lint` skips the PowerShell check when PSScriptAnalyzer is missing, so CI installs it too.
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -RequiredVersion $env:PSSCRIPTANALYZER_VERSION -Scope CurrentUser -Force
 
       - name: Lint
         run: make lint

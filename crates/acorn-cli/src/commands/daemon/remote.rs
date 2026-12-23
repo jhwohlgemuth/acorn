@@ -1,27 +1,34 @@
-//! SSH delivery and host-side control for signed Linux daemon releases.
+//! SSH delivery and host-side control for signed Linux and Windows daemon releases.
+//!
+//! Linux hosts run `/bin/sh` scripts.
+//! Windows hosts run Windows PowerShell scripts passed as `-EncodedCommand`, which reads the same whether the SSH server's default shell is `cmd.exe` or PowerShell.
+//! Those scripts live in `assets/scripts/daemon`.
 
-use super::bundle;
+use super::{assets::HostScript, bundle};
 use crate::cli::arguments::DaemonCommand;
 use acorn::io::Remote;
-use acorn_cmd::{args, cmd};
+use acorn_cmd::{args, cmd, quote_powershell};
 use acorn_host::terminal::Label;
 use color_eyre::{eyre::eyre, Result};
-use data_encoding::HEXLOWER;
+use data_encoding::{BASE64, HEXLOWER};
 use fluent_uri::Uri;
 use ring::digest::{Context, SHA256};
 use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{self, Read};
 #[cfg(unix)]
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use tracing::info;
 
+/// Start of the line `acorn-cmd` logs for each command it runs.
+const COMMAND_LOG: &[u8] = b"=>  RUN ";
 const CONTROL: &str = "$HOME/.local/share/acorn/remote-control/acorn";
 const MAX_ARCHIVE_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_SIGNATURE_BYTES: u64 = 16 * 1024;
 const MAX_STDERR_BYTES: usize = 2048;
 pub(super) const MAX_VISIBLE_BYTES: usize = 1024 * 1024;
+pub(super) const WINDOWS_TARGET: &str = "x86_64-pc-windows-msvc";
 pub(super) struct Endpoint {
     pub(super) target: String,
     pub(super) port: Option<u16>,
@@ -29,6 +36,63 @@ pub(super) struct Endpoint {
 }
 pub(super) struct Staging(PathBuf);
 impl Endpoint {
+    /// Run the host's control copy of `acorn` with fixed daemon arguments.
+    ///
+    /// A Windows host installed only from its desktop has no control copy yet, so its active release's `acorn.exe` runs instead.
+    pub(super) fn control(&self, target: &str, arguments: &[OsString]) -> Result<()> {
+        let output = if target == WINDOWS_TARGET {
+            let quoted = arguments
+                .iter()
+                .map(|value| quote_powershell(&value.to_string_lossy()))
+                .collect::<io::Result<Vec<_>>>()
+                .map_err(|error| eyre!("Invalid daemon argument: {error}"));
+            quoted.and_then(|quoted| {
+                let script = HostScript::Control.call(&format!("-Arguments @({})", quoted.join(",")));
+                self.execute_powershell(&script, None, true)
+            })
+        } else {
+            let quoted = arguments
+                .iter()
+                .map(|value| quote(&value.to_string_lossy()))
+                .collect::<Vec<_>>()
+                .join(" ");
+            self.execute(&format!("exec \"{CONTROL}\" daemon {quoted}"), None, true)
+        };
+        output.map(|output| info!("{} {output}", Label::output()))
+    }
+    pub(super) fn execute(&self, script: &str, input: Option<&Path>, visible_stderr: bool) -> Result<String> {
+        self.execute_command(format!("exec /bin/sh -c {}", quote(script)), input, visible_stderr)
+    }
+    fn execute_command(&self, command: String, input: Option<&Path>, visible_stderr: bool) -> Result<String> {
+        let port = self.port.map_or_else(|| args![], |port| args!["-p", port.to_string()]);
+        let arguments = args!["-o", "BatchMode=yes", ..port, "--", self.target.as_str(), command];
+        let program = self.program.to_string_lossy();
+        let output = match input {
+            | Some(path) => cmd!(program.as_ref(), &arguments; stdin_file: path),
+            | None => cmd!(program.as_ref(), &arguments),
+        };
+        output.map_err(|error| eyre!("Cannot start SSH: {error}")).and_then(|output| {
+            output
+                .status
+                .success()
+                .then(|| {
+                    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+                    if visible_stderr {
+                        format!("{stdout}{}", visible_excerpt(&output.stderr))
+                    } else {
+                        stdout
+                    }
+                })
+                .ok_or_else(|| match stderr_excerpt(&output.stderr) {
+                    | Some(diagnostic) => eyre!("Remote command failed ({}): {diagnostic}", output.status),
+                    | None => eyre!("Remote command failed ({})", output.status),
+                })
+        })
+    }
+    /// Run a Windows PowerShell script on the host, reporting a failure as plain text on standard error.
+    pub(super) fn execute_powershell(&self, script: &str, input: Option<&Path>, visible_stderr: bool) -> Result<String> {
+        self.execute_command(powershell_command(script), input, visible_stderr)
+    }
     pub(super) fn parse(remote: &Remote) -> Result<Self> {
         Uri::parse(remote.as_ref())
             .map_err(|error| eyre!("Invalid SSH host: {error}"))
@@ -53,37 +117,30 @@ impl Endpoint {
                     })
             })
     }
-    pub(super) fn execute(&self, script: &str, input: Option<&Path>, visible_stderr: bool) -> Result<String> {
-        let port = self.port.map_or_else(|| args![], |port| args!["-p", port.to_string()]);
-        let arguments = args![
-            "-o",
-            "BatchMode=yes",
-            ..port,
-            "--",
-            self.target.as_str(),
-            format!("exec /bin/sh -c {}", quote(script))
-        ];
-        let program = self.program.to_string_lossy();
-        let output = match input {
-            | Some(path) => cmd!(program.as_ref(), &arguments; stdin_file: path),
-            | None => cmd!(program.as_ref(), &arguments),
-        };
-        output.map_err(|error| eyre!("Cannot start SSH: {error}")).and_then(|output| {
-            output
-                .status
-                .success()
-                .then(|| {
-                    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-                    if visible_stderr {
-                        format!("{stdout}{}", visible_excerpt(&output.stderr))
-                    } else {
-                        stdout
-                    }
-                })
-                .ok_or_else(|| match stderr_excerpt(&output.stderr) {
-                    | Some(diagnostic) => eyre!("Remote command failed ({}): {diagnostic}", output.status),
-                    | None => eyre!("Remote command failed ({})", output.status),
-                })
+    /// Stream a verified bundle to an owner-only directory on a Windows host, then verify, install and keep its `acorn.exe` there.
+    ///
+    /// The host's own `acorn.exe` activates the release and rolls back, as in a local install.
+    /// The control copy is replaced only after that succeeds; Windows refuses while the old copy runs, so that step retries and then only warns.
+    pub(super) fn transfer_windows(&self, name: &str, archive: &Path, signature: &Path, config: &Path) -> Result<()> {
+        let id = nanoid::nanoid!();
+        let make = HostScript::CreateTransfer.call(&format!("-Id '{id}'"));
+        let receive = |file: &str| HostScript::Receive.call(&format!("-Id '{id}' -Name '{file}'"));
+        let quoted = quote_powershell(&config.to_string_lossy()).map_err(|error| eyre!("Invalid daemon config path: {error}"));
+        let inputs = release_name(name).and(quoted);
+        inputs.and_then(|config| {
+            let result = self
+                .execute_powershell(&make, None, false)
+                .and_then(|_| self.execute_powershell(&receive(name), Some(archive), false))
+                .and_then(|_| self.execute_powershell(&receive(&format!("{name}.minisig")), Some(signature), false))
+                .and_then(|_| digest(archive).and_then(|archive_hash| digest(signature).map(|signature_hash| (archive_hash, signature_hash))))
+                .and_then(|(archive_hash, signature_hash)| {
+                    let hashes = format!("-ArchiveHash '{archive_hash}' -SignatureHash '{signature_hash}'");
+                    let script = HostScript::Install.call(&format!("-Id '{id}' -Name '{name}' {hashes} -Config {config}"));
+                    self.execute_powershell(&script, None, true)
+                });
+            let remove = HostScript::RemoveTransfer.call(&format!("-Id '{id}'"));
+            let cleanup = self.execute_powershell(&remove, None, false);
+            result.and_then(|output| cleanup.map(|_| info!("{} {output}", Label::output())))
         })
     }
 }
@@ -178,6 +235,15 @@ fn download(url: &str, path: &Path, max_bytes: u64) -> Result<()> {
             })
         })
 }
+/// Remote command line that runs `script` in Windows PowerShell, turning a terminating error into text and exit code 1.
+pub(super) fn powershell_command(script: &str) -> String {
+    let guarded = HostScript::Run.call(&format!("-Command {{\n{script}\n}}"));
+    let bytes = guarded.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>();
+    format!(
+        "powershell.exe -NoLogo -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand {}",
+        BASE64.encode(&bytes)
+    )
+}
 pub(super) fn quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\"'\"'"))
 }
@@ -204,6 +270,13 @@ pub(super) fn release_base(override_url: Option<&str>) -> Result<&str> {
                 .ok_or_else(|| eyre!("Release URL must be an absolute HTTPS URL"))
         })
 }
+/// Require a bundle file name that needs no quoting inside a script.
+fn release_name(name: &str) -> Result<()> {
+    let plain = name
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'));
+    plain.then_some(()).ok_or_else(|| eyre!("Bundle file name has unexpected characters"))
+}
 /// Execute fixed daemon management commands on the SSH host.
 pub(super) fn run(command: &DaemonCommand, remote: &Remote, offline: bool) -> Result<()> {
     Endpoint::parse(remote).and_then(|endpoint| match command {
@@ -212,29 +285,20 @@ pub(super) fn run(command: &DaemonCommand, remote: &Remote, offline: bool) -> Re
             bundle,
             release_url,
             linger,
-        } => config
-            .to_string_lossy()
-            .starts_with('/')
-            .then_some(())
-            .ok_or_else(|| eyre!("Remote daemon config must be an absolute Linux path"))
-            .and_then(|()| target(&endpoint))
-            .and_then(|target| stage(bundle.as_deref(), release_url.as_deref(), target, offline))
-            .and_then(|(_staging, archive, signature)| {
+        } => target(&endpoint)
+            .and_then(|target| validate_install(target, config, *linger).map(|()| target))
+            .and_then(|target| stage(bundle.as_deref(), release_url.as_deref(), target, offline).map(|staged| (target, staged)))
+            .and_then(|(target, (_staging, archive, signature))| {
                 let name = archive
                     .file_name()
                     .and_then(|value| value.to_str())
                     .ok_or_else(|| eyre!("Staged bundle has no name"));
-                name.and_then(|name| transfer(&endpoint, name, &archive, &signature, config, *linger))
+                name.and_then(|name| match target {
+                    | WINDOWS_TARGET => endpoint.transfer_windows(name, &archive, &signature, config),
+                    | _ => transfer(&endpoint, name, &archive, &signature, config, *linger),
+                })
             }),
-        | _ => control_arguments(command).and_then(|arguments| {
-            let quoted = arguments
-                .iter()
-                .map(|value| quote(&value.to_string_lossy()))
-                .collect::<Vec<_>>()
-                .join(" ");
-            let script = format!("exec \"{CONTROL}\" daemon {quoted}");
-            endpoint.execute(&script, None, true).map(|output| info!("{} {output}", Label::output()))
-        }),
+        | _ => control_arguments(command).and_then(|arguments| target(&endpoint).and_then(|target| endpoint.control(target, &arguments))),
     })
 }
 pub(super) fn stage(bundle_path: Option<&Path>, release_url: Option<&str>, target: &str, offline: bool) -> Result<(Staging, PathBuf, PathBuf)> {
@@ -291,9 +355,17 @@ pub(super) fn stage(bundle_path: Option<&Path>, release_url: Option<&str>, targe
             .map(|()| (staging, archive, signature))
     })
 }
+/// First lines of a failed command's standard error, without the commands the host's `acorn` logs before its error.
 pub(super) fn stderr_excerpt(stderr: &[u8]) -> Option<String> {
-    let prefix = stderr.get(..stderr.len().min(MAX_STDERR_BYTES)).unwrap_or_default();
-    let decoded = String::from_utf8_lossy(prefix);
+    let bounded = stderr.get(..stderr.len().min(MAX_VISIBLE_BYTES)).unwrap_or_default();
+    let messages = bounded
+        .split_inclusive(|byte| *byte == b'\n')
+        .filter(|line| !line.windows(COMMAND_LOG.len()).any(|window| window == COMMAND_LOG))
+        .flatten()
+        .copied()
+        .take(MAX_STDERR_BYTES)
+        .collect::<Vec<_>>();
+    let decoded = String::from_utf8_lossy(&messages);
     let lower = decoded.to_ascii_lowercase();
     let sensitive = ["authorization", "bearer", "token", "password", "secret", "private key", "piv pin"]
         .iter()
@@ -311,13 +383,25 @@ pub(super) fn stderr_excerpt(stderr: &[u8]) -> Option<String> {
     };
     (!excerpt.is_empty()).then_some(excerpt)
 }
+/// Release target of the SSH host.
+///
+/// A host without `/bin/sh`, or one whose `uname` names a Windows port, is asked again through Windows PowerShell.
+/// When that also fails, the first answer is reported.
 pub(super) fn target(endpoint: &Endpoint) -> Result<&'static str> {
-    endpoint.execute("uname -s; uname -m", None, false).and_then(|output| {
+    let posix = endpoint.execute("uname -s; uname -m", None, false).and_then(|output| {
         let mut lines = output.lines();
         match (lines.next(), lines.next(), lines.next()) {
             | (Some("Linux"), Some("x86_64"), None) => Ok("x86_64-unknown-linux-musl"),
             | (Some("Linux"), Some("aarch64" | "arm64"), None) => Ok("aarch64-unknown-linux-musl"),
             | _ => Err(eyre!("Unsupported remote daemon target: {}", output.trim())),
+        }
+    });
+    posix.or_else(|error| {
+        let script = HostScript::Detect.call("");
+        match endpoint.execute_powershell(&script, None, false).as_deref().map(str::trim) {
+            | Ok("Windows AMD64") => Ok(WINDOWS_TARGET),
+            | Ok(other) if other.starts_with("Windows ") => Err(eyre!("Unsupported remote daemon target: {other}")),
+            | _ => Err(error),
         }
     })
 }
@@ -354,6 +438,19 @@ pub(super) fn transfer(endpoint: &Endpoint, name: &str, archive: &Path, signatur
         let cleanup = endpoint.execute(&format!("rm -rf \"{remote_dir}\""), None, false);
         result.and_then(|output| cleanup.map(|_| info!("{} {output}", Label::output())))
     })
+}
+/// Check the host-side configuration path and options against the detected target before any transfer.
+pub(super) fn validate_install(target: &str, config: &Path, linger: bool) -> Result<()> {
+    let path = config.to_string_lossy();
+    let drive = path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+    let windows_path = drive && matches!(path.get(1..3), Some(":\\" | ":/"));
+    match (target == WINDOWS_TARGET, linger) {
+        | (true, true) => Err(eyre!("--linger applies only to Linux")),
+        | (true, false) if windows_path => Ok(()),
+        | (false, _) if path.starts_with('/') => Ok(()),
+        | (true, false) => Err(eyre!("Remote daemon config must be an absolute Windows path")),
+        | (false, _) => Err(eyre!("Remote daemon config must be an absolute Linux path")),
+    }
 }
 pub(super) fn visible_excerpt(stderr: &[u8]) -> String {
     let prefix = stderr.get(..stderr.len().min(MAX_VISIBLE_BYTES)).unwrap_or_default();

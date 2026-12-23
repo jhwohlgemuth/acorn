@@ -12,7 +12,7 @@ pub use execution::{
     ProcessStatus, ProcessTermination,
 };
 pub use process::CommandOutput;
-pub use runtime::{command_string, find_executable, parse_sh, CommandSpec};
+pub use runtime::{command_string, find_executable, parse_sh, quote_powershell, CommandSpec};
 
 #[doc(hidden)]
 pub mod __private {

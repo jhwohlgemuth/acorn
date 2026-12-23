@@ -5,6 +5,7 @@ use acorn_acre::JobId;
 use acorn_service::{InvocationContext, JobTrigger, MethodName, POLICY_DENIED};
 use core::net::SocketAddr;
 use serde_json::json;
+use std::fs;
 use std::net::TcpListener;
 use tempfile::TempDir;
 

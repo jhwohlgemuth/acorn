@@ -1,6 +1,7 @@
 //! Local daemon lifecycle and authenticated job control.
+mod assets;
 pub(crate) mod bundle;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 mod install;
 mod remote;
 use crate::cli::arguments::DaemonCommand;
@@ -60,9 +61,9 @@ fn client(config: Option<&Path>) -> Result<JsonRpcClient> {
 fn config_path(override_path: Option<&Path>) -> Result<PathBuf> {
     override_path.map_or_else(
         || {
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             let active = install::active_directory();
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(any(target_os = "linux", windows)))]
             let active: Result<Option<PathBuf>> = Ok(None);
             active.and_then(|directory| {
                 directory.map_or_else(
@@ -78,9 +79,9 @@ fn lifecycle(action: &str, config: Option<&Path>, linger: bool) -> Result<()> {
     let active = if action == "install" {
         Ok(None)
     } else {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         let result = install::active_directory();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", windows)))]
         let result: Result<Option<PathBuf>> = Ok(None);
         result
     };
@@ -107,13 +108,13 @@ fn lifecycle(action: &str, config: Option<&Path>, linger: bool) -> Result<()> {
         })
         .and_then(|status| status.success().then_some(()).ok_or_else(|| eyre!("acornd {action} failed: {status}")))
         .and_then(|()| {
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             let cleared = if action == "uninstall" || action == "install" {
                 install::clear_active()
             } else {
                 Ok(())
             };
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(any(target_os = "linux", windows)))]
             let cleared = Ok(());
             cleared
         })
@@ -189,9 +190,9 @@ async fn run_local(command: &DaemonCommand) -> Result<()> {
             | Some(_) => Err(eyre!("--release-url requires --host")),
             | None => match bundle {
                 | Some(bundle) => {
-                    #[cfg(target_os = "linux")]
+                    #[cfg(any(target_os = "linux", windows))]
                     let result = install::run(bundle, config, *linger).await;
-                    #[cfg(not(target_os = "linux"))]
+                    #[cfg(not(any(target_os = "linux", windows)))]
                     let result = {
                         let _ = bundle;
                         Err(eyre!("Signed bundle activation awaits this platform's release bundle"))

@@ -28,8 +28,8 @@ crates=(
     acorn-server
     acorn-wasm
     acorn-tui
-    acorn-cli
     acorn-daemon
+    acorn-cli
 )
 
 cargo xtask check-release-crates "${crates[@]}"

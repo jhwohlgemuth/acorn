@@ -8,13 +8,15 @@ use minisign_verify::{PublicKey, Signature};
 use ring::digest::{Context, SHA256};
 use serde::Deserialize;
 use std::fs::File;
+#[cfg(any(target_os = "linux", windows, test))]
+use std::fs::OpenOptions;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
 #[cfg(all(unix, any(target_os = "linux", test)))]
-use std::{fs::OpenOptions, os::unix::fs::OpenOptionsExt};
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 use tar::Archive;
 
-const PUBLIC_KEY: &str = include_str!("../../../assets/acornd-release.pub");
+const PUBLIC_KEY: &str = include_str!("../../../../assets/acornd-release.pub");
 const MAX_BUNDLE_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_BINARY_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_MANIFEST_BYTES: u64 = 16 * 1024;
@@ -117,7 +119,7 @@ pub(crate) fn read_signature(path: &Path) -> Result<String> {
 }
 
 /// Extract the already verified binaries from the same open archive handle.
-#[cfg(all(unix, any(target_os = "linux", test)))]
+#[cfg(any(target_os = "linux", windows, test))]
 pub(crate) fn extract_verified(archive: &mut File, directory: &Path) -> Result<()> {
     archive
         .seek(SeekFrom::Start(0))
@@ -131,13 +133,14 @@ pub(crate) fn extract_verified(archive: &mut File, directory: &Path) -> Result<(
                         entry
                             .map_err(|error| eyre!("Cannot read verified bundle member: {error}"))
                             .and_then(|mut entry| match entry.path_bytes().as_ref() {
-                                | b"acorn" | b"acornd" => {
+                                | b"acorn" | b"acornd" | b"acorn.exe" | b"acornd.exe" => {
                                     let name = String::from_utf8_lossy(entry.path_bytes().as_ref()).into_owned();
                                     let path = directory.join(&name);
-                                    OpenOptions::new()
-                                        .write(true)
-                                        .create_new(true)
-                                        .mode(0o700)
+                                    let mut options = OpenOptions::new();
+                                    options.write(true).create_new(true);
+                                    #[cfg(unix)]
+                                    options.mode(0o700);
+                                    options
                                         .open(&path)
                                         .and_then(|mut file| std::io::copy(&mut entry, &mut file).and_then(|_| file.sync_all()))
                                         .map_err(|error| eyre!("Cannot extract verified binary {}: {error}", path.display()))
@@ -324,129 +327,4 @@ fn validate_contents(contents: Contents, expected_version: &str, expected_target
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use flate2::write::GzEncoder;
-    use flate2::Compression;
-    use minisign::KeyPair;
-    use serde_json::json;
-    #[cfg(unix)]
-    use std::fs;
-    use std::io::{Cursor, Write};
-    use tar::{Builder, Header};
-
-    fn append(builder: &mut Builder<GzEncoder<Vec<u8>>>, name: &str, bytes: &[u8]) {
-        let mut header = Header::new_gnu();
-        header.as_mut_bytes().get_mut(..name.len()).unwrap().copy_from_slice(name.as_bytes());
-        header.set_size(bytes.len() as u64);
-        header.set_mode(0o755);
-        header.set_cksum();
-        builder.append(&header, bytes).unwrap();
-    }
-
-    fn bundle(version: &str, target: &str, members: &[(&str, &[u8])]) -> Vec<u8> {
-        let manifest = json!({
-            "formatVersion": 1,
-            "version": version,
-            "target": target,
-            "binaries": members.iter().map(|(name, bytes)| json!({
-                "name": name,
-                "sha256": HEXLOWER.encode(ring::digest::digest(&SHA256, bytes).as_ref()),
-                "size": bytes.len(),
-            })).collect::<Vec<_>>(),
-        });
-        let encoder = GzEncoder::new(Vec::new(), Compression::default());
-        let mut builder = Builder::new(encoder);
-        append(&mut builder, "manifest.json", &serde_json::to_vec(&manifest).unwrap());
-        for (name, bytes) in members {
-            append(&mut builder, name, bytes);
-        }
-        builder.into_inner().unwrap().finish().unwrap()
-    }
-
-    fn signed(bytes: &[u8]) -> (PublicKey, String) {
-        let keys = KeyPair::generate_unencrypted_keypair().unwrap();
-        let public = PublicKey::decode(&keys.pk.to_box().unwrap().into_string()).unwrap();
-        let signature = minisign::sign(Some(&keys.pk), &keys.sk, Cursor::new(bytes), Some("ACORN test"), None)
-            .unwrap()
-            .into_string();
-        (public, signature)
-    }
-
-    fn verify(bytes: &[u8], key: &PublicKey, signature: &str, version: &str) -> Result<BundleManifest> {
-        verify_with_key(&mut Cursor::new(bytes), signature, version, "x86_64-unknown-linux-musl", key)
-    }
-
-    #[test]
-    fn pinned_public_key_parses() {
-        assert!(PublicKey::decode(PUBLIC_KEY).is_ok());
-    }
-
-    #[test]
-    fn accepts_signed_complete_bundle() {
-        let bytes = bundle("0.6.3", "x86_64-unknown-linux-musl", &[("acorn", b"cli"), ("acornd", b"daemon")]);
-        let (key, signature) = signed(&bytes);
-        assert_eq!(verify(&bytes, &key, &signature, "0.6.3").unwrap().version, "0.6.3");
-    }
-
-    #[test]
-    fn rejects_wrong_key_and_changed_archive() {
-        let bytes = bundle("0.6.3", "x86_64-unknown-linux-musl", &[("acorn", b"cli"), ("acornd", b"daemon")]);
-        let (_, signature) = signed(&bytes);
-        let (wrong_key, _) = signed(&bytes);
-        assert!(verify(&bytes, &wrong_key, &signature, "0.6.3").is_err());
-        let (key, signature) = signed(&bytes);
-        let mut changed = bytes;
-        *changed.get_mut(12).unwrap() ^= 1;
-        assert!(verify(&changed, &key, &signature, "0.6.3").is_err());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn extracts_from_the_verified_handle_after_path_replacement() {
-        let bytes = bundle(
-            "0.6.3",
-            "x86_64-unknown-linux-musl",
-            &[("acorn", b"original cli"), ("acornd", b"original daemon")],
-        );
-        let (key, signature) = signed(&bytes);
-        let temporary = tempfile::tempdir().unwrap();
-        let path = temporary.path().join("bundle.tar.gz");
-        fs::write(&path, &bytes).unwrap();
-        let mut handle = File::open(&path).unwrap();
-        verify_with_key(&mut handle, &signature, "0.6.3", "x86_64-unknown-linux-musl", &key).unwrap();
-        fs::rename(&path, temporary.path().join("verified.tar.gz")).unwrap();
-        fs::write(&path, b"replacement").unwrap();
-        extract_verified(&mut handle, temporary.path()).unwrap();
-        assert_eq!(fs::read(temporary.path().join("acorn")).unwrap(), b"original cli");
-        assert_eq!(fs::read(temporary.path().join("acornd")).unwrap(), b"original daemon");
-    }
-
-    #[test]
-    fn rejects_missing_member_version_and_target() {
-        let bytes = bundle("0.6.3", "x86_64-unknown-linux-musl", &[("acorn", b"cli")]);
-        let (key, signature) = signed(&bytes);
-        assert!(verify(&bytes, &key, &signature, "0.6.3").is_err());
-        let bytes = bundle("0.6.3", "x86_64-unknown-linux-musl", &[("acorn", b"cli"), ("acornd", b"daemon")]);
-        let (key, signature) = signed(&bytes);
-        assert!(verify(&bytes, &key, &signature, "0.6.4").is_err());
-        assert!(verify_with_key(&mut Cursor::new(&bytes), &signature, "0.6.3", "aarch64-unknown-linux-musl", &key).is_err());
-    }
-
-    #[test]
-    fn rejects_signed_path_traversal_and_checksum_mismatch() {
-        let bytes = bundle("0.6.3", "x86_64-unknown-linux-musl", &[("../acorn", b"cli"), ("acornd", b"daemon")]);
-        let (key, signature) = signed(&bytes);
-        assert!(verify(&bytes, &key, &signature, "0.6.3").is_err());
-        let mut bytes = bundle("0.6.3", "x86_64-unknown-linux-musl", &[("acorn", b"cli"), ("acornd", b"daemon")]);
-        let mut expanded = Vec::new();
-        GzDecoder::new(Cursor::new(&bytes)).read_to_end(&mut expanded).unwrap();
-        let location = expanded.windows(3).position(|window| window == b"cli").unwrap();
-        *expanded.get_mut(location).unwrap() ^= 1;
-        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
-        encoder.write_all(&expanded).unwrap();
-        bytes = encoder.finish().unwrap();
-        let (key, signature) = signed(&bytes);
-        assert!(verify(&bytes, &key, &signature, "0.6.3").unwrap_err().to_string().contains("checksum"));
-    }
-}
+mod tests;

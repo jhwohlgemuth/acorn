@@ -1,7 +1,7 @@
 #[cfg(feature = "shell-lint")]
 use crate::runtime::Severity as CmdSeverity;
 use crate::{
-    command_exists,
+    command_exists, quote_powershell,
     runtime::{redact, redact_args},
     tests::utils::{echo_args, echo_bin, exit_args, exit_bin, pwsh_is_healthy, sh_echo, stderr_args, stderr_bin},
     CancellationToken, CaptureLimits, CommandError, CommandOutput, CommandSpec, ExecutionOptions, ProcessTermination,
@@ -618,6 +618,14 @@ mod cmd_macro {
         let status = cmd!(status exit_bin(), exit_args(42)).expect("exit code");
         assert!(!status.success());
     }
+}
+#[test]
+fn test_quote_powershell_doubles_every_single_quote() {
+    assert_eq!(quote_powershell("a'b").unwrap(), "'a''b'");
+    assert_eq!(quote_powershell("a\u{2019}; b").unwrap(), "'a\u{2019}\u{2019}; b'");
+    assert_eq!(quote_powershell("$env:X `n").unwrap(), "'$env:X `n'");
+    assert!(quote_powershell("a\"b").is_err());
+    assert!(quote_powershell("a\nb").is_err());
 }
 #[test]
 fn test_redact() {

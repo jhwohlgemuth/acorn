@@ -1,6 +1,9 @@
 //! Command runtime and process specifications
 use crate::execution::{self, CaptureLimits, CommandError, ExecutionOptions, ExecutionResult, ProcessTermination};
-use core::{iter::once, time::Duration};
+use core::{
+    iter::{once, repeat_n},
+    time::Duration,
+};
 #[cfg(feature = "shell-lint")]
 use shuck_linter::{lint, AnalysisRequest, Diagnostic, LinterSettings, Severity as LintSeverity, ShellDialect};
 #[cfg(feature = "shell-lint")]
@@ -349,6 +352,21 @@ pub fn parse_sh(cmd: &str) -> io::Result<(String, Vec<String>)> {
                 | None => Err(io::Error::other("empty command string")),
             }
         })
+}
+/// Quote `value` as one PowerShell argument for a native program.
+///
+/// PowerShell treats typographic single quotes as quotes too, so all of them are doubled.
+pub fn quote_powershell(value: &str) -> io::Result<String> {
+    if value.contains('"') || value.chars().any(char::is_control) {
+        let message = "PowerShell arguments must not contain double quotes or control characters";
+        Err(io::Error::new(io::ErrorKind::InvalidInput, message))
+    } else {
+        let doubled = value.chars().flat_map(|character| {
+            let quote = matches!(character, '\'' | '\u{2018}'..='\u{201B}');
+            repeat_n(character, if quote { 2 } else { 1 })
+        });
+        Ok(format!("'{}'", doubled.collect::<String>()))
+    }
 }
 /// Remove registry authorization details from diagnostic text.
 pub fn redact(value: &str) -> String {

@@ -24,7 +24,7 @@ DCK is the highest-priority plan as of 2026-12-22, followed by RDO. See the [por
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
 - [Mint persistent names for research activities](rad-activity-identifiers.md) — Mintability is characterized; owner decisions on namespace authority, mintability compatibility and stability gate derivation, configuration and crosswalk emission.
-- [Add read-only dPID research-object support](dpid-research-object-support.md) — Resolver/trust fixtures, PID/RO-Crate model and read-only adapters remain.
+- [Add read-only dPID research-object support](dpid-research-object-support.md) — Resolver fixtures, the portable identifier, RO-Crate mapping, resolver client, gather and import remain.
 - [Pilot optional CEL metadata validation profiles](cel-validation-profile-pilot.md) — Rule owner, representative corpus and enforceable runtime budgets before optional CEL integration.
 - [Azure Cosmos DB bucket downloads](azure-cosmos-buckets.md) — Named consumer/container and SDK qualification before Cosmos integration.
 - [Release-gated Beam inference integration](beam-inference-integration.md) — Verified model release/license/serving contract before Beam fixtures or integration.
@@ -35,7 +35,7 @@ DCK is the highest-priority plan as of 2026-12-22, followed by RDO. See the [por
 - [Power Automate Teams workflow bot](powerautomate-teams-bot/index.md) — Owner-only slice exists; PAB-02 interaction/privacy gate then governed solution, durable effects and pilot release.
 - [Intake approval pilot acceptance and cutover](powerapps-jsonl-intake/approval-release/index.md) — Participant/usability, role denial and real service-fault evidence before explicitly approved cutover.
 - [Shared Power Platform intake deployment](powerapps-jsonl-intake/shared-deployment/index.md) — PA-41A and named environment, owners, DLP/licensing/roles/storage policy before shared deployment.
-- [Windows acornd service, bundle, and acceptance](acornd-windows.md) — Windows SCM, registration, local control and the signed release bundle are accepted; signed activation and SSH remain.
+- [Windows acornd service, bundle, and acceptance](acornd-windows.md) — Windows SCM, registration, local control and signed bundle activation are accepted; SSH acceptance remains.
 - [Headless CI SharePoint JSONL download](sharepoint-headless-ci-download/index.md) — Shared auth exists; SPD-26 accepted capture/native handoff and tenant federation approval precede HCI.
 
 ## Acceptance and deferred work

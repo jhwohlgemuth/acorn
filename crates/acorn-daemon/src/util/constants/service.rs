@@ -4,12 +4,16 @@
 pub(crate) const DESCRIPTION: &str = "Serves ACORN APIs and configured jobs for one user. [Managed by ACORN]";
 /// Service display name.
 pub(crate) const DISPLAY_NAME: &str = "ACORN persistent service";
+/// Integrity-level groups of a process that already runs with administrator rights: high and system.
+pub(crate) const ELEVATED_LEVELS: [&str; 2] = ["S-1-16-12288", "S-1-16-16384"];
 /// Elevated script exit code: the credential prompt was cancelled.
 pub(crate) const EXIT_CREDENTIAL_CANCELLED: i32 = 12;
 /// Elevated script exit code: an earlier service is still marked for deletion.
 pub(crate) const EXIT_DELETE_PENDING: i32 = 13;
 /// Elevated script exit code: another registration step failed; the elevated window shows why.
 pub(crate) const EXIT_FAILED: i32 = 20;
+/// Elevated script exit code: the account's password is needed, but an SSH session cannot show the credential prompt.
+pub(crate) const EXIT_NEEDS_DESKTOP: i32 = 15;
 /// Elevated script exit code: Windows did not keep the `SeServiceLogonRight` user right that install granted.
 pub(crate) const EXIT_NO_LOGON_RIGHT: i32 = 10;
 /// Elevated script exit code: the service was registered but did not start, usually because Windows rejected the password.
@@ -41,3 +45,5 @@ pub(crate) const SERVICE_KEY: &str = r"HKLM:\SYSTEM\CurrentControlSet\Services\a
 pub(crate) const SERVICE_NAME: &str = "acornd";
 /// Default service SACL, auditing failed access by anyone.
 pub(crate) const SERVICE_SACL: &str = "S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)";
+/// Environment variable the OpenSSH server sets for every session.
+pub(crate) const SSH_SESSION: &str = "SSH_CONNECTION";

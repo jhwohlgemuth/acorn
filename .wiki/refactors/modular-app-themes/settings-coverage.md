@@ -1,49 +1,50 @@
 # Retro settings coverage contract
 
-Owner requirement, November 30: every control across all pages' settings sections must use Retro. Retro is now an active hard-coded production appearance, but this document remains an initial source-based inventory, not completed coverage or acceptance. MTH-01 must enumerate exact route/control/state rows against the current production app before package extraction; changes to routes invalidate the corresponding inventory rows.
+This contract belongs to the [modular theme plan](index.md). The owner requires every control in every settings section, on every page, to use Retro. The table below is a source inventory reviewed 2026-12-23 at `cca3b1bf`. It shows where to look; it is not evidence that a control was inspected. MTH-01 turns it into exact rows.
 
-The same inventory also defines the settings portion of the mandatory [existing-theme screenshot baseline](visual-regression.md). Capture each applicable control/state before refactoring for Dark, Light, USWDS and every Grid accent, then compare matched production images after migration. Retro's new design approval cannot authorize visual changes to existing themes or replace their before-image evidence.
+The same rows define the settings part of the [screenshot baseline](visual-regression.md) for Dark, Light, USWDS and each Grid accent. Owner approval of a Retro change never approves a change to another theme.
 
-## Discovery and evidence
+## Finding every control
 
-Enumerate routes from `src/ui.rs` and `Tool::slug` in `src/operations.rs`. Inspect actual rendered settings, including controls under labels other than the literal word Settings. Supplement that with source searches for `settings-section`, `tool-settings`, `result-settings`, `dashboard-settings`, `graph-settings`, `oakley-settings`, map settings and shared `ChoiceField`/`ToggleField` consumers. Text matching alone is not a coverage proof. Dioxus owns the production controls and interactions. HTML Storybook specimens support design review but cannot substitute for exercising rendered Dioxus controls; the existing map is tested through its current React bridge. No new React implementation is required for this inventory.
+List routes from the `Route` enum in `src/ui.rs` and tools from `Tool` in `src/operations.rs`. Then inspect the rendered app, because some configuration controls do not sit under a heading called Settings. Source searches for `settings-section`, `tool-settings`, `result-settings`, `dashboard-settings`, `graph-settings`, `planning-settings`, `oakley-settings` and the shared field components support that inspection but do not prove coverage. Storybook specimens help design review and do not replace the production controls.
 
-| Surface | Inspected entrypoints | Controls and conditional branches to enumerate |
+Paths are relative to `crates/acorn-web/`. Entries name components rather than lines so they survive edits.
+
+| Surface | Source | Controls and conditions to list |
 | --- | --- | --- |
-| Global Settings | `src/ui.rs:717–856` | Appearance tiles, Grid accents, syntax theme choices, reset; data display toggles; browser storage status/export/delete/recovery; repository access credentials; recent bucket inputs; release/Skill controls. |
-| Review/activity and metadata-standard checks | `src/ui.rs:1773–1854`, `src/results/mod.rs` | Standard/format choices, skip-all and individual check groups, readability metric/threshold, vocabulary matching; native check options and result severity/sort/filter sections after actual fixture results. |
-| Format | `src/ui.rs:1782–1801,1842–1854` | Standard-specific allowed format choices and vocabulary matching; changing the standard changes which controls/options exist. |
-| Crosswalk | `src/ui.rs:1802–1816,1867+` | Input/output standards/formats, import seeds, contact code editor, identifier field, inline help and warnings. |
-| Readability, Diff, Inspect, FAIR, Big-O | `src/ui.rs:1778–1781,1855–1866`, `src/results/mod.rs` | Metric/threshold, diff format and operation filters, identifier choices, metadata standard, input-mode choices, symbol-assumption editor, error/result-dependent sections. |
-| Discovery and other routes without a tool Settings panel | `src/ui.rs:1773`, route and Tool inventory | Explicitly record the conditional absence of that panel; inspect any result settings/adjacent configuration. Absence is not assumed for the entire route. |
-| Result panels | `src/results/mod.rs:233,317,452,637,786` | Patch-operation filters, counts, severity/type filters, sort, search and optional sections rendered only when result counts exceed one. |
-| Portfolio and Dashboard | `src/workspace.rs:647–659`, remaining workspace filters | Original/A–Z/Z–A sort, free placement, restore hidden, reset, disabled/loading and all-hidden states; loaded-file/result filters. |
-| Research graph | `src/research_graph.rs:577–610,781,821` | Search/regex/case/error, entity/relationship types, sorting, OFF/ON neighborhood, focus radius, entity/edge tab settings, empty matches. |
-| Geospatial | `geospatial/src/map.css`, `geospatial/src/map.tsx` and imported local controls | Basemap/layer choices, provider options and token fields, local data/CZML controls, selected/checked states, popover/dialog placement, zoom and unavailable/offline states. Enumerate exact component owners in MTH-01. |
-| Oakley | `src/desktop_chat/mod.rs:109` onward and remaining settings body | Context, transport, provider/endpoint/model/profile controls, saved credentials, offline and permissions, conditional transport sections, busy/disabled/native-unavailable states. |
-| Desktop/Host | `src/host.rs`, `src/host/{local,mcp,credentials,model,report,server,daemon,transfer,export,provision,extension,intake,prerequisite}.rs`, `src/bot.rs` | Every application-owned settings subsection, provider-specific form, choice/toggle, masked input, progress/cancel, preview/apply/save control and errors. Include nested modules below these roots. |
-| Nested host workflows | `src/host/local/{configuration,doctor,enrichment,fixes,repository,snapshot}.rs`; `src/host/intake/{capture,delivery,drafts,gather,graduation,remote,resolve,search}.rs`; `src/host/provision/{bot,runner}.rs`; `src/host/model/metadata.rs`; `src/host/extension/automation.rs` | Enumerate conditional/native-only fields and all state branches. Use local mocked responses for visual tests; no operation authority follows from a theme test. |
-| Other pages and popouts | Current route inventory, standalone editor, export/install/Skill/about views | Mark exact no-settings cases only after inspection. Check popout inheritance, any configuration disclosures and controls added since this inventory. |
+| Global Settings | `src/ui.rs`: `InfoPage` | Appearance tiles, Grid accents, syntax themes and reset; data display toggles; storage status, export, delete and recovery; repository credentials; recent bucket inputs |
+| Shared fields | `src/ui.rs`: `ChoiceField`, `SegmentedChoice`, `ToggleField`, `NumberStepper`, `StandardField`, `SkippedFoldersField`, `FileInput`, `UrlFileInput` | Every option length, selected, disabled, invalid and keyboard state |
+| Tool settings | `src/ui.rs`: `ToolWorkspace`, `ReadabilityControls`, `BigOInputMode` | Activity, Standard, Crosswalk, FAIR, Readability, Diff, Discover, Format, Inspect and Big-O; options that change with the standard, format or metric; record why a tool has no settings panel |
+| Templates | `src/ui.rs`: `TemplatePicker`, `TemplatePrompt` | Choice, prompt fields, validation and disabled states |
+| Result panels | `src/results/mod.rs`: `ResultView`, `Validation`, `Fair`, `Difference`, `Discovery`, `SeverityFilters`, `DiagnosticSortControls`, `ResultSearch` | Filters, counts, search and sort, including sections that appear only for some result counts |
+| Portfolio and Dashboard | `src/workspace.rs`: `Portfolio`, `BucketSources`, `LoadedFiles`, `Loader`, `TagFilter`, `RefreshConflicts` | Sort, placement, hidden cards and reset; bucket sources and storage modes; loading, empty and conflict states |
+| Planning | `src/planning/`: `overview.rs`, `phases.rs`, `search.rs`, `network.rs` | Filters, sort, grouping, search modifiers, network options and empty states |
+| Research graph | `src/research_graph.rs`: `ResearchGraphPage` | Search, regex and case; type filters; sort; neighborhood and focus radius; empty matches and errors |
+| Geospatial | `geospatial/src/` and `geospatial/src/map.css` | Basemap, layer and provider options; token fields; local data and CZML; dialogs, offline and unavailable states |
+| Oakley | `src/desktop_chat/mod.rs`: `OakleySettings`, `OakleyToggle`; `src/desktop_chat/setup.rs`: `ServiceSetup` | Context, transport, provider, endpoint, model and profile; credentials; permissions; service setup; busy and unavailable states |
+| Bot | `src/bot.rs`; `src/host/provision/`: `bot.rs`, `runner.rs` | Every configuration, provisioning, progress and error control |
+| Desktop host | `src/host/`: `credentials`, `daemon`, `export`, `extension`, `intake`, `local`, `mcp`, `model`, `prerequisite`, `provision`, `report`, `server`, `transfer` | Provider forms, choices, masked fields, preview, apply, progress, cancel and errors |
+| Nested host sections | `src/host/extension/` (`automation`, `effects`); `src/host/intake/` (`capture`, `delivery`, `drafts`, `gather`, `graduation`, `remote`, `resolve`, `search`); `src/host/local/` (`configuration`, `doctor`, `enrichment`, `fixes`, `repository`, `snapshot`); `src/host/model/metadata.rs` | Fields shown only in the desktop app and every branch of their state |
+| Other pages and windows | Install, Skills, About, Software and Export routes; detached editor windows; `src/snapshot.rs`, `src/script/mod.rs`, `src/skill/mod.rs` | Configuration disclosures and theme inheritance; record a page with no settings only after inspecting it |
 
-## Per-control acceptance row
+## Inventory row
 
-The machine-readable production inventory at `crates/acorn-web/scripts/theme-settings-coverage.json` should record route, section, fixture/preconditions, stable semantic locator, component family, applicable states and supported surface (web, native or both). Evidence records include engine/platform, revision, theme/accent, viewport/device scale, fixture hash, before/after/diff image IDs and outcome. Existing-theme visual acceptance requires screenshots; assertions supplement them. Do not store real credentials in fixtures or screenshots.
+Each row in `crates/acorn-web/scripts/fixtures/theme-visual/inventory.json` records the route, section, control, component family, state, fixture, stable locator, appearance or accent, width, and whether it applies to web, macOS, Linux or Windows. A row that does not apply keeps its reason. Fixtures and screenshots never contain real credentials.
 
-For each applicable control, inspect default, hover, active/pressed, selected/checked, keyboard focus, disabled, read-only, invalid, busy and long-label/content states. For containers, inspect closed/open and nested disclosures. Include number/range inputs, checkboxes/radios, selects, textarea/code fields, segmented choice bars, OFF/ON groups, filter/count chips, search modifiers, help popovers, destructive/reset actions and loading/error notices. An inapplicable state is documented; it is not silently skipped.
+For each control, consider default, hover, pressed, selected, keyboard focus, disabled, read-only, invalid, busy and long content. For each container, consider closed, open and nested. Include ranges, text areas, code fields, segmented choices, filter chips, help popovers, reset and destructive actions, and loading and error notices.
 
-Specific checks:
+## Checks
 
-- Selection pseudo-elements, moving indicators and text remain aligned at all option lengths. Monospace does not clip fixed-width abbreviations or obscure the selected state.
-- Focus remains visible over selected and invalid backgrounds; meaningful differences remain in forced colors and without hue alone.
-- Buttons and form controls inherit appropriate theme tokens despite selector specificity, nested containers or portal mounting outside `.workspace`.
-- Compact settings remain usable by keyboard and touch, at 200% zoom and 320/390/768/1280 px widths. Horizontal scrolling is limited to genuinely wide controls/data and retains reachable focus.
-- Reduced motion removes decorative movement without hiding current selection. Switching themes clears prior presentation attributes and preserves settings values.
-- Disabled native-only controls remain readable in web mode; enabled desktop controls are separately inspected in the packaged application.
-- Destructive/native controls are verified with fixtures and disabled/cancel paths, not by deleting user data, publishing, running models or changing credentials.
-- The 19 current catalog families and five existing pattern families supplement this inventory; they do not replace route coverage.
+- Selection markers stay aligned at every option length, and monospace text is not clipped.
+- Focus stays visible on selected and invalid backgrounds. Meaning survives forced colors and does not depend on hue alone.
+- Controls mounted outside `.workspace`, such as dialogs and popovers, still receive the theme.
+- Settings work by keyboard and touch at 320, 390, 768 and 1280 px and at 200% zoom.
+- Reduced motion removes decoration without hiding the current selection.
+- Switching themes clears the previous theme's attributes and keeps setting values.
+- Desktop-only controls are readable when disabled in the browser and are inspected separately in the packaged app.
+- Destructive and native actions use fixtures, disabled states or cancel paths. A theme check never deletes data, publishes, runs a model or changes a credential.
+- The 20 catalog component families and five workflow patterns add to this inventory. They do not replace it.
 
-## Completion rule
+## Completion
 
-Retro remains available in the current app, but it is not MTH-complete until every applicable route/section/control/state row has accepted evidence and its hard-coded presentation is extracted into the package contract. Any owner-deferred platform remains explicit. New routes or settings controls must update this inventory and consume shared tokens. Missing coverage or hard-coded appearance escaping the future package contract is a defect, even when the main workspace looks correct.
-
-Each refactored existing theme remains unaccepted until all its settings rows satisfy the frozen near-pixel-perfect before/after contract. A shared control change for Retro must preserve all existing-theme baselines. Missing controls, changed wrapping/geometry, lost focus outlines or altered selection appearance cannot be accepted by regenerating snapshots or masking the affected region.
+Retro is complete when every applicable row has accepted evidence and no Retro rule remains outside its package. A new route or settings control must add its rows and use shared tokens. A missing row is a defect even when the main workspace looks right.
