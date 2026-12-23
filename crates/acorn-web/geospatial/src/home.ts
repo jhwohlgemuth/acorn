@@ -43,7 +43,8 @@ export function resetView(viewer: Viewer) {
         scene.morphToColumbusView(0);
     }
 }
-/** Slow the zoom and add a Reset view button to the left of Home in Cesium's toolbar. */
+/** Slow the zoom and order Cesium's toolbar as Reset view, scene picker, full screen and Home, with Home right-most.
+ * The full screen slot stays empty here; the map component renders its button there. */
 export function configureNavigation(viewer: Viewer) {
     viewer.scene.screenSpaceCameraController.zoomFactor = zoomFactor;
     const button = document.createElement("button");
@@ -53,9 +54,13 @@ export function configureNavigation(viewer: Viewer) {
     button.setAttribute("aria-label", "Reset view");
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>';
     button.addEventListener("click", () => resetView(viewer));
+    const slot = document.createElement("span");
+    slot.className = "acorn-fullscreen-slot";
+    const toolbar = viewer.container.querySelector(".cesium-viewer-toolbar");
     const home = viewer.container.querySelector(".cesium-home-button");
-    if (home) home.before(button);
-    else viewer.container.querySelector(".cesium-viewer-toolbar")?.prepend(button);
+    toolbar?.prepend(button);
+    toolbar?.append(slot);
+    if (home) toolbar?.append(home);
 }
 export function focusLocation(viewer: Viewer, location: { latitude: number; longitude: number }) {
     let duration = 1.2;

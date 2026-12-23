@@ -23,6 +23,7 @@ use acorn_web::presentation;
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
 use acorn_web::session::{Selection, SuppliedFile, Workspace};
+use acorn_web::source_name::source_key;
 use acorn_web::templates;
 use acorn_web::util::constants::session::{FILE_LIMIT, TOTAL_LIMIT};
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
@@ -271,9 +272,11 @@ pub(crate) fn ChoiceField(
     let selected_width = widths.get(selected).copied().unwrap_or(width);
     let columns = widths.iter().map(|width| format!("{width}px")).collect::<Vec<_>>().join(" ");
     let count = choices.len();
-    use_effect(move || {
+    // Every new value rewrites the bar's inline highlight size, so place the highlight again after that render, whether a
+    // click or a parent such as Reset changed it.
+    use_effect(use_reactive((&value,), move |_| {
         script::scroll_choice_into_view(label);
-    });
+    }));
     rsx! {
         fieldset { class: "field vocabulary-field choice-field", legend { "{label}" }
             div { class: "choice-control", "data-choice-page": page,
@@ -309,7 +312,8 @@ pub(crate) fn off_on_choices() -> Vec<(String, String, String)> {
 }
 /// Render an equal-width segmented toggle group whose highlight slides to the selected option.
 ///
-/// Each choice is `(value, label, title)`. With `icons`, each option shows its icon and uses the label as its accessible name.
+/// Each choice is `(value, label, title)`. With `icons`, each option shows its icon and uses the label as its accessible name;
+/// with `labeled` too, the label is also shown beside the icon.
 /// When `value` names no choice, no option is pressed and the highlight is hidden.
 #[component]
 pub(crate) fn SegmentedChoice(
@@ -319,6 +323,7 @@ pub(crate) fn SegmentedChoice(
     #[props(default = "vocabulary-choices")] class: &'static str,
     #[props(default)] disabled: bool,
     #[props(default)] icons: Vec<&'static str>,
+    #[props(default)] labeled: bool,
     /// The enclosing fieldset's legend already names the group, so the options are not wrapped in a second named group.
     #[props(default)]
     legend: bool,
@@ -330,9 +335,10 @@ pub(crate) fn SegmentedChoice(
     rsx! {
         div { class, role: (!legend).then_some("group"), "aria-label": (!legend).then_some(label), "data-selected": position.is_some(), style: "--choice-count:{count};--choice-index:{selected}",
             for (index, (option, text, title)) in choices.into_iter().enumerate() {
-                button { r#type: "button", disabled, title: (!title.is_empty()).then_some(title), "aria-pressed": option == value, "aria-label": icons.get(index).map(|_| text.clone()),
+                button { r#type: "button", disabled, title: (!title.is_empty()).then_some(title), "aria-pressed": option == value, "aria-label": icons.get(index).filter(|_| !labeled).map(|_| text.clone()),
                     onclick: move |_| onchange.call(option.clone()),
-                    if let Some(icon) = icons.get(index).copied() { Icon { name: icon } } else { "{text}" }
+                    if let Some(icon) = icons.get(index).copied() { Icon { name: icon } }
+                    if labeled || icons.get(index).is_none() { "{text}" }
                 }
             }
         }
@@ -689,12 +695,20 @@ fn Home() -> Element {
                     button { id: "tour-start", class: "primary home-action", "data-driver": asset!("/assets/vendor/driver.js"), onclick: move |_| { script::start_tour(); }, Icon { name: "compass" } "Take a tour" }
                     if !sample_loaded { button { id: "sample-data", class: "sample-action home-action", disabled: loading(), "aria-busy": loading(), onclick: move |_| async move {
                         loading.set(true);
-                        let mut loaded = Workspace::default().replace(Selection { files: sample::files(), skipped: 0 });
-                        loaded.validations = validate_files(loaded.files.iter().filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json)).cloned().collect()).await.into_iter().filter_map(|(path, result)| result.ok().map(|value| (path, value))).collect();
-                        loaded.selected = sample_activity_path(&loaded);
+                        let pending = sample::add_to(&Workspace::default()).unwrap_or_default().files.into_iter().filter(|file| matches!(MimeType::from(file.path.as_str()), MimeType::Json)).collect();
+                        let validations = validate_files(pending).await;
+                        // Added to the workspace as it is now, so a source loaded while the sample was validated stays.
+                        let added = sample::add_to(&workspace.peek());
                         loading.set(false);
-                        session.set(loaded.content()); workspace.set(loaded); nav.push(Route::Page { page: "portfolio".into() });
-                        script::notify_sample_loaded();
+                        match added {
+                            Ok(mut loaded) => {
+                                loaded.validations.extend(validations.into_iter().filter_map(|(path, result)| result.ok().map(|value| (path, value))));
+                                loaded.selected = sample_activity_path(&loaded).or(loaded.selected);
+                                session.set(loaded.content()); workspace.set(loaded); nav.push(Route::Page { page: "portfolio".into() });
+                                script::notify_sample_loaded();
+                            }
+                            Err(message) => script::notify_dashboard(&message, "error"),
+                        }
                     }, Icon { name: "database" } if loading() { "Loading samples…" } else { "Try Sample Data" } } }
                     if !desktop_chat::available() { a { class: "dashboard-open home-action home-docs", href: "{dioxus::cli_config::base_path().unwrap_or_default().trim_end_matches('/')}/docs/", Icon { name: "docs" } "Read the docs" } }
                 }
@@ -1340,7 +1354,7 @@ fn sample_activity_path(workspace: &Workspace) -> Option<String> {
     workspace
         .activities()
         .into_iter()
-        .find(|(file, _)| file.path.ends_with("/index.json"))
+        .find(|(file, _)| source_key(&file.path) == sample::FOLDER && file.path.ends_with("/index.json"))
         .map(|(file, _)| file.path.clone())
 }
 /// Replace a still-loaded source after rechecking content and workspace limits.

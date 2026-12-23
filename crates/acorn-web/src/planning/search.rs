@@ -562,7 +562,7 @@ pub(crate) fn Search(query: Signal<String>, options: Signal<SearchOptions>, filt
                                                     if !hit.snippet.matched.is_empty() { mark { "{hit.snippet.matched}" } }
                                                     "{hit.snippet.after}"
                                                 }
-                                                span { class: "planning-search-source small muted", code { "{hit.location()}" } " · {provenance(hit.plan)}" }
+                                                span { class: "planning-search-source small muted", code { "{hit.location()}" } " · {provenance(&snapshot, hit.plan)}" }
                                             }
                                         }
                                     }

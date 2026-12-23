@@ -29,7 +29,6 @@ This Epic contains no executable work. It was split from the single ABW plan on 
 - [Accept browser, Skill and hosted workspace behavior](browser-acceptance/index.md) (`BWA`) — Skill export and Save, responsive browser behavior, GitHub Pages and the final accessibility matrix.
 - [Accept and publish macOS and Linux desktop releases](desktop-release/index.md) (`DRP`) — host capability matrix, local bundles, trusted channels and Install metadata.
 - [Accept and publish the Windows desktop app](windows-desktop/index.md) (`DWN`) — Windows daemon adapter, bundle, accessibility, signed release, WinGet and Scoop.
-- [Use the drone models in the browser workspace globe](../drone-model-integration.md) (`DRN`) — owns the geospatial phases: project-aware Cesium maps, local CZML and the map resource budget (DRN-01 to DRN-03), then the drone models.
 
 # Current coordination
 

@@ -68,7 +68,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .nav-item.active{background:var(--active);color:var(--text)!important}
 .nav-icon{width:17px;height:17px;flex:none}
 .nav-icon>.usa-icon{display:none}
-.workspace[data-theme=uswds] .nav-icon>.legacy-icon{display:none}
+.workspace[data-theme=uswds] .nav-icon>.legacy-icon:not(:only-child){display:none}
 .workspace[data-theme=uswds] .nav-icon>.usa-icon{display:inline;fill:currentColor;stroke:none}
 .workspace[data-theme=uswds] .bot-icon>.legacy-icon{display:inline}
 .workspace[data-theme=uswds] .sample-action .nav-icon>.legacy-icon{display:inline}
@@ -988,6 +988,9 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .planning-column-count{padding:0 6px;border:1px solid currentColor;border-radius:999px;color:var(--muted);font-size:11px;font-weight:600;font-family:ui-monospace,monospace;letter-spacing:0}
 .planning-phase-cards{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 .planning-phase-card{--phase-color:var(--muted);overflow:hidden;border:1px solid var(--border);border-radius:6px;background:var(--card)}
+/* A large wiki has hundreds of cards; skipping the off-screen ones keeps Settings responsive while filters redraw the list. */
+.planning-phase-cards>.planning-phase-card{content-visibility:auto;contain-intrinsic-size:auto 170px}
+.planning-phase-cards>.planning-phase-card[data-items=list]{contain-intrinsic-size:auto 40px}
 .planning-phase-card.selected{border-color:var(--phase-color)}
 .planning-phase-card,.planning-wiki-legend li,.planning-wiki-chip,.planning-plan,.planning-group{--wiki-color:var(--muted)}
 :is(.planning-phase-card,.planning-wiki-legend li,.planning-wiki-chip,.planning-plan,.planning-group)[data-wiki="0"]{--wiki-color:#2a9d8f}
@@ -1065,15 +1068,21 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .planning-phase-card>.planning-phase-actions{padding:0 12px 10px}
 .planning-phase-card[data-bookmark=true]>.planning-phase-actions{position:absolute;top:8px;right:8px;padding:0}
 .planning-phase-actions .editor-icon-action{justify-content:center;width:30px;padding:3px}
-:is(.planning-settings,.planning-phase-settings) .options>.choice-field{flex:0 1 auto;max-width:100%;min-width:0}
-:is(.planning-settings,.planning-phase-settings) .options>.choice-field>.choice-control{width:auto;max-width:100%}
-:is(.planning-settings,.planning-phase-settings) .options>.choice-field>.choice-control:not([data-overflow=true]) .choice-bar{width:auto;grid-template-columns:var(--choice-columns)}
-.planning-phase-display,.planning-toggles{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:flex-start;gap:12px;min-width:0}
-.planning-phase-display>.choice-field,.planning-toggles>.choice-field{flex:0 0 124px;min-width:0}
-.planning-phase-display .choice-control,.planning-toggles .choice-control{width:100%}
-.planning-phase-display .choice-control:not([data-overflow=true]) .choice-bar,.planning-toggles .choice-control:not([data-overflow=true]) .choice-bar{width:100%;grid-template-columns:repeat(var(--choice-count),minmax(0,1fr))}
-@media(max-width:700px){.planning-phase-display>.choice-field,.planning-toggles>.choice-field{flex-basis:172px}}
-.planning-phase-settings .options>.field:not(.choice-field){flex:1 1 100%;min-width:0}
+.planning-settings :is(.options,.planning-filter-pair)>.choice-field{flex:0 1 auto;max-width:100%;min-width:0}
+.planning-settings :is(.options,.planning-filter-pair)>.choice-field>.choice-control{width:auto;max-width:100%}
+.planning-settings :is(.options,.planning-filter-pair)>.choice-field>.choice-control:not([data-overflow=true]) .choice-bar{width:auto;grid-template-columns:var(--choice-columns)}
+/* The choice bar decides whether to page from its field's width, so on narrow screens the field must not shrink to the bar. */
+@media(max-width:700px){.planning-settings :is(.options,.planning-filter-pair)>.choice-field,.planning-filter-pair{flex:1 1 100%}}
+.planning-toggles{display:flex;flex:1 1 100%;flex-wrap:wrap;align-items:flex-start;gap:12px;min-width:0}
+.planning-filter-pair{display:flex;flex:0 1 auto;flex-wrap:wrap;align-items:flex-start;gap:12px;min-width:0;max-width:100%}
+/* A set width: Firefox sizes an automatic one from the legend, too narrow for the options, and the bar then flips in and out of paging. */
+.planning-toggles.planning-attention{flex:none;width:124px}
+.planning-toggles>.choice-field{flex:0 0 124px;min-width:0}
+.planning-toggles .choice-control{width:100%}
+/* Equal columns let CSS place the highlight, so it never waits for the script that measures uneven ones. */
+.planning-toggles .choice-control:not([data-overflow=true]) .choice-bar::before{width:calc((100% - 3px - var(--choice-count)*1px)/var(--choice-count));transform:translateX(calc(var(--choice-index)*(100% + 1px)))}
+.planning-toggles .choice-control:not([data-overflow=true]) .choice-bar{width:100%;grid-template-columns:repeat(var(--choice-count),minmax(0,1fr))}
+@media(max-width:700px){.planning-toggles.planning-attention{width:172px}.planning-toggles>.choice-field{flex-basis:172px}}
 .planning-epics ul{margin:0;padding-left:20px}
 @media(max-width:600px){.planning-board{grid-template-columns:1fr;overflow-x:visible}}
 @media(max-width:640px){.planning-facts{grid-template-columns:1fr}}
@@ -1151,7 +1160,7 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .planning-node-swatch[data-status=in-progress]{background:var(--planning-progress)}
 .planning-node-swatch[data-status=waiting-on-validation]{background:var(--status-paused)}
 .planning-node-swatch[data-status=blocked]{background:var(--status-canceled)}
-.planning-node-swatch[data-status=proposed]{background:transparent;border-style:dashed}
+.planning-node-swatch[data-status=proposed]{border-color:var(--muted);background:transparent;border-style:dashed}
 .planning-node-swatch[data-kind=epic]{border-radius:2px;border-color:var(--heading)}
 .planning-node-swatch[data-cycle=true]{border-style:dotted;border-color:var(--status-canceled)}
 [data-kind=dependency]>.planning-edge-swatch{border-top-color:var(--link)}
@@ -1170,7 +1179,10 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .planning-node[data-status=in-progress]>circle{fill:var(--planning-progress)}
 .planning-node[data-status=waiting-on-validation]>circle{fill:var(--status-paused)}
 .planning-node[data-status=blocked]>circle{fill:var(--status-canceled)}
-.planning-node[data-status=proposed]>circle{fill:transparent;stroke-dasharray:4 3}
+.planning-node[data-status=proposed]>circle{fill:var(--canvas);stroke:var(--muted);stroke-dasharray:4 3}
+/* The theme's code colors suit filled circles; a Proposed plan is a hollow one. */
+.workspace[data-theme] .planning-node[data-status=proposed]>text.graph-node-code{fill:var(--heading)}
+@media(forced-colors:active){.planning-node[data-status=proposed]>circle{stroke:CanvasText}.workspace[data-theme] .planning-node[data-status=proposed]>text.graph-node-code{fill:CanvasText}}
 .planning-node[data-kind=epic]>circle{stroke:var(--heading);stroke-width:4;stroke-dasharray:4 2}
 .planning-node[data-cycle=true]>circle{stroke:var(--status-canceled);stroke-width:3;stroke-dasharray:2 2}
 .planning-node[data-blocked=true]:not([data-status=blocked])>circle{stroke:var(--status-canceled);stroke-width:3}
@@ -1493,9 +1505,9 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .catalog-toolbar button[aria-pressed=true]{background:var(--active);outline:2px solid var(--focus)}
 .catalog-toolbar button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0}
 .catalog-toolbar button .nav-icon{width:18px;height:18px}
-.catalog-sort,.catalog-layout{display:flex;align-items:center;gap:8px}
-.catalog-sort{border-left:1px solid var(--border);padding-left:12px}
-.catalog-layout+.catalog-sort{margin-left:6px}
+.catalog-sort,.catalog-layout{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+:is(.catalog-layout+.catalog-layout,.catalog-sort){border-left:1px solid var(--border);padding-left:12px}
+.catalog-layout+:is(.catalog-layout,.catalog-sort){margin-left:6px}
 .catalog-sort button[aria-pressed=true]{color:var(--link);background:color-mix(in srgb,var(--link) 12%,var(--card));border-color:color-mix(in srgb,var(--link) 65%,var(--border));outline:none}
 .batch-actions h2{margin-top:0}
 .batch-actions .actions button{display:inline-flex;align-items:center;gap:6px}
@@ -1582,11 +1594,33 @@ h2.section-card-title{margin:0}
 .catalog-activity-bookmark{position:absolute;z-index:1;display:flex}
 .catalog-activity-item[data-layout=list]>.catalog-activity-bookmark{top:50%;right:8px;transform:translateY(-50%)}
 .catalog-activity-item[data-layout=cards]>.catalog-activity-bookmark{top:8px;right:8px}
-.catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark{top:13px;right:13px;left:13px;flex-direction:column;align-items:flex-end;pointer-events:none}
-.catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark::before{content:"";align-self:stretch;aspect-ratio:16/9;margin-bottom:8px}
+.catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark{top:13px;right:13px;left:13px;flex-wrap:wrap;justify-content:flex-end;pointer-events:none}
+.catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark::before{content:"";flex:0 0 100%;aspect-ratio:16/9;margin-bottom:8px}
 .catalog-activity-item[data-layout=cards][data-cover=true]>.catalog-activity-bookmark button{pointer-events:auto}
 .catalog-activity-item[data-layout=cards] .catalog-activity-card-title{padding-right:36px}
 .catalog-activity-bookmark .editor-icon-action{justify-content:center;width:30px;min-height:30px;padding:3px}
+.catalog-activity-bookmark:has(.drone-image-open){column-gap:4px}
+.catalog-activity-item[data-layout=cards]:has(.drone-image-open) .catalog-activity-card-title{padding-right:72px}
+.workspace .catalog-activity-item[data-layout=list]:has(.drone-image-open)>.catalog-activity-row{padding-right:80px}
+.catalog-activity-bookmark .drone-image-open-label{display:none}
+.details-body .drone-image-open{display:flex;align-items:center;gap:6px;width:fit-content;margin:2px 0 18px auto;padding:6px 12px}
+.details-body .details-images:has(~.drone-image-open) .image-carousel{margin-bottom:0}
+.drone-image-dialog{width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 48px);box-sizing:border-box;padding:22px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);text-align:left;pointer-events:auto}
+.drone-image-dialog h2{margin:0 0 6px;color:var(--heading);font-size:18px}
+.drone-image-dialog fieldset{min-width:0;margin:12px 0 0;padding:0;border:0}
+.drone-image-dialog legend{margin-bottom:6px;color:var(--heading);font-weight:600}
+.drone-image-views{margin-top:12px}
+.workspace .drone-image-views button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding-inline:14px}
+.drone-image-views .nav-icon{width:18px;height:18px;margin:0}
+.drone-image-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:min(50vh,460px);overflow:auto}
+.drone-image-option{position:relative;display:grid;justify-items:center;gap:4px;padding:8px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:12px;text-align:center}
+.drone-image-option:hover{background:var(--hover)}
+.drone-image-option:has(input:checked){border-color:var(--focus);background:color-mix(in srgb,var(--focus) 12%,transparent)}
+.drone-image-option:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.drone-image-option input{position:absolute;top:6px;left:6px;width:16px;height:16px;min-height:0;margin:0}
+.drone-image-option img{width:100%;max-width:110px;height:auto;aspect-ratio:1;border-radius:6px;background:#fff}
+.drone-image-name small{display:block;color:var(--muted)}
+.drone-image-actions{justify-content:flex-end;margin:16px 0 0}
 .catalog-bookmarks{padding:0;list-style:none}
 .catalog-bookmarks[data-layout=cards]{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
 .catalog-activity-bookmark-entry{display:flex;min-width:0}
@@ -2007,6 +2041,11 @@ html:has(>body.editor-fullscreen-open),body.editor-fullscreen-open{overflow:hidd
 .remote-loader{margin-top:20px;text-align:left;border-top:1px solid var(--border);padding-top:20px}
 .remote-submit-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .remote-submit-actions button{display:flex;align-items:center;gap:6px}
+.remote-submit-actions .remote-submit{min-height:44px;padding-inline:20px;font-weight:650}
+.source-name-dialog{width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:22px;border-color:var(--border);background:var(--card);color:var(--text);text-align:left}
+.source-name-dialog h2{margin:0 0 6px;color:var(--heading);font-size:18px}
+.source-name-dialog .field input{width:100%;box-sizing:border-box}
+.source-name-actions{justify-content:flex-end;margin:16px 0 0}
 .remote-history{justify-content:flex-end}
 .remote-loader .actions.small button.danger{min-height:28px;padding:4px 8px;font-size:11px}
 .remote-loader .small{font-size:11px}
@@ -2513,7 +2552,10 @@ html[data-theme=uswds] .skip{background:#005ea2}
 .workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .graph-visual{--graph-selection-outline:#ab005d;--graph-hover-outline:#007f88}
 .graph-visual:is(:fullscreen,.is-pseudo-fullscreen){width:100vw;height:100dvh;min-height:0;border:0;border-radius:0}
 .graph-legend{display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;min-height:38px;box-sizing:border-box;padding:7px 12px;margin:auto 0 0;font-size:11px;color:var(--muted);line-height:1.4}
-.graph-legend>strong{margin-right:4px;color:var(--heading);font-size:11px}
+.graph-legend>strong,.graph-fullscreen-legend>strong{margin-right:4px;color:var(--heading);font-size:11px}
+/* Fullscreen shows only the canvas, so it carries its own legend, sized to clear the minimap. */
+.graph-fullscreen-legend{display:none}
+.graph-visual:is(:fullscreen,.is-pseudo-fullscreen)>.graph-fullscreen-legend{position:absolute;bottom:12px;left:12px;z-index:2;display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;box-sizing:border-box;max-width:min(760px,calc(100% - 190px));padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:var(--card);box-shadow:0 3px 12px #0000001c;color:var(--muted);font-size:11px;line-height:1.4;pointer-events:none}
 .graph-legend-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .graph-legend-dot,.graph-type-icon{display:inline-grid;place-items:center;flex:none;width:19px;height:19px;box-sizing:border-box;border-radius:50%;background:var(--focus);color:#fff;font-size:9px;font-weight:800;letter-spacing:-.02em}
 .graph-legend-item[data-kind=activity] .graph-legend-dot,.graph-type-icon[data-kind=activity]{background:#356b9e}
@@ -2917,6 +2959,7 @@ details.bucket-sources>summary{display:flex;align-items:center;gap:12px;margin:0
 .bucket-source-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .bucket-source-identity{min-width:0}
 .bucket-source-identity>strong{display:block;color:var(--heading);font-size:14px;line-height:1.4}
+.bucket-source-location{margin:3px 0 0;color:var(--muted);font-size:12px}
 .bucket-source-provenance{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;color:var(--muted);font-size:11px}
 .bucket-source-provenance code{color:var(--text);font-size:11px}
 .bucket-source-size{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -2996,6 +3039,8 @@ html[data-theme=retro] :is(.cm-tooltip,.cm-diagnostic-tooltip){font-family:ui-mo
 .workspace[data-theme=uswds] button.file-leaf[aria-pressed=true]:not(:disabled){--selected-edge:#005ea2}
 .workspace[data-theme=retro] button.file-leaf[aria-pressed=true]:not(:disabled){--selected-edge:var(--text)}
 @media(pointer:coarse){
+/* The view controls grow to 44px touch targets, so the panel below them moves down too. */
+.graph-parameters{top:66px}
 .nav-item{height:44px}
 .sidebar-session,.workflow-menu-items a{min-height:44px}
 .workspace button{min-height:44px}

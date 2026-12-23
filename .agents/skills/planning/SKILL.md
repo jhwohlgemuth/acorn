@@ -46,6 +46,7 @@ Evidence is opened primary material supporting a specific claim within its scope
 - Phase statuses are `in-progress`, `ready`, `blocked`, `waiting-on-validation`, and `planned`, in that urgency order. A completed phase is removed, not marked `done`; never keep checked-off task lists.
 - A plan's `status` is derived, never chosen: the most urgent status any of its phases holds (in-progress, then ready, blocked, waiting-on-validation, planned). An Epic's status is the most urgent status among its executable child plans. Rewrite it in the same change as any phase status change.
 - `proposed` is a plan status only, for an idea that is not yet executable. A proposed plan's phases are optional sketches and only `planned` or `blocked`; it is excluded from executable counts, effort totals, the phase tracker and the top 10, is listed last, and never blocks: other plans may cite it as a consideration, but a real prerequisite stays `blocked` on committed work. Promotion is a status change to `planned` once every phase passes the [phase test](references/plans.md#phase-test); only then may a phase become `ready`.
+- Plans open with a short `Outcome` that stands alone and use the [standard headings](references/plans.md#executable-plan-body) for the sections they need. Omit sections with nothing to say.
 - External waiting is a prerequisite, not active phase time. A validation defect becomes a new bounded repair phase.
 - A finished plan is deleted with every index, network, and lane entry, after its durable information is preserved elsewhere.
 

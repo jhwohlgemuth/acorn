@@ -160,6 +160,36 @@ Set `created` and `updated` together when creating a Plan or Epic; keep `created
 Use canonical `os:<name>` tags only when work or validation is platform-conditioned. The supported
 labels are listed under [Operating-system labels](#operating-system-labels); architecture and package formats remain ordinary tags.
 
+### Executable plan body
+
+These headings let people skim a plan and let tools, such as slide export, find its parts:
+
+```markdown
+# Outcome
+
+One or two sentences that make sense on their own: what will be true and for whom. Detail follows.
+
+# Current evidence
+
+# Decisions
+
+# Acceptance criteria
+
+# Risks
+
+# Related plans
+
+# Execution phases
+```
+
+- Only `Outcome` and, unless the plan is proposed, `Execution phases` are expected. Add another section only when it has something to say; never leave an empty one or write filler such as "None".
+- Use the standard heading when a section covers that subject. Add other headings freely for content that fits none of them.
+- Keep a phase's `Outcome` field to one sentence of about 30 words. Move detail to its validation or handoff. Run longer when shortening would lose a condition someone needs.
+- Introduce a diagram, or a table that must stand alone, with a caption that says what it shows. A table that its heading or preceding sentence already explains needs none.
+- Do not add slide markers, slide metadata or speaker notes. Slide layout belongs to the exporter.
+
+These are writing conventions, not `PLN-*` rules, so the validator does not check them. Existing plans stay valid: adopt the conventions in the parts you are already editing, not in a separate rewrite. `Goal` in an older plan means `Outcome`.
+
 ### Coordination metadata
 
 An Epic is a non-executable plan of plans. Use `execution: coordination`, omit `phase_budget_hours`, and include no execution phases. State the shared outcome, what the linked plans cover, current decisions and blockers, and how completion will be recognized. Give every Epic a unique `code` ID: `E-` and two to six uppercase letters, such as `E-PAI`. The `E-` prefix keeps Epic IDs apart from plan IDs, which come from phase prefixes (`ACK`, `WDS`), so executable plans never declare `code`. Keep a code once assigned. Link to atomic executable child plans with relative `.md` links. The browser also displays older plans with zero parsed phases as Epics; add coordination metadata when maintaining those files. Epic time is excluded from portfolio effort totals so child estimates are not counted twice. An Epic's `status` is derived from its linked executable child plans: the most urgent child status, ignoring proposed children, or `proposed` when it has no other child.

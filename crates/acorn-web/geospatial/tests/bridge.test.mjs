@@ -89,3 +89,40 @@ test("standalone ROR pins have no activity references and remain selectable", ()
     const standalone = { ...state, markers: [{ ...marker, references: 0, project_ids: [] }], selected: marker.id };
     assert.deepEqual(validateState(standalone), standalone);
 });
+const site = { id: "site:campaign.json#0", title: "Survey", latitude: 35.9312, longitude: -84.3101, place: "Oak Ridge test site", model: "acorn:drone/dji-matrice-350-rtk" };
+test("campaign sites are validated, copied and selectable beside markers", () => {
+    const copy = validateState({ ...state, sites: [site, { ...site, id: "site:plain.json#0", model: null, place: null }], selected: site.id });
+    assert.equal(copy.sites.length, 2);
+    assert.equal(copy.selected, site.id);
+    assert.notEqual(copy.sites[0], site, "sites are copied");
+    assert.equal(validateState({ ...state, sites: [{ ...site, id: "site:field data/index.json#0" }] }).sites.length, 1, "record paths may contain spaces");
+    assert.equal(validateState(state).sites, undefined, "states without sites stay unchanged");
+    const sites = Array.from({ length: 1000 }, (_, number) => ({ ...site, id: `site:many.json#${number}` }));
+    assert.equal(validateState({ ...state, sites }).sites.length, 1000);
+    assert.throws(() => validateState({ ...state, sites: [...sites, { ...site, id: "site:many.json#1000" }] }), /Invalid map sites/);
+    const events = [];
+    const bridge = createBridge(() => {}, () => {}, (event) => events.push(event));
+    bridge.update({ ...state, sites: [site] });
+    bridge.select(site.id);
+    bridge.select("site:other.json#0");
+    assert.deepEqual(events, [{ type: "select", id: site.id }]);
+});
+test("invalid campaign sites reject the whole update", () => {
+    const cases = [
+        [{ ...site, id: "campaign.json#0" }, /Invalid map site$/],
+        [{ ...site, id: "site:control\u0007.json#0" }, /Invalid map site$/],
+        [{ ...site, id: marker.id }, /Invalid map site$/],
+        [{ ...site, title: 7 }, /Invalid map site$/],
+        [{ ...site, title: "x".repeat(1001) }, /Invalid map site$/],
+        [{ ...site, latitude: 90.5 }, /Invalid site coordinates/],
+        [{ ...site, longitude: Number.NaN }, /Invalid site coordinates/],
+        [{ ...site, latitude: "35" }, /Invalid site coordinates/],
+        [{ ...site, place: 1 }, /Invalid site place or model/],
+        [{ ...site, model: "https://example.test/x.glb" }, /Invalid site place or model/],
+        [{ ...site, model: "acorn:Drone/X" }, /Invalid site place or model/],
+    ];
+    for (const [value, message] of cases) assert.throws(() => validateState({ ...state, sites: [value] }), message, JSON.stringify(value).slice(0, 80));
+    assert.throws(() => validateState({ ...state, sites: [site, site] }), /Invalid map site$/, "duplicate ids");
+    assert.throws(() => validateState({ ...state, sites: [site], selected: "site:missing#0" }), /outside the marker set/);
+    assert.throws(() => validateState({ ...state, sites: {} }), /Invalid map sites/);
+});

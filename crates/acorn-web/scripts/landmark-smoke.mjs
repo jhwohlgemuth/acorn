@@ -43,7 +43,7 @@ try {
         await page.goto(`${origin}${prefix}`);
         assert.equal((await model).status(), 200);
         assert.equal((await imagery).status(), 200);
-        assert.equal(await page.locator(".map-layer-widget > summary").getAttribute("aria-label"), "Map layers: Natural Earth II");
+        assert.equal(await page.locator(".map-layer-widget > summary[aria-label^=\"Map layers\"]").getAttribute("aria-label"), "Map layers: Natural Earth II");
         await page.locator("canvas").waitFor();
         await page.locator(".cesium-sceneModePicker-buttonColumbusView").waitFor();
         await page.getByText("ORNL landmark", { exact: false }).waitFor();

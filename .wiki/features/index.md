@@ -1,14 +1,14 @@
 # Feature plans
 
-RDO is the highest-priority plan as of 2026-12-19. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
+DCK is the highest-priority plan as of 2026-12-22, followed by RDO. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
 
 > Retained external acceptance assets are sanitized; see [privacy and reuse limits](../privacy.md).
 
 ## Implementation and design
 
+- [Create RevealJS presentations from projects, plans and Epics](revealjs-presentations.md) — **Top priority.** DCK-01 is ready: create `acorn-export` with a portable deck model, then built-in slide templates, diagrams drawn and saved with their project or plan, one offline HTML deck, the browser dialog and the CLI format.
 - [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — The [v1 guide](../../docs/src/concepts/rads-ontology.md) is published and GitLab CI runs the reference suite. The [discovery evaluation](rads-ontology-reasoning.md#offline-discovery-evaluation) informs the planned shared evaluator for default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph. The [assertion lifecycle](rads-ontology-reasoning.md#assertion-lifecycle) separates evidence from authority to save a reviewed field.
 - [Run the assistant service from the acorn CLI and acornd](assistant-service-hosting.md) — **High priority.** ASV-01 is ready: freeze the Rust service (no Node or npm), the ACRE `assistant` and `daemon.assistant` sections and secret handling; then the `acorn-assistant` crate, `acorn serve assistant`, acornd supervision, Node retirement and Oakley setup follow.
-- [Use the drone models in the browser workspace globe](drone-model-integration.md) — Project maps, local CZML and the 100 ms map task budget are accepted in Chromium and Firefox; DRN-17 added the map fallback when Cesium cannot construct, which WebKit passes (DRN-03 done). The `acorn:` model contract (DRN-04) and drone template images (DRN-07) are done; DRN-05 model staging and DRN-08 campaign-site DTO are ready.
 - [Authenticated GitHub and GitLab bucket downloads](repository-bucket-credentials.md) — RBC-01 is ready: freeze GitHub/GitLab credential forms from primary docs, then a GitHub token, repository-bucket netrc, CLI wiring and docs follow.
 - [Deterministic and assisted gather extraction](gather-extraction.md) — DOM extraction, bounded fetching and the typed inference contract and adapter landed. GAT-04 CLI composition is ready.
 - [Conversational RAD assistance and reviewed fixes](assisted-rad-workspace.md) — Browser chat, grounding, checked proposals and the review draft are implemented against the fixture service (2026-12-17); browser acceptance (ACK-09) completed on 2026-12-18. Its repairs ACK-12 (bounded provider output) and ACK-13 (distinct proposal names) landed the same day. Desktop save and acceptance follow, after observed DSH-02/DSH-03.

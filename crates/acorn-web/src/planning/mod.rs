@@ -259,6 +259,7 @@ pub(crate) fn Warnings(label: String, items: Vec<(String, String)>) -> Element {
 #[component]
 fn WikiFilter() -> Element {
     let scope = use_context::<WikiScope>();
+    let files = use_context::<Memo<FileSet>>();
     let mut hidden = scope.hidden;
     let wikis = scope.palette();
     let counts = wikis
@@ -275,11 +276,11 @@ fn WikiFilter() -> Element {
                     {
                         let on = !hidden.read().contains(wiki);
                         let last = on && shown == 1;
-                        let label = wiki.label();
+                        let label = files.read().wiki_name(wiki);
                         let title = if last { format!("{label} is the only wiki shown") } else if on { format!("Hide {label}") } else { format!("Show {label}") };
                         let key = wiki.clone();
                         rsx! {
-                            button { key: "{label}", r#type: "button", class: "planning-wiki-chip", "data-wiki": "{index % WIKI_COLORS}", "aria-pressed": on, disabled: last, title,
+                            button { key: "{wiki.label()}", r#type: "button", class: "planning-wiki-chip", "data-wiki": "{index % WIKI_COLORS}", "aria-pressed": on, disabled: last, title,
                                 onclick: move |_| hidden.with_mut(|set| { if !set.remove(&key) { set.insert(key.clone()); } }),
                                 span { class: "planning-wiki-swatch", "aria-hidden": "true" }
                                 span { class: "planning-wiki-chip-name", "{label}" }

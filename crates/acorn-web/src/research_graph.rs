@@ -661,19 +661,12 @@ pub(crate) fn ResearchGraphPage() -> Element {
                         if let Some(graph) = &export_graph { script::download_result(&graph.to_turtle(), "acorn-research-graph.ttl", "text/turtle;charset=utf-8"); }
                     }, Icon { name: "download" } }
                     GraphParametersPanel { parameters, sampled: sampled.is_some(), note: analysis_note.clone() }
+                    ResearchLegend { class: "graph-fullscreen-legend" }
                     GraphMinimap {}
                 }
             }
             }
-            div { class: "graph-legend", role: "group", "aria-label": "Graph legend",
-                strong { "Legend" }
-                for (kind, label) in [(GraphNodeKind::Activity, "Activity"), (GraphNodeKind::Contributor, "Contributor"), (GraphNodeKind::Identifier, "Identifier"), (GraphNodeKind::Organization, "Organization"), (GraphNodeKind::Project, "Project"), (GraphNodeKind::Reference, "Unresolved reference")] {
-                    span { class: "graph-legend-item", "data-kind": kind.as_ref(), span { class: "graph-legend-dot", "aria-hidden": "true",
-                        if kind == GraphNodeKind::Identifier { "ID" } else { Icon { name: node_icon_name(kind) } }
-                    } "{label}" }
-                }
-                span { class: "graph-legend-item", span { class: "graph-legend-relation", "aria-hidden": "true" } "Explicit relation" }
-            }
+            ResearchLegend { class: "graph-legend" }
             section { class: "card graph-side-panel", "aria-label": "Graph details",
                 div { class: "graph-panel-header",
                     Tabs { label: "Graph details", prefix: "graph", class: "graph-tabs", panels: TabPanels::Shared("graph-tab-panel".into()), selected: tab(),
@@ -832,6 +825,21 @@ pub(crate) fn ResearchGraphPage() -> Element {
                 }
             }
             }
+        }
+    }
+}
+/// Key to the entity and relation marks: below the diagram, and over it in fullscreen.
+#[component]
+fn ResearchLegend(class: &'static str) -> Element {
+    rsx! {
+        div { class, role: "group", "aria-label": "Graph legend",
+            strong { "Legend" }
+            for (kind, label) in [(GraphNodeKind::Activity, "Activity"), (GraphNodeKind::Contributor, "Contributor"), (GraphNodeKind::Identifier, "Identifier"), (GraphNodeKind::Organization, "Organization"), (GraphNodeKind::Project, "Project"), (GraphNodeKind::Reference, "Unresolved reference")] {
+                span { class: "graph-legend-item", "data-kind": kind.as_ref(), span { class: "graph-legend-dot", "aria-hidden": "true",
+                    if kind == GraphNodeKind::Identifier { "ID" } else { Icon { name: node_icon_name(kind) } }
+                } "{label}" }
+            }
+            span { class: "graph-legend-item", span { class: "graph-legend-relation", "aria-hidden": "true" } "Explicit relation" }
         }
     }
 }

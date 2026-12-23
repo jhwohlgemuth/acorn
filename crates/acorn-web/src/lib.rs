@@ -9,6 +9,7 @@ pub mod release;
 pub mod research_index;
 pub mod search;
 pub mod session;
+pub mod source_name;
 pub mod templates;
 pub mod url_intent;
 pub mod util;

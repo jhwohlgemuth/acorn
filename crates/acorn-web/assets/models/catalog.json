@@ -943,6 +943,42 @@
       "bounds": {
         "max": [
           2.2,
+          1.0131057,
+          2.2
+        ],
+        "min": [
+          -2.2,
+          0.0,
+          -2.2
+        ]
+      },
+      "bytes": 338944,
+      "category": "drone",
+      "file": "drones/quantum-trinity-f90-plus.glb",
+      "front_axis": "+Z",
+      "id": "drone/quantum-trinity-f90-plus",
+      "label": "Quantum Systems Trinity F90+",
+      "license": "MIT",
+      "materials": 6,
+      "nodes": [
+        "body",
+        "pedestal"
+      ],
+      "pivot": "bottom-center",
+      "primitives": 6,
+      "provenance": "Original simplified illustration inspired by Quantum Systems Trinity F90+; ORNL palette; not manufacturer CAD or a flight/simulation model. See drones/README.md for source and selection context.",
+      "revision": 1,
+      "sha256": "06b80a49717f8e4de6a27506bbc1bd562cf63b3495d8b2a83873ed22e2f72e4d",
+      "source": "drones/quantum-trinity-f90-plus.model.json",
+      "textures": 1,
+      "triangles": 7952,
+      "units": "meters",
+      "up_axis": "+Y"
+    },
+    {
+      "bounds": {
+        "max": [
+          2.2,
           0.96653,
           2.2
         ],

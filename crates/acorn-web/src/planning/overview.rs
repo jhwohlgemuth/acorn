@@ -11,7 +11,7 @@ use acorn_schema::agent::FrontMatter;
 use acorn_schema::planning::{Impact, Kind, Plan, Portfolio, PrioritySource, RankedPlan, Source, SourceMode, Status, WikiKey};
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
-use acorn_web::session::{self, Planning, Workspace};
+use acorn_web::session::{self, FileSet, Planning, Workspace};
 use acorn_web::util::constants::planning::WIKI_COLORS;
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -214,7 +214,8 @@ pub(crate) fn groups<'a>(rows: &[Row<'a>]) -> Vec<(WikiKey, Vec<Row<'a>>)> {
         groups
     })
 }
-fn haystack(plan: &Plan) -> String {
+/// Text a plan filter searches: title, description, path, tags and packages.
+pub(crate) fn haystack(plan: &Plan) -> String {
     let front = &plan.frontmatter;
     [plan.title(), front.description.as_str(), plan.root.as_str(), plan.path.as_str()]
         .into_iter()
@@ -224,10 +225,17 @@ fn haystack(plan: &Plan) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+/// Impact filter choices, starting with one that keeps every impact.
+pub(crate) fn impact_choices() -> Vec<(String, String, &'static str)> {
+    core::iter::once((String::new(), "Any".to_owned(), "Any impact"))
+        .chain(Impact::values().into_iter().map(|value| (value.to_string(), value.to_string(), "")))
+        .collect()
+}
 /// Overview tab: Settings and the plan queue; `selected` is the deep-linked plan identifier.
 #[component]
 pub(crate) fn Overview(selected: String) -> Element {
     let workspace = use_context::<Signal<Workspace>>();
+    let files = use_context::<Memo<FileSet>>();
     let nav = use_navigator();
     let planning = use_shown_planning();
     let scope = use_context::<WikiScope>();
@@ -259,7 +267,13 @@ pub(crate) fn Overview(selected: String) -> Element {
     let tag_descending = use_signal(|| false);
     let projection = planning();
     let portfolio = &projection.portfolio;
-    let mode_counts = session::distribution(portfolio.sources.iter().map(|source| ModeLabel(source.mode).to_string()));
+    let mode_counts = session::distribution(
+        portfolio
+            .sources
+            .iter()
+            .filter(|source| source.wiki.is_some())
+            .map(|source| ModeLabel(source.mode).to_string()),
+    );
     let arrangement = Arrangement {
         descending: descending(),
         impact: impact(),
@@ -282,9 +296,7 @@ pub(crate) fn Overview(selected: String) -> Element {
         ("plan".to_owned(), "Plans".to_owned(), ""),
         ("epic".to_owned(), "Epics".to_owned(), ""),
     ];
-    let impact_choices = core::iter::once((String::new(), "Any".to_owned(), "Any impact"))
-        .chain(Impact::values().into_iter().map(|value| (value.to_string(), value.to_string(), "")))
-        .collect::<Vec<_>>();
+    let impact_choices = impact_choices();
     let status_widths = status_choices.iter().map(|(_, label, _)| choice_width(label)).collect::<Vec<_>>();
     let impact_widths = impact_choices.iter().map(|(_, label, _)| choice_width(label)).collect::<Vec<_>>();
     let arranged = arrange(&rows, &arrangement);
@@ -350,7 +362,7 @@ pub(crate) fn Overview(selected: String) -> Element {
                             if warnings > 0 { span { class: "planning-plan-warnings", Icon { name: "alert" } "{warnings} warnings" } }
                         }
                     }
-                    span { class: "planning-plan-source small muted", if wiki.is_some() { span { class: "planning-wiki-swatch", "aria-hidden": "true" } } "{provenance(plan)}" if !mode.is_empty() { " · {mode}" } }
+                    span { class: "planning-plan-source small muted", if wiki.is_some() { span { class: "planning-wiki-swatch", "aria-hidden": "true" } } "{provenance(&files.read(), plan)}" if !mode.is_empty() { " · {mode}" } }
                 }
                 span { class: "planning-plan-bookmark", BookmarkToggle { bookmark: Bookmark::plan(&id), label: plan.title().to_string() } }
             }
@@ -384,7 +396,7 @@ pub(crate) fn Overview(selected: String) -> Element {
     };
     rsx! {
         if !mode_counts.is_empty() {
-            ul { class: "planning-modes", "aria-label": "Loaded source modes",
+            ul { class: "planning-modes", "aria-label": "Loaded wiki modes",
                 for (label, count) in mode_counts { li { class: "source-mode-badge", "{count} · {label}" } }
             }
         }
@@ -445,10 +457,10 @@ pub(crate) fn Overview(selected: String) -> Element {
                     if grouped() {
                         for (key, members) in groups(&plan_rows) {
                             details { key: "{key.label()}", class: "planning-group", open: true, "data-wiki": members.first().and_then(|row| row.plan.wiki_color(&roots, WIKI_COLORS)).map(|index| index.to_string()),
-                                summary { title: "Show or hide plans in {key.label()}",
-                                    h3 { span { class: "planning-group-name", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{key.label()}" } span { class: "planning-column-count", "{members.len()}" } }
+                                summary { title: "Show or hide plans in {files.read().wiki_name(&key)}",
+                                    h3 { span { class: "planning-group-name", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{files.read().wiki_name(&key)}" } span { class: "planning-column-count", "{members.len()}" } }
                                 }
-                                ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans in {key.label()}", for row in members.iter() { {row_view(row)} } }
+                                ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans in {files.read().wiki_name(&key)}", for row in members.iter() { {row_view(row)} } }
                             }
                         }
                     } else {
@@ -460,19 +472,26 @@ pub(crate) fn Overview(selected: String) -> Element {
         }
     }
 }
-fn parse_choice<T: FromStr>(value: &str) -> Option<T> {
+pub(crate) fn parse_choice<T: FromStr>(value: &str) -> Option<T> {
     value.parse().ok()
 }
-/// Bucket, repository and `.wiki` root that supplied a plan.
-pub(crate) fn provenance(plan: &Plan) -> String {
-    let bucket = plan.bucket.as_ref().map_or_else(
-        || "Local".to_string(),
-        |bucket| match &bucket.source {
-            | Some(source) => format!("{} · {}", bucket.name, source.locator()),
-            | None => bucket.name.clone(),
-        },
-    );
-    format!("{bucket} · {}", plan.root)
+/// Source name, repository and `.wiki` root that supplied a plan; a local folder without a chosen name reads `Local`.
+pub(crate) fn provenance(workspace: &Workspace, plan: &Plan) -> String {
+    let local = || {
+        workspace
+            .names
+            .get(plan.root.split('/').next().unwrap_or_default())
+            .cloned()
+            .unwrap_or_else(|| "Local".to_string())
+    };
+    let source = plan.bucket.as_ref().map_or_else(local, |bucket| {
+        let name = workspace.source_name(&bucket.name);
+        match &bucket.source {
+            | Some(source) => format!("{name} · {}", source.locator()),
+            | None => name,
+        }
+    });
+    format!("{source} · {}", plan.root)
 }
 /// Plans in authoritative order: each root's ranking, then any plan no ranking names.
 pub(crate) fn queue(portfolio: &Portfolio) -> Vec<Row<'_>> {

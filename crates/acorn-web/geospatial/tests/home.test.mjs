@@ -57,18 +57,26 @@ test("selected ROR focuses its location with reduced motion support", () => {
         }
     } finally { delete globalThis.window; }
 });
-test("navigation slows zoom and puts Reset view to the left of Home", () => {
+test("navigation slows zoom and orders the toolbar with Home right-most and full screen to its left", () => {
     const element = { attributes: {}, setAttribute(name, value) { this.attributes[name] = value; }, addEventListener(type, listener) { this[type] = listener; } };
-    let placed;
-    const home = { before: (button) => { placed = button; } };
-    const viewer = { scene: { screenSpaceCameraController: { zoomFactor: 5 } }, container: { querySelector: (selector) => selector === ".cesium-home-button" ? home : null } };
+    const slot = {};
+    const home = {};
+    const picker = {};
+    // Cesium's own order; append moves a child that is already in the toolbar.
+    const toolbar = {
+        children: [home, picker],
+        prepend(child) { this.children = [child, ...this.children]; },
+        append(child) { this.children = [...this.children.filter((item) => item !== child), child]; },
+    };
+    const viewer = { scene: { screenSpaceCameraController: { zoomFactor: 5 } }, container: { querySelector: (selector) => ({ ".cesium-home-button": home, ".cesium-viewer-toolbar": toolbar })[selector] ?? null } };
     try {
-        globalThis.document = { createElement: (tag) => { assert.equal(tag, "button"); return element; } };
+        globalThis.document = { createElement: (tag) => ({ button: element, span: slot })[tag] };
         configureNavigation(viewer);
     } finally { delete globalThis.document; }
     assert.ok(zoomFactor < 5, "zoom is slower than Cesium's default");
     assert.equal(viewer.scene.screenSpaceCameraController.zoomFactor, zoomFactor);
-    assert.equal(placed, element, "inserted immediately before the Home button");
+    assert.deepEqual(toolbar.children.map((child) => [element, picker, slot, home].indexOf(child)), [0, 1, 2, 3], "Reset view, scene picker, full screen, Home");
+    assert.equal(slot.className, "acorn-fullscreen-slot");
     assert.equal(element.type, "button");
     assert.equal(element.title, "Reset view");
     assert.equal(element.attributes["aria-label"], "Reset view");

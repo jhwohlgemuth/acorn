@@ -4,6 +4,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium, webkit } from "playwright";
+import { keepRandomName } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
 const engine = process.argv[3] ?? "chromium";
@@ -174,6 +175,7 @@ try {
   const picker = page.waitForEvent("filechooser");
   await page.getByRole("button", {name: "Files", exact: true}).click();
   await (await picker).setFiles({name: "example.json", mimeType: "application/json", buffer: Buffer.from("{}")});
+  await keepRandomName(page);
   const defaultViewport = page.viewportSize();
   // The open chat panel covers part of the centered Settings column on narrower windows.
   await page.setViewportSize({ width: 1920, height: 1080 });

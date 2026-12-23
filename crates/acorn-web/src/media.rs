@@ -1,17 +1,121 @@
 //! Images associated with loaded research activities.
-use crate::session::{self, Workspace};
+use crate::session::{self, SuppliedFile, Workspace};
 use acorn_core::util::MimeType;
 use acorn_schema::standard::rads::ResearchActivity;
 use data_encoding::BASE64;
 use dioxus::prelude::*;
-use serde_json::Value;
+use jsonc_parser::cst::{CstInputValue, CstRootNode};
+use jsonc_parser::ParseOptions;
+use serde::Deserialize;
+use serde_json::{json, Value};
 
+/// Longest `meta.media` caption RAD accepts.
+const CAPTION_LIMIT: usize = 100;
+/// File name prefix of a chosen drone render, so choosing again replaces it instead of adding another.
+pub const RENDER_PREFIX: &str = "acorn-render-";
+/// Render views a project can use, in the order the picker offers them.
+pub const RENDER_VIEWS: [&str; 2] = ["front", "top"];
+
+/// One staged catalog drone and its renders, as the map's `runtime.json` lists it.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct DroneModel {
+    /// Catalog ID such as `drone/dji-matrice-350-rtk`.
+    pub id: String,
+    /// Display name from the catalog.
+    pub label: String,
+    /// Staged renders, smallest first.
+    pub images: Vec<DroneRender>,
+}
+/// One staged render of a catalog drone.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct DroneRender {
+    /// Render view: `front`, `top`, or their thumbnails `small` and `small-top`.
+    pub view: String,
+    /// Path relative to `runtime.json`, ending `.png.bin` so the release bundler copies the PNG bytes unchanged.
+    pub path: String,
+    /// Lowercase hex SHA-256 of the PNG bytes.
+    pub sha256: String,
+    /// Pixel width.
+    pub width: u64,
+    /// Pixel height.
+    pub height: u64,
+}
+/// The drone renders a project image picker offers, read from the staged model manifest.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DroneRenders {
+    /// Drones in manifest (catalog ID) order, each with every view the picker needs.
+    pub models: Vec<DroneModel>,
+}
 /// One carousel image or an explicit missing-image placeholder.
 #[derive(Clone, PartialEq)]
 pub struct Slide {
     pub(crate) src: String,
     pub(crate) caption: String,
     pub(crate) alt: String,
+}
+impl DroneModel {
+    /// The render for `view`, when staged.
+    pub fn image(&self, view: &str) -> Option<&DroneRender> {
+        self.images.iter().find(|image| image.view == view)
+    }
+    /// The small picker image for `view`, when staged.
+    pub fn thumbnail(&self, view: &str) -> Option<&DroneRender> {
+        self.image(if view == "top" { "small-top" } else { "small" })
+    }
+    /// File name a chosen render gets beside the record, such as `acorn-render-dji-matrice-350-rtk-front.png`.
+    pub fn file_name(&self, view: &str) -> String {
+        let name = self.id.rsplit('/').next().unwrap_or(&self.id);
+        format!("{RENDER_PREFIX}{name}-{view}.png")
+    }
+    /// `meta.media` caption for a chosen render: names the model and says it is an illustrative render.
+    pub fn caption(&self, view: &str) -> String {
+        let caption = format!("Illustrative render of the {}, {view} view", self.label);
+        caption.chars().take(CAPTION_LIMIT).collect()
+    }
+}
+impl DroneRender {
+    /// Whether the entry is a safe relative `.png.bin` path with a SHA-256 and pixel size.
+    fn valid(&self) -> bool {
+        let segments = self.path.split('/').all(|segment| {
+            !segment.is_empty()
+                && segment != ".."
+                && segment
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'.'))
+        });
+        let hash = self.sha256.len() == 64 && self.sha256.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+        segments && hash && self.path.ends_with(".png.bin") && self.width > 0 && self.height > 0
+    }
+}
+impl DroneRenders {
+    /// Read the staged manifest; drones missing a [`RENDER_VIEWS`] render or its thumbnail, or with an unsafe path, are left out.
+    pub fn from_manifest(manifest: &Value) -> Result<Self, String> {
+        #[derive(Deserialize)]
+        struct Manifest {
+            version: u8,
+            models: Vec<DroneModel>,
+        }
+        let parsed = serde_json::from_value::<Manifest>(manifest.clone())
+            .ok()
+            .filter(|parsed| parsed.version == 1);
+        let complete = |model: &DroneModel| {
+            let named = crate::geospatial::model_reference(&format!("acorn:{}", model.id));
+            let views = RENDER_VIEWS
+                .iter()
+                .all(|view| model.image(view).is_some() && model.thumbnail(view).is_some());
+            named && views && model.images.iter().all(DroneRender::valid)
+        };
+        let models = parsed.map(|parsed| parsed.models.into_iter().filter(complete).collect());
+        match models {
+            | Some(models) => Ok(Self { models }),
+            | None => Err("The drone render list is malformed.".into()),
+        }
+    }
+    /// Drones in picker order: `own` (the record's aircraft, in its order) lead, the rest keep manifest order.
+    pub fn ordered(&self, own: &[String]) -> Vec<&DroneModel> {
+        let leading = own.iter().filter_map(|id| self.models.iter().find(|model| model.id == *id));
+        leading.chain(self.models.iter().filter(|model| !own.contains(&model.id))).collect()
+    }
 }
 impl Slide {
     /// Alternative text for the slide image.
@@ -102,6 +206,28 @@ impl Workspace {
                     .transpose()
             })
     }
+    /// Catalog IDs of a validated JSON record's aircraft (its `ACORN model` subjects), such as `drone/dji-matrice-350-rtk`, each once.
+    ///
+    /// Only records with at least one, the drone projects, offer a project image picker.
+    pub fn drone_models(&self, record_path: &str) -> Vec<String> {
+        self.validations
+            .get(record_path)
+            .filter(|result| result.get("valid") == Some(&Value::Bool(true)) && MimeType::from(record_path) == MimeType::Json)
+            .and_then(|result| result.pointer("/value/meta/subjects"))
+            .map(session::many)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|subject| subject.get("subjectScheme").and_then(Value::as_str) == Some("ACORN model"))
+            .filter_map(|subject| subject.get("valueUri").and_then(Value::as_str))
+            .filter(|reference| crate::geospatial::model_reference(reference))
+            .filter_map(|reference| reference.strip_prefix("acorn:"))
+            .fold(Vec::new(), |mut models, id| {
+                if !models.iter().any(|known| known == id) {
+                    models.push(id.to_owned());
+                }
+                models
+            })
+    }
     /// Content of a loaded raster image (an asset reference or data URL), or a data URL for an SVG image.
     ///
     /// Use [`Workspace::image_src`] to display it; this form is what crosses export and snapshot boundaries.
@@ -163,6 +289,108 @@ impl Workspace {
             images
         }
     }
+    /// Use catalog renders in `view` as a record's project images: store each drone's PNG data URL beside the record and put
+    /// captioned `meta.media` items for them first, in the given order, so Portfolio and the details drawer show them.
+    ///
+    /// Previously chosen renders are replaced, and each file removed unless another file in the folder still names it. When the record referenced no captioned image, the
+    /// folder images it showed are listed after the renders so they stay visible. Only `meta.media` is rewritten; the rest
+    /// of the record keeps its formatting. The record's validation is cleared, so validate it again before relying on it.
+    pub fn with_drone_renders(&self, record_path: &str, view: &str, renders: &[(DroneModel, String)]) -> Result<Self, String> {
+        let folder = record_path.rsplit_once('/').map_or("", |(folder, _)| folder);
+        let prefix = if folder.is_empty() { String::new() } else { format!("{folder}/") };
+        let names = renders.iter().map(|(model, _)| model.file_name(view)).collect::<Vec<_>>();
+        let record = self
+            .files
+            .iter()
+            .find(|file| file.path == record_path && MimeType::from(file.path.as_str()) == MimeType::Json);
+        let missing = renders
+            .iter()
+            .find(|(model, _)| model.image(view).is_none())
+            .map(|(model, _)| &model.label);
+        let png = renders.iter().all(|(_, data_url)| data_url.starts_with("data:image/png;base64,"));
+        let root = record.and_then(|file| CstRootNode::parse(&file.content, &ParseOptions::default()).ok());
+        let object = root.as_ref().and_then(CstRootNode::object_value);
+        match (object, missing, png) {
+            | (Some(_), None, _) if renders.is_empty() => Err("Choose at least one drone. Nothing was changed.".into()),
+            | (Some(object), None, true) => {
+                let meta = object.object_value_or_set("meta");
+                let current = meta
+                    .get("media")
+                    .and_then(|media| media.value())
+                    .and_then(|value| value.to_serde_value())
+                    .unwrap_or(Value::Null);
+                let existing = session::many(&current);
+                let earlier = existing
+                    .iter()
+                    .filter_map(|item| item.get("contentUrl").and_then(Value::as_str))
+                    .filter(|url| {
+                        url.starts_with(RENDER_PREFIX) && !names.iter().any(|name| name == url) && !self.names_render(&prefix, url, record_path)
+                    })
+                    .map(|url| format!("{prefix}{url}"))
+                    .collect::<Vec<_>>();
+                let kept = existing
+                    .into_iter()
+                    .filter(|item| {
+                        !item
+                            .get("contentUrl")
+                            .and_then(Value::as_str)
+                            .is_some_and(|url| url.starts_with(RENDER_PREFIX))
+                    })
+                    .cloned()
+                    .collect::<Vec<_>>();
+                let referenced = kept.iter().any(|item| {
+                    item.get("contentUrl")
+                        .and_then(Value::as_str)
+                        .is_some_and(|url| is_image_reference(item, url))
+                });
+                let shown = self
+                    .files
+                    .iter()
+                    .filter(|_| !referenced)
+                    .filter_map(|file| file.path.strip_prefix(&prefix).filter(|rest| !rest.contains('/')))
+                    .filter(|rest| !rest.starts_with(RENDER_PREFIX) && MimeType::from(*rest).is_image())
+                    .map(|rest| json!({"caption": rest, "contentUrl": rest}));
+                let chosen = renders.iter().filter_map(|(model, _)| {
+                    model.image(view).map(|render| {
+                        json!({"caption": model.caption(view), "contentUrl": model.file_name(view), "width": render.width, "height": render.height})
+                    })
+                });
+                let media = chosen.chain(kept).chain(shown).map(|item| cst_input(&item)).collect();
+                match meta.get("media") {
+                    | Some(prop) => prop.set_value(CstInputValue::Array(media)),
+                    | None => {
+                        meta.append("media", CstInputValue::Array(media));
+                    }
+                }
+                let content = root.as_ref().map(ToString::to_string).unwrap_or_default();
+                let images = renders.iter().map(|(model, data_url)| SuppliedFile {
+                    path: format!("{prefix}{}", model.file_name(view)),
+                    content: data_url.as_str().into(),
+                });
+                let updated = SuppliedFile {
+                    path: record_path.to_owned(),
+                    content: content.into(),
+                };
+                let stored = images
+                    .chain(core::iter::once(updated))
+                    .try_fold(self.clone(), |next, file| next.with_file(file));
+                stored.map(|next| Self {
+                    files: next.files.iter().filter(|file| !earlier.contains(&file.path)).cloned().collect(),
+                    ..next
+                })
+            }
+            | (None, _, _) => Err(format!("{record_path} is not a loaded JSON record. Nothing was changed.")),
+            | (_, Some(label), _) => Err(format!("The {view} render of {label} is not staged. Nothing was changed.")),
+            | (_, _, false) => Err("A render is not a PNG image. Nothing was changed.".into()),
+        }
+    }
+    /// Whether a loaded text file under `prefix`, other than `except`, mentions the render file `name`.
+    fn names_render(&self, prefix: &str, name: &str, except: &str) -> bool {
+        self.files
+            .iter()
+            .filter(|file| file.path != except && file.path.starts_with(prefix) && !MimeType::from(file.path.as_str()).is_media())
+            .any(|file| file.content.contains(name))
+    }
     /// Carousel slides for a validated activity, including one fallback if no images exist.
     pub fn slides(&self, record_path: &str, value: &Value) -> Vec<Slide> {
         let images = self.activity_slides(record_path, value);
@@ -213,6 +441,17 @@ pub fn ImageCarousel(slides: Vec<Slide>, label: String) -> Element {
                 }
             }
         }
+    }
+}
+/// Order-preserving CST input for a JSON value, so an edited record keeps its key order.
+fn cst_input(value: &Value) -> CstInputValue {
+    match value {
+        | Value::Null => CstInputValue::Null,
+        | Value::Bool(value) => CstInputValue::Bool(*value),
+        | Value::Number(value) => CstInputValue::Number(value.to_string()),
+        | Value::String(value) => CstInputValue::String(value.clone()),
+        | Value::Array(values) => CstInputValue::Array(values.iter().map(cst_input).collect()),
+        | Value::Object(values) => CstInputValue::Object(values.iter().map(|(key, value)| (key.clone(), cst_input(value))).collect()),
     }
 }
 fn is_image_reference(item: &Value, url: &str) -> bool {

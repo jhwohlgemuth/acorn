@@ -370,6 +370,16 @@ pub const PLANNING_GUIDE: Guide = Guide {
             title: "Five-hour slices",
         },
         Commitment {
+            detail: "Open with an outcome of one or two sentences that stands alone, then use standard headings only for the sections a plan needs. Leave out empty ones; older plans change when next edited.",
+            icon: "book",
+            title: "Plans that are easy to present",
+        },
+        Commitment {
+            detail: "Keep a phase outcome to one sentence of about 30 words. Caption diagrams, and tables that must stand alone, so they still make sense on a slide.",
+            icon: "rows",
+            title: "Short outcomes, clear captions",
+        },
+        Commitment {
             detail: "Each phase names one write set, one primary lock, focused validation and a clean handoff.",
             icon: "users",
             title: "Mergeable handoffs",

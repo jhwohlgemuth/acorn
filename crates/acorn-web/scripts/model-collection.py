@@ -921,6 +921,42 @@ def freefly_alta_x():
         *[C((x, 1.37, z), 0.035, 0.025, "steel", 8) for x in [-0.36, 0.36] for z in [-0.30, 0.30]]]
 
 
+def quantum_trinity_f90_plus():
+    half = [(0, 0.40), (0.55, 0.36), (1.30, 0.24), (1.85, 0.10), (1.85, -0.16), (1.30, -0.12), (0.55, -0.14), (0, -0.16)]
+    tip = [(0, 0.10), (0.20, 0.03), (0.32, -0.08), (0.30, -0.16), (0, -0.16)]
+    stabilizer = [(0, 0.17), (0.36, 0.12), (0.60, 0.02), (0.60, -0.10), (0, -0.14)]
+
+    def mirrored(points, side):
+        return [(side * x, z) for x, z in points]
+
+    def along(profile, material):
+        return part(G.lathe(profile, 32), material, (0, 0.66, 0), rotation=(PI / 2, 0, 0), smooth=True)
+
+    def rotor(x, y, z, angle):
+        return [S((x, y - 0.10, z - 0.03), (0.075, 0.075, 0.15), "dark"), C((x, y - 0.01, z), 0.055, 0.12, "steel"),
+                *propeller((x, y + 0.08, z), 0.36, angle)]
+    wings = [p for side in [-1, 1] for p in [
+        E(mirrored(half, side), 0.075, "white", (0, 0.72, 0), (PI / 2, 0, 0)),
+        E(mirrored(tip, side), 0.05, "white", (side * 1.83, 0.725, 0), (PI / 2, 0, side * 0.42)),
+        B((side * 1.05, 0.765, -0.055), (1.15, 0.012, 0.030), "dark"),
+        B((side * 1.66, 0.765, -0.10), (0.030, 0.012, 0.09), "dark")]]
+    fuselage = [
+        along([(-1.62, 0.045), (-1.10, 0.080), (-0.55, 0.135), (-0.10, 0.195), (0.30, 0.215), (0.62, 0.185)], "white"),
+        along([(0.61, 0.187), (0.74, 0.155), (0.86, 0.100), (0.94, 0.045), (0.96, 0.005)], "dark"),
+        B((0, 0.865, 0.16), (0.20, 0.045, 0.44), "ivory"), S((0, 0.86, -0.20), (0.055, 0.035, 0.09), "steel"),
+        *camera((0, 0.44, 0.30), 0.13),
+        R((0, 0.52, 0.66), (0, 0.08, 0.78), 0.022, "dark"), S((0, 0.08, 0.78), (0.035, 0.03, 0.05), "dark")]
+    tail = [
+        *[E(mirrored(stabilizer, side), 0.045, "white", (0, 0.72, -1.42), (PI / 2, 0, 0)) for side in [-1, 1]],
+        B((0, 0.75, -1.52), (1.02, 0.012, 0.025), "dark"),
+        E([(-0.10, 0.02), (0.20, 0.02), (0.27, -0.54), (0.06, -0.54)], 0.045, "white", (0, 0.66, -1.42), (0, PI / 2, 0)),
+        B((0, 0.11, -1.585), (0.07, 0.05, 0.22), "dark")]
+    propulsion = [p for x in [-0.66, 0.66] for p in [
+        R((x, 0.70, -0.16), (x, 0.71, 0.60), 0.045, "white", 0.075), *rotor(x, 0.82, 0.66, 0.3 if x > 0 else -0.3)]] + [
+        R((0, 0.70, -1.46), (0, 0.76, -1.66), 0.05, "white"), *rotor(0, 0.86, -1.66, 0.1)]
+    return wings + fuselage + tail + propulsion
+
+
 def quantum_trinity_pro():
     wing = [(-2.15, -0.32), (-2.15, 0.08), (-0.40, 0.42), (0.40, 0.42), (2.15, 0.08), (2.15, -0.32)]
     fuselage = [E(wing, 0.10, "ivory", (0, 0.62, 0), (PI / 2, 0, 0)),
@@ -1266,6 +1302,7 @@ DRONE_ADDITIONS = [
     ("jouav-cw-15", "JOUAV CW-15", jouav_cw_15),
     ("landing-pad", "Landing Pad", lambda: LANDING_PAD.create(sys.modules[__name__])),
     ("modalai-starling-2", "ModalAI Starling 2", modalai_starling_2),
+    ("quantum-trinity-f90-plus", "Quantum Systems Trinity F90+", quantum_trinity_f90_plus),
     ("quantum-trinity-pro", "Quantum Systems Trinity Pro", quantum_trinity_pro),
     ("swissdrones-sdo-50-v3", "SwissDrones SDO 50 V3", swissdrones_sdo_50_v3),
     ("voliro-t", "Voliro T", voliro_t),

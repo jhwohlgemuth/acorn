@@ -533,3 +533,18 @@ fn test_staged_bucket_refuses_incomplete_and_over_limit_downloads() {
     assert!(refused.first().is_some_and(|message| message.ends_with("large.json (file limit).")));
     assert_eq!(base.content(), "original");
 }
+#[test]
+fn test_staged_bucket_takes_the_configured_name() {
+    let base = Workspace::default().with_bucket(selection("original"), bucket("gitlab", "main")).unwrap();
+    let known = base.buckets.keys().cloned().collect::<BTreeSet<_>>();
+    let project = base.source_name("bucket-1");
+    let staged = StagedBucket::stage(&base, &loaded("{}"), &Value::Null, BucketStorage::Saved).unwrap();
+    let named = staged.clone().named(&known, Some("Field data"));
+    assert_eq!(named.workspace.source_name("bucket-2"), "Field data");
+    assert_eq!(
+        named.workspace.source_name("bucket-1"),
+        project,
+        "a bucket that was already loaded keeps its name"
+    );
+    assert_eq!(staged.clone().named(&known, None), staged);
+}

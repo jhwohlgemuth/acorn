@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
+import { openSampleFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
 const prefix = `/${(process.argv[3] ?? "").replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "");
@@ -38,6 +39,7 @@ try {
     await tree.locator(":scope > summary").click();
     const selectFile = async (folder, file) => {
         if (await tree.getAttribute("open") === null) await tree.locator(":scope > summary").click();
+        await openSampleFolder(tree);
         const summary = tree.locator(".file-tree details > summary").filter({ hasText: folder });
         if (await summary.locator("..").getAttribute("open") === null) await summary.click();
         await summary.locator("..").locator(":scope > .file-tree > li > .file-leaf").filter({ hasText: file }).click();

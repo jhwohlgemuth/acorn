@@ -2,15 +2,20 @@
 //! records.
 use super::bookmarks::{Bookmark, BookmarkToggle};
 use super::detail::OpenPlanDetail;
-use super::overview::{queue, status, status_label, HIGHLIGHTED_PLANS};
+use super::overview::{haystack, impact_choices, parse_choice, queue, status, status_label, HIGHLIGHTED_PLANS};
 use super::{noun, use_shown_planning, TabType, WikiScope};
 use crate::details::{self, Detail};
 use crate::script;
 use crate::syntax::CopyButton;
 use crate::ui::{ChoiceField, Icon, Route, ToggleField};
+use crate::workspace::{matches_tags, tag_palette, TagFilter};
 use acorn_core::time::Hours;
 use acorn_schema::planning::{Impact, Kind, Level, Phase, Plan, Portfolio, Status};
+use acorn_web::search::ui::SearchField;
+use acorn_web::search::{SearchOptions, SearchPattern};
+use acorn_web::session;
 use acorn_web::util::constants::planning::WIKI_COLORS;
+use alloc::collections::BTreeSet;
 use core::cmp::Ordering;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
@@ -53,6 +58,8 @@ pub(crate) enum PhaseSort {
     Source,
     /// Plan impact, most impactful first.
     Impact,
+    /// Remaining hours, shortest first; phases without an estimate follow.
+    Hours,
     /// Phase identifier.
     Phase,
     /// Plan title, case-insensitive.
@@ -86,6 +93,24 @@ pub(crate) struct Details {
     /// `Exact write set:` value.
     pub(crate) write_set: Option<String>,
 }
+/// Phase Tracker filters; the default keeps every remaining phase.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Filter {
+    /// Keep only phases that show a caution: no estimate, integration lock or write set.
+    pub(crate) attention: bool,
+    /// Keep only phases whose plan has this impact.
+    pub(crate) impact: Option<Impact>,
+    /// Require every selected tag instead of any of them.
+    pub(crate) match_all: bool,
+    /// Match case, regular expression and whole word toggles for [`Filter::query`].
+    pub(crate) options: SearchOptions,
+    /// Text matched against the phase identifier and title and its plan's title, description, path, tags and packages.
+    pub(crate) query: String,
+    /// Keep only phases with this status.
+    pub(crate) status: Option<Status>,
+    /// Keep only phases whose plan carries the selected front matter tags; empty keeps every phase.
+    pub(crate) tags: BTreeSet<String>,
+}
 impl Details {
     /// Read the first value of each recognized field; later duplicates and fenced examples are ignored.
     pub(crate) fn new(body: &str) -> Self {
@@ -103,6 +128,25 @@ impl Details {
             validation: find(&["focused validation", "validation"]),
             write_set: find(&["exact write set", "write set"]),
         }
+    }
+}
+impl Filter {
+    /// Matching cards in their given order.
+    ///
+    /// # Errors
+    /// Returns the reason when the query is an invalid regular expression.
+    pub(crate) fn apply<'a>(&self, cards: &[Card<'a>]) -> Result<Vec<Card<'a>>, String> {
+        SearchPattern::with_options(&self.query, self.options).map(|pattern| {
+            cards
+                .iter()
+                .filter(|card| self.status.is_none_or(|wanted| card.phase.status == wanted))
+                .filter(|card| self.impact.is_none_or(|wanted| card.plan.frontmatter.impact == Some(wanted)))
+                .filter(|card| !self.attention || !gaps(card).is_empty())
+                .filter(|card| matches_tags(&card.plan.tags(), &self.tags, self.match_all))
+                .filter(|card| pattern.matches_terms(&format!("{}\n{}\n{}", card.phase.id, card.phase.title, haystack(card.plan))))
+                .cloned()
+                .collect()
+        })
     }
 }
 impl Gap {
@@ -124,42 +168,57 @@ impl ItemStyle {
     }
     fn label(self) -> &'static str {
         match self {
-            | Self::Card => "Card",
+            | Self::Card => "Cards",
             | Self::List => "List",
         }
     }
     fn title(self) -> &'static str {
         match self {
             | Self::Card => "Cards view",
-            | Self::List => "List view",
+            | Self::List => "List view: one line per phase",
         }
     }
 }
 impl Layout {
+    fn icon(self) -> &'static str {
+        match self {
+            | Self::Board => "columns",
+            | Self::List => "rows",
+        }
+    }
     fn label(self) -> &'static str {
         match self {
             | Self::Board => "Board",
-            | Self::List => "List",
+            | Self::List => "Single list",
+        }
+    }
+    fn title(self) -> &'static str {
+        match self {
+            | Self::Board => "Board: one column per status",
+            | Self::List => "Single list: every status in one order",
         }
     }
 }
 impl PhaseSort {
+    /// Toolbar icon, matching the Overview sort buttons where the meaning is shared.
+    fn icon(self) -> &'static str {
+        match self {
+            | Self::Hours => "history",
+            | Self::Impact => "chart",
+            | Self::Phase => "sort-id",
+            | Self::Plan => "sort-title",
+            | Self::Priority => "flag",
+            | Self::Source => "file",
+        }
+    }
     fn label(self) -> &'static str {
         match self {
+            | Self::Hours => "Estimated hours",
             | Self::Impact => "Impact",
             | Self::Phase => "Phase",
             | Self::Plan => "Plan title",
             | Self::Priority => "Priority",
             | Self::Source => "Source",
-        }
-    }
-    fn name(self) -> &'static str {
-        match self {
-            | Self::Impact => "impact",
-            | Self::Phase => "phase",
-            | Self::Plan => "plan",
-            | Self::Priority => "priority",
-            | Self::Source => "source",
         }
     }
 }
@@ -214,7 +273,12 @@ fn compare(sort: PhaseSort, left: &Card<'_>, right: &Card<'_>) -> Ordering {
             card.phase.line,
         )
     };
+    let hours = |card: &Card<'_>| {
+        let hours = estimate(card.plan, card.phase);
+        (hours.is_none(), hours)
+    };
     match sort {
+        | PhaseSort::Hours => hours(left).partial_cmp(&hours(right)).unwrap_or(Ordering::Equal),
         | PhaseSort::Impact => impact(left).cmp(&impact(right)),
         | PhaseSort::Phase => left.phase.id.cmp(&right.phase.id),
         | PhaseSort::Plan => left.plan.title().to_lowercase().cmp(&right.plan.title().to_lowercase()),
@@ -414,12 +478,43 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let scope = use_context::<WikiScope>();
     let mut items = use_signal(ItemStyle::default);
     let mut layout = use_signal(Layout::default);
+    let mut attention = use_signal(|| false);
+    let mut impact = use_signal(|| None::<Impact>);
+    let mut query = use_signal(String::new);
+    let mut search_options = use_signal(SearchOptions::default);
+    let mut status_filter = use_signal(|| None::<Status>);
+    let mut tags = use_signal(BTreeSet::<String>::new);
+    let tag_match_all = use_signal(|| false);
+    let tag_sort = use_signal(|| "name");
+    let tag_descending = use_signal(|| false);
     let mut sort = use_signal(PhaseSort::default);
     let mut descending = use_signal(|| false);
     let projection = planning();
     let portfolio = &projection.portfolio;
     let all = cards(portfolio);
-    let ordered = arrange(&all, sort(), descending());
+    let filter = Filter {
+        attention: attention(),
+        impact: impact(),
+        match_all: tag_match_all(),
+        options: search_options(),
+        query: query(),
+        status: status_filter(),
+        tags: tags(),
+    };
+    let matched = filter.apply(&all);
+    let ordered = matched.as_ref().map(|cards| arrange(cards, sort(), descending())).unwrap_or_default();
+    let tag_counts = session::distribution(all.iter().flat_map(|card| card.plan.tags()).map(str::to_owned));
+    let tag_colors = tag_palette(tag_counts.keys().map(String::as_str));
+    let status_choices = core::iter::once((String::new(), "All".to_owned(), ""))
+        .chain(
+            Status::iter()
+                .filter(|value| value.is_phase())
+                .map(|value| (value.to_string(), status_label(value).to_owned(), "")),
+        )
+        .collect::<Vec<_>>();
+    let status_widths = status_choices.iter().map(|(_, label, _)| choice_width(label)).collect::<Vec<_>>();
+    let impact_choices = impact_choices();
+    let impact_widths = impact_choices.iter().map(|(_, label, _)| choice_width(label)).collect::<Vec<_>>();
     let coordination = epics(portfolio);
     let plan_count = portfolio.plans.iter().filter(|plan| plan.is_executable()).count();
     let is_selected = |card: &Card<'_>| card.plan.id.as_str() == plan && card.phase.id.as_str() == phase;
@@ -432,21 +527,46 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
         if portfolio.plans.is_empty() {
             super::EmptyPlanning { icon: "list" }
         } else {
-            details { class: "tool-settings planning-phase-settings",
+            details { class: "tool-settings planning-settings",
                 summary { Icon { name: "settings" } "Settings" }
                 div { class: "options",
-                    ChoiceField { label: "Sort phases", value: sort().name().to_owned(), choices: PhaseSort::iter().map(|choice| (choice.name().to_owned(), choice.label().to_owned(), choice.label())).collect::<Vec<_>>(), width: 96, widths: PhaseSort::iter().map(|choice| choice_width(choice.label())).collect::<Vec<_>>(),
-                        onchange: move |value: String| sort.set(PhaseSort::iter().find(|choice| choice.name() == value).unwrap_or_default()) }
-                    div { class: "planning-phase-display",
-                        ChoiceField { label: "Layout", value: layout().label(), choices: Layout::iter().map(|choice| (choice.label().to_owned(), choice.label().to_owned(), "")).collect::<Vec<_>>(), width: 56, widths: Vec::new(),
-                            onchange: move |value: String| layout.set(Layout::iter().find(|choice| choice.label() == value).unwrap_or_default()) }
-                        ToggleField { label: "Reverse order", checked: descending(), disabled: false, onchange: move |reversed: bool| descending.set(reversed) }
-                        ChoiceField { label: "Items", value: items().label(), choices: ItemStyle::iter().map(|choice| (choice.label().to_owned(), choice.label().to_owned(), choice.title())).collect::<Vec<_>>(), width: 56, widths: Vec::new(), icons: ItemStyle::iter().map(ItemStyle::icon).collect::<Vec<_>>(),
-                            onchange: move |value: String| items.set(ItemStyle::iter().find(|choice| choice.label() == value).unwrap_or_default()) }
+                    SearchField { label: "Filter phases", placeholder: "Phase IDs, titles, plans, paths, tags or packages…", query, options: search_options, error: matched.as_ref().err().cloned() }
+                    ChoiceField { label: "Status", value: status_filter().map(|value| value.to_string()).unwrap_or_default(), choices: status_choices, width: 96, widths: status_widths, page: 4, onchange: move |value: String| status_filter.set(parse_choice(&value)) }
+                    div { class: "planning-filter-pair",
+                        ChoiceField { label: "Impact", value: impact().map(|value| value.to_string()).unwrap_or_default(), choices: impact_choices, width: 80, widths: impact_widths, onchange: move |value: String| impact.set(parse_choice(&value)) }
+                        div { class: "planning-toggles planning-attention", title: "Phases with no estimate, integration lock or write set",
+                            ToggleField { label: "Needs attention", checked: attention(), disabled: false, onchange: move |value: bool| attention.set(value) }
+                        }
+                    }
+                    div { class: "actions",
+                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); status_filter.set(None); impact.set(None); tags.set(BTreeSet::new()); attention.set(false); layout.set(Layout::default()); items.set(ItemStyle::default()); sort.set(PhaseSort::default()); descending.set(false); }, "Reset" }
                     }
                 }
             }
-            p { role: "status", class: "planning-count", "{all.len()} remaining {noun(all.len(), \"phase\", \"phases\")} in {plan_count} {noun(plan_count, \"plan\", \"plans\")}" }
+            TagFilter { counts: tag_counts, colors: tag_colors, tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "phases", unit: "tags", placeholder: "Filter tags", empty: "No tags in loaded plans" }
+            div { class: "catalog-toolbar planning-toolbar",
+                p { role: "status", class: "planning-count", if ordered.len() != all.len() { "{ordered.len()} of " } "{all.len()} remaining {noun(all.len(), \"phase\", \"phases\")} in {plan_count} {noun(plan_count, \"plan\", \"plans\")}" }
+                div { class: "actions catalog-view-controls",
+                    div { class: "catalog-layout", role: "group", "aria-label": "Phase layout",
+                        for choice in Layout::iter() {
+                            button { r#type: "button", "aria-label": choice.label(), title: choice.title(), "aria-pressed": layout() == choice, onclick: move |_| layout.set(choice), Icon { name: choice.icon() } }
+                        }
+                    }
+                    div { class: "catalog-layout", role: "group", "aria-label": "Phase display",
+                        for choice in ItemStyle::iter().rev() {
+                            button { r#type: "button", "aria-label": choice.label(), title: choice.title(), "aria-pressed": items() == choice, onclick: move |_| items.set(choice), Icon { name: choice.icon() } }
+                        }
+                    }
+                    div { class: "catalog-sort", role: "group", "aria-label": "Sort phases",
+                        for choice in PhaseSort::iter() {
+                            button { r#type: "button", "aria-label": "Sort by {choice.label()}", title: "Sort by {choice.label()}", "aria-pressed": sort() == choice, onclick: move |_| { sort.set(choice); descending.set(false); }, Icon { name: choice.icon() } }
+                        }
+                        button { r#type: "button", "aria-label": "Descending order", title: "Descending order", "aria-pressed": descending(), onclick: move |_| descending.toggle(),
+                            if descending() { Icon { name: "sort-desc" } } else { Icon { name: "sort-asc" } }
+                        }
+                    }
+                }
+            }
             if !known { p { role: "status", class: "status", "The linked phase is not among the remaining phases." } }
             details { class: "planning-group planning-epic-group planning-epics", "aria-label": "Epic coordination: {coordination.len()} {noun(coordination.len(), \"Epic\", \"Epics\")}",
                 summary { title: "Show or hide Epic coordination",
@@ -467,6 +587,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                 }
             }
             if all.is_empty() { p { class: "muted", "No remaining executable phases." } }
+            else if ordered.is_empty() { p { class: "muted", "No phases match the current Settings." } }
             else if layout() == Layout::Board {
                 div { class: "planning-board",
                     for (column, members) in columns(&ordered) {

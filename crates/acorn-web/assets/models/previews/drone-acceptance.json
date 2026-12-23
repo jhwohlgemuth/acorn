@@ -106,6 +106,10 @@
       "sha256": "469d97a878b373a0ebc40b1f1af13c80b7de70e9c399b1c85b975d06890eaee4"
     },
     {
+      "id": "drone/quantum-trinity-f90-plus",
+      "sha256": "06b80a49717f8e4de6a27506bbc1bd562cf63b3495d8b2a83873ed22e2f72e4d"
+    },
+    {
       "id": "drone/quantum-trinity-pro",
       "sha256": "4262b9f11c4e9d75003a2bf72c8893d41f1006868393283edfdd224473e06cc7"
     },

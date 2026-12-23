@@ -46,10 +46,10 @@
         "roles": []
       }
     ],
-    "spatialCoverage": "Example Ridge, Tennessee",
+    "spatialCoverage": "Coca River at the former San Rafael waterfall, Ecuador",
     "outputs": [
       {
-        "title": "Example Ridge orthomosaic",
+        "title": "Example river orthomosaic",
         "type": "dataset",
         "resourceTypeGeneral": "Dataset",
         "resourceType": "Orthomosaic",
@@ -59,12 +59,12 @@
         ],
         "geoLocations": [
           {
-            "geoLocationPlace": "Example Ridge, Tennessee",
+            "geoLocationPlace": "Coca River at the former San Rafael waterfall, Ecuador",
             "geoLocationBox": {
-              "westBoundLongitude": -84.4,
-              "eastBoundLongitude": -84.2,
-              "southBoundLatitude": 35.9,
-              "northBoundLatitude": 36.0
+              "westBoundLongitude": -77.62,
+              "eastBoundLongitude": -77.54,
+              "southBoundLatitude": -0.14,
+              "northBoundLatitude": -0.07
             }
           }
         ],
@@ -78,7 +78,7 @@
         "access": {
           "open": true,
           "status": "gold",
-          "url": "https://example.org/example-ridge-orthomosaic",
+          "url": "https://example.org/example-river-orthomosaic",
           "license": "CC-BY-4.0"
         },
         "keywords": []

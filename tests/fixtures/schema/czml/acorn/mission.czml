@@ -1,0 +1,759 @@
+[
+  {
+    "id": "document",
+    "version": "1.0",
+    "name": "Fictional ACORN survey mission at the former San Rafael waterfall, Coca River, Ecuador",
+    "clock": {
+      "interval": "2026-06-01T14:00:00Z/2026-06-01T14:07:20Z",
+      "currentTime": "2026-06-01T14:00:00Z",
+      "multiplier": 10,
+      "range": "LOOP_STOP",
+      "step": "SYSTEM_CLOCK_MULTIPLIER"
+    }
+  },
+  {
+    "id": "survey-area",
+    "name": "Survey block A (600 m × 400 m)",
+    "polygon": {
+      "positions": {
+        "cartographicDegrees": [
+          -77.583995,
+          -0.105509,
+          0,
+          -77.578605,
+          -0.105509,
+          0,
+          -77.578605,
+          -0.101891,
+          0,
+          -77.583995,
+          -0.101891,
+          0
+        ]
+      },
+      "material": {
+        "solidColor": {
+          "color": {
+            "rgba": [
+              57,
+              171,
+              104,
+              70
+            ]
+          }
+        }
+      },
+      "outline": true,
+      "outlineColor": {
+        "rgba": [
+          57,
+          171,
+          104,
+          255
+        ]
+      },
+      "height": 0
+    }
+  },
+  {
+    "id": "planned-lanes",
+    "name": "Planned survey lanes",
+    "polyline": {
+      "positions": {
+        "cartographicDegrees": [
+          -77.583995,
+          -0.105509,
+          120,
+          -77.578605,
+          -0.105509,
+          120,
+          -77.578605,
+          -0.104786,
+          120,
+          -77.583995,
+          -0.104786,
+          120,
+          -77.583995,
+          -0.104062,
+          120,
+          -77.578605,
+          -0.104062,
+          120,
+          -77.578605,
+          -0.103338,
+          120,
+          -77.583995,
+          -0.103338,
+          120,
+          -77.583995,
+          -0.102614,
+          120,
+          -77.578605,
+          -0.102614,
+          120,
+          -77.578605,
+          -0.101891,
+          120,
+          -77.583995,
+          -0.101891,
+          120
+        ]
+      },
+      "width": 2,
+      "material": {
+        "polylineDash": {
+          "color": {
+            "rgba": [
+              255,
+              255,
+              255,
+              200
+            ]
+          },
+          "dashLength": 12
+        }
+      }
+    }
+  },
+  {
+    "id": "no-fly-zone",
+    "name": "Restricted airspace (fictional)",
+    "position": {
+      "cartographicDegrees": [
+        -77.582647,
+        -0.0999,
+        0
+      ]
+    },
+    "ellipse": {
+      "semiMajorAxis": 150,
+      "semiMinorAxis": 150,
+      "height": 0,
+      "extrudedHeight": 250,
+      "material": {
+        "stripe": {
+          "evenColor": {
+            "rgba": [
+              214,
+              48,
+              49,
+              90
+            ]
+          },
+          "oddColor": {
+            "rgba": [
+              214,
+              48,
+              49,
+              30
+            ]
+          },
+          "repeat": 8
+        }
+      },
+      "outline": true,
+      "outlineColor": {
+        "rgba": [
+          214,
+          48,
+          49,
+          255
+        ]
+      }
+    },
+    "label": {
+      "text": "No-fly zone",
+      "font": "12px sans-serif",
+      "fillColor": {
+        "rgba": [
+          255,
+          220,
+          220,
+          255
+        ]
+      },
+      "pixelOffset": {
+        "cartesian2": [
+          0,
+          -12
+        ]
+      },
+      "distanceDisplayCondition": {
+        "distanceDisplayCondition": [
+          0,
+          25000
+        ]
+      }
+    }
+  },
+  {
+    "id": "inspection-tower",
+    "name": "Inspection tower",
+    "position": {
+      "cartographicDegrees": [
+        -77.577258,
+        -0.100805,
+        0
+      ]
+    },
+    "cylinder": {
+      "length": 80,
+      "topRadius": 3,
+      "bottomRadius": 6,
+      "material": {
+        "solidColor": {
+          "color": {
+            "rgba": [
+              180,
+              180,
+              190,
+              255
+            ]
+          }
+        }
+      }
+    },
+    "label": {
+      "text": "Tower T-1",
+      "font": "12px sans-serif",
+      "pixelOffset": {
+        "cartesian2": [
+          0,
+          -20
+        ]
+      },
+      "distanceDisplayCondition": {
+        "distanceDisplayCondition": [
+          0,
+          25000
+        ]
+      }
+    }
+  },
+  {
+    "id": "ground-station",
+    "name": "Ground station and dock",
+    "position": {
+      "cartographicDegrees": [
+        -77.584713,
+        -0.106052,
+        0
+      ]
+    },
+    "model": {
+      "gltf": "acorn:drone/dji-dock-3",
+      "scale": 20,
+      "minimumPixelSize": 40
+    },
+    "label": {
+      "text": "Launch site",
+      "font": "12px sans-serif",
+      "pixelOffset": {
+        "cartesian2": [
+          0,
+          -30
+        ]
+      },
+      "distanceDisplayCondition": {
+        "distanceDisplayCondition": [
+          0,
+          25000
+        ]
+      }
+    }
+  },
+  {
+    "id": "landing-pad",
+    "name": "Landing pad",
+    "position": {
+      "cartographicDegrees": [
+        -77.584264,
+        -0.106052,
+        0
+      ]
+    },
+    "model": {
+      "gltf": "acorn:drone/landing-pad",
+      "scale": 20,
+      "minimumPixelSize": 32
+    }
+  },
+  {
+    "id": "survey-multirotor",
+    "name": "Survey multirotor · DJI Matrice 350 RTK",
+    "availability": "2026-06-01T14:00:00Z/2026-06-01T14:06:15Z",
+    "description": "Survey multirotor · DJI Matrice 350 RTK. Fictional test flight for ACORN globe overlays.",
+    "position": {
+      "epoch": "2026-06-01T14:00:00Z",
+      "interpolationAlgorithm": "LAGRANGE",
+      "interpolationDegree": 1,
+      "cartographicDegrees": [
+        0,
+        -77.584713,
+        -0.106052,
+        0,
+        25,
+        -77.584713,
+        -0.106052,
+        60,
+        50,
+        -77.583995,
+        -0.105509,
+        120,
+        75,
+        -77.578605,
+        -0.105509,
+        120,
+        100,
+        -77.578605,
+        -0.104786,
+        120,
+        125,
+        -77.583995,
+        -0.104786,
+        120,
+        150,
+        -77.583995,
+        -0.104062,
+        120,
+        175,
+        -77.578605,
+        -0.104062,
+        120,
+        200,
+        -77.578605,
+        -0.103338,
+        120,
+        225,
+        -77.583995,
+        -0.103338,
+        120,
+        250,
+        -77.583995,
+        -0.102614,
+        120,
+        275,
+        -77.578605,
+        -0.102614,
+        120,
+        300,
+        -77.578605,
+        -0.101891,
+        120,
+        325,
+        -77.583995,
+        -0.101891,
+        120,
+        350,
+        -77.584713,
+        -0.106052,
+        60,
+        375,
+        -77.584713,
+        -0.106052,
+        0
+      ]
+    },
+    "orientation": {
+      "velocityReference": "#position"
+    },
+    "model": {
+      "gltf": "acorn:drone/dji-matrice-350-rtk",
+      "scale": 20,
+      "minimumPixelSize": 48
+    },
+    "label": {
+      "text": "Survey multirotor · DJI Matrice 350 RTK",
+      "font": "13px sans-serif",
+      "fillColor": {
+        "rgba": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "outlineColor": {
+        "rgba": [
+          0,
+          0,
+          0,
+          255
+        ]
+      },
+      "outlineWidth": 2,
+      "style": "FILL_AND_OUTLINE",
+      "pixelOffset": {
+        "cartesian2": [
+          0,
+          -36
+        ]
+      },
+      "showBackground": true,
+      "backgroundColor": {
+        "rgba": [
+          20,
+          20,
+          20,
+          170
+        ]
+      },
+      "distanceDisplayCondition": {
+        "distanceDisplayCondition": [
+          0,
+          25000
+        ]
+      }
+    },
+    "path": {
+      "material": {
+        "solidColor": {
+          "color": {
+            "rgba": [
+              57,
+              171,
+              104,
+              255
+            ]
+          }
+        }
+      },
+      "width": 3,
+      "leadTime": 0,
+      "trailTime": 440,
+      "resolution": 5
+    }
+  },
+  {
+    "id": "mapping-fixed-wing",
+    "name": "Mapping fixed wing · Quantum Systems Trinity F90+",
+    "availability": "2026-06-01T14:01:00Z/2026-06-01T14:07:00Z",
+    "description": "Mapping fixed wing · Quantum Systems Trinity F90+. Fictional test flight for ACORN globe overlays.",
+    "position": {
+      "epoch": "2026-06-01T14:01:00Z",
+      "interpolationAlgorithm": "LAGRANGE",
+      "interpolationDegree": 1,
+      "cartographicDegrees": [
+        0,
+        -77.573216,
+        -0.103248,
+        180,
+        15,
+        -77.573491,
+        -0.102077,
+        180,
+        30,
+        -77.574299,
+        -0.100986,
+        180,
+        45,
+        -77.575583,
+        -0.100049,
+        180,
+        60,
+        -77.577258,
+        -0.09933,
+        180,
+        75,
+        -77.579208,
+        -0.098879,
+        180,
+        90,
+        -77.5813,
+        -0.098724,
+        180,
+        105,
+        -77.583392,
+        -0.098879,
+        180,
+        120,
+        -77.585342,
+        -0.09933,
+        180,
+        135,
+        -77.587017,
+        -0.100049,
+        180,
+        150,
+        -77.588301,
+        -0.100986,
+        180,
+        165,
+        -77.589109,
+        -0.102077,
+        180,
+        180,
+        -77.589384,
+        -0.103248,
+        180,
+        195,
+        -77.589109,
+        -0.104418,
+        180,
+        210,
+        -77.588301,
+        -0.105509,
+        180,
+        225,
+        -77.587017,
+        -0.106446,
+        180,
+        240,
+        -77.585342,
+        -0.107165,
+        180,
+        255,
+        -77.583392,
+        -0.107617,
+        180,
+        270,
+        -77.5813,
+        -0.107771,
+        180,
+        285,
+        -77.579208,
+        -0.107617,
+        180,
+        300,
+        -77.577258,
+        -0.107165,
+        180,
+        315,
+        -77.575583,
+        -0.106446,
+        180,
+        330,
+        -77.574299,
+        -0.105509,
+        180,
+        345,
+        -77.573491,
+        -0.104418,
+        180,
+        360,
+        -77.573216,
+        -0.103248,
+        180
+      ]
+    },
+    "orientation": {
+      "velocityReference": "#position"
+    },
+    "model": {
+      "gltf": "acorn:drone/quantum-trinity-f90-plus",
+      "scale": 20,
+      "minimumPixelSize": 48
+    },
+    "label": {
+      "text": "Mapping fixed wing · Quantum Systems Trinity F90+",
+      "font": "13px sans-serif",
+      "fillColor": {
+        "rgba": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "outlineColor": {
+        "rgba": [
+          0,
+          0,
+          0,
+          255
+        ]
+      },
+      "outlineWidth": 2,
+      "style": "FILL_AND_OUTLINE",
+      "pixelOffset": {
+        "cartesian2": [
+          0,
+          -36
+        ]
+      },
+      "showBackground": true,
+      "backgroundColor": {
+        "rgba": [
+          20,
+          20,
+          20,
+          170
+        ]
+      },
+      "distanceDisplayCondition": {
+        "distanceDisplayCondition": [
+          0,
+          25000
+        ]
+      }
+    },
+    "path": {
+      "material": {
+        "solidColor": {
+          "color": {
+            "rgba": [
+              79,
+              159,
+              224,
+              255
+            ]
+          }
+        }
+      },
+      "width": 3,
+      "leadTime": 0,
+      "trailTime": 440,
+      "resolution": 5
+    }
+  },
+  {
+    "id": "inspection-quad",
+    "name": "Inspection quadcopter · Skydio X10",
+    "availability": "2026-06-01T14:02:00Z/2026-06-01T14:07:20Z",
+    "description": "Inspection quadcopter · Skydio X10. Fictional test flight for ACORN globe overlays.",
+    "position": {
+      "epoch": "2026-06-01T14:02:00Z",
+      "interpolationAlgorithm": "LAGRANGE",
+      "interpolationDegree": 1,
+      "cartographicDegrees": [
+        0,
+        -77.576719,
+        -0.100805,
+        40,
+        20,
+        -77.57676,
+        -0.100597,
+        42,
+        40,
+        -77.576876,
+        -0.100421,
+        44,
+        60,
+        -77.577051,
+        -0.100304,
+        46,
+        80,
+        -77.577258,
+        -0.100262,
+        48,
+        100,
+        -77.577464,
+        -0.100304,
+        50,
+        120,
+        -77.577639,
+        -0.100421,
+        52,
+        140,
+        -77.577756,
+        -0.100597,
+        54,
+        160,
+        -77.577797,
+        -0.100805,
+        56,
+        180,
+        -77.577756,
+        -0.101013,
+        58,
+        200,
+        -77.577639,
+        -0.101189,
+        60,
+        220,
+        -77.577464,
+        -0.101307,
+        62,
+        240,
+        -77.577258,
+        -0.101348,
+        64,
+        260,
+        -77.577051,
+        -0.101307,
+        66,
+        280,
+        -77.576876,
+        -0.101189,
+        68,
+        300,
+        -77.57676,
+        -0.101013,
+        70,
+        320,
+        -77.576719,
+        -0.100805,
+        72
+      ]
+    },
+    "orientation": {
+      "velocityReference": "#position"
+    },
+    "model": {
+      "gltf": "acorn:drone/skydio-x10",
+      "scale": 20,
+      "minimumPixelSize": 48
+    },
+    "label": {
+      "text": "Inspection quadcopter · Skydio X10",
+      "font": "13px sans-serif",
+      "fillColor": {
+        "rgba": [
+          255,
+          255,
+          255,
+          255
+        ]
+      },
+      "outlineColor": {
+        "rgba": [
+          0,
+          0,
+          0,
+          255
+        ]
+      },
+      "outlineWidth": 2,
+      "style": "FILL_AND_OUTLINE",
+      "pixelOffset": {
+        "cartesian2": [
+          0,
+          -36
+        ]
+      },
+      "showBackground": true,
+      "backgroundColor": {
+        "rgba": [
+          20,
+          20,
+          20,
+          170
+        ]
+      },
+      "distanceDisplayCondition": {
+        "distanceDisplayCondition": [
+          0,
+          25000
+        ]
+      }
+    },
+    "path": {
+      "material": {
+        "solidColor": {
+          "color": {
+            "rgba": [
+              253,
+              203,
+              110,
+              255
+            ]
+          }
+        }
+      },
+      "width": 3,
+      "leadTime": 0,
+      "trailTime": 440,
+      "resolution": 5
+    }
+  }
+]

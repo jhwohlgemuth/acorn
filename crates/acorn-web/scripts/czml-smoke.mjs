@@ -9,6 +9,8 @@ const root = resolve("crates/acorn-web/geospatial/dist");
 const output = resolve("target/czml-acceptance");
 await mkdir(output, { recursive: true });
 const scene = JSON.parse(await readFile(new URL("../../../tests/fixtures/schema/czml/acorn/scene.czml", import.meta.url)));
+const droneFlight = await readFile(new URL("../../../tests/fixtures/schema/czml/acorn/drone-flight.czml", import.meta.url), "utf8");
+const flightLog = await readFile(new URL("../../../tests/fixtures/schema/czml/acorn/flight.gpx", import.meta.url), "utf8");
 const geometry = scene.map(({ billboard: _billboard, ...packet }) => packet);
 const documentPacket = { id: "document", version: "1.0" };
 const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>CZML fixture</title>
@@ -64,6 +66,9 @@ try {
         const errors = [], external = [];
         page.on("pageerror", error => errors.push(error.message));
         page.on("response", response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
+        // Catalog model requests: the manifest and GLBs under Assets/Models, apart from the always-shown ORNL pin.
+        const modelRequests = [];
+        page.on("request", request => { const path = new URL(request.url()).pathname; if (path.includes("/Assets/Models/") && !path.endsWith("/ornl-marker.glb")) modelRequests.push(path.slice(path.indexOf("/Assets/Models/"))); });
         await page.route("**/*", route => {
             if (route.request().url().startsWith(origin + "/")) void route.continue();
             else { external.push(route.request().url()); void route.abort(); }
@@ -72,10 +77,22 @@ try {
         await page.getByText("ORNL landmark", { exact: false }).waitFor();
         await page.getByLabel("Load CZML", { exact: true }).click();
         const panel = page.locator(".map-czml-panel");
-        const picker = panel.getByLabel("Choose CZML", { exact: true });
+        const picker = panel.getByLabel("Choose CZML or GPX", { exact: true });
         const upload = async (name, content) => picker.setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(content) });
+        // A patch of map clear of the controls, taken once it stops changing, shows whether the camera moved.
+        const patch = async () => (await page.screenshot({ clip: { x: 60, y: 560, width: 240, height: 240 } })).toString("base64");
+        const settled = async () => {
+            let before = "", after = await patch();
+            for (let same = 0; same < 3; same = before === after ? same + 1 : 0) { await page.waitForTimeout(400); before = after; after = await patch(); }
+            return after;
+        };
+        const home = await settled();
+        await upload("unplaced.czml", JSON.stringify([documentPacket, { id: "note", name: "No place" }]));
+        await panel.getByRole("status").filter({ hasText: "unplaced.czml · 1 entities" }).waitFor();
+        assert.ok(await settled() === home, "An overlay without positions leaves the camera alone");
         await upload("geometry.czml", JSON.stringify(geometry));
         await panel.getByRole("status").filter({ hasText: "geometry.czml · 2 entities" }).waitFor();
+        assert.ok(await settled() !== home, "Loading an overlay flies to it");
         const nested = Array.from({ length: 33 }).reduce(value => ({ child: value }), 0);
         const rejected = [
             ["{", "JSON"],
@@ -95,6 +112,75 @@ try {
             await upload("rejected.czml", content);
             await panel.getByRole("alert").filter({ hasText: message }).waitFor();
             assert.equal(await panel.getByRole("status").filter({ hasText: "geometry.czml · 2 entities" }).count(), 1);
+        }
+        assert.deepEqual(modelRequests, [], "No model manifest or GLB loads before an overlay references one");
+        await upload("drone-flight.czml", droneFlight);
+        await panel.getByRole("status").filter({ hasText: "drone-flight.czml · 1 entities" }).waitFor();
+        await page.waitForFunction(() => performance.getEntriesByType("resource").some(entry => entry.name.endsWith("/drones/quantum-trinity-f90-plus.glb") && entry.responseEnd > 0), null, { timeout: 30000 });
+        await page.waitForTimeout(2500);
+        await page.screenshot({ path: resolve(output, `drone${prefix === "/" ? "-root" : "-acorn"}.png`) });
+        await panel.getByRole("button", { name: "Play", exact: true }).click();
+        await panel.getByRole("button", { name: "Pause", exact: true }).waitFor();
+        await panel.getByRole("button", { name: "Pause", exact: true }).click();
+        const flight = JSON.parse(droneFlight);
+        const withModel = model => JSON.stringify([flight[0], { ...flight[1], model }]);
+        const droneRejected = [
+            [withModel({ gltf: "acorn:drone/not-staged" }), "acorn:drone/not-staged is not a staged catalog model"],
+            [withModel({ gltf: "acorn:Drone/X" }), "not a valid acorn: model reference"],
+            [withModel({ gltf: "https://example.invalid/drone.glb" }), "external resources"],
+            [withModel({ gltf: "acorn:drone/quantum-trinity-f90-plus", nodeTransformations: {} }), "model property nodeTransformations"],
+            [JSON.stringify([flight[0], flight[1], { id: "badge", position: flight[1].position, billboard: { image: "data:image/png;base64,iVBORw0KGgo=" } }]), "external resources"],
+        ];
+        for (const [content, message] of droneRejected) {
+            await upload("rejected-drone.czml", content);
+            await panel.getByRole("alert").filter({ hasText: message }).waitFor();
+            assert.equal(await panel.getByRole("status").filter({ hasText: "drone-flight.czml · 1 entities" }).count(), 1, `${message} keeps the drone overlay`);
+        }
+        assert.deepEqual([...new Set(modelRequests)], ["/Assets/Models/runtime.json", "/Assets/Models/drones/quantum-trinity-f90-plus.glb"], "Only the manifest and the referenced GLB load");
+        assert.equal(modelRequests.filter(path => path.endsWith("runtime.json")).length, 1, "The manifest loads once");
+        // A GPX flight log converts to a drone overlay that plays, flies another catalog drone and downloads as CZML.
+        const uploadGpx = async (name, content) => picker.setInputFiles({ name, mimeType: "application/gpx+xml", buffer: Buffer.from(content) });
+        const downloaded = async () => {
+            const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Download CZML", exact: true }).click()]);
+            assert.equal(download.suggestedFilename(), "flight.czml");
+            return JSON.parse(await readFile(await download.path(), "utf8"));
+        };
+        await uploadGpx("flight.gpx", flightLog);
+        await panel.getByRole("status").filter({ hasText: "flight.gpx · 1 entities" }).waitFor();
+        const aircraft = panel.getByLabel("Aircraft", { exact: true });
+        assert.equal(await aircraft.inputValue(), "drone/dji-matrice-350-rtk", "The default drone flies the log");
+        assert.equal(await aircraft.locator("option").count(), 35, "The drone picker lists the staged catalog");
+        await panel.getByRole("button", { name: "Play", exact: true }).click();
+        await panel.getByRole("button", { name: "Pause", exact: true }).waitFor();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: resolve(output, `gpx${prefix === "/" ? "-root" : "-acorn"}.png`) });
+        await panel.getByRole("button", { name: "Pause", exact: true }).click();
+        const converted = await downloaded();
+        assert.equal(converted[1].model.gltf, "acorn:drone/dji-matrice-350-rtk");
+        assert.equal(converted[1].position.cartographicDegrees.length, 13 * 4, "Every timed track point is a sample");
+        assert.equal(converted[0].clock.interval, "2026-06-01T14:00:00.000Z/2026-06-01T14:02:00.000Z");
+        const other = await aircraft.locator("option").nth(0).getAttribute("value");
+        await aircraft.selectOption(other);
+        await page.waitForFunction(id => document.querySelector(".map-czml-panel select")?.value === id && !document.querySelector(".map-czml-panel select")?.disabled, other);
+        assert.equal((await downloaded())[1].model.gltf, `acorn:${other}`, "Another drone re-converts the log");
+        // A log dropped on the globe keeps the chosen drone, and its track name may contain a colon.
+        await page.evaluate(log => {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(new File([log], "colon.gpx", { type: "application/gpx+xml" }));
+            document.getElementById("geospatial-map").dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer }));
+        }, flightLog.replace(/(<trk>\s*<name>)[^<]*/, "$1Survey: north ridge"));
+        await panel.getByRole("status").filter({ hasText: "colon.gpx · 1 entities" }).waitFor();
+        assert.equal(await aircraft.inputValue(), other, "A globe drop keeps the chosen drone");
+        await uploadGpx("flight.gpx", flightLog);
+        await panel.getByRole("status").filter({ hasText: "flight.gpx · 1 entities" }).waitFor();
+        for (const [content, message] of [
+            [flightLog.replace(/<time>[^<]+<\/time>/, ""), "needs an ISO 8601 time"],
+            [flightLog.replace("</gpx>", ""), "Malformed XML"],
+            [flightLog.replace(/<trk>[\s\S]*<\/trk>/, ""), "1–999 tracks"],
+        ]) {
+            await uploadGpx("rejected.gpx", content);
+            await panel.getByRole("alert").filter({ hasText: message }).waitFor();
+            assert.equal(await panel.getByRole("status").filter({ hasText: "flight.gpx · 1 entities" }).count(), 1, `${message} keeps the flight overlay`);
         }
         const maximum = [documentPacket, ...Array.from({ length: 999 }, (_, i) => ({ id: `p${i}` }))];
         await upload("maximum.czml", JSON.stringify(maximum));
@@ -181,7 +267,7 @@ try {
         assert.deepEqual(errors, []);
         assert.deepEqual(external, []);
         await page.close();
-        console.log(`CZML ${prefix}: 12 rejected replacements, maximum packet count, drop, static/animated replacement, pending Clear/disposal, remount and project-marker coexistence passed without external requests.`);
+        console.log(`CZML ${prefix}: 12 rejected replacements, a catalog drone flight (manifest and one GLB loaded on use, playback, 5 rejected model replacements), maximum packet count, drop, static/animated replacement, pending Clear/disposal, remount and project-marker coexistence passed without external requests.`);
     }
     const result = {
         browser: browser.version(), host: { platform: platform(), release: release(), architecture: arch(), cpu: cpus()[0]?.model }, runs: measurements,

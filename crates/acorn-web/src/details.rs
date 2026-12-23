@@ -6,17 +6,18 @@ use crate::script;
 use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::{CodeBlock, CodeEditor};
 use crate::tabs::{TabItem, TabPanels, Tabs};
-use crate::ui::{Icon, Route, ScrollTopButton};
+use crate::ui::{Icon, Route, ScrollTopButton, SegmentedChoice};
 use acorn_core::util::MimeType;
 use acorn_schema::planning::Plan;
 use acorn_web::research_index::Project;
 use acorn_web::{
     geospatial::Marker,
-    media::Slide,
+    media::{DroneRenders, Slide, RENDER_VIEWS},
     operations::Tool,
     presentation::text,
     session::{self, SuppliedFile, Workspace},
 };
+use alloc::collections::BTreeSet;
 use alloc::rc::Rc;
 use bon::Builder;
 use case::CaseExt;
@@ -457,6 +458,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                             if let Some(finding) = &detail.finding { FindingOverview { finding: finding.clone(), value: detail.value.clone() } }
                             else if let Some(project) = &detail.project {
                                 ImageGallery { slides: snapshot.project_slides(&project.paths), label: project.title.clone() }
+                                if let Some(record) = project.paths.iter().find(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: record.clone(), label: project.title.clone() } }
                                 if !project.summary.is_empty() { p { class: "details-description", "{project.summary}" } }
                                 dl { class: "details-facts", div { dt { "Identifier" } dd { "{project.id}" } } div { dt { "Activities" } dd { "{project.paths.len()}" } } }
                                 h3 { class: "details-section-title", "Organizations" }
@@ -488,6 +490,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                                 }
                             } else if let Some(value) = &detail.value {
                                 if let Some(path) = detail.path.as_deref() { ImageGallery { slides: snapshot.slides(path, value), label: detail.title.clone() } }
+                                if let Some(path) = detail.path.as_deref().filter(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: path.to_owned(), label: detail.title.clone() } }
                                 ActivityOverview { value: value.clone() }
                                 if !related.is_empty() {
                                     h3 { class: "details-section-title", "Related activities" }
@@ -511,6 +514,217 @@ pub(crate) fn DetailsDrawer() -> Element {
                         nav.push(Route::Page { page: "review".into() });
                         script::focus_content_next_frame();
                     }, Icon { name: "code" } "Open in Review" } }
+                }
+            }
+        }
+    }
+}
+/// **Choose image** for a drone project (a validated record with an `ACORN model` subject): a modal checkbox group of the
+/// staged catalog drone renders, the record's own aircraft first and preselected, with a front or top view for them all.
+/// Applying fetches only the chosen renders, stores them as the record's first `meta.media` images and keeps the change
+/// only if the record still validates. Nothing is fetched until the dialog opens; cancelling, even while saving, or a failure leaves the record
+/// untouched.
+#[component]
+pub(crate) fn DroneImagePicker(record: String, label: String) -> Element {
+    static NEXT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+    let mut workspace = use_context::<Signal<Workspace>>();
+    let mut drawer = use_context::<Signal<Option<Detail>>>();
+    let mut input = use_context::<Signal<String>>();
+    let trigger = use_hook(|| format!("drone-image-open-{}", NEXT.fetch_add(1, core::sync::atomic::Ordering::Relaxed)));
+    let mut open = use_signal(|| false);
+    let mut renders = use_signal(|| None::<Result<DroneRenders, String>>);
+    let mut chosen = use_signal(BTreeSet::<String>::new);
+    let mut view = use_signal(|| RENDER_VIEWS[0].to_owned());
+    let mut busy = use_signal(|| false);
+    // Counts saves and closings, so a save that finishes after its dialog closed is dropped.
+    let mut attempt = use_signal(|| 0_u32);
+    let mut error = use_signal(String::new);
+    let base = format!("{}/cesium/Assets/Models/", asset!("/assets/generated/geospatial"));
+    let own = workspace.read().drone_models(&record);
+    let closing = trigger.clone();
+    let close = use_callback(move |()| {
+        script::close_drone_image(&closing);
+        attempt.with_mut(|count| *count = count.wrapping_add(1));
+        busy.set(false);
+        open.set(false);
+    });
+    let manifest = format!("{base}runtime.json");
+    let preselected = own.iter().cloned().collect::<BTreeSet<_>>();
+    let show = move |_| {
+        error.set(String::new());
+        chosen.set(preselected.clone());
+        open.set(true);
+        let missing = !matches!(&*renders.peek(), Some(Ok(_)));
+        if missing {
+            renders.set(None);
+            let url = manifest.clone();
+            spawn(async move {
+                let loaded = script::load_drone_renders(&url)
+                    .await
+                    .and_then(|value| DroneRenders::from_manifest(&value));
+                renders.set(Some(
+                    loaded.map_err(|_| "The drone renders could not load. The record is unchanged.".to_string()),
+                ));
+            });
+        }
+    };
+    let target = record.clone();
+    let folder = base.clone();
+    let leading = own.clone();
+    let apply = move |event: FormEvent| {
+        event.prevent_default();
+        let selected = renders
+            .peek()
+            .as_ref()
+            .and_then(|loaded| loaded.as_ref().ok())
+            .map(|loaded| {
+                loaded
+                    .ordered(&leading)
+                    .into_iter()
+                    .filter(|model| chosen.peek().contains(&model.id))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let record = target.clone();
+        let folder = folder.clone();
+        let shown_view = view.peek().clone();
+        if !selected.is_empty() && !*busy.peek() {
+            busy.set(true);
+            error.set(String::new());
+            attempt.with_mut(|count| *count = count.wrapping_add(1));
+            let started = *attempt.peek();
+            spawn(async move {
+                let mut fetched = Ok(Vec::new());
+                for model in selected {
+                    let image = model.image(&shown_view).cloned();
+                    let label = &model.label;
+                    fetched = match (fetched, image) {
+                        | (Ok(mut images), Some(image)) => match script::load_drone_render(&format!("{folder}{}", image.path), &image.sha256).await {
+                            | Ok(data) => {
+                                images.push((model, data));
+                                Ok(images)
+                            }
+                            | Err(reason) => Err(format!("{label} could not load ({reason}). The record is unchanged.")),
+                        },
+                        | (Ok(_), None) => Err(format!("{label} has no {shown_view} view. The record is unchanged.")),
+                        | (Err(message), _) => Err(message),
+                    };
+                }
+                let staged = fetched.and_then(|images| {
+                    let next = workspace.peek().with_drone_renders(&record, &shown_view, &images);
+                    next.map(|next| (next, images))
+                });
+                let outcome = match staged {
+                    | Ok((next, images)) => {
+                        let file = next.files.iter().find(|file| file.path == record).cloned();
+                        let checked = crate::ui::validate_files(file.clone().into_iter().collect())
+                            .await
+                            .into_iter()
+                            .next()
+                            .map(|(_, result)| result);
+                        match (file, checked) {
+                            | (Some(file), Some(Ok(result))) if result.get("valid") == Some(&Value::Bool(true)) => {
+                                // The workspace may have changed during validation, so the renders are added to its current state.
+                                let latest = workspace.peek().with_drone_renders(&record, &shown_view, &images);
+                                latest.and_then(|latest| {
+                                    if latest.files.contains(&file) {
+                                        Ok(latest.with_validation(&record, &file.content, result))
+                                    } else {
+                                        Err("The record changed while its images were being saved. Save again to retry.".to_string())
+                                    }
+                                })
+                            }
+                            | _ => Err("With these images the record no longer validates. The record is unchanged.".to_string()),
+                        }
+                    }
+                    | Err(message) => Err(message),
+                };
+                let current = *attempt.peek() == started;
+                if current {
+                    busy.set(false);
+                }
+                match outcome {
+                    | _ if !current => {}
+                    | Ok(next) => {
+                        // An open drawer on this record holds the value it opened with; show the edited record instead.
+                        let showing = drawer
+                            .peek()
+                            .as_ref()
+                            .is_some_and(|detail| detail.path.as_deref() == Some(record.as_str()));
+                        let refreshed = next
+                            .files
+                            .iter()
+                            .find(|file| file.path == record)
+                            .filter(|_| showing)
+                            .map(|file| Detail::file(file, &next));
+                        // Review edits the selected file's text; text the user has changed there is kept.
+                        let shown = *input.peek() == workspace.peek().content();
+                        let content = next.content();
+                        if shown && *input.peek() != content {
+                            input.set(content);
+                        }
+                        workspace.set(next);
+                        if let Some(detail) = refreshed {
+                            drawer.set(Some(detail));
+                        }
+                        close.call(());
+                    }
+                    | Err(message) => error.set(message),
+                }
+            });
+        }
+    };
+    let picked = renders
+        .read()
+        .as_ref()
+        .and_then(|loaded| loaded.as_ref().ok())
+        .map_or(0, |loaded| loaded.models.iter().filter(|model| chosen.read().contains(&model.id)).count());
+    let action = if picked > 1 {
+        format!("Use {picked} images")
+    } else {
+        "Use image".to_owned()
+    };
+    rsx! {
+        button { id: "{trigger}", r#type: "button", class: "editor-icon-action drone-image-open", "aria-haspopup": "dialog", "aria-label": "Choose image for {label}", title: "Choose image", onclick: show,
+            Icon { name: "image" } span { class: "drone-image-open-label", "Choose image" }
+        }
+        if open() {
+            dialog { id: "drone-image-dialog", class: "drone-image-dialog", "aria-labelledby": "drone-image-title",
+                onmounted: move |_| script::open_drone_image(),
+                onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); close.call(()); } },
+                form { onsubmit: apply,
+                    h2 { id: "drone-image-title", "Choose an image for {label}" }
+                    p { class: "small muted", "Illustrative renders of the catalog drones, not photographs. Select one or more drones; their renders are saved beside the record and shown first in Portfolio and details." }
+                    match &*renders.read() {
+                        | None => rsx! { p { role: "status", class: "small muted", "Loading drone renders…" } },
+                        | Some(Err(message)) => rsx! { p { role: "alert", class: "error", "{message}" } },
+                        | Some(Ok(loaded)) => rsx! {
+                            SegmentedChoice { label: "View", class: "vocabulary-choices drone-image-views", value: view(), choices: RENDER_VIEWS.map(|option| (option.to_owned(), option.to_capitalized(), String::new())).to_vec(), icons: vec!["drone-front", "drone-top"], labeled: true, onchange: move |option: String| view.set(option) }
+                            fieldset { class: "drone-image-grid",
+                                legend { "Aircraft" }
+                                for model in loaded.ordered(&own) {
+                                    {
+                                        let id = model.id.clone();
+                                        let thumbnail = model.thumbnail(&view.read()).map(|image| format!("{base}{}", image.path)).unwrap_or_default();
+                                        let mine = own.contains(&model.id);
+                                        rsx! {
+                                            label { key: "{model.id}", class: "drone-image-option",
+                                                input { r#type: "checkbox", name: "drone-image-model", value: "{model.id}", checked: chosen.read().contains(&model.id), onchange: move |event| chosen.with_mut(|chosen| { if event.checked() { chosen.insert(id.clone()); } else { chosen.remove(&id); } }) }
+                                                img { src: thumbnail, alt: "", loading: "lazy", width: "110", height: "110" }
+                                                span { class: "drone-image-name", "{model.label}" if mine { small { " This record's aircraft" } } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    }
+                    p { class: "error", role: "alert", hidden: error().is_empty(), "{error}" }
+                    div { class: "actions drone-image-actions",
+                        button { r#type: "button", onclick: move |_| close.call(()), "Cancel" }
+                        button { r#type: "submit", class: "primary", disabled: busy() || picked == 0, "aria-busy": busy(), if busy() { "Saving…" } else { "{action}" } }
+                    }
                 }
             }
         }

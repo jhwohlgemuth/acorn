@@ -4,7 +4,7 @@ use crate::ui::{Icon, Route};
 use acorn_core::util::suffix;
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
-    geospatial::{self, LocationIndex, Marker, MARKER_LIMIT},
+    geospatial::{self, CampaignSites, LocationIndex, Marker, Site, MARKER_LIMIT},
     research_index::ResearchIndex,
     search::{SearchOptions, SearchPattern},
     session::Workspace,
@@ -22,6 +22,15 @@ pub(crate) struct LocationIndexCache {
     identifiers: BTreeSet<String>,
     result: Option<Result<LocationIndex, String>>,
     request: u64,
+}
+/// The organization filters, applied to campaign sites too, so the table and the globe show the same sites.
+pub(crate) struct SiteFilter<'a> {
+    /// Compiled search; `None` (an invalid pattern) matches nothing, as it does for organizations.
+    pub(crate) pattern: Option<&'a SearchPattern>,
+    /// Project identifier, or empty for every project.
+    pub(crate) project: &'a str,
+    /// Country name, or empty for every country. Sites carry no country, so a country hides them all.
+    pub(crate) country: &'a str,
 }
 #[derive(Clone, Default)]
 pub(crate) struct MapPins {
@@ -62,6 +71,7 @@ pub(crate) fn Geospatial() -> Element {
             })
             .unwrap_or_default()
     });
+    let sites_memo = use_memo(move || CampaignSites::from(&*workspace.read()));
     use_effect(move || {
         reload_index(index, requested_memo(), false);
     });
@@ -85,6 +95,9 @@ pub(crate) fn Geospatial() -> Element {
                 selected.set(id.clone());
                 if let Some(marker) = all_memo.peek().iter().find(|marker| Some(&marker.id) == id.as_ref()) {
                     details::open(drawer, Detail::organization(marker));
+                }
+                if let Some(site) = sites_memo.peek().sites.iter().find(|site| Some(&site.id) == id.as_ref()) {
+                    open_site(drawer, &workspace.peek(), site);
                 }
             } else if event.get("type").unwrap_or(&Value::Null) == "error" {
                 error.set(
@@ -145,8 +158,16 @@ pub(crate) fn Geospatial() -> Element {
     let start = current_page.saturating_mul(MARKER_LIMIT);
     let end = start.saturating_add(MARKER_LIMIT).min(total);
     let visible = filtered.get(start..end).unwrap_or_default().to_vec();
-    let selection = selected().filter(|id| visible.iter().any(|marker| &marker.id == id));
+    let campaign = sites_memo.read();
+    let site_filter = SiteFilter {
+        pattern: pattern.as_ref().ok(),
+        project: &active_project,
+        country: &country(),
+    };
+    let visible_sites = site_filter.sites(&campaign.sites, &catalog).into_iter().cloned().collect::<Vec<_>>();
+    let selection = selected().filter(|id| visible.iter().any(|marker| &marker.id == id) || visible_sites.iter().any(|site| &site.id == id));
     let focused = visible.iter().find(|marker| Some(&marker.id) == selection.as_ref());
+    let focused_site = visible_sites.iter().find(|site| Some(&site.id) == selection.as_ref()).cloned();
     let organization_noun = format!("organization{}", suffix(visible.len()));
     // Rows grow by `ROW_CHUNK` per frame for each new page or filter result; a selection keeps the rows already drawn.
     let page_key = format!(
@@ -174,7 +195,11 @@ pub(crate) fn Geospatial() -> Element {
         });
         row_growth.set(Some(task));
     }));
-    let payload = geospatial::map_payload(&visible, &catalog.projects, selection.as_deref());
+    let payload = geospatial::map_payload(&visible, &catalog.projects, &visible_sites, selection.as_deref());
+    let skipped_label = match campaign.skipped.len() {
+        | 1 => "1 spatial coverage entry is not on the map".to_owned(),
+        | count => format!("{count} spatial coverage entries are not on the map"),
+    };
     use_effect(use_reactive((&payload,), move |(payload,)| {
         script::update_map(&payload);
     }));
@@ -188,7 +213,15 @@ pub(crate) fn Geospatial() -> Element {
             }
         }
         // Always present, so a selection changes this panel's content rather than inserting an element ahead of the table, which would restyle every table row.
-        div { class: "map-focus", role: "status", hidden: focused.is_none(),
+        div { class: "map-focus", role: "status", hidden: focused.is_none() && focused_site.is_none(),
+            if let Some(site) = focused_site.clone() {
+                Icon { name: "globe" }
+                div { strong { "{site.title}" } small { "Campaign site · {site.record}" }
+                    if let Some(aircraft) = &site.aircraft { small { "Aircraft: {aircraft}" } }
+                    small { {[site.place.clone(), Some(format!("{:.4}, {:.4}", site.latitude, site.longitude))].into_iter().flatten().collect::<Vec<_>>().join(" · ")} }
+                }
+                button { r#type: "button", onclick: move |_| open_site(drawer, &workspace.read(), &site), "Inspect" }
+            }
             if let Some(marker) = focused {
                 {let detail = Detail::organization(marker); rsx! {
                     Icon { name: "globe" }
@@ -216,6 +249,30 @@ pub(crate) fn Geospatial() -> Element {
                 p { class: "small muted", "ROR {index.version} · {index.date} · {index.license}. Local NASA Black Marble imagery; no online map, terrain or registry services." }
                 details { summary { "Dataset provenance" } p { a { href: index.source.clone(), target: "_blank", rel: "noopener noreferrer", "Pinned ROR data release ↗" } } p { class: "small digest", "Source JSON SHA-256: {index.source_sha256}" } a { href: asset!("/assets/geospatial/ROR_PROVENANCE.md"), "Generation and license details" } }
             },
+        }
+        if !campaign.sites.is_empty() || !campaign.skipped.is_empty() {
+            h2 { class: "section-heading", Icon { name: "globe" } "Campaign sites" }
+            if !campaign.sites.is_empty() {
+                table { class: "organization-table site-table", caption { "{visible_sites.len()} of {campaign.sites.len()} campaign site{suffix(campaign.sites.len())}" }
+                    thead { tr { th { scope: "col", "Site and record" } th { scope: "col", "Aircraft" } th { scope: "col", "Place" } th { scope: "col", "Coordinates" } } }
+                    tbody { for site in visible_sites.iter() { {
+                        let chosen = site.clone();
+                        rsx! { tr {
+                            td { button { "aria-pressed": selection.as_ref() == Some(&site.id), onclick: move |_| { selected.set(Some(chosen.id.clone())); open_site(drawer, &workspace.read(), &chosen); }, "{site.title}" } small { "{site.record}" } }
+                            td { {site.aircraft.clone().unwrap_or_else(|| "None named".into())} }
+                            td { {site.place.clone().unwrap_or_else(|| "Not named".into())} }
+                            td { "{site.latitude:.4}, {site.longitude:.4}" }
+                        } }
+                    } } }
+                }
+                if visible_sites.is_empty() { p { class: "small muted", if country().is_empty() { "No campaign sites match this view." } else { "Campaign sites have no country; clear the country filter to show them." } } }
+            }
+            if !campaign.skipped.is_empty() {
+                details { class: "site-skipped",
+                    summary { "{skipped_label}" }
+                    ul { for skipped in campaign.skipped.iter() { li { strong { "{skipped.title}" } " · {skipped.record} · " code { "{skipped.coverage}" } " — {skipped.reason}" } } }
+                }
+            }
         }
         p { "{catalog.projects.len()} projects · {all.len()} organizations · {all.iter().filter(|marker| !marker.resolved).count()} unresolved · {all.iter().filter(|marker| marker.resolved && marker.location.is_none()).count()} without coordinates" }
         if total > MARKER_LIMIT { div { class: "map-pages actions", role: "group", "aria-label": "Organization map pages",
@@ -267,6 +324,38 @@ fn OrganizationRow(
             else { td { "Not available" } td { if marker.resolved { "No coordinates" } else { "Not in local registry" } } }
             td { "{marker.references}" }
         }
+    }
+}
+impl SiteFilter<'_> {
+    /// Sites matching the filters, in record and coverage order. Search reads the title, place, aircraft and record path.
+    pub(crate) fn sites<'s>(&self, sites: &'s [Site], catalog: &ResearchIndex) -> Vec<&'s Site> {
+        sites
+            .iter()
+            .filter(|site| {
+                let text = [
+                    Some(site.title.as_str()),
+                    site.place.as_deref(),
+                    site.aircraft.as_deref(),
+                    Some(site.record.as_str()),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" ");
+                let in_project = self.project.is_empty()
+                    || catalog
+                        .activities
+                        .iter()
+                        .any(|activity| activity.path == site.record && activity.project_id == self.project);
+                self.pattern.is_some_and(|pattern| pattern.matches(&text)) && self.country.is_empty() && in_project
+            })
+            .collect()
+    }
+}
+/// Open a campaign site's record in the details drawer.
+fn open_site(drawer: Signal<Option<Detail>>, workspace: &Workspace, site: &Site) {
+    if let Some(file) = workspace.files.iter().find(|file| file.path == site.record) {
+        details::open(drawer, Detail::file(file, workspace));
     }
 }
 fn needs_index_load(cache: &LocationIndexCache, identifiers: &BTreeSet<String>, retry: bool) -> bool {

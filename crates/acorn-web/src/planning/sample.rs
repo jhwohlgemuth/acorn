@@ -54,7 +54,7 @@ const FILES: [(&str, &str); 13] = [
         include_str!("../../assets/examples/planning/.wiki/sensor-archive/retention.md"),
     ),
 ];
-/// Top-level workspace folder that holds the sample, so it stays a standalone wiki beside the sample projects.
+/// Folder inside the sample source that holds this wiki, so it stays standalone beside the sample projects.
 pub(crate) const FOLDER: &str = "okf-sample-planning";
 /// Sample files under [`FOLDER`], ready to load beside the sample bucket.
 pub(crate) fn files() -> Vec<SuppliedFile> {

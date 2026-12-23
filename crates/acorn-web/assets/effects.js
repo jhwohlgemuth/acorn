@@ -1039,6 +1039,8 @@ const skillHash = async (bytes) => {
     const subtle = globalThis.crypto?.subtle;
     return subtle ? Array.from(new Uint8Array(await subtle.digest("SHA-256", bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("") : sha256Hex(bytes);
 };
+// Shared with the drone render loader, which must also work without a secure context.
+window.acornSha256 = skillHash;
 window.acornSkill = {
     // base is the bundled skills/ catalog directory; id selects one declared skill.
     async load(base, version, id = "acorn") {

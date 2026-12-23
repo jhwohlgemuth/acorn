@@ -33,6 +33,7 @@ mod skill;
 mod slideshow;
 mod snapshot;
 mod software;
+mod source_naming;
 mod syntax;
 mod tabs;
 mod ui;
@@ -83,11 +84,24 @@ impl SharedResearchIndex {
 #[component]
 fn FetchStatus() -> Element {
     let mut fetches = use_context::<BodyFetches>().0;
-    let shown = fetches.read().clone();
+    let files = use_context::<Memo<FileSet>>();
+    // A removed bucket takes its notice with it; the next bucket may reuse the prefix.
+    use_effect(move || {
+        let files = files.read();
+        let stale = fetches.read().keys().any(|prefix| !files.buckets.contains_key(prefix));
+        if stale {
+            fetches.write().retain(|prefix, _| files.buckets.contains_key(prefix));
+        }
+    });
+    let shown = fetches
+        .read()
+        .iter()
+        .map(|(prefix, fetch)| (prefix.clone(), files.read().source_name(prefix), fetch.clone()))
+        .collect::<Vec<_>>();
     rsx! {
         if !shown.is_empty() {
             div { class: "fetch-notifications", role: "status",
-                for (prefix, fetch) in shown {
+                for (prefix, name, fetch) in shown {
                     if fetch.completed < fetch.total {
                         {
                             let share = fetch.completed as f64 / fetch.total.max(1) as f64;
@@ -95,7 +109,7 @@ fn FetchStatus() -> Element {
                                 div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "info",
                                     span { class: "notification-icon notification-icon-info", ui::Icon { name: "download" } }
                                     span { class: "fetch-notification-body",
-                                        strong { "Fetching {prefix}" }
+                                        strong { "Fetching {name}" }
                                         span { class: "fetch-notification-detail", "{fetch.completed} of {fetch.total} files from its pinned commit" }
                                     }
                                     span { class: "notification-progress fetch-notification-progress", style: "transform:scaleX({share})" }
@@ -106,7 +120,7 @@ fn FetchStatus() -> Element {
                         div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "warning",
                             span { class: "notification-icon notification-icon-warning", ui::Icon { name: "alert" } }
                             span { class: "fetch-notification-body",
-                                strong { "{fetch.unavailable.len()} files in {prefix} are unavailable" }
+                                strong { "{fetch.unavailable.len()} files in {name} are unavailable" }
                                 span { class: "fetch-notification-detail", "The bucket stays loaded; reload or refresh it to try again." }
                                 details { class: "fetch-notification-files",
                                     summary { "Unavailable files" }
@@ -117,7 +131,7 @@ fn FetchStatus() -> Element {
                                     }
                                 }
                             }
-                            button { r#type: "button", "aria-label": "Dismiss unavailable files for {prefix}", onclick: move |_| { fetches.write().remove(&prefix); }, "Dismiss" }
+                            button { r#type: "button", "aria-label": "Dismiss unavailable files for {name}", onclick: move |_| { fetches.write().remove(&prefix); }, "Dismiss" }
                         }
                     }
                 }

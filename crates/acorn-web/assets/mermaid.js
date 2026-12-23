@@ -36,21 +36,41 @@ function mermaidError(error) {
     const text = typeof error === "string" ? error : error?.message ?? error?.str ?? "";
     return String(text).trim().split("\n")[0] || "This diagram could not be drawn.";
 }
+// Mermaid returns SVG for an HTML page: line breaks in labels are unclosed <br> tags, which make a standalone SVG image
+// fail to load, and its width is relative. Reparse it as HTML, set the size of its viewBox and write it as XML.
+function mermaidImage(markup) {
+    const svg = new DOMParser().parseFromString(markup, "text/html").querySelector("svg");
+    const { width, height } = svg.viewBox.baseVal ?? {};
+    if (width > 0 && height > 0) {
+        svg.setAttribute("width", width);
+        svg.setAttribute("height", height);
+    }
+    return new XMLSerializer().serializeToString(svg);
+}
 function observeMermaid(script) {
     const drawn = new WeakMap();
     let renderer = null;
     let queue = Promise.resolve();
     let count = 0;
     let frame = 0;
+    // Resolves to a decoded image, or null when the browser cannot load the SVG.
+    async function load(svg) {
+        const image = new Image();
+        image.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+        const loaded = await new Promise((resolve) => {
+            image.addEventListener("load", () => resolve(true), { once: true });
+            image.addEventListener("error", () => resolve(false), { once: true });
+        });
+        URL.revokeObjectURL(image.src);
+        return loaded ? image : null;
+    }
     function show(host, result) {
         const canvas = host.querySelector(".plan-detail-mermaid-canvas");
         const error = host.querySelector(".plan-detail-mermaid-error");
         const source = host.querySelector(".plan-detail-mermaid-source");
-        const image = result.svg ? new Image() : null;
+        const image = result.image;
         if (image && canvas) {
             image.alt = canvas.getAttribute("aria-label") || "Mermaid diagram";
-            image.src = URL.createObjectURL(new Blob([result.svg], { type: "image/svg+xml" }));
-            image.addEventListener("load", () => URL.revokeObjectURL(image.src), { once: true });
             canvas.replaceChildren(image);
         }
         if (error) error.textContent = image ? "" : result.error;
@@ -63,11 +83,17 @@ function observeMermaid(script) {
         if (refused) return Promise.resolve(refused);
         count += 1;
         const id = `plan-mermaid-${count}`;
-        return mermaid.render(id, text).then(({ svg }) => ({ svg }), (error) => {
-            document.getElementById(id)?.remove();
-            document.getElementById(`d${id}`)?.remove();
-            return { error: mermaidError(error) };
-        });
+        return mermaid.render(id, text).then(
+            async ({ svg }) => {
+                const image = await load(mermaidImage(svg));
+                return image ? { image } : { error: mermaidError() };
+            },
+            (error) => {
+                document.getElementById(id)?.remove();
+                document.getElementById(`d${id}`)?.remove();
+                return { error: mermaidError(error) };
+            },
+        );
     }
     async function draw(host, text) {
         host.dataset.mermaidState = "drawing";

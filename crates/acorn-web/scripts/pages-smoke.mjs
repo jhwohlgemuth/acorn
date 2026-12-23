@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { chromium, firefox, webkit } from "playwright";
+import { openSampleFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
 const prefix = `/${(process.argv[3] ?? "").replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "");
@@ -711,10 +712,18 @@ try {
     assert.equal(await readabilityControls.locator(".integer-stepper").evaluate((stepper) => getComputedStyle(stepper).display), "none", "Tablet width keeps the plain number input");
     assert.ok((await readabilityControls.locator(".number-plain").boundingBox()).width <= 80, "The plain number field fits its short value");
     await page.setViewportSize({ width: 1280, height: 720 });
-    await page.waitForFunction(() => [...document.querySelectorAll(".tool-settings .choice-control")].every((control) => {
-        const scroll = control.querySelector(".choice-scroll");
-        return control.dataset.overflow === "true" || scroll.scrollWidth <= scroll.clientWidth + 1;
-    }));
+    // The sliding highlight briefly widens a bar after a resize, so wait until every bar has fit for 20 frames in a row.
+    await page.evaluate(async () => {
+        const settled = () => [...document.querySelectorAll(".tool-settings .choice-control")].every((control) => {
+            const scroll = control.querySelector(".choice-scroll");
+            return control.dataset.overflow === "true" || scroll.scrollWidth <= scroll.clientWidth + 1;
+        });
+        const deadline = performance.now() + 10000;
+        for (let held = 0; held < 20 && performance.now() < deadline;) {
+            await new Promise(requestAnimationFrame);
+            held = settled() ? held + 1 : 0;
+        }
+    });
     assert.ok(await toolSettings.locator('.choice-control').evaluateAll((controls) => controls.every((control) => {
         const scroll = control.querySelector('.choice-scroll');
         return control.dataset.overflow === 'true' || scroll.scrollWidth <= scroll.clientWidth + 1;
@@ -877,6 +886,8 @@ try {
     const perspectiveButtonBox = await page.locator(".cesium-sceneModePicker-wrapper > button").first().boundingBox();
     assert.ok(homeButtonBox && perspectiveButtonBox && layerButtonBox.height === homeButtonBox.height && layerButtonBox.height === perspectiveButtonBox.height, `Layers, Home and Perspective controls have equal rendered heights (${layerButtonBox.height}, ${homeButtonBox?.height}, ${perspectiveButtonBox?.height})`);
     assert.ok(homeButtonBox && homeButtonBox.x - (layerButtonBox.x + layerButtonBox.width) >= 6, "Layer selector is separated from the Home control");
+    const controls = await page.locator("#geospatial-map").evaluate((map) => [".map-layer-widget:not(.map-czml) > summary", ".map-czml > summary", ".acorn-reset-view-button", ".cesium-sceneModePicker-wrapper > button", ".cesium-fullscreenButton", ".cesium-home-button"].map((selector) => { const box = map.querySelector(selector).getBoundingClientRect(); return { left: Math.round(box.left), right: Math.round(box.right), top: Math.round(box.top), bottom: Math.round(box.bottom) }; }));
+    assert.ok(controls.every((box, index) => box.top === controls[0].top && box.bottom === controls[0].bottom && (index === 0 || box.left - controls[index - 1].right === controls[1].left - controls[0].right)), `Globe controls line up evenly with full screen left of a right-most Home: ${JSON.stringify(controls)}`);
     assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Natural Earth II");
     await layerButton.click();
     await page.getByRole("radiogroup", { name: "Basemap layers" }).getByRole("radio").first().waitFor();
@@ -899,6 +910,39 @@ try {
     await page.locator('nav a[title="Home"]').click();
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     assert.equal(new URL(page.url()).pathname, `${prefix}/`);
+    const planningPage = await browser.newPage();
+    await planningPage.goto(`${origin}${prefix}/`);
+    await planningPage.getByRole("button", { name: "Try Sample Data" }).click();
+    await planningPage.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
+    await planningPage.locator('nav a[title="Planning"]').click();
+    await planningPage.getByText("Phase Tracker", { exact: true }).first().click();
+    const phaseSettings = planningPage.locator(".planning-panel > .planning-settings");
+    await phaseSettings.locator(":scope > summary").click();
+    // Reset changes the values from outside the bars, so the highlight must follow without a click on an option.
+    const highlightsMatch = () => planningPage.waitForFunction(() => [...document.querySelectorAll(".planning-settings .choice-bar")].every((bar) => {
+        const selected = bar.querySelector('[aria-pressed="true"]');
+        const highlight = getComputedStyle(bar, "::before");
+        const offset = highlight.transform === "none" ? 0 : new DOMMatrix(highlight.transform).m41;
+        return Math.abs(offset - (selected.offsetLeft - bar.querySelector("button").offsetLeft)) <= 1 && Math.abs(parseFloat(highlight.width) - selected.clientWidth) <= 1;
+    }), null, { timeout: 5000 });
+    await phaseSettings.getByRole("group", { name: "Needs attention", exact: true }).getByRole("button", { name: "ON", exact: true }).click();
+    await phaseSettings.getByRole("group", { name: "Impact", exact: true }).getByRole("button", { name: "critical", exact: true }).click();
+    await highlightsMatch();
+    await phaseSettings.getByRole("button", { name: "Reset", exact: true }).click();
+    await planningPage.locator(".planning-count").getByText(/^15 remaining phases/).waitFor();
+    await highlightsMatch();
+    await planningPage.locator("main").getByText("Graph", { exact: true }).first().click();
+    const planningCanvas = planningPage.locator(".graph-visual");
+    const fullscreenLegend = planningCanvas.locator(".graph-fullscreen-legend");
+    await planningCanvas.waitFor();
+    assert.equal(await fullscreenLegend.isVisible(), false, "The page shows only the legend below the graph");
+    await planningPage.getByRole("button", { name: "Fullscreen graph" }).click();
+    await fullscreenLegend.waitFor();
+    const proposedMark = await fullscreenLegend.locator("[data-status=proposed]").evaluate((mark) => [getComputedStyle(mark).borderTopColor, getComputedStyle(mark.closest(".graph-visual")).backgroundColor]);
+    assert.notEqual(proposedMark[0], proposedMark[1], "The Proposed mark stands out from the canvas");
+    await planningPage.getByRole("button", { name: "Exit fullscreen graph" }).click();
+    await fullscreenLegend.waitFor({ state: "hidden" });
+    await planningPage.close();
     const contentPage = await browser.newPage();
     await contentPage.goto(`${origin}${prefix}/`);
     await waitForServices(contentPage);
@@ -908,6 +952,7 @@ try {
     const selectedBeforeImage = await contentTree.locator('.file-leaf[aria-pressed="true"]').allTextContents();
     assert.equal(selectedBeforeImage.length, 1, "A research activity is selected before the image preview");
     await contentTree.locator(":scope > summary").click();
+    await openSampleFolder(contentTree);
     await contentTree.locator(".file-tree details > summary").filter({ hasText: "amaterasu-mirror-garden" }).click();
     await contentTree.locator(".file-leaf").filter({ hasText: "00.svg" }).first().click();
     await contentPage.getByRole("dialog").locator(".details-standalone-image").waitFor();
@@ -919,6 +964,7 @@ try {
     const formatChoices = contentPage.locator('.choice-bar[aria-label="Format"]');
     const reviewTree = contentPage.locator(".loaded-tree");
     await reviewTree.locator(":scope > summary").click();
+    await openSampleFolder(reviewTree);
     for (const [folder, file, format] of [["bamboo-shoots-after-rain", "index.md", "MD"], ["kitsune-lantern-atlas", "index.yaml", "YAML"]]) {
         const folderSummary = reviewTree.locator(".file-tree details > summary").filter({ hasText: folder });
         await folderSummary.click();

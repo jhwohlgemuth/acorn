@@ -38,25 +38,24 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
 | assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | ASV-01 freezes it and ASV-12 retires the Node service; ACK acceptance consumes the contract unchanged. |
 | assistant service crate | `crates/acorn-assistant/` config, server and provider modules | ASV-03, ASV-10 and ASV-11 serialize on it after ASV-04 creates the crate under the Workspace graph lock. |
-| model runtime contract | `acorn:` catalog reference form, runtime allowlist and campaign-site encoding in `crates/acorn-web/assets/models/README.md` | Frozen by DRN-04 on 2026-12-21; DRN consumers do not change it. |
-| map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | DRN-05 owns it; serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
-| geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | DRN-06 then DRN-12; serialize with BWA-03 route acceptance. |
-| RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | DRN-11 serializes with TPL-06 acceptance. |
-| map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | Accepted 2026-12-21 in Chromium, Firefox and WebKit (DRN-03); DRN-13 adds drone runs. |
+| map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | Stages 35 drone GLBs and their renders (accepted 2026-12-22); serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
+| geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | Catalog models and GPX conversion accepted 2026-12-22; serialize with BWA-03 route acceptance. |
+| RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | Serializes with TPL-06 acceptance. |
+| portable deck export | `crates/acorn-export/` deck model, slide templates and RevealJS renderer | DCK-01 creates the crate under the Workspace graph lock. DCK-02 to DCK-05 and DCK-14 serialize on `src/deck/mod.rs`. DCK-15 and DCK-16 own the browser diagram scripts and `media.rs`; serialize them with MTH and DRN-19. Other exporters stay out until E-CRB has an extraction plan for them. |
+| map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | Accepted 2026-12-21 in Chromium, Firefox and WebKit, with drone sites and overlays on 2026-12-22 (hardware-GPU reference); serialize later map measurements with BWP. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
 ## Ready phase inventory
 
-RDO has first priority. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+DCK has first priority (owner, 2026-12-22), so DCK-01 takes the Workspace graph lock ahead of other ready phases. RDO is second. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
 The December 14 inventory had 45 ready phases and no active implementation locks. [ACK](features/assisted-rad-workspace.md) has no ready phase. ACK-08 waits for observed DSH-02/DSH-03 acceptance. ACK-09 and its repairs ACK-12 and ACK-13 completed on 2026-12-18. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
+| DCK-01 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | Workspace graph |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
 | ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
-| DRN-05 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | map model staging |
-| DRN-08 | [Use the drone models in the browser workspace globe](features/drone-model-integration.md) | project-aware geospatial DTO and Cesium selection state |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |

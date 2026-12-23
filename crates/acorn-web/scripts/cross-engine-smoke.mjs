@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { firefox, webkit } from "playwright";
+import { keepRandomName } from "./source-name.mjs";
 
 const engine = process.argv[2];
 const browserType = { firefox, webkit }[engine];
@@ -56,6 +57,7 @@ try {
     };
     const fileSelection = await choose("Files", resolve("crates/acorn-web/assets/examples/publications.json"));
     assert.equal(fileSelection.type, "change", `Automated ${engine} file selection was cancelled`);
+    await keepRandomName(page);
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     await page.locator('nav a[title="Review"]').click();
     await page.getByRole("heading", { name: "Review", exact: true }).waitFor();
@@ -129,7 +131,7 @@ try {
         await writeFile(resolve(temporary, "folder/ignored.bin"), "unsupported");
         const selection = await choose("Folder", resolve(temporary, "folder"));
         if (selection.type === "change") {
-            await page.getByText(/2 files loaded; 1 entries skipped/).waitFor();
+            await page.getByText(/2 files loaded; 1 entries skipped/).first().waitFor();
             await page.locator(".loaded-tree > summary").click();
             await page.locator(".loaded-tree summary").filter({ hasText: /^\s*folder\s*$/ }).click();
             await page.getByRole("button", { name: "readme.txt", exact: true }).focus();
@@ -174,7 +176,7 @@ try {
             document.querySelector("[data-workspace-drop]").dispatchEvent(event);
         });
         await page.locator(".sidebar-session").getByText("0 activities · 2 files", { exact: true }).waitFor();
-        await page.getByText(/2 files loaded; 1 entries skipped/).waitFor();
+        await page.getByText(/2 files loaded; 1 entries skipped/).first().waitFor();
         if (await page.locator(".loaded-tree").getAttribute("open") === null) await page.locator(".loaded-tree > summary").click();
         for (const name of ["dropped", "nested"]) {
             const summary = page.locator(".loaded-tree summary").filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) });
@@ -200,6 +202,7 @@ try {
         await page.evaluate(() => { document.createElement = window.__createElement; });
         const fallbackSelection = await choose("Files", resolve("crates/acorn-web/assets/examples/publications.json"));
         assert.equal(fallbackSelection.type, "change");
+        await keepRandomName(page);
         await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
         folderResult += ", unavailable-directory fallback with file recovery";
     } else {
@@ -207,9 +210,36 @@ try {
         await page.getByRole("button", { name: "Folder", exact: true }).click();
         await page.locator(".notifications .notification-text").getByText(/Folder selection is unavailable/).waitFor();
         await choose("Files", resolve("crates/acorn-web/assets/examples/publications.json"));
+        await keepRandomName(page);
         await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     }
+    const planningPage = await context.newPage();
+    await planningPage.setViewportSize({ width: 1500, height: 900 });
+    await planningPage.goto(`${origin}${prefix}/`);
+    await planningPage.getByRole("button", { name: "Try Sample Data" }).click();
+    await planningPage.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
+    await planningPage.locator('nav a[title="Planning"]').click();
+    await planningPage.getByText("Phase Tracker", { exact: true }).first().click();
+    await planningPage.locator(".planning-panel > .planning-settings > summary").click();
+    // Engines size shrink-to-fit boxes differently; a box narrower than its options makes the bar page, or flip in and out of paging.
+    for (const width of [390, 1000, 1500]) {
+        await planningPage.setViewportSize({ width, height: 900 });
+        await planningPage.waitForTimeout(500);
+        const layouts = await planningPage.locator(".planning-settings").evaluate(async (settings) => {
+            const seen = new Set();
+            for (let frame = 0; frame < 30; frame += 1) {
+                seen.add([...settings.querySelectorAll(".choice-control")].map((control) => `${control.dataset.overflow} ${Math.round(control.getBoundingClientRect().width)}`).join(", "));
+                await new Promise(requestAnimationFrame);
+            }
+            return [...seen];
+        });
+        assert.equal(layouts.length, 1, `Phase Tracker filters hold still at ${width}px: ${layouts.join(" | ")}`);
+        const paged = await planningPage.locator(".planning-attention .choice-control").getAttribute("data-overflow");
+        assert.equal(paged, "false", `The two Needs attention options fit without paging at ${width}px`);
+    }
+    await planningPage.close();
     await page.locator('nav a[title="Settings"]').click();
+    await page.locator("#appearance-settings > summary").click();
     await page.locator('[data-theme-choice="uswds"]').click();
     await page.locator('.workspace[data-theme=uswds]').waitFor();
     await page.reload();
@@ -219,6 +249,7 @@ try {
     assert.equal(await page.locator('.workspace').getAttribute('data-theme'), 'uswds');
     assert.equal(await page.locator('#theme-toggle').isVisible(), false);
     assert.equal(await page.locator('.theme-static').isVisible(), true);
+    if (await page.locator("#appearance-settings").getAttribute("open") === null) await page.locator("#appearance-settings > summary").click();
     await page.locator('[data-theme-choice="dark"]').click();
     assert.equal(await page.locator('.workspace').getAttribute('data-theme'), 'dark');
     assert.equal(await page.locator('#theme-toggle').isVisible(), true);

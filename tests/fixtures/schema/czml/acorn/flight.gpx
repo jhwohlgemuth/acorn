@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional survey loop at the former San Rafael waterfall on the Coca River, Ecuador, for ACORN map tests. -->
+<gpx version="1.1" creator="ACORN test fixture" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Fictional survey loop</name></metadata>
+  <trk>
+    <name>Survey loop &amp; return</name>
+    <trkseg>
+      <trkpt lat="-0.103700" lon="-77.577251"><ele>1400.0</ele><time>2026-06-01T14:00:00Z</time></trkpt>
+      <trkpt lat="-0.102200" lon="-77.577794"><ele>1410.0</ele><time>2026-06-01T14:00:10Z</time></trkpt>
+      <trkpt lat="-0.101102" lon="-77.579276"><ele>1417.3</ele><time>2026-06-01T14:00:20Z</time></trkpt>
+      <trkpt lat="-0.100700" lon="-77.581300"><ele>1420.0</ele><time>2026-06-01T14:00:30Z</time></trkpt>
+      <trkpt lat="-0.101102" lon="-77.583324"><ele>1417.3</ele><time>2026-06-01T14:00:40Z</time></trkpt>
+      <trkpt lat="-0.102200" lon="-77.584806"><ele>1410.0</ele><time>2026-06-01T14:00:50Z</time></trkpt>
+      <trkpt lat="-0.103700" lon="-77.585349"><ele>1400.0</ele><time>2026-06-01T14:01:00Z</time></trkpt>
+      <trkpt lat="-0.105200" lon="-77.584806"><ele>1390.0</ele><time>2026-06-01T14:01:10Z</time></trkpt>
+      <trkpt lat="-0.106298" lon="-77.583324"><ele>1382.7</ele><time>2026-06-01T14:01:20Z</time></trkpt>
+      <trkpt lat="-0.106700" lon="-77.581300"><ele>1380.0</ele><time>2026-06-01T14:01:30Z</time></trkpt>
+      <trkpt lat="-0.106298" lon="-77.579276"><ele>1382.7</ele><time>2026-06-01T14:01:40Z</time></trkpt>
+      <trkpt lat="-0.105200" lon="-77.577794"><ele>1390.0</ele><time>2026-06-01T14:01:50Z</time></trkpt>
+      <trkpt lat="-0.103700" lon="-77.577251"><ele>1400.0</ele><time>2026-06-01T14:02:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

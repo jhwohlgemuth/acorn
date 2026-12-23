@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
+import { keepRandomName } from "./source-name.mjs";
 
 const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
 const prefix = (process.argv[3] || "").replace(/\/$/, "");
@@ -159,10 +160,16 @@ try {
     assert.ok(await page.locator('.graph-view-controls').evaluate(element => element.classList.contains('skip-check-choices')), 'zoom and fit controls share the segmented settings treatment');
     assert.equal(await page.locator('.graph-view-controls button').count(), 5, 'graph view controls include fullscreen');
     assert.equal(await page.locator('.graph-view-controls button .nav-icon').count(), 6, 'graph view controls use icons for both fullscreen states');
+    const fullscreenLegend = page.locator('.graph-fullscreen-legend');
+    assert.equal(await fullscreenLegend.isVisible(), false, 'the page shows only the legend below the canvas');
     await page.getByRole('button', { name: 'Fullscreen graph' }).click();
     await page.waitForFunction(() => document.fullscreenElement?.classList.contains('graph-visual'));
     assert.ok(await page.evaluate(() => document.fullscreenElement?.classList.contains('graph-visual')), 'fullscreen expands the graph canvas');
     assert.ok(await page.getByRole('button', { name: 'Exit fullscreen graph' }).isVisible(), 'fullscreen control becomes an exit action');
+    assert.equal(await fullscreenLegend.isVisible(), true, 'fullscreen shows the legend');
+    assert.equal(await fullscreenLegend.textContent(), await page.locator('.graph-legend').textContent(), 'both legends name the same marks');
+    const [legendBox, minimapBox] = [await fullscreenLegend.boundingBox(), await page.locator('.graph-minimap').boundingBox()];
+    assert.ok(legendBox.x + legendBox.width <= minimapBox.x, 'the fullscreen legend clears the minimap');
     await page.getByRole('button', { name: 'Exit fullscreen graph' }).click();
     await page.waitForFunction(() => document.fullscreenElement === null);
     assert.equal(await page.evaluate(() => document.fullscreenElement), null, 'fullscreen control restores the page');
@@ -666,6 +673,7 @@ try {
         return { name: `graph-scale-${index}.json`, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(activity)) };
     });
     await (await fileEvent).setFiles(files);
+    await keepRandomName(page);
     await page.locator(".load-status").getByText("32 files loaded", { exact: false }).waitFor({ timeout: 60000 }).catch(async error => {
         console.error("Loader state:", await page.locator(".home").innerText());
         console.error("Session state:", await page.locator(".sidebar-session").innerText());

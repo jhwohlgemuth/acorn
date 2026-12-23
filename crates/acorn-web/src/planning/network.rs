@@ -12,6 +12,7 @@ use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{off_on_choices, Icon, NumberStepper, Route, ScrollTopButton, SegmentedChoice};
 use acorn_core::graph_analysis::GraphMetrics;
 use acorn_schema::planning::{Edge, Kind, LinkKind, LinkTarget, Plan, Portfolio, Status};
+use acorn_web::session::FileSet;
 use acorn_web::util::constants::graph::{CANVAS_CENTER, LABEL_LIMIT, ROW, SEED_RADIUS_MAX, SEED_RADIUS_MIN};
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 use core::iter::once;
@@ -319,6 +320,7 @@ fn PlanAnalysis(analysis: Result<AnalysisView, String>, plan: String) -> Element
 /// Planning Graph tab; `selected` is the deep-linked plan identifier.
 #[component]
 pub(crate) fn PlanNetwork(selected: String) -> Element {
+    let files = use_context::<Memo<FileSet>>();
     let nav = use_navigator();
     let planning = use_shown_planning();
     let measured = use_memo(move || analysis(&planning().portfolio));
@@ -510,18 +512,12 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                                 let note = view.err().unwrap_or_default();
                                 rsx! { GraphParametersPanel { parameters, sampled, note } }
                             }
+                            PlanningLegend { class: "graph-fullscreen-legend" }
                             GraphMinimap {}
                         }
                     }
                 }
-                div { class: "graph-legend planning-network-legend", role: "group", "aria-label": "Planning graph legend",
-                    strong { "Legend" }
-                    for state in Status::iter() { span { key: "{state}", class: "graph-legend-item", span { class: "planning-node-swatch", "data-status": "{state}", "aria-hidden": "true" } "{status_label(state)}" } }
-                    for kind in LinkKind::iter() { span { key: "{kind}", class: "graph-legend-item", "data-kind": "{kind}", span { class: "planning-edge-swatch", "aria-hidden": "true" } "{kind_label(kind)}" } }
-                    span { class: "graph-legend-item", "data-blocked": "true", span { class: "planning-edge-swatch", "aria-hidden": "true" } "Blocked path" }
-                    span { class: "graph-legend-item", span { class: "planning-node-swatch", "data-kind": "epic", "aria-hidden": "true" } "Epic" }
-                    span { class: "graph-legend-item", span { class: "planning-node-swatch", "data-cycle": "true", "aria-hidden": "true" } "Dependency cycle" }
-                }
+                PlanningLegend { class: "graph-legend" }
                 section { class: "card graph-side-panel planning-network-side", "aria-label": "Planning graph details",
                     div { class: "graph-panel-header",
                         Tabs { label: "Planning graph details", prefix: "planning-network", class: "graph-tabs", panels: TabPanels::Shared("planning-network-tab-panel".into()), selected: tab(),
@@ -582,7 +578,7 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                                     }
                                     dl { class: "graph-provenance",
                                         div { dt { "Status" } dd { {status(plan).map_or("No status", status_label)} } }
-                                        div { dt { "Source" } dd { "{provenance(plan)}" } }
+                                        div { dt { "Source" } dd { "{provenance(&files.read(), plan)}" } }
                                         div { dt { "Plan file" } dd { "{plan.root}/{plan.path}" } }
                                     }
                                     if unresolved > 0 { p { class: "planning-plan-warnings", Icon { name: "alert" } "{unresolved} {noun(unresolved, \"link has\", \"links have\")} no loaded target" } }
@@ -614,6 +610,20 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                     }
                 }
             }
+        }
+    }
+}
+/// Key to the plan, relationship and warning marks: below the diagram, and over it in fullscreen.
+#[component]
+fn PlanningLegend(class: &'static str) -> Element {
+    rsx! {
+        div { class: "{class} planning-network-legend", role: "group", "aria-label": "Planning graph legend",
+            strong { "Legend" }
+            for state in Status::iter() { span { key: "{state}", class: "graph-legend-item", span { class: "planning-node-swatch", "data-status": "{state}", "aria-hidden": "true" } "{status_label(state)}" } }
+            for kind in LinkKind::iter() { span { key: "{kind}", class: "graph-legend-item", "data-kind": "{kind}", span { class: "planning-edge-swatch", "aria-hidden": "true" } "{kind_label(kind)}" } }
+            span { class: "graph-legend-item", "data-blocked": "true", span { class: "planning-edge-swatch", "aria-hidden": "true" } "Blocked path" }
+            span { class: "graph-legend-item", span { class: "planning-node-swatch", "data-kind": "epic", "aria-hidden": "true" } "Epic" }
+            span { class: "graph-legend-item", span { class: "planning-node-swatch", "data-cycle": "true", "aria-hidden": "true" } "Dependency cycle" }
         }
     }
 }

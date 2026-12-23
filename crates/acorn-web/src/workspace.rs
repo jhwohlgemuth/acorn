@@ -4,6 +4,7 @@ use crate::label::{Label, TagLabel};
 use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle, MissingBookmark};
 use crate::results::PidBadge;
 use crate::script;
+use crate::source_naming::{name_new_sources, rename_id, rename_source, SourceNaming};
 use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, SegmentedChoice, TemplatePicker, UrlFileInput};
 use crate::view_memory;
 use crate::window_sync;
@@ -160,6 +161,23 @@ impl StagedBucket {
                 workspace: next.workspace,
             })
             .map_err(|reason| format!("Loading stopped at {label}. No bucket from this configuration was added. {reason}"))
+    }
+    /// Give the buckets that are not in `known` the name their configuration declares, keeping the project name when it has none.
+    pub(crate) fn named(self, known: &BTreeSet<String>, name: Option<&str>) -> Self {
+        let mut workspace = self.workspace;
+        let added = workspace
+            .buckets
+            .keys()
+            .filter(|prefix| !known.contains(*prefix))
+            .cloned()
+            .collect::<Vec<_>>();
+        if let Some(name) = name.filter(|name| !name.trim().is_empty()) {
+            added.iter().for_each(|prefix| {
+                let available = workspace.available_name(prefix, name);
+                workspace.names.insert(prefix.clone(), available);
+            });
+        }
+        Self { workspace, ..self }
     }
     /// Merge one remote-loader `ok` result onto `base` as a bucket kept in `storage` mode, described by the loader's `manifest`.
     ///
@@ -337,8 +355,9 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, &'stati
                         workspace.peek().with_bodies(&pending, files)
                     } else {
                         mode_error.set(format!(
-                            "{} files could not be fetched, so {prefix} keeps its mode. {reason}",
-                            failures.len()
+                            "{} files could not be fetched, so {} keeps its mode. {reason}",
+                            failures.len(),
+                            workspace.peek().source_name(&prefix)
                         ));
                         None
                     }
@@ -405,9 +424,10 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, &'stati
                         div { class: "bucket-source", key: "{prefix}",
                             div { class: "bucket-source-heading",
                                 div { class: "bucket-source-identity",
-                                    strong { "{bucket.source.host}/{bucket.source.project}" }
+                                    strong { "{snapshot.source_name(&prefix)}" }
+                                    p { class: "bucket-source-location", "{bucket.source.host}/{bucket.source.project}" }
                                     p { class: "bucket-source-provenance",
-                                        span { "Path " code { "{bucket.source.path}" } }
+                                        if !bucket.source.path.is_empty() { span { "Path " code { "{bucket.source.path}" } } }
                                         span { "Revision " code { "{bucket.source.revision.chars().take(12).collect::<String>()}" } }
                                     }
                                 }
@@ -430,6 +450,10 @@ fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, &'stati
                             }
                             crate::snapshot::SnapshotSave { source: Some(bucket.source.clone()), disabled: loading }
                             div { class: "actions bucket-source-actions",
+                                button { id: rename_id(&prefix), r#type: "button", disabled: loading, title: "Change the name shown on Home and in Planning", onclick: {
+                                    let prefix = prefix.clone();
+                                    move |_| rename_source(&prefix)
+                                }, "Rename…" }
                                 button { disabled: loading || bucket.load_url().is_none(), title: if bucket.load_url().is_none() { "Reload the original URL to restore this older bucket's branch selection" } else { "Review and refresh this source" }, onclick: move |_| {
                                     if let Some(url) = bucket.load_url() { onrefresh.call((url, bucket.reference.clone(), bucket.load_scope(), bucket.storage)); }
                                 }, "Refresh…" }
@@ -496,7 +520,10 @@ fn FileTree(
         let loadable = viewable && workspace.read().files.iter().find(|file| file.path == path).is_some_and(|file| tool.is_none_or(|tool| file_loadable(file, tool)));
         let wiki = planning_folder(&name);
         let mode = modes.get(&path).copied();
-        let folder_title = folder_title(wiki, mode);
+        // A top-level folder shows its source's name; its tooltip keeps the folder that paths and links use.
+        let label = if prefix.is_empty() && !is_file { workspace.read().source_name(&name) } else { name.clone() };
+        let folder = if label == name { String::new() } else { format!("Workspace folder {name}") };
+        let folder_title = [folder, folder_title(wiki, mode)].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
         rsx! { li {
             if is_file { button { class: "file-leaf", disabled: !loadable, title: if loadable { "" } else if viewable { "This file cannot be loaded into this page" } else { "PDF planning assets open from plan details" }, "aria-pressed": workspace.read().selected.as_deref() == Some(path.as_str()), onclick: move |_| {
                 if loadable {
@@ -514,7 +541,7 @@ fn FileTree(
             else { details { class: if wiki { "tree-folder wiki-folder" } else { "tree-folder" }, "data-source-mode": mode.map(|mode| mode.to_string()).unwrap_or_default(),
                 summary { title: "{folder_title}",
                     if wiki { Icon { name: "planning" } } else { Icon { name: "folder-open" } }
-                    span { class: "tree-folder-name", "{name}" }
+                    span { class: "tree-folder-name", "{label}" }
                     if wiki { span { class: "wiki-badge", "Planning wiki" } }
                     if let Some(mode) = mode { span { class: "source-mode-badge", "{ModeLabel(mode)}" } }
                 }
@@ -759,7 +786,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             } else {
                 message_tone.set(LoadTone::Loading);
                 message.set("Loading and validating research activities…".into());
-                let next = workspace().replace(batch);
+                let next = name_new_sources(workspace().replace(batch));
                 let files = next.files.clone();
                 input.set(next.content());
                 workspace.set(next);
@@ -835,7 +862,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 button { r#type: "button", class: "source-close", "aria-label": "Close content loader", onclick: move |_| close_url(), "×" }
             }
             UrlFileInput { limit: FILE_LIMIT, workspace_file: true, onload: move |file: SuppliedFile| {
-                let next = workspace().replace(Selection { files: vec![file], skipped: 0 });
+                let next = name_new_sources(workspace().replace(Selection { files: vec![file], skipped: 0 }));
                 input.set(next.content()); workspace.set(next); report_load(message, message_tone, "File loaded. Choose Portfolio to validate and explore activities.".into(), LoadTone::Success); close_url();
             } }
         } }
@@ -878,6 +905,8 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                 if workspace.read().files != before.files || workspace.read().buckets != before.buckets || workspace.read().source != before.source {
                                     remote_error.set("Workspace changed while loading. Existing data was preserved; try again.".into());
                                 } else {
+                                    // A source renamed while this load ran keeps its new name.
+                                    next.names.extend(workspace.read().names.clone());
                                     next.selected = workspace.read().selected.clone().filter(|path| next.files.iter().any(|file| &file.path == path)).or(next.selected);
                                     let loaded = format!("{} buckets · {} files · {} entries skipped · 0 downloads unavailable.", next.buckets.len(), next.files.len(), next.skipped);
                                     let kind = if next.skipped == 0 { "success" } else { "warning" };
@@ -921,7 +950,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 }
                 label { class: "field", "Access token" input { id: "repository-token", r#type: "password", disabled: credential_host().is_empty(), autocomplete: "off", spellcheck: "false" } }
                 p { class: "small muted", "The token survives reloads, stays separate from workspace data, and is cleared when the tab session ends." }
-                div { class: "actions credential-actions", button { r#type: "button", class: "primary", disabled: credential_host().is_empty(), onclick: move |_| async move {
+                div { class: "actions credential-actions", button { r#type: "button", disabled: credential_host().is_empty(), onclick: move |_| async move {
                     let url = remote_url();
                     let result = script::set_workspace_credential(&url).await;
                     match result {
@@ -941,13 +970,13 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                 if !credential_error().is_empty() { p { role: "alert", class: "error", "{credential_error}" } }
             }
             div { class: "remote-submit-actions",
-                button { r#type: "submit", disabled: remote_loading() || remote_url().trim().is_empty(), "aria-busy": remote_loading(), Icon { name: "download" } if remote_loading() { "Loading…" } else if remote_scope() == "acre" { "Preview ACRE buckets" } else { "Add / refresh bucket" } }
+                button { r#type: "submit", class: "primary remote-submit", disabled: remote_loading() || remote_url().trim().is_empty(), "aria-busy": remote_loading(), Icon { name: "download" } if remote_loading() { "Loading…" } else if remote_scope() == "acre" { "Preview ACRE buckets" } else { "Add / refresh bucket" } }
                 if remote_loading() { button { r#type: "button", onclick: move |_| { script::cancel_remote_load(); }, "Cancel" } }
             }
             if remote_scope() == "acre" {
                 p { class: "small muted", "Enter the file URL of an ACRE configuration (.acorn.json, .jsonc, .yaml, .yml, .toml or .ron). To use a file on this device, open it with Open file or folder. Nothing else is fetched until you confirm, and the file itself is not added to the workspace. Only this loader reads RON; Review and Format do not." }
             } else {
-                p { class: "small muted", "Public repositories, folder or file URLs. For branches containing /, enter the full branch above. Adding retains other sources. Loading the same repository folder refreshes that bucket. Local file, folder and sample loads replace the workspace." }
+                p { class: "small muted", "Public repositories, folder or file URLs. For branches containing /, enter the full branch above. Adding retains other sources. Loading the same repository folder refreshes that bucket. Local file and folder loads replace the workspace; sample data is added beside them." }
             }
             div { class: "acre-loader",
                 if let Some(Err(diagnostics)) = acre_preview() {
@@ -995,13 +1024,14 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                                     let label = format!("Bucket {} of {total}: {shown}", index.saturating_add(1));
                                                     remote_progress.set(json!({"stage": format!("{label}…")}));
                                                     let prefix = label.clone();
+                                                    let known = current.workspace.buckets.keys().cloned().collect::<BTreeSet<_>>();
                                                     let response = script::load_remote_bucket(&request.url, &request.reference, "bucket", &Value::Null, move |mut value: Value| {
                                                         let stage = value.get("stage").and_then(Value::as_str).unwrap_or("Loading repository…").to_owned();
                                                         if let Some(object) = value.as_object_mut() { object.insert("stage".into(), json!(format!("{prefix} · {stage}"))); }
                                                         remote_progress.set(value);
                                                     }).await;
                                                     if let Some(saved) = response.as_ref().ok().and_then(|value| serde_json::from_value::<BucketHistory>(value.get("history").cloned().unwrap_or(Value::Null)).ok()) { history.set(saved); }
-                                                    current.fold(&label, response, remote_storage())
+                                                    current.fold(&label, response, remote_storage()).map(|next| next.named(&known, request.name.as_deref()))
                                                 },
                                                 Err(reason) => Err(reason),
                                             };
@@ -1013,6 +1043,8 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
                                                 if workspace.read().files != before.files || workspace.read().buckets != before.buckets || workspace.read().source != before.source {
                                                     remote_error.set("Workspace changed while loading. Existing data was preserved; try again.".into());
                                                 } else {
+                                                    // A source renamed while this load ran keeps its new name.
+                                                    next.names.extend(workspace.read().names.clone());
                                                     next.selected = workspace.read().selected.clone().filter(|path| next.files.iter().any(|file| &file.path == path)).or(next.selected);
                                                     let unsupported = acre_unsupported;
                                                     let loaded = format!("Loaded {total} configured entries · {} buckets · {} files · {} entries skipped · {unsupported} unsupported entries not loaded.", next.buckets.len(), next.files.len(), next.skipped);
@@ -1065,6 +1097,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
         }
         if !conflicts().is_empty() { RefreshConflicts { conflicts } }
         if !message().is_empty() { LoadStatus { text: message(), tone: message_tone(), ondismiss: move |_| message.set(String::new()) } }
+        SourceNaming {}
         crate::local_source::LocalSources {}
         BucketSources { loading: remote_loading(), onrefresh: move |(url, reference, scope, storage): (String, String, &'static str, BucketStorage)| {
             remote_url.set(url); remote_ref.set(reference); remote_scope.set(scope); remote_storage.set(storage); remote_open.set(true);
@@ -1298,6 +1331,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         let activity_status = session::activity_status(value).to_owned();
         let list = layout() == "list";
         let cover = slide.is_some();
+        let drone = !snapshot.drone_models(&file.path).is_empty();
         rsx! {
             div { key: "{file.path}", class: "catalog-activity-item", "data-layout": layout(), "data-cover": cover,
                 if list {
@@ -1328,7 +1362,9 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                         }
                     }
                 }
-                span { class: "catalog-activity-bookmark", BookmarkToggle { bookmark, label: title.clone() } }
+                span { class: "catalog-activity-bookmark", BookmarkToggle { bookmark, label: title.clone() }
+                    if drone { details::DroneImagePicker { record: file.path.clone(), label: title.clone() } }
+                }
             }
         }
     };

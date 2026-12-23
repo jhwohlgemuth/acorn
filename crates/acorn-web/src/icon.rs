@@ -14,12 +14,15 @@ pub(crate) enum IconName {
     ChevronDown,
     ChevronUp,
     Code,
+    Columns,
     Compass,
     Copy,
     Database,
     Diff,
     Docs,
     Download,
+    DroneFront,
+    DroneTop,
     Expand,
     External,
     Eye,
@@ -54,6 +57,7 @@ pub(crate) enum IconName {
     Play,
     Portfolio,
     Reset,
+    Rows,
     Save,
     Search,
     Settings,
@@ -90,6 +94,9 @@ impl IconName {
             | Self::ChevronDown => r#"<path class="s" d="m6 9 6 6 6-6" />"#,
             | Self::ChevronUp => r#"<path class="s" d="m6 15 6-6 6 6" />"#,
             | Self::Code => r#"<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/>"#,
+            | Self::Columns => {
+                r#"<rect class="s" x="3" y="4" width="5" height="16" rx="1"/><rect class="s" x="9.5" y="4" width="5" height="11" rx="1"/><rect class="s" x="16" y="4" width="5" height="14" rx="1"/>"#
+            }
             | Self::Compass => {
                 r#"<circle class="s" cx="12" cy="12" r="9" />
       <path class="s" d="m16 8-2.5 5.5L8 16l2.5-5.5Z" />"#
@@ -104,6 +111,10 @@ impl IconName {
             | Self::Docs => r#"<path class="s" d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z" />"#,
             | Self::Download => {
                 r#"<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />"#
+            }
+            | Self::DroneFront => r#"<path d="M2 7h7M15 7h7M5.5 7v4M18.5 7v4M5.5 11h13M9 11v4h6v-4M9.5 15 7 19m7.5-4 2.5 4"/>"#,
+            | Self::DroneTop => {
+                r#"<circle cx="6" cy="6" r="3.5"/><circle cx="18" cy="6" r="3.5"/><circle cx="6" cy="18" r="3.5"/><circle cx="18" cy="18" r="3.5"/><path d="M9.5 9.5h5v5h-5ZM6 6l3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5"/>"#
             }
             | Self::Expand => r#"<path d="m8 6 4-4 4 4M12 2v7m-4 9 4 4 4-4m-4 4v-7M4 12h16"/>"#,
             | Self::External => r#"<path class="s" d="M14 3h7v7M21 3l-9 9M20 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6"/>"#,
@@ -173,6 +184,9 @@ impl IconName {
       <rect class="s" x="14" y="14" width="7" height="7" rx="1" />"#
             }
             | Self::Reset => r#"<path d="M3 12a9 9 0 1 0 3-6.7M3 3v5h5"/>"#,
+            | Self::Rows => {
+                r#"<rect class="s" x="3" y="4" width="18" height="4" rx="1"/><rect class="s" x="3" y="10" width="18" height="4" rx="1"/><rect class="s" x="3" y="16" width="18" height="4" rx="1"/>"#
+            }
             | Self::Save => {
                 r#"<path class="s" d="M4 3h14l3 3v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path class="s" d="M7 3v6h10V3M7 21v-9h10v9"/>"#
             }
@@ -265,7 +279,7 @@ impl IconName {
             | Self::X => Some("close"),
             | Self::ZoomIn => Some("zoom_in"),
             | Self::ZoomOut => Some("zoom_out"),
-            | Self::Bot | Self::Save | Self::Unknown => None,
+            | Self::Bot | Self::Columns | Self::DroneFront | Self::DroneTop | Self::Rows | Self::Save | Self::Unknown => None,
         }
     }
 }

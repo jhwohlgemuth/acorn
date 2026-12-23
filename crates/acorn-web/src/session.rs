@@ -1,4 +1,5 @@
 //! Bounded supplied files and projections of explicitly validated activities.
+use crate::source_name::{source_key, valid_name};
 use crate::util::constants::session::{ASSET_PREFIX, FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
 use acorn_core::util::{MimeType, StringConversion};
 use acorn_schema::bucket::{Bucket, BucketSourceIdentity, BucketSourceKind};
@@ -143,6 +144,8 @@ pub struct StoredChanges {
 #[derive(Serialize)]
 struct StoredMetadata<'a> {
     buckets: BTreeMap<&'a str, StoredBucket<'a>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    names: &'a BTreeMap<String, String>,
     selected: &'a Option<String>,
     skipped: usize,
     source: &'a Option<WorkspaceSource>,
@@ -177,6 +180,9 @@ pub struct Workspace {
     /// Repository snapshots keyed by their workspace path namespace.
     #[serde(default)]
     pub buckets: BTreeMap<String, WorkspaceBucket>,
+    /// Display names of loaded sources keyed by top-level folder, with an empty key for loose files; see [`crate::source_name`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub names: BTreeMap<String, String>,
     /// Skipped or rejected files from the last selection.
     pub skipped: usize,
 }
@@ -287,6 +293,7 @@ impl From<&Workspace> for FileSet {
             files: workspace.files.clone(),
             source: workspace.source.clone(),
             buckets: workspace.buckets.clone(),
+            names: workspace.names.clone(),
             ..Workspace::default()
         }))
     }
@@ -299,7 +306,7 @@ impl PartialEq for FileSet {
                 .iter()
                 .zip(&other.files)
                 .all(|(left, right)| left.path == right.path && Arc::ptr_eq(&left.content, &right.content));
-        files && self.source == other.source && self.buckets == other.buckets
+        files && self.source == other.source && self.buckets == other.buckets && self.names == other.names
     }
 }
 impl ManifestEntry {
@@ -357,6 +364,7 @@ impl<'a> From<&'a Workspace> for StoredMetadata<'a> {
             .collect();
         Self {
             buckets,
+            names: &workspace.names,
             selected: &workspace.selected,
             skipped: workspace.skipped,
             source: &workspace.source,
@@ -516,6 +524,7 @@ impl Workspace {
             selected: self.selected.clone(),
             source: self.source.clone(),
             buckets: self.buckets.clone(),
+            names: self.names.clone(),
             skipped: self.skipped,
         }
     }
@@ -544,9 +553,11 @@ impl Workspace {
                     && bucket.manifest_valid(prefix)
                     && (self.files.iter().any(|file| file.path.starts_with(&format!("{prefix}/"))) || !bucket.manifest.is_empty())
             });
-        selected_exists && sources_valid
+        let names_valid = self.names.len() <= FILE_COUNT && self.names.values().all(|name| valid_name(name));
+        selected_exists && sources_valid && names_valid
     }
-    fn namespaced(&self) -> Self {
+    /// This workspace with an older single-repository snapshot moved into a bucket of its own.
+    pub(crate) fn namespaced(&self) -> Self {
         match &self.source {
             | None => self.clone(),
             | Some(source) => {
@@ -580,6 +591,7 @@ impl Workspace {
                     validations,
                     selected,
                     buckets,
+                    names: self.names.clone(),
                     source: None,
                     skipped: self.skipped,
                 }
@@ -688,6 +700,7 @@ impl Workspace {
                 skipped,
                 source: None,
                 buckets: BTreeMap::new(),
+                names: BTreeMap::new(),
                 validations: BTreeMap::new(),
             }
         }
@@ -707,6 +720,7 @@ impl Workspace {
             && self.selected == other.selected
             && self.source == other.source
             && self.buckets == other.buckets
+            && self.names == other.names
             && self.validations == other.validations
     }
     /// The selected file, if one is selected and still loaded.
@@ -884,9 +898,10 @@ impl Workspace {
                     .filter(|path| checked.files.iter().any(|file| &file.path == path))
                     .or(checked.selected.clone());
                 let validations = base.validations.into_iter().filter(|(path, _)| !path.starts_with(&scope)).collect();
+                let project = source.project_name().to_owned();
                 let mut buckets = base.buckets;
                 buckets.insert(
-                    prefix,
+                    prefix.clone(),
                     WorkspaceBucket {
                         source,
                         reference,
@@ -897,11 +912,13 @@ impl Workspace {
                 );
                 Ok(Self {
                     buckets,
+                    names: base.names,
                     selected,
                     validations,
                     skipped: selection.skipped,
                     ..checked
-                })
+                }
+                .with_default_name(&prefix, &project))
             }
         }
     }
@@ -994,6 +1011,7 @@ impl Workspace {
                         selected: Some(path),
                         validations: base.validations,
                         buckets: base.buckets,
+                        names: base.names,
                         skipped: base.skipped,
                         ..checked
                     })
@@ -1223,6 +1241,7 @@ impl Workspace {
             let scope = format!("{prefix}/");
             next.files.retain(|file| !file.path.starts_with(&scope));
             next.validations.retain(|path, _| !path.starts_with(&scope));
+            next.names.remove(prefix);
             next.selected = next.selected.filter(|path| next.files.iter().any(|file| &file.path == path)).or_else(|| {
                 next.files
                     .iter()
@@ -1267,8 +1286,15 @@ impl Workspace {
                 .filter(|path| checked.files.iter().any(|file| &file.path == path))
                 .or(checked.selected.clone());
             let validations = base.validations.into_iter().filter(|(path, _)| !path.starts_with(&scope)).collect();
+            // A chosen name follows the source when the user picked another folder for it.
+            let mut names = base.names;
+            let renamed = names
+                .remove(folder)
+                .zip(fresh.files.first().map(|file| source_key(&file.path).to_owned()));
+            names.extend(renamed.map(|(name, key)| (key, name)));
             Ok(Self {
                 buckets: base.buckets,
+                names,
                 selected,
                 skipped: fresh.skipped,
                 source: None,
@@ -1277,16 +1303,15 @@ impl Workspace {
             })
         }
     }
-    /// Remove one top-level folder while retaining other files, buckets and validation results; selection moves only when it was removed.
+    /// Remove one top-level folder, or every loose file when `folder` is empty, while retaining other files, buckets and validation results; selection moves only when it was removed.
     pub fn without_folder(&self, folder: &str) -> Self {
-        let scope = format!("{folder}/");
         let files = self
             .files
             .iter()
-            .filter(|file| !file.path.starts_with(&scope))
+            .filter(|file| source_key(&file.path) != folder)
             .cloned()
             .collect::<Vec<_>>();
-        let removed = self.selected.as_ref().is_some_and(|path| path.starts_with(&scope));
+        let removed = self.selected.as_ref().is_some_and(|path| source_key(path) == folder);
         let selected = if removed {
             files
                 .iter()
@@ -1295,11 +1320,14 @@ impl Workspace {
         } else {
             self.selected.clone()
         };
+        let mut names = self.names.clone();
+        names.remove(folder);
         Self {
+            names,
             validations: self
                 .validations
                 .iter()
-                .filter(|(path, _)| !path.starts_with(&scope))
+                .filter(|(path, _)| source_key(path) != folder)
                 .map(|(path, value)| (path.clone(), value.clone()))
                 .collect(),
             files,
@@ -1426,6 +1454,10 @@ impl WorkspaceSource {
                 | "gitlab" => Some(format!("https://{host}/{project}/-/blob/{}/{path}", self.revision)),
                 | _ => None,
             })
+    }
+    /// Last segment of the project path, as the provider shows the project's own name.
+    pub fn project_name(&self) -> &str {
+        self.project.rsplit('/').find(|part| !part.is_empty()).unwrap_or(&self.project)
     }
     /// Whether `other` names the same repository location at any revision, so loading it refreshes this bucket.
     pub fn same_place(&self, other: &Self) -> bool {

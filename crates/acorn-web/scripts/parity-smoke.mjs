@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
+import { keepRandomName, openSampleFolder } from "./source-name.mjs";
 
 const actionLabels = {
     "Big-O comparison": "Compare",
@@ -176,12 +177,13 @@ try {
     await page.getByText(/Valid ·/).waitFor();
     await nav("Home");
     await page.locator(".loaded-tree > summary").click();
+    await openSampleFolder(page.locator(".loaded-tree"));
     await page.locator(".loaded-tree summary").filter({ hasText: "amaterasu-mirror-garden" }).click();
     await page.locator(".loaded-tree .file-leaf").filter({ hasText: "00.svg" }).first().click();
     await page.getByRole("dialog").locator("img.details-standalone-image").waitFor();
     await page.keyboard.press("Escape");
     await nav("Research Activity");
-    assert.match(await page.locator(".sidebar-session").getAttribute("title"), /Selected: amaterasu-mirror-garden\/index\.json/);
+    assert.match(await page.locator(".sidebar-session").getAttribute("title"), /Selected: acorn-sample\/amaterasu-mirror-garden\/index\.json/);
     assert.equal(await page.locator("#content").inputValue(), sampleInput);
     await page.getByRole("button", { name: "Validate", exact: true }).click();
     await page.getByText(/Valid ·/).waitFor();
@@ -1153,6 +1155,8 @@ try {
     const perspectiveButtonBox = await page.locator(".cesium-sceneModePicker-wrapper > button").first().boundingBox();
     assert.ok(homeButtonBox && perspectiveButtonBox && layerButtonBox.height === homeButtonBox.height && layerButtonBox.height === perspectiveButtonBox.height, `Layers, Home and Perspective controls have equal rendered heights (${layerButtonBox.height}, ${homeButtonBox?.height}, ${perspectiveButtonBox?.height})`);
     assert.ok(homeButtonBox && homeButtonBox.x - (layerButtonBox.x + layerButtonBox.width) >= 6, "Layer selector is separated from the Home control");
+    const controls = await page.locator("#geospatial-map").evaluate((map) => [".map-layer-widget:not(.map-czml) > summary", ".map-czml > summary", ".acorn-reset-view-button", ".cesium-sceneModePicker-wrapper > button", ".cesium-fullscreenButton", ".cesium-home-button"].map((selector) => { const box = map.querySelector(selector).getBoundingClientRect(); return { left: Math.round(box.left), right: Math.round(box.right), top: Math.round(box.top), bottom: Math.round(box.bottom) }; }));
+    assert.ok(controls.every((box, index) => box.top === controls[0].top && box.bottom === controls[0].bottom && (index === 0 || box.left - controls[index - 1].right === controls[1].left - controls[0].right)), `Globe controls line up evenly with full screen left of a right-most Home: ${JSON.stringify(controls)}`);
     const czmlControl = page.getByLabel("Load CZML", { exact: true });
     const czmlBox = await czmlControl.boundingBox();
     assert.equal(czmlBox.height, layerButtonBox.height, "CZML matches the other icon controls");
@@ -1305,6 +1309,7 @@ try {
     await page.getByRole("button", { name: "Load URL", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "File loaded. Choose Portfolio" }).waitFor();
     await page.locator(".home-source-tray").waitFor({ state: "hidden" });
+    await keepRandomName(page);
     await page.waitForFunction(() => document.activeElement === document.getElementById("home-source-trigger"));
     assert.match(await page.locator(".loaded-tree > summary").textContent(), /1 loaded files/);
     checks.push("Home loads GitHub file URLs into the workspace; the original nine tools load direct file URLs");
@@ -1313,6 +1318,7 @@ try {
     await page.getByRole("button", { name: "Files", exact: true }).click();
     const picker = await pickerEvent;
     await picker.setFiles(resolve("crates/acorn-web/assets/examples/publications.json"));
+    await keepRandomName(page);
     await page.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await page.locator(".loaded-tree summary").click();
     await page.locator(".loaded-tree .file-leaf").first().click();
@@ -1496,6 +1502,7 @@ try {
         transfer.items.add(new File(["Dropped local text"], "dropped.txt", { type: "text/plain" }));
         node.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
     });
+    await keepRandomName(page);
     await page.locator(".load-status").getByText(/1 files loaded; 0 entries skipped/).waitFor();
     checks.push("Nested folder picker, skipped extension, leaf selection, rejected UTF-8/size, cancellation and file drop");
     await nav("Home");
@@ -1979,6 +1986,7 @@ try {
         { name: "record.rdf", mimeType: "application/rdf+xml", buffer: Buffer.from(formatDublinCoreRdfXml) },
         { name: "record.ttl", mimeType: "text/turtle", buffer: Buffer.from(formatDublinCoreTurtle) },
     ]);
+    await keepRandomName(formatSelection);
     await formatSelection.locator(".load-status").getByText(/5 files loaded/).waitFor();
     await formatSelection.locator('nav a[title="Format metadata"]').click();
     const selectionSettings = formatSelection.locator(".tool-settings");
@@ -2021,6 +2029,7 @@ try {
     const reviewPickerEvent = reviewSave.waitForEvent("filechooser");
     await reviewSave.getByRole("button", { name: "Files", exact: true }).click();
     await (await reviewPickerEvent).setFiles([{ name: "review.json", mimeType: "application/json", buffer: Buffer.from(validActivity) }]);
+    await keepRandomName(reviewSave);
     await reviewSave.locator(".load-status").getByText(/1 files loaded/).waitFor();
     await reviewSave.locator('nav a[title="Review"]').click();
     await reviewSave.locator("#content-editor").waitFor();

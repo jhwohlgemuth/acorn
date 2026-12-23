@@ -184,7 +184,17 @@ const FILES: [(&str, &str); 49] = [
     ),
 ];
 
-/// Sample bucket files, including its project-attached `.wiki`, followed by the standalone planning wiki.
+/// Top-level workspace folder of the sample, which makes it one local source that can be removed on its own.
+pub(crate) const FOLDER: &str = "acorn-sample";
+/// Name the sample source starts with.
+const NAME: &str = "Sample data";
+/// `workspace` with the sample added as a local source named [`NAME`], keeping every other source.
+///
+/// Fails when the sample is already loaded or the combined workspace would exceed its limits.
+pub(crate) fn add_to(workspace: &Workspace) -> Result<Workspace, String> {
+    workspace.with_folder(FOLDER, files()).map(|next| next.with_default_name(FOLDER, NAME))
+}
+/// Sample bucket files relative to [`FOLDER`], including its project-attached `.wiki`, followed by the standalone planning wiki.
 pub(crate) fn files() -> Vec<SuppliedFile> {
     FILES
         .iter()
@@ -226,12 +236,9 @@ fn wiki_media() -> Vec<SuppliedFile> {
     })
     .collect()
 }
-/// Whether the workspace holds exactly the Home sample and nothing else.
+/// Whether the workspace holds the Home sample, alone or beside other sources.
 pub(crate) fn is_loaded(workspace: &Workspace) -> bool {
-    let expected = files();
-    workspace.source.is_none()
-        && workspace.files.len() == expected.len()
-        && workspace.files.iter().all(|file| expected.iter().any(|sample| file.path == sample.path))
+    workspace.has_source(FOLDER)
 }
 #[cfg(test)]
 mod tests {
@@ -300,21 +307,26 @@ mod tests {
         assert_eq!(missing_images, 1, "keep one project without an image");
     }
     #[test]
-    fn test_sample_loaded_state_survives_restore_and_clears_on_replacement() {
-        let loaded = Workspace::default().replace(Selection { files: files(), skipped: 0 });
+    fn test_sample_is_a_local_source_removed_without_touching_others() {
+        let own = Workspace::default().replace(Selection {
+            files: vec![SuppliedFile {
+                path: "project/other.json".into(),
+                content: "{}".into(),
+            }],
+            skipped: 0,
+        });
+        assert!(!is_loaded(&own));
+        let loaded = add_to(&own).expect("add sample");
         assert!(is_loaded(&loaded));
+        assert_eq!(loaded.files.len(), files().len() + 1);
+        assert_eq!(loaded.selected, own.selected);
+        assert_eq!(loaded.source_name(FOLDER), NAME);
+        assert!(add_to(&loaded).is_err(), "the sample loads once");
         let restored = serde_json::from_str::<Workspace>(&serde_json::to_string(&loaded).expect("serialize sample"))
             .expect("deserialize sample")
             .restored()
             .expect("restore sample");
         assert!(is_loaded(&restored));
-        let other = loaded.replace(Selection {
-            files: vec![SuppliedFile {
-                path: "other.json".into(),
-                content: "{}".into(),
-            }],
-            skipped: 0,
-        });
-        assert!(!is_loaded(&other));
+        assert_eq!(restored.without_folder(FOLDER), own);
     }
 }

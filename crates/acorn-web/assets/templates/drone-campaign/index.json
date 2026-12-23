@@ -46,7 +46,23 @@
         "roles": []
       }
     ],
-    "spatialCoverage": "Example Ridge, Tennessee",
+    "spatialCoverage": [
+      {
+        "id": "geo:-0.1037,-77.5813",
+        "place": [
+          {
+            "text": "Coca River at the former San Rafael waterfall, Ecuador (fictional campaign)"
+          }
+        ]
+      }
+    ],
+    "subjects": [
+      {
+        "subject": "DJI Matrice 350 RTK",
+        "subjectScheme": "ACORN model",
+        "valueUri": "acorn:drone/dji-matrice-350-rtk"
+      }
+    ],
     "typedDates": [
       {
         "dateType": "StartDate",
@@ -57,7 +73,7 @@
   "title": "Example drone campaign",
   "subtitle": "Fictional. Replace site, sensors, and people.",
   "sections": {
-    "mission": "A fictional field season records one ridge with a small uncrewed aircraft.",
+    "mission": "A fictional field season records one river reach with a small uncrewed aircraft.",
     "challenge": "Flights, sensors, and the site need one record before any map or dataset exists.",
     "approach": [
       "Fly a planned grid, note the sensor, and keep the raw frames with the campaign."

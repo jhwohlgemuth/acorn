@@ -6,6 +6,7 @@ import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
 
 const root = resolve(process.argv[2] || "target/dx/acorn-web/release/web/public");
+const prefix = (process.argv[3] || "").replace(/\/$/, "");
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const content = await readFile("crates/acorn-web/assets/examples/publications.json", "utf8");
 const configuration = "crates/acorn-web/scripts/fixtures/acre-buckets.acorn.yaml";
@@ -17,7 +18,8 @@ const acreSha = gitBlob(acre);
 const notes = "# Notes\n\nKept beside the activity.\n";
 const notesSha = gitBlob(notes);
 const server = createServer(async (request, response) => {
-    const path = resolve(root, `.${new URL(request.url, "http://localhost").pathname}`);
+    const { pathname } = new URL(request.url, "http://localhost");
+    const path = resolve(root, `.${pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname}`);
     if (path !== root && !path.startsWith(root + sep)) response.writeHead(403).end();
     else {
         const bytes = await readFile(path).catch(() => null);
@@ -79,7 +81,7 @@ try {
             else await route.fulfill({ status: 200, contentType: "application/json", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
         } else { unexpected.push(url); await route.abort(); }
     });
-    await page.goto(origin);
+    await page.goto(`${origin}${prefix}/`);
     await page.locator(".remote-entry > summary").click();
     await page.locator(".repository-options > summary").click();
     const repository = page.getByRole("combobox", { name: "Repository or URL", exact: true });
@@ -131,6 +133,22 @@ try {
     assert.equal(await capacity.nth(1).getAttribute("max"), "268435456");
     assert.match(await capacity.nth(1).getAttribute("title"), /^\d+\.\d \/ 256 MiB$/);
     assert.match(await github.locator(".bucket-source-actions").evaluate(element => getComputedStyle(element).justifyContent), /^(?:flex|flow)-end$/);
+    // Names: buckets start with their project's name, a second project of the same name is numbered, and a rename persists.
+    const sourceName = (row) => row.locator(".bucket-source-identity > strong").textContent();
+    const dialog = page.locator("#source-name-dialog");
+    assert.deepEqual([await sourceName(github), await sourceName(gitlab)], ["bucket", "bucket-2"]);
+    assert.ok(await page.locator(".remote-submit").evaluate(element => element.classList.contains("primary")), "Add / refresh bucket is the loader's primary action");
+    assert.equal(await page.locator(".remote-loader button.primary").count(), 1, "no other loader button competes with it");
+    await gitlab.getByRole("button", { name: "Rename…", exact: true }).click();
+    assert.equal(await dialog.locator("#source-name").inputValue(), "bucket-2");
+    await dialog.locator("#source-name").fill("BUCKET");
+    await dialog.getByRole("button", { name: "Save name", exact: true }).click();
+    await dialog.getByRole("alert").getByText("Another source is already named BUCKET.").waitFor();
+    await dialog.locator("#source-name").fill("Field data");
+    await page.keyboard.press("Enter");
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(await sourceName(gitlab), "Field data");
+    await page.waitForFunction(() => document.activeElement?.id === "rename-source-bucket-2");
     await sources.locator(":scope > summary").click();
     assert.equal(await sources.getAttribute("open"), null, "Repository sources can be collapsed");
     await sources.locator(":scope > summary").click();
@@ -150,6 +168,19 @@ try {
     await page.reload();
     await gitlab.locator(".bucket-source-provenance").filter({ hasText: /bbbbbbbbbbbb/ }).waitFor();
     assert.equal(await rows.count(), 2, "Both bucket identities restore from IndexedDB");
+    assert.equal(await sourceName(gitlab), "Field data", "A chosen name survives a refresh and a reload");
+    // The sample joins as a local source and leaves without touching the buckets.
+    const local = page.locator(".local-sources");
+    await page.getByRole("button", { name: "Try Sample Data", exact: true }).click();
+    await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
+    await page.locator('nav a[title="Home"]').click();
+    await local.getByText("Sample data", { exact: true }).waitFor();
+    assert.equal(await page.locator(".bucket-sources:not(.local-sources) .bucket-source").count(), 2, "The sample keeps loaded buckets");
+    assert.equal(await page.getByRole("button", { name: "Try Sample Data", exact: true }).count(), 0);
+    await local.getByRole("button", { name: "Remove sample data", exact: true }).click();
+    await local.waitFor({ state: "detached" });
+    assert.equal(await rows.count(), 2);
+    await page.getByRole("button", { name: "Try Sample Data", exact: true }).waitFor();
     assert.equal(await selection(), selected);
     await gitlab.getByRole("button", { name: "Remove bucket", exact: true }).click();
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
@@ -207,6 +238,7 @@ try {
     assert.ok(requests.slice(batchStart).some(url => url.startsWith("https://api.github.com/repos/acorn-test/bucket")), "The configured GitHub bucket is requested in the batch");
     assert.ok(requests.every(url => !url.includes("local-bucket")), "The local entry is never requested");
     assert.ok(requests.some(url => url.includes("/raw?ref=" + "b".repeat(40))));
+    assert.deepEqual([await sourceName(rows.first()), await sourceName(rows.nth(1))], ["github-bucket", "gitlab-bucket"], "Configured buckets use their configured names");
     // Storage modes: load as "Fetch each visit", edit, reload online, promote to a local copy, reload offline, demote again.
     // The edit is kept locally in every mode; only a kept mode stores repository bodies.
     for (let remaining = await rows.count(); remaining > 0; remaining -= 1) {
@@ -265,11 +297,11 @@ try {
     await page.reload();
     await twoFiles.waitFor();
     assert.equal(raws.length - fetched, 0, "a kept bucket reloads without the network");
-    assert.equal(await page.locator(".startup-recovery-warning").count(), 0);
+    assert.equal(await page.locator(".fetch-notification").count(), 0);
     await keep(bucket, "Fetch each visit").click();
     await until((state) => state.modes[0] === "remote" && JSON.stringify(state.files) === JSON.stringify({ "activity.json": edited }) && state.blobs === 0, "demotion collects bodies and keeps the edit");
     await page.reload();
-    await page.locator(".startup-recovery-warning").getByText(/^1 files in bucket-\d+ are unavailable\./).waitFor();
+    await page.locator(".fetch-notification").getByText(/^1 files in bucket are unavailable$/).waitFor();
     await page.locator(".sidebar-session").getByText(/ · 1 file$/).waitFor();
     offline = false;
     serveNotes = false;
@@ -280,7 +312,7 @@ try {
         await page.waitForFunction((count) => document.querySelectorAll(".bucket-source").length === count, remaining - 1);
     }
     await persisted(0);
-    await page.locator(".startup-recovery-warning").getByRole("button", { name: "Dismiss", exact: true }).click();
+    await page.locator(".fetch-notification").waitFor({ state: "detached" });
     const readme = "# Readme\n";
     const upstreamActivity = content.replace("Open Methods for Watershed Observations", "Open Methods for Watershed Observations (revised)");
     const upstreamNotes = `${notes}\nRevised upstream.\n`;
@@ -335,19 +367,19 @@ try {
     // Offline, the reload restores the manifest without bodies; the bucket then keeps what it fetches.
     offline = true;
     await page.reload();
-    await page.locator(".startup-recovery-warning").getByText(/^3 files in bucket-\d+ are unavailable\./).waitFor();
+    await page.locator(".fetch-notification").getByText(/^3 files in bucket are unavailable$/).waitFor();
     await keep(rows.first(), "Keep fetched files").click();
     await until((state) => state.modes[0] === "cached" && Object.keys(state.files).length === 0, "a cached bucket without bodies stores none");
     offline = false;
     stalled.add("readme.md");
     await page.reload();
-    await page.locator(".startup-recovery-warning").getByText(/^Fetching 2 of 3 files/).waitFor();
+    await page.locator(".fetch-notification").getByText("Fetching bucket", { exact: true }).waitFor();
     await until((state) => state.pointers["activity.json"] === contentSha && state.pointers["notes.md"] === notesSha, "fetched bodies are kept while the fetch is still running");
     offline = true;
     release();
     stalled.clear();
     await page.reload();
-    await page.locator(".startup-recovery-warning").getByText(/^1 files in bucket-\d+ are unavailable\./).waitFor();
+    await page.locator(".fetch-notification").getByText(/^1 files in bucket are unavailable$/).waitFor();
     await page.locator(".sidebar-session").getByText(/ · 2 files$/).waitFor();
     offline = false;
     fixture = null;

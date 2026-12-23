@@ -1,0 +1,35 @@
+[
+  {
+    "id": "document",
+    "version": "1.0",
+    "name": "Fictional survey flight at the former San Rafael waterfall, Coca River, Ecuador",
+    "clock": {
+      "interval": "2026-06-01T14:00:00Z/2026-06-01T14:02:00Z",
+      "currentTime": "2026-06-01T14:00:00Z",
+      "multiplier": 10
+    }
+  },
+  {
+    "id": "survey-drone",
+    "name": "Quantum Systems Trinity F90+",
+    "availability": "2026-06-01T14:00:00Z/2026-06-01T14:02:00Z",
+    "position": {
+      "epoch": "2026-06-01T14:00:00Z",
+      "cartographicDegrees": [
+        0, -77.5854, -0.1037, 1400,
+        30, -77.5813, -0.1009, 1420,
+        60, -77.5768, -0.1037, 1420,
+        90, -77.5813, -0.1065, 1420,
+        120, -77.5854, -0.1037, 1400
+      ]
+    },
+    "orientation": { "velocityReference": "#position" },
+    "model": { "gltf": "acorn:drone/quantum-trinity-f90-plus", "scale": 20 },
+    "path": {
+      "material": { "solidColor": { "color": { "rgba": [57, 171, 104, 255] } } },
+      "width": 3,
+      "leadTime": 0,
+      "trailTime": 120
+    }
+  }
+]

@@ -135,6 +135,18 @@ pub(crate) fn close_details(restore_focus: bool) {
 pub(crate) fn close_details_default() {
     EventName::from(["close", "details", "default"]).fire(js!("window.acornDetails?.close()"));
 }
+/// Close the drone image picker and return focus to the button that opened it.
+pub(crate) fn close_drone_image(trigger: &str) {
+    EventName::from(["close", "drone", "image"]).fire(js!(
+        "document.getElementById('drone-image-dialog')?.close(); document.getElementById({trigger})?.focus()"
+    ));
+}
+/// Close the source-name dialog and return focus to the element `trigger`.
+pub(crate) fn close_source_name(trigger: &str) {
+    EventName::from(["close", "source", "name"]).fire(js!(
+        "document.getElementById('source-name-dialog')?.close(); document.getElementById({trigger})?.focus()"
+    ));
+}
 pub(crate) async fn control_bot(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>(
         "control_bot",
@@ -504,6 +516,22 @@ pub(crate) async fn hydrate_bucket(
 pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
     query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
 }
+/// Fetch a staged drone render and return it as a PNG data URL once its bytes match `sha256`.
+pub(crate) async fn load_drone_render(url: &str, sha256: &str) -> Result<String, String> {
+    let args = (url, sha256);
+    query::<Result<String, String>>("load_drone_render", js_file!("load-drone-render.js", args))
+        .await
+        .and_then(core::convert::identity)
+}
+/// Fetch the staged model manifest that lists the drone renders.
+pub(crate) async fn load_drone_renders(url: &str) -> Result<serde_json::Value, String> {
+    query::<Result<serde_json::Value, String>>(
+        "load_drone_renders",
+        js!("try { const response = await fetch({url}); if (!response.ok) throw new Error('HTTP ' + response.status); return {Ok: await response.json()}; } catch (error) { return {Err: String(error.message ?? error)}; }"),
+    )
+    .await
+    .and_then(core::convert::identity)
+}
 /// Load the repository bucket at `url`, reporting progress;
 /// `held` lists `{ source, entries }` per loaded bucket whose bodies the workspace holds, so a refresh fetches only files whose blob id changed and answers the rest as `reused`.
 pub(crate) async fn load_remote_bucket(
@@ -571,7 +599,7 @@ pub(crate) fn notify_dashboard(message: &str, kind: &'static str) {
 }
 pub(crate) fn notify_sample_loaded() {
     EventName::from(["notify", "sample", "loaded"]).fire(js!(
-        "window.acornChrome?.notifications.notify('Synthetic research bucket loaded.', 'success')"
+        "window.acornChrome?.notifications.notify('Sample data loaded as a local source. Remove it from Home at any time.', 'success')"
     ));
 }
 pub(crate) fn notify_storage(key: &str) {
@@ -600,6 +628,12 @@ pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>
 pub(crate) fn open_details() {
     EventName::from(["open", "details"]).fire( js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.request()"));
 }
+/// Show the drone image picker as a modal dialog.
+pub(crate) fn open_drone_image() {
+    EventName::from(["open", "drone", "image"]).fire(js!(
+        "const dialog = document.getElementById('drone-image-dialog'); if (dialog && !dialog.open) dialog.showModal()"
+    ));
+}
 pub(crate) fn open_editor_in_new_tab(id: &'static str, state: Option<String>) {
     EventName::from(["open", "editor", "in", "new", "tab"]).fire(js!("window.acornEditors?.openInNewTab({id}, {state})"));
 }
@@ -612,6 +646,12 @@ pub(crate) fn open_file_picker(slug: &'static str) {
 pub(crate) fn open_oakley_settings() {
     EventName::from(["open", "oakley", "settings"]).fire(js!(
         "const show = (settings) => { settings.open = true; settings.querySelector('summary')?.focus({preventScroll:true}); settings.scrollIntoView({block:'start'}); }; const reveal = (frames) => { const settings = document.getElementById('assistant-settings'); if (settings) { show(settings); requestAnimationFrame(() => { show(settings); requestAnimationFrame(() => show(settings)); }); } else if (frames > 0) { requestAnimationFrame(() => reveal(frames - 1)); } }; reveal(120);"
+    ));
+}
+/// Show the source-name dialog and select its text field.
+pub(crate) fn open_source_name() {
+    EventName::from(["open", "source", "name"]).fire(js!(
+        "const dialog = document.getElementById('source-name-dialog'); if (dialog && !dialog.open) dialog.showModal(); document.getElementById('source-name')?.select()"
     ));
 }
 pub(crate) fn operation_channel() -> document::Eval {

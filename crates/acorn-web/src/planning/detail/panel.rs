@@ -191,7 +191,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                                     }
                                     div { class: "plan-detail-meta-row", span { class: "plan-detail-meta-label", Icon { name: "folder-open" } "Source" }
                                         p { class: "plan-detail-origin",
-                                            span { "{provenance(plan)}" }
+                                            span { "{provenance(&snapshot, plan)}" }
                                             if !mode.is_empty() { span { "{mode}" } }
                                         }
                                     }

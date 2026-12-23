@@ -7,7 +7,7 @@ use crate::planning::detail::render::fence_language;
 use crate::planning::detail::{commands, file as plan_file};
 use crate::planning::network::{analysis, blocked, cycles, describe, kind_label, network, short_label, Filters, Network};
 use crate::planning::overview::{arrange, groups, provenance, queue, related_research, source_mode, Arrangement, Diagnostics, PlanSort, Row};
-use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card, Details, Gap, PhaseSort};
+use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card, Details, Filter, Gap, PhaseSort};
 use crate::planning::search::{
     file_types, search, snippet, toggled, Corpus, Field, Filters as SearchFilters, Hit, Problem, MATCH_LIMIT, QUERY_LIMIT,
 };
@@ -177,10 +177,7 @@ fn workspace() -> Workspace {
 
 #[test]
 fn test_home_sample_attaches_bucket_wiki_and_keeps_planning_sample_standalone() {
-    let workspace = Workspace::default().replace(Selection {
-        files: crate::sample::files(),
-        skipped: 0,
-    });
+    let workspace = crate::sample::add_to(&Workspace::default()).unwrap();
     assert!(crate::sample::is_loaded(&workspace));
     let planning = workspace.planning();
     let sources = &planning.portfolio.sources;
@@ -189,10 +186,15 @@ fn test_home_sample_attaches_bucket_wiki_and_keeps_planning_sample_standalone() 
     assert_eq!(source_mode(sources, lunar), Some(SourceMode::ProjectWithWiki));
     assert_eq!(source_mode(sources, notebook), Some(SourceMode::StandaloneWiki));
     assert!(sources.iter().all(|source| source.mode != SourceMode::ProjectWithoutWiki));
-    let related = workspace.related_plans(&planning, "jade-hare-observatory/index.json");
+    let related = workspace.related_plans(&planning, "acorn-sample/jade-hare-observatory/index.json");
     let titles: BTreeSet<&str> = related.iter().map(|plan| plan.title()).collect();
     assert!(titles.contains("Lunar observation ledger") && !titles.contains("Field notebook sync"));
-    let bucket_plans = planning.portfolio.plans.iter().filter(|plan| plan.root == ".wiki").collect::<Vec<_>>();
+    let bucket_plans = planning
+        .portfolio
+        .plans
+        .iter()
+        .filter(|plan| plan.root == "acorn-sample/.wiki")
+        .collect::<Vec<_>>();
     assert_eq!(bucket_plans.len(), 5);
     let projects = bucket_plans
         .iter()
@@ -404,15 +406,15 @@ fn test_overview_diagnostics_keep_source_and_reporting_order() {
 }
 #[test]
 fn test_overview_groups_keep_arranged_order_within_each_wiki() {
-    let workspace = Workspace::default().replace(Selection {
-        files: crate::sample::files(),
-        skipped: 0,
-    });
+    let workspace = crate::sample::add_to(&Workspace::default()).unwrap();
     let planning = workspace.planning();
     let rows = queue(&planning.portfolio);
     let grouped = groups(&rows);
     let roots = grouped.iter().map(|(key, _)| key.root.clone()).collect::<BTreeSet<_>>();
-    assert_eq!(roots, BTreeSet::from([".wiki".to_string(), format!("{}/.wiki", sample::FOLDER)]));
+    assert_eq!(
+        roots,
+        BTreeSet::from(["acorn-sample/.wiki".to_string(), format!("acorn-sample/{}/.wiki", sample::FOLDER)])
+    );
     assert_eq!(grouped.iter().map(|(_, members)| members.len()).sum::<usize>(), rows.len());
     for (key, members) in &grouped {
         let root = &key.root;
@@ -523,10 +525,10 @@ fn test_overview_source_labels_keep_repositories_and_modes_apart() {
     let solo = plan(&planning, "Standalone plan");
     assert_eq!(source_mode(&planning.portfolio.sources, alpha), Some(SourceMode::ProjectWithWiki));
     assert_eq!(source_mode(&planning.portfolio.sources, solo), Some(SourceMode::StandaloneWiki));
-    assert_eq!(provenance(alpha), "bucket-1 · https://github.com/org/alpha · alpha/.wiki");
-    assert_eq!(provenance(solo), "bucket-2 · https://gitlab.example.org/group/plans · .wiki");
+    assert_eq!(provenance(&workspace(), alpha), "alpha · https://github.com/org/alpha · alpha/.wiki");
+    assert_eq!(provenance(&workspace(), solo), "plans · https://gitlab.example.org/group/plans · .wiki");
     assert_eq!(
-        provenance(plan(&sampled().planning(), "Field notebook sync")),
+        provenance(&sampled(), plan(&sampled().planning(), "Field notebook sync")),
         "Local · okf-sample-planning/.wiki"
     );
 }
@@ -640,6 +642,73 @@ fn test_phase_tracker_shows_status_mismatch_and_inherited_status() {
     let unestimated = cards(&planning.portfolio);
     assert!(unestimated.iter().all(|card| gaps(card).contains(&Gap::Estimate)));
     assert_eq!(mismatch(plan(&sampled().planning(), "Field notebook sync")), None);
+}
+#[test]
+fn test_phase_tracker_filter_combines_status_impact_tags_and_attention() {
+    let planning = sampled().planning();
+    let all = cards(&planning.portfolio);
+    let kept = |filter: Filter| filter.apply(&all).unwrap();
+    let blocked = kept(Filter {
+        status: Some(Status::Blocked),
+        ..Filter::default()
+    });
+    assert!(!blocked.is_empty() && blocked.len() < all.len());
+    assert!(blocked.iter().all(|card| card.phase.status == Status::Blocked));
+    let critical = kept(Filter {
+        impact: Some(Impact::Critical),
+        ..Filter::default()
+    });
+    assert!(!critical.is_empty() && critical.len() < all.len());
+    assert!(critical.iter().all(|card| card.plan.frontmatter.impact == Some(Impact::Critical)));
+    let attention = kept(Filter {
+        attention: true,
+        ..Filter::default()
+    });
+    assert!(!attention.is_empty() && attention.len() < all.len());
+    assert!(attention.iter().all(|card| !gaps(card).is_empty()));
+    let tag = all.iter().flat_map(|card| card.plan.tags()).next().unwrap();
+    let tagged = kept(Filter {
+        tags: BTreeSet::from([tag.to_owned()]),
+        ..Filter::default()
+    });
+    assert!(!tagged.is_empty() && tagged.iter().all(|card| card.plan.tags().contains(tag)));
+    assert_eq!(phase_ids(&kept(Filter::default())), phase_ids(&all));
+}
+#[test]
+fn test_phase_tracker_filter_matches_phase_and_plan_text() {
+    let planning = sampled().planning();
+    let all = cards(&planning.portfolio);
+    let matching = |query: &str, regex: bool| {
+        let filter = Filter {
+            options: SearchOptions {
+                regex,
+                ..SearchOptions::default()
+            },
+            query: query.to_owned(),
+            ..Filter::default()
+        };
+        filter.apply(&all).map(|kept| phase_ids(&kept))
+    };
+    assert_eq!(matching("  ", false).unwrap(), phase_ids(&all));
+    assert_eq!(matching("sar-01", false).unwrap(), ["SAR-01"]);
+    assert_eq!(matching("(sar|cat)-01", true).unwrap().len(), 2);
+    let plan = all.first().unwrap().plan;
+    let owned = all.iter().filter(|card| card.plan.id == plan.id).count();
+    assert_eq!(matching(plan.title(), false).unwrap().len(), owned);
+    assert!(matching("no such phase", false).unwrap().is_empty());
+    assert!(matching("(", true).is_err());
+}
+#[test]
+fn test_phase_tracker_sorts_hours_with_unestimated_phases_last() {
+    let planning = sampled().planning();
+    let all = cards(&planning.portfolio);
+    let hours = phases::arrange(&all, PhaseSort::Hours, false)
+        .iter()
+        .map(|card| phases::estimate(card.plan, card.phase))
+        .collect::<Vec<_>>();
+    let known = hours.iter().copied().flatten().collect::<Vec<_>>();
+    assert!(known.is_sorted());
+    assert!(hours.iter().take(known.len()).all(Option::is_some));
 }
 #[test]
 fn test_phase_tracker_sorts_and_reverses_with_stable_ties() {
@@ -1590,10 +1659,7 @@ fn test_sample_is_synthetic_bounded_wiki_data() {
 }
 #[test]
 fn test_sample_wiki_assets_are_searchable() {
-    let workspace = Workspace::default().replace(Selection {
-        files: crate::sample::files(),
-        skipped: 0,
-    });
+    let workspace = crate::sample::add_to(&Workspace::default()).unwrap();
     let planning = workspace.planning();
     let sensor = plan(&planning, "Sensor archive retention");
     let illustration = plan(&planning, "Illustration set");
@@ -1655,15 +1721,13 @@ fn test_wiki_colors_follow_queue_order_and_stay_neutral_for_one_wiki() {
         }]
     );
     assert!(single.portfolio.plans.iter().all(|plan| plan.wiki_color(&only, WIKI_COLORS).is_none()));
-    let both = Workspace::default()
-        .replace(Selection {
-            files: crate::sample::files(),
-            skipped: 0,
-        })
-        .planning();
+    let both = crate::sample::add_to(&Workspace::default()).unwrap().planning();
     let roots = both.portfolio.wikis();
     let names = roots.iter().map(|key| key.root.clone()).collect::<BTreeSet<_>>();
-    assert_eq!(names, BTreeSet::from([".wiki".to_string(), format!("{}/.wiki", sample::FOLDER)]));
+    assert_eq!(
+        names,
+        BTreeSet::from(["acorn-sample/.wiki".to_string(), format!("acorn-sample/{}/.wiki", sample::FOLDER)])
+    );
     let first = queue(&both.portfolio).first().map(|row| row.plan.root.clone());
     assert_eq!(roots.first().map(|key| key.root.clone()), first);
     assert!(both
@@ -1674,12 +1738,7 @@ fn test_wiki_colors_follow_queue_order_and_stay_neutral_for_one_wiki() {
 }
 #[test]
 fn test_wiki_hiding_drops_plans_and_recounts_the_summary() {
-    let both = Workspace::default()
-        .replace(Selection {
-            files: crate::sample::files(),
-            skipped: 0,
-        })
-        .planning();
+    let both = crate::sample::add_to(&Workspace::default()).unwrap().planning();
     let roots = both.portfolio.wikis();
     let first = roots.first().cloned().expect("sample has a first wiki");
     let second = roots.get(1).cloned().expect("sample has a second wiki");

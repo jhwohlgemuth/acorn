@@ -1,7 +1,10 @@
-import { Cartesian3, Color, ConstantProperty, createOsmBuildingsAsync, type Entity as CesiumEntity, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, SceneMode, Terrain, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
+import { Cartesian3, Color, ConstantProperty, TranslationRotationScale, createOsmBuildingsAsync, type Entity as CesiumEntity, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, SceneMode, Terrain, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type CesiumComponentRef, Entity, Scene, useCesium, Viewer } from "resium";
-import type { Marker, State } from "./bridge";
+import type { Marker, Site, State } from "./bridge";
+import { catalogModels, type ModelLookup } from "./models";
+import { modelPixelSize } from "./czml-packets";
 import { LocalCzml } from "./czml";
 import { viewerConstructionFailed, viewerUnavailable } from "./viewer-failure";
 import { Checkbox } from "./components/ui/checkbox";
@@ -46,8 +49,8 @@ function createImagery(id: LayerId, base: string, onError: (message: string) => 
 /** Window helper from `effects.js` that falls back to filling the window where element fullscreen is unavailable. */
 type Fullscreen = { active(element: Element | null): boolean; toggle(element: Element | null): void };
 const fullscreen = () => (window as unknown as { acornFullscreen?: Fullscreen }).acornFullscreen;
-/** Fullscreen toggle in Cesium's button slot; Cesium's own button stays disabled on iPhone and older iPadOS. */
-function FullscreenButton() {
+/** Fullscreen toggle in the toolbar slot left of Home; Cesium's own button stays disabled on iPhone and older iPadOS. */
+function FullscreenButton({ viewer }: { viewer: CesiumViewer }) {
     const map = () => document.getElementById("geospatial-map");
     const [active, setActive] = useState(false);
     useEffect(() => {
@@ -56,9 +59,10 @@ function FullscreenButton() {
         return () => document.removeEventListener("acorn-fullscreenchange", sync);
     }, []);
     const label = active ? "Exit full screen" : "Full screen";
-    return <div className="cesium-viewer-fullscreenContainer"><button type="button" className="cesium-button cesium-fullscreenButton" title={label} aria-label={label} aria-pressed={active} onClick={() => fullscreen()?.toggle(map())}>
+    const slot = viewer.container.querySelector(".acorn-fullscreen-slot");
+    return slot && createPortal(<button type="button" className="cesium-button cesium-toolbar-button cesium-fullscreenButton" title={label} aria-label={label} aria-pressed={active} onClick={() => fullscreen()?.toggle(map())}>
         <svg viewBox="0 0 24 24" aria-hidden="true">{active ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
-    </button></div>;
+    </button>, slot);
 }
 const markerColor = (marker: Marker) => Color.fromCssColorString(marker.project_ids.length > 1 ? "#f0b84b" : "#39ab68");
 const markerSize = (marker: Marker, selected: string | null) => marker.id === selected ? 15 : Math.min(12, 8 + marker.project_ids.length);
@@ -136,6 +140,106 @@ function useMarkerEntities(viewer: CesiumViewer | null, markers: Marker[], selec
     }, [viewer, markers, selected]);
     useEffect(() => () => shown.current.clear(), []);
 }
+/** Sites added per animation frame: Cesium builds each aircraft instance on the next frame, so fewer than markers. */
+const siteBatch = 25;
+const siteColor = Color.fromCssColorString("#4f9fe0");
+/** Pedestal hidden by scale, so a catalog miniature stands on the site without its display base. */
+const hiddenPedestal = { pedestal: new TranslationRotationScale(undefined, undefined, new Cartesian3(0, 0, 0)) };
+const siteName = (site: Site, label?: string) => [site.title, label, site.place].filter(Boolean).join(" · ");
+/**
+ * Keeps one Cesium entity per campaign site: its catalog aircraft when the model resolves, or a distinct point when the
+ * site names no aircraft or an unknown one. Models resolve through the shared manifest; their GLBs load when shown.
+ * Like markers, an update removes and adds only changed sites, in frame-sized batches, so a selection or a replacement
+ * that keeps a site does not rebuild it or fetch its aircraft again.
+ */
+function useSiteEntities(viewer: CesiumViewer | null, sites: Site[], selected: string | null, base: string) {
+    const [lookups, setLookups] = useState(new Map<string, ModelLookup>());
+    // Counts returns to the network, each of which looks up again the models whose manifest could not load.
+    const [reconnects, setReconnects] = useState(0);
+    const shown = useRef(new Map<string, { signature: string; entity: CesiumEntity }>());
+    const styled = useRef<string | null>(null);
+    const owner = useRef<CesiumViewer | null>(null);
+    const references = useMemo(() => [...new Set(sites.map((site) => site.model).filter((model): model is string => Boolean(model)))].sort(), [sites]);
+    useEffect(() => {
+        const online = () => setReconnects((count) => count + 1);
+        window.addEventListener("online", online);
+        return () => window.removeEventListener("online", online);
+    }, []);
+    useEffect(() => {
+        let current = true;
+        const settled = (lookup?: ModelLookup) => Boolean(lookup && (lookup.ok || lookup.reason !== "unavailable"));
+        const pending = references.filter((reference) => !settled(lookups.get(reference)));
+        if (pending.length) void Promise.all(pending.map((reference) => catalogModels(base).lookup(reference).then((lookup) => [reference, lookup] as const))).then((found) => {
+            if (current) setLookups((previous) => new Map([...previous, ...found]));
+        });
+        return () => { current = false; };
+    }, [base, references.join("\n"), reconnects]);
+    useEffect(() => {
+        if (owner.current !== viewer) { shown.current.clear(); owner.current = viewer; }
+        if (!viewer || viewer.isDestroyed()) return;
+        const entities = viewer.entities;
+        const resolved = (site: Site) => { const lookup = site.model ? lookups.get(site.model) : undefined; return lookup?.ok ? lookup : undefined; };
+        const signature = (site: Site) => JSON.stringify([site.title, site.place ?? "", site.model ?? "", site.latitude, site.longitude, resolved(site)?.url ?? ""]);
+        const wanted = new Map(sites.map((site) => [site.id, signature(site)]));
+        const pending = sites.filter((site) => shown.current.get(site.id)?.signature !== wanted.get(site.id));
+        entities.suspendEvents();
+        try {
+            for (const [id, item] of shown.current) {
+                if (wanted.get(id) !== item.signature) { entities.remove(item.entity); shown.current.delete(id); }
+            }
+        } finally {
+            entities.resumeEvents();
+        }
+        viewer.scene.requestRender();
+        let frame = 0;
+        const addBatch = () => {
+            if (viewer.isDestroyed()) return;
+            entities.suspendEvents();
+            try {
+                for (const site of pending.splice(0, siteBatch)) {
+                    const model = resolved(site);
+                    const chosen = site.id === styled.current;
+                    const entity = entities.add({
+                        id: site.id,
+                        name: siteName(site, model?.model.label),
+                        position: Cartesian3.fromDegrees(site.longitude, site.latitude),
+                        properties: { site: site.id, place: site.place ?? "", model: site.model ?? "", latitude: site.latitude, longitude: site.longitude },
+                        ...(model ? {
+                            model: { uri: model.url, minimumPixelSize: modelPixelSize, nodeTransformations: model.model.pedestal ? hiddenPedestal : undefined, silhouetteColor: Color.WHITE, silhouetteSize: chosen ? 2 : 0 },
+                        } : {
+                            point: { pixelSize: chosen ? 16 : 11, color: siteColor, outlineColor: Color.WHITE, outlineWidth: chosen ? 3 : 2 },
+                        }),
+                    });
+                    shown.current.set(site.id, { signature: signature(site), entity });
+                }
+            } finally {
+                entities.resumeEvents();
+            }
+            viewer.scene.requestRender();
+            if (pending.length) frame = requestAnimationFrame(addBatch);
+        };
+        if (pending.length) frame = requestAnimationFrame(addBatch);
+        return () => cancelAnimationFrame(frame);
+    }, [viewer, sites, lookups]);
+    // Selection restyles only the previous and next site.
+    useEffect(() => {
+        if (!viewer || viewer.isDestroyed() || owner.current !== viewer) return;
+        for (const id of new Set([styled.current, selected])) {
+            const entity = id ? shown.current.get(id)?.entity : undefined;
+            const chosen = id === selected;
+            if (entity?.model) entity.model.silhouetteSize = new ConstantProperty(chosen ? 2 : 0);
+            if (entity?.point) { entity.point.pixelSize = new ConstantProperty(chosen ? 16 : 11); entity.point.outlineWidth = new ConstantProperty(chosen ? 3 : 2); }
+        }
+        styled.current = selected;
+        viewer.scene.requestRender();
+    }, [viewer, sites, lookups, selected]);
+    // Unmounting the island removes its sites from a viewer that outlives this hook.
+    useEffect(() => () => {
+        const viewer = owner.current;
+        if (viewer && !viewer.isDestroyed()) { for (const item of shown.current.values()) viewer.entities.remove(item.entity); viewer.scene.requestRender(); }
+        shown.current.clear();
+    }, []);
+}
 /**
  * Reports the current Cesium viewer from inside `<Viewer>`. Resium's context follows re-creation after a read-only prop
  * change, while the component ref can keep the destroyed instance when React batches its unmount and remount.
@@ -211,7 +315,9 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         return () => document.removeEventListener("acorn-fullscreenchange", refit);
     }, []);
     useMarkerEntities(viewer, state.markers, state.selected);
-    const chosen = state.markers.find((marker) => marker.id === state.selected)?.location;
+    const sites = state.sites ?? [];
+    useSiteEntities(viewer, sites, state.selected, base);
+    const chosen = state.markers.find((marker) => marker.id === state.selected)?.location ?? sites.find((site) => site.id === state.selected);
     useEffect(() => {
         const viewer = viewerRef.current && viewerRef.current.cesiumElement;
         if (viewer && chosen) focusLocation(viewer, chosen);
@@ -230,11 +336,15 @@ export function MapView({ state, base, select, error }: { state: State; base: st
             orientation={ornlLandmarkOrientation}
             model={{ uri: new URL("Assets/Models/ornl-marker.glb", base).href, minimumPixelSize: 64, scale: 1000, silhouetteColor: Color.WHITE, silhouetteSize: 1 }} />
     </Viewer>
-    <FullscreenButton />
+    {viewer && !viewer.isDestroyed() && <FullscreenButton key="fullscreen" viewer={viewer} />}
     <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: ACORN (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>
-    {state.markers.some((marker) => marker.location) && <div className="map-project-legend" aria-label="Map marker legend">
-        <span><i className="map-marker-single" aria-hidden="true" />One project or added location</span>
-        <span><i className="map-marker-shared" aria-hidden="true" />Shared by projects</span>
+    {(state.markers.some((marker) => marker.location) || sites.length > 0) && <div className="map-project-legend" aria-label="Map marker legend">
+        {state.markers.some((marker) => marker.location) && <>
+            <span><i className="map-marker-single" aria-hidden="true" />One project or added location</span>
+            <span><i className="map-marker-shared" aria-hidden="true" />Shared by projects</span>
+        </>}
+        {sites.length > 0 && <span><i className="map-marker-site" aria-hidden="true" />Campaign site</span>}
+        {sites.some((site) => site.model) && <small>Aircraft are drawn at an illustrative size, not to scale.</small>}
     </div>}
     <details className="map-layer-widget">
         <summary title={`Map layers: ${selectedLayer.label}`} aria-label={`Map layers: ${selectedLayer.label}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></summary>

@@ -9,14 +9,181 @@ mod acre_buckets;
 mod buckets;
 
 mod geospatial_tests {
+    use crate::geospatial_page::SiteFilter;
     use acorn_web::geospatial::*;
     use acorn_web::research_index::ResearchIndex;
+    use acorn_web::search::SearchPattern;
     use acorn_web::session::{Selection, SuppliedFile, Workspace};
     use alloc::collections::{BTreeMap, BTreeSet};
     use serde_json::json;
     use std::fs::read_to_string;
     use std::time::Instant;
 
+    fn site_workspace(records: &[(&str, bool, serde_json::Value)]) -> Workspace {
+        let files = records
+            .iter()
+            .map(|(path, _, _)| SuppliedFile {
+                path: (*path).into(),
+                content: "{}".into(),
+            })
+            .collect();
+        let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
+        for (path, valid, value) in records {
+            workspace.validations.insert((*path).into(), json!({"valid":valid,"value":value}));
+        }
+        workspace
+    }
+    #[test]
+    fn test_campaign_sites_parse_geo_coverage_and_skip_with_reasons() {
+        let drone = json!({"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"});
+        let workspace = site_workspace(&[
+            (
+                "campaign.json",
+                true,
+                json!({"title":"Survey","meta":{"subjects":[{"subject":"Ecology","subjectScheme":"Keywords"},drone,{"subject":"Other","subjectScheme":"ACORN model","valueUri":"acorn:drone/other"}],"spatialCoverage":[
+                    {"id":"geo:35.9312,-84.3101","place":[{"text":"  "},{"text":" Oak Ridge test site "}]},
+                    {"place":[{"text":"Place name only"}]},
+                    {"id":"GEO:-90,180,12.5;crs=WGS84;u=30"},
+                    {"id":"geo:91,0"},
+                    {"id":"geo:0,-180.5"},
+                    {"id":"geo:1e1,2"},
+                    {"id":"geo:35.9"},
+                    {"id":"geo:NaN,1"},
+                    {"id":"geo:.5,1"},
+                    {"id":"geo:35,-84;crs=nad27"},
+                    {"id":"https://www.geonames.org/4646571"}
+                ]}}),
+            ),
+            (
+                "no-aircraft.json",
+                true,
+                json!({"title":"Plain","meta":{"subjects":[{"subjectScheme":"ACORN model","valueUri":"https://example.test/x.glb"}],"spatialCoverage":[{"id":"geo:10,20"}]}}),
+            ),
+            ("no-coverage.json", true, json!({"title":"Nowhere","meta":{}})),
+            (
+                "invalid.json",
+                false,
+                json!({"title":"Invalid","meta":{"spatialCoverage":[{"id":"geo:1,2"}]}}),
+            ),
+        ]);
+        let found = CampaignSites::from(&workspace);
+        let model = Some("acorn:drone/dji-matrice-350-rtk".to_owned());
+        assert_eq!(
+            found.sites,
+            vec![
+                Site {
+                    id: "site:campaign.json#0".into(),
+                    record: "campaign.json".into(),
+                    title: "Survey".into(),
+                    latitude: 35.9312,
+                    longitude: -84.3101,
+                    place: Some("Oak Ridge test site".into()),
+                    model: model.clone(),
+                    aircraft: Some("DJI Matrice 350 RTK".into()),
+                },
+                Site {
+                    id: "site:campaign.json#2".into(),
+                    record: "campaign.json".into(),
+                    title: "Survey".into(),
+                    latitude: -90.0,
+                    longitude: 180.0,
+                    place: None,
+                    model,
+                    aircraft: Some("DJI Matrice 350 RTK".into()),
+                },
+                Site {
+                    id: "site:no-aircraft.json#0".into(),
+                    record: "no-aircraft.json".into(),
+                    title: "Plain".into(),
+                    latitude: 10.0,
+                    longitude: 20.0,
+                    place: None,
+                    model: None,
+                    aircraft: None,
+                },
+            ]
+        );
+        let reasons = found
+            .skipped
+            .iter()
+            .map(|skipped| (skipped.record.as_str(), skipped.coverage.as_str(), skipped.reason.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            reasons,
+            [
+                ("campaign.json", "geo:91,0", "Coordinates are out of range"),
+                ("campaign.json", "geo:0,-180.5", "Coordinates are out of range"),
+                ("campaign.json", "geo:1e1,2", "Malformed geo: coordinates"),
+                ("campaign.json", "geo:35.9", "Malformed geo: coordinates"),
+                ("campaign.json", "geo:NaN,1", "Malformed geo: coordinates"),
+                ("campaign.json", "geo:.5,1", "Malformed geo: coordinates"),
+                ("campaign.json", "geo:35,-84;crs=nad27", "Only WGS 84 geo: coordinates are supported"),
+                ("campaign.json", "https://www.geonames.org/4646571", "Not a geo: URI"),
+            ]
+        );
+        assert!(found.skipped.iter().all(|skipped| skipped.title == "Survey"));
+    }
+    #[test]
+    fn test_campaign_sites_stop_at_the_site_limit() {
+        let coverage = (0..SITE_LIMIT.saturating_add(2))
+            .map(|index| json!({"id":format!("geo:{},{}", index % 90, index % 180)}))
+            .collect::<Vec<_>>();
+        let found = CampaignSites::from(&site_workspace(&[(
+            "many.json",
+            true,
+            json!({"title":"Many","meta":{"spatialCoverage":coverage}}),
+        )]));
+        assert_eq!(found.sites.len(), SITE_LIMIT);
+        assert_eq!(found.skipped.len(), 2);
+        assert!(found.skipped.iter().all(|skipped| skipped.reason.starts_with("More than 1000 sites")));
+    }
+    #[test]
+    fn test_campaign_sites_follow_the_organization_filters() {
+        let workspace = site_workspace(&[
+            (
+                "alpha.json",
+                true,
+                json!({"title":"Alpha survey","meta":{"identifier":"project-alpha","subjects":[{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatialCoverage":[{"id":"geo:35.93,-84.31","place":[{"text":"Oak Ridge test site"}]}]}}),
+            ),
+            (
+                "beta.json",
+                true,
+                json!({"title":"Beta transect","meta":{"identifier":"project-beta","spatialCoverage":[{"id":"geo:36,-83"},{"id":"geo:37,-82","place":[{"text":"Ridge line"}]}]}}),
+            ),
+        ]);
+        let catalog = ResearchIndex::from(&workspace);
+        let found = CampaignSites::from(&workspace);
+        let everything = SearchPattern::new("", false, false).expect("empty pattern");
+        let ids = |pattern: Option<&SearchPattern>, project: &str, country: &str| {
+            SiteFilter { pattern, project, country }
+                .sites(&found.sites, &catalog)
+                .into_iter()
+                .map(|site| site.id.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ids(Some(&everything), "", ""),
+            ["site:alpha.json#0", "site:beta.json#0", "site:beta.json#1"]
+        );
+        assert_eq!(ids(Some(&everything), "project-beta", ""), ["site:beta.json#0", "site:beta.json#1"]);
+        assert_eq!(ids(Some(&everything), "missing-project", ""), Vec::<&str>::new());
+        assert_eq!(ids(Some(&everything), "", "United States"), Vec::<&str>::new(), "sites have no country");
+        let ridge = SearchPattern::new("ridge", false, false).expect("literal pattern");
+        assert_eq!(
+            ids(Some(&ridge), "", ""),
+            ["site:alpha.json#0", "site:beta.json#1"],
+            "place text is searched"
+        );
+        let aircraft = SearchPattern::new("matrice", false, false).expect("literal pattern");
+        assert_eq!(ids(Some(&aircraft), "", ""), ["site:alpha.json#0"], "the aircraft label is searched");
+        let record = SearchPattern::new("beta.json", false, false).expect("literal pattern");
+        assert_eq!(ids(Some(&record), "project-alpha", ""), Vec::<&str>::new(), "filters combine");
+        assert_eq!(
+            ids(None, "", ""),
+            Vec::<&str>::new(),
+            "an invalid search shows no sites, as for organizations"
+        );
+    }
     #[test]
     fn test_large_validated_project_retains_every_ror_before_map_paging() {
         let organizations = ["000", "001", "002"]
@@ -105,6 +272,67 @@ mod geospatial_tests {
         assert_eq!(canonical_ror("https://ror.org/01qz5mb56xxx"), None);
     }
     #[test]
+    fn test_campaign_sites_read_single_coverage_and_subject_objects() {
+        let workspace = site_workspace(&[(
+            "field data/index.json",
+            true,
+            json!({"title":"Survey","meta":{
+                "subjects":{"subject":"DJI Matrice 350 RTK","subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"},
+                "spatialCoverage":{"id":"geo:36.03,-84.16","place":[{"text":"Ridge"}]}
+            }}),
+        )]);
+        let found = CampaignSites::from(&workspace);
+        let site = found.sites.first().expect("one site");
+        assert_eq!(site.id, "site:field data/index.json#0");
+        assert_eq!((site.latitude, site.longitude), (36.03, -84.16));
+        assert_eq!(site.model.as_deref(), Some("acorn:drone/dji-matrice-350-rtk"));
+        assert_eq!(found.sites.len(), 1);
+    }
+    #[test]
+    fn test_map_payload_bounds_place_text() {
+        let long = "\u{1f3d4}".repeat(1200);
+        let workspace = site_workspace(&[(
+            "index.json",
+            true,
+            json!({"title":"Survey","meta":{"spatialCoverage":[{"id":"geo:1,2","place":[{"text":long}]}]}}),
+        )]);
+        let sites = CampaignSites::from(&workspace).sites;
+        assert_eq!(
+            sites.first().and_then(|site| site.place.as_ref()),
+            Some(&long),
+            "the table keeps the full text"
+        );
+        let payload = map_payload(&[], &[], &sites, None);
+        let place = payload.pointer("/sites/0/place").and_then(|place| place.as_str()).expect("place");
+        assert_eq!(place.encode_utf16().count(), 1000);
+    }
+    #[test]
+    fn test_map_payload_carries_sites_beside_unchanged_markers() {
+        let workspace = site_workspace(&[(
+            "campaign.json",
+            true,
+            json!({"title":"Survey","meta":{"identifier":"survey","ror":["01qz5mb56"],"subjects":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/dji-matrice-350-rtk"}],"spatialCoverage":[{"id":"geo:35.9312,-84.3101","place":[{"text":"Oak Ridge test site"}]}]}}),
+        )]);
+        let index: LocationIndex = serde_json::from_value(json!({
+            "version":"fixture","date":"fixture","source":"fixture","sourceSha256":"fixture","license":"CC0-1.0",
+            "organizations":{"https://ror.org/01qz5mb56":{"name":"Oak Ridge National Laboratory","locations":[{"country":"United States","latitude":35.93,"longitude":-84.31}]}}
+        }))
+        .expect("valid location fixture");
+        let rows = markers(&workspace, &index);
+        let catalog = ResearchIndex::from(&workspace);
+        let sites = CampaignSites::from(&workspace).sites;
+        let without = map_payload(&rows, &catalog.projects, &[], None);
+        let with = map_payload(&rows, &catalog.projects, &sites, None);
+        assert_eq!(with.get("markers"), without.get("markers"));
+        assert_eq!(without.get("sites"), Some(&json!([])));
+        assert_eq!(
+            with.get("sites"),
+            Some(
+                &json!([{"id":"site:campaign.json#0","title":"Survey","latitude":35.9312,"longitude":-84.3101,"place":"Oak Ridge test site","model":"acorn:drone/dji-matrice-350-rtk"}])
+            )
+        );
+    }
+    #[test]
     fn test_maximum_bucket_projects_and_map_payload_stay_bounded_after_restore_and_replacement() {
         let source = read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/geospatial/ror-locations.json")).expect("bundled local manifest");
         let mut manifest: serde_json::Value = serde_json::from_str(&source).expect("valid local manifest");
@@ -153,7 +381,7 @@ mod geospatial_tests {
         let started = Instant::now();
         let rows = markers(&workspace, &index);
         let catalog = ResearchIndex::from(&workspace);
-        let payload = map_payload(&rows, &catalog.projects, rows.first().map(|row| row.id.as_str()));
+        let payload = map_payload(&rows, &catalog.projects, &[], rows.first().map(|row| row.id.as_str()));
         let elapsed = started.elapsed();
         let encoded = payload.to_string();
         eprintln!(
@@ -247,8 +475,67 @@ mod geospatial_tests {
     }
 }
 mod media_tests {
-    use acorn_web::session::{SuppliedFile, Workspace};
-    use serde_json::json;
+    use acorn_web::media::{DroneModel, DroneRenders};
+    use acorn_web::session::{Selection, SuppliedFile, Workspace};
+    use data_encoding::BASE64;
+    use serde_json::{json, Value};
+
+    const RECORD: &str = "flight/index.json";
+    fn drone_manifest() -> Value {
+        let image =
+            |view: &str, path: String, size: u32| json!({"view":view,"path":path,"sha256":"a".repeat(64),"bytes":5,"width":size,"height":size});
+        let images = |name: &str, front: &str| {
+            json!([
+                image("small", format!("drones/previews/{name}-small.png.bin"), 220),
+                image("small-top", format!("drones/previews/{name}-small-top.png.bin"), 220),
+                image("front", front.to_string(), 760),
+                image("top", format!("drones/previews/{name}-top.png.bin"), 760)
+            ])
+        };
+        json!({"version":1,"models":[
+            {"id":"drone/alpha","label":"Alpha","path":"drones/alpha.glb","pedestal":true,"images":images("alpha", "drones/previews/alpha-front.png.bin")},
+            {"id":"drone/bravo","label":"Bravo","path":"drones/bravo.glb","pedestal":true,"images":images("bravo", "drones/previews/bravo-front.png.bin")},
+            {"id":"drone/partial","label":"Partial","path":"drones/partial.glb","pedestal":true,"images":[image("small", "drones/previews/partial-small.png.bin".to_string(), 220)]},
+            {"id":"drone/unsafe","label":"Unsafe","path":"drones/unsafe.glb","pedestal":true,"images":images("unsafe", "../secrets.png.bin")}
+        ]})
+    }
+    fn drone_workspace(record: &str, extra: &[(&str, &str)]) -> Workspace {
+        let files = core::iter::once((RECORD, record))
+            .chain(extra.iter().copied())
+            .map(|(path, content)| SuppliedFile {
+                path: path.into(),
+                content: content.into(),
+            })
+            .collect();
+        let mut workspace = Workspace::default().replace(Selection { files, skipped: 0 });
+        let value = serde_json::from_str::<Value>(record).expect("record JSON");
+        workspace.validations.insert(RECORD.into(), json!({"valid":true,"value":value}));
+        workspace
+    }
+    fn png() -> String {
+        format!(
+            "data:image/png;base64,{}",
+            BASE64.encode(include_bytes!("../../assets/models/previews/drone-dji-matrice-350-rtk-small.png"))
+        )
+    }
+    fn alpha() -> DroneModel {
+        DroneRenders::from_manifest(&drone_manifest())
+            .expect("manifest")
+            .models
+            .into_iter()
+            .next()
+            .expect("alpha")
+    }
+    fn record_media(workspace: &Workspace) -> Vec<Value> {
+        let content = workspace
+            .files
+            .iter()
+            .find(|file| file.path == RECORD)
+            .map(|file| file.content.to_string())
+            .unwrap_or_default();
+        let value = serde_json::from_str::<Value>(&content).expect("edited record JSON");
+        value.pointer("/meta/media").and_then(Value::as_array).cloned().unwrap_or_default()
+    }
 
     #[test]
     fn test_absolute_media_reference_uses_loaded_file() {
@@ -276,6 +563,185 @@ mod media_tests {
         let value = json!({"meta":{"media":[{"caption":"Gold project banner","contentUrl":"https://raw.githubusercontent.com/jhwohlgemuth/bucket/main/gold/banner.svg"}]}});
         let slides = workspace.slides("gold/index.json", &value);
         assert_eq!(slides.first().map(|slide| slide.src()), Some("data:image/svg+xml;base64,PHN2Zy8+"));
+    }
+    #[test]
+    fn test_drone_model_names_validated_drone_records() {
+        let drone = r#"{"title":"Flight","meta":{"subjects":[{"subject":"Ecology","subjectScheme":"Keywords"},{"subject":"Alpha","subjectScheme":"ACORN model","valueUri":"acorn:drone/alpha"}]}}"#;
+        assert_eq!(drone_workspace(drone, &[]).drone_models(RECORD), ["drone/alpha"]);
+        let mut invalid = drone_workspace(drone, &[]);
+        invalid.validations.insert(
+            RECORD.into(),
+            json!({"valid":false,"value":serde_json::from_str::<Value>(drone).expect("JSON")}),
+        );
+        assert_eq!(invalid.drone_models(RECORD), Vec::<String>::new(), "an invalid record offers no picker");
+        let keyword = r#"{"title":"Flight","meta":{"subjects":[{"subject":"Alpha","subjectScheme":"Keywords","valueUri":"acorn:drone/alpha"}]}}"#;
+        assert_eq!(drone_workspace(keyword, &[]).drone_models(RECORD), Vec::<String>::new());
+        let malformed = r#"{"title":"Flight","meta":{"subjects":[{"subject":"Alpha","subjectScheme":"ACORN model","valueUri":"acorn:Drone/X"}]}}"#;
+        assert_eq!(drone_workspace(malformed, &[]).drone_models(RECORD), Vec::<String>::new());
+        assert_eq!(drone_workspace(drone, &[]).drone_models("missing/index.json"), Vec::<String>::new());
+    }
+    #[test]
+    fn test_drone_renders_keep_complete_safe_models_with_the_own_aircraft_first() {
+        let renders = DroneRenders::from_manifest(&drone_manifest()).expect("manifest");
+        let ids = |own: &[&str]| {
+            renders
+                .ordered(&own.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>())
+                .into_iter()
+                .map(|model| model.id.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&[]), ["drone/alpha", "drone/bravo"], "partial and unsafe entries are left out");
+        assert_eq!(ids(&["drone/bravo"]), ["drone/bravo", "drone/alpha"]);
+        assert_eq!(ids(&["drone/missing"]), ["drone/alpha", "drone/bravo"]);
+        assert!(DroneRenders::from_manifest(&json!({"version":2,"models":[]})).is_err());
+        assert!(DroneRenders::from_manifest(&json!(null)).is_err());
+        let model = alpha();
+        assert_eq!(model.file_name("front"), "acorn-render-alpha-front.png");
+        let thumbnail = |view: &str| model.thumbnail(view).map(|image| image.path.clone()).unwrap_or_default();
+        assert_eq!(thumbnail("front"), "drones/previews/alpha-small.png.bin");
+        assert_eq!(thumbnail("top"), "drones/previews/alpha-small-top.png.bin");
+        assert_eq!(model.caption("top"), "Illustrative render of the Alpha, top view");
+        let long = DroneModel {
+            label: "L".repeat(200),
+            ..model
+        };
+        assert_eq!(long.caption("front").chars().count(), 100);
+    }
+    #[test]
+    fn test_drone_models_list_every_aircraft_once_in_record_order() {
+        let fleet = r#"{"title":"Flight","meta":{"subjects":[{"subjectScheme":"ACORN model","valueUri":"acorn:drone/bravo"},{"subjectScheme":"ACORN model","valueUri":"acorn:drone/alpha"},{"subjectScheme":"ACORN model","valueUri":"acorn:drone/bravo"}]}}"#;
+        let own = drone_workspace(fleet, &[]).drone_models(RECORD);
+        assert_eq!(own, ["drone/bravo", "drone/alpha"]);
+        let renders = DroneRenders::from_manifest(&drone_manifest()).expect("manifest");
+        assert_eq!(
+            renders.ordered(&own).into_iter().map(|model| model.id.as_str()).collect::<Vec<_>>(),
+            ["drone/bravo", "drone/alpha"]
+        );
+    }
+    #[test]
+    fn test_with_drone_renders_stores_several_drones_and_replaces_them_together() {
+        let workspace = drone_workspace("{\"title\":\"Flight\"}", &[("flight/00.svg", "<svg/>")]);
+        let models = DroneRenders::from_manifest(&drone_manifest()).expect("manifest").models;
+        let fleet = models.into_iter().map(|model| (model, png())).collect::<Vec<_>>();
+        let urls = |workspace: &Workspace| {
+            record_media(workspace)
+                .iter()
+                .filter_map(|item| item.get("contentUrl").and_then(Value::as_str).map(str::to_owned))
+                .collect::<Vec<_>>()
+        };
+        let both = workspace.with_drone_renders(RECORD, "front", &fleet).expect("both stored");
+        assert_eq!(urls(&both), ["acorn-render-alpha-front.png", "acorn-render-bravo-front.png", "00.svg"]);
+        let one = both.with_drone_renders(RECORD, "front", &[(alpha(), png())]).expect("one kept");
+        assert_eq!(urls(&one), ["acorn-render-alpha-front.png", "00.svg"]);
+        let paths = one.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>();
+        assert_eq!(paths, ["flight/00.svg", "flight/acorn-render-alpha-front.png", RECORD]);
+        assert!(
+            workspace.with_drone_renders(RECORD, "front", &[]).is_err(),
+            "at least one drone is needed"
+        );
+    }
+    #[test]
+    fn test_with_drone_render_keeps_folder_images_visible() {
+        let record = "{\n  \"title\": \"Flight\"\n}\n";
+        let workspace = drone_workspace(record, &[("flight/00.svg", "<svg/>")]);
+        let next = workspace.with_drone_renders(RECORD, "top", &[(alpha(), png())]).expect("render stored");
+        assert_eq!(
+            record_media(&next),
+            [
+                json!({"caption":"Illustrative render of the Alpha, top view","contentUrl":"acorn-render-alpha-top.png","height":760,"width":760}),
+                json!({"caption":"00.svg","contentUrl":"00.svg"})
+            ]
+        );
+        let content = next
+            .files
+            .iter()
+            .find(|file| file.path == RECORD)
+            .map(|file| serde_json::from_str::<Value>(&file.content).expect("JSON"))
+            .expect("record");
+        let captions = next
+            .slides(RECORD, &content)
+            .iter()
+            .map(|slide| slide.caption().to_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(captions, ["Illustrative render of the Alpha, top view", "00.svg"]);
+    }
+    #[test]
+    fn test_with_drone_render_keeps_a_render_another_record_uses() {
+        let record = "{\n  \"title\": \"Flight\"\n}\n";
+        let shared = "flight/acorn-render-alpha-front.png";
+        let workspace = drone_workspace(record, &[("flight/other.json", record)]);
+        let both = workspace
+            .with_drone_renders(RECORD, "front", &[(alpha(), png())])
+            .and_then(|next| next.with_drone_renders("flight/other.json", "front", &[(alpha(), png())]))
+            .expect("render stored for both records");
+        let has = |workspace: &Workspace| workspace.files.iter().any(|file| file.path == shared);
+        let one = both
+            .with_drone_renders(RECORD, "top", &[(alpha(), png())])
+            .expect("first record switched");
+        assert!(has(&one), "the other record still shows the front render");
+        let none = one
+            .with_drone_renders("flight/other.json", "top", &[(alpha(), png())])
+            .expect("second record switched");
+        assert!(!has(&none), "the last record to leave the render removes it");
+    }
+    #[test]
+    fn test_with_drone_render_puts_the_render_first_and_replaces_an_earlier_choice() {
+        let record = "{\n  \"title\": \"Flight\",\n  \"meta\": {\n    \"media\": [{\"caption\": \"Template art\", \"contentUrl\": \"00.svg\"}]\n  },\n  \"zeta\": 1\n}\n";
+        let workspace = drone_workspace(record, &[("flight/00.svg", "<svg/>")]);
+        let front = workspace.with_drone_renders(RECORD, "front", &[(alpha(), png())]).expect("render stored");
+        let media = record_media(&front);
+        assert_eq!(
+            media.first(),
+            Some(
+                &json!({"caption":"Illustrative render of the Alpha, front view","contentUrl":"acorn-render-alpha-front.png","height":760,"width":760})
+            )
+        );
+        assert_eq!(media.get(1).and_then(|item| item.get("contentUrl")), Some(&json!("00.svg")));
+        assert_eq!(media.len(), 2);
+        let content = front
+            .files
+            .iter()
+            .find(|file| file.path == RECORD)
+            .map(|file| file.content.to_string())
+            .unwrap_or_default();
+        assert!(
+            content.starts_with("{\n  \"title\": \"Flight\",\n  \"meta\": {"),
+            "the rest of the record keeps its formatting: {content}"
+        );
+        assert!(content.find("\"zeta\"") > content.find("\"media\""), "key order is kept");
+        assert!(front
+            .files
+            .iter()
+            .any(|file| file.path == "flight/acorn-render-alpha-front.png" && *file.content == *png()));
+        assert!(!front.validations.contains_key(RECORD), "the edited record must be validated again");
+        let top = front
+            .with_drone_renders(RECORD, "top", &[(alpha(), png())])
+            .expect("second render stored");
+        let paths = top.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>();
+        assert_eq!(paths, ["flight/00.svg", "flight/acorn-render-alpha-top.png", RECORD]);
+        let media = record_media(&top);
+        assert_eq!(
+            media
+                .iter()
+                .filter_map(|item| item.get("contentUrl").and_then(Value::as_str))
+                .collect::<Vec<_>>(),
+            ["acorn-render-alpha-top.png", "00.svg"]
+        );
+    }
+    #[test]
+    fn test_with_drone_render_refuses_and_leaves_the_workspace_unchanged() {
+        let record = "{\"title\":\"Flight\"}";
+        let workspace = drone_workspace(record, &[]);
+        assert!(workspace
+            .with_drone_renders(RECORD, "front", &[(alpha(), "data:image/svg+xml;base64,PHN2Zy8+".into())])
+            .is_err());
+        assert!(workspace.with_drone_renders(RECORD, "rear", &[(alpha(), png())]).is_err());
+        assert!(workspace.with_drone_renders("missing/index.json", "front", &[(alpha(), png())]).is_err());
+        let yaml = drone_workspace(record, &[("flight/index.yaml", "title: Flight\n")]);
+        assert!(
+            yaml.with_drone_renders("flight/index.yaml", "front", &[(alpha(), png())]).is_err(),
+            "only JSON records are edited"
+        );
     }
     #[test]
     fn test_project_slides_keep_explicit_missing_references() {
