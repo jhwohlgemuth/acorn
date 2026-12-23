@@ -27,7 +27,7 @@ These guides live in the repository:
 
 | Guide | Covers |
 | --- | --- |
-| [Browser workspace](crates/acorn-web/README.md) | Workspace tools, Planning, templates, themes, Storybook, and browser development |
+| [Browser workspace](crates/acorn-web/README.md) | Workspace tools, Planning, templates, themes, Storybook, the [LEAF design system](docs/src/concepts/leaf.md), and browser development |
 | [Desktop app](crates/acorn-desktop/README.md) | Native export, credentials, intake, bot, daemon, and model setup |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Crate boundaries and design |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, standards, tests, and agent skill evaluations |

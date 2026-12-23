@@ -1,0 +1,58 @@
+# LEAF is versioned separately from ACORN, so it is published from the default branch by hand instead of from a tag.
+.design-system:
+  tags:
+    - amd64
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: &design-system-changes
+        - .gitlab/ci/design-system.yml
+        - LICENSE
+        - Makefile
+        - crates/acorn-web/**/*
+        - docs/src/_assets/**/*
+        - docs/src/concepts/leaf.md
+        - scripts/install-oras.sh
+        - scripts/upload-design-system.sh
+
+build-design-system:
+  extends: .design-system
+  stage: build
+  # Playwright 1.65.0, matching crates/acorn-web/package-lock.json.
+  image: mcr.microsoft.com/playwright@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
+  timeout: 20 minutes
+  needs: []
+  before_script:
+    - command -v make >/dev/null || (apt-get update && apt-get install --no-install-recommends --yes make)
+    - git config --global --add safe.directory "${CI_PROJECT_DIR}"
+    - npm ci --prefix crates/acorn-web --ignore-scripts
+  script:
+    - make design-package
+    - make design-package-check
+    - npm --prefix crates/acorn-web run test:design-system
+  artifacts:
+    paths:
+      - target/design-system/
+    expire_in: 30 days
+
+publish-design-system:
+  extends: .design-system
+  stage: release
+  image: ghcr.io/jhwohlgemuth/acorn:rust-latest
+  resource_group: design-system-release
+  variables:
+    PKG_REGISTRY_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic"
+  needs:
+    - job: build-design-system
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *design-system-changes
+      when: manual
+      allow_failure: true
+  script:
+    - command -v minisign >/dev/null || (apt-get update && apt-get install --no-install-recommends --yes minisign)
+    - sh scripts/install-oras.sh "${XDG_CACHE_HOME}/oras"
+    - export PATH="${XDG_CACHE_HOME}/oras/bin:${PATH}"
+    - sh scripts/upload-design-system.sh

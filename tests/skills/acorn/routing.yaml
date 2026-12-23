@@ -20,5 +20,7 @@ tasks:
   - tasks/implicit-cli.yaml
   - tasks/implicit-browser.yaml
   - tasks/implicit-artifact.yaml
+  - tasks/implicit-design-system.yaml
+  - tasks/implicit-new-cli.yaml
   - tasks/scope-boundary.yaml
   - tasks/unrelated.yaml

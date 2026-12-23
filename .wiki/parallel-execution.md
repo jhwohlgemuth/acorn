@@ -97,7 +97,7 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | RDO-03 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | RADS vocabulary |
 | RDO-06 | [RADS v1 reference checks](features/rads-ontology-reasoning.md) | ontology reasoning |
 | AEN-01 | [Compose automatic RAD enrichment with optional agents](features/automatic-rad-enrichment.md) | enrichment capability contract |
-| WDS-07 | [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | CI/build |
+| ACDW-33 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | External Windows service host |
 
 ## Acceptance and external systems
 
@@ -130,7 +130,6 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Discovery and Enrichment](features/discovery-enrichment/index.md) | Coordination only | Child phases own locks |
 | [Ontology, Reasoning, and Nanopublications](features/ontology-reasoning/index.md) | Coordination only | `acorn_schema::knowledge` (ORN-02) supplies the shared types and RDO-06 owns the evaluator. RDO-13 owns [proposal typestate](features/rads-ontology-reasoning.md#assertion-lifecycle) under the enrichment lock. RDO-14 consumes it under the CLI lock. Serialize ORN-04/05 module registration, ORN-06 and GPH graph edits with RDO-18–20 and RDO-23–26, ORN-07 CLI edits with RDO-12–16 and AEN/ENR workflow changes with RDO-13. |
 | [Install and operate the acornd background service](features/acornd-service.md) | ACD-16 (blocked) | CI/build |
-| [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-17 (in progress) | CI/build |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
 | [Release-gated Beam inference integration](features/beam-inference-integration.md) | BEAM-01 (blocked) | Beam adoption decision |
 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | browser and desktop template acceptance |
@@ -139,6 +138,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Julia decision sidecar profile](features/julia-decision-sidecar.md) | JUL-01 (planned) | Julia adoption decision |
 | [Needle routing, executor adapters, and Needle 3 release](features/needle-routing-release.md) | PAR-16 (blocked) | Router release gate |
 | [Intake approval pilot acceptance and cutover](features/powerapps-jsonl-intake/approval-release/index.md) | PA-40B (blocked) | Power Platform user acceptance |
+| [Publish the ACORN workspace design system](refactors/published-workspace-design-system.md) | WDS-08 (blocked) | workspace design-system release |
 | [Retained GitLab intake fallback hardening](features/powerapps-jsonl-intake/gitlab-fallback-hardening/index.md) | PA-15 (blocked) | GitLab intake route |
 | [PowerApp and Power Automate highlight intake portfolio](features/powerapps-jsonl-intake/index.md) | Coordination only | Child phases own locks |
 | [Scheduled GitLab and SharePoint sync release](features/powerapps-jsonl-intake/scheduled-sync/index.md) | SGS-01 (blocked) | Power Platform deployment |

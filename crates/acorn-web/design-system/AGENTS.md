@@ -1,6 +1,6 @@
-# Building pages with the ACORN Workspace Design System
+# Building pages with LEAF, the ACORN Workspace Design System
 
-This guide is for agents and people who build pages that look and behave like the ACORN workspace without using ACORN's application code. `agent-manifest.json` is the machine-readable version of these rules. If the two disagree, the manifest wins.
+LEAF stands for Layouts and Elements for Accessible Frontends. This guide is for agents and people who build pages that look and behave like the ACORN workspace without using ACORN's application code. `agent-manifest.json` is the machine-readable version of these rules. If the two disagree, the manifest wins.
 
 ## Read these files
 

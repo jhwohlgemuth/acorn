@@ -6,11 +6,11 @@ difficulty: high
 impact: medium
 package: [acorn-daemon, acorn-cli]
 tags: [feature, daemon, service, release, ssh, os:windows, x86_64]
-status: in-progress
+status: ready
 execution: phased
 phase_budget_hours: 5
 created: "2026-11-26"
-updated: "2026-12-21"
+updated: "2026-12-22"
 ---
 
 # Currency review — 2026-12-19
@@ -37,38 +37,28 @@ Deliver the Windows-only remainder of the [acornd background service](acornd-ser
 - Publication decision (owner, 2026-12-21): ACDW-17 publishes through the GitLab release job, beside the existing `publish-acornd-linux` and `publish-acornd-links` jobs, which already sign with Minisign from the `ACORND_SIGNING_KEY` and `ACORND_SIGNING_PASSPHRASE` variables and upload to the generic package registry. This replaces the earlier GitHub Releases plan, made while code.ornl.gov was unavailable; it is reachable again, though its API intermittently refuses this workstation's IP range (403). GitHub stays a mirror: its workflows run only on pull requests and manual dispatch, except Pages, so mirrored tags start no GitHub release work. The CLI takes bundle paths and has no hard-coded download host. The owner holds the Minisign secret key `D0BE20AE628C312D` and its passphrase, so the pinned `acornd-release.pub` stays. `minisign` 2.0.1 is installed on this workstation.
 - Build decision (owner, 2026-12-20): Windows release artifacts must build on Linux CI. The bundle uses `x86_64-pc-windows-msvc`, the target the native acceptance above ran on and the verifier already accepts, cross-built with `cargo-xwin`. The owner accepted Microsoft's CRT and Windows SDK licence terms for CI use. Binaries link the CRT statically so no VC++ redistributable is needed. The standalone `acorn.exe` release stays on GNU unless a separate change moves it.
 - GitLab build (2026-12-21, owner report): the acornd jobs, including `build-acornd-windows-amd64`, passed in a manually started GitLab pipeline, so the Linux cross-build also runs on GitLab CI. The pipeline and job IDs were not recorded, because the GitLab API refuses this workstation's IP range.
-- ACDW-17 implementation (2026-12-21, uncommitted): `scripts/package-acornd.sh` accepts `x86_64-pc-windows-msvc`, checks the MZ stub, `PE\0\0` signature and machine `0x8664`, and bundles `acorn.exe` and `acornd.exe`. `publish-acornd-windows` packages, signs and verifies the bundle, then runs `scripts/upload-binaries.sh acornd-windows`, which shares the Linux mode's upload, download, compare and verify loop. `publish-acornd-links` adds the Windows bundle and signature links. In `ghcr.io/jhwohlgemuth/acorn:rust-latest`, a scratch copy of the script using a throwaway Minisign key packaged the GitHub Actions run 50833474797 artifact (`acorn.exe` `987357d2…`, `acornd.exe` `3877526b…`): members `manifest.json`, `acorn.exe`, `acornd.exe`, mode 0755, mtime 0, with checksums matching the artifact. It rejected a Linux ELF, a truncated PE and `aarch64-pc-windows-msvc` without writing a bundle, and still packaged a Linux musl target. Remaining: a protected `v*` tag pipeline publishes.
+- ACDW-17 implementation (2026-12-21, `5fae1e56`): `scripts/package-acornd.sh` accepts `x86_64-pc-windows-msvc`, checks the MZ stub, `PE\0\0` signature and machine `0x8664`, and bundles `acorn.exe` and `acornd.exe`. `publish-acornd-windows` packages, signs and verifies the bundle, then runs `scripts/upload-binaries.sh acornd-windows`, which shares the Linux mode's upload, download, compare and verify loop. `publish-acornd-links` adds the Windows bundle and signature links. In `ghcr.io/jhwohlgemuth/acorn:rust-latest`, a scratch copy of the script using a throwaway Minisign key packaged the GitHub Actions run 50833474797 artifact (`acorn.exe` `987357d2…`, `acornd.exe` `3877526b…`): members `manifest.json`, `acorn.exe`, `acornd.exe`, mode 0755, mtime 0, with checksums matching the artifact. It rejected a Linux ELF, a truncated PE and `aarch64-pc-windows-msvc` without writing a bundle, and still packaged a Linux musl target.
+- ACDW-17 release check (2026-12-22): tag `v0.9.0` (`d8d9e3b5`) includes `5fae1e56`, and the owner confirmed the pipeline published the bundle. Downloaded here from the `research-enablement/acorn` package registry: `acornd-v0.9.0-x86_64-pc-windows-msvc.tar.gz` (32,244,558 bytes, SHA-256 `339f375943d997e8678c4e560004fd82f60bdcb4fc63b65c95806fa6104ceb8c`) and its `.minisig`. `acorn daemon verify-bundle` accepted it and rejected a copy with one appended byte; an independent Ed25519 check of the signature and trusted comment against `acornd-release.pub` (key `D0BE20AE628C312D`) also passed, as did `minisign -V` 2.0.1 on this workstation. `acorn.exe` (`46b77e07…`) and `acornd.exe` (`9daac68b…`) match the manifest and report 0.9.0. Foreground `acornd run` answered `/readyz` 204 and `/rpc` without a bearer 401, and the released CLI controlled one fixture job over the named pipe. `publish-acornd-links` failed on the tag, so the release has no acornd links: the pinned glab 1.58.0 does not match the git remote to `code.ornl.gov` through `GLAB_ENABLE_CI_AUTOLOGIN`. The job now runs `glab auth login --job-token` first (uncommitted); in the pinned image against a mock GitLab the old script failed with the same error and the new one posted all six links. The owner then added all six links by hand, and the release API lists them. ACDW-17 is accepted (2026-12-22). The tag pipeline ID was not recorded because GitLab refuses this workstation's IP range intermittently; the corrected links job first runs on GitLab at the next version tag. The registry intermittently answers this workstation with 403.
 - Local signing skipped (owner, 2026-12-21): the release secret key is not on this workstation, so the bundle is first signed with the release key by the tag pipeline, which verifies it against the pinned `acornd-release.pub` before uploading. A key that does not match the pinned public key fails `publish-acornd-windows` before any upload.
 - Release links (owner, 2026-12-21): `publish-release` no longer pre-creates the Linux acornd links when it creates a release on `main`; `publish-acornd-links` adds every bundle and signature link on the tag after the uploads. Before this, both jobs added the same Linux links, which the tag job had probably never exercised because the signing variables were only set on 2026-12-21.
 - This plan was split from ACD on November 26; phase IDs were renamed from `ACD-12`, `ACD-13`, `ACD-17`, `ACD-19W`, `ACD-22`, `ACD-26`, and `ACD-33` to the `ACDW-` prefix. Prerequisites and handoffs are otherwise unchanged.
 
 # Boundaries and dependencies
 
-- Prerequisite from ACD: accepted foreground daemon composition, local CLI management, and the native macOS MVP. ACDW-17 also needs ACD's accepted signed bundle verification.
-- ACDW-19 shares `crates/acorn-cli/src/commands/daemon/remote.rs` with ACD-19M and serializes with it. ACDW-33 shares `crates/acorn-cli/src/commands/daemon/install.rs` with ACD-32 and serializes with it. ACDW-17 claims the workspace graph and release/CI locks that ACD-16 also uses; run them one at a time.
+- Prerequisite from ACD: accepted foreground daemon composition, local CLI management, and the native macOS MVP.
+- ACDW-19 shares `crates/acorn-cli/src/commands/daemon/remote.rs` with ACD-19M and serializes with it. ACDW-33 shares `crates/acorn-cli/src/commands/daemon/install.rs` with ACD-32 and serializes with it.
 - The daemon runs as the selected user; only SCM registration crosses the administrator boundary. No credentials enter arguments, config, or logs.
 - Cross-target compilation and fake SCM, peer and SSH tests cannot replace native Windows execution. Record the exact tested host and version.
 - ACD-24 final acceptance waits for ACDW-22 and ACDW-33 records.
 
 # Execution phases
 
-## ACDW-17 — Sign and publish Windows release bundle
-
-- Status: in-progress
-- Budget: 5 active hours maximum
-- Prerequisites: accepted signed bundle verification; protected, masked GitLab CI variables `ACORND_SIGNING_KEY` (type File, the Minisign secret key) and `ACORND_SIGNING_PASSPHRASE`, available only to protected `v*` tags, the same variables the Linux publish jobs already require
-- Exact write set: `.gitlab-ci.yml` (the `publish-release` links), `.gitlab/ci/acornd.yml`, `scripts/package-acornd.sh`, `scripts/upload-binaries.sh`
-- Primary integration lock: CI/build
-- Outcome: `scripts/package-acornd.sh` accepts `x86_64-pc-windows-msvc` and checks PE x86-64 headers (`0x8664`) for `acorn.exe` and `acornd.exe`. A new `publish-acornd-windows` job in the `release` stage, with the same tag and variable rule as `publish-acornd-linux`, takes the `build-acornd-windows-amd64` artifacts, packages and signs `acornd-v<version>-x86_64-pc-windows-msvc.tar.gz`, verifies it with `minisign` and the Linux `acorn daemon verify-bundle`, and uploads the bundle and `.minisig` to the generic package registry through a new `scripts/upload-binaries.sh acornd-windows` mode. `publish-acornd-links` adds the Windows bundle and signature links to the GitLab release. The signing variables never reach branch or merge-request pipelines.
-- Focused validation: A protected `v*` tag pipeline publishes the assets, which are downloaded on this workstation, checked with `minisign -V` against the pinned `acornd-release.pub`, verified with `acorn daemon verify-bundle` and run.
-- Handoff: Remove ACDW-17 after recording the tag pipeline, asset hashes and verification; release the CI/build lock.
-
 ## ACDW-33 — Accept local signed activation on Windows
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: ACDW-17; accepted Windows local control (see current evidence); native Windows OS test environment with a signed bundle available
-- Exact write set: `crates/acorn-cli/src/commands/daemon/mod.rs`, `crates/acorn-cli/src/commands/daemon/install.rs`, `crates/acorn-cli/src/commands/daemon/bundle.rs`, `crates/acorn-daemon/src/install/mod.rs`, `crates/acorn-daemon/src/install/windows.rs`, `crates/acorn-daemon/acceptance/windows-mvp.md`, and the named Windows OS test environment
+- Prerequisites: accepted Windows local control and the published v0.9.0 signed bundle (see current evidence); native Windows OS test environment, available on this workstation
+- Exact write set: `crates/acorn-cli/src/commands/daemon/mod.rs`, `crates/acorn-cli/src/commands/daemon/install.rs`, `crates/acorn-cli/src/commands/daemon/bundle.rs`, `crates/acorn-daemon/src/install/mod.rs`, `crates/acorn-daemon/src/install/windows/mod.rs`, `crates/acorn-daemon/acceptance/windows-mvp.md`, and the named Windows OS test environment
 - Primary integration lock: External Windows service host
 - Outcome: Activate and replace a verified paired Windows bundle through SCM, preserve user data, and restore the prior release after failed readiness.
 - Focused validation: On the Windows OS test environment, run bundle install/reinstall/upgrade, signature and target rejection, local control and jobs, failed-readiness rollback, and data-preserving uninstall.
@@ -78,7 +68,7 @@ Deliver the Windows-only remainder of the [acornd background service](acornd-ser
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ACDW-17 and ACDW-33
+- Prerequisites: ACDW-33
 - Exact write set: `crates/acorn-cli/src/commands/daemon/remote.rs`, `crates/acorn-cli/src/commands/daemon/tests.rs`, `CommandLineHelp.md`, `README.md`
 - Primary integration lock: CLI contract
 - Outcome: Detect Windows x86_64 over SSH, verify and transfer its signed bundle, invoke native SCM activation and fixed host commands, and check transferred bytes and readiness without moving the token.

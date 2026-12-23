@@ -10,6 +10,7 @@ The ACORN ecosystem includes:
 - A cross-domain model of research activity data (<span title="Research Activity Data">RAD</span>)
     - [RADS](acorn.md): the research activity data schema, controlled vocabularies, and ontologies for describing research activities
     - [ASPECT](aspect/): classifications for technology associated with a research activity
+- The [LEAF Design System](leaf.md): the look, component recipes and accessibility rules of the ACORN browser workspace, for use in other apps
 - A Rust command-line application, [`acorn-cli`](https://crates.io/crates/acorn-cli)
 - Rust libraries for schemas and RAD workflows, [`acorn-schema`](https://crates.io/crates/acorn-schema) and [`acorn-lib`](https://docs.rs/acorn-lib/latest/acorn/)
 - An independently maintained Python package, [`acorn-py`](https://code.ornl.gov/research-enablement/acorn-py)

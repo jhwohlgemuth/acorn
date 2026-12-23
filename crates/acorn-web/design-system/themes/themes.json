@@ -32,7 +32,7 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace",
-          "line": 15
+          "line": 20
         }
       ]
     },
@@ -177,7 +177,7 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds])",
-          "line": 16
+          "line": 21
         }
       ]
     },
@@ -322,7 +322,7 @@
         "reducedMotion": "Hover transitions are short color changes only."
       },
       "nonportable": [
-        "Retro component shapes (square corners, pixel borders) live in production selectors that WDS-04 recipes must describe."
+        "Retro component shapes (square corners, pixel borders) live in production selectors that the component recipes describe only in part."
       ],
       "stability": "experimental",
       "source": [
@@ -330,13 +330,13 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds])",
-          "line": 16
+          "line": 21
         },
         {
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace[data-theme=retro]",
-          "line": 2607
+          "line": 2938
         }
       ]
     },
@@ -493,13 +493,13 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds])",
-          "line": 16
+          "line": 21
         },
         {
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace[data-theme=uswds]",
-          "line": 2184
+          "line": 2401
         }
       ]
     },
@@ -676,7 +676,7 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace[data-theme=grid]",
-          "line": 17
+          "line": 22
         }
       ]
     }

@@ -4,7 +4,7 @@
 - Not verified: native Desktop Save of the diagrams archive (ABW checklist), GitHub/GitLab Mermaid rendering, model-backed Waza runs.
 - Next action: commit; none remaining in FIG.
 ## Implementation — Windows acornd service (ACDW)
-- Plan: [features/acornd-windows.md](features/acornd-windows.md); active phase: none (ACDW-35 accepted and pruned 2026-12-21; ACDW-17 blocked); state: ACDW-34, ACDW-12, ACDW-13 (`fdc68506`) and ACDW-26 (`0c5ecaf3`) complete and pruned; ACDW-17 is next and needs protected release signing access.
+- Plan: [features/acornd-windows.md](features/acornd-windows.md); active phase: none (ACDW-35 pruned 2026-12-21, ACDW-17 pruned 2026-12-22); next: ACDW-33 (ready); state: ACDW-34, ACDW-12, ACDW-13 (`fdc68506`) and ACDW-26 (`0c5ecaf3`) complete and pruned.
 - Authorized scope and decisions: ACDW-26 (2026-12-19) uses a named pipe through `interprocess`; the owner then replaced the server process-account check with a token HMAC challenge after it failed closed against the installed service.
 - Local work: `crates/acorn-server` (`Cargo.toml`, `lib.rs`, new `pipe/`, `client/mod.rs`, `runtime/mod.rs`), `crates/acorn-daemon/src/lib.rs`, `crates/acorn-cli/src/commands/daemon/mod.rs`, `Cargo.lock`, `ARCHITECTURE.md`, wiki. Fixtures stay in ignored `target/acdw13/` and `target/acdw26/`; the `acornd` service is still installed with `target/acdw26/acorn.jsonc`.
 - Verified state: `cargo nextest run -p acorn-server -p acorn-daemon` 107/107 and `-p acorn-cli daemon` 8/8; fmt, clippy (no warnings) and `make rubric-check` (0 findings) passed after the code-review fixes (squatted pipe no longer fatal; daemon-side client account check removed). The full `acorn-cli` suite outside `make test` shows 44 failures, all `CARGO_BIN_EXE_acorn is unset` (pre-existing; `make test` sets it). No Linux build was possible here.
@@ -14,7 +14,7 @@
 - ACDW-35 (`a5e836d1`, on the GitHub mirror only): `Makefile`, `.gitlab-ci.yml`, `.gitlab/ci/acornd.yml`, `scripts/check-windows-runtime.ps1`, new `scripts/install-xwin.sh`. Verified in the CI image under Docker (Docker volumes `acdw35-cache` and `acdw35-registry` hold the SDK, target dir and registry) and natively here, including SCM hosting on 2026-12-21 after the owner refreshed the service logon; see the plan's current evidence. Cross-built pair staged in ignored `bin/acornd-staging/x86_64-pc-windows-msvc/`. Budget: about 2 active hours used.
 - Decision (2026-12-21, superseded the same day): GitHub hosting while code.ornl.gov was down. The owner then chose the GitLab release job for ACDW-17; GitHub workflows now run only on pull requests and manual dispatch, except Pages.
 - ACDW-35 accepted 2026-12-21: GitHub run 50833474797 passed; artifact checked and started here (see the plan's current evidence). GitLab pipeline 1086907 skipped the build jobs because its test stage failed; those failures are being fixed separately (dependency shear, rubric baseline, planning skill eval coverage, trybuild output under the CI image's rustc 1.99.1).
-- Next action: ACDW-17 (GitLab release job) is in progress; the GitLab Windows build passed and the owner set the protected signing variables on 2026-12-21.
+- Next action: ACDW-33 (local signed activation). ACDW-17 was accepted and pruned 2026-12-22 with v0.9.0. The `publish-acornd-links` login fix in `.gitlab/ci/acornd.yml` is uncommitted and must land before the next version tag. For rollback tests: force-killing the daemon left a job's `acorn.exe` running.
 ## Implementation — RADS reference suite in CI (RDO-02, complete)
 - Plan: [features/rads-ontology-reasoning.md](features/rads-ontology-reasoning.md); active phase: none; state: RDO-02 complete and pruned 2026-12-21 (RDO-01 was pruned earlier the same day). RDO-03 and RDO-06 are next once ORN-02 lands.
 - Local work: `test-ontology` job in `.gitlab-ci.yml` (Temurin 25.0.5 JRE image by digest, uv 0.12.10 by SHA-256, Python 3.12.8 managed by uv; caches keyed by `ROBOT_SHA256` and `scripts/qa/ontology.py.lock`; guard that the job's `ROBOT_SHA256` equals the runner's; requires four PASS lines; keeps `target/ontology-report.log`). CONTRIBUTING documents clean setup and cache refresh. The runner, assets and Makefile are unchanged.
@@ -1038,11 +1038,14 @@ Git commit message: Complete browser and gather URN support and require mintable
 
 ## Implementation — Published workspace design system
 
-- Plan: `.wiki/refactors/published-workspace-design-system.md`; WDS-01–06 accepted and pruned into its current assessment. WDS-07 (drift and compatibility gates) is ready.
+- Plan: `.wiki/refactors/published-workspace-design-system.md`; WDS-01–07 accepted and pruned into its current assessment; active phase: none; state: WDS-08 prepared, blocked on merge and the manual publish job.
 - WDS-03 (2026-12-17, cloud session): `design-system/build.mjs` generates tokens, themes, assets and licenses from `assets/app.css` without changing it. `build.mjs --check`, the Chromium token parity test, 10 schema tests, Oxlint, Oxfmt and Stylelint passed. Existing-theme screenshots and Pages base-path checks were not run because no page loads `tokens.css` yet.
 - WDS-04/05 (2026-12-17, cloud session): recipe catalog, agent manifest, AGENTS.md and HTML/Dioxus consumers. Design-system Node suite 22 passed, rebuilt Storybook test 3 passed, Dioxus example `cargo test` 3 passed with clippy clean, Oxlint and Stylelint clean.
 - WDS-06 (2026-12-17, cloud session): owner chose OCI plus downloadable archive. `make design-package` and `make design-package-check DIOXUS_CHECK=1` passed; outputs are reproducible and nothing was uploaded.
-- Next action: WDS-07 adds `check-drift.mjs`, semver compatibility checks and the CI job.
+- WDS-07 (2026-12-22, uncommitted): `check-drift.mjs`, version rules, update fixture, Make and CI wiring. Validation is in the plan's current assessment. No CI pipeline has run it.
+- `crates/acorn-web/scripts/parity-smoke.mjs` is stale beyond line 259 (it expects a diagnostic link in the activity drawer). It runs in no Make target or CI job; its session totals, drawer widths and Skills checks were updated on 2026-12-22.
+- WDS-08 preparation (2026-12-22, uncommitted): version 0.1.0, GitLab build and manual publish jobs for the package and container registries; evidence is in the plan.
+- Next action: merge to `main`, run `publish-design-system`, then record the downloaded archive and retire the plan.
 
 ## Implementation — Remote-backed buckets (complete; plan retired)
 - Plan: retired 2026-12-18 at the owner's request after RWB-01..12 and RWB-15; lazy hydration (RWB-13/14) was not needed because eager hydration is within budget. Durable record: the `acorn-web` README (Workspace scale), `ARCHITECTURE.md` (workspace persistence) and `workspace-scale-smoke.mjs`.

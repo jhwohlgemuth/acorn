@@ -44,6 +44,7 @@ ACORN is file-first. Source records are portable, version-controlled files valid
 ## Brand Commitments
 
 - **Name:** ACORN, with its expansion "Accessible Content Optimization for Research Needs." The product name for the workspace is "ACORN Research Intelligence."
+- **Design system:** LEAF (Layouts and Elements for Accessible Frontends), the code name of the ACORN Workspace Design System in `crates/acorn-web/design-system/`. Its package ID is `acorn-workspace-design-system`.
 - **Mascot/agent:** Oakley (`crates/acorn-web/design-system/oakley/`), including the Pixel Oakley variant.
 - **Artwork:** the acorn and oak-leaf marks, banners, and app icons under `docs/src/_assets/themes/{dark,grid,light,uswds}/`, plus the ORNL oak-leaf globe pin.
 - **Appearances users can select today:** System, Dark, Light, USWDS, Grid (with accents), and Retro. The USWDS appearance is "USWDS-informed" and must not claim official USWDS implementation or federal conformance.

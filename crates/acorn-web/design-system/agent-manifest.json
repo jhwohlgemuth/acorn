@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "kind": "acorn-design-agent-manifest",
-  "package": { "id": "acorn-workspace-design-system", "version": "0.1.0-candidate" },
+  "package": { "id": "acorn-workspace-design-system", "version": "0.1.0" },
   "contract": "contract.md",
   "schemas": { "tokens": "1.0.0", "theme": "1.0.0", "component": "1.0.0", "agentManifest": "1.0.0" },
   "consumers": ["vanilla-html-reference", "dioxus-reference"],

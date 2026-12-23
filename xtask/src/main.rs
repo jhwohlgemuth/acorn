@@ -57,6 +57,7 @@ fn main() {
         eprintln!("  publish-web [--output DIR] Upload a verified browser release");
         eprintln!("  release-version <version>  Update workspace version and sync internal deps");
         eprintln!("  sign-acornd-bundle FILE  Sign a paired daemon bundle with the protected release key");
+        eprintln!("  sign-design-system FILE  Sign the design-system archive with the protected release key");
         eprintln!("  upload-artifact FILE URL   Upload immutable release bytes");
         eprintln!("  verify-web [--output DIR]  Verify a browser archive and checksum");
         std::process::exit(1);
@@ -76,10 +77,11 @@ fn main() {
             }
             cmd_release_version(&args[2])
         }
-        | "sign-acornd-bundle" => acornd_sign::run(&args[2..]),
+        | "sign-acornd-bundle" => acornd_sign::Release::Acornd.run(&args[2..]),
+        | "sign-design-system" => acornd_sign::Release::DesignSystem.run(&args[2..]),
         | _ => {
             eprintln!("Error: unknown command '{}'", args[1]);
-            eprintln!("Available commands: benchmark-history, check-release-apps, check-release-crates, check-version, package-web, publish-web, review-desktop, publish-desktop, release-version, sign-acornd-bundle, upload-artifact, verify-web");
+            eprintln!("Available commands: benchmark-history, check-release-apps, check-release-crates, check-version, package-web, publish-web, review-desktop, publish-desktop, release-version, sign-acornd-bundle, sign-design-system, upload-artifact, verify-web");
             std::process::exit(1);
         }
     };

@@ -149,3 +149,35 @@
         display: none;
     }
 }
+
+.leaf-themes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+}
+
+.leaf-theme {
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--canvas);
+    color: var(--text);
+}
+
+.leaf-theme > div {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: var(--card);
+}
+
+.leaf-theme u {
+    color: var(--link);
+}
+
+.leaf-theme[data-leaf-theme="retro"] {
+    font-family: monospace;
+}

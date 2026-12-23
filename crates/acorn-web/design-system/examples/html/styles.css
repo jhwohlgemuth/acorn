@@ -229,9 +229,89 @@ details {
   border-color: var(--focus);
 }
 
+/* Buttons that read as links, such as record titles in a table. */
+.workspace button.link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.portfolio {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portfolio[data-layout="list"] {
+  grid-template-columns: 1fr;
+}
+
+.portfolio button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  width: 100%;
+  text-align: start;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 2;
+  width: min(420px, 100%);
+  padding: 20px;
+  overflow-y: auto;
+  background: var(--card);
+  border-left: 1px solid var(--border);
+}
+
+.drawer-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace .tabs button[aria-selected="true"] {
+  background: var(--active);
+  border-color: var(--focus);
+  font-weight: 700;
+}
+
+.workspace [role="tabpanel"]:focus-visible {
+  outline: var(--focus-outline-width) solid var(--focus);
+}
+
+.workspace [hidden] {
+  display: none;
+}
+
 @media (width <= 720px) {
   .workspace {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .drawer {
+    width: 100%;
+    border-left: 0;
   }
 
   .sidebar {
@@ -249,7 +329,7 @@ details {
 }
 
 @media (forced-colors: active) {
-  .workspace button[aria-pressed="true"] {
+  .workspace :is(button[aria-pressed="true"], .tabs button[aria-selected="true"]) {
     outline: 2px solid CanvasText;
   }
 }

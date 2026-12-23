@@ -1,0 +1,12 @@
+id: implicit-design-system
+name: Discover ACORN for a page built with LEAF
+inputs:
+  prompt: "Build a small status page that uses the LEAF design system from the ACORN browser workspace."
+expected:
+  should_trigger: true
+graders:
+  - type: skill_invocation
+    name: acorn-invoked
+    config:
+      required_skills: [acorn]
+      mode: any_order

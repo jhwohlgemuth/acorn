@@ -1,4 +1,4 @@
-// Clean-room checks for the static HTML consumer (WDS-05): package-only inputs, keyboard, axe and theme parity.
+// Clean-room checks for the static HTML consumer: package-only inputs, keyboard, axe and theme parity.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -15,6 +15,17 @@ const appCss = await readFile(new URL("../assets/app.css", pkg), "utf8");
 const axePath = fileURLToPath(new URL("storybook/node_modules/axe-core/axe.min.js", pkg));
 const THEMES = ["dark", "light", "retro", "uswds", "grid"];
 const ALLOWED = ["tokens/", "themes/", "assets/", "examples/html/"];
+
+/** Serious and critical axe findings; empty when the Storybook dependencies that provide axe are not installed. */
+async function violations(page) {
+  if (!existsSync(axePath)) return [];
+  await page.addScriptTag({ path: axePath });
+  return page.evaluate(async () =>
+    (await globalThis.axe.run(document, { resultTypes: ["violations"] })).violations
+      .filter(({ impact }) => impact === "serious" || impact === "critical")
+      .map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(" ")).join(", ")}`),
+  );
+}
 
 test("uses only package-relative local inputs", () => {
   const references = [
@@ -63,24 +74,12 @@ test("renders every theme with production token values, keyboard access and no a
         },
         { appCss, attributes },
       );
-      const actual = await consumer
-        .locator("#workspace")
-        .evaluate((element) => ({
-          background: getComputedStyle(element).backgroundColor,
-          color: getComputedStyle(element).color,
-        }));
+      const actual = await consumer.locator("#workspace").evaluate((element) => ({
+        background: getComputedStyle(element).backgroundColor,
+        color: getComputedStyle(element).color,
+      }));
       assert.deepEqual(actual, expected, theme);
-      if (existsSync(axePath)) {
-        await consumer.addScriptTag({ path: axePath });
-        const violations = await consumer.evaluate(async () =>
-          (await globalThis.axe.run(document, { resultTypes: ["violations"] })).violations
-            .filter(({ impact }) => impact === "serious" || impact === "critical")
-            .map(
-              ({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(" ")).join(", ")}`,
-            ),
-        );
-        assert.deepEqual(violations, [], theme);
-      }
+      assert.deepEqual(await violations(consumer), [], theme);
     }
     await consumer.reload();
     await consumer.keyboard.press("Tab");
@@ -93,11 +92,43 @@ test("renders every theme with production token values, keyboard access and no a
     await consumer.locator("button.primary").press("Enter");
     assert.equal(await consumer.locator("#title").getAttribute("aria-invalid"), "true");
     assert.equal(await consumer.evaluate(() => document.activeElement.id), "title");
-    await consumer.locator('[aria-pressed="false"]').press("Space");
+    const density = consumer.getByRole("group", { name: "Density" });
+    await density.getByRole("button", { name: "Compact" }).press("Space");
+    assert.equal(await density.locator('[aria-pressed="true"]').textContent(), "Compact");
+
+    const portfolio = consumer.getByRole("region", { name: "Portfolio" });
+    await portfolio.getByRole("button", { name: "List" }).click();
     assert.equal(
-      await consumer.locator('[role="group"] [aria-pressed="true"]').textContent(),
-      "Compact",
+      await consumer.locator("#portfolio-results").getAttribute("data-layout"),
+      "list",
+      "the layout toggle changes the results",
     );
+    await portfolio.getByRole("searchbox").fill("river");
+    assert.equal(await portfolio.getByRole("status").textContent(), "1 activity");
+    assert.equal(await portfolio.getByRole("listitem").count(), 1);
+    await portfolio.getByRole("searchbox").fill("zzz");
+    assert.equal(await portfolio.getByRole("status").textContent(), "No activities match.");
+    await portfolio.getByRole("searchbox").fill("");
+
+    const opener = consumer.getByRole("table").getByRole("button", { name: "Forest survey" });
+    await opener.press("Enter");
+    const drawer = consumer.getByRole("dialog", { name: "Forest survey" });
+    const focused = () => consumer.evaluate(() => document.activeElement.textContent.trim());
+    assert.equal(await focused(), "Close", "focus moves into the drawer");
+    assert.equal(await consumer.locator("#main").evaluate((element) => element.inert), true);
+    assert.deepEqual(await violations(consumer), [], "open drawer");
+    await consumer.keyboard.press("Tab");
+    assert.equal(await focused(), "Summary");
+    await consumer.keyboard.press("ArrowRight");
+    assert.equal(await focused(), "People", "arrow keys move between tabs");
+    assert.match(await drawer.getByRole("tabpanel").textContent(), /Ada Example/);
+    await consumer.keyboard.press("Tab");
+    await consumer.keyboard.press("Tab");
+    assert.equal(await focused(), "Close", "Tab cycles inside the drawer");
+    await consumer.keyboard.press("Escape");
+    assert.equal(await drawer.count(), 0);
+    assert.equal(await focused(), "Forest survey", "focus returns to the opener");
+    assert.equal(await consumer.locator("#main").evaluate((element) => element.inert), false);
     await consumer.setViewportSize({ width: 390, height: 844 });
     assert.equal(
       await consumer.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

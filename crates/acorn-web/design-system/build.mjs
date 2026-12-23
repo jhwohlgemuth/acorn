@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds the ACORN Workspace Design System foundations from the production workspace (WDS-03).
+ * Builds the ACORN Workspace Design System foundations from the production workspace.
  *
  * Reads `crates/acorn-web/assets/app.css` and the repository artwork, then writes:
  *
@@ -159,7 +159,7 @@ const THEMES = [
       reducedMotion: "Hover transitions are short color changes only.",
     },
     nonportable: [
-      "Retro component shapes (square corners, pixel borders) live in production selectors that WDS-04 recipes must describe.",
+      "Retro component shapes (square corners, pixel borders) live in production selectors that the component recipes describe only in part.",
     ],
   },
   {
@@ -239,7 +239,7 @@ const DERIVED = [
     selector: "button",
     property: "border-radius",
     themed: {
-      grid: ".workspace[data-theme=grid] :is(button,input,select,textarea)",
+      grid: ".workspace[data-theme=grid] :is(button,input,select,textarea,#home-actions a.home-docs)",
       retro:
         ".workspace[data-theme=retro] *,.workspace[data-theme=retro] *::before,.workspace[data-theme=retro] *::after",
       uswds: ".workspace[data-theme=uswds] *",
@@ -304,6 +304,9 @@ const DESCRIPTIONS = {
   ],
   "grid-edge": ["theme-accent", "Grid border color mixed from --grid-accent."],
 };
+
+/** Theme-level custom properties that only ACORN's own component rules use; they are not public tokens. */
+const PRIVATE_PROPERTIES = new Set(["grid-glow", "grid-glow-soft", "planning-plain-accent"]);
 
 const describe = (id) =>
   DESCRIPTIONS[id] ??
@@ -442,14 +445,18 @@ const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 // Build.
 // ---------------------------------------------------------------------------
 
+/** Reads a repository text file (CSS, SVG or license) with LF line endings, so a CRLF checkout builds the same bytes. */
+const readText = async (path) =>
+  (await readFile(join(REPO, path), "utf8")).replaceAll("\r\n", "\n");
+
 /** Returns the distribution as a sorted Map of package-relative path to bytes. */
 async function build() {
-  const css = await readFile(join(REPO, APP_CSS), "utf8");
+  const css = await readText(APP_CSS);
   const rules = topLevelRules(css);
   const custom = (values) =>
     Object.fromEntries(
       Object.entries(values)
-        .filter(([name]) => name.startsWith("--"))
+        .filter(([name]) => name.startsWith("--") && !PRIVATE_PROPERTIES.has(name.slice(2)))
         .map(([name, value]) => [name.slice(2), value]),
     );
   const themeValues = THEMES.map((theme) => ({
@@ -494,6 +501,12 @@ async function build() {
       .map((selector) => pickValue(spec, selector))
       .filter(Boolean)
       .at(-1);
+  for (const spec of DERIVED)
+    for (const [theme, selector] of Object.entries(spec.themed ?? {}))
+      if (!pickValue(spec, selector))
+        throw new Error(
+          `${APP_CSS}: ${theme} ${spec.id} selector ${selector} has no ${spec.property}`,
+        );
   const derivedTokens = DERIVED.map((spec) => {
     const value = pickValue(spec, spec.selector);
     if (!value) throw new Error(`${APP_CSS}: ${spec.selector} has no ${spec.property}`);
@@ -567,9 +580,9 @@ async function build() {
 
   const assetSpecs = [...STATIC_ASSETS, ...(await oakleyAssets())];
   const files = new Map();
-  for (const spec of assetSpecs) files.set(spec.to, await readFile(join(REPO, spec.from)));
+  for (const spec of assetSpecs) files.set(spec.to, Buffer.from(await readText(spec.from)));
   for (const license of LICENSES)
-    files.set(license.path, await readFile(join(REPO, license.source)));
+    files.set(license.path, Buffer.from(await readText(license.source)));
   const assets = assetSpecs.map(({ id, kind, from, to, license, provenance, alt }) => ({
     id,
     kind,
@@ -740,7 +753,7 @@ async function write(files) {
   }
 }
 
-export { build, distributionErrors, networkReferences, recipeErrors, topLevelRules };
+export { build, distributionErrors, networkReferences, recipeErrors, staleErrors, topLevelRules };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const check = process.argv.includes("--check");

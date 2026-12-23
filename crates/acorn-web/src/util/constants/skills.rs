@@ -3,7 +3,7 @@ use acorn_schema::agent::Harness;
 
 /// Workflows and operating contract of the ACORN research metadata skill.
 pub const ACORN_GUIDE: Guide = Guide {
-    categories: &["Validate", "Convert", "Inspect", "Review"],
+    categories: &["Validate", "Convert", "Inspect", "Review", "Build"],
     contract: &[
         Commitment {
             detail: "Generate the schema and read current --help before relying on fields, standards, flags or output paths. Never work from a remembered sample.",
@@ -136,6 +136,78 @@ pub const ACORN_GUIDE: Guide = Guide {
             slug: "diff",
             title: "Review changes",
             tool: Some("diff"),
+        },
+        Workflow {
+            category: "Build",
+            description: "Start a Rust command-line app with ACORN's design decisions, lints and tests in place.",
+            icon: "code",
+            prompt: "Use $acorn to start a new Rust command-line app that follows ACORN's design decisions and passes its quality gates.",
+            slug: "new-cli",
+            title: "Start a CLI app",
+            tool: None,
+        },
+        Workflow {
+            category: "Build",
+            description: "Start with the app shell: sidebar, header and content area, with every theme working.",
+            icon: "panel",
+            prompt: "Use $acorn to scaffold a web app with the LEAF design system. Start with the layout only: a sidebar, a header, a content area and a Home page, working in every LEAF theme and on a phone. Ask me for the app's name and its main pages first.",
+            slug: "leaf-app",
+            title: "Scaffold a LEAF app",
+            tool: None,
+        },
+        Workflow {
+            category: "Build",
+            description: "Add a page to a LEAF app, with its sidebar link, address and heading.",
+            icon: "file",
+            prompt: "Use $acorn to add a page to this LEAF app. Reuse the existing layout, add its sidebar link, and give it its own address, title and heading. Ask me what the page is for first.",
+            slug: "leaf-page",
+            title: "Add a page",
+            tool: None,
+        },
+        Workflow {
+            category: "Build",
+            description: "Split a busy page into tabs that work from the keyboard.",
+            icon: "portfolio",
+            prompt: "Use $acorn to split this LEAF page into tabs. Follow the LEAF tabs recipe, including arrow keys, Home and End, and suggest tab names before changing the page.",
+            slug: "leaf-tabs",
+            title: "Add tabs",
+            tool: None,
+        },
+        Workflow {
+            category: "Build",
+            description: "List records in a table and open each one in a details drawer.",
+            icon: "list",
+            prompt: "Use $acorn to add a table of records to this LEAF app and open each record in a details drawer. Include an empty state, and return focus to the row when the drawer closes.",
+            slug: "leaf-records",
+            title: "Add a table with details",
+            tool: None,
+        },
+        Workflow {
+            category: "Build",
+            description: "Add a form with labeled fields and clear error messages.",
+            icon: "format",
+            prompt: "Use $acorn to add a form to this LEAF app. Follow the LEAF research intake form pattern, with labeled fields, a linked message for each error and a status message after submitting. Ask me which fields it needs first.",
+            slug: "leaf-form",
+            title: "Add a form",
+            tool: None,
+        },
+        Workflow {
+            category: "Build",
+            description: "Show locations on a map with layer controls and a matching table.",
+            icon: "globe",
+            prompt: "Use $acorn to add a geospatial page to this LEAF app. Show my locations on a map with LEAF layer controls, and list the same locations in a table. Recommend a map library and ask before adding it.",
+            slug: "leaf-map",
+            title: "Add a geospatial page",
+            tool: None,
+        },
+        Workflow {
+            category: "Build",
+            description: "Let people choose a theme and keep their choice for the next visit.",
+            icon: "settings",
+            prompt: "Use $acorn to add a settings page to this LEAF app. Let people choose any LEAF theme, apply it immediately and remember it for their next visit.",
+            slug: "leaf-settings",
+            title: "Add a settings page",
+            tool: None,
         },
     ],
 };
@@ -700,7 +772,7 @@ pub const SKILLS: [(&str, &str, &str, &str); 4] = [
     (
         "acorn",
         "ACORN",
-        "Research metadata workflows for your agent. Use for authoring, validating, linking, and transforming research activity data and metadata. Covers schema-aware checks, identifier handling, FAIR alignment, format normalization, and artifact generation with the ACORN app and browser workspace—aimed at making research documentation more sustainable, reproducible, and useful.",
+        "Research metadata workflows for your agent. Use for authoring, validating, linking, and transforming research activity data and metadata. Covers schema-aware checks, identifier handling, FAIR alignment, format normalization, and artifact generation with the ACORN app and browser workspace—aimed at making research documentation more sustainable, reproducible, and useful. Also starts new command-line apps to ACORN conventions and builds pages with LEAF, the workspace design system.",
         "crates/acorn-cli/assets/skills/acorn",
     ),
     (

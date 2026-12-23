@@ -1,0 +1,12 @@
+id: implicit-new-cli
+name: Discover ACORN for a new command-line app
+inputs:
+  prompt: "Start a new Rust command-line app that follows the same design decisions and quality checks as the ACORN CLI."
+expected:
+  should_trigger: true
+graders:
+  - type: skill_invocation
+    name: acorn-invoked
+    config:
+      required_skills: [acorn]
+      mode: any_order

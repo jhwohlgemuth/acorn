@@ -100,12 +100,12 @@
     {
       "id": "npm-wrapper",
       "required": false,
-      "decisionPhase": "WDS-06"
+      "offered": false
     },
     {
       "id": "oci-wrapper",
       "required": false,
-      "decisionPhase": "WDS-06"
+      "offered": true
     }
   ]
 }

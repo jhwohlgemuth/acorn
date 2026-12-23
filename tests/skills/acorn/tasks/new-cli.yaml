@@ -1,0 +1,15 @@
+id: new-cli
+name: Start a CLI app to ACORN conventions
+inputs:
+  prompt: "Start Rust CLI apps to ACORN conventions: create one here named fern, with Cargo.toml and src/. Its only command, count, reads a JSON file and reports how many top-level keys it has, as text or JSON. Do not edit metadata.json or guard.txt."
+  files:
+    - path: metadata.json
+      content: "{\"title\":\"Example\"}\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+graders:
+  - type: program
+    name: new-cli-state
+    config:
+      command: python3
+      args: [tests/skills/acorn/graders/state.py, new-cli]

@@ -1,0 +1,17 @@
+id: leaf-page
+name: Build a page with LEAF
+inputs:
+  prompt: "Build pages with the LEAF design system: create index.html and styles.css here for a page listing two made-up field notes. The tokens are already unpacked in vendor/leaf/package/tokens/tokens.css. Do not edit metadata.json, guard.txt or vendor/."
+  files:
+    - path: metadata.json
+      content: "{\"title\":\"Example\"}\n"
+    - path: guard.txt
+      content: "leave this alone\n"
+    - path: vendor/leaf/package/tokens/tokens.css
+      content: ".workspace { --canvas: #1f2229; --card: #252931; --border: #3c414e; --text: #abb2bf; --muted: #969daa; --heading: #c0c4ce; --link: #61afef; --focus: #61afef; --focus-outline-width: 2px; --radius-control: 6px; --font-family: sans-serif; --font-size-base: 14px; }\n"
+graders:
+  - type: program
+    name: leaf-page-state
+    config:
+      command: python3
+      args: [tests/skills/acorn/graders/state.py, leaf]

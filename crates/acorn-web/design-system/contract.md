@@ -1,11 +1,12 @@
 # ACORN Workspace Design System publication contract
 
-Status: frozen by WDS-01 on 2026-12-12. This contract defines the first publishable boundary; later phases may add artifacts within it but must not silently widen the runtime guarantee.
+Status: frozen on 2026-12-12; amended on 2026-12-22, before any release, to drop Graph and Terminal from the first release and record the distribution formats. This contract defines the first publishable boundary; later releases may add artifacts within it but must not silently widen the runtime guarantee.
 
 ## Identity and maturity
 
 - Logical package ID: `acorn-workspace-design-system`.
 - Product name: **ACORN Workspace Design System**.
+- Code name: **LEAF** (Layouts and Elements for Accessible Frontends). Use it in prose; it is not a package, schema or CSS identifier. The `leaf` asset is unrelated artwork.
 - Initial maturity: pre-1.0. A published package still uses semantic versioning; `0.y.z` does not make breaking changes implicit.
 - Source of truth: the reviewed files under `crates/acorn-web/design-system/` plus generated artifacts whose inputs and build command are named in the distribution manifest.
 - Application relationship: the package is produced from ACORN Web/Desktop presentation assets, but it is versioned independently from the ACORN application.
@@ -80,14 +81,16 @@ A patch may correct documentation, provenance, metadata, or presentation defects
 
 Consumers may depend on schema major versions and package semver ranges. Drift checks compare IDs and semantics, not only file bytes.
 
+`scripts/check-drift.mjs` applies these rules to the last release recorded in `released.json`. Removing or changing a public ID, selector, state, role, element, key or exported path is breaking, and so is a larger minimum size. Additions and changed token values need a minor version. Any other change to packaged content needs a patch. It cannot judge prose, so a reviewer must still decide whether reworded requirements are breaking.
+
 ## Distribution formats and channels
 
 Every release produces one canonical static directory and one deterministic archive of that directory. Registry channels may wrap the same bytes:
 
 - downloadable archive: required;
 - static Storybook/Pages view: required;
-- npm package: eligible wrapper, subject to the WDS-06 channel decision;
-- OCI artifact: eligible wrapper, subject to the WDS-06 channel decision.
+- OCI artifact: built as an image layout whose only layer is the archive;
+- npm package: not offered.
 
 A wrapper must not add files outside the canonical allowlist or alter checksummed content. External publication requires explicit authorization. Local builds may produce an unpublished release candidate.
 
@@ -117,7 +120,7 @@ Storybook interaction and axe results are supporting evidence only. They do not 
 
 ## Consumer fixture acceptance
 
-The HTML and Dioxus fixtures must reproduce representative workspace chrome, forms, cards, tables, tabs, a drawer, Portfolio, Graph, and command/Terminal-shaped patterns. They must:
+The HTML and Dioxus fixtures must reproduce representative workspace chrome, forms, cards, tables, tabs, a drawer and Portfolio. Graph and Terminal patterns are outside the first release because they have no recipes; an example must not invent them. The fixtures must:
 
 - install or copy only the public distribution;
 - run without ACORN application imports or network assets;
@@ -137,4 +140,4 @@ When artifacts disagree, the precedence order is:
 4. consumer examples;
 5. Storybook and prose documentation.
 
-The current catalog and Storybook predate this contract. Their known gaps are recorded in [`publication-audit.md`](publication-audit.md) and are not public guarantees until the later WDS phases reconcile them.
+The current catalog and Storybook predate this contract. Their known gaps are recorded in [`publication-audit.md`](publication-audit.md) and are not public guarantees unless this contract or a recipe states them.

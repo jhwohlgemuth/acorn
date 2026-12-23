@@ -207,7 +207,7 @@ impl IconName {
     pub(crate) fn uswds_symbol(self) -> Option<&'static str> {
         match self {
             | Self::Alert => Some("warning"),
-            | Self::Book => Some("menu_book"),
+            | Self::Book | Self::Docs => Some("menu_book"),
             | Self::Bookmark => Some("bookmark"),
             | Self::Building | Self::GraphOrganization => Some("account_balance"),
             | Self::Calendar => Some("calendar_today"),
@@ -220,7 +220,6 @@ impl IconName {
             | Self::Copy => Some("content_copy"),
             | Self::Database => Some("storage"),
             | Self::Diff => Some("difference"),
-            | Self::Docs => Some("menu_book"),
             | Self::Download => Some("file_download"),
             | Self::Expand => Some("unfold_more"),
             | Self::External => Some("launch"),

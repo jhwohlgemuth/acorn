@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds the versioned ACORN Workspace Design System distributions (WDS-06):
+ * Builds the versioned ACORN Workspace Design System distributions:
  *
  * - `<id>-<version>.tar.gz`: deterministic archive of the allowlisted package files under `package/`,
  *   including `package/dist-metadata.json` (version, schema versions, per-file SHA-256);
@@ -13,6 +13,7 @@
  *
  *   node crates/acorn-web/design-system/scripts/package.mjs [--out target/design-system] [--storybook <static-dir>]
  */
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
@@ -25,6 +26,7 @@ const REPO = join(HERE, "..", "..", "..");
 /** Files and directories that make up the package; everything else in design-system/ stays out. */
 export const ALLOWLIST = [
   "AGENTS.md",
+  "CHANGELOG.md",
   "README.md",
   "agent-manifest.json",
   "components.json",
@@ -73,7 +75,7 @@ async function walk(dir) {
 }
 
 /** Reads the allowlisted files (plus optional Storybook static output under `storybook/`). */
-async function packageFiles(storybook) {
+export async function packageFiles(storybook) {
   const paths = (
     await Promise.all(
       ALLOWLIST.map(async (entry) =>
@@ -101,16 +103,25 @@ async function packageFiles(storybook) {
   return new Map([...own, ...book].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
+/** The commit the package was built from, marked when tracked design-system files differ from it. */
+function sourceRevision() {
+  const git = (...args) => execFileSync("git", args, { cwd: HERE, encoding: "utf8" }).trim();
+  const modified = git("status", "--porcelain", "--", ".") !== "";
+  return `${git("rev-parse", "HEAD")}${modified ? "+modified" : ""}`;
+}
+
 /** Builds every distribution as a Map of output-relative path to bytes. */
 export async function distributions({ storybook } = {}) {
   const pkg = JSON.parse(await readFile(join(HERE, "package.json"), "utf8"));
   const agent = JSON.parse(await readFile(join(HERE, "agent-manifest.json"), "utf8"));
   const files = await packageFiles(storybook);
   const base = `${pkg.name}-${pkg.version}`;
+  const revision = sourceRevision();
   const metadata = {
     id: pkg.name,
     version: pkg.version,
     license: pkg.license,
+    sourceRevision: revision,
     schemas: agent.schemas,
     storybook: Boolean(storybook),
     files: Object.fromEntries([...files].map(([path, bytes]) => [path, sha256(bytes)])),
@@ -143,6 +154,7 @@ export async function distributions({ storybook } = {}) {
     annotations: {
       "org.opencontainers.image.title": pkg.name,
       "org.opencontainers.image.version": pkg.version,
+      "org.opencontainers.image.revision": revision,
       "org.opencontainers.image.description": pkg.description,
       "org.opencontainers.image.licenses": pkg.license,
     },

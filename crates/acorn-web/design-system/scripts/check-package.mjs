@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Verifies the WDS-06 distributions written by package.mjs: reproducibility, checksums, the export
+ * Verifies the distributions written by package.mjs: reproducibility, checksums, the export
  * allowlist, per-file metadata, licenses, no private or remote references, the OCI layout, and a
  * clean install of the archive that the HTML consumer (and optionally the Dioxus consumer) can use.
  *
@@ -56,6 +56,11 @@ const foundations = JSON.parse(contents.get("package/tokens/foundations.json").t
 check(
   metadata.version === pkg.version && agent.package.version === pkg.version,
   "version mismatch between package.json, agent manifest and metadata",
+);
+check(/^[0-9a-f]{40}(\+modified)?$/.test(metadata.sourceRevision), "missing source revision");
+check(
+  pkg.version.includes("-") || !metadata.sourceRevision.endsWith("+modified"),
+  "a release version must be built from committed files",
 );
 check(archiveName === `${pkg.name}-${pkg.version}.tar.gz`, `archive name ${archiveName}`);
 for (const [path, bytes] of contents) {

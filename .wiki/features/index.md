@@ -35,7 +35,7 @@ RDO is the highest-priority plan as of 2026-12-19. See the [portfolio review](..
 - [Power Automate Teams workflow bot](powerautomate-teams-bot/index.md) — Owner-only slice exists; PAB-02 interaction/privacy gate then governed solution, durable effects and pilot release.
 - [Intake approval pilot acceptance and cutover](powerapps-jsonl-intake/approval-release/index.md) — Participant/usability, role denial and real service-fault evidence before explicitly approved cutover.
 - [Shared Power Platform intake deployment](powerapps-jsonl-intake/shared-deployment/index.md) — PA-41A and named environment, owners, DLP/licensing/roles/storage policy before shared deployment.
-- [Windows acornd service, bundle, and acceptance](acornd-windows.md) — Windows SCM, registration and local control are accepted; Linux-CI MSVC bundle build (ACDW-35), signing, activation and SSH remain.
+- [Windows acornd service, bundle, and acceptance](acornd-windows.md) — Windows SCM, registration, local control and the signed release bundle are accepted; signed activation and SSH remain.
 - [Headless CI SharePoint JSONL download](sharepoint-headless-ci-download/index.md) — Shared auth exists; SPD-26 accepted capture/native handoff and tenant federation approval precede HCI.
 
 ## Acceptance and deferred work

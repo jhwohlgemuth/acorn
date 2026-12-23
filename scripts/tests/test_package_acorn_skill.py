@@ -64,7 +64,10 @@ class PackageTests(unittest.TestCase):
             output.mkdir()
             target = Path(folder) / "user-file"
             target.write_bytes(b"preserve")
-            (output / "SKILL.md").symlink_to(target)
+            try:
+                (output / "SKILL.md").symlink_to(target)
+            except OSError:
+                self.skipTest("symlinks unavailable")
             with self.assertRaises(ValueError):
                 PACKAGER.stage(output, {"SKILL.md": b"new"})
             self.assertEqual(target.read_bytes(), b"preserve")

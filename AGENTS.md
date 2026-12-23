@@ -53,6 +53,7 @@ ACORN (Accessible Content Optimization for Research Needs) is a Rust CLI and lib
 - Network code respects the `offline` flag and uses `acorn-lib` I/O utilities.
 - Host-only code is feature-gated (`std`, `net`, and others in `crates/acorn-lib/Cargo.toml`); keep `make check-wasm` passing.
 - After changing browser workspace files (anything under `crates/acorn-web/`, including `assets/`, `geospatial/` and `scripts/`), run the build and browser-test steps of `make web-pages-check`: `MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" make web-pages WEB_BASE_PATH=/acorn`, then the same for `make web-test-pages`. Skip its first step, `web-stop`, which stops the user's local web servers; run `web-pages-check` itself only when asked. A smoke failure that appears only some of the time is a race to fix, not a run to repeat.
+- A browser workspace UI change (markup, styles, themes, states, keyboard behavior or artwork) also changes Storybook and the published LEAF design system. Update them in the same change by following [When the workspace UI changes](./crates/acorn-web/design-system/README.md#when-the-workspace-ui-changes), then run `make design-check`. It does not detect specimen markup or recipe text that no longer matches the app.
 - Update `ARCHITECTURE.md` for structural changes, `README.md` for user-facing features, and this file when a new always-on rule emerges.
 
 ## Commands

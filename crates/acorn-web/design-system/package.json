@@ -1,6 +1,6 @@
 {
   "name": "acorn-workspace-design-system",
-  "version": "0.1.0-candidate",
+  "version": "0.1.0",
   "private": true,
   "description": "ACORN Workspace Design System: tokens, themes, assets, recipes and agent guidance (presentation only, no ACORN runtime).",
   "license": "MIT AND Apache-2.0 AND CC0-1.0",
@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "package": "node scripts/package.mjs",
-    "check": "node build.mjs --check && node scripts/check-package.mjs"
+    "check": "node build.mjs --check && node scripts/check-drift.mjs && node scripts/check-package.mjs"
   },
   "engines": {
     "node": ">=22"

@@ -1146,7 +1146,7 @@ fn test_planning_bookmarks_arranged_follow_overview_order_and_filters() {
         },
     )
     .unwrap();
-    let [first, second, third] = [&by_title[0], &by_title[1], &by_title[2]].map(|row| row.plan);
+    let [first, second, third] = by_title.first_chunk::<3>().expect("three plans by title").each_ref().map(|row| row.plan);
     let phase = first.phases.first().expect("first plan by title has phases").id.to_string();
     let saved = [
         Bookmark::plan(first.id.as_str()),

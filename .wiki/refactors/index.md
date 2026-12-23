@@ -14,7 +14,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [Establish the CLI composition boundary](core/cli-composition-boundary.md) — Parser/startup/request/dispatch/exit composition remains coupled; desktop DTOs do not close it.
 - [Resolve workspace dependency audit findings](workspace-dependency-audit.md) — triaged 2026-12-13: 57 unignored entries; AUD-03 (stale ignores) ready; AUD-02 (compatible lockfile updates, 35 entries) ready; major upgrades follow.
 - [Modular web and desktop themes with complete Retro settings coverage](modular-app-themes/index.md) — Rebaseline current production, extract all five appearances into generated packages, and preserve route/control visuals across browser and native hosts.
-- [Publish the ACORN workspace design system](published-workspace-design-system.md) — The schemas are frozen. WDS-03 can package production-derived tokens, themes, assets, component/pattern recipes, Storybook and agent guidance for downstream apps.
+- [Publish the ACORN workspace design system](published-workspace-design-system.md) — The package and its drift gates are done. WDS-08 publishes 0.1.0 through a manual GitLab job.
 - [Review and harden the ZON codec](zon-codec-hardening.md) — Grammar/escaping consolidation, conformance/property tests and measured parser decisions remain.
 - [Coordinate incremental builds and reload development](blaze-development-pilot/index.md) — Isolated Blaze qualification/measurements and daemon/function reload pilots remain; Cargo stays authoritative.
 - [Isolate GitLab CI test and reporting runners](ci-runner-pools.md) — RUN-01 needs runner administration and capacity; config/token/build-volume isolation unverified.

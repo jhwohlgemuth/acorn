@@ -15,6 +15,8 @@ The command writes the bundled `SKILL.md` into ACORN's platform cache directory,
 
 The extracted skill gives compatible AI agents a current, task-oriented guide to ACORN's schemas, commands, dry-run conventions, artifact checks, and offline behavior. It directs agents to verify syntax against the installed CLI or generated command help instead of inventing fields and flags.
 
+The complete skill archive also helps an agent start a new Rust command-line app that follows ACORN's design decisions and quality checks, and scaffold web apps and add pages to them with LEAF (Layouts and Elements for Accessible Frontends), the design system of the ACORN browser workspace. These guides are separate reference files, so they need the archive described below, not only the `SKILL.md` that `acorn skill` extracts.
+
 `acorn skill` does not launch an agent, invoke a model, or grant access to files and services. It produces instructions that a user can load into a compatible agent under that agent's existing permissions.
 
 ## Release-matched bundles

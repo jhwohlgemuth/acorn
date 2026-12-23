@@ -150,7 +150,6 @@ publish-acornd-links:
   resource_group: gitlab-releases
   variables:
     ACORND_WINDOWS_TARGET: x86_64-pc-windows-msvc
-    GLAB_ENABLE_CI_AUTOLOGIN: "true"
   needs:
     - job: prepare-environment
       artifacts: true
@@ -161,6 +160,8 @@ publish-acornd-links:
   rules:
     - if: '$CI_COMMIT_TAG != null && $IS_VERSION_TAGGED && $ACORND_SIGNING_KEY && $ACORND_SIGNING_PASSPHRASE'
   script:
+    # The pinned glab does not match the git remote to this host through GLAB_ENABLE_CI_AUTOLOGIN.
+    - glab auth login --job-token "${CI_JOB_TOKEN}" --hostname "${CI_SERVER_FQDN}" --api-protocol "${CI_SERVER_PROTOCOL}"
     - |
       glab release upload "${CI_COMMIT_TAG}" --assets-links "[
         {\"name\":\"acornd v${PKG_VERSION} (Linux x86_64 bundle)\",\"url\":\"${PKG_REGISTRY_URL}/${DEFAULT_TARGET}/v${PKG_VERSION}/acornd-v${PKG_VERSION}-${DEFAULT_TARGET}.tar.gz\"},

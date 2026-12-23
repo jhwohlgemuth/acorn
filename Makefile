@@ -375,8 +375,11 @@ cover-cli: ## Run scoped coverage analysis for acorn-cli.
 cover-lib: ## Run scoped coverage analysis for acorn-lib.
 	@cargo tarpaulin $(COVER_JOBS) -p acorn-lib $(COVER_ARGS)
 
-design-package: ## Build the design-system archive, OCI layout and checksums in target/design-system (nothing is uploaded).
+design-check: ## Check that the design-system package matches the workspace and its version (no browser needed).
 	@node crates/acorn-web/design-system/build.mjs --check
+	@node crates/acorn-web/design-system/scripts/check-drift.mjs
+
+design-package: design-check ## Build the design-system archive, OCI layout and checksums in target/design-system (nothing is uploaded).
 	@npm --prefix crates/acorn-web/design-system/storybook ci --ignore-scripts
 	@npm --prefix crates/acorn-web/design-system/storybook run build -- --output-dir "$(CURDIR)/target/design-system-storybook"
 	@node crates/acorn-web/design-system/scripts/package.mjs --storybook target/design-system-storybook
@@ -760,7 +763,7 @@ web-build: web-cli web-map web-prepare ## Build the release browser and verify i
 	@python3 scripts/package-skills.py --output $(WEB_PUBLIC)/skills --check
 	@node crates/acorn-web/scripts/check-package.mjs $(WEB_PUBLIC)
 
-web-check: web-prepare ## Check browser Rust, WASM portability, formatting and lint.
+web-check: design-check web-prepare ## Check browser Rust, WASM portability, formatting and lint.
 	@python3 crates/acorn-web/scripts/rust.py cargo fmt -p acorn-web -- --check
 	@python3 crates/acorn-web/scripts/rust.py cargo check -p acorn-web --target wasm32-unknown-unknown
 	@python3 crates/acorn-web/scripts/rust.py cargo clippy -p acorn-web --all-targets -- -D warnings
@@ -819,6 +822,7 @@ web-pages: web-build ## Build static Pages assets, the design Storybook, the mdB
 
 web-pages-check: web-stop ## Stop local web servers, then run the Pages publication check, build, and browser tests.
 	@$(MAKE) check-release-apps
+	@$(MAKE) design-check
 	@MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" $(MAKE) web-pages WEB_BASE_PATH=/acorn
 	@MSYS2_ARG_CONV_EXCL="WEB_BASE_PATH=" $(MAKE) web-test-pages WEB_BASE_PATH=/acorn
 
@@ -862,6 +866,7 @@ web-test-engines: ## Smoke-test browser effects in Firefox and WebKit (install t
 
 web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and playwright install first).
 	@$(MAKE) storybook-test
+	@npm --prefix crates/acorn-web run test:design-system
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/template-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/editor-app-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/tab-sync-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"

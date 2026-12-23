@@ -15,6 +15,7 @@
     <a class="brand" href="#main"><img src="../../assets/themes/dark/app-icon.svg" alt="" width="28" height="28"><span>SAMPLE</span></a>
     <a class="nav-item" href="#main" aria-current="page">Home</a>
     <a class="nav-item" href="#activities">Activities</a>
+    <a class="nav-item" href="#portfolio">Portfolio</a>
     <a class="nav-item" href="#settings">Settings</a>
   </nav>
   <main id="main" tabindex="-1">
@@ -38,10 +39,24 @@
         <caption class="muted">Synthetic sample activities</caption>
         <thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Updated</th></tr></thead>
         <tbody>
-          <tr><td>Forest survey</td><td><span class="badge" data-status="active">Active</span></td><td>2026-11-02</td></tr>
-          <tr><td>River observations</td><td><span class="badge" data-status="completed">Completed</span></td><td>2026-10-14</td></tr>
+          <tr><td><button type="button" class="link" data-record="forest">Forest survey</button></td><td><span class="badge" data-status="active">Active</span></td><td>2026-11-02</td></tr>
+          <tr><td><button type="button" class="link" data-record="river">River observations</button></td><td><span class="badge" data-status="completed">Completed</span></td><td>2026-10-14</td></tr>
         </tbody>
       </table>
+    </section>
+    <section class="card" aria-labelledby="portfolio-heading" id="portfolio">
+      <h2 id="portfolio-heading">Portfolio</h2>
+      <label class="field" for="search">Search activities</label>
+      <input id="search" type="search" autocomplete="off">
+      <div class="choice-bar" role="group" aria-label="Layout">
+        <button type="button" aria-pressed="true" data-layout="tiles">Tiles</button>
+        <button type="button" aria-pressed="false" data-layout="list">List</button>
+      </div>
+      <p id="portfolio-count" class="muted" role="status">2 activities</p>
+      <ul class="portfolio" id="portfolio-results" data-layout="tiles">
+        <li><button type="button" data-record="forest"><strong>Forest survey</strong><span class="badge" data-status="active">Active</span></button></li>
+        <li><button type="button" data-record="river"><strong>River observations</strong><span class="badge" data-status="completed">Completed</span></button></li>
+      </ul>
     </section>
     <section class="card" aria-labelledby="form-heading">
       <h2 id="form-heading">New activity</h2>
@@ -69,6 +84,18 @@
       </div>
     </section>
   </main>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-heading" hidden>
+    <header class="drawer-header">
+      <h2 id="drawer-heading">Activity</h2>
+      <button type="button" id="drawer-close">Close</button>
+    </header>
+    <div class="tabs" role="tablist" aria-label="Activity details">
+      <button type="button" role="tab" id="tab-summary" aria-controls="panel-summary" aria-selected="true">Summary</button>
+      <button type="button" role="tab" id="tab-people" aria-controls="panel-people" aria-selected="false" tabindex="-1">People</button>
+    </div>
+    <div role="tabpanel" id="panel-summary" aria-labelledby="tab-summary" tabindex="0"><p></p></div>
+    <div role="tabpanel" id="panel-people" aria-labelledby="tab-people" tabindex="0" hidden><p></p></div>
+  </aside>
 </div>
 </body>
 </html>
