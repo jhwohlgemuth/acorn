@@ -30,6 +30,16 @@ fn test_codex_is_unchanged() {
     );
 }
 #[test]
+fn test_contract_link_replaces_bare_address() {
+    let linked = Guide::find("acorn")
+        .contract
+        .iter()
+        .filter_map(|commitment| commitment.linked_detail())
+        .map(|(before, label, url, _)| (before, label, url))
+        .collect::<Vec<_>>();
+    assert_eq!(linked, [("In the ", "ACORN web app", "https://www.jasonwohlgemuth.com/acorn/")]);
+}
+#[test]
 fn test_copilot_moves_slash_command_to_start() {
     assert_eq!(
         Harness::Copilot.prompt("Use $planning to review the portfolio.", "planning"),

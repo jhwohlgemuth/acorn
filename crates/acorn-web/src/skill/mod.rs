@@ -86,7 +86,13 @@ fn OperatingContract(id: String) -> Element {
             p { class: "small muted", "The rules this skill follows whenever an agent runs it." }
             div { class: "contract-grid",
                 for commitment in contract.iter() {
-                    article { key: "{commitment.title}", class: "contract-item", h3 { span { class: "contract-icon", Icon { name: commitment.icon } } "{commitment.title}" } p { "{commitment.detail}" } }
+                    article { key: "{commitment.title}", class: "contract-item", h3 { span { class: "contract-icon", Icon { name: commitment.icon } } "{commitment.title}" } p {
+                        if let Some((before, label, url, after)) = commitment.linked_detail() {
+                            "{before}"
+                            a { href: url, target: "_blank", rel: "noopener noreferrer", "{label}" }
+                            "{after}"
+                        } else { "{commitment.detail}" }
+                    } }
                 }
             }
         }
