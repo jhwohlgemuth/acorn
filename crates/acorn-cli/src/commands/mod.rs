@@ -468,13 +468,18 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                 enrich,
                 resolve,
                 citation_format,
+                scrape,
                 standard,
                 text,
                 verbose,
                 ..
             } = arguments.as_ref();
-            match initialize_database(config).await {
-                | Ok(()) => {
+            let prepared = match gather::Scrape::from_args(scrape, offline) {
+                | Ok(scrape) => initialize_database(config).await.map(|()| scrape),
+                | Err(why) => Err(why),
+            };
+            match prepared {
+                | Ok(scrape) => {
                     let remote = osti.as_ref().map(|view| {
                         let organization = lab.map(|value| value.to_string()).or_else(|| organization.clone());
                         let organization_role = lab.map_or_else(
@@ -533,7 +538,7 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                             remote,
                         },
                     };
-                    gather::run(options, watch).await
+                    gather::run(options, watch, scrape).await
                 }
                 | Err(why) => Err(why),
             }

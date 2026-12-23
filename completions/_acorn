@@ -2129,6 +2129,16 @@ yaml\:"YAML"))' \
 '-s+[Metadata standard to validate against]:STANDARD:_default' \
 '--standard=[Metadata standard to validate against]:STANDARD:_default' \
 '*--text=[Literal text to inspect; may be repeated]:TEXT:_default' \
+'*--selector=[Map one field to a CSS selector; may be repeated for different fields]:FIELD=CSS:_default' \
+'*--attribute=[Read an HTML attribute instead of the text of a selected field]:FIELD=NAME:_default' \
+'*--require=[Fail when a selected field has no value; may be repeated]:FIELD:_default' \
+'--inference=[Ask a model to propose values for required fields that selectors left empty]:PROVIDER:((ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
+openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
+'--model=[Model used with \`--inference\`]:MODEL:_default' \
+'--base-url=[OpenAI-compatible base URL; overrides \`OPENAI_SERVER_HOST\`]:URL:_default' \
+'--endpoint-mode=[OpenAI-compatible endpoint shape]:MODE:((chat-completions\:"Use \`POST /v1/chat/completions\`"
+responses\:"Use \`POST /v1/responses\`"))' \
+'--timeout=[Maximum time for each model request, up to 10 minutes]:DURATION:_default' \
 '--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
 native\:"Require native filesystem notifications"
 poll\:"Poll local and network sources"))' \
@@ -2141,6 +2151,7 @@ poll\:"Poll local and network sources"))' \
 '(--format -o --output --raw)-t[Use compact check output and suppress the discovery table]' \
 '(--format -o --output --raw)--terse[Use compact check output and suppress the discovery table]' \
 '--resolve[Resolve supported identifiers through their metadata providers]' \
+'(--enrich --filter -i --ignore --max-depth -m --merge-request --osti --raw -s --standard --text)--scrape[Extract research activity fields from HTML pages with explicit CSS selectors]' \
 '*-v[Increase logging verbosity]' \
 '*--verbose[Increase logging verbosity]' \
 '(-v --verbose)*-q[Decrease logging verbosity]' \
@@ -2202,6 +2213,16 @@ yaml\:"YAML"))' \
 '-s+[Metadata standard to validate against]:STANDARD:_default' \
 '--standard=[Metadata standard to validate against]:STANDARD:_default' \
 '*--text=[Literal text to inspect; may be repeated]:TEXT:_default' \
+'*--selector=[Map one field to a CSS selector; may be repeated for different fields]:FIELD=CSS:_default' \
+'*--attribute=[Read an HTML attribute instead of the text of a selected field]:FIELD=NAME:_default' \
+'*--require=[Fail when a selected field has no value; may be repeated]:FIELD:_default' \
+'--inference=[Ask a model to propose values for required fields that selectors left empty]:PROVIDER:((ollama\:"Call an Ollama server through its OpenAI-compatible HTTP API"
+openai\:"Call an OpenAI-compatible HTTP endpoint"))' \
+'--model=[Model used with \`--inference\`]:MODEL:_default' \
+'--base-url=[OpenAI-compatible base URL; overrides \`OPENAI_SERVER_HOST\`]:URL:_default' \
+'--endpoint-mode=[OpenAI-compatible endpoint shape]:MODE:((chat-completions\:"Use \`POST /v1/chat/completions\`"
+responses\:"Use \`POST /v1/responses\`"))' \
+'--timeout=[Maximum time for each model request, up to 10 minutes]:DURATION:_default' \
 '--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
 native\:"Require native filesystem notifications"
 poll\:"Poll local and network sources"))' \
@@ -2214,6 +2235,7 @@ poll\:"Poll local and network sources"))' \
 '(--format -o --output --raw)-t[Use compact check output and suppress the discovery table]' \
 '(--format -o --output --raw)--terse[Use compact check output and suppress the discovery table]' \
 '--resolve[Resolve supported identifiers through their metadata providers]' \
+'(--enrich --filter -i --ignore --max-depth -m --merge-request --osti --raw -s --standard --text)--scrape[Extract research activity fields from HTML pages with explicit CSS selectors]' \
 '*-v[Increase logging verbosity]' \
 '*--verbose[Increase logging verbosity]' \
 '(-v --verbose)*-q[Decrease logging verbosity]' \

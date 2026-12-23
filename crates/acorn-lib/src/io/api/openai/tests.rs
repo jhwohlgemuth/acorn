@@ -1,4 +1,4 @@
-use super::{Client, EndpointMode, InferenceError, Options};
+use super::{Client, EndpointMode, Generation, InferenceError, Options};
 use crate::{
     agent::{HydratedPrompt, InferenceBackend, InferenceFinishReason, InferencePermissionPolicy, InferenceRequest, InferenceUsage},
     analyzer::fix::{CheckReference, CheckReferences, FixOptions, IntoFixes},
@@ -308,6 +308,40 @@ async fn test_endpoint_modes_send_distinct_structured_output_shapes() {
         assert_eq!(chat_body.pointer("/response_format/json_schema/schema"), Some(&schema()));
         assert_eq!(responses_body.get("store"), Some(&Value::Bool(false)));
         assert_eq!(chat_body.get("store"), Some(&Value::Bool(false)));
+    }
+    server.stop().await.expect("stop test server");
+}
+#[tokio::test]
+async fn test_generation_settings_reach_each_endpoint_shape() {
+    let (server, state) = server().await;
+    let settings = Generation {
+        max_output_tokens: Some(64),
+        seed: None,
+        temperature: Some(0.0),
+    };
+    let seeded = Generation { seed: Some(7), ..settings };
+    let responses = client(&server, EndpointMode::Responses);
+    let chat = client(&server, EndpointMode::ChatCompletions).with_generation(seeded);
+    responses.infer_checked(&request("default")).await.expect("default request");
+    let configured = responses.clone().with_generation(settings);
+    configured.infer_checked(&request("responses")).await.expect("responses request");
+    chat.infer_checked(&request("chat")).await.expect("chat request");
+    let rejected = responses.with_generation(seeded).infer_checked(&request("seeded")).await;
+    assert!(matches!(rejected, Err(InferenceError::InvalidRequest(_))));
+    {
+        let requests = state.requests.lock().unwrap_or_else(PoisonError::into_inner);
+        let sent = |body: &Value| {
+            let settings = ["max_output_tokens", "max_tokens", "seed", "temperature"];
+            settings.map(|key| body.get(key).cloned())
+        };
+        assert_eq!(
+            requests.iter().map(|(_, body)| sent(body)).collect::<Vec<_>>(),
+            [
+                [None, None, None, None],
+                [Some(json!(64)), None, None, Some(json!(0.0))],
+                [None, Some(json!(64)), Some(json!(7)), Some(json!(0.0))],
+            ]
+        );
     }
     server.stop().await.expect("stop test server");
 }

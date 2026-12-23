@@ -467,6 +467,8 @@ fn test_isni_url_is_not_discovered_as_orcid() {
 fn test_markdown_report_contains_checks_and_summary() {
     let report = Report {
         drafts: None,
+        #[cfg(feature = "scrape")]
+        extractions: Vec::new(),
         checks: vec![Record::Check {
             category: CheckCategory::Schema,
             locator: None,
@@ -903,6 +905,8 @@ fn test_remote_types_convert_to_osti_types() {
 fn test_report_table_contains_only_discoveries() {
     let report = Report {
         drafts: None,
+        #[cfg(feature = "scrape")]
+        extractions: Vec::new(),
         checks: vec![Record::Check {
             category: CheckCategory::Schema,
             locator: None,

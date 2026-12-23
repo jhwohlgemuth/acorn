@@ -31,7 +31,7 @@ acorn-core = { workspace = true, features = ["std"] }
 acorn-diff = { workspace = true, features = ["std"] }
 acorn-export = { workspace = true, features = ["embed", "std"] }
 acorn-host = { workspace = true, features = ["command", "fs", "netrc", "terminal", "transfer"] }
-acorn-lib = { workspace = true, features = ["acp", "agentic", "analysis", "diagnostics", "exec", "mcp-client", "needle", "netrc", "powerpoint", "swhid-compute"] }
+acorn-lib = { workspace = true, features = ["acp", "agentic", "analysis", "diagnostics", "exec", "mcp-client", "needle", "netrc", "powerpoint", "scrape", "swhid-compute"] }
 acorn-schema = { workspace = true, features = ["std"] }
 acorn-server = { workspace = true }
 acorn-service = { workspace = true, features = ["std"] }
