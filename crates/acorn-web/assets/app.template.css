@@ -2525,6 +2525,9 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 .graph-sort-control .skip-check-choices{width:fit-content}
 .graph-sort-control .nav-icon{width:16px;height:16px}
 .graph-radius-control{width:72px}
+/* The column widens to keep its label on one line: a wrapped label would push the input below the controls beside it. */
+.graph-settings .graph-radius-control{min-width:min-content}
+.graph-settings .graph-radius-control>span{white-space:nowrap}
 .graph-settings .graph-radius-control .number-plain:not([type=file]){height:31px;min-height:31px;padding:4px 8px;font-size:11px}
 @media(min-width:1200px){.graph-radius-control{width:82px}.graph-settings .graph-radius-control .number-plain:not([type=file]){height:44px;min-height:44px;font-size:14px}}
 @media(pointer:coarse){.graph-radius-control{width:120px}}
