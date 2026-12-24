@@ -101,6 +101,7 @@ fn main() -> io::Result<()> {
         .and_then(|()| fs::create_dir_all("assets/generated/editor"))
         .and_then(|()| fs::create_dir_all("assets/generated/geospatial"))
         .and_then(|()| fs::create_dir_all("assets/generated/logos"))
+        .and_then(|()| fs::create_dir_all("assets/generated/reveal"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/grid"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/light"))
         .and_then(|()| fs::create_dir_all("assets/generated/themes/retro"))
