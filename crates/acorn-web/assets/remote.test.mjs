@@ -20,7 +20,7 @@ const assetContent = (path, bytes) => {
     return `data:application/pdf;base64,${Buffer.from(bytes).toString("base64")}`;
 };
 const validPath = (path) => !path.split("/").some((part) => [".", "..", ""].includes(part)) && (/\.(cff|json|jsonld|rdf|ttl|md|ya?ml|txt|svg|png|jpe?g|webp)$/i.test(path) || planningAsset(path));
-const context = { window: { isSecureContext: true, sessionStorage, acornWorkspace: { validPath, assetMime, assetContent, imageMime, imageContent } }, URL, TextDecoder, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, atob, Event, fetch };
+const context = { window: { isSecureContext: true, sessionStorage, acornWorkspace: { validPath, assetMime, assetContent, imageMime, imageContent } }, URL, TextDecoder, TextEncoder, Uint8Array, AbortController, setTimeout, clearTimeout, atob, Event, fetch, Response };
 runInNewContext(await readFile(new URL("remote.js", import.meta.url), "utf8"), context);
 const sha = "a".repeat(40);
 const response = (data, status = 200) => new Response(typeof data === "string" ? data : JSON.stringify(data), { status });
@@ -159,6 +159,33 @@ test("file loader cancels and supersedes requests without returning stale conten
     await rejected;
     assert.equal(next.content, "new");
     await assert.rejects(loader.load("https://example.org/file.exe", 10, true), /supported image/);
+});
+test("desktop file loads go through the shell and explain its refusals", async () => {
+    const calls = [];
+    let answer = async () => ({ content: btoa('{"a":1}'), contentType: "application/json" });
+    context.crypto = globalThis.crypto;
+    context.window.__TAURI__ = { core: { invoke: async (name, input) => { calls.push([name, input]); return name === "fetch_file" ? answer() : null; } } };
+    try {
+        const loader = context.createRemoteFileLoader();
+        assert.equal(calls.length, 0, "Nothing is fetched before a load");
+        const file = await loader.load("https://example.org/data?download=1", 100);
+        assert.deepEqual([file.path, file.content], ["data.json", '{"a":1}']);
+        assert.equal(calls[0][0], "fetch_file");
+        assert.equal(calls[0][1].url, "https://example.org/data?download=1");
+        answer = async () => { throw "Remote document exceeds 2 MiB"; };
+        await assert.rejects(loader.load("https://example.org/big.txt", 100), /exceeds 2 MiB\. Current content is unchanged/);
+        await assert.rejects(loader.load("http://example.org/plain.txt", 100), /HTTPS/);
+        assert.equal(calls.length, 2, "A refused URL never reaches the shell");
+        answer = () => new Promise(() => {});
+        const cancelled = assert.rejects(loader.load("https://example.org/slow.txt", 100), /cancelled/);
+        loader.cancel();
+        assert.equal(calls.at(-1)[0], "cancel_fetch");
+        assert.equal(calls.at(-1)[1].id, calls.at(-2)[1].id);
+        await cancelled;
+        const ids = calls.filter(([name]) => name === "fetch_file").map(([, { id }]) => id);
+        assert.ok(ids.every(Number.isSafeInteger));
+        assert.equal(new Set(ids).size, ids.length, "Every fetch has its own number");
+    } finally { delete context.crypto; delete context.window.__TAURI__; }
 });
 test("file loading bounds UTF-8 bytes and omits credentials and referrers", async () => {
     const signal = new AbortController().signal;

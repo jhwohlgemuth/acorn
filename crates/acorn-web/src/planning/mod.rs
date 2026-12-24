@@ -6,12 +6,13 @@
 //! following a result to Overview or the Phase Tracker and back keeps the query.
 use crate::script;
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
-use crate::ui::{EmptyPage, Icon, Route, APP_NAME};
+use crate::ui::{EmptyPage, Icon, Route};
 use crate::view_memory;
 use acorn_schema::planning::WikiKey;
 use acorn_web::search::SearchOptions;
 use acorn_web::session::{FileSet, Planning as Projection};
 use acorn_web::util::constants::planning::WIKI_COLORS;
+use acorn_web::util::constants::ui::APP_NAME;
 use alloc::collections::BTreeSet;
 use bookmarks::Bookmarks;
 use dioxus::prelude::*;

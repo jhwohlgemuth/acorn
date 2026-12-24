@@ -5,7 +5,7 @@ mod download;
 #[cfg(feature = "fs")]
 mod fs;
 #[cfg(feature = "http")]
-mod http;
+pub(crate) mod http;
 #[cfg(feature = "source")]
 mod source;
 mod terminal;

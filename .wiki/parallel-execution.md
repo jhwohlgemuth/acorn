@@ -134,7 +134,7 @@ These plans have no ready slice listed above. Their first remaining phase is sho
 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | ACDW-22 (blocked) | External Windows service host |
 | [Azure Cosmos DB bucket downloads](features/azure-cosmos-buckets.md) | COS-01 (blocked) | Cosmos adoption decision |
 | [Release-gated Beam inference integration](features/beam-inference-integration.md) | BEAM-01 (blocked; plan proposed) | Beam adoption decision |
-| [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | browser and desktop template acceptance |
+| [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | TPL-06 (blocked) | Browser and desktop template acceptance |
 | [Pilot optional CEL metadata validation profiles](features/cel-validation-profile-pilot.md) | CEL-01 (blocked; plan proposed) | CEL pilot contract |
 | [Julia decision sidecar profile](features/julia-decision-sidecar.md) | JUL-01 (planned) | Julia adoption decision |
 | [Needle routing, executor adapters, and Needle 3 release](features/needle-routing-release.md) | PAR-16 (blocked) | Router release gate |

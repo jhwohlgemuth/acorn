@@ -136,3 +136,12 @@ fn test_bot_transport_refuses_redirect_credentials_content_and_oversized_events(
         assert!(!error.contains("fixture-secret"));
     }
 }
+#[test]
+fn test_only_loopback_bots_bypass_the_proxy() {
+    for origin in ["http://localhost:8787", "http://127.0.0.1:8787", "https://[::1]:8787"] {
+        assert!(!policy(origin).uses_proxy(), "{origin}");
+    }
+    for origin in ["https://bot.example.org", "https://localhost.example.org"] {
+        assert!(policy(origin).uses_proxy(), "{origin}");
+    }
+}

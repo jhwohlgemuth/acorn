@@ -1,52 +1,67 @@
 ---
 type: Plan
 title: Browser RADS project templates and editor URL intake
-description: Accept bundled RADS templates and URL entry in the shared packaged desktop frontend.
+description: Accept bundled RADS templates, URL loading and editor popouts in the packaged desktop frontend.
 created: "2026-11-24"
-updated: "2026-12-23"
+updated: "2026-12-24"
 difficulty: medium
 impact: high
 package: [acorn-web, acorn-desktop]
-tags: [browser, desktop, rads, templates, editor, deep-links]
+tags: [browser, desktop, rads, templates, editor, url-intake, os:macos, os:linux]
 status: blocked
 execution: phased
 phase_budget_hours: 5
 ---
 
-# Currency review — 2026-12-01
-
-Scope: `crates/acorn-web/src/templates.rs`, `crates/acorn-web/scripts/template-smoke.mjs`, `crates/acorn-web/README.md`, `desktop acceptance checklist`; overlapping history through `b8579271` and the existing uncommitted tree. Shared templates, editor URL intake and archive generation are implemented and have browser fixtures. Only TPL-06 packaged webview, keyboard/deep-link and native-save acceptance remains. Reuse available shell/file contracts; a browser fixture is not native dialog evidence. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
-
 # Outcome
 
-Three validated, fictional RADS starters and bounded URL editor entry are implemented in the shared Dioxus frontend. The remaining outcome is packaged desktop acceptance after DSH-01 accepts the Tauri integration. The browser controls use no host-specific template store: the Home catalog and Review popout dropdown copy bundled files through `Workspace::replace` and worker validation; `?code`, `?template`, and `?url` use the existing `window.acornUrl` helper. This plan stays active solely for desktop acceptance.
+People can start a project from a bundled RADS template, load a file from a URL and save the project in the packaged macOS and Linux desktop app, as they already can in the browser. The implementation is complete; one packaged acceptance session remains.
 
-# Current evidence — November 29, 2026
+# Current evidence
 
-- `crates/acorn-web/src/templates.rs` embeds four fictional JSON records across `single-activity`, `publication-project`, and `collaboration-project`. Native and real WASM tests assert workspace bounds and RADS validation for every file. Home presents purpose, included fields, replacement guidance, file preview, explicit creation, and a bounded complete-project ZIP download.
-- `assets/url-state.js` retains its `getParameters`, `setParameters`, and `subscribe` behavior while exposing raw-encoding and href reads. `assets/scripts/url-entry-channel.js` delivers typed entries to Dioxus; `src/url_intent.rs` rejects malformed, duplicate, conflicting, empty, and oversized inputs. Review protects dirty drafts, creates a project only after validation and confirmation, and prefills the existing HTTPS loader without fetching. The template link action uses `setParameters`.
-- `src/syntax.rs` renders a labeled, styled dropdown only in the new-tab Review content editor. The shared preview/create path loads every template file and uses existing window synchronization. `scripts/template-smoke.mjs` exercises catalog, validation counts, URL entry, persistence, ZIP, focus restoration, and popout/opener behavior on a built Pages bundle; `make web-test-pages` includes it.
-- `cargo test -p acorn-web`, the URL/ZIP Node tests, `make web-lint`, and `make web-check` passed. Final `make web-pages` and `make web-test-pages` passed for both root and `/acorn/` base paths, including direct-route refresh, template creation and ZIP, URL entry, editor popout sync, and storage checks.
-- `crates/acorn-desktop/` now contains a development Tauri shell and native macOS/Linux package builds, with automated checks recorded in [Linux acceptance evidence](../../crates/acorn-desktop/acceptance/linux.md). DSH-01/DSH-02/DSH-03 and manual package acceptance remain in progress or deferred; these builds do not yet establish template, deep-link, or native-save behavior in an accepted installed desktop app.
+Checked on 2026-12-24 at `696277e8` plus uncommitted changes. An unpackaged Windows build of the shell was run; no macOS or Linux package was. Results are in [templates.md](../../crates/acorn-desktop/acceptance/templates.md).
 
-# Remaining acceptance
+- **Web behavior is implemented.** `crates/acorn-web/assets/templates/catalog.json` lists 19 starters in five groups, each in JSON and YAML. The shared picker searches, sorts, previews and creates them through worker validation. `crates/acorn-web/scripts/template-smoke.mjs`, part of `make web-test-pages`, covers the catalog, `?code`, `?template` and `?url` entry, draft protection, ZIP download and popout sync.
+- **The Review popout has no template picker.** The smoke test asserts that. The popout follows the main window's editor instead.
+- **Desktop project export has a native path.** Settings links to Export's **Workspace folder → Review snapshot files**, which saves the loaded files through `save_snapshot`. The browser keeps its ZIP download. On Windows the real dialog saved a starter whose files matched, and cancelling wrote nothing.
+- **Desktop loads file URLs natively.** `fetch_file` reuses the bounded HTTPS capture behind `gather_remote`; `connect-src` is unchanged. Repository loading still uses a page fetch that the production policy should block. It is outside this plan and belongs with the DSH-01 content-selection check.
+- **Desktop supports the editor popout.** The main window may open only app URLs that carry `acorn-editor`. The popout matches no native capability and saves through the main window.
+- **Fixtures cover all three.** `crates/acorn-web/scripts/desktop-chat-smoke.mjs` runs them in Chromium and WebKit with simulated native calls.
+- **Desktop has no way to open a link.** It has no address bar and registers no URL scheme.
+- **Packages are out of date.** The [Linux evidence](../../crates/acorn-desktop/acceptance/linux.md) describes packages built on 2026-11-29. Native Save was also disabled in the recorded macOS session, in TextEdit as well as ACORN.
 
-The packaged Tauri app must display the same three template cards and the Review popout dropdown, create each starter offline with expected activity counts, accept direct `template`, `code`, and `url` links, retain the explicit replacement and network actions, and export a valid project. Check fresh, dirty, and restored sessions; keyboard and screen-reader behavior; and opener/popout synchronization. Native save is accepted separately after DSH-02/DSH-03 provides its host capability. The browser root and `/acorn/` Pages tests provide the web half of the shared-front-end evidence.
+# Decisions
 
-# Dependencies and integration
+- **Desktop deep links are out of scope.** `?code`, `?template` and `?url` stay browser features, covered by the web smoke test. This plan adds no URL scheme or deep-link bridge.
+- **Desktop exports a project as a folder.** Desktop reuses the reviewed snapshot save instead of adding a native ZIP command. The browser keeps its ZIP download.
+- **Desktop fetches a URL natively.** The owner approved the plan on 2026-12-24 with the recommended native command, replacing the earlier rule against a native URL bridge.
+- **Desktop supports the editor popout.** The owner chose this on 2026-12-24 over hiding the button.
 
-- TPL-06 waits for accepted DSH-01 desktop integration. Native save rows additionally wait for DSH-02/DSH-03. No TPL source edit should duplicate the Tauri frontend or introduce a native URL bridge.
-- Serialize future edits to shared `acorn-web` UI, toolbar, script, and CSS files with ABW, ACK, and FBQ owners. The ACD agent owns separate daemon/store work.
+# Acceptance criteria
+
+In a package built from the current checkout, on macOS or Linux:
+
+- the picker shows the same 19 starters as the web build, and each one creates offline with its expected activity count;
+- replacing a workspace stays explicit in fresh, dirty and restored sessions;
+- a public HTTPS file loads from the URL field, and a refused, oversized or offline load explains itself and leaves current content unchanged;
+- the project saves to a new folder whose files match the workspace, and cancelling writes nothing;
+- the picker, preview, URL field and save flow work by keyboard and screen reader;
+- the editor popout opens in its own window, stays in sync, saves through the main window and closes with it.
+
+# Related plans
+
+- [DSH](acorn-browser-workspace/desktop-shell/index.md) accepts the shell (DSH-01) and native open and save (DSH-02).
+- Serialize edits to shared `acorn-web` UI, scripts and styles with the Browser Workspace, ACK and FBQ owners.
 
 # Execution phases
 
-## TPL-06 — Accept shared web and packaged desktop behavior
+## TPL-06 — Accept templates and URL loading in the packaged desktop app
 
 - Status: blocked
 - Budget: 5 active hours maximum
-- Prerequisites: accepted DSH-01 shared Tauri shell; DSH-02/DSH-03 only for native save rows
-- Exact write set: `crates/acorn-web/scripts/template-smoke.mjs`, `crates/acorn-web/README.md`, `crates/acorn-desktop/acceptance/templates.md` (new), `.wiki/features/browser-rads-templates.md`
+- Prerequisites: accepted DSH-01 shell; accepted DSH-02 native save for the project-save row; a macOS or Linux host with a package built from the current checkout
+- Exact write set: `crates/acorn-desktop/acceptance/templates.md`, `crates/acorn-web/README.md`, `.wiki/features/browser-rads-templates.md`
 - Primary integration lock: browser and desktop template acceptance
-- Outcome: Run the accepted browser matrix in the packaged Tauri window, document route/deep-link and offline behavior, and verify native save only when its host capability exists.
-- Focused validation: `make web-test-pages`, `make web-check`, packaged Tauri smoke on an available host, and manual keyboard/screen-reader review.
-- Handoff: Preserve desktop evidence in product tests/docs and retire this plan when every required row passes.
+- Outcome: Every acceptance criterion above has a recorded result from the packaged app, with its platform, build and evidence.
+- Focused validation: `make web-check`; `make web-test-pages`; one packaged session covering each acceptance criterion, including manual keyboard and screen-reader review.
+- Handoff: Keep the results in `crates/acorn-desktop/acceptance/templates.md` and retire this plan when every row passes. Open a bounded repair phase for any defect.

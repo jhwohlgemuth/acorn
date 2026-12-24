@@ -7,6 +7,8 @@ pub mod planning;
 pub mod session;
 /// Bundled agent skill constants.
 pub mod skills;
+/// Workspace interface constants.
+pub mod ui;
 
 /// Folder names skipped when loading folders unless Settings changes them: version control, dependencies and build output.
 pub const DEFAULT_SKIPPED_FOLDERS: &str = ".git, node_modules, target";

@@ -135,7 +135,24 @@ function createBucketHistory(storage = () => window.localStorage) {
         },
     };
 }
-function createRemoteFileLoader(fetcher = fetch) {
+// The Desktop page may not contact other hosts, so its shell fetches the file: HTTPS only, no redirects, at most 2 MiB.
+async function fetchNativeFile(url, { signal }) {
+    const { invoke } = window.__TAURI__.core;
+    // Random, because the shell outlives a page reload that would restart a counter.
+    const [id] = crypto.getRandomValues(new Uint32Array(1));
+    let cancel;
+    // Like a browser fetch, this settles as soon as it is aborted, whether or not the shell has answered.
+    const aborted = new Promise((_, reject) => {
+        cancel = () => { invoke("cancel_fetch", { id }).catch(() => {}); reject(new Error("File download cancelled")); };
+    });
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+        const { content, contentType } = await Promise.race([invoke("fetch_file", { id, url }), aborted]);
+        return new Response(Uint8Array.from(atob(content), (char) => char.charCodeAt(0)), { headers: contentType ? { "content-type": contentType } : {} });
+    } catch (error) { throw new Error(`${String(error?.message ?? error).replace(/\.$/, "")}.`); }
+    finally { signal.removeEventListener("abort", cancel); }
+}
+function createRemoteFileLoader(fetcher = window.__TAURI__?.core ? fetchNativeFile : fetch) {
     let active;
     return {
         cancel() { active?.abort(); active = undefined; },

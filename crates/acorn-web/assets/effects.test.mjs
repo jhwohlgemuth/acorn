@@ -390,6 +390,16 @@ test("native saves use the dialog command without creating browser downloads", a
     await setTimeout(0);
     assert.match(notices[1], /Save unavailable/);
 });
+test("a desktop editor popout saves through the window that opened it", async () => {
+    const calls = [];
+    const native = (owner) => ({ core: { invoke: async (name) => { calls.push(`${owner}:${name}`); return true; } } });
+    const popout = await effectContext({ window: { __TAURI__: native("popout"), acornInitialEditorId: "content", opener: { __TAURI__: native("main") } } });
+    popout.window.acornDownload("popout bytes");
+    const main = await effectContext({ window: { __TAURI__: native("main"), acornInitialEditorId: "", opener: { __TAURI__: native("other") } } });
+    main.window.acornDownload("main bytes");
+    await setTimeout(0);
+    assert.deepEqual(calls, ["main:save_text", "main:save_text"]);
+});
 test("notifications stack and expire independently", async () => {
     const { readFile } = await import("node:fs/promises");
     const { runInNewContext } = await import("node:vm");

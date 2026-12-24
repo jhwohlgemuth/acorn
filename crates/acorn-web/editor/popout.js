@@ -27,11 +27,12 @@ export function createEditorPopouts(environment = window) {
         panel.className = "editor-popout-placeholder";
         panel.setAttribute("role", "status");
         const message = document.createElement("p");
-        message.textContent = "Code editor is open in another tab.";
+        const place = environment.__TAURI_INTERNALS__ ? "window" : "tab";
+        message.textContent = `Code editor is open in another ${place}.`;
         const link = document.createElement("a");
         link.href = record.url;
         link.target = "_blank";
-        link.textContent = "Open code editor tab ↗";
+        link.textContent = `Open code editor ${place} ↗`;
         link.addEventListener("click", event => {
             if (record.popup.closed) return;
             event.preventDefault();

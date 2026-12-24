@@ -83,6 +83,7 @@ pub struct HttpPolicy {
     connect_timeout: Duration,
     max_redirects: usize,
     max_response_bytes: usize,
+    proxied: bool,
     root_certificates: Vec<reqwest::Certificate>,
     roots_only: bool,
     timeout: Option<Duration>,
@@ -325,6 +326,7 @@ impl Default for HttpPolicy {
             connect_timeout: Duration::from_secs(10),
             max_redirects: 5,
             max_response_bytes: 8 * 1024 * 1024,
+            proxied: true,
             root_certificates: Vec::new(),
             roots_only: false,
             timeout: Some(Duration::from_secs(30)),
@@ -336,6 +338,10 @@ impl HttpPolicy {
     /// Create the default bounded, unrestricted policy.
     pub fn new() -> Self {
         Self::default()
+    }
+    /// Return whether requests may go through a proxy set in the environment or, where built in, the system.
+    pub fn uses_proxy(&self) -> bool {
+        self.proxied
     }
     /// Set the exact allowed authorities.
     pub fn with_allowed_authorities(mut self, allowed: AllowedAuthorities) -> Self {
@@ -372,14 +378,19 @@ impl HttpPolicy {
         self.timeout = Some(timeout);
         self
     }
-    /// Disable the total request timeout for a caller that enforces its own streaming deadline.
-    pub fn without_timeout(mut self) -> Self {
-        self.timeout = None;
-        self
-    }
     /// Set the request user-agent value.
     pub fn with_user_agent(mut self, user_agent: impl Into<String>) -> Self {
         self.user_agent = user_agent.into();
+        self
+    }
+    /// Connect directly, ignoring any configured proxy, for services on this computer.
+    pub fn without_proxy(mut self) -> Self {
+        self.proxied = false;
+        self
+    }
+    /// Disable the total request timeout for a caller that enforces its own streaming deadline.
+    pub fn without_timeout(mut self) -> Self {
+        self.timeout = None;
         self
     }
 }
@@ -408,6 +419,7 @@ pub fn build_native_client(policy: HttpPolicy, follow_redirects: bool) -> Result
                 builder.add_root_certificate(certificate)
             }),
     };
+    let builder = if policy.proxied { builder } else { builder.no_proxy() };
     let builder = builder
         .redirect(redirect)
         .connect_timeout(policy.connect_timeout)

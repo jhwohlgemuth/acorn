@@ -113,6 +113,9 @@ class WebDevTests(unittest.TestCase):
         native_command = launch.call_args_list[2].args[0]
         self.assertEqual(native_command[:3], ["cargo", "tauri", "dev"])
         self.assertEqual(json.loads(native_command[-1])["build"], {"beforeDevCommand": None, "devUrl": "http://127.0.0.1:8084"})
+        window = json.loads(native_command[-1])["app"]["windows"][0]
+        self.assertEqual(window["label"], "main")
+        self.assertEqual(window["onNewWindow"]["urls"][-1], "http://127.0.0.1:8084/*acorn-editor=*")
         self.assertEqual(launch.call_args_list[1].args[0], ["dx", "serve", "--port", "8084"])
         vite.wait.assert_called_once_with(timeout=10)
         dioxus.wait.assert_called_once_with(timeout=10)

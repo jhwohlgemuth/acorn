@@ -28,6 +28,10 @@ use acorn_web::session::{Selection, SuppliedFile, Workspace};
 use acorn_web::source_name::source_key;
 use acorn_web::templates;
 use acorn_web::util::constants::session::{FILE_LIMIT, TOTAL_LIMIT};
+use acorn_web::util::constants::ui::{
+    ACTIVITY_CHECKS, APP_NAME, BANNER_ACORN, BANNER_ACORN_PIXEL, BANNER_GRID, BANNER_LEAF, BANNER_MARK, DESKTOP_URL_LIMIT, FAIR_CHECKS,
+    FORMAT_CHOICES, FORMAT_WIDTHS, GIB, KIB, MIB, RAD_TITLE, REVIEW_PAGE, REVIEW_TOOLS, STANDARD_CHOICES, USWDS_FLAG, VERSION,
+};
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::BTreeMap;
 use core::iter::once;
@@ -36,52 +40,6 @@ use dioxus::prelude::*;
 use serde_json::Value;
 use strum::{EnumIs, IntoEnumIterator};
 
-pub(crate) const APP_NAME: &str = "ACORN Research Intelligence";
-#[used]
-static BANNER_ACORN: Asset = asset!("/assets/generated/acorn.svg", AssetOptions::builder().with_hash_suffix(false));
-#[used]
-static BANNER_ACORN_PIXEL: Asset = asset!("/assets/generated/acorn-pixel.svg", AssetOptions::builder().with_hash_suffix(false));
-/// Grid banner artwork, inlined so it can load its composed pixel acorn and leaf; its own styles stop the scan sweep under reduced motion.
-const BANNER_GRID: &str = include_str!("../assets/generated/themes/grid/banner.svg");
-#[used]
-static BANNER_LEAF: Asset = asset!("/assets/generated/leaf.svg", AssetOptions::builder().with_hash_suffix(false));
-/// Shared banner artwork, inlined so each theme can recolor its letters.
-const BANNER_MARK: &str = include_str!("../assets/generated/banner.svg");
-const FORMAT_CHOICES: [(MimeType, &str, &str); 11] = [
-    (MimeType::Json, "JSON", "JavaScript Object Notation"),
-    (MimeType::Jsonc, "JSONC", "JavaScript Object Notation with Comments"),
-    (MimeType::LdJson, "JSON-LD", "JavaScript Object Notation for Linked Data"),
-    (MimeType::Yaml, "YAML", "YAML Ain't Markup Language"),
-    (MimeType::Toml, "TOML", "Tom's Obvious Minimal Language"),
-    (MimeType::Zon, "ZON", "Zig Object Notation"),
-    (MimeType::Cff, "CFF", "Citation File Format"),
-    (MimeType::Markdown, "MD", "Markdown"),
-    (MimeType::RdfXml, "RDF", "Resource Description Framework XML"),
-    (MimeType::Turtle, "TTL", "Turtle"),
-    (MimeType::Text, "TXT", "Plain text"),
-];
-const FORMAT_WIDTHS: [usize; 11] = [42, 46, 60, 44, 44, 37, 35, 32, 37, 34, 35];
-const RAD_TITLE: &str = "Research Activity Data";
-/// Key of the Review page in saved tab settings.
-const REVIEW_PAGE: &str = "review";
-const REVIEW_TOOLS: [Tool; 3] = [Tool::Standard, Tool::Fair, Tool::Readability];
-const STANDARD_CHOICES: [(Standard, &str, &str); 12] = [
-    (Standard::CitationFileFormat, "CFF", "Citation File Format"),
-    (Standard::Ckan, "CKAN", "Comprehensive Knowledge Archive Network"),
-    (Standard::Czml, "CZML", "Cesium Language"),
-    (Standard::Datacite, "DCITE", "DataCite Metadata Schema"),
-    (Standard::Document, "DOC", "Document"),
-    (Standard::DublinCore, "DC", "Dublin Core"),
-    (Standard::Invenio, "INV", "Invenio"),
-    (Standard::Kitfile, "KIT", "Kitfile"),
-    (Standard::ModelKit, "MK", "ModelKit"),
-    (Standard::Raid, "RAiD", "Research Activity Identifier"),
-    (Standard::ResearchActivityData, "RADS", "Research Activity Data"),
-    (Standard::Text, "TXT", "Plain text"),
-];
-#[used]
-static USWDS_FLAG: Asset = asset!("/assets/generated/themes/uswds/flag.svg", AssetOptions::builder().with_hash_suffix(false));
-const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Clone, Debug, PartialEq, Routable)]
 pub(crate) enum Route {
     #[layout(Shell)]
@@ -966,7 +924,12 @@ fn InfoPage(page: String) -> Element {
                             button { disabled: workspace.read().files.is_empty(), onclick: move |_| {
                                 script::download_workspace(&workspace.read());
                             }, "Download open workspace" }
-                            button { disabled: workspace.read().files.is_empty() || workspace.read().bytes() > 2 * 1024 * 1024, title: "Export project files as ZIP (up to 2 MiB)", onclick: move |_| script::download_project(&workspace().files), "Download current project ZIP" }
+                            if !desktop_chat::available() {
+                                button { disabled: workspace.read().files.is_empty() || workspace.read().bytes() > 2 * 1024 * 1024, title: "Export project files as ZIP (up to 2 MiB)", onclick: move |_| script::download_project(&workspace().files), "Download current project ZIP" }
+                            }
+                        }
+                        if desktop_chat::available() {
+                            p { class: "small muted", "To save the project files as a folder, review them under Workspace folder on the Export page. " Link { to: Route::Page { page: "export".into() }, "Save project folder →" } }
                         }
                     }
                     details { class: "card browser-storage settings-section", id: "browser-storage", summary { class: "settings-section-summary", h2 { Icon { name: "database" } "Browser storage" }
@@ -1577,9 +1540,6 @@ fn StandardField(label: &'static str, value: String, #[props(default)] include_a
     rsx! { ChoiceField { label, value, choices, width: 37, widths: Vec::new(), onchange } }
 }
 fn storage_size(bytes: u64) -> String {
-    const KIB: u64 = 1024;
-    const MIB: u64 = KIB * KIB;
-    const GIB: u64 = MIB * KIB;
     if bytes >= GIB {
         format!("{:.1} GiB", bytes as f64 / GIB as f64)
     } else if bytes >= MIB {
@@ -1763,18 +1723,6 @@ pub(crate) fn ToggleField(label: &'static str, checked: bool, disabled: bool, on
 /// Shared tool form and results; `embedded` omits the heading when a parent page provides it.
 #[component]
 pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] embedded: bool) -> Element {
-    const ACTIVITY_CHECKS: [(&str, &str, &str, &str); 4] = [
-        ("schema", "Schema", "filecheck", "Schema"),
-        ("prose", "Prose / vocabulary", "book", "Prose"),
-        ("fair", "FAIR", "shield", "FAIR"),
-        ("readability", "Readability", "chart", "Readability"),
-    ];
-    const FAIR_CHECKS: [(&str, &str, &str, &str); 4] = [
-        ("findable", "Findable", "search", "F"),
-        ("accessible", "Accessible", "link", "A"),
-        ("interoperable", "Interoperable", "code", "I"),
-        ("reusable", "Reusable", "shuffle", "R"),
-    ];
     let mut session = use_context::<Signal<String>>();
     let nav = use_navigator();
     let mut workspace = use_context::<Signal<Workspace>>();
@@ -2461,6 +2409,14 @@ pub(crate) fn UrlFileInput(
     use_drop(move || {
         script::cancel_remote_file_load();
     });
+    let (limit, access) = if desktop_chat::available() {
+        (
+            limit.min(DESKTOP_URL_LIMIT),
+            "The link must lead straight to the file, without a redirect.",
+        )
+    } else {
+        (limit, "The server must allow browser access (CORS).")
+    };
     let cancelled = error().contains("cancelled");
     let feedback_icon = if cancelled { "info" } else { "alert" };
     rsx! {
@@ -2484,6 +2440,7 @@ pub(crate) fn UrlFileInput(
                 },
                 Err(_) => error.set("Could not load this file. Current content is unchanged.".into()),
             }
+            if !error.peek().is_empty() { script::restore_url_loader_focus(); }
         },
             div { class: "url-file-controls",
                 label { class: "field", "File URL" input { r#type: "url", required: true, disabled: loading(), value: url(), oninput: move |event| url.set(event.value()), placeholder: "https://example.org/file.json", spellcheck: "false" } }
@@ -2492,7 +2449,7 @@ pub(crate) fn UrlFileInput(
             }
             p { class: "small muted", "Direct file links · GitHub · GitLab" }
             details { class: "source-tips", summary { Icon { name: "info" } "Link tips" }
-                p { "Use a public HTTPS link to a UTF-8 text file, up to {limit} bytes. The server must allow browser access (CORS). If a link is blocked, download the file and choose it from your device." }
+                p { "Use a public HTTPS link to a UTF-8 text file, up to {limit} bytes. {access} If a link is blocked, download the file and choose it from your device." }
             }
             if loading() { p { role: "status", class: "small muted", "Downloading file…" } }
             if !error().is_empty() { p { role: if cancelled { "status" } else { "alert" }, class: "source-feedback", "data-tone": if cancelled { "info" } else { "error" }, Icon { name: feedback_icon } "{error}" } }

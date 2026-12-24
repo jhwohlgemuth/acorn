@@ -103,6 +103,16 @@ try {
             if (window.saveTextFailure) result = Promise.reject(new Error("synthetic-private-save-path"));
             else result = Promise.resolve(!window.saveTextCancelled);
           }
+          else if (name === "fetch_file") {
+            if (window.fetchPending) result = new Promise(() => {});
+            else if (window.fetchFailure) result = new Promise((_resolve, reject) => { setTimeout(() => reject(window.fetchFailure), 200); });
+            else result = Promise.resolve({content: btoa('{"from":"url"}'), contentType: "application/json"});
+          }
+          else if (name === "cancel_fetch") result = Promise.resolve();
+          else if (name === "save_snapshot") {
+            if (window.snapshotFailure) result = Promise.reject("Snapshot save worker stopped");
+            else result = Promise.resolve(window.snapshotCancelled ? null : {name: "acorn-snapshot-fixture"});
+          }
           else if (name === "save_skill_archive") {
             if (window.skillArchiveFailure) result = Promise.reject(new Error("synthetic-private-archive-path"));
             else result = Promise.resolve(!window.skillArchiveCancelled);
@@ -592,6 +602,96 @@ try {
     assert.equal(request.content, yaml);
     assert.equal(request.format, format);
   }
+  const projectFiles = [
+    {path: "project/index.json", content: '{"meta":{"identifier":"snapshot-fixture"}}'},
+    {path: "project/notes.md", content: "# Snapshot fixture\n"},
+  ];
+  await page.evaluate((files) => {
+    const channel = new BroadcastChannel("acorn.workspace.live.v1");
+    channel.postMessage({sender: "desktop-smoke", payload: {files, selected: files[0].path, validations: {}, skipped: 0}});
+    channel.close();
+  }, projectFiles);
+  await page.locator(".sidebar").getByRole("link", {name: "Settings", exact: true}).click();
+  const projectData = page.locator("#app-data");
+  await projectData.waitFor();
+  if (!(await projectData.evaluate((node) => node.open))) await projectData.locator(":scope > summary").click();
+  await projectData.getByText("2 files", {exact: false}).waitFor();
+  await projectData.getByRole("button", {name: "Download open workspace", exact: true}).waitFor();
+  assert.equal(await projectData.getByRole("button", {name: "Download current project ZIP"}).count(), 0, "Desktop offers no browser ZIP download, which its webview may cancel");
+  await projectData.getByRole("link", {name: "Save project folder", exact: false}).click();
+  await page.getByRole("heading", {name: "Workspace folder", exact: true}).waitFor();
+  const snapshot = page.locator("section.card").filter({has: page.getByRole("heading", {name: "Workspace folder", exact: true})});
+  await snapshot.getByText("Review snapshot files", {exact: true}).click();
+  assert.deepEqual(await snapshot.locator("li").allTextContents(), projectFiles.map(({path}) => path));
+  const snapshotCalls = () => page.evaluate(() => window.desktopCalls.filter(({name}) => name === "save_snapshot").map(({payload}) => payload));
+  const saveSnapshot = snapshot.getByRole("button", {name: "Save snapshot folder…", exact: true});
+  const confirmSnapshot = choice("Save these reviewed files as a new local snapshot", "on");
+  assert.equal(await saveSnapshot.isDisabled(), true, "Saving a project needs explicit confirmation");
+  assert.equal((await snapshotCalls()).length, 0, "Reviewing project files never opens a native dialog");
+  await confirmSnapshot.click();
+  await saveSnapshot.click();
+  await snapshot.getByRole("status").filter({hasText: "Saved captured snapshot in acorn-snapshot-fixture"}).waitFor();
+  assert.deepEqual((await snapshotCalls()).map(({files}) => files.map(({path, content}) => ({path, content}))), [projectFiles], "Every loaded file reaches the native save");
+  await page.evaluate(() => {window.snapshotCancelled = true;});
+  await confirmSnapshot.click();
+  await saveSnapshot.click();
+  await snapshot.getByRole("status").filter({hasText: "Snapshot save cancelled"}).waitFor();
+  await page.evaluate(() => {window.snapshotCancelled = false; window.snapshotFailure = true;});
+  await confirmSnapshot.click();
+  await saveSnapshot.click();
+  await snapshot.getByRole("alert").filter({hasText: "Snapshot save worker stopped"}).waitFor();
+  assert.equal(await snapshot.getByRole("status").count(), 0, "A failed save never reports success");
+  await page.evaluate(() => {window.snapshotFailure = false;});
+  // The shell gives a popout window the Tauri globals but no permission to call anything.
+  await page.context().addInitScript(() => {
+    if (window.opener) {
+      window.__TAURI_INTERNALS__ = {};
+      window.deniedCalls = [];
+      window.__TAURI__ = {core: {invoke: (name) => { window.deniedCalls.push(name); return Promise.reject(new Error("not allowed on window main-created-0")); }}};
+    }
+  });
+  await page.locator(".sidebar").getByRole("link", {name: "Review", exact: true}).click();
+  await page.locator("#content-editor").waitFor();
+  const popoutOpened = page.waitForEvent("popup");
+  await page.locator(".code-editor:has(#content)").getByRole("button", {name: "Open code editor in new window", exact: true}).click();
+  const popout = await popoutOpened;
+  popout.on("pageerror", (error) => { if (!benign(error.message)) errors.push(error.message); });
+  await popout.locator("#content-editor").waitFor();
+  await page.getByText("Code editor is open in another window.", {exact: true}).waitFor();
+  assert.equal(await popout.getByRole("button", {name: /Open code editor in new/}).count(), 0, "A popout cannot open another window, so it offers none");
+  assert.equal(await popout.getByRole("button", {name: "From URL", exact: false}).count(), 0, "URL loading stays in the main window");
+  await popout.locator("#content-editor").fill('{"popout": "edited"}');
+  await page.waitForFunction(() => document.getElementById("content")?.value === '{"popout": "edited"}');
+  await popout.evaluate(() => window.acornDownload("popout bytes", "popout.json"));
+  await page.waitForFunction(() => window.desktopCalls.some(({name, payload}) => name === "save_text" && payload.content === "popout bytes"));
+  assert.deepEqual(await popout.evaluate(() => window.deniedCalls), [], "A popout never calls a native command itself");
+  await popout.close();
+  await page.locator(".editor-popout-placeholder").waitFor({state: "detached"});
+  assert.equal(await page.locator("#content").inputValue(), '{"popout": "edited"}', "Closing the popout keeps its edits in the main window");
+  const fetches = () => page.evaluate(() => window.desktopCalls.filter(({name}) => name === "fetch_file").map(({payload}) => payload.url));
+  const urlSource = page.locator("details.loaded-tree");
+  if (await urlSource.getAttribute("open") === null) await urlSource.locator(":scope > summary").click();
+  await urlSource.getByRole("button", {name: "From URL", exact: false}).click();
+  await urlSource.locator(".source-tips > summary").click();
+  await urlSource.getByText("The link must lead straight to the file, without a redirect.", {exact: false}).waitFor();
+  await urlSource.getByLabel("File URL", {exact: true}).fill("https://example.org/activity.json");
+  assert.deepEqual(await fetches(), [], "Typing a URL fetches nothing");
+  for (const failure of ["Remote document exceeds 2 MiB", "Remote document fetch failed; verify the URL, origin and access. Redirects are refused."]) {
+    await page.evaluate((message) => {window.fetchFailure = message;}, failure);
+    await urlSource.getByLabel("File URL", {exact: true}).press("Enter");
+    await urlSource.getByRole("alert").filter({hasText: `${failure.replace(/\.$/, "")}. Current content is unchanged.`}).waitFor();
+    assert.equal(await page.locator("#content").inputValue(), '{"popout": "edited"}', "A failed load keeps the current content");
+    await page.waitForFunction(() => document.activeElement === document.querySelector(".url-file-loader input"), null, {timeout: 5000});
+  }
+  await page.evaluate(() => {window.fetchFailure = ""; window.fetchPending = true;});
+  await urlSource.getByRole("button", {name: "Load URL", exact: true}).click();
+  await urlSource.locator(".url-file-loader").getByRole("button", {name: "Cancel", exact: true}).click();
+  await urlSource.getByRole("status").filter({hasText: "cancelled"}).waitFor();
+  assert.equal(await page.evaluate(() => window.desktopCalls.at(-1).name), "cancel_fetch", "Cancel stops the native fetch without waiting for its answer");
+  await page.evaluate(() => {window.fetchPending = false;});
+  await urlSource.getByRole("button", {name: "Load URL", exact: true}).click();
+  await page.waitForFunction(() => document.getElementById("content")?.value === '{"from":"url"}');
+  assert.deepEqual(await fetches(), Array(4).fill("https://example.org/activity.json"));
   await page.getByRole("link", {name: "Desktop", exact: true}).click();
   await desktopTab("Integrations").click();
   await page.locator(".desktop-section > summary").evaluateAll(nodes => nodes.forEach(node => { node.parentElement.open = true; }));

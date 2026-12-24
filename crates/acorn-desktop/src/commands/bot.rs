@@ -155,9 +155,11 @@ pub(crate) async fn control_bot(state: State<'_, BotState>, request: Request) ->
         }
     }
 }
+fn is_loopback(url: &Url) -> bool {
+    url.host_str().is_some_and(|host| matches!(host, "localhost" | "127.0.0.1" | "[::1]"))
+}
 async fn observe(origin: String, secret: secrecy::SecretString, state: BotState, generation: u64) -> Result<(), String> {
-    let client = HttpClient::new(HttpPolicy::default().with_max_redirects(0).with_timeout(Duration::from_secs(900)))
-        .map_err(|_| "Cannot initialize bot observation transport".to_string());
+    let client = HttpClient::new(policy(&origin)).map_err(|_| "Cannot initialize bot observation transport".to_string());
     let headers = HeaderValue::from_str(&format!("Bearer {}", secret.expose_secret()))
         .map_err(|_| "Saved credential cannot be used as a bearer".to_string())
         .map(|mut token| {
@@ -210,17 +212,24 @@ fn origin(value: &str) -> Result<String, String> {
     Url::parse(value)
         .map_err(|_| "Enter an HTTPS bot origin, or HTTP loopback origin".to_string())
         .and_then(|url| {
-            let loopback = url.host_str().is_some_and(|host| matches!(host, "localhost" | "127.0.0.1" | "[::1]"));
-
             let invalid_bot_origin = value.len() > 2048
                 || url.origin().ascii_serialization() != value
-                || !(url.scheme() == "https" || (url.scheme() == "http" && loopback));
+                || !(url.scheme() == "https" || (url.scheme() == "http" && is_loopback(&url)));
             if invalid_bot_origin {
                 Err("Use only the exact HTTPS origin or HTTP loopback origin, without a path, query or credentials".into())
             } else {
                 Ok(value.into())
             }
         })
+}
+/// A bot on this computer is reached directly, so its bearer credential never goes to a proxy.
+fn policy(origin: &str) -> HttpPolicy {
+    let policy = HttpPolicy::default().with_max_redirects(0).with_timeout(Duration::from_secs(900));
+    if Url::parse(origin).is_ok_and(|url| is_loopback(&url)) {
+        policy.without_proxy()
+    } else {
+        policy
+    }
 }
 fn snapshot(text: &str) -> Result<Value, String> {
     serde_json::from_str::<Value>(text).map_err(|_| "Bot returned invalid state JSON".to_string()).and_then(|value| {

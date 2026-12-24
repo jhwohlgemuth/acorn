@@ -53,7 +53,7 @@ SDK is the highest-priority plan as of 2026-12-23, followed by DCK and RDO. See 
   - [Accept browser, Skill and hosted workspace behavior](acorn-browser-workspace/browser-acceptance/index.md) — BWA Skill Save, browser matrix, Pages and final accessibility.
   - [Accept and publish macOS and Linux desktop releases](acorn-browser-workspace/desktop-release/index.md) — DRP host matrix, bundles and trusted channels.
   - [Accept and publish the Windows desktop app](acorn-browser-workspace/windows-desktop/index.md) — DWN Windows daemon adapter, bundle, accessibility and channels (resumed 2026-12-21).
-- [Browser RADS project templates and editor URL intake](browser-rads-templates.md) — TPL-06 packaged template/deep-link/keyboard and native-save acceptance only.
+- [Browser RADS project templates and editor URL intake](browser-rads-templates.md) — TPL-06 packaged acceptance.
 - [Needle routing, executor adapters, and Needle 3 release](needle-routing-release.md) — PAR-16, ADP-06/07 and NDL-02/06 consolidated; all Needle work indefinitely owner-deferred. Non-Needle agents, MCP and adapters unaffected.
 
 ## Coordination

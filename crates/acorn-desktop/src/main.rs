@@ -14,6 +14,7 @@ fn main() -> color_eyre::Result<()> {
         .manage(commands::export::ExportState::default())
         .manage(commands::extension::AutomationState::default())
         .manage(commands::extension::effects::EffectsState::default())
+        .manage(commands::gather::FetchState::default())
         .manage(commands::intake::IntakeState::default())
         .manage(commands::intake::capture::CaptureState::default())
         .manage(commands::intake::candidate::CandidateState::default())
@@ -28,10 +29,14 @@ fn main() -> color_eyre::Result<()> {
         .manage(commands::bot::BotState::default())
         .manage(commands::transfer::TransferState::default())
         .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::Destroyed) {
+            // Editor popouts are windows too; only closing the main window ends its work and its popouts.
+            if matches!(event, tauri::WindowEvent::Destroyed) && window.label() == "main" {
                 let _ = commands::cancel_ask(window.state());
                 let _ = window.state::<commands::server::ServerState>().stop();
                 let _ = window.state::<commands::bot::BotState>().stop();
+                window.app_handle().webview_windows().values().for_each(|popout| {
+                    let _ = popout.close();
+                });
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -51,6 +56,8 @@ fn main() -> color_eyre::Result<()> {
             commands::extension::run_automation,
             commands::extension::effects::reviewed_hook,
             commands::extension::select_automation,
+            commands::gather::cancel_fetch,
+            commands::gather::fetch_file,
             commands::gather::gather_remote,
             commands::intake::apply_intake,
             commands::intake::capture::reviewed_intake,

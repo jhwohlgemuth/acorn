@@ -9,6 +9,11 @@ description = "Open and save text or the bundled Skill archive through native us
 commands.allow = ["open_extension", "open_folder", "open_text", "prepare_model_config", "review_model_config", "save_mcp_bundle", "save_skill_archive", "save_snapshot", "save_text"]
 
 [[permission]]
+identifier = "allow-file-fetch"
+description = "Fetch or cancel one public HTTPS file from the URL the user entered, without credentials or redirects."
+commands.allow = ["cancel_fetch", "fetch_file"]
+
+[[permission]]
 identifier = "allow-companion-status"
 description = "Verify the bundled companion digest and version without provider credentials."
 commands.allow = ["companion_status"]

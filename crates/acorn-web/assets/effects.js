@@ -1,7 +1,9 @@
 // Explicit user-mediated output effects; no content leaves the browser.
 window.acornDownload = (text, filename = "acorn-result.json", mime = "application/json;charset=utf-8") => {
     if (window.__TAURI__?.core) {
-        window.__TAURI__.core.invoke("save_text", { content: text, filename: filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt" }).then((saved) => {
+        // An editor popout has no native commands of its own, so the main window that opened it saves the file.
+        const native = (window.acornInitialEditorId && window.opener?.__TAURI__?.core) || window.__TAURI__.core;
+        native.invoke("save_text", { content: text, filename: filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt" }).then((saved) => {
             if (saved) window.acornChrome?.notifications.notify("Saved selected file.", "info");
         }).catch(() => window.acornChrome?.notifications.notify("Save unavailable. Copy the result instead.", "warning"));
     } else {

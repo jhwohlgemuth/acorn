@@ -10,6 +10,8 @@ okf_version: "0.1"
 
 **Portable diff hardening retired, 2026-12-24.** DIF is complete. Every first-party diff caller now uses the bounded `JsonDiffOptions` and `UnifiedDiffOptions` entry points, terminal output escapes control characters, only `\n` ends a unified line, and a `diff` fuzz target joined `fuzz-smoke`. Limits, output rules, array strategies and measurements are in the [`acorn-diff` package page](../docs/src/packages/acorn-diff.md). Rows below its former order 13 moved up one. This leaves **63 executable plans**, 5 proposed plans and 7 coordination Epics.
 
+**Focused TPL review, 2026-12-24.** Checked [TPL](features/browser-rads-templates.md) against source, the desktop configuration and the pinned Tauri crates at `696277e8`; no packaged app was run. Desktop ZIP export, URL loading and editor popouts were expected to fail in the packaged app, so TPL-07 (project export) and TPL-08 (URL loading, blocked on the owner's choice of a native fetch) were added before TPL-06 acceptance. Desktop deep links left the scope. TPL-07, TPL-08 and the owner-chosen editor popout were completed and pruned the same day, with an unpackaged Windows build run as evidence. TPL is `blocked` on DSH-01, DSH-02 and a macOS or Linux package. Order, rank and the executable count did not change.
+
 **Merge reconciliation, 2026-12-23.** SDK stays first and DCK second; the other plans keep main's relative order. The merged inventory has **64 executable plans**, 5 proposed plans and 7 coordination Epics.
 
 **SDK added, 2026-12-23.** At the owner's request, added [SDK](features/acorn-sdk.md) for `acorn-sdk`, a crate that owns the shared images and gives new command-line apps their utilities, used by the ACORN skill. The leaf is stored in four files with the same path, three of them outside the design system. The review of the skill, `acorn-cli`, `acorn-host` and release scripts found that nothing compiles the skill's starter and that `acorn skill` installs only `SKILL.md`. SDK-01 is ready. The owner made it the first priority the same day; DCK, RDO and the rest moved down one, and MOD left the top 10.
@@ -157,7 +159,7 @@ Owner priority places DCK first, then RDO; the remaining order favors capability
 | 39 | [Accept browser, Skill and hosted workspace behavior](features/acorn-browser-workspace/browser-acceptance/index.md) | blocked | high | high | A- | High | BWA-02 native Save and BWA-04 hosted Pages are blocked; BWA-05 is the final accessibility matrix. |
 | 40 | [Accept and publish macOS and Linux desktop releases](features/acorn-browser-workspace/desktop-release/index.md) | planned | high | high | A- | High | DRP-02 host matrix → DRP-03/DRP-04 bundles → trusted channels. Apple signing deferred. |
 | 41 | [Accept and publish the Windows desktop app](features/acorn-browser-workspace/windows-desktop/index.md) | planned | medium | high | A- | High | Windows resumed 2026-12-21. DWN-01 daemon adapter → DWN-02 bundle → accessibility, signed release, WinGet and Scoop. |
-| 42 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | blocked | high | medium | A- | High | TPL-06 packaged template/deep-link/keyboard and native-save acceptance only. |
+| 42 | [Browser RADS project templates and editor URL intake](features/browser-rads-templates.md) | blocked | high | medium | A- | High | Implementation is complete. TPL-06 packaged acceptance waits for DSH-01, DSH-02 and a macOS or Linux host. |
 | 43 | [GitLab shell runner readiness](testing/gitlab-shell-runner-readiness.md) | blocked | high | medium | A- | High | GSR-02 needs resumed Windows work and a successful tagged job; last retained final-status 403 is historical. |
 | 44 | [Windows acornd service, bundle, and acceptance](features/acornd-windows.md) | blocked | medium | high | B+ | Medium | Resumed 2026-12-19. ACDW-34 token protection, ACDW-12 SCM hosting, ACDW-13 service registration and ACDW-26 named-pipe local control landed. Owner chose Linux-CI MSVC cross-builds with `cargo-xwin` (2026-12-20); ACDW-35 Linux MSVC cross-build accepted 2026-12-21 (GitHub Actions run, native service checks). ACDW-17 signed release bundle accepted 2026-12-22 with v0.9.0. ACDW-33 local signed activation accepted and ACDW-19 SSH support complete 2026-12-23. ACDW-22 SSH acceptance is blocked on newer signed Windows releases and an SSH host. |
 | 45 | [Needle routing, executor adapters, and Needle 3 release](features/needle-routing-release.md) | blocked | high | high | A- | High | PAR-16, ADP-06/07 and NDL-02/06 consolidated; all Needle work indefinitely owner-deferred. Non-Needle agents, MCP and adapters unaffected. |
@@ -201,7 +203,7 @@ These plans have little or no implementation left, but the wiki must retain them
 
 | Plan | Minimal remaining work | Blocker |
 | --- | --- | --- |
-| [Browser RADS templates](features/browser-rads-templates.md) | One packaged Tauri keyboard, deep-link, offline and save acceptance session | Accepted DSH-01 shell and available native host |
+| [Browser RADS templates](features/browser-rads-templates.md) | One packaged acceptance session (TPL-06) | Accepted DSH-01 and DSH-02; a macOS or Linux host |
 
 Do not delete waiting-on-validation plans solely because implementation exists. Preserve external acceptance limits until a focused session produces durable evidence.
 

@@ -105,6 +105,28 @@ async fn response_limit_is_enforced() {
     assert!(matches!(result, Err(HttpError::ResponseTooLarge { .. })));
     task.abort();
 }
+#[tokio::test]
+async fn test_policy_without_proxy_connects_directly() {
+    const CHILD: &str = "ACORN_TEST_PROXY_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        let (base, task) = serve(Router::new().route("/", get(|| async { "direct" }))).await;
+        let direct = HttpClient::new(HttpPolicy::new().without_proxy()).expect("direct client");
+        assert_eq!(direct.get_bytes(&base).await.expect("direct reply"), b"direct");
+        let proxied = HttpClient::new(HttpPolicy::new()).expect("proxied client");
+        assert!(proxied.get_bytes(&base).await.is_err(), "The unreachable proxy is used by default");
+        task.abort();
+    } else {
+        // Proxy variables are read per process, so the check runs in one of its own.
+        let status = std::process::Command::new(std::env::current_exe().expect("test binary"))
+            .args(["--exact", "tests::http::test_policy_without_proxy_connects_directly"])
+            .env(CHILD, "1")
+            .env("HTTP_PROXY", "http://127.0.0.1:1")
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .status();
+        assert!(status.expect("run test binary").success());
+    }
+}
 #[cfg(feature = "netrc")]
 #[tokio::test]
 async fn test_request_with_headers_strips_custom_credentials_on_redirect() {
@@ -142,7 +164,7 @@ async fn test_request_with_headers_strips_custom_credentials_on_redirect() {
 }
 
 #[cfg(feature = "netrc")]
-mod netrc {
+pub(crate) mod netrc {
     use crate::http::{AllowedAuthorities, HttpClient, HttpError, HttpPolicy, ProbeMethod};
     use crate::netrc::Netrc;
     use alloc::sync::Arc;
@@ -154,7 +176,7 @@ mod netrc {
     use tokio_rustls::rustls::{self, ClientConfig, RootCertStore, ServerConfig};
     use tokio_rustls::TlsAcceptor;
 
-    const CA: &[u8] = include_bytes!("fixtures/netrc/ca.der");
+    pub(crate) const CA: &[u8] = include_bytes!("fixtures/netrc/ca.der");
     const CERT: &[u8] = include_bytes!("fixtures/netrc/cert.der");
     const KEY: &[u8] = include_bytes!("fixtures/netrc/key.der");
 
@@ -165,13 +187,13 @@ mod netrc {
         let root = reqwest::Certificate::from_der(CA).expect("fixture root");
         HttpClient::with_netrc(policy.with_root_certificate(root).with_root_certificates_only(), records, initial).expect("selected HTTPS origin")
     }
-    fn ok() -> String {
+    pub(crate) fn ok() -> String {
         "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".to_string()
     }
-    fn redirect(location: &str) -> String {
+    pub(crate) fn redirect(location: &str) -> String {
         format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
     }
-    async fn serve(responses: Vec<String>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
+    pub(crate) async fn serve<R: AsRef<[u8]> + Send + 'static>(responses: Vec<R>) -> (String, tokio::task::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind TLS fixture");
         let port = listener.local_addr().expect("TLS fixture address").port();
         let provider = Arc::new(rustls::crypto::ring::default_provider());
@@ -200,7 +222,7 @@ mod netrc {
                     }
                 }
                 requests.push(String::from_utf8_lossy(&bytes).into_owned());
-                stream.write_all(response.as_bytes()).await.expect("write response");
+                stream.write_all(response.as_ref()).await.expect("write response");
                 stream.flush().await.expect("flush response");
             }
             requests

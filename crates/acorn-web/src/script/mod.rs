@@ -811,6 +811,12 @@ pub(crate) fn restore_scroll(x: f64, y: f64) {
         "const id = (window.acornScrollKeep = (window.acornScrollKeep ?? 0) + 1); const keep = () => { if (window.acornScrollKeep === id) window.scrollTo({x}, {y}); }; keep(); requestAnimationFrame(() => { keep(); requestAnimationFrame(keep); });"
     ));
 }
+/// Return focus to the URL field after a failed load, which disabled it, unless the user has moved on.
+pub(crate) fn restore_url_loader_focus() {
+    EventName::from(["restore", "url", "loader", "focus"]).fire(js!(
+        "requestAnimationFrame(() => { if (document.activeElement === document.body) document.querySelector('.url-file-loader input')?.focus(); })"
+    ));
+}
 /// Apply another window's change `notice`: `{workspace, changed, removed}` with only its records, or `{full}` with a snapshot.
 pub(crate) async fn restore_workspace_changes(notice: &str) -> Result<serde_json::Value, String> {
     query(

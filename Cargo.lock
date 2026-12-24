@@ -288,6 +288,7 @@ dependencies = [
  "data-encoding",
  "directories",
  "eserde",
+ "flate2",
  "futures",
  "jsonc-parser 0.33.0",
  "nanoid",

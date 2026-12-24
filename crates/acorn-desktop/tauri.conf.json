@@ -23,7 +23,14 @@
         "width": 1280,
         "height": 900,
         "minWidth": 360,
-        "minHeight": 480
+        "minHeight": 480,
+        "onNewWindow": {
+          "action": "allowTauriWindow",
+          "urls": [
+            "tauri://localhost/*acorn-editor=*",
+            "http://tauri.localhost/*acorn-editor=*"
+          ]
+        }
       }
     ],
     "security": {

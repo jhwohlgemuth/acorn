@@ -91,7 +91,9 @@ with registration("web-dev") as stop_request:
                             raise RuntimeError("ACORN frontend did not become ready within 30 minutes; inspect the build output above")
                         time.sleep(0.5)
                 if available and not stop_request.exists() and all(process.poll() is None for process in processes):
-                    configuration = {"build": {"beforeDevCommand": None, "devUrl": environment["ACORN_WEB_DEV_ORIGIN"]}}
+                    windows = json.loads((root / "crates/acorn-desktop/tauri.conf.json").read_text(encoding="utf-8"))["app"]["windows"]
+                    windows[0]["onNewWindow"]["urls"].append(f"{environment['ACORN_WEB_DEV_ORIGIN']}/*acorn-editor=*")
+                    configuration = {"app": {"windows": windows}, "build": {"beforeDevCommand": None, "devUrl": environment["ACORN_WEB_DEV_ORIGIN"]}}
                     processes.append(launch(
                         ["cargo", "tauri", "dev", "--config", "tauri.bundle.conf.json", "--config", json.dumps(configuration)],
                         root / "crates/acorn-desktop", environment,

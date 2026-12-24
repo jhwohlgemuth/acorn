@@ -16,9 +16,11 @@ fn prepare_native() -> Result<(), Box<dyn core::error::Error>> {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
         "ask",
         "cancel_ask",
+        "cancel_fetch",
         "companion_status",
         "control_daemon_service",
         "discard_report",
+        "fetch_file",
         "list_reports",
         "suggest_fixes",
         "prepare_report",

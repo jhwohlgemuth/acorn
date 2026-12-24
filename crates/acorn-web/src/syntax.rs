@@ -1,5 +1,6 @@
+use crate::desktop_chat;
 use crate::script;
-use crate::ui::Icon;
+use crate::ui::{editor_popout, Icon};
 use acorn_web::presentation::diff_text;
 use dioxus::prelude::*;
 
@@ -79,6 +80,11 @@ pub(crate) fn CodeEditor(
             script::sync_editor(id, replacement, language, label, diagnostics, value);
         },
     ));
+    let native = desktop_chat::available();
+    // The desktop shell opens popouts only from its main window.
+    let hide_popout = hide_popout || (native && editor_popout());
+    let popout = if native { "window" } else { "tab" };
+    let popout_label = format!("Open code editor in new {popout}");
     rsx! {
         document::Link { rel: "license", title: "CodeMirror dependency licenses", href: "{EDITOR_ASSETS}/LICENSES.txt" }
         document::Script { src: "{EDITOR_ASSETS}/editor.js" }
@@ -100,7 +106,7 @@ pub(crate) fn CodeEditor(
                         if fullscreen { span { class: "editor-fullscreen-group",
                             button { r#type: "button", class: "copy-code editor-fullscreen-toggle editor-icon-action", "aria-label": "Full screen", title: "Full screen (Esc to exit)", onclick: move |_| { script::toggle_editor_fullscreen(id); }, span { class: "enter-fullscreen-icon", Icon { name: "maximize" } } span { class: "exit-fullscreen-icon", Icon { name: "minimize" } } }
                         } }
-                        if !hide_popout { button { r#type: "button", class: "copy-code editor-icon-action", "aria-label": "Open code editor in new tab", title: "Open code editor in new tab", onclick: move |_| { script::open_editor_in_new_tab(id, popout_state.clone()); }, Icon { name: "external" } } }
+                        if !hide_popout { button { r#type: "button", class: "copy-code editor-icon-action", "aria-label": popout_label.clone(), title: popout_label, onclick: move |_| { script::open_editor_in_new_tab(id, popout_state.clone()); }, Icon { name: "external" } } }
                     }
                 }
                 span { class: "editor-toolbar-spacer", "aria-hidden": "true" }

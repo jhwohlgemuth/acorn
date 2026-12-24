@@ -22,6 +22,7 @@ chrono = { version = "0.4.41", default-features = false, features = ["clock"], o
 data-encoding = { workspace = true, optional = true }
 directories = { workspace = true, optional = true }
 eserde = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
 futures = { workspace = true, features = ["std"], optional = true }
 jsonc-parser = { workspace = true, optional = true }
 nanoid = { workspace = true, optional = true }
@@ -51,7 +52,7 @@ netrc = ["dep:secrecy"]
 selected-folder = ["fs", "dep:cap-fs-ext", "dep:cap-std"]
 source = ["fs", "http", "dep:acorn-cmd", "dep:tokio"]
 terminal = ["dep:owo-colors"]
-transfer = ["command", "download", "netrc", "dep:rustix", "tokio/macros"]
+transfer = ["command", "download", "netrc", "dep:flate2", "dep:rustix", "tokio/macros"]
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.4", features = ["fs"], optional = true }

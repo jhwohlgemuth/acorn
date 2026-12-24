@@ -399,13 +399,13 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 
 ## Implementation — Browser RADS templates and URL entry
 
-- Plan: `.wiki/features/browser-rads-templates.md`; active phase: TPL-06; state: web implementation complete, packaged desktop acceptance blocked by ABW-11.
+- Plan: `.wiki/features/browser-rads-templates.md`; active phase: none; next: TPL-06 (blocked on DSH-01, DSH-02 and a macOS or Linux host); state: web implementation and Desktop project export, URL loading and editor popouts (2026-12-24, uncommitted) complete.
 - Authorized scope: execute TPL while another agent owns ACD. TPL changes stay in `acorn-web`, its build/docs, and TPL wiki records; ACD files and workspace-wide formatting are left to that agent.
 - Baseline and local work: `4fc72c19` plus concurrent ACD changes. Three bundled fictional projects, a shared catalog/preview/create path, a styled Review popout dropdown, bounded `code`/`template`/`url` intents through `window.acornUrl`, explicit URL draft creation, and local ZIP export are implemented.
 - Verified state: all four files across three templates pass schema and browser WASM validation; `cargo test -p acorn-web` passed (45 library and 31 binary tests); `node --test` URL/ZIP tests, `make web-lint`, `make web-check`, and full `make web-pages` plus `make web-test-pages` suites passed at root and `/acorn/` after the final source revision.
-- Remaining work: TPL-01–05 are pruned from the active plan. TPL-06 packaged desktop acceptance awaits the nonexistent `crates/acorn-desktop/` from ABW-11; native save follows ABW-12/17.
-- Budget: each web phase remained within its five-hour active ceiling; TPL-06 has not started desktop acceptance.
-- Next action: after ABW-11 creates the Tauri shell, run TPL-06 packaged desktop acceptance with the shared frontend, then retire the plan.
+- Remaining work: TPL-01–05, TPL-07 and TPL-08 are pruned. TPL-06 accepts the packaged app after DSH-01 and DSH-02 (formerly ABW-11 and ABW-12).
+- Budget: each web phase remained within its five-hour active ceiling; TPL-06 has Windows development-shell results in `crates/acorn-desktop/acceptance/templates.md` and no packaged macOS or Linux result.
+- Next action: after DSH-01 and DSH-02 are accepted, build a macOS or Linux package and fill in its column in `templates.md`, including keyboard and screen-reader review.
 
 ## Implementation — Geospatial 3D asset library
 
