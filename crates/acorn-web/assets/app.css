@@ -1174,21 +1174,22 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .planning-network .graph-edge[data-kind=phase-reference]{stroke-dasharray:2 3}
 .planning-network .graph-edge[data-kind=reference]{stroke-dasharray:6 4}
 .planning-network .graph-edge[data-blocked=true]{stroke:var(--status-canceled);stroke-width:3;stroke-dasharray:none;opacity:1}
-.planning-node>circle{fill:var(--muted);stroke:var(--canvas);stroke-width:2}
-.planning-node[data-status=ready]>circle{fill:var(--status-active)}
-.planning-node[data-status=in-progress]>circle{fill:var(--planning-progress)}
-.planning-node[data-status=waiting-on-validation]>circle{fill:var(--status-paused)}
-.planning-node[data-status=blocked]>circle{fill:var(--status-canceled)}
-.planning-node[data-status=proposed]>circle{fill:var(--canvas);stroke:var(--muted);stroke-dasharray:4 3}
+.planning-node>:is(circle,rect){fill:var(--muted);stroke:var(--canvas);stroke-width:2}
+.planning-node[data-status=ready]>:is(circle,rect){fill:var(--status-active)}
+.planning-node[data-status=in-progress]>:is(circle,rect){fill:var(--planning-progress)}
+.planning-node[data-status=waiting-on-validation]>:is(circle,rect){fill:var(--status-paused)}
+.planning-node[data-status=blocked]>:is(circle,rect){fill:var(--status-canceled)}
+.planning-node[data-status=proposed]>:is(circle,rect){fill:var(--canvas);stroke:var(--muted);stroke-dasharray:4 3}
 /* The theme's code colors suit filled circles; a Proposed plan is a hollow one. */
 .workspace[data-theme] .planning-node[data-status=proposed]>text.graph-node-code{fill:var(--heading)}
-@media(forced-colors:active){.planning-node[data-status=proposed]>circle{stroke:CanvasText}.workspace[data-theme] .planning-node[data-status=proposed]>text.graph-node-code{fill:CanvasText}}
-.planning-node[data-kind=epic]>circle{stroke:var(--heading);stroke-width:4;stroke-dasharray:4 2}
-.planning-node[data-cycle=true]>circle{stroke:var(--status-canceled);stroke-width:3;stroke-dasharray:2 2}
-.planning-node[data-blocked=true]:not([data-status=blocked])>circle{stroke:var(--status-canceled);stroke-width:3}
-.planning-network .graph-node.selected>circle{stroke:var(--graph-selection-outline);stroke-width:4;stroke-dasharray:none}
+@media(forced-colors:active){.planning-node[data-status=proposed]>:is(circle,rect){stroke:CanvasText}.workspace[data-theme] .planning-node[data-status=proposed]>text.graph-node-code{fill:CanvasText}}
+.planning-node[data-kind=epic]>:is(circle,rect){stroke:var(--heading);stroke-width:4}
+.planning-node[data-cycle=true]>:is(circle,rect){stroke:var(--status-canceled);stroke-width:3;stroke-dasharray:2 2}
+/* A Proposed plan keeps its own outline: a red dashed one would read as a dependency cycle. Its blocked edge still shows. */
+.planning-node[data-blocked=true]:not([data-status=blocked],[data-status=proposed])>:is(circle,rect){stroke:var(--status-canceled);stroke-width:3}
+.planning-network .graph-node.selected>:is(circle,rect){stroke:var(--graph-selection-outline);stroke-width:4;stroke-dasharray:none}
 .planning-network-legend .graph-legend-item{gap:6px}
-@media(forced-colors:active){.planning-network .graph-edge{stroke:CanvasText}.planning-network .graph-edge[data-blocked=true]{stroke:Mark}.planning-node>circle{fill:Canvas;stroke:CanvasText}.planning-node[data-status=blocked]>circle,.planning-node[data-blocked=true]>circle{fill:Mark}.planning-network .graph-node.selected>circle{stroke:Highlight}.planning-edge-swatch{border-top-color:CanvasText}.planning-node-swatch{border-color:CanvasText}}
+@media(forced-colors:active){.planning-network .graph-edge{stroke:CanvasText}.planning-network .graph-edge[data-blocked=true]{stroke:Mark}.planning-node>:is(circle,rect){fill:Canvas;stroke:CanvasText}.planning-node[data-status=blocked]>:is(circle,rect),.planning-node[data-blocked=true]:not([data-status=proposed])>:is(circle,rect){fill:Mark}.planning-network .graph-node.selected>:is(circle,rect){stroke:Highlight}.planning-edge-swatch{border-top-color:CanvasText}.planning-node-swatch{border-color:CanvasText}}
 .file-leaf{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:28px;margin:0;padding:4px 8px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--text);font-size:12px;text-align:left;overflow-wrap:anywhere}
 .file-leaf:hover:enabled{background:transparent;color:var(--link)}
 .file-leaf[aria-pressed=true]{background:transparent;color:var(--link)}
@@ -2600,9 +2601,9 @@ html[data-theme=uswds] .skip{background:#005ea2}
 .graph-node[data-kind=organization]>circle{fill:#357d65}
 .graph-node[data-kind=project]>circle{fill:#7256a5}
 .graph-node[data-kind=reference]>circle{fill:#8a5c49;stroke-dasharray:3 3}
-.graph-node.selected>circle{stroke:var(--graph-selection-outline);stroke-width:2.5}
-.graph-node[data-hovered]>circle{stroke:var(--graph-hover-outline);stroke-width:2.5}
-.graph-node[data-relationship-hovered]>circle{stroke:var(--graph-hover-outline);stroke-width:2.5}
+.graph-node.selected>:is(circle,rect){stroke:var(--graph-selection-outline);stroke-width:2.5}
+.graph-node[data-hovered]>:is(circle,rect){stroke:var(--graph-hover-outline);stroke-width:2.5}
+.graph-node[data-relationship-hovered]>:is(circle,rect){stroke:var(--graph-hover-outline);stroke-width:2.5}
 .graph-node text{font-size:12px;text-anchor:middle;fill:var(--text);paint-order:stroke;stroke:var(--canvas);stroke-width:3;stroke-linejoin:round;pointer-events:none}
 .graph-node text.graph-node-code{font-size:8px;font-weight:400;letter-spacing:.02em;dominant-baseline:central;fill:#0d1117;stroke:none}
 .workspace[data-theme=retro] .graph-node text.graph-node-code{fill:var(--canvas)}

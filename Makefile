@@ -750,8 +750,8 @@ test-webmcp: ## Run WebMCP adapter and browser lifecycle tests.
 test-webmcp-package: ## Verify the staged WebMCP package contents.
 	@node -e 'const assert = require("node:assert/strict"); const fs = require("node:fs"); const path = require("node:path"); const root = "target/acorn-wasm/pkg"; const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")); const required = ["acorn.d.ts", "acorn.js", "acorn_bg.wasm", "webmcp.d.ts", "webmcp.js"]; assert.equal(manifest.main, "acorn.js"); assert.equal(manifest.types, "acorn.d.ts"); assert.deepEqual(required.filter((file) => !manifest.files.includes(file)), []); required.forEach((file) => assert.ok(fs.existsSync(path.join(root, file)), `Missing package file: $${file}`));'
 
-test-webmcp-workspace: ## Smoke-test WebMCP against a built browser release (run web-pages first).
-	@node crates/acorn-web/tests/webmcp-workspace.mjs $(WEB_PUBLIC)
+test-webmcp-workspace: ## Smoke-test WebMCP, simulated and native, against a built browser release (run web-pages first).
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/tests/webmcp-workspace.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 
 version: ## Print the project version string.
 	@echo $(VERSION)
@@ -865,9 +865,10 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 	@npm --prefix crates/acorn-web/geospatial test
 	@$(MAKE) web-test-wasm
 
-web-test-engines: ## Smoke-test browser effects in Firefox and WebKit (install their Playwright browsers first).
+web-test-engines: ## Smoke-test browser effects in Firefox and WebKit, and repository feedback in WebKit (install their Playwright browsers first).
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs firefox "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/cross-engine-smoke.mjs webkit "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=webkit node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 
 web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and playwright install first).
 	@$(MAKE) storybook-test
@@ -876,6 +877,11 @@ web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and pla
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/editor-app-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/tab-sync-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/pages-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/buckets-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/graph-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/graph-sources-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=chromium node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
+	@$(MAKE) test-webmcp-workspace
 	@node crates/acorn-web/scripts/mermaid-smoke.mjs
 	@node crates/acorn-web/scripts/syntax-smoke.mjs
 	@node crates/acorn-web/scripts/editor-smoke.mjs

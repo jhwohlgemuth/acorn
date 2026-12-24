@@ -3,7 +3,7 @@ type: Plan
 title: "Publish the ACORN workspace design system"
 description: "Turn the current web/Desktop design assets, Storybook, component inventory, and interaction contracts into a versioned package that other apps and agents can consume."
 created: "2026-12-09"
-updated: "2026-12-22"
+updated: "2026-12-23"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-desktop]
@@ -85,7 +85,7 @@ A Dioxus adapter can be a later plan only if an owned consumer proves which comp
 # Dependencies
 
 - MTH owns `theme.json`, token/source extraction, discovery, and existing-theme visual parity. This plan can publish the current explicit themes before MTH, but it must switch to MTH's generated registry without another consumer rewrite.
-- The [USWDS plan](../features/uswds-browser-theme.md) and MTH remain acceptance owners for their visual/accessibility claims.
+- MTH remains the acceptance owner for its visual/accessibility claims. USWDS theme evidence and its limits are in the [workspace guide](../../crates/acorn-web/README.md#browser-appearance-and-component-catalog).
 - [Desktop Terminal](../features/desktop-terminal.md), [Discovery and Enrichment](../features/discovery-enrichment/index.md), and Ontology graph work add components/recipes to the system after their UX stabilizes; earlier packages must not pretend those surfaces exist.
 - The [Desktop workspace plan](../features/acorn-browser-workspace/index.md) owns actual packaged web/Desktop behavior. Static publication does not close native acceptance.
 - Public artifacts use the repository's dependency audit, license, provenance, and release/channel policies.

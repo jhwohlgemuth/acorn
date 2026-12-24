@@ -16,7 +16,7 @@ import os
 import re
 import shlex
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 
@@ -33,6 +33,8 @@ ALLOWED_OS_LABELS = {
     "os:ubuntu",
     "os:windows",
 }
+# Headings whose links are dependencies, as the workspace's Planning graph reads them (PLANNING_DEPENDENCY_HEADINGS in acorn-schema).
+DEPENDENCY_HEADINGS = ("blocked by", "dependencies", "prerequisites")
 EXECUTABLE_WORK = {"in-progress", "ready", "waiting-on-validation"}
 FIELD_PATTERN = re.compile(r"^- ([A-Za-z ]+):\s*(.*)$", re.MULTILINE)
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
@@ -49,6 +51,7 @@ RULES = {
     "PLN-DEP-02": ("error", "python", "A prerequisite never names a phase of a proposed plan"),
     "PLN-DEP-03": ("warning", "python", "A ready, in-progress or waiting phase names no remaining phase as a prerequisite"),
     "PLN-DEP-04": ("warning", "python", "Phase prerequisites are acyclic"),
+    "PLN-DEP-05": ("error", "python", "A dependency section links to no proposed plan"),
     "PLN-EPIC-01": ("error", "ast-grep:epic-shape", "An Epic uses coordination execution and has no phases or phase budget"),
     "PLN-EPIC-02": ("error", "ast-grep:epic-code", "An Epic has a `code` of `E-` and two to six uppercase letters; executable plans have none"),
     "PLN-EPIC-03": ("error", "python", "An Epic's status is derived from its executable child plans"),
@@ -181,6 +184,19 @@ def _link_targets(plan: Plan) -> list[tuple[str, Path]]:
     return targets
 
 
+def _dependency_targets(plan: Plan) -> list[tuple[str, Path]]:
+    """Link targets outside fenced code whose nearest heading names dependencies."""
+    kept, dependency, fenced = [], False, False
+    for line in plan.text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and re.match(r"#{1,6} ", line):
+            dependency = any(word in line.lower() for word in DEPENDENCY_HEADINGS)
+        elif not fenced and dependency:
+            kept.append(line)
+    return _link_targets(replace(plan, text="\n".join(kept)))
+
+
 def _parse_phases(text: str) -> tuple[Phase, ...]:
     section = text.partition("# Execution phases")[2]
     matches = list(PHASE_HEADING_PATTERN.finditer(section))
@@ -290,9 +306,16 @@ def _dependency_findings(plans: tuple[Plan, ...], root: Path) -> list[Finding]:
         for plan in plans
         for phase in plan.phases
     }
+    proposed = {plan.path.resolve() for plan in plans if plan.proposed}
     findings = []
     for plan in plans:
         label = str(plan.path.relative_to(root))
+        if plan.fields.get("status") != PROPOSED:
+            findings += [
+                Finding(f"dependency section links to proposed plan `{raw}`; cite it under another heading, or promote it", label, "PLN-DEP-05")
+                for raw, target in _dependency_targets(plan)
+                if target in proposed
+            ]
         for phase in plan.phases:
             where = f"{label}:{phase.identifier}"
             named = requires[phase.identifier]

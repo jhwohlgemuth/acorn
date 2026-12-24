@@ -122,7 +122,7 @@ A visible or markup change also updates the matching specimen, recipe, story and
 - [Publish the workspace design system](../published-workspace-design-system.md) owns LEAF releases. Its first release does not wait for this plan. Serialize MTH-02B and MTH-04 with WDS-08.
 - [RevealJS presentations](../../features/revealjs-presentations.md) uses its own three deck themes and waits for these packages before adding Retro and Grid. Serialize `main.rs` and `effects.js` with it.
 - [Browser performance](../browser-performance.md) and [frontend build quality](../../testing/frontend-build-quality.md) share `effects.js`, `Dioxus.toml`, `main.rs`, `ui.rs`, `bridge.ts` and CI files.
-- [USWDS theme](../../features/uswds-browser-theme.md) owns screen-reader acceptance. This plan preserves its appearance and preference contract.
+- The USWDS theme is complete. This plan preserves its appearance and preference contract, recorded in the [workspace guide](../../../crates/acorn-web/README.md#browser-appearance-and-component-catalog).
 - [Windows desktop](../../features/acorn-browser-workspace/windows-desktop/index.md) owns the Windows bundle. MTH-01L needs one that launches, not full DWN-02 acceptance.
 - [Browser Workspace](../../features/acorn-browser-workspace/index.md) owns desktop behavior and release acceptance.
 

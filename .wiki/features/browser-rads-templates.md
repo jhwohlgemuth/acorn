@@ -3,7 +3,7 @@ type: Plan
 title: Browser RADS project templates and editor URL intake
 description: Accept bundled RADS templates and URL entry in the shared packaged desktop frontend.
 created: "2026-11-24"
-updated: "2026-12-01"
+updated: "2026-12-23"
 difficulty: medium
 impact: high
 package: [acorn-web, acorn-desktop]
@@ -36,7 +36,7 @@ The packaged Tauri app must display the same three template cards and the Review
 # Dependencies and integration
 
 - TPL-06 waits for accepted DSH-01 desktop integration. Native save rows additionally wait for DSH-02/DSH-03. No TPL source edit should duplicate the Tauri frontend or introduce a native URL bridge.
-- Serialize future edits to shared `acorn-web` UI, toolbar, script, and CSS files with ABW, USW, ACK, and FBQ owners. The ACD agent owns separate daemon/store work.
+- Serialize future edits to shared `acorn-web` UI, toolbar, script, and CSS files with ABW, ACK, and FBQ owners. The ACD agent owns separate daemon/store work.
 
 # Execution phases
 

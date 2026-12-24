@@ -100,7 +100,7 @@
         "forcedColors": { "$ref": "#/$defs/text" },
         "reducedMotion": { "$ref": "#/$defs/text" },
         "acceptanceOwner": {
-          "description": "Plan or artifact that owns visual and accessibility acceptance for this theme (for example the USWDS or modular theme plan).",
+          "description": "Plan or artifact that owns visual and accessibility acceptance for this theme (for example a README or the modular theme plan).",
           "$ref": "#/$defs/text"
         }
       }

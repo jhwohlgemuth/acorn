@@ -4,6 +4,7 @@
 //! The diagram reuses the research graph's view script, controls and minimap through [`crate::graph_view`].
 use super::detail::OpenPlanDetail;
 use super::overview::{provenance, queue, status, status_label};
+use super::phases::Details;
 use super::{noun, use_shown_planning, TabType};
 use crate::graph_view::{self, edge_ends, GraphControls, GraphMinimap, PLANNING_VIEW_STORAGE};
 use crate::research_graph::{metric_spectrum, AnalysisView, GraphMetricCard, GraphParametersPanel, DIAGRAM_EDGE_LIMIT, DIAGRAM_NODE_LIMIT};
@@ -11,7 +12,7 @@ use crate::script;
 use crate::tabs::{tab_id, TabItem, TabPanels, Tabs};
 use crate::ui::{off_on_choices, Icon, NumberStepper, Route, ScrollTopButton, SegmentedChoice};
 use acorn_core::graph_analysis::GraphMetrics;
-use acorn_schema::planning::{Edge, Kind, LinkKind, LinkTarget, Plan, Portfolio, Status};
+use acorn_schema::planning::{Edge, Kind, LinkKind, LinkTarget, PhaseIdentifier, Plan, Portfolio, Status};
 use acorn_web::session::FileSet;
 use acorn_web::util::constants::graph::{CANVAS_CENTER, LABEL_LIMIT, ROW, SEED_RADIUS_MAX, SEED_RADIUS_MIN};
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -19,6 +20,8 @@ use core::iter::once;
 use dioxus::prelude::*;
 use strum::IntoEnumIterator;
 
+/// Something that waits or is waited on: a plan and one of its phases, or an empty phase for a plan without phases.
+type Step<'a> = (&'a str, &'a str);
 /// Which part of the portfolio is drawn.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Filters {
@@ -58,7 +61,7 @@ pub(crate) struct Network<'a> {
 pub(crate) struct Node<'a> {
     /// Whether the plan is blocked or depends, directly or transitively, on a blocked plan.
     pub(crate) blocked: bool,
-    /// Whether the plan is on a dependency cycle.
+    /// Whether the plan holds a [`Step`] on a dependency cycle.
     pub(crate) cycle: bool,
     /// The plan.
     pub(crate) plan: &'a Plan,
@@ -76,7 +79,7 @@ impl Default for Filters {
         }
     }
 }
-fn adjacency<'a>(pairs: &[(&'a str, &'a str)]) -> BTreeMap<&'a str, Vec<&'a str>> {
+fn adjacency<T: Copy + Ord>(pairs: &[(T, T)]) -> BTreeMap<T, Vec<T>> {
     pairs.iter().fold(BTreeMap::new(), |mut map, (source, target)| {
         map.entry(*source).or_insert_with(Vec::new).push(*target);
         map
@@ -104,15 +107,15 @@ pub(crate) fn blocked(portfolio: &Portfolio) -> BTreeSet<&str> {
     let waiting = reach(&dependents, stopped.iter().copied());
     stopped.into_iter().chain(waiting).collect()
 }
-fn components<'a>(portfolio: &'a Portfolio, graph: &BTreeMap<&'a str, Vec<&'a str>>) -> BTreeMap<&'a str, usize> {
-    let mut order = BTreeMap::<&str, usize>::new();
-    let mut low = BTreeMap::<&str, usize>::new();
-    let mut open = BTreeSet::<&str>::new();
-    let mut stack = Vec::<&str>::new();
-    let mut component = BTreeMap::<&str, usize>::new();
+fn components<T: Copy + Ord>(graph: &BTreeMap<T, Vec<T>>) -> BTreeMap<T, usize> {
+    let mut order = BTreeMap::<T, usize>::new();
+    let mut low = BTreeMap::<T, usize>::new();
+    let mut open = BTreeSet::<T>::new();
+    let mut stack = Vec::<T>::new();
+    let mut component = BTreeMap::<T, usize>::new();
     let mut found = 0_usize;
-    for root in portfolio.plans.iter().map(|plan| plan.id.as_str()) {
-        let mut work: Vec<(&str, usize)> = if order.contains_key(root) { Vec::new() } else { vec![(root, 0)] };
+    for root in graph.keys().copied() {
+        let mut work: Vec<(T, usize)> = if order.contains_key(&root) { Vec::new() } else { vec![(root, 0)] };
         while let Some((node, child)) = work.pop() {
             if child == 0 {
                 order.insert(node, order.len());
@@ -120,34 +123,34 @@ fn components<'a>(portfolio: &'a Portfolio, graph: &BTreeMap<&'a str, Vec<&'a st
                 stack.push(node);
                 open.insert(node);
             }
-            let next = graph.get(node).and_then(|targets| targets.get(child)).copied();
+            let next = graph.get(&node).and_then(|targets| targets.get(child)).copied();
             match next {
                 | Some(target) => {
                     work.push((node, child.saturating_add(1)));
-                    let seen = order.get(target).copied();
+                    let seen = order.get(&target).copied();
                     match seen {
                         | None => work.push((target, 0)),
-                        | Some(index) if open.contains(target) => {
-                            let lowest = low.get(node).copied().unwrap_or(index).min(index);
+                        | Some(index) if open.contains(&target) => {
+                            let lowest = low.get(&node).copied().unwrap_or(index).min(index);
                             low.insert(node, lowest);
                         }
                         | Some(_) => {}
                     }
                 }
                 | None => {
-                    let own = low.get(node).copied().unwrap_or(0);
-                    if order.get(node) == Some(&own) {
+                    let own = low.get(&node).copied().unwrap_or(0);
+                    if order.get(&node) == Some(&own) {
                         let index = found;
                         found = found.saturating_add(1);
                         let mut popped = stack.pop();
                         while let Some(member) = popped {
-                            open.remove(member);
+                            open.remove(&member);
                             component.insert(member, index);
                             popped = if member == node { None } else { stack.pop() };
                         }
                     }
-                    if let Some((parent, _)) = work.last() {
-                        let lowest = low.get(parent).copied().unwrap_or(own).min(own);
+                    if let Some((parent, _)) = work.last().copied() {
+                        let lowest = low.get(&parent).copied().unwrap_or(own).min(own);
                         low.insert(parent, lowest);
                     }
                 }
@@ -156,24 +159,20 @@ fn components<'a>(portfolio: &'a Portfolio, graph: &BTreeMap<&'a str, Vec<&'a st
     }
     component
 }
-/// Plans on a dependency cycle.
+/// Plans holding a phase that waits, directly or transitively, on itself, so work can never reach it.
+///
+/// Two plans may wait on different phases of each other without a cycle. Only plans without phases are compared whole.
 pub(crate) fn cycles(portfolio: &Portfolio) -> BTreeSet<&str> {
-    let pairs = dependencies(portfolio);
-    let component = components(portfolio, &adjacency(&pairs));
+    let component = components(&adjacency(&waits(portfolio)));
     let sizes = component.values().fold(BTreeMap::<usize, usize>::new(), |mut sizes, index| {
         let size = sizes.entry(*index).or_default();
         *size = size.saturating_add(1);
         sizes
     });
-    let looped: BTreeSet<&str> = pairs
-        .iter()
-        .filter(|(source, target)| source == target)
-        .map(|(source, _)| *source)
-        .collect();
     component
         .iter()
-        .filter(|(id, index)| looped.contains(*id) || sizes.get(index).is_some_and(|size| *size > 1))
-        .map(|(id, _)| *id)
+        .filter(|(_, index)| sizes.get(index).is_some_and(|size| *size > 1))
+        .map(|((plan, _), _)| *plan)
         .collect()
 }
 fn dependencies(portfolio: &Portfolio) -> Vec<(&str, &str)> {
@@ -495,7 +494,8 @@ pub(crate) fn PlanNetwork(selected: String) -> Element {
                                                 "data-origin-x": "{node.x}", "data-origin-y": "{node.y}",
                                                 onclick: move |event| { event.stop_propagation(); select(id.clone()); },
                                                 title { "{description}" }
-                                                circle { cx: "{node.x}", cy: "{node.y}", r: "14" }
+                                                if node.plan.kind == Kind::Epic { rect { x: "{node.x - 14.0}", y: "{node.y - 14.0}", width: "28", height: "28", rx: "4" } }
+                                                else { circle { cx: "{node.x}", cy: "{node.y}", r: "14" } }
                                                 if let Some(code) = code.as_ref().filter(|code| code.chars().count() > 3) { text { class: "graph-node-code", x: "{node.x}", y: "{node.y}", "aria-hidden": "true", text_length: "24", length_adjust: "spacingAndGlyphs", "{code}" } }
                                                 else if let Some(code) = code { text { class: "graph-node-code", x: "{node.x}", y: "{node.y}", "aria-hidden": "true", "{code}" } }
                                                 text { class: "graph-node-label", x: "{node.x}", y: "{node.y + 30.0}", "{label}" }
@@ -648,4 +648,39 @@ pub(crate) fn short_label(title: &str) -> String {
     } else {
         title.to_string()
     }
+}
+/// Each step paired with one it waits on: phases named under a phase's prerequisites, and dependency links between plans without
+/// phases. As in the wiki validator, a phase naming itself does not count; an identifier with several owners is ambiguous and left out.
+fn waits(portfolio: &Portfolio) -> Vec<(Step<'_>, Step<'_>)> {
+    let owners = portfolio.plans.iter().fold(BTreeMap::new(), |owners, plan| {
+        plan.phases.iter().fold(owners, |mut owners, phase| {
+            let owned = (plan.bucket.as_ref(), plan.root.as_str(), phase.id.as_str());
+            let step: Step<'_> = (plan.id.as_str(), phase.id.as_str());
+            owners.entry(owned).or_insert_with(BTreeSet::new).insert(step);
+            owners
+        })
+    });
+    let bare: BTreeSet<&str> = portfolio
+        .plans
+        .iter()
+        .filter(|plan| plan.phases.is_empty())
+        .map(|plan| plan.id.as_str())
+        .collect();
+    let linked = dependencies(portfolio)
+        .into_iter()
+        .filter(|(source, target)| bare.contains(source) && bare.contains(target))
+        .map(|(source, target)| ((source, ""), (target, "")));
+    let steps = portfolio.plans.iter().flat_map(|plan| plan.phases.iter().map(move |phase| (plan, phase)));
+    let required = steps.filter(|(_, phase)| !phase.refs.is_empty()).flat_map(|(plan, phase)| {
+        let source: Step<'_> = (plan.id.as_str(), phase.id.as_str());
+        PhaseIdentifier::scan(&Details::new(&phase.body).prerequisites.unwrap_or_default())
+            .iter()
+            .filter_map(|id| owners.get(&(plan.bucket.as_ref(), plan.root.as_str(), id.as_str())))
+            .filter(|steps| steps.len() == 1)
+            .flatten()
+            .filter(|target| **target != source)
+            .map(|target| (source, *target))
+            .collect::<Vec<_>>()
+    });
+    linked.chain(required).collect()
 }

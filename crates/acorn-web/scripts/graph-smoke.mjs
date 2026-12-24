@@ -45,20 +45,23 @@ try {
         }
         return { light, dark };
     });
+    // The loader draws itself in from a blank first frame, so sample until its strokes show either palette.
+    const drawnPalette = async () => {
+        let palette = await loaderPalette();
+        for (const deadline = Date.now() + 5000; palette.light + palette.dark === 0 && Date.now() < deadline; palette = await loaderPalette()) await loaderPage.waitForTimeout(50);
+        return palette;
+    };
     await loaderPage.goto(origin + prefix + '/?preview-loader=1&theme=light');
     assert.match(await loaderPage.locator('#boot img').getAttribute('src'), /#theme-light$/);
-    await loaderPage.waitForTimeout(150);
-    assert.ok((await loaderPalette()).light > 0);
+    assert.ok((await drawnPalette()).light > 0);
     await loaderPage.goto(origin + prefix + '/?preview-loader=1&theme=uswds');
     assert.match(await loaderPage.locator('#boot img').getAttribute('src'), /#theme-light$/, 'USWDS loader uses the light SVG palette');
-    await loaderPage.waitForTimeout(150);
-    const uswdsPalette = await loaderPalette();
+    const uswdsPalette = await drawnPalette();
     assert.ok(uswdsPalette.light > 0 && uswdsPalette.dark === 0, `USWDS SVG renders light strokes under a dark system setting: ${JSON.stringify(uswdsPalette)}`);
     await loaderPage.emulateMedia({ colorScheme: 'light' });
     await loaderPage.goto(origin + prefix + '/?preview-loader=1&theme=grid');
     assert.match(await loaderPage.locator('#boot img').getAttribute('src'), /#theme-dark$/, 'Grid loader uses the dark SVG palette');
-    await loaderPage.waitForTimeout(150);
-    const gridPalette = await loaderPalette();
+    const gridPalette = await drawnPalette();
     assert.ok(gridPalette.dark > 0 && gridPalette.light === 0, `Grid SVG renders dark strokes under a light system setting: ${JSON.stringify(gridPalette)}`);
     await loaderPage.close();
     const page = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: "reduce", acceptDownloads: true });
@@ -372,8 +375,10 @@ try {
     const resetX = Number(await firstNode.locator('circle').getAttribute('cx'));
     const resetY = Number(await firstNode.locator('circle').getAttribute('cy'));
     assert.ok(Math.abs(resetX - defaultFirstX) < 1 && Math.abs(resetY - defaultFirstY) < 1, `reset restores default node orientation (${defaultFirstX}, ${defaultFirstY}) -> (${resetX}, ${resetY})`);
+    assert.equal(await diagram.getAttribute('viewBox'), savedViewBox, 'reset keeps the current zoom and pan');
+    await page.getByRole('button', { name: 'Fit graph', exact: true }).click();
     const resetViewBox = (await diagram.getAttribute('viewBox')).split(' ').map(Number);
-    assert.ok(resetViewBox.every((value, index) => Math.abs(value - defaultViewBox[index]) < 2), `reset restores default fitted view (${defaultViewBox} -> ${resetViewBox})`);
+    assert.ok(resetViewBox.every((value, index) => Math.abs(value - defaultViewBox[index]) < 2), `fitting after a reset restores the default view (${defaultViewBox} -> ${resetViewBox})`);
     await page.getByRole('tab', { name: 'Entities' }).click();
     const selectedBeforeHover = await diagram.locator('.graph-node.selected').getAttribute('data-node-id');
     const hoverCandidate = await diagram.evaluate((svg, selectedId) => {
@@ -476,7 +481,7 @@ try {
         console.error("Browser errors:", errors);
         throw error;
     });
-    assert.ok((await diagram.getAttribute('viewBox')).split(' ').map(Number).every((value, index) => Math.abs(value - resetViewBox[index]) < 2), 'reset view remains the default after reload');
+    assert.ok((await diagram.getAttribute('viewBox')).split(' ').map(Number).every((value, index) => Math.abs(value - resetViewBox[index]) < 2), 'the fitted view survives reload');
     const fullDownloadEvent = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download Turtle" }).click();
     const fullTurtle = await readFile(await (await fullDownloadEvent).path(), "utf8");
@@ -616,7 +621,7 @@ try {
     assert.equal(download.suggestedFilename(), "acorn-research-graph.ttl");
     const turtle = await readFile(await download.path(), "utf8");
     assert.match(turtle, /<urn:acorn:graph:class:/);
-    assert.match(turtle, /<urn:acorn:graph:node:/);
+    assert.match(turtle, /<urn:acorn:graph:[0-9a-f]{64}>/);
     assert.match(turtle, /<urn:acorn:graph:predicate:/);
     assert.ok(turtle.length > 100);
     assert.equal(turtle, fullTurtle, "Filters do not change Turtle export scope");
@@ -665,7 +670,8 @@ try {
     const fileEvent = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Files", exact: true }).click();
     const seed = JSON.parse(await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8"));
-    const files = Array.from({ length: 32 }, (_, index) => {
+    // 160 records author more relationships than the 3,000 the diagram draws.
+    const files = Array.from({ length: 160 }, (_, index) => {
         const activity = structuredClone(seed);
         activity.meta.identifier = `graph-scale-${index}`;
         activity.meta.doi = `10.5072/acorn-graph-scale-${index}`;
@@ -674,26 +680,29 @@ try {
     });
     await (await fileEvent).setFiles(files);
     await keepRandomName(page);
-    await page.locator(".load-status").getByText("32 files loaded", { exact: false }).waitFor({ timeout: 60000 }).catch(async error => {
+    await page.locator(".load-status").getByText("160 files loaded", { exact: false }).waitFor({ timeout: 60000 }).catch(async error => {
         console.error("Loader state:", await page.locator(".home").innerText());
         console.error("Session state:", await page.locator(".sidebar-session").innerText());
         throw error;
     });
-    assert.match(await page.locator(".sidebar-session").innerText(), /32 activities · 32 files/);
+    assert.match(await page.locator(".sidebar-session").innerText(), /160 activities · 160 files/);
     const largeGraphStarted = Date.now();
     await page.locator('nav a[title="Graph"]').click();
     await page.getByText("Overview:", { exact: false }).waitFor();
     const largeGraphMs = Date.now() - largeGraphStarted;
     assert.equal(await page.locator(".graph-svg").count(), 1);
-    assert.equal(await page.locator(".graph-node").count(), 80);
-    assert.ok(await page.locator(".graph-edge").count() > 0);
-    assert.ok(await page.locator(".graph-edge").count() <= 160);
+    const [largeEntities, largeRelationships] = (await page.locator('.graph-count').innerText()).match(/from (\d+) entities and (\d+) relationships/).slice(1).map(Number);
+    assert.ok(largeRelationships > 3000, `the fixture exceeds the diagram budget (${largeRelationships} relationships)`);
+    const drawnNodes = await page.locator('.graph-node').count();
+    assert.ok(drawnNodes > 0 && drawnNodes <= 1500, `the overview draws at most 1,500 entities (${drawnNodes})`);
+    const drawnEdges = await page.locator('.graph-edge').count();
+    assert.ok(drawnEdges > 0 && drawnEdges <= 3000, `the overview draws at most 3,000 relationships (${drawnEdges})`);
     const largeDownloadEvent = page.waitForEvent("download");
     await page.getByRole('button', { name: 'Download Turtle' }).click();
     const largeTurtle = await readFile(await (await largeDownloadEvent).path(), "utf8");
-    assert.match(largeTurtle, /graph-scale-31/, 'oversized graph still exports the complete Turtle projection');
+    assert.match(largeTurtle, /graph-scale-159/, 'oversized graph still exports the complete Turtle projection');
     await page.getByRole('tab', { name: 'Entities' }).click();
-    assert.ok(await page.locator(".graph-item button").count() > 80);
+    assert.equal(await page.locator(".graph-item").count(), largeEntities, 'the entity list keeps every match beyond the diagram budget');
     await openSettings();
     await page.getByLabel("Entity type", { exact: true }).selectOption("activity");
     await page.locator(".graph-svg").waitFor();

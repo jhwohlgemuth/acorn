@@ -31,6 +31,31 @@ test("a payload that cannot load disables the worker and a trapped run restarts 
     assert.match((await restarting.run("a")).error, /stopped unexpectedly/);
     assert.equal((await restarting.run("b")).reply, "ok");
 });
+test("leaving fullscreen before the fallback timer does not fill the window again", async () => {
+    const listeners = {}, timers = [];
+    const classes = () => { const names = new Set(); return { contains: (name) => names.has(name), toggle: (name, on) => { if (on) names.add(name); else names.delete(name); } }; };
+    const document = {
+        documentElement: { classList: classes(), dataset: {} }, fullscreenElement: null, fullscreenEnabled: true,
+        addEventListener: (name, listener) => { (listeners[name] ??= []).push(listener); }, dispatchEvent: () => true, getElementById: () => null, querySelector: () => null,
+    };
+    const change = (element) => { document.fullscreenElement = element; listeners.fullscreenchange.forEach((listener) => listener()); };
+    const { window } = await effectContext({ document, Event, setTimeout: (callback) => timers.push(callback), window: { dispatchEvent: () => true } });
+    const canvas = { classList: classes(), requestFullscreen: async () => change(canvas) };
+    document.exitFullscreen = async () => change(null);
+    window.acornFullscreen.toggle(canvas);
+    await setTimeout(0);
+    assert.equal(window.acornFullscreen.active(canvas), true);
+    window.acornFullscreen.toggle(canvas);
+    await setTimeout(0);
+    timers.forEach((callback) => callback());
+    assert.equal(window.acornFullscreen.active(canvas), false, "a late fallback leaves the closed canvas alone");
+    const silent = { classList: classes(), requestFullscreen: async () => {} };
+    timers.length = 0;
+    window.acornFullscreen.toggle(silent);
+    await setTimeout(0);
+    timers.forEach((callback) => callback());
+    assert.equal(silent.classList.contains("is-pseudo-fullscreen"), true, "a request that never takes effect still fills the window");
+});
 test("a pending drop cannot replace the session after leaving Home", async () => {
     const context = await effectContext();
     const deliveries = [];

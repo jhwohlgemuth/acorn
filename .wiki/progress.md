@@ -79,12 +79,12 @@
 - Next action: after `make clean`, rerun `cargo run --bin acorn -- check tests/fixtures/schema/rads/valid.toml --offline` to confirm the end-to-end check, then start TOM-11 or TOM-09.
 
 ## Implementation — Minted research-activity names (AID)
-- Plan: `.wiki/features/rad-activity-identifiers.md`; active phase: none; state: blocked on owner decisions.
-- Authorized scope and decisions: AID-01 only. Mintability compatibility was decided on 2026-12-05: `rules::kebabcase` now rejects empty, non-ASCII and malformed-hyphen values. Namespace authority and stability policy remain owner decisions.
+- Plan: `.wiki/features/rad-activity-identifiers.md`; active phase: none; state: AID-02 and AID-05 ready.
+- Authorized scope and decisions: AID-01 only. Mintability compatibility was decided on 2026-12-05: `rules::kebabcase` now rejects empty, non-ASCII and malformed-hyphen values. On 2026-12-23 the owner chose `urn:ornl` without waiting for IANA registration, and made `meta.identifier` immutable.
 - Baseline and local work: `084ff00f` plus pre-existing uncommitted URN-04 work; AID-01 added tests in `crates/acorn-schema/src/validation/tests/custom.rs` and `crates/acorn-schema/src/standard/rads/tests/mod.rs`.
 - Verified state: `cargo nextest run -p acorn-schema kebab logbook` 27 passed; `cargo clippy -p acorn-schema --no-deps --all-targets` no warnings; wiki validator passed (uncommitted tree, 2026-12-04).
 - Remaining work: AID-02 onward, linked in the plan.
-- Next action: record the owner's namespace and stability choices in the plan's Open decisions, then unblock AID-02.
+- Next action: claim the RAD public API lock and start AID-02.
 
 ## Implementation — Gather extraction
 - Plan: [Gather extraction](features/gather-extraction.md); active phase: none; state: GAT-02, GAT-03, GAT-06 and GAT-07 complete (cloud thread, 2026-12-17, branch `claude/project-thread-zhvpvm`, unmerged).
@@ -353,19 +353,6 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 - Budget: ABW-70 and ABW-35 each completed within approximately two active hours; ABW-66–68 together completed within approximately two active hours; ABW-71 and ABW-73 each completed within approximately one active hour.
 - Next action: Complete ABW-03's remaining operation boundary matrices, then perform the new-build hosted private-provider recheck for ABW-19. ABW-09 owns final screen-reader and other accessibility acceptance. Only after ABW-19 can ABW-63–65, ABW-44/18, and desktop creation proceed in plan order.
 
-## Implementation — Optional USWDS browser theme
-
-- Plan: `.wiki/features/uswds-browser-theme.md`; USW-00–04 are accepted and pruned. USW-05 is in progress for final manual accessibility review and retirement.
-- Authorized scope: Execute all USW phases. Keep Dark/Light/System behavior, ACORN branding, and the single browser stylesheet. Baseline revision `44cdd382`; the `.wiki` edits present at session start belong to the user and remain preserved.
-- Verified state: A 16-family offline static catalog with JSON schema version 1 exists under `crates/acorn-web/design-system/`; its Dark, Light, and USWDS captures are `target/catalog-*.png`. The named `uswds` mode boots before mount, saves, previews from URL, ignores system color changes, and shows an unlinked 🇺🇸 flag followed by a USWDS text link to the official homepage; Settings switches to other modes. The browser README preserves USWDS 3.14.0 token mapping, exceptions, CSS size delta, and usage. The focused effects/contrast tests passed 25 cases, catalog 3 (offline Chromium at 390px), map 8, `cargo check -p acorn-web`, and `make web-check` passed. Root and `/acorn/` Pages builds and smokes passed with one WASM payload and nine exports. Chromium parity passed 49 checks on the prefixed artifact, including 390px, 200% CSS zoom, focus, URL preview, and route captures in `target/usw-parity-prefix/`. The latest root Pages build and 49-check Chromium parity passed the USWDS text link, unlinked flag, and solid-blue **Use example** styles; captures are in `target/usw-text-link-parity/`. Firefox 159 and WebKit 27.2 passed the updated USWDS flag-label and Settings exit checks.
-- Manual keyboard observation: In native Chrome on the local root Pages artifact, Settings exposed selected USWDS and a visible focus ring; Portfolio search Tab reached its regex control; the file tree search followed its disclosure; selecting a file focused the drawer Close button; Right Arrow selected Source and Escape closed the drawer with focus returned to the selected file. The Geospatial organization table opened a labeled drawer. Its live map did not initialize in this native session. macOS VoiceOver was enabled for a review attempt and restored to off; its caption panel was set to show spoken text, but window capture exposed neither the panel nor audio, so no spoken announcement is claimed.
-- Icon and Home banner follow-up: All 42 shared ACORN icon names have USWDS 3.14.0 sprite mappings in the USWDS theme; Dark and Light keep their original artwork. The user-saved flag ACORN banner is used only on USWDS Home. Root Pages parity passed 49 checks, including the local sprite and non-overlapping banner/subtitle at desktop and 390×667 mobile sizes; `make web-test-pages` and the offline catalog test passed. Captures are in `target/usw-icons-banner-final/`.
-- Theme artwork organization: `docs/src/_assets/{dark,light,uswds}/` each contain `app-icon.svg`, `app-icon.png`, and `banner.png`; build staging uses the same generated paths. The unused flag dark banner is retained as `uswds/banner-dark.png`. Root README and book references were updated. The `/acorn/` Pages build, 49-check parity, and route smoke passed after the move.
-- Remaining work: Observe actual screen-reader announcements on forms, editor, navigation, drawer, and map controls, and keyboard behavior on an initialized map. Only after that acceptance may USW-05 and the plan be retired.
-- Budget: Approximately 1 active hour per completed phase or less; USW-05 has consumed less than one active hour. No phase exceeded its 5-hour ceiling.
-- Failed approach: Chromium launch from the sandbox was denied by macOS Mach port permissions, so focused browser tests ran outside the sandbox. The full parity script had stale Readability/Diff selectors, corrected to current controls; a subsequent rerun passed. The first Pages smoke was run against `web-build`, which lacks `404.html`; `web-pages` produced the required artifact and the suite passed. One editor focus wait timed out and passed on an immediate retry. Catalog screenshots initially captured a color transition; the catalog test now waits for the computed primary color before capture.
-- Next action: Complete the screen-reader and initialized-map observations for USW-05 in an interactive environment that exposes spoken output, then retire the plan if no defects remain. `git diff --check` and wiki validation passed after this checkpoint edit.
-
 ## Implementation — Browser JavaScript isolation
 
 - Plan: browser script isolation BSI-01 through BSI-07 is complete; the `.wiki` plan and inventory were retired after acceptance.
@@ -410,15 +397,6 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 - Remaining work: TPL-01–05 are pruned from the active plan. TPL-06 packaged desktop acceptance awaits the nonexistent `crates/acorn-desktop/` from ABW-11; native save follows ABW-12/17.
 - Budget: each web phase remained within its five-hour active ceiling; TPL-06 has not started desktop acceptance.
 - Next action: after ABW-11 creates the Tauri shell, run TPL-06 packaged desktop acceptance with the shared frontend, then retire the plan.
-
-## Implementation — Browser research activity graph
-
-- Plan: `.wiki/features/browser-research-graph.md`; active phase: none; state: GPH-01/02/03/04/05/06 accepted and pruned. GPH-07 is blocked by ABW-63–65 combined-source acceptance.
-- Authorized scope: execute eligible graph phases while ABW-19 is deferred. Browser UI, static styles, and script integration are now included; unrelated ABW/ACD edits remain owned by their agents.
-- Baseline and local work: `041577d0` plus concurrent ABW/ACD changes. The graph profile defines identity, provenance, missing targets, and Turtle vocabulary. `ResearchGraph::from_records` and `to_turtle` share one projection; `/graph` derives it from validated workspace data. The Dioxus page provides search, type filters, one/two-step focus, bounded SVG, accessible lists, source navigation, URL-safe selection, and full-graph Turtle download.
-- Verified state: eight schema graph tests and two browser Graph tests passed. `make web-check` passed formatting, host/WASM checks, strict Clippy, and JavaScript audit; focused native and WASM Clippy passed after the final arrow rendering adjustment. Final root and `/acorn/` release builds and `graph-smoke.mjs` passed on the same source. Browser checks covered empty/sample/oversized/deleted workspaces, keyboard selection, URL reload, filters, source navigation, export scope, reduced motion, narrow layout, and no external requests. The oversized response measured 69 ms at root and 87 ms at `/acorn/` in those final local runs. The final SVG screenshot was visually inspected; wiki validation and diff whitespace checks passed.
-- Budget: GPH-01/02/03/04/05/06 each completed within the five-hour active ceiling; GPH-07 has not started.
-- Next action: after ABW-63–65 establish the combined-source contract, run GPH-07's multi-bucket, duplicate-path, portability, accessibility, and documentation acceptance matrix; then retire the plan.
 
 ## Implementation — Geospatial 3D asset library
 

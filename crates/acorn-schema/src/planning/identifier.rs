@@ -108,7 +108,14 @@ impl PhaseIdentifier {
         digits.then(|| Self(format!("Phase {number}")))
     }
     /// Plan-coded identifiers such as `PWB-10A` that start at a word boundary anywhere in `text`.
-    pub(super) fn scan(text: &str) -> Vec<Self> {
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::planning::PhaseIdentifier;
+    ///
+    /// let found: Vec<String> = PhaseIdentifier::scan("PWB-02 and an accepted ACK-10A").iter().map(ToString::to_string).collect();
+    /// assert_eq!(found, ["PWB-02", "ACK-10A"]);
+    /// ```
+    pub fn scan(text: &str) -> Vec<Self> {
         text.char_indices()
             .filter(|(index, character)| {
                 let previous = text.get(..*index).and_then(|before| before.chars().next_back());

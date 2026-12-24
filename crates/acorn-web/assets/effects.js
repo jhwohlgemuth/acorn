@@ -1185,6 +1185,10 @@ function spawnOperationWorker(url, loader) {
 function installFullscreen() {
     const native = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
     const announce = () => document.dispatchEvent(new Event("acorn-fullscreenchange"));
+    // The native request still awaiting an outcome. A native change or an exit settles it, so leaving fullscreen before
+    // the fallback timer runs cannot fill the window again.
+    let pending = null;
+    const settle = () => { pending = null; announce(); };
     const fill = (element, on) => {
         element.classList.toggle("is-pseudo-fullscreen", on);
         document.documentElement.classList.toggle("pseudo-fullscreen-open", on);
@@ -1196,16 +1200,23 @@ function installFullscreen() {
         const request = element.requestFullscreen ?? element.webkitRequestFullscreen;
         const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled ?? false;
         // The prefixed API reports failure only through an event, so also fall back if nothing went fullscreen.
-        const fallback = () => { if (native() !== element) fill(element, true); };
+        const attempt = {};
+        const fallback = () => {
+            if (pending === attempt) {
+                pending = null;
+                if (native() !== element) fill(element, true);
+            }
+        };
         if (!request || !enabled) fill(element, true);
-        else { Promise.resolve().then(() => request.call(element)).catch(fallback); setTimeout(fallback, 600); }
+        else { pending = attempt; Promise.resolve().then(() => request.call(element)).catch(fallback); setTimeout(fallback, 600); }
     };
     const exit = (element) => {
+        pending = null;
         if (element.classList.contains("is-pseudo-fullscreen")) fill(element, false);
         else Promise.resolve().then(() => (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)).catch(() => {});
     };
-    document.addEventListener("fullscreenchange", announce);
-    document.addEventListener("webkitfullscreenchange", announce);
+    document.addEventListener("fullscreenchange", settle);
+    document.addEventListener("webkitfullscreenchange", settle);
     document.addEventListener("keydown", (event) => {
         const open = event.key === "Escape" && document.querySelector(".is-pseudo-fullscreen");
         if (open) { event.preventDefault(); fill(open, false); }

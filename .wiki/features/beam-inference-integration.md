@@ -4,12 +4,12 @@ type: Plan
 title: Release-gated Beam inference integration
 description: Evaluate Beam through an explicitly configured inference endpoint after release and serving contracts are verified.
 created: "2026-10-08"
-updated: "2026-12-01"
+updated: "2026-12-23"
 difficulty: high
 impact: medium
 package: [acorn-lib, acorn-cli]
 tags: [feature, inference, beam, api, evaluation]
-status: blocked
+status: proposed
 execution: phased
 phase_budget_hours: 5
 ---
@@ -52,7 +52,7 @@ Local evidence: `crates/acorn-lib/src/io/api/openai/mod.rs` exposes Chat Complet
 - **Conditional integration surfaces:** API/configuration roots, endpoint snapshots, CLI parsing/generated help, and manifests require an exact write set and their named locks. Do not edit all candidate files by default. No deletion is planned.
 - Consume the [shared API client contract](../refactors/api/shared-client-contract.md) and coordinate changes with its owner. Existing landed transport functionality can be evaluated without waiting for the entire refactor.
 - Any gather integration is owned by [gather extraction](gather-extraction.md) and follows its typed validation/provenance contract; it is not required for the first explicit inference consumer.
-- Follow the [Provider/model leaves lane](../parallel-execution.md). Workspace changes, if proven necessary, use the workspace-graph lock defined there. Beam does not depend on Julia, Noul, ONNX, or Needle release validation.
+- Follow the [Provider/model leaves lane](../parallel-execution.md). Workspace changes, if proven necessary, use the workspace-graph lock defined there. Beam does not depend on Julia, Noul, ONNX, or Needle release validation. The [sidecar Epic](slm-sidecars.md) (E-SLM) coordinates this plan alongside them without adding a dependency.
 
 # Sequence and stop gates
 

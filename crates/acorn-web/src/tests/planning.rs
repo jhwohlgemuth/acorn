@@ -1013,6 +1013,56 @@ fn test_plan_network_cycles_are_marked() {
     assert!(drawn_network.nodes.iter().filter(|node| node.cycle).count() == 2);
 }
 #[test]
+fn test_plan_network_cycles_need_phases_that_wait_on_each_other() {
+    let plan = |name: &str, needs: &str, phases: &[(&str, &str)]| {
+        let phases = phases
+            .iter()
+            .map(|(id, body)| format!("## {id} — Work\n\n- Status: planned\n\n{body}\n\n"))
+            .collect::<String>();
+        let content = format!(
+            "---\ntype: Plan\ntitle: {name}\nstatus: planned\nexecution: phased\n---\n\n# Dependencies\n\n- [{needs}]({needs}.md)\n\n# Execution phases\n\n{phases}"
+        );
+        file(&format!("project/.wiki/{name}.md"), &content)
+    };
+    let workspace = Workspace {
+        files: vec![
+            plan("behind", "stuck", &[("BEH-01", "- Prerequisites: STK-01")]),
+            plan(
+                "inner",
+                "stuck",
+                &[("INN-01", "- Prerequisites: INN-02"), ("INN-02", "- Prerequisites: INN-01")],
+            ),
+            plan(
+                "later",
+                "sooner",
+                &[("LAT-01", "- Prerequisites: none"), ("LAT-02", "- Prerequisites: SOO-01")],
+            ),
+            plan(
+                "sooner",
+                "later",
+                &[
+                    ("SOO-01", "- Prerequisites: LAT-01\n\nHands over to LAT-02."),
+                    ("SOO-02", "- Prerequisites: SOO-01, SOO-02"),
+                ],
+            ),
+            plan("stuck", "tied", &[("STK-01", "- Prerequisites: TIE-01 and an approval")]),
+            plan("tied", "stuck", &[("TIE-01", "- Prerequisites: STK-01")]),
+        ],
+        ..Workspace::default()
+    };
+    let planning = workspace.planning();
+    let drawn_network = network(&planning.portfolio, &Filters::default(), "");
+    let marked: BTreeSet<&str> = drawn_network
+        .nodes
+        .iter()
+        .filter(|node| node.cycle)
+        .map(|node| node.plan.title())
+        .collect();
+    assert_eq!(marked, BTreeSet::from(["inner", "stuck", "tied"]));
+    let mutual = drawn_network.nodes.iter().position(|node| node.plan.title() == "sooner").unwrap();
+    assert!(!describe(&drawn_network, mutual).contains("dependency cycle"));
+}
+#[test]
 fn test_plan_network_duplicate_missing_and_external_links_draw_once_or_not_at_all() {
     let content = "---\ntype: Plan\ntitle: a\nstatus: ready\n---\n\n# Dependencies\n\n- [b](b.md)\n- [b again](b.md)\n- [gone](missing.md)\n- [site](https://example.org/plan)\n\n# Notes\n\n- [b](b.md)\n";
     let workspace = Workspace {

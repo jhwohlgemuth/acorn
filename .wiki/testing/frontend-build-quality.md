@@ -4,7 +4,7 @@ type: Plan
 title: Frontend static analysis and release minification
 description: Gate browser and shared desktop frontend builds on CSS, JavaScript and TypeScript analysis, then produce verified minified release assets.
 created: "2026-11-12"
-updated: "2026-12-01"
+updated: "2026-12-23"
 difficulty: medium
 impact: medium
 package: [acorn-web, acorn-wasm]
@@ -78,9 +78,13 @@ FBQ-01 → FBQ-02 → FBQ-04 → FBQ-05 → FBQ-06. Independent phase eligibilit
 
 Coordinate with [browser/desktop workspace](../features/acorn-browser-workspace/index.md) ABW-07 adapter staging, map budget measurements and ABW-35 development/hosting acceptance. This plan owns analysis and minification mechanics; ABW retains product, accessibility, performance and native release acceptance. The future DSH-01 desktop consumer must invoke the accepted preflight/build path. None of those entire plans is a prerequisite for FBQ-01.
 
-Serialize adapter/test changes with [WebMCP evaluation](webmcp-evaluations.md), especially WME-02/WME-04 tooling. Serialize Make/CI integration with [mise integration](../migrations/mise-toolchain-integration.md) and other CI/build owners. Native desktop availability and hosted deployment are not needed to establish these frontend gates.
+Serialize adapter/test changes with [WebMCP evaluation](webmcp-evaluations.md), and rerun `make test-webmcp-workspace` afterwards. Serialize Make/CI integration with other CI/build owners. Native desktop availability and hosted deployment are not needed to establish these frontend gates.
 
 All phases reserve this plan file for lifecycle maintenance. At each handoff, serialize updates to `.wiki/testing/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md` and the ABW dependency reference. Preserve unrelated working-tree changes. If a phase exceeds its five-hour boundary, split the remaining work before execution continues.
+
+# Related proposals
+
+- The proposed [mise integration](../migrations/mise-toolchain-integration.md) would edit the same Make/CI files. No FBQ phase waits for it. If it is promoted, serialize those edits.
 
 # Acceptance criteria
 

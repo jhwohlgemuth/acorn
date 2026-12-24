@@ -336,7 +336,7 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace[data-theme=retro]",
-          "line": 2981
+          "line": 2982
         }
       ]
     },
@@ -478,10 +478,10 @@
         "leaf"
       ],
       "accessibility": {
-        "contrast": "Uses USWDS 3.14.0 color tokens; contrast is owned by the USWDS plan.",
+        "contrast": "Uses USWDS 3.14.0 color tokens; the token mapping and exceptions are in crates/acorn-web/README.md.",
         "forcedColors": "Relies on system colors; outlines from :focus-visible remain visible.",
         "reducedMotion": "Hover transitions are short color changes only.",
-        "acceptanceOwner": ".wiki/features/uswds-browser-theme.md (USW-05 screen-reader review open)"
+        "acceptanceOwner": "crates/acorn-web/README.md (no screen-reader review performed)"
       },
       "nonportable": [
         "ACORN ignores system color changes while USWDS is saved and previews it from a URL parameter.",
@@ -499,7 +499,7 @@
           "kind": "css",
           "path": "crates/acorn-web/assets/app.css",
           "selector": ".workspace[data-theme=uswds]",
-          "line": 2440
+          "line": 2441
         }
       ]
     },

@@ -31,7 +31,9 @@ SKILLS = (
 SOURCE = "https://code.ornl.gov/metascience/acorn"
 LIMIT = 8 * 1024 * 1024
 FENCE = re.compile(r"^ {0,3}(```|~~~).*?^ {0,3}\1[^\n]*$", re.MULTILINE | re.DOTALL)
+RUBRIC_CATALOG = "references/rubric.md"
 RUBRIC_TOOL = "@ast-grep/cli 0.51.4"
+RULE_ID = re.compile(r"\b((?:PLN|PRX)-[A-Z]+-\d{2})\b")
 
 
 def digest(content):
@@ -102,7 +104,7 @@ def archive(skill, files):
 
 
 def rubric(files):
-    """Summarize Praxis rubric rules: ID, severity, message and linked PRX rule."""
+    """Summarize a skill's rubric: every ast-grep rule file, plus the rules its catalog says Python checks."""
     rules = []
     for name, content in sorted(files.items()):
         if name.startswith("rubric/") and name.endswith(".yml"):
@@ -111,15 +113,34 @@ def rubric(files):
             severity = re.search(r"^severity:\s*(\S+)", text, re.MULTILINE)
             language = re.search(r"^language:\s*(\S+)", text, re.MULTILINE)
             message = re.search(r"^message:\s*(.+?)\s*$", text, re.MULTILINE)
-            rule = re.search(r"\b(PRX-[A-Z]+-\d{2})\b", text)
+            rule = RULE_ID.search(text)
             rules.append({
+                "enforcer": "ast-grep",
                 "id": identifier[1] if identifier else PurePosixPath(name).stem,
                 "language": language[1] if language else "",
-                "message": message[1] if message else "",
+                "message": unquote_scalar(message[1]) if message else "",
                 "rule": rule[1] if rule else "",
                 "severity": severity[1] if severity else "",
             })
-    return {"catalog": "references/rubric.md", "languages": sorted({rule["language"] for rule in rules if rule["language"]}), "rules": rules, "tool": RUBRIC_TOOL} if rules else None
+    catalog_text = files.get(RUBRIC_CATALOG, b"").decode("utf-8")
+    for line in catalog_text.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) > 3 and RULE_ID.fullmatch(cells[0]) and cells[2] == "`python`":
+            rules.append({"enforcer": "python", "id": cells[0].lower(), "language": "", "message": cells[1], "rule": cells[0], "severity": cells[3]})
+    version = re.search(r"^Rubric version: \*\*(\d+)\*\*", catalog_text, re.MULTILINE)
+    return {
+        "catalog": RUBRIC_CATALOG,
+        "languages": sorted({rule["language"] for rule in rules if rule["language"]}),
+        "rules": rules,
+        "tool": RUBRIC_TOOL,
+        "version": version[1] if version else "",
+    } if rules else None
+
+
+def unquote_scalar(value):
+    """Drop the quotes around a one-line YAML scalar."""
+    quoted = len(value) > 1 and value[0] == value[-1] and value[0] in "\"'"
+    return value[1:-1] if quoted else value
 
 
 def compatibility(skill, version):

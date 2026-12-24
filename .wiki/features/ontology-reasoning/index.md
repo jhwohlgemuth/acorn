@@ -4,7 +4,7 @@ title: "Ontology, Reasoning, and Nanopublications"
 code: E-ONT
 description: "Coordinate default local RADS v1 reasoning, source-backed graph views, explicit review before writes, bounded concept import and immutable nanopublication evidence."
 created: "2026-12-09"
-updated: "2026-12-21"
+updated: "2026-12-23"
 difficulty: mixed
 impact: critical
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web, acorn-desktop]
@@ -25,7 +25,6 @@ Let authors inspect how RAD records, external research concepts and nanopublicat
 
 - [RADS v1 reasoning across docs, CLI and the workspace graph](../rads-ontology-reasoning.md) — Own the field crosswalk, reference guide, portable evaluator, default CLI behavior, browser overlay and parity gates.
 - [Ontology-aligned knowledge concepts and nanopublications](../knowledge-graph-concepts.md) — Add bounded external concept input, ontology mapping, provenance-aware reasoning, nanopublication validation, and graph/report integration.
-- [Research activity graph in the ACORN browser](../browser-research-graph.md) — Owns the existing validated-RAD visualization and Turtle baseline.
 - [Add read-only dPID research-object support](../dpid-research-object-support.md) — Owns dPID identity/resolver boundaries and the explicit distinction from nanopublications.
 
 # Coordination

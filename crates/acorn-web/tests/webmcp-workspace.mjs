@@ -5,13 +5,20 @@ import { extname, resolve, sep } from "node:path";
 import { chromium } from "playwright";
 
 const root = resolve(process.argv[2] ?? "target/dx/acorn-web/release/web/public");
+const prefix = (process.argv[3] ?? "").replace(/\/$/, "");
+const TOOL_NAMES = [
+    "acorn_assess_fair_metadata", "acorn_check_readability", "acorn_compare_big_o", "acorn_crosswalk_metadata",
+    "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_format_metadata", "acorn_inspect_persistent_identifier",
+    "acorn_parse_acre_metadata", "acorn_validate_metadata_standard", "acorn_validate_research_activity",
+];
 const activity = await readFile(new URL("../assets/examples/publications.json", import.meta.url), "utf8");
 const withoutNulls = (value) => JSON.parse(JSON.stringify(value, (_key, item) => item === null ? undefined : item));
 const types = { ".css": "text/css", ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 const server = createServer(async (request, response) => {
     try {
         const requested = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-        const path = resolve(root, `.${requested}`);
+        assert.ok(requested.startsWith(`${prefix}/`), `${requested} is outside the ${prefix}/ base path`);
+        const path = resolve(root, `.${requested.slice(prefix.length)}`);
         assert.ok(path === root || path.startsWith(`${root}${sep}`));
         const file = await stat(path).then((info) => info.isDirectory() ? resolve(path, "index.html") : path).catch(() => path);
         const bytes = await readFile(file).catch(() => null);
@@ -23,7 +30,7 @@ const server = createServer(async (request, response) => {
     }
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
-const origin = `http://127.0.0.1:${server.address().port}`;
+const origin = `http://127.0.0.1:${server.address().port}${prefix}`;
 const browser = await chromium.launch();
 try {
     const failures = [];
@@ -43,11 +50,7 @@ try {
     await page.goto(`${origin}/settings`);
     await page.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed" && window.__acornTools?.size === 11);
     const names = await page.evaluate(() => [...window.__acornTools.keys()]);
-    assert.deepEqual(names, [
-        "acorn_assess_fair_metadata", "acorn_check_readability", "acorn_compare_big_o", "acorn_crosswalk_metadata",
-        "acorn_diff_content", "acorn_discover_persistent_identifiers", "acorn_format_metadata", "acorn_inspect_persistent_identifier",
-        "acorn_parse_acre_metadata", "acorn_validate_metadata_standard", "acorn_validate_research_activity",
-    ]);
+    assert.deepEqual(names, TOOL_NAMES);
     assert.equal(await page.evaluate(() => [...window.__acornTools.values()].every((tool) => tool.inputSchema?.additionalProperties === false && tool.annotations?.readOnlyHint === true && tool.annotations?.consequentialHint === false)), true);
     await page.locator('nav a[title="Home"]').click();
     await page.getByRole("heading", { name: "Research Intelligence", exact: true }).waitFor();
@@ -71,6 +74,8 @@ try {
         threshold: "", activityMetric: "fkgl", activityMax: "", mode: "unified", kind: "", fuzzy: "off",
         skip: [], contact: "", localIdentifier: "", assumptions: "{}",
     };
+    // Each tool's input and simulated-context result, which the native run below must reproduce.
+    const calls = [];
     for (const [name, input, slug, request, fields] of specs) {
         const outputs = await page.evaluate(async ({ name, input, slug, request, baseRequest }) => {
             const adapter = await window.__acornTools.get(name).execute(input);
@@ -80,12 +85,15 @@ try {
         assert.equal(outputs.adapter.ok, true, `${name}: ${JSON.stringify(outputs.adapter)}`);
         assert.ok(outputs.manual.ok, `${slug}: ${JSON.stringify(outputs.manual)}`);
         for (const field of fields) assert.deepEqual(withoutNulls(outputs.adapter.result[field]), withoutNulls(outputs.manual.ok[field]), `${name}.${field}`);
+        calls.push({ name, input, expected: outputs.adapter });
     }
-    const parsed = await page.evaluate(async () => window.__acornTools.get("acorn_parse_acre_metadata").execute({ content: "{\"schemaVersion\":\"2.0.0\"}", format: "json" }));
+    const acre = { content: "{\"schemaVersion\":\"2.0.0\"}", format: "json" };
+    const parsed = await page.evaluate(async (input) => window.__acornTools.get("acorn_parse_acre_metadata").execute(input), acre);
     assert.equal(parsed.ok, true, JSON.stringify(parsed));
     assert.equal(parsed.result.valid, true);
     assert.equal(parsed.result.schemaVersion, "2.0.0");
     assert.equal(typeof parsed.result.configuration, "string");
+    calls.push({ name: "acorn_parse_acre_metadata", input: acre, expected: parsed });
     const policy = await page.evaluate(async () => {
         const tool = window.__acornTools.get("acorn_check_readability");
         const input = { metric: "fkgl", text: "The team published clear research results." };
@@ -139,8 +147,34 @@ try {
     await rejectedPage.getByRole("button", { name: "Validate", exact: true }).click();
     await rejectedPage.locator(".results .status").first().waitFor();
     await rejected.close();
+
+    // The browser's own implementation, which Chromium leaves off unless asked for it.
+    const nativeBrowser = await chromium.launch({ args: ["--enable-features=WebMCP"] });
+    try {
+        const native = await nativeBrowser.newPage();
+        native.on("pageerror", (error) => failures.push(error.message));
+        native.on("request", (request) => { if (/^https?:/.test(request.url()) && !request.url().startsWith(`${origin}/`)) failures.push(`External request: ${request.url()}`); });
+        await native.goto(`${origin}/settings`);
+        assert.equal(await native.evaluate(() => typeof document.modelContext?.executeTool), "function", `Chromium ${nativeBrowser.version()} has no native WebMCP support`);
+        await native.waitForFunction(() => document.getElementById("webmcp-status")?.textContent === "WebMCP ✔ installed");
+        const registered = () => native.evaluate(async () => (await document.modelContext.getTools()).map((tool) => tool.name).sort());
+        assert.deepEqual(await registered(), TOOL_NAMES);
+        assert.deepEqual(calls.map((call) => call.name).sort(), TOOL_NAMES, "Every registered tool needs a native call");
+        for (const { name, input, expected } of calls) {
+            const output = await native.evaluate(async ({ name, input }) => {
+                const tool = (await document.modelContext.getTools()).find((candidate) => candidate.name === name);
+                return JSON.parse(await document.modelContext.executeTool(tool, input));
+            }, { name, input });
+            assert.equal(output.ok, true, `native ${name}: ${JSON.stringify(output)}`);
+            assert.deepEqual(withoutNulls(output), withoutNulls(expected), `native ${name} differs from the simulated context`);
+        }
+        await native.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })));
+        assert.deepEqual(await registered(), []);
+    } finally {
+        await nativeBrowser.close();
+    }
     assert.deepEqual(failures, []);
-    console.log(`WebMCP workspace smoke passed in Chromium ${browser.version()}: ten registered schemas, including Format, and worker parity, route remount without duplicate registration, busy/cancel/bounds, partial-failure cleanup, unsupported manual route, and final disposal.`);
+    console.log(`WebMCP workspace smoke passed in Chromium ${browser.version()}: ${TOOL_NAMES.length} registered schemas and worker parity, route remount without duplicate registration, busy/cancel/bounds, partial-failure cleanup, unsupported manual route, final disposal, and native calls to all ${TOOL_NAMES.length} tools with matching results at ${prefix || ""}/.`);
 } finally {
     await browser.close();
     await new Promise((closed) => server.close(closed));

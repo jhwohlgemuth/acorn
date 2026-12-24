@@ -1,23 +1,23 @@
 ---
 type: Plan
 title: Mint persistent names for research activities
-description: Derive an institution-scoped persistent name from each RAD meta.identifier under a namespace ORNL controls, without a directorate segment or a new stored RAD field.
+description: Derive a urn:ornl:acorn name from each immutable RAD meta.identifier, without a directorate segment or a new stored RAD field.
 created: "2026-12-04"
-updated: "2026-12-05"
+updated: "2026-12-23"
 difficulty: medium
 impact: high
 package: [acorn-schema, acorn-lib]
-tags: [feature, pid, urn, ark, tag-uri, rad, identity, crosswalk]
-status: blocked
+tags: [feature, pid, urn, rad, identity, crosswalk]
+status: ready
 execution: phased
 phase_budget_hours: 5
 ---
 
-# Goal
+# Outcome
 
-Give every research activity a globally unique, persistent name derived from its local `meta.identifier`. The name is computed, not stored, so it cannot drift from the local identifier. It is emitted where ACORN already exports activity identity (DataCite and RAiD alternate identifiers) and documented as a stable contract.
+Every research activity has one persistent name, `urn:ornl:acorn:<meta.identifier>`, that ACORN derives from its local identifier and includes in DataCite and RAiD exports. For example, `my-project` becomes `urn:ornl:acorn:my-project`.
 
-The initial proposal was `urn:ornl:acorn:<directorate>:<meta.identifier>`. This plan keeps the derivation idea and replaces two parts of it: the namespace must be one ORNL actually controls, and the directorate is excluded from identity.
+The name is computed, not stored, so it cannot drift from the local identifier. The initial proposal also carried a directorate segment; organizational placement can change, so it stays out of the name.
 
 # Current evidence
 
@@ -27,27 +27,28 @@ Reviewed 2026-12-04 against the working tree at `084ff00f` plus uncommitted URN-
 - `test_is_kebabcase_mintability` (`crates/acorn-schema/src/validation/tests/custom.rs`) pins the acceptance set:
   - Rejected: the empty string (and `ResearchActivityMetadata` with an empty identifier), non-ASCII letters (`café`, `über-cool`, `研究`), leading, trailing and doubled hyphens (`-a`, `a-`, `a--b`), digit-letter adjacency without a hyphen (`a1b2`, `a1-2b`), underscores, spaces and uppercase.
   - Accepted: lowercase ASCII kebab values, including `.` and `/` (`ab.cd-ef`, `a/b`).
-  - Every accepted value is a valid RFC 8141 NSS. ARK-name validity still differs (for example `my-project`), which decision 1 covers.
-  - As an ACORN ARK name (`ark:/12345/<id>`), any hyphen in the base name, a leading digit, or a leading `l` is rejected, so ordinary values such as `my-project` fail. The ARK specification treats hyphens as allowed and identity-inert (inference from the spec, not re-checked here), so ACORN's ARK parser is stricter than ARK.
-- `tag:` specifics ([RFC 4151](https://www.rfc-editor.org/rfc/rfc4151)) use the same ASCII `pchar` set plus `/` and `?`, so the RFC 8141 NSS results predict `tag:` mintability. This is inference; ACORN has no `tag:` parser to test against.
+  - Every accepted value is a valid RFC 8141 NSS.
 - Logbook-discovered identifiers are provider-prefixed (for example `openalex-…`), capped at 100 characters, and always nonempty ASCII, so they are always URN-mintable (`test_logbook_discovered_identifier_is_urn_mintable`). Authored identifiers carry the mintability gaps above. The identifier space therefore mixes authored and machine-generated names.
 - Uniqueness is not global. The research graph keys a project node by `(source, meta.identifier)` (`crates/acorn-schema/src/standard/rads/graph.rs:201`). No registry enforces one identifier per activity across sources.
 - The identifier is already exported: as a DataCite alternate identifier of type `ACORN` (`crosswalk/rads/datacite.rs:19,106-110`), as a RAiD alternate identifier of type `ACORN` (`crosswalk/rads/mod.rs:270-273`), and as the OSTI provider key (`rads/mod.rs:957`).
 - Directorate is already derivable from affiliation through the embedded ORNL organization hierarchy (`OrganizationType::Directorate`, `crates/acorn-schema/src/types.rs:135,624`). It does not need to be part of identity to be recoverable.
-- ACORN parses ARK and generic URN (`acorn_schema::pid::{ARK, URN}`). It has no `tag:` URI ([RFC 4151](https://www.rfc-editor.org/rfc/rfc4151)) parser.
+- `acorn check` already selects files by `--commit` (one commit or a range), `--branch` and `--merge-request`, but it checks only their current content (command line checked 2026-12-23). No check compares a record with its earlier version.
+- ACORN parses generic URNs with `acorn_schema::pid::URN`.
 - The existing `urn:acorn:graph:*` IRIs use an unregistered `acorn` NID. ACORN keeps them byte-stable as internal names, not globally assigned identifiers.
-- ACRE options live in `crates/acorn-lib/src/io/config/application.rs`; `options.crosswalk` (line 533) is the nearest precedent for institution-level defaults.
+- ACRE options live in `crates/acorn-lib/src/io/config/application/mod.rs` (moved since the first review; path checked 2026-12-23); `options.crosswalk` is the nearest precedent for institution-level defaults.
 
-# Open decisions (owner)
+# Decisions
 
-These are prerequisites, not phase work. AID-02 onward stays blocked until they are recorded here.
+Recorded by the owner:
 
-1. **Namespace authority.** Choose one:
-   - **ARK under an ORNL NAAN.** Registration is free and names can later resolve through n2t.net. Requires ORNL to hold or obtain a NAAN, and requires relaxing ACORN's ARK parser to accept hyphens (adds a phase), because it currently rejects `my-project`.
-   - **`tag:` URI under `ornl.gov`.** No registration; ORNL already controls the domain. Requires a new portable PID parser (adds a phase).
-   - **`urn:ornl:` after IANA registration.** Requires an ORNL-owned namespace specification and IANA expert review. Using `ornl` before registration is not RFC 8141 conformant and is not an option.
-2. **Mintability compatibility.** Decided 2026-12-05: tighten validation rather than percent-encode during derivation. Empty, non-ASCII and malformed-hyphen identifiers are now rejected, so every accepted `meta.identifier` can be minted as a URN NSS without encoding.
-3. **Stability policy.** Confirm that `meta.identifier` is immutable once an activity is published, and how "published" is recognized.
+1. **Namespace authority: `urn:ornl`** (2026-12-23). ACORN may mint names under it now. IANA registration is not expected soon, and no phase waits for it. This replaces the earlier position that `ornl` could not be used before registration. ARK and `tag:` were not chosen, so neither needs parser work.
+2. **Mintability: tighten validation** (2026-12-05, confirmed 2026-12-23). Empty, non-ASCII and malformed-hyphen identifiers are rejected instead of percent-encoded, so every accepted `meta.identifier` is a valid namespace-specific string as written.
+3. **Stability: `meta.identifier` is immutable** (2026-12-23). The rule applies from the first commit that records the activity. There is no draft exception, so ACORN does not need to recognize "published" records.
+
+Following from these:
+
+- The `acorn` segment from the initial proposal stays, so ORNL can use the rest of its namespace for other names.
+- ACORN describes the names as unregistered wherever it documents them, as it already does for `urn:acorn:graph:*`.
 
 # Boundaries
 
@@ -58,36 +59,41 @@ These are prerequisites, not phase work. AID-02 onward stays blocked until they 
 - Do not remove the existing `ACORN` alternate identifiers; the minted name is added alongside them.
 - Do not prefix other organizations' identifiers (DOI, Handle, ORCID) into the namespace.
 
+# Risks
+
+- **`ornl` is not a registered URN namespace.** The names pass ACORN's RFC 8141 syntax checks, but nothing guarantees global uniqueness until IANA registers the namespace. A later registration could go to someone else or require another form, and exported names would then need a documented mapping. The owner accepted this on 2026-12-23.
+- **Two activities can share an identifier.** No registry enforces uniqueness across sources, so two sources that use the same `meta.identifier` derive the same name. AID-02 documents this limit; it does not add a registry.
+
 # Dependencies and coordination
 
-- Generic URN support is complete; see [Uniform Resource Names](../../docs/src/concepts/urn.md). The `urn:ornl:` option relies on that syntax-only contract; ARK and `tag:` do not need it.
+- Generic URN support is complete; see [Uniform Resource Names](../../docs/src/concepts/urn.md). The derived names rely on that syntax-only contract.
 - Shares `crates/acorn-schema/src/standard/crosswalk/rads/` with any concurrent crosswalk work; claim the RAD crosswalk lock before AID-04.
 
 # Validation
 
-- Every accepted `meta.identifier` either derives a valid name for the chosen scheme or is rejected with a clear diagnostic; never a silently invalid name.
-- Derivation is deterministic, portable (alloc-only and WASM), and round-trips through the chosen PID parser.
+- Every accepted `meta.identifier` derives a name that ACORN's `URN` parser accepts unchanged.
+- Derivation is deterministic, portable (alloc-only and WASM), and round-trips through the `URN` parser.
 - Existing DataCite, RAiD, and OSTI outputs remain byte-identical apart from the added identifier.
 
 # Acceptance criteria
 
-1. A documented public derivation API returns a typed PID for the configured authority and a `meta.identifier`.
+1. A documented public derivation API returns a typed `URN` for the configured authority and a `meta.identifier`.
 2. The authority is configured once in ACRE and absent configuration mints nothing.
-3. DataCite and RAiD exports carry the minted name as an additional alternate identifier with the correct scheme label.
-4. Identifier mintability and the stability policy are enforced or reported as decided.
-5. Public docs describe the name format, why directorate is excluded, and that minting does not imply resolution.
+3. DataCite and RAiD exports carry the minted name as an additional alternate identifier labeled `URN`.
+4. `acorn check` reports a changed `meta.identifier` as an error when it checks a commit, range or merge request.
+5. Public docs describe the name format, why directorate is excluded, that `ornl` is not registered with IANA, and that minting does not imply resolution.
 
 # Execution phases
 
 ## AID-02 — Portable derivation API
 
-- Status: blocked
-- Budget: 5 active hours maximum
-- Prerequisites: Open decisions 1 and 2 recorded
-- Exact write set: `crates/acorn-schema/src/standard/rads/identity.rs` (new), `crates/acorn-schema/src/standard/rads/identity/tests.rs` (new), `crates/acorn-schema/src/standard/rads/mod.rs` (module declaration only)
+- Status: ready
+- Budget: 3 active hours maximum
+- Prerequisites: none
+- Exact write set: `crates/acorn-schema/src/standard/rads/identity/mod.rs` (new), `crates/acorn-schema/src/standard/rads/identity/tests.rs` (new), `crates/acorn-schema/src/standard/rads/mod.rs` (module declaration only), `.wiki/features/rad-activity-identifiers.md`
 - Primary integration lock: acorn-schema RAD public API
-- Outcome: An alloc-only function derives the typed PID for an authority and `meta.identifier`, applying the decided encoding or rejection rule. If `tag:` is chosen, a `tag:` PID parser phase is inserted before this one.
-- Focused validation: `cargo nextest run -p acorn-schema identity`; `cargo check -p acorn-schema --no-default-features --features alloc`
+- Outcome: An alloc-only method derives the typed `URN` for an authority and a validated `meta.identifier`; `urn:ornl` and `my-project` give `urn:ornl:acorn:my-project`.
+- Focused validation: `cargo nextest run -p acorn-schema identity`; `cargo check -p acorn-schema --no-default-features --features alloc`. Cover identifiers with `.` and `/`, an authority that is not a URN prefix, and a round trip through the `URN` parser.
 - Handoff: AID-03 becomes ready.
 
 ## AID-03 — Configure the naming authority
@@ -95,9 +101,9 @@ These are prerequisites, not phase work. AID-02 onward stays blocked until they 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: AID-02 removed
-- Exact write set: `crates/acorn-lib/src/io/config/application.rs`, `crates/acorn-lib/src/io/config/tests/mod.rs`, `crates/acorn-lib/src/io/config/tests/snapshots/`
+- Exact write set: `crates/acorn-lib/src/io/config/application/mod.rs`, `crates/acorn-lib/src/io/config/tests/mod.rs`, `crates/acorn-lib/src/io/config/tests/snapshots/`
 - Primary integration lock: ACRE configuration schema
-- Outcome: ACRE accepts an optional naming-authority option; omitting it disables minting. Generated ACRE schema is updated.
+- Outcome: ACRE accepts an optional naming authority such as `urn:ornl`, and omitting it disables minting. Other institutions can set their own; ACORN ships no default. The generated ACRE schema is updated.
 - Focused validation: `cargo nextest run -p acorn-lib config`; `acorn export --schema --standard acre`
 - Handoff: AID-04 becomes ready.
 
@@ -110,26 +116,27 @@ These are prerequisites, not phase work. AID-02 onward stays blocked until they 
 - Primary integration lock: RAD crosswalk
 - Outcome: RAD to DataCite and RAD to RAiD add the minted name as an alternate identifier when an authority is configured, keeping the existing `ACORN` entries.
 - Focused validation: `cargo nextest run -p acorn-schema crosswalk`
-- Handoff: AID-05 becomes ready once Open decision 3 is recorded.
+- Handoff: AID-06 becomes ready once AID-05 is also removed.
 
-## AID-05 — Enforce identifier stability
+## AID-05 — Report changed identifiers
 
-- Status: blocked
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: Open decision 3 recorded; exact write set fixed from the chosen mechanism before starting
-- Exact write set: to be fixed when unblocked (expected in `crates/acorn-diff/src/` or RAD check analyzers)
-- Primary integration lock: to be named when unblocked
-- Outcome: A changed `meta.identifier` on a published activity is reported as decided.
-- Focused validation: focused tests for the chosen surface
-- Handoff: AID-06 becomes ready.
+- Prerequisites: none
+- Exact write set: `crates/acorn-lib/src/analyzer/host/identity/mod.rs` (new), `crates/acorn-lib/src/analyzer/host/identity/tests.rs` (new), `crates/acorn-lib/src/analyzer/host/mod.rs`, `crates/acorn-lib/src/io/mod.rs`, `crates/acorn-cli/src/commands/check/mod.rs`, `crates/acorn-cli/tests/check.rs`, `.wiki/features/rad-activity-identifiers.md`
+- Primary integration lock: RAD check analyzers
+- Outcome: `acorn check` with `--commit`, `--branch` or `--merge-request` reports an error when a record's `meta.identifier` differs from the version it is compared with.
+- Work: Compare a single commit with its first parent, a range with its start, and a branch or merge request with its merge base. Follow Git renames, so moving a file does not hide a change. New and deleted records pass. A record whose earlier version cannot be read is reported as not compared, never as passing. Plain file checks have no earlier version and stay unchanged.
+- Focused validation: `cargo nextest run -p acorn-lib identity` and `cargo nextest run -p acorn-cli --test check`, using temporary Git repositories. Cover a changed identifier, an unchanged one, a rename with and without a change, a new record, a deleted record, a root commit and unreadable history.
+- Handoff: Remove AID-05. Document that a move Git does not recognize as a rename looks like one deleted and one new record.
 
 ## AID-06 — Document the contract and run integration gates
 
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: AID-04 and AID-05 removed
-- Exact write set: `docs/src/concepts/persistent-identifiers.md`, `docs/src/concepts/urn.md` (only if `urn:ornl:` is chosen), `docs/src/cli-reference/configuration.md`, `docs/src/packages/acorn-schema.md`, `.wiki/features/rad-activity-identifiers.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
+- Exact write set: `docs/src/concepts/persistent-identifiers.md`, `docs/src/concepts/urn.md`, `docs/src/cli-reference/configuration.md`, `docs/src/packages/acorn-schema.md`, `.wiki/features/rad-activity-identifiers.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: PID documentation and final validation
-- Outcome: Public docs describe the minted-name format, authority configuration, the exclusion of directorate, and the no-resolution boundary. Broad gates pass and the plan is retired.
+- Outcome: Public docs describe the minted-name format, authority configuration, the exclusion of directorate, identifier immutability, the unregistered namespace and the no-resolution boundary. `urn.md` no longer says that ACORN never builds a URN from a native identifier. Broad gates pass and the plan is retired.
 - Focused validation: `cargo check -p acorn-schema --no-default-features --features alloc`; `make check-wasm`; `make lint`; `make test`; `mdbook build docs`; `python .agents/skills/planning/scripts/validate_wiki.py .`
 - Handoff: Delete this plan and every index, network, and lane entry.

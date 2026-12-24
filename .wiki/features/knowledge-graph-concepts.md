@@ -3,7 +3,7 @@ type: Plan
 title: "Ontology-aligned knowledge concepts and nanopublications"
 description: "Import bounded non-RAD concepts, apply traceable ontology reasoning, and preserve verified nanopublication evidence in the ACORN graph."
 created: "2026-12-09"
-updated: "2026-12-21"
+updated: "2026-12-23"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-web, acorn-cli]
@@ -76,7 +76,7 @@ Represent a bounded concept document or nanopublication beside RAD without forci
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ORN-04, ORN-05 and RDO-24; GPH-07 evidence remains independent
+- Prerequisites: ORN-04, ORN-05 and RDO-24
 - Exact write set: `crates/acorn-schema/src/knowledge/view.rs`, `crates/acorn-web/src/research_graph.rs`, `crates/acorn-web/src/tests/research_graph.rs`, `crates/acorn-web/assets/app.css`
 - Primary integration lock: mixed knowledge graph projection
 - Outcome: Extend the read-only graph with imported concept and nanopublication evidence. Extend the RDO-23 `GraphView` and reuse the RDO-19 evidence controls, adding distinct node and edge kinds for imported concepts and nanopublication graph roles, keep imported facts out of the asserted metric edge set and the direct RAD export. Coordinate shared files with RDO-18 through RDO-20 and RDO-23 through RDO-26.

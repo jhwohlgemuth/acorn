@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -45,7 +46,7 @@ class CatalogTests(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(first["praxis/praxis-skill.zip"])) as archive:
             self.assertEqual(archive.namelist(), ["praxis/SKILL.md", "praxis/references/r.md", "praxis/rubric/x.yml"])
         rubric = json.loads(first["praxis/manifest.json"])["rubric"]
-        self.assertEqual(rubric["rules"], [{"id": "x", "language": "rust", "message": "Avoid x.", "rule": "PRX-ERR-01", "severity": "error"}])
+        self.assertEqual(rubric["rules"], [{"enforcer": "ast-grep", "id": "x", "language": "rust", "message": "Avoid x.", "rule": "PRX-ERR-01", "severity": "error"}])
     def test_duplicate_skill_fails(self):
         files = {"SKILL.md": definition("acorn")}
         with self.assertRaises(ValueError):
@@ -92,6 +93,14 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(catalog["aliases"]["acorn-skill"], {"archive": "acorn-skill.zip", "skill": "acorn"})
         self.assertEqual(SKILLS.legacy(acorn, files)["acorn-skill.zip"], artifacts["acorn/acorn-skill.zip"])
         self.assertFalse(any(name.startswith(".agents/") for name in artifacts))
+    def test_repository_planning_rubric_lists_every_catalog_rule(self):
+        artifacts, _, _ = SKILLS.build(ROOT)
+        rubric = json.loads(artifacts["planning/manifest.json"])["rubric"]
+        catalog = (ROOT / ".agents/skills/planning/references/rubric.md").read_text(encoding="utf-8")
+        rows = dict(re.findall(r"^\| (PLN-[A-Z]+-\d{2}) \|.*?\| `(ast-grep|python)", catalog, re.MULTILINE))
+        self.assertEqual(sorted((rule["rule"], rule["enforcer"]) for rule in rubric["rules"]), sorted(rows.items()))
+        self.assertEqual(rubric["version"], re.search(r"^Rubric version: \*\*(\d+)", catalog, re.MULTILINE)[1])
+        self.assertTrue(all(rule["message"] and rule["message"][0] != '"' and rule["severity"] in {"error", "warning"} for rule in rubric["rules"]))
 
 
 if __name__ == "__main__":

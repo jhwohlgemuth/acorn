@@ -1,8 +1,8 @@
 //! Shared SVG diagram chrome driven by `assets/graph.js`: view controls, minimap and geometry helpers.
 //!
 //! A diagram opts in with an `svg.graph-svg` inside `.graph-visual` inside `.graph-layout`, which also holds a
-//! `.graph-side-panel`. Nodes are `g.graph-node[data-node-id]` with a `circle`, edges are `line.graph-edge` with
-//! `data-source`/`data-target`. `data-graph-storage` names the saved-view key and `data-graph-layout="fixed"`
+//! `.graph-side-panel`. Nodes are `g.graph-node[data-node-id]` with a `circle` or a
+//! square `rect`, edges are `line.graph-edge` with `data-source`/`data-target`. `data-graph-storage` names the saved-view key and `data-graph-layout="fixed"`
 //! keeps the server-rendered positions instead of running the force layout.
 use crate::ui::Icon;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -11,7 +11,7 @@ use dioxus::prelude::*;
 /// Saved-view key of the Planning Graph diagram; the research Graph uses the script's default key.
 pub(crate) const PLANNING_VIEW_STORAGE: &str = "acorn.planning.network.view.v1";
 
-/// Line ends trimmed so arrows stop at node circles.
+/// Line ends trimmed so arrows stop at node shapes.
 pub(crate) fn edge_ends((x1, y1): (f64, f64), (x2, y2): (f64, f64)) -> (f64, f64, f64, f64) {
     let dx = x2 - x1;
     let dy = y2 - y1;

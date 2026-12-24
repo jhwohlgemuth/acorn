@@ -10,7 +10,7 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [Invariant tests and Lean proofs for portable algorithms](invariant-verification.md) — Additional codec/Big-O fuzzing and Lean proofs remain; diff laws wait for DIF-05/08.
 - [Consolidate and verify portable PID algorithms](pid-verification.md) — PID characterization, Verus checksum/toolchain proofs and public Miri acceptance remain.
 - [Automate visual regression tests for report PowerPoint decks](powerpoint-report-visual-regression.md) — Reviewed LibreOffice/native-Windows visual baselines and CI remain; OOXML tests alone are insufficient.
-- [Evaluate ACORN WebMCP and MCP interoperability](webmcp-evaluations.md) — Independent eval trajectories, Inspector/conformance and opt-in live/plugin controls remain.
+- [Evaluate ACORN WebMCP and MCP interoperability](webmcp-evaluations.md) — The native eleven-tool check runs in the Pages suite; the selection suite, Inspector, client conformance and an opt-in public-server check remain.
 
 ## Acceptance and deferred work
 

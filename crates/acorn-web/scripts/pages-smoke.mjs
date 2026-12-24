@@ -935,6 +935,30 @@ try {
     const planningCanvas = planningPage.locator(".graph-visual");
     const fullscreenLegend = planningCanvas.locator(".graph-fullscreen-legend");
     await planningCanvas.waitFor();
+    // Epics are squares as in the legend. They move with the layout, so each square must still sit on its own label.
+    await planningPage.locator(".planning-node").first().waitFor();
+    const planShapes = await planningPage.locator(".planning-node").evaluateAll((nodes) => nodes.map((node) => {
+        const shape = node.querySelector(":scope > circle, :scope > rect");
+        const box = shape.getBBox();
+        return { kind: node.dataset.kind, shape: shape.localName, square: box.width === box.height, offset: Math.abs(box.x + box.width / 2 - Number(node.querySelector(".graph-node-label").getAttribute("x"))), dash: getComputedStyle(shape).strokeDasharray };
+    }));
+    const epics = planShapes.filter(({ kind }) => kind === "epic");
+    assert.ok(epics.length > 0 && epics.length < planShapes.length, "The sample wiki has Epics and plans");
+    assert.ok(epics.every(({ shape, square, dash }) => shape === "rect" && square && dash === "none"), `Epics are solid squares: ${JSON.stringify(epics)}`);
+    assert.ok(planShapes.every(({ kind, shape }) => kind === "epic" || shape === "circle"), "Other plans stay circles");
+    assert.ok(planShapes.every(({ offset }) => offset < 0.01), `Each shape is centered on its label: ${JSON.stringify(planShapes)}`);
+    // A proposed plan that waits on a blocked one keeps the Proposed outline; red dashes would read as a dependency cycle.
+    const planOutlines = await planningPage.locator('.planning-node[data-kind="plan"]').first().evaluate((node) => Object.fromEntries(Object.entries({ proposed: ["proposed", false, false], waiting: ["proposed", true, false], cycle: ["proposed", true, true], blockedPath: ["ready", true, false], ready: ["ready", false, false] }).map(([name, [status, blocked, cycle]]) => {
+        const copy = node.cloneNode(true);
+        Object.assign(copy.dataset, { status, blocked, cycle });
+        node.parentNode.append(copy);
+        const { stroke, strokeWidth, strokeDasharray } = getComputedStyle(copy.querySelector("circle"));
+        copy.remove();
+        return [name, `${stroke} ${strokeWidth} ${strokeDasharray}`];
+    })));
+    assert.equal(planOutlines.waiting, planOutlines.proposed, "A blocked path does not restyle a proposed plan");
+    assert.notEqual(planOutlines.cycle, planOutlines.proposed, "A cycle still marks a proposed plan");
+    assert.notEqual(planOutlines.blockedPath, planOutlines.ready, "A blocked path still marks a committed plan");
     assert.equal(await fullscreenLegend.isVisible(), false, "The page shows only the legend below the graph");
     await planningPage.getByRole("button", { name: "Fullscreen graph" }).click();
     await fullscreenLegend.waitFor();

@@ -1,6 +1,6 @@
 # Planning rubric
 
-Rubric version: **2** (2026-12-20). Bump the version when a rule ID, check or severity changes; never reuse a retired ID.
+Rubric version: **3** (2026-12-23). Bump the version when a rule ID, check or severity changes; never reuse a retired ID.
 
 Every checkable planning rule has one stable `PLN-*` ID, mirroring the Praxis `PRX-*` catalog. **Enforced by** names the checker. `ast-grep:<id>` is a Markdown rule in `rubric/<id>.yml`, run with the same pinned CLI as Praxis (`@ast-grep/cli` 0.51.4, which parses Markdown with tree-sitter-md). `python` is a check in `scripts/validate_wiki.py`. It covers rules that compare documents (prerequisites, Epic children, portfolio tables, links and indexes), and rules that need set membership a regular expression can't express (canonical `os:` labels). `validate_wiki.py` runs both and prints each finding as `path: severity[PLN-…] message`. `error` findings fail the run. `warning` findings are only reported, because their evidence is prose: a prerequisite field may mention a phase without depending on it. **State machine** names the invariant or rule in [states.md](states.md) that the check enforces.
 
@@ -53,6 +53,7 @@ The validator needs Node.js for `npx`, or `AST_GREP` set to an ast-grep 0.51.4 b
 | PLN-DEP-02 | A prerequisite never names a phase of a proposed plan | `python` | error | W7 | [PLN-DEP-02](../tests/cases/PLN-DEP-02.md) |
 | PLN-DEP-03 | A ready, in-progress or waiting phase names no remaining phase as a prerequisite | `python` | warning | W5 | [PLN-DEP-03](../tests/cases/PLN-DEP-03.md) |
 | PLN-DEP-04 | Phase prerequisites are acyclic | `python` | warning | W6 | [PLN-DEP-04](../tests/cases/PLN-DEP-04.md) |
+| PLN-DEP-05 | A dependency section links to no proposed plan | `python` | error | W7 | [PLN-DEP-05](../tests/cases/PLN-DEP-05.md) |
 
 ## Epics
 

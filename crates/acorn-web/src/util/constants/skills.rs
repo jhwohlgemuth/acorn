@@ -54,6 +54,7 @@ pub const ACORN_GUIDE: Guide = Guide {
     diagram: None,
     icon: "filecheck",
     proofs: None,
+    rubric: None,
     topics: &[],
     workflows: &[
         Workflow {
@@ -264,6 +265,7 @@ pub const DIAGRAMS_GUIDE: Guide = Guide {
     }),
     icon: "image",
     proofs: None,
+    rubric: None,
     topics: &[
         Topic {
             detail: "Choose Pikchr or Mermaid from the request and its destination, then draw or revise the diagram in the shared style.",
@@ -342,6 +344,7 @@ pub const EMPTY_GUIDE: Guide = Guide {
     diagram: None,
     icon: "book",
     proofs: None,
+    rubric: None,
     topics: &[],
     workflows: &[],
 };
@@ -405,6 +408,11 @@ pub const PLANNING_GUIDE: Guide = Guide {
             title: "Resume with context",
         },
         Commitment {
+            detail: "Every checkable rule has a stable PLN-* ID, and the validator cites it in each finding. Errors are fixed in the plan, never by weakening the rule.",
+            icon: "shield",
+            title: "Cited rules",
+        },
+        Commitment {
             detail: "Validate each outcome before advancing. A validation defect becomes a new bounded repair phase instead of silently expanding the active one.",
             icon: "check",
             title: "Review before completion",
@@ -456,6 +464,10 @@ pub const PLANNING_GUIDE: Guide = Guide {
             "Phases are stored newest first, so the absence of circular prerequisites is proved as \"every prerequisite names an older phase\".",
         ],
         toolchain: "Lean 4.37.1, pinned in lean/lean-toolchain",
+    }),
+    rubric: Some(Rubric {
+        command: "python3 <planning-skill>/scripts/validate_wiki.py <repository-root>",
+        detail: "The skill's validator checks every plan in a .wiki folder against these rules. Some ship as ast-grep rules, and the rest are Python checks that compare plans with each other. Nothing runs until you run the command, which needs Python and either Node.js or ast-grep. An error fails the run; a warning is only reported.",
     }),
     topics: &[],
     workflows: &[
@@ -627,6 +639,10 @@ pub const PRAXIS_GUIDE: Guide = Guide {
     diagram: None,
     icon: "code",
     proofs: None,
+    rubric: Some(Rubric {
+        command: "make rubric-check",
+        detail: "These ast-grep rules ship inside the skill as data. In the ACORN repository, this command runs them on changed Rust lines; nothing runs until you run it. An error on a changed line blocks a commit.",
+    }),
     topics: &[
         Topic {
             detail: "Run the pre-commit check on the current changes: rubric, fmt, clippy and review, with a ready-to-commit verdict.",
@@ -847,6 +863,8 @@ pub struct Guide {
     pub icon: &'static str,
     /// Machine-checked proofs that ship inside the skill, when it has any.
     pub proofs: Option<Proofs>,
+    /// How the skill's rubric is run, when it has one.
+    pub rubric: Option<Rubric>,
     /// Words that follow the skill's name to select one of its modes, in display order; empty when it has none.
     pub topics: &'static [Topic],
     /// Copyable prompts that invoke the skill.
@@ -864,6 +882,13 @@ pub struct Proofs {
     pub limits: &'static [&'static str],
     /// Lean toolchain the proofs are checked with.
     pub toolchain: &'static str,
+}
+/// How a skill's rubric rules are run. The rules themselves come from the bundled skill.
+pub struct Rubric {
+    /// Command that runs the rules.
+    pub command: &'static str,
+    /// What the command checks, what it needs and what its severities mean.
+    pub detail: &'static str,
 }
 /// One mode of a skill, selected by the word that follows the skill's name, such as `sort` in `/praxis sort`.
 pub struct Topic {

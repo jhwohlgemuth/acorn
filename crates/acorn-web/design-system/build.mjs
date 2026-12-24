@@ -172,10 +172,10 @@ const THEMES = [
     sources: [LIGHT_FAMILY, ".workspace[data-theme=uswds]"],
     assets: ["app-icon-uswds", "uswds-flag", "uswds-sprite", "banner", "acorn", "leaf"],
     accessibility: {
-      contrast: "Uses USWDS 3.14.0 color tokens; contrast is owned by the USWDS plan.",
+      contrast: "Uses USWDS 3.14.0 color tokens; the token mapping and exceptions are in crates/acorn-web/README.md.",
       forcedColors: "Relies on system colors; outlines from :focus-visible remain visible.",
       reducedMotion: "Hover transitions are short color changes only.",
-      acceptanceOwner: ".wiki/features/uswds-browser-theme.md (USW-05 screen-reader review open)",
+      acceptanceOwner: "crates/acorn-web/README.md (no screen-reader review performed)",
     },
     nonportable: [
       "ACORN ignores system color changes while USWDS is saved and previews it from a URL parameter.",

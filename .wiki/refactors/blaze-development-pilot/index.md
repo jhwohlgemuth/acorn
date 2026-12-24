@@ -4,7 +4,7 @@ type: Plan
 title: Coordinate incremental builds and reload development
 description: Connect measured incremental builds, daemon configuration reload, safe development restarts and isolated function hot reload while retaining Cargo and browser release gates.
 created: "2026-11-13"
-updated: "2026-12-21"
+updated: "2026-12-23"
 difficulty: high
 impact: medium
 package: [acorn-analysis, acorn-cli, acorn-cmd, acorn-core, acorn-daemon, acorn-diff, acorn-host, acorn-lib, acorn-macros, acorn-schema, acorn-server, acorn-service, acorn-tui, acorn-wasm, acorn-web, acorn-downstream-host-fixture, xtask]
@@ -159,12 +159,16 @@ BLZ-01 → BLZ-02 → BLZ-03 → BLZ-04 → BLZ-05 → BLZ-06. BLZ-07 follows BL
 
 - [Daemon service](../../features/acornd-service.md) provides accepted atomic job reload and runtime recovery. BLZ-11 fake-process supervisor development need not wait for the scheduler; BLZ-12 real acceptance consumes the accepted behavior. The optional compiler/hot-function branches are not daemon shipping prerequisites.
 - Coverage throughput work is complete (see "Fast test and coverage loop" in `CONTRIBUTING.md`): `make cover` reuses instrumented artifacts, the coverage profile skips DWARF and dependency optimization, and nextest has a timeout and a `SLOW_TESTS` gate. Baseline Blaze against those targets. Blaze does not replace tarpaulin.
-- [Mise integration](../../migrations/mise-toolchain-integration.md) owns broader tool provisioning. Record a Blaze pin but add no installer/backend under this plan. BLZ-09 serializes with mise and all other CI/build owners.
+- Record a Blaze pin but add no installer/backend under this plan. BLZ-09 serializes with all other CI/build owners.
 - [Frontend quality](../../testing/frontend-build-quality.md) and [browser workspace](../../features/acorn-browser-workspace/index.md) retain asset staging, minification, HMR and desktop assembly. BLZ-08 is isolated evidence only and blocks none of their phases.
 - [Dependency audit](../workspace-dependency-audit.md) retains Cargo.lock and dependency updates. Benchmark a frozen graph; invalidate the baseline if it changes. No whole-plan dependency on completing the audit.
 - No new runtime dependencies, manifest/profile changes or workspace-graph lock are requested. If qualification requires any, stop that experiment and author a separately bounded repair proposal.
 
 All phases reserve this plan for lifecycle updates. Serialize root/nearest index, network and lane maintenance at handoff. Preserve existing user changes. Future experimental source mutations occur only inside the named disposable copy, never the shared checkout.
+
+# Related proposals
+
+- The proposed [mise integration](../../migrations/mise-toolchain-integration.md) would own broader tool provisioning. No BLZ phase waits for it. If it is promoted, BLZ-09 serializes with its CI/build edits.
 
 # Execution phases
 

@@ -4,7 +4,7 @@ type: Plan
 title: Browser workspace runtime performance
 description: Shrink the ROR and WASM payloads, and measure build, observer and caching changes for the deployed acorn-web app.
 created: "2026-11-14"
-updated: "2026-12-21"
+updated: "2026-12-23"
 difficulty: high
 impact: high
 package: [acorn-web, acorn-wasm, acorn-schema]
@@ -45,7 +45,7 @@ Targeted review on November 14, 2026 at HEAD `1fe6df4d` plus the uncommitted per
 
 Serialize measurements and edits to the browser README. The compact ROR dataset was the baseline for the project-map budget, accepted on 2026-12-21, with drone sites and overlays measured on 2026-12-22 (browser README, Budgets and measurements); later map measurements serialize on the map resource budget lock. BWP-05 and BWP-07 change build configuration and serialize with [frontend build quality](../testing/frontend-build-quality.md) FBQ-04/05 and other CI/build owners. BWP-08 adds a service worker and serializes static-asset assembly with ABW-35 and FBQ-04.
 
-WebMCP adapter behavior and its ten-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
+WebMCP adapter behavior and its eleven-tool contract are unchanged; coordinate any loader change with [WebMCP evaluations](../testing/webmcp-evaluations.md). Preserve unrelated working-tree changes.
 
 # Acceptance criteria
 

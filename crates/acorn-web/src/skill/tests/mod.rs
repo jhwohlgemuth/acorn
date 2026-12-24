@@ -141,6 +141,17 @@ fn test_every_praxis_topic_is_listed() {
     assert_eq!(listed, declared);
 }
 #[test]
+fn test_every_rubric_has_a_command() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/generated/skills");
+    SKILLS.iter().for_each(|(skill, _, _, _)| {
+        let manifest = std::fs::read_to_string(folder.join(skill).join("manifest.json")).unwrap();
+        let bundled = serde_json::from_str::<serde_json::Value>(&manifest).unwrap().get("rubric").is_some();
+        assert_eq!(Guide::find(skill).rubric.is_some(), bundled, "{skill}");
+    });
+    let command = Guide::find("planning").rubric.as_ref().unwrap().command;
+    assert!(command.contains("scripts/validate_wiki.py"));
+}
+#[test]
 fn test_fragment_names_tab_or_section() {
     assert_eq!(Guide::fragment_skill("planning"), Some("planning"));
     assert_eq!(Guide::fragment_skill("diagrams-topics"), Some("diagrams"));

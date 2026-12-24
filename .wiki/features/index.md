@@ -23,11 +23,11 @@ DCK is the highest-priority plan as of 2026-12-22, followed by RDO. See the [por
 - [Ontology-aligned knowledge concepts and nanopublications](knowledge-graph-concepts.md) — Portable concept, statement, evidence and rule values have landed; ORN-03 bounded non-RAD RDF import is next, then reasoning and nanopublication evidence.
 - [Add full-page group separators to a combined activity report](grouped-report-separators.md) — Ordered report groups and full-page PDF dividers remain distinct from existing combined reports.
 - [Make monthly sponsor highlights easier to interpret and reuse](sponsor-highlights-clarity.md) — Editorial pilot, typed ASPECT graduation and target-specific integration remain.
-- [Mint persistent names for research activities](rad-activity-identifiers.md) — Mintability is characterized; owner decisions on namespace authority, mintability compatibility and stability gate derivation, configuration and crosswalk emission.
+- [Mint persistent names for research activities](rad-activity-identifiers.md) — Names use `urn:ornl:acorn:<meta.identifier>`; derivation and the changed-identifier check are ready, then configuration, crosswalk emission and docs.
 - [Add read-only dPID research-object support](dpid-research-object-support.md) — Resolver fixtures, the portable identifier, RO-Crate mapping, resolver client, gather and import remain.
-- [Pilot optional CEL metadata validation profiles](cel-validation-profile-pilot.md) — Rule owner, representative corpus and enforceable runtime budgets before optional CEL integration.
+- [Pilot optional CEL metadata validation profiles](cel-validation-profile-pilot.md) — Rule owner, representative corpus and enforceable runtime budgets before optional CEL integration; the plan is proposed (2026-12-23).
 - [Azure Cosmos DB bucket downloads](azure-cosmos-buckets.md) — Named consumer/container and SDK qualification before Cosmos integration.
-- [Release-gated Beam inference integration](beam-inference-integration.md) — Verified model release/license/serving contract before Beam fixtures or integration.
+- [Release-gated Beam inference integration](beam-inference-integration.md) — Verified model release/license/serving contract before Beam fixtures or integration; the plan is proposed (2026-12-23).
 - [Swift SLM capability profile](swift-slm-profile.md) — Swift license/host/runner/quality gates remain; an available Mac is not a model acceptance result.
 - [Julia decision sidecar profile](julia-decision-sidecar.md) — Julia protocol, pinned runner/assets, parity and quality gates remain; final release depends on ADP.
 - [macOS acornd bundle, activation, and SSH acceptance](acornd-macos.md) — ACDM-16 is ready: build, sign and publish the macOS ARM64 daemon bundle; then local signed activation, SSH support and SSH acceptance follow.
@@ -53,14 +53,12 @@ DCK is the highest-priority plan as of 2026-12-22, followed by RDO. See the [por
   - [Accept and publish macOS and Linux desktop releases](acorn-browser-workspace/desktop-release/index.md) — DRP host matrix, bundles and trusted channels.
   - [Accept and publish the Windows desktop app](acorn-browser-workspace/windows-desktop/index.md) — DWN Windows daemon adapter, bundle, accessibility and channels (resumed 2026-12-21).
 - [Browser RADS project templates and editor URL intake](browser-rads-templates.md) — TPL-06 packaged template/deep-link/keyboard and native-save acceptance only.
-- [Research activity graph in the ACORN browser](browser-research-graph.md) — Graph/Turtle and bucket provenance implemented; GPH-07 combined-source acceptance remains.
-- [Add an optional USWDS theme to the ACORN browser workspace](uswds-browser-theme.md) — USW-05 observed screen-reader and live-map keyboard acceptance only.
 - [Needle routing, executor adapters, and Needle 3 release](needle-routing-release.md) — PAR-16, ADP-06/07 and NDL-02/06 consolidated; all Needle work indefinitely owner-deferred. Non-Needle agents, MCP and adapters unaffected.
 
 ## Coordination
 
 - [PowerApp and Power Automate highlight intake portfolio](powerapps-jsonl-intake/index.md) — Coordinates approval release, fallback, shared deployment and scheduled sync; no duplicate phases.
-- [Ask routing and sidecar coordination](slm-sidecars.md) — Coordinates deferred routing release and independent Swift/Julia feasibility; no duplicate phases.
+- [Ask routing and sidecar coordination](slm-sidecars.md) — Coordinates deferred routing release, independent Swift/Julia feasibility and the proposed Beam endpoint; no duplicate phases.
 - [Discovery and Enrichment](discovery-enrichment/index.md) — Coordinates deterministic-first discovery, structured enrichment, agent-assisted ambiguity, caption proposals and visual similarity.
 - [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md) — Coordinates local RADS v1 reasoning, bounded non-RAD concepts and traceable nanopublication evidence.
 

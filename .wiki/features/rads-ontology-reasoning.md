@@ -3,7 +3,7 @@ type: Plan
 title: "RADS v1 reasoning across docs, CLI and the workspace graph"
 description: "Project validated RAD into the v1 vocabulary, explain local inferences by default and guard reviewed edits with Rust typestate."
 created: "2026-12-18"
-updated: "2026-12-21"
+updated: "2026-12-23"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-analysis, acorn-lib, acorn-cli, acorn-service, acorn-wasm, acorn-web]
@@ -225,8 +225,8 @@ The projection hashes length-delimited source, path, class and field coordinates
 
 # Coordination and acceptance
 
-- ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications, dPID and [GPH-07](browser-research-graph.md) live acceptance do not block local RADS work.
-- Serialize graph edits with ORN-06 and GPH, CLI edits with ORN-07, workflow edits with [AEN](automatic-rad-enrichment.md) and [ENR](../refactors/core/research-activity-enrichment-integration.md). They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
+- ORN-01/02 provide the public contract and portable values for the runtime. ORN-04 adapts imported concepts to the same evaluator. External RDF, nanopublications and dPID do not block local RADS work. The accepted Graph page is the [baseline](../../crates/acorn-web/README.md#graph-identity-and-turtle-profile) RDO-24 replaces.
+- Serialize graph edits with ORN-06, CLI edits with ORN-07, workflow edits with [AEN](automatic-rad-enrichment.md) and [ENR](../refactors/core/research-activity-enrichment-integration.md). They share files and contracts. No agent or provider integration is a prerequisite for local reasoning.
 - Accept when the published example and a real RAD fixture produce matching scoped statements, traces and diagnostics natively and in WASM. Demonstrate both answers to “Which outputs relate to award A?” and “Which explicitly report funding from A?” Prove the default and skipped paths, explicit approval, rejection of stale writes, reprojection after save, accessibility, bounded execution, Graph metrics computed from the documented asserted metric edge set with recorded deltas from the legacy graph, and a labeled legacy export until its retirement. CI must detect rule, mapping, shape and fixture drift.
 
 # Execution phases

@@ -49,11 +49,14 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
     function createGraph(svg, key, signature) {
         const storageKey = svg.dataset.graphStorage || defaultStorageKey;
         const nodes = [...svg.querySelectorAll('.graph-node')].map((element, index) => {
-            const circle = element.querySelector('circle');
-            const x = coordinate(circle?.getAttribute('cx'), 400 + index);
-            const y = coordinate(circle?.getAttribute('cy'), 400 + index);
+            // A node is a circle, or a square rect that is positioned by its corner.
+            const shape = element.querySelector(':scope > circle, :scope > rect');
+            const square = shape?.localName === 'rect';
+            const inset = square ? coordinate(shape.getAttribute('width'), 0) / 2 : 0;
+            const x = coordinate(shape?.getAttribute(square ? 'x' : 'cx'), 400 + index - inset) + inset;
+            const y = coordinate(shape?.getAttribute(square ? 'y' : 'cy'), 400 + index - inset) + inset;
             // Cache the parts each frame moves so drawing never queries the DOM per node.
-            const parts = { circle, code: element.querySelector('.graph-node-code'), label: element.querySelector('.graph-node-label') };
+            const parts = { shape, square, inset, code: element.querySelector('.graph-node-code'), label: element.querySelector('.graph-node-label') };
             return { element, parts, id: element.dataset.nodeId, x, y, initialX: Number(element.dataset.originX), initialY: Number(element.dataset.originY), vx: 0, vy: 0 };
         });
         const restored = remembered?.signature === signature ? remembered : readView(storageKey, signature, key, nodes);
@@ -153,7 +156,7 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
             const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             circle.setAttribute('class', 'graph-mini-node');
             circle.setAttribute('r', '3');
-            if (node.parts.circle) circle.style.fill = getComputedStyle(node.parts.circle).fill;
+            if (node.parts.shape) circle.style.fill = getComputedStyle(node.parts.shape).fill;
             mini.append(circle);
             return circle;
         });
@@ -171,9 +174,9 @@ import(document.currentScript.dataset.layout).then(({ createForceLayout }) => {
                 element.setAttribute('y2', target.y - dy * 21 / length);
             }
             for (const node of nodes) {
-                const { circle } = node.parts;
-                circle?.setAttribute('cx', node.x);
-                circle?.setAttribute('cy', node.y);
+                const { shape, square, inset } = node.parts;
+                shape?.setAttribute(square ? 'x' : 'cx', node.x - inset);
+                shape?.setAttribute(square ? 'y' : 'cy', node.y - inset);
                 placeLabel(node);
             }
             renderMinimap();

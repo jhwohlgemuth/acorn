@@ -161,24 +161,33 @@ fn RubricRules(id: String, rubric: Value) -> Element {
     let mut rules = rubric.get("rules").and_then(Value::as_array).cloned().unwrap_or_default();
     rules.sort_by_key(|rule| text(rule, "rule"));
     let counts = ["error", "warning", "hint"].map(|severity| (severity, rules.iter().filter(|rule| text(rule, "severity") == severity).count()));
-    let languages = rubric
-        .get("languages")
-        .and_then(Value::as_array)
-        .map(|languages| languages.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
-        .unwrap_or_default();
+    let checked_by = |rule: &Value| match text(rule, "enforcer").as_str() {
+        | "ast-grep" => format!("ast-grep:{}", text(rule, "id")),
+        | enforcer => enforcer.to_owned(),
+    };
+    let checkers = [("ast-grep", text(&rubric, "tool")), ("python", "Python".to_owned())]
+        .into_iter()
+        .map(|(enforcer, name)| (name, rules.iter().filter(|rule| text(rule, "enforcer") == enforcer).count()))
+        .filter(|(_, count)| *count > 0)
+        .map(|(name, count)| format!("{count} with {name}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     rsx! {
         section { class: "card skill-rubric-card", id: "{id}-rubric", "aria-labelledby": "rubric-heading-{id}",
             h2 { id: "rubric-heading-{id}", "📏 Rubric rules" SectionLink { target: "{id}-rubric", label: "Rubric rules" } }
-            p { "These ast-grep rules ship inside the skill as data. The skill's " code { "make rubric-check" } " runs them with " code { {text(&rubric, "tool")} } "; nothing runs until you do. " code { "error" } " findings on changed lines block a commit." }
+            if let Some(guide) = Guide::find(&id).rubric.as_ref() {
+                p { "{guide.detail}" }
+                CodeBlock { text: guide.command, language: "bash", label: "Copy rubric check command" }
+            }
             div { class: "rubric-summary",
-                span { class: "small muted", "{rules.len()} rules · {languages} · catalog " code { {text(&rubric, "catalog")} } }
-                for (severity, count) in counts {
+                span { class: "small muted", "{rules.len()} rules · version {text(&rubric, \"version\")} · {checkers} · catalog " code { {text(&rubric, "catalog")} } }
+                for (severity, count) in counts.into_iter().filter(|(_, count)| *count > 0) {
                     span { key: "{severity}", class: "severity-badge", "data-severity": severity, "{count} {severity}" }
                 }
             }
             div { class: "table-scroll",
                 table { class: "skill-rubric",
-                    thead { tr { th { scope: "col", "Rule" } th { scope: "col", "Severity" } th { scope: "col", "What it checks" } th { scope: "col", "ast-grep rule" } } }
+                    thead { tr { th { scope: "col", "Rule" } th { scope: "col", "Severity" } th { scope: "col", "What it checks" } th { scope: "col", "Checked by" } } }
                     tbody {
                         for rule in rules {
                             {
@@ -192,7 +201,7 @@ fn RubricRules(id: String, rubric: Value) -> Element {
                                                 if index % 2 == 1 { code { "{part}" } } else { "{part}" }
                                             }
                                         }
-                                        td { code { {text(&rule, "id")} } }
+                                        td { code { {checked_by(&rule)} } }
                                     }
                                 }
                             }
