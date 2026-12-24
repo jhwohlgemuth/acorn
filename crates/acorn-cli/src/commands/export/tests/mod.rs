@@ -16,6 +16,7 @@
 use crate::cli::arguments::{FileFormat, Target};
 #[cfg(feature = "pdf")]
 use crate::commands::export::pdf::browser_executable;
+use crate::commands::export::revealjs::DeckOptions;
 use crate::commands::export::{export_schema, run, run_with_import_context, tools, CrosswalkImportOptions};
 use crate::test::util::{fixture_path, temp_test_dir, TestCleanup};
 #[cfg(feature = "pdf")]
@@ -540,6 +541,7 @@ async fn test_export_crosswalk_dublin_core_to_rad_requires_explicit_context() ->
         Target::FactSheet,
         None,
         false,
+        &DeckOptions::default(),
         TEST_THREADS,
         &silent(),
         OFFLINE,

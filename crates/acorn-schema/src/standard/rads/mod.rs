@@ -801,13 +801,14 @@ impl MarkdownSupport for ResearchActivity {
     }
 }
 impl ResearchActivity {
-    /// Return the first non-empty authored image URL.
+    /// Return the first non-empty authored image URL, passing over [saved diagram drawings](ImageObject::is_saved_drawing).
     pub fn authored_image_url(&self) -> Option<String> {
         self.meta.media.as_ref().and_then(|values| {
-            values.iter().find_map(|value| match value {
-                | MediaObject::Image(ImageObject { content_url: Some(url), .. }) if !url.trim().is_empty() => Some(url.trim().to_string()),
+            let images = values.iter().filter_map(|value| match value {
+                | MediaObject::Image(image) if !image.is_saved_drawing() => image.content_url.as_deref(),
                 | _ => None,
-            })
+            });
+            images.map(str::trim).find(|url| !url.is_empty()).map(ToString::to_string)
         })
     }
     fn is_valid(&self, _context: &()) -> Result<(), ValidationReport> {
@@ -1135,11 +1136,10 @@ impl LinkedData for ResearchActivityMetadata {
     }
 }
 impl ResearchActivityMetadata {
+    /// The first image, passing over [saved diagram drawings](ImageObject::is_saved_drawing).
     pub(crate) fn first_image(self) -> Option<MediaObject> {
-        match self.media {
-            | Some(values) => values.into_iter().filter(|x| x.clone().is_image()).collect::<Vec<_>>().first().cloned(),
-            | None => None,
-        }
+        let mut media = self.media.into_iter().flat_map(|values| values.into_iter());
+        media.find(|media| matches!(media, MediaObject::Image(image) if !image.is_saved_drawing()))
     }
     /// Returns the content URL of the first image in the list of media objects, or a default value if none are present.
     pub fn first_image_content_url(self) -> String {

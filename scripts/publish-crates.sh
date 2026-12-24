@@ -20,6 +20,7 @@ crates=(
     acorn-cmd
     acorn-schema
     acorn-acre
+    acorn-export
     acorn-host
     acorn-analysis
     acorn-service

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "project-highlights",
+  "title": "Project highlights",
+  "description": "One summary slide for each project, with its mission and impact.",
+  "sources": [
+    "project",
+    "projects"
+  ],
+  "defaultFor": [],
+  "theme": "acorn-dark",
+  "slides": [
+    {
+      "layout": "image-text",
+      "repeat": "each",
+      "title": "source",
+      "panels": [
+        {
+          "content": "summary",
+          "limit": 6
+        },
+        {
+          "content": "image",
+          "area": "media"
+        }
+      ]
+    }
+  ]
+}

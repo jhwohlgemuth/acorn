@@ -1,9 +1,11 @@
 #![allow(unreachable_code, reason = "Dioxus Routable emits unreachable code for the route layout")]
 use crate::desktop_chat::{self, OakleyHidden};
+use crate::details::DetailsDrawer;
 use crate::geospatial_page::{Geospatial, MapPins};
 use crate::host::LocalFormats;
 use crate::icon::IconName;
 use crate::planning::Planning;
+use crate::presentations::Presentations;
 use crate::research_graph::ResearchGraphPage;
 use crate::results::ResultView;
 use crate::sample;
@@ -1282,7 +1284,7 @@ async fn prepare_url_draft(content: String) -> Result<Workspace, String> {
         }
     }
 }
-async fn read_local_file(file: FileData, limit: usize) -> Result<String, String> {
+pub(crate) async fn read_local_file(file: FileData, limit: usize) -> Result<String, String> {
     if file.size() > limit as u64 {
         Err(format!("File exceeds the {limit}-byte limit. Current content is unchanged."))
     } else {
@@ -1512,7 +1514,8 @@ fn Shell() -> Element {
                     }
                 } } } Outlet::<Route> {} }
                 if !oakley_hidden() { desktop_chat::OakleyChat {} }
-                crate::details::DetailsDrawer {}
+                DetailsDrawer {}
+                Presentations {}
             }
         }
     }

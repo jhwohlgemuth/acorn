@@ -200,6 +200,7 @@ fn test_mime_type_ensure_supported_accepts_only_declared_formats() {
 #[test]
 fn test_mime_type_extensions_and_request_aliases() {
     for (alias, format) in [
+        ("htm", MimeType::Html),
         ("jsonl", MimeType::JsonLines),
         ("jsonld", MimeType::LdJson),
         ("md", MimeType::Markdown),
@@ -237,6 +238,17 @@ fn test_mime_type_from_resolves_file_type_names_and_aliases() {
     assert_eq!(MimeType::Ron.file_type(), "ron");
     assert_eq!(MimeType::Ron.to_string(), "application/ron");
     assert!(!MimeType::Ron.is_repository_file());
+}
+#[test]
+fn test_mime_type_html_is_viewed_and_compared_as_text() {
+    let html = MimeType::from("page.HTML");
+    assert_eq!((html.clone(), html.to_string().as_str()), (MimeType::Html, "text/html"));
+    assert!(html.is_text_asset());
+    assert_eq!(html.highlight_language(), Some("markup"));
+    assert_eq!(
+        MimeType::from_path_or_content(std::path::Path::new("page.htm"), "<p>One</p>"),
+        MimeType::Text
+    );
 }
 #[test]
 fn test_mime_type_identifies_archive_formats() {

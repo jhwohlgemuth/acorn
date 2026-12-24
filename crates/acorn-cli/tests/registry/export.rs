@@ -874,3 +874,49 @@ fn test_text_document_exports_match_direct_command_bytes() {
         );
     }
 }
+#[cfg(feature = "pdf")]
+#[test]
+fn test_presentations_draw_save_and_reuse_diagrams() {
+    let root = tempdir().expect("presentation root");
+    let wiki = root.path().join(".wiki");
+    fs::create_dir(&wiki).expect("wiki");
+    let plan = "---\ntype: Plan\ntitle: Drawn plan\ndescription: A plan.\nstatus: ready\n---\n\n# Outcome\n\n```pikchr\nbox \"First\"; arrow; box \"Last\"\n```\n\n\
+                ```mermaid\nflowchart LR\n  A[Draft<br/>it] --> B[Review]\n```\n\n```pikchr\nbox nonsense ((\n```\n";
+    fs::write(wiki.join("drawn.md"), plan).expect("plan");
+    let output = root.path().join("out");
+    let export = |extra: &[&str]| {
+        let result = Command::new(env!("CARGO_BIN_EXE_acorn"))
+            .args(["-v", "--offline", "--no-local-database", "export"])
+            .arg(wiki.join("drawn.md"))
+            .args(["--format", "revealjs", "--output"])
+            .arg(&output)
+            .args(extra)
+            .output()
+            .expect("presentation command");
+        let log = format!("{}{}", String::from_utf8_lossy(&result.stdout), String::from_utf8_lossy(&result.stderr));
+        assert!(result.status.success(), "{log}");
+        log
+    };
+    let drawings = wiki.join("_assets/diagrams/drawn");
+    export(&["--dry-run"]);
+    assert!(!output.exists() && !drawings.exists(), "a dry run writes nothing");
+    let log = export(&[]);
+    assert_eq!(log.matches("was not drawn").count(), 1, "{log}");
+    let read = |name: &str| fs::read(drawings.join(name)).expect("saved drawing");
+    let first = (
+        read("outcome-1.svg"),
+        read("outcome-2.svg"),
+        fs::read(output.join("drawn.html")).expect("presentation"),
+    );
+    assert!(!drawings.join("outcome-3.svg").exists());
+    let html = String::from_utf8_lossy(&first.2);
+    assert_eq!(html.matches("src=\"data:image/svg+xml;base64,").count(), 2);
+    assert!(html.contains("could not be drawn") && !html.contains("flowchart LR"));
+    export(&["--chrome-path", env!("CARGO_BIN_EXE_acorn")]);
+    let second = (
+        read("outcome-1.svg"),
+        read("outcome-2.svg"),
+        fs::read(output.join("drawn.html")).expect("presentation"),
+    );
+    assert!(first == second, "saved drawings are reused without a browser");
+}

@@ -449,8 +449,8 @@ pub(crate) async fn save_skill_archive(skill: String, version: String, sha256: S
         }
     }
 }
-#[tauri::command]
-pub(crate) async fn save_text(content: String, filename: String) -> Result<bool, String> {
+/// Why a file cannot be saved, if it cannot: presentations embed their images, so they may be larger than other text.
+fn refused_save(filename: &str, size: usize) -> Option<String> {
     let safe_name = !filename.is_empty()
         && filename.len() <= 128
         && filename
@@ -458,8 +458,14 @@ pub(crate) async fn save_text(content: String, filename: String) -> Result<bool,
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '-' | '_'))
         && filename != "."
         && filename != "..";
-    if content.len() > 2 * 1024 * 1024 || !safe_name {
-        Err("Invalid save name or content exceeds 2 MiB".into())
+    let megabytes: usize = if filename.ends_with(".html") { 16 } else { 2 };
+    let too_large = size > megabytes.saturating_mul(1024 * 1024);
+    (too_large || !safe_name).then(|| format!("Invalid save name or content exceeds {megabytes} MiB"))
+}
+#[tauri::command]
+pub(crate) async fn save_text(content: String, filename: String) -> Result<bool, String> {
+    if let Some(reason) = refused_save(&filename, content.len()) {
+        Err(reason)
     } else {
         match rfd::AsyncFileDialog::new().set_file_name(filename).save_file().await {
             | None => Ok(false),

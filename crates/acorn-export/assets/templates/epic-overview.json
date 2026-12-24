@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "id": "epic-overview",
+  "title": "Epic overview",
+  "description": "An Epic's shared outcome, child plan status and blocked work.",
+  "sources": [
+    "epic"
+  ],
+  "defaultFor": [
+    "epic"
+  ],
+  "theme": "acorn-dark",
+  "slides": [
+    {
+      "layout": "title",
+      "panels": [
+        {
+          "content": "identity",
+          "area": "details"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "outcome"
+        }
+      ]
+    },
+    {
+      "layout": "table",
+      "panels": [
+        {
+          "content": "children",
+          "limit": 8
+        }
+      ]
+    },
+    {
+      "layout": "table",
+      "panels": [
+        {
+          "content": "child-next",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "blockers",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "coordination",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "diagrams"
+        }
+      ]
+    },
+    {
+      "layout": "facts",
+      "repeat": "each",
+      "title": "source",
+      "panels": [
+        {
+          "content": "summary"
+        }
+      ]
+    }
+  ]
+}

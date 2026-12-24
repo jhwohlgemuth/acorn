@@ -1,7 +1,7 @@
 use self::osti::{DoeLab, OrganizationRole as OstiOrganizationRole, SearchView as OstiSearchView};
 use super::parse::{
-    parse_check_category, parse_check_format, parse_enrichment_provider, parse_exec_format, parse_exec_hook, parse_executor, parse_mcpb_platform,
-    parse_readability, parse_report_bound, parse_ssh_remote, parse_standard, parse_watch_duration,
+    parse_check_category, parse_check_format, parse_deck_theme, parse_enrichment_provider, parse_exec_format, parse_exec_hook, parse_executor,
+    parse_mcpb_platform, parse_readability, parse_report_bound, parse_ssh_remote, parse_standard, parse_watch_duration,
 };
 use super::DownloadCommands;
 use acorn::analyzer::host::{context, discovery::CitationFormat};
@@ -12,6 +12,7 @@ use acorn::util::constants::app::{DEFAULT_HUGGINGFACE_MINIMUM_DOWNLOAD_COUNT, DE
 use acorn::util::constants::env::{CHROME_PATH, MINIMUM_DOWNLOAD_COUNT, SEARCH_LIMIT};
 use acorn_analysis::{readability::ReadabilityType, CheckCategory};
 use acorn_core::{time::Milliseconds, util::MimeType, validation::ValidationError, Noul};
+use acorn_export::deck::Theme;
 use acorn_schema::agent::Quantization;
 use acorn_schema::enrichment::Provider;
 use acorn_schema::hardware::memory::Memory;
@@ -346,6 +347,8 @@ pub enum FileFormat {
     #[value(name = "rdf-xml", alias = "rdfxml", alias = "rdf")]
     #[display("RDF/XML")]
     RdfXml,
+    #[display("RevealJS")]
+    Revealjs,
     #[display("Turtle")]
     Turtle,
     #[display("YAML")]
@@ -1008,7 +1011,7 @@ pub(crate) struct Export {
     /// Export files that were changed in a given Git branch
     #[arg(short, long, value_name = "BRANCH", help_heading = "OPTIONS", conflicts_with = "schema")]
     pub(crate) branch: Option<String>,
-    /// Chrome or Chromium executable to use for PDF export
+    /// Chrome or Chromium executable to use for PDF export and for the diagrams in RevealJS presentations
     #[arg(long, env = CHROME_PATH, value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "OPTIONS")]
     pub(crate) chrome_path: Option<PathBuf>,
     /// Combine all export artifacts into a single artifact
@@ -1096,6 +1099,17 @@ pub(crate) struct Export {
         ]
     )]
     pub(crate) tools: bool,
+    /// Slide template for RevealJS presentations (default: chosen from the source)
+    ///
+    /// One project: project-brief. One or several projects: project-highlights, research-highlight. Several projects: portfolio-review. Plan: plan-review. Epic: epic-overview. A path ending in .json uses your own slide template.
+    #[arg(long, value_name = "ID or PATH", help_heading = "OPTIONS", conflicts_with = "schema")]
+    pub(crate) template: Option<String>,
+    /// Theme for RevealJS presentations: acorn-dark, acorn-light, ornl or uswds (default: chosen by the template)
+    #[arg(long, value_name = "ID", value_parser = parse_deck_theme, help_heading = "OPTIONS", conflicts_with = "schema")]
+    pub(crate) theme: Option<Theme>,
+    /// Leave speaker notes and source paths out of RevealJS presentations; anyone with the file can read them otherwise
+    #[arg(long, help_heading = "FLAGS", conflicts_with = "schema")]
+    pub(crate) no_notes: bool,
     /// Suppress output from external commands while preserving ACORN output — useful for piping
     #[arg(long, value_name = "BOOL", help_heading = "FLAGS")]
     pub(crate) raw: bool,
@@ -2036,6 +2050,7 @@ impl From<&FileFormat> for MimeType {
             | FileFormat::Markdown => MimeType::Markdown,
             | FileFormat::Powerpoint => MimeType::Powerpoint,
             | FileFormat::RdfXml => MimeType::RdfXml,
+            | FileFormat::Revealjs => MimeType::Html,
             | FileFormat::Turtle => MimeType::Turtle,
             | FileFormat::Yaml => MimeType::Yaml,
             | FileFormat::Zon => MimeType::Zon,

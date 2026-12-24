@@ -1,6 +1,7 @@
 use crate::location::annotate;
 use crate::media::ImageCarousel;
 use crate::planning;
+use crate::presentations::PresentationButton;
 use crate::results::ResultView;
 use crate::script;
 use crate::slideshow::{FullScreenButton, Slideshow};
@@ -11,6 +12,7 @@ use acorn_core::util::MimeType;
 use acorn_schema::planning::Plan;
 use acorn_web::research_index::Project;
 use acorn_web::{
+    deck::DeckSelection,
     geospatial::Marker,
     media::{DroneRenders, Slide, RENDER_VIEWS},
     operations::Tool,
@@ -459,6 +461,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                             else if let Some(project) = &detail.project {
                                 ImageGallery { slides: snapshot.project_slides(&project.paths), label: project.title.clone() }
                                 if let Some(record) = project.paths.iter().find(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: record.clone(), label: project.title.clone() } }
+                                PresentationButton { id: "create-project-presentation", class: "details-presentation", label: project.title.clone(), disabled: project.paths.iter().any(|path| snapshot.validations.get(path).is_none_or(|result| result["valid"] != true || result["stale"] == true)), selection: DeckSelection::Projects(project.paths.clone()) }
                                 if !project.summary.is_empty() { p { class: "details-description", "{project.summary}" } }
                                 dl { class: "details-facts", div { dt { "Identifier" } dd { "{project.id}" } } div { dt { "Activities" } dd { "{project.paths.len()}" } } }
                                 h3 { class: "details-section-title", "Organizations" }
@@ -491,6 +494,7 @@ pub(crate) fn DetailsDrawer() -> Element {
                             } else if let Some(value) = &detail.value {
                                 if let Some(path) = detail.path.as_deref() { ImageGallery { slides: snapshot.slides(path, value), label: detail.title.clone() } }
                                 if let Some(path) = detail.path.as_deref().filter(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: path.to_owned(), label: detail.title.clone() } }
+                                if let Some(path) = detail.path.as_ref().filter(|path| snapshot.validations.get(*path).is_some_and(|result| result["valid"] == true && result["stale"] != true)) { PresentationButton { id: "create-project-presentation", class: "details-presentation", label: detail.title.clone(), selection: DeckSelection::Projects(vec![path.clone()]) } }
                                 ActivityOverview { value: value.clone() }
                                 if !related.is_empty() {
                                     h3 { class: "details-section-title", "Related activities" }

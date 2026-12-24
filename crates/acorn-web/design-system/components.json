@@ -2175,6 +2175,54 @@
       "stability": "experimental"
     },
     {
+      "id": "presentation-dialog",
+      "name": "Presentation dialog",
+      "summary": "A modal form that includes and orders sources, picks options and previews the result before a download.",
+      "components": [
+        "fields",
+        "buttons",
+        "status"
+      ],
+      "structure": [
+        "dialog > form > h2",
+        "fieldset: ordered sources with a checkbox and move buttons",
+        "fields: template, theme, notes",
+        "details: outline of the result",
+        "actions: cancel, submit"
+      ],
+      "responsive": {
+        "constraints": [
+          "Fits a 320px viewport; the dialog scrolls, not the page behind it."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "accessibility": [
+        "Order changes with buttons, not dragging, and each button names its source.",
+        "Focus moves into the dialog and returns to the button that opened it."
+      ],
+      "behavior": {
+        "native": [
+          "Modal focus containment from dialog.showModal."
+        ],
+        "consumer": [
+          "Open, close, reorder and focus return.",
+          "Building and downloading the file."
+        ],
+        "nonportable": [
+          "ACORN presentation rendering."
+        ]
+      },
+      "syntheticData": true,
+      "recipe": {
+        "html": "index.html",
+        "story": "patterns-presentation-dialog--docs"
+      },
+      "stability": "experimental"
+    },
+    {
       "id": "research-intake-form",
       "name": "Research intake form",
       "summary": "A labeled form with required fields, validation summary and submit.",

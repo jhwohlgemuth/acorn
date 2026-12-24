@@ -88,6 +88,8 @@ acorn export ./content/project/index.json --format pdf --output ./export
 acorn export ./content --target highlight --format powerpoint --output ./export
 acorn export ./content --format bag --output ./export
 acorn export ./content --format markdown --combine --output ./export
+acorn export ./content --format revealjs --combine --output ./export
+acorn export .wiki/features/my-plan.md --format revealjs --output ./export
 ```
 
 Supported formats and targets can change; read `acorn export --help` rather than relying on a fixed list.
@@ -97,6 +99,7 @@ Validate the final artifact:
 - Confirm the expected file exists at the resolved output path.
 - Confirm PDF output starts with a PDF header and can be opened or parsed.
 - Confirm PowerPoint output is a readable OOXML ZIP package with required relationships.
+- Confirm a RevealJS presentation is one HTML file that opens without a network. Run with `-v` to list omitted content and diagrams that were not drawn. Exports save drawings beside their sources and list a project's drawings in its `media`, so inspect that diff. Use `--no-notes` before sharing outside the team.
 - Confirm BagIt output has the expected archive root and manifests.
 - Parse JSON or YAML output and re-run `acorn check` where applicable.
 

@@ -57,6 +57,7 @@ dependencies = [
  "acorn-core",
  "acorn-daemon",
  "acorn-diff",
+ "acorn-export",
  "acorn-host",
  "acorn-lib",
  "acorn-schema",
@@ -247,6 +248,27 @@ dependencies = [
  "acorn-cmd",
  "acorn-core",
  "acorn-host",
+]
+
+[[package]]
+name = "acorn-export"
+version = "0.9.0"
+dependencies = [
+ "acorn-core",
+ "acorn-macros",
+ "acorn-schema",
+ "data-encoding",
+ "derive_more",
+ "eserde",
+ "jsonc-parser 0.33.0",
+ "proptest",
+ "pulldown-cmark",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "sha2 0.11.2",
+ "strum 0.28.0",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -563,6 +585,7 @@ dependencies = [
  "acorn-analysis",
  "acorn-core",
  "acorn-diff",
+ "acorn-export",
  "acorn-macros",
  "acorn-schema",
  "acorn-wasm",

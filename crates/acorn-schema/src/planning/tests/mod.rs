@@ -1013,6 +1013,26 @@ fn test_wiki_root_requires_exact_component() {
     assert_eq!(wiki_root("project/.wiki"), None);
 }
 #[test]
+fn test_single_file_plan_owns_its_saved_drawings() {
+    let plan = "---\ntype: Plan\ntitle: One\n---\n";
+    let files = [
+        file("p", ".wiki/a/one.md", plan),
+        file("p", ".wiki/a/one-more.md", plan),
+        file("p", ".wiki/_assets/diagrams/a/one/flow-1.svg", "<svg/>"),
+        file("p", ".wiki/_assets/shared.svg", "<svg/>"),
+    ];
+    let portfolio = Portfolio::new(&files);
+    let owned = |path: &str| {
+        by_path(&portfolio, "p", path)
+            .assets
+            .iter()
+            .map(|asset| asset.path.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(owned("a/one.md"), ["_assets/diagrams/a/one/flow-1.svg"]);
+    assert!(owned("a/one-more.md").is_empty());
+}
+#[test]
 fn test_wiki_text_assets_resolve_as_assets_and_reject_missing_files() {
     let mut files = fixture("project-with-wiki");
     let source = files.iter_mut().find(|entry| entry.path.ends_with("beta/index.md")).unwrap();

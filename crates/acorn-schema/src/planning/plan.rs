@@ -85,19 +85,18 @@ impl Plan {
                     .collect()
             })
             .unwrap_or_default();
-        let assets: Vec<Asset> = folder
-            .map(|folder| {
-                index
-                    .assets
-                    .iter()
-                    .filter(|path| path.starts_with(folder))
-                    .map(|path| Asset {
-                        kind: MimeType::from(path.as_str()),
-                        path: path.clone(),
-                    })
-                    .collect()
+        // A single-file plan has no folder of its own, so its saved drawings are in one named after it.
+        let stem = document.path.strip_suffix(".md").unwrap_or(&document.path);
+        let owned = folder.map_or_else(|| format!("_assets/diagrams/{stem}/"), ToString::to_string);
+        let assets: Vec<Asset> = index
+            .assets
+            .iter()
+            .filter(|path| path.starts_with(&owned))
+            .map(|path| Asset {
+                kind: MimeType::from(path.as_str()),
+                path: path.clone(),
             })
-            .unwrap_or_default();
+            .collect();
         let platforms: BTreeSet<Platform> = frontmatter
             .tags
             .iter()

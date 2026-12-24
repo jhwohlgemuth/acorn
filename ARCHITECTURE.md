@@ -26,6 +26,7 @@ acorn/
 │   ├── acorn-cmd/      # Portable command specifications and bounded native execution
 │   ├── acorn-core/     # Portable errors, root values, validation primitives, and utilities
 │   ├── acorn-diff/     # Portable unified-text and RFC 6902 diff primitives
+│   ├── acorn-export/   # Portable RevealJS presentations of RAD, plans and Epics
 │   ├── acorn-host/     # Feature-gated native filesystem, HTTP, source, and terminal adapters
 │   ├── acorn-lib/      # Remaining native analysis and application adapters
 │   ├── acorn-macros/   # Validation and command procedural macros
@@ -51,7 +52,7 @@ acorn-diff ----------+----------------> acorn-lib             +----> acorn-serve
 acorn-host -------------------------------+----> acorn-cli    +----> acorn-wasm
 ```
 
-`acorn-core`, `acorn-diff`, `acorn-schema`, `acorn-analysis`, and `acorn-service` are portable packages consumed directly by first-party crates. `acorn-lib` remains the public library crate named `acorn` and owns native implementations that have not been extracted.
+`acorn-core`, `acorn-diff`, `acorn-schema`, `acorn-analysis`, `acorn-export`, and `acorn-service` are portable packages consumed directly by first-party crates. `acorn-lib` remains the public library crate named `acorn` and owns native implementations that have not been extracted.
 
 In `acorn_schema::standard::rads`, validated `graph::GraphRecord` inputs feed two views. `ResearchGraph` aggregates connections for display. `ontology::Projection` preserves typed assertions and local evidence for reasoning. Both reject duplicate source paths within a scope. Their Turtle writers hash length-delimited identity components with SHA-256. This prevents direct decoding of paths, though predictable names can still be guessed. The PID key includes the scheme and full normalized value. Record subjects remain separate. The reference reasoner and SHACL validator run in development through `scripts/qa/ontology.py`.
 
@@ -80,6 +81,10 @@ Code should import from the narrowest prelude that matches its behavior: `prelud
 ### `acorn-diff`
 
 `acorn-diff` owns alloc-only unified-text and deterministic RFC 6902 transformations. It accepts strings or `serde_json::Value` instances, performs no file access, and has no dependency on another ACORN crate. Same-standard parsing, canonical serialization, and fallback policy remain in `acorn-lib::analyzer::diff`.
+
+### `acorn-export`
+
+`acorn-export` turns validated research activities, plans and Epics into one self-contained RevealJS file. Source content becomes `Content`, a declarative slide template selects and arranges it as a `Deck`, and `Deck::to_reveal` writes HTML with a content security policy that allows only the pinned scripts by hash. The crate performs no I/O: it lists the diagrams it needs as `Request`s, and a host draws them, saves them and passes back checked `Drawing`s. The browser workspace draws with `assets/diagram.js`; the CLI runs a copy of that script in the Chromium session PDF export uses, so both give the same drawings. A saved drawing records a hash of its source and renderer, which decides whether it is reused. `Runtime::try_from` refuses RevealJS files that differ from the pinned release; the `embed` feature compiles them in.
 
 ### `acorn-lib`
 

@@ -72,7 +72,7 @@ crates/
 ├── acorn-analysis
 ├── acorn-api        (planned)
 ├── acorn-store      (daemon history implemented)
-├── acorn-export     (planned; DCK-01 creates it)
+├── acorn-export     (portable RevealJS decks only)
 ├── acorn-host
 ├── acorn-wasm
 ├── acorn-web         (browser implemented)
@@ -147,7 +147,7 @@ This architecture record is coordination-only. Before assigning extraction work,
 - [CLI composition boundary](core/cli-composition-boundary.md) keeps parsing and presentation at the interface root.
 - [Installable acornd service](../features/acornd-service.md) composes the server with native job execution and creates the initial `acorn-store` history adapter without moving unrelated database code.
 - [Rust browser and Tauri desktop workspace](../features/acorn-browser-workspace/index.md) adds two thin interface roots over the existing portable, browser-adapter, and native-host owners; it must not create another domain or compatibility layer.
-- [RevealJS presentations](../features/revealjs-presentations.md) (DCK) creates `acorn-export` with new, portable deck code only (owner decision, 2026-12-22). It moves no PowerPoint, PDF, chart or report code out of `acorn-lib` or `acorn-cli`; each of those needs a separate extraction plan.
+- [RevealJS presentations](../features/revealjs-presentations.md) (DCK) created `acorn-export` with new, portable deck code only (owner decision, 2026-12-22). It moves no PowerPoint, PDF, chart or report code out of `acorn-lib` or `acorn-cli`; each of those needs a separate extraction plan.
 - [Structured research-activity enrichment](core/research-activity-enrichment-integration.md) owns its schema/service seam.
 - [Portable diff hardening](acorn-diff-resource-and-api-hardening.md) and [ZON codec hardening](zon-codec-hardening.md) remain independent portable leaves.
 

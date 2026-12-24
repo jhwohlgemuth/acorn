@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/acorn-acre", "crates/acorn-analysis", "crates/acorn-cli", "crates/acorn-cmd", "crates/acorn-core", "crates/acorn-daemon", "crates/acorn-desktop", "crates/acorn-diff", "crates/acorn-host", "crates/acorn-lib", "crates/acorn-macros", "crates/acorn-schema", "crates/acorn-server", "crates/acorn-service", "crates/acorn-store", "crates/acorn-tui", "crates/acorn-wasm", "crates/acorn-web", "tests/downstream-host", "xtask"]
+members = ["crates/acorn-acre", "crates/acorn-analysis", "crates/acorn-cli", "crates/acorn-cmd", "crates/acorn-core", "crates/acorn-daemon", "crates/acorn-desktop", "crates/acorn-diff", "crates/acorn-export", "crates/acorn-host", "crates/acorn-lib", "crates/acorn-macros", "crates/acorn-schema", "crates/acorn-server", "crates/acorn-service", "crates/acorn-store", "crates/acorn-tui", "crates/acorn-wasm", "crates/acorn-web", "tests/downstream-host", "xtask"]
 resolver = "2"
 
 [workspace.package]
@@ -74,6 +74,7 @@ acorn-cmd = { version = "0.9.0", path = "crates/acorn-cmd", default-features = f
 acorn-core = { version = "0.9.0", path = "crates/acorn-core", default-features = false }
 acorn-daemon = { version = "0.9.0", path = "crates/acorn-daemon", default-features = false }
 acorn-diff = { version = "0.9.0", path = "crates/acorn-diff", default-features = false }
+acorn-export = { version = "0.9.0", path = "crates/acorn-export", default-features = false }
 acorn-host = { version = "0.9.0", path = "crates/acorn-host", default-features = false }
 acorn-lib = { version = "0.9.0", path = "crates/acorn-lib", default-features = false }
 acorn-macros = { version = "0.9.0", path = "crates/acorn-macros", default-features = false }

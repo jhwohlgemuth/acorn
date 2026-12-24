@@ -4,7 +4,7 @@
 <p>Turn one RAD source into a shareable artifact with <code>acorn export &lt;PATH&gt; --format &lt;FORMAT&gt;</code>.</p>
 </blockquote>
 
-`acorn export` converts one RAD record or a directory of records into formats such as CFF, PDF, PowerPoint, Markdown, JSON, JSON Lines, YAML, or ZON.
+`acorn export` converts one RAD record or a directory of records into formats such as CFF, PDF, PowerPoint, RevealJS, Markdown, JSON, JSON Lines, YAML, or ZON.
 
 Markdown, `.zonf`, `.jsonl`, and `.ndjson` RAD are accepted as inputs for their supported RAD export targets alongside JSON and YAML. Exported Markdown uses YAML frontmatter with `schema: acorn/research-activity`; its generated `## ASPECT` section includes nested data and model details.
 
@@ -55,6 +55,12 @@ acorn export /path/to/index.json --format pdf
 
 # Create PowerPoint presentations from all research activity data in a directory
 acorn export /path/to/project/ --format powerpoint
+
+# Create one presentation that opens in a browser from every project in a directory
+acorn export /path/to/project/ --format revealjs --combine
+
+# Present a plan or an Epic
+acorn export .wiki/features/my-plan.md --format revealjs
 
 # Create a CITATION.cff file from a research activity index
 acorn export /path/to/project/index.json --format cff
@@ -219,6 +225,19 @@ acorn --offline export C:\path\to\index.json --format pdf `
 When configured, this path is validated and used without checking ACORN's browser cache or downloading Chrome. Without it, offline export uses the cached pinned browser when available and otherwise lets `chromiumoxide` detect an installed browser. Connected export retains the pinned browser download fallback.
 
 Draft PDF and PowerPoint exports do not require authored media. When a RAD has no usable image, ACORN inserts its embedded 1920 × 1280 pixel (3:2) acorn placeholder so the layout remains meaningful. A media path that was explicitly authored but cannot be read is still reported as an error.
+
+## RevealJS presentations
+`--format revealjs` writes one HTML file that presents in a browser without a network. It accepts RAD records, or a plan or Epic under a `.wiki` folder. See [Presentations](../../concepts/presentations.md) for slide templates, themes and what each source shows.
+
+| Option | Effect |
+| --- | --- |
+| `--template ID` or `PATH` | Slide template, or your own as a `.json` file; without it ACORN chooses one for the source |
+| `--theme ID` | `acorn-dark`, `acorn-light`, `ornl` (ORNL brand colors, with ORNL and DOE logos) or `uswds` |
+| `--combine` | One presentation of every selected project, `acorn-combined.html` |
+| `--no-notes` | Leave out speaker notes and source paths, which anyone with the file can otherwise read |
+| `--dry-run` | With `-v`, list the diagram files and presentations an export would write |
+
+Pikchr and Mermaid diagrams are drawn in the same browser that PDF export uses, so `--chrome-path`, `CHROME_PATH` and the offline rules above apply. ACORN saves each drawing beside its source and adds a project's drawings to its `media`, then reuses them until the source changes. A presentation whose diagrams are all saved needs no browser. A diagram that cannot be drawn leaves a labeled placeholder; add `-v` to see why.
 
 ## PowerPoint reference template
 Use the `--reference` option to provide a PowerPoint template with the styles, layouts, and branding for the exported presentation.

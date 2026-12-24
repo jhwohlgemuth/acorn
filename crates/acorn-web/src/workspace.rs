@@ -2,6 +2,7 @@ use crate::dashboard::{ChartSegment, DashboardTile, DonutTile, GridCell, MetricT
 use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
 use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle, MissingBookmark};
+use crate::presentations::PresentationButton;
 use crate::results::PidBadge;
 use crate::script;
 use crate::source_naming::{name_new_sources, rename_id, rename_source, SourceNaming};
@@ -12,6 +13,7 @@ use acorn_core::util::MimeType;
 use acorn_schema::planning::{Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
 use acorn_web::acre_buckets::ConfiguredBucket;
+use acorn_web::deck::DeckSelection;
 use acorn_web::search::ui::SearchField;
 use acorn_web::util::constants::session::{FILE_COUNT, FILE_LIMIT, LIMITS_LABEL, TOTAL_LIMIT};
 use acorn_web::util::constants::SKIPPED_FOLDER_LIMIT;
@@ -1444,6 +1446,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                         batch_message.set(format!("Found {count} persistent identifiers in {} of {} JSON files · {failed} could not be read", found.len(), sources.len()));
                         discovered.set(found);
                     }, Icon { name: "search" } if batch() == Some("discover") { "Discovering…" } else { "Discover" } }
+                    PresentationButton { id: "create-portfolio-presentation", label: "this portfolio", disabled: batch().is_some() || activities.is_empty(), selection: DeckSelection::Projects(activities.iter().map(|(file, _)| file.path.clone()).collect()) }
                 }
                 p { class: "small muted", "Batch actions read every loaded JSON file and run when requested. Format saves changes to the workspace and validates the formatted files. Other files remain available in the loaded tree. {invalid} invalid or unreadable activities." }
                 if !batch_message().is_empty() { p { class: "status", role: "status", "{batch_message}" } }

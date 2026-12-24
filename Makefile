@@ -304,6 +304,8 @@ check-portable: ## Validate portable/core feature builds and compatibility check
 	@cargo check -p acorn-schema --no-default-features
 	@cargo test -p acorn-schema --test portable_semantics
 	@cargo test -p acorn-schema --no-default-features --features alloc --test portable_semantics
+	@cargo check -p acorn-export
+	@cargo check -p acorn-export --no-default-features --features alloc
 	@cargo check -p acorn-analysis
 	@cargo check -p acorn-analysis --no-default-features --features alloc
 	@cargo check -p acorn-service
@@ -335,6 +337,7 @@ check-wasm: ## Validate the WebAssembly target compatibility of the workspace.
 	@cargo check -p acorn-schema --no-default-features --features wasm --target wasm32-unknown-unknown
 	@cargo check -p acorn-acre --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-acre --no-default-features --features alloc,ron --target wasm32-unknown-unknown
+	@cargo check -p acorn-export --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-analysis --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-service --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-lib --no-default-features --features wasm --target wasm32-unknown-unknown
@@ -374,6 +377,10 @@ cover-cli: ## Run scoped coverage analysis for acorn-cli.
 
 cover-lib: ## Run scoped coverage analysis for acorn-lib.
 	@cargo tarpaulin $(COVER_JOBS) -p acorn-lib $(COVER_ARGS)
+
+deck-test: ## Render sample RevealJS decks and check every slide in Chromium, Firefox and WebKit (install their Playwright browsers first).
+	@cargo run -p acorn-export --features embed --example render_deck -- target/decks
+	@node crates/acorn-web/scripts/deck-smoke.mjs target/decks
 
 design-check: ## Check that the design-system package matches the workspace and its version (no browser needed).
 	@node crates/acorn-web/design-system/build.mjs --check
@@ -860,7 +867,7 @@ web-test: web-prepare ## Test browser bounds, ten real WASM operations and WebMC
 	@python3 -m unittest discover -s scripts/tests -p 'test_web_stop.py'
 	@python3 crates/acorn-web/scripts/rust.py cargo test -p acorn-web
 	@$(MAKE) test-webmcp
-	@node --test crates/acorn-web/scripts/acceptance.test.mjs crates/acorn-web/assets/dashboard-layout.test.mjs crates/acorn-web/assets/graph-force.test.mjs crates/acorn-web/assets/mermaid.test.mjs crates/acorn-web/assets/pikchr.test.mjs crates/acorn-web/assets/remote.test.mjs crates/acorn-web/assets/scripts/ror-index-worker.test.mjs crates/acorn-web/assets/syntax.test.mjs crates/acorn-web/assets/window-sync.test.mjs crates/acorn-web/assets/workspace-storage.test.mjs
+	@node --test crates/acorn-web/scripts/acceptance.test.mjs crates/acorn-web/assets/dashboard-layout.test.mjs crates/acorn-web/assets/diagram.test.mjs crates/acorn-web/assets/graph-force.test.mjs crates/acorn-web/assets/remote.test.mjs crates/acorn-web/assets/scripts/ror-index-worker.test.mjs crates/acorn-web/assets/syntax.test.mjs crates/acorn-web/assets/window-sync.test.mjs crates/acorn-web/assets/workspace-storage.test.mjs
 	@npm --prefix crates/acorn-web/geospatial ci --ignore-scripts
 	@npm --prefix crates/acorn-web/geospatial test
 	@$(MAKE) web-test-wasm
@@ -882,6 +889,7 @@ web-test-pages: ## Smoke-test the built Pages site with Chromium (npm ci and pla
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/graph-sources-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" ACORN_BROWSER_ENGINE=chromium node crates/acorn-web/scripts/repository-feedback-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@$(MAKE) test-webmcp-workspace
+	@MSYS2_ARG_CONV_EXCL="$(WEB_BASE_PATH)" node crates/acorn-web/scripts/presentation-smoke.mjs "$(WEB_PUBLIC)" "$(WEB_BASE_PATH)"
 	@node crates/acorn-web/scripts/mermaid-smoke.mjs
 	@node crates/acorn-web/scripts/syntax-smoke.mjs
 	@node crates/acorn-web/scripts/editor-smoke.mjs
@@ -1000,7 +1008,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check acorn-build-in-image a
 	bucket-push-ghcr build build-linux-amd64 build-linux-arm64 build-wasm build-windows-amd64 \
 	changelog changelog-release check-completions check-dependencies check-release-apps check-release-crates \
 	check-version check-wasm ci-retry ci-watch clean completions \
-	cover cover-all cover-clean design-preview desktop-bot-test desktop-build \
+	cover cover-all cover-clean deck-test design-preview desktop-bot-test desktop-build \
 	desktop-check desktop-companion desktop-dev desktop-dev-test desktop-package-dev desktop-package-manual \
 	desktop-preview-brew-check desktop-preview-cask desktop-preview-cask-check desktop-publish-manual desktop-publish-preview-cask desktop-release-candidate \
 	desktop-release-publish desktop-release-review desktop-release-tools-test desktop-save-diagnostics desktop-signing-status desktop-ui-test \

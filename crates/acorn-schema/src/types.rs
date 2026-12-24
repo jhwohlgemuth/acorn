@@ -762,6 +762,26 @@ impl Default for ContactPointContext {
             .build()
     }
 }
+impl ImageObject {
+    /// Start of the name of every diagram drawing that ACORN saves beside a record.
+    pub const DRAWING_PREFIX: &'static str = "acorn-diagram-";
+    /// Whether this names a diagram drawing that ACORN saved beside the record, rather than an authored image.
+    ///
+    /// Such a name is the [prefix](Self::DRAWING_PREFIX), lower-case words and a number, as in `acorn-diagram-mission-1.svg`.
+    pub fn is_saved_drawing(&self) -> bool {
+        self.content_url
+            .as_deref()
+            .and_then(|url| url.trim().rsplit('/').next())
+            .and_then(|name| name.strip_prefix(Self::DRAWING_PREFIX))
+            .and_then(|name| name.strip_suffix(".svg"))
+            .and_then(|name| name.rsplit_once('-'))
+            .is_some_and(|(words, number)| {
+                let plain = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-';
+                let numbered = !number.is_empty() && number.chars().all(|letter| letter.is_ascii_digit());
+                numbered && !words.is_empty() && words.chars().all(plain)
+            })
+    }
+}
 impl MediaObject {
     /// Returns the content URL of the media object
     pub fn content_url(self) -> Option<String> {

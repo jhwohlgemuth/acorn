@@ -1061,7 +1061,7 @@ Export research activity data to a specific target
 ###### **Options:**
 
 * `-b`, `--branch <BRANCH>` — Export files that were changed in a given Git branch
-* `--chrome-path <PATH>` — Chrome or Chromium executable to use for PDF export
+* `--chrome-path <PATH>` — Chrome or Chromium executable to use for PDF export and for the diagrams in RevealJS presentations
 * `--combine` — Combine all export artifacts into a single artifact
 * `-c`, `--commit <COMMIT>` — Export files that were changed in a given Git commit
 * `--config <PATH>` — Path to application configuration containing crosswalk import defaults
@@ -1072,7 +1072,7 @@ Export research activity data to a specific target
 
   Default value: `pdf`
 
-  Possible values: `pdf`, `bag`, `cff`, `docx`, `json`, `json-ld`, `jsonl`, `markdown`, `powerpoint`, `rdf-xml`, `turtle`, `yaml`, `zon`
+  Possible values: `pdf`, `bag`, `cff`, `docx`, `json`, `json-ld`, `jsonl`, `markdown`, `powerpoint`, `rdf-xml`, `revealjs`, `turtle`, `yaml`, `zon`
 
 * `--archive-format <FORMAT>` — BagIt archive container format
 
@@ -1107,6 +1107,11 @@ Export research activity data to a specific target
 
    Use --format to specify output format (default: json)
 * `--tools` — Export the canonical Needle-compatible ACORN tool catalog as tools.json
+* `--template <ID or PATH>` — Slide template for RevealJS presentations (default: chosen from the source)
+
+   One project: project-brief. One or several projects: project-highlights, research-highlight. Several projects: portfolio-review. Plan: plan-review. Epic: epic-overview. A path ending in .json uses your own slide template.
+* `--theme <ID>` — Theme for RevealJS presentations: acorn-dark, acorn-light, ornl or uswds (default: chosen by the template)
+* `--no-notes` — Leave speaker notes and source paths out of RevealJS presentations; anyone with the file can read them otherwise
 * `--raw` — Suppress output from external commands while preserving ACORN output — useful for piping
 * `-S`, `--skip <LIST>` — Skip one or more available export check categories
 * `-r`, `--reference <PATH>` — Path to reference file to be used when exporting to PowerPoint

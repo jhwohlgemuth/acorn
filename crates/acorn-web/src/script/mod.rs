@@ -17,9 +17,11 @@ use crate::dashboard::TileLayout;
 use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
+use acorn_web::deck::DeckImages;
 use acorn_web::geospatial::LocationIndex;
 use acorn_web::session::{BucketEntries, SuppliedFile, Workspace};
 use alloc::collections::{BTreeMap, BTreeSet};
+use core::convert::identity;
 use core::future::Future;
 use dioxus::prelude::{document, spawn};
 use serde::de::DeserializeOwned;
@@ -58,7 +60,7 @@ pub(crate) async fn ask_desktop(request: &serde_json::Value) -> Result<serde_jso
         js!("try { return {Ok: await window.__TAURI__.core.invoke('ask', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 /// Sends one request to the user-configured assistant service; `Ok` holds `{status, body}`.
 pub(crate) async fn ask_service(request: &serde_json::Value) -> Result<serde_json::Value, String> {
@@ -66,7 +68,7 @@ pub(crate) async fn ask_service(request: &serde_json::Value) -> Result<serde_jso
     native_reply(eval, request).await
 }
 pub(crate) async fn bot_status() -> Result<serde_json::Value, String> {
-    query::<Result<serde_json::Value,String>>("bot_status", js!("await new Promise(resolve => setTimeout(resolve, 1000)); try { return {Ok: await window.acornBot.control({kind:'status'})}; } catch { return {Err:'Bot status unavailable'}; }")).await.and_then(core::convert::identity)
+    query::<Result<serde_json::Value,String>>("bot_status", js!("await new Promise(resolve => setTimeout(resolve, 1000)); try { return {Ok: await window.acornBot.control({kind:'status'})}; } catch { return {Err:'Bot status unavailable'}; }")).await.and_then(identity)
 }
 fn bound_channel(name: &'static str, source: Result<String, serde_json::Error>) -> document::Eval {
     match source {
@@ -123,6 +125,12 @@ pub(crate) fn clear_remote_history() {
 pub(crate) async fn clear_remote_history_counts() -> Result<(usize, usize), String> {
     query("clear_remote_history_counts", js!("window.acornRemote?.history.clear(); const history = window.acornRemote?.history.read(); return [history?.repositories.length ?? 0, history?.refs.length ?? 0];")).await
 }
+/// Forget the chosen slide template file, so choosing the same file again reads it again.
+pub(crate) fn clear_template_file() {
+    EventName::from(["clear", "template", "file"]).fire(js!(
+        "const picker = document.getElementById('presentation-file'); if (picker) picker.value = '';"
+    ));
+}
 pub(crate) fn clear_template_link() {
     EventName::from(["clear", "template", "link"]).fire(js!("window.acornUrl.setParameters('template', null)"));
 }
@@ -142,6 +150,12 @@ pub(crate) fn close_drone_image(trigger: &str) {
     ));
 }
 /// Close the source-name dialog and return focus to the element `trigger`.
+/// Close the presentation dialog, then return focus: nothing behind an open modal dialog can take it.
+pub(crate) fn close_presentation(trigger: &str) {
+    EventName::from(["close", "presentation"]).fire(js!(
+        "document.getElementById('presentation-dialog')?.close(); document.getElementById({trigger})?.focus()"
+    ));
+}
 pub(crate) fn close_source_name(trigger: &str) {
     EventName::from(["close", "source", "name"]).fire(js!(
         "document.getElementById('source-name-dialog')?.close(); document.getElementById({trigger})?.focus()"
@@ -153,7 +167,7 @@ pub(crate) async fn control_bot(request: &serde_json::Value) -> Result<serde_jso
         js!("try { return {Ok: await window.acornBot.control({request})}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) fn copy_text(text: &str) {
     EventName::from(["copy", "text"]).fire(js!("window.acornCopy({text})"));
@@ -171,11 +185,11 @@ pub(crate) async fn delete_desktop_credential(scope: &serde_json::Value) -> Resu
 }
 pub(crate) async fn desktop_apply_graduation(id: u64) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_apply_graduation", js!("try { return {Ok: await window.__TAURI__.core.invoke('apply_graduation', { id: {id}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_apply_intake(id: u64, sha256: &str) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_apply_intake", js!("try { return {Ok: await window.__TAURI__.core.invoke('apply_intake', { id: {id}, sha256: {sha256}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_companion_status() -> Result<String, String> {
     query::<Result<String, String>>(
@@ -183,7 +197,7 @@ pub(crate) async fn desktop_companion_status() -> Result<String, String> {
         js!("try { return {Ok: await window.__TAURI__.core.invoke('companion_status')}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn desktop_credential_status(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("desktop_credential_status", js_file!("desktop-credential-status.js", ()));
@@ -191,7 +205,7 @@ pub(crate) async fn desktop_credential_status(scope: &serde_json::Value) -> Resu
 }
 pub(crate) async fn desktop_daemon_service(request: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_daemon_service", js!("try { return {Ok: await window.__TAURI__.core.invoke('control_daemon_service', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_discard_report(id: u64) -> Result<(), String> {
     query::<Result<(), String>>(
@@ -201,15 +215,15 @@ pub(crate) async fn desktop_discard_report(id: u64) -> Result<(), String> {
         ),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn desktop_export_intake_review(request: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_export_intake_review", js!("try { return {Ok: await window.__TAURI__.core.invoke('export_intake_review', { request: {request}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_gather_remote(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_gather_remote", js!("try { return {Ok: await window.__TAURI__.core.invoke('gather_remote', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_inspect_graduation() -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>(
@@ -217,11 +231,11 @@ pub(crate) async fn desktop_inspect_graduation() -> Result<Option<serde_json::Va
         js!("try { return {Ok: await window.__TAURI__.core.invoke('inspect_graduation')}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn desktop_inspect_intake(batch_id: &str) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_inspect_intake", js!("try { return {Ok: await window.__TAURI__.core.invoke('inspect_intake', { batchId: {batch_id} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_list_reports() -> Result<Vec<serde_json::Value>, String> {
     query::<Result<Vec<serde_json::Value>, String>>(
@@ -229,7 +243,7 @@ pub(crate) async fn desktop_list_reports() -> Result<Vec<serde_json::Value>, Str
         js!("try { return {Ok: await window.__TAURI__.core.invoke('list_reports')}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn desktop_mcp(operation: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("desktop_mcp", js_file!("desktop-mcp.js", ()));
@@ -237,35 +251,35 @@ pub(crate) async fn desktop_mcp(operation: &serde_json::Value) -> Result<serde_j
 }
 pub(crate) async fn desktop_mcp_bundle() -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_mcp_bundle", js!("try { return {Ok: await window.__TAURI__.core.invoke('save_mcp_bundle', { consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_model_config(target: &str) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_model_config", js!("try { return {Ok: await window.__TAURI__.core.invoke('prepare_model_config', { target: {target} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_model_metadata(request: &serde_json::Value, import: bool) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_model_metadata", js!("try { return {Ok: await window.__TAURI__.core.invoke('model_metadata', { request: {request}, import: {import}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_prepare_report(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_prepare_report", js!("try { return {Ok: await window.__TAURI__.core.invoke('prepare_report', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_preview_delivery(scope: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_preview_delivery", js!("try { return {Ok: await window.__TAURI__.core.invoke('preview_delivery', { credentialScope: {scope} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_provision_bot(request: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_provision_bot", js!("try { return {Ok: await window.__TAURI__.core.invoke('provision_bot', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_provision_runner(request: &serde_json::Value, preview: bool) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_provision_runner", js!("try { return {Ok: await window.__TAURI__.core.invoke('provision_runner', { request: {request}, preview: {preview} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_publish_report(id: u64, sha256: &str) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_publish_report", js!("try { return {Ok: await window.__TAURI__.core.invoke('publish_report', { id: {id}, sha256: {sha256}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_renderer_status() -> Result<bool, String> {
     query(
@@ -276,15 +290,15 @@ pub(crate) async fn desktop_renderer_status() -> Result<bool, String> {
 }
 pub(crate) async fn desktop_review_graduation(id: u64, accepted: &[String]) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_review_graduation", js!("try { return {Ok: await window.__TAURI__.core.invoke('review_graduation', { id: {id}, accepted: {accepted} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_review_model_config(request: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_review_model_config", js!("try { return {Ok: await window.__TAURI__.core.invoke('review_model_config', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_reviewed_intake(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_reviewed_intake", js!("try { return {Ok: await window.__TAURI__.core.invoke('reviewed_intake', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_save_report(id: u64) -> Result<bool, String> {
     query::<Result<bool, String>>(
@@ -292,31 +306,31 @@ pub(crate) async fn desktop_save_report(id: u64) -> Result<bool, String> {
         js!("try { return {Ok: await window.__TAURI__.core.invoke('save_report', { id: {id} })}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn desktop_send_delivery(id: u64, ids: &[String]) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_send_delivery", js!("try { return {Ok: await window.__TAURI__.core.invoke('send_delivery', { id: {id}, callbackIds: {ids}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_server(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_server", js!("try { return {Ok: await window.__TAURI__.core.invoke('control_server', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_stage_intake() -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_stage_intake", js!("try { return {Ok: await window.__TAURI__.core.invoke('stage_intake', { consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_stage_remote_intake(request: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("desktop_stage_remote_intake", js!("try { return {Ok: await window.__TAURI__.core.invoke('stage_remote_intake', { request: {request}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_suggest_fixes(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_suggest_fixes", js!("try { return {Ok: await window.__TAURI__.core.invoke('suggest_fixes', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn desktop_transfer(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("desktop_transfer", js!("try { return {Ok: await window.__TAURI__.core.invoke('reviewed_transfer', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) fn details_channel() -> document::Eval {
     bound_channel("details_channel", js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.connect(count => dioxus.send(count)); await dioxus.recv();"))
@@ -349,6 +363,21 @@ pub(crate) fn download_result(content: &str, filename: &str, mime: &str) {
     EventName::from(["download", "result"]).fire(js!(
         "const [content, filename, mime] = {args}; window.acornDownload(content, filename, mime)"
     ));
+}
+/// Draw a Pikchr or Mermaid source as a standalone SVG.
+pub(crate) async fn draw_diagram(language: &str, source: &str) -> Result<String, String> {
+    let args = (language, source);
+    query::<Result<String, String>>("draw_diagram", js_file!("draw-diagram.js", args))
+        .await
+        .and_then(identity)
+}
+/// Replace stored image references with the `data:` URLs a presentation embeds.
+pub(crate) async fn inline_deck_images(images: &DeckImages) -> Result<DeckImages, String> {
+    query(
+        "inline_deck_images",
+        js!("const images = {images}; return await (window.acornAssets?.inline(images) ?? images)"),
+    )
+    .await
 }
 pub(crate) fn download_skill_definition(content: &str) {
     EventName::from(["download", "skill", "definition"]).fire(js!("window.acornDownload({content}, 'SKILL.md', 'text/plain;charset=utf-8')"));
@@ -383,7 +412,7 @@ pub(crate) async fn finish_local_refresh(root: &str, accepted: bool) -> Result<(
         js!("return await window.acornWorkspace.finishLocalRefresh({root}, {accepted});"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) fn fire(name: EventName, source: Result<String, serde_json::Error>) {
     match source {
@@ -475,7 +504,7 @@ pub(crate) fn fold_editor(id: &'static str) {
 }
 pub(crate) async fn generate_desktop_credential(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("generate_desktop_credential", js!("try { return {Ok: await window.__TAURI__.core.invoke('generate_credential', { scope: {scope}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn graph_url_state() -> Result<[String; 4], String> {
     query(
@@ -516,12 +545,18 @@ pub(crate) async fn hydrate_bucket(
 pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
     query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
 }
+/// Fetch the staged RevealJS files: license, notes, reset, script and style.
+pub(crate) async fn load_deck_runtime(base: &str) -> Result<[String; 5], String> {
+    query::<Result<[String; 5], String>>("load_deck_runtime", js_file!("load-deck-runtime.js", base))
+        .await
+        .and_then(identity)
+}
 /// Fetch a staged drone render and return it as a PNG data URL once its bytes match `sha256`.
 pub(crate) async fn load_drone_render(url: &str, sha256: &str) -> Result<String, String> {
     let args = (url, sha256);
     query::<Result<String, String>>("load_drone_render", js_file!("load-drone-render.js", args))
         .await
-        .and_then(core::convert::identity)
+        .and_then(identity)
 }
 /// Fetch the staged model manifest that lists the drone renders.
 pub(crate) async fn load_drone_renders(url: &str) -> Result<serde_json::Value, String> {
@@ -530,7 +565,7 @@ pub(crate) async fn load_drone_renders(url: &str) -> Result<serde_json::Value, S
         js!("try { const response = await fetch({url}); if (!response.ok) throw new Error('HTTP ' + response.status); return {Ok: await response.json()}; } catch (error) { return {Err: String(error.message ?? error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 /// Load the repository bucket at `url`, reporting progress;
 /// `held` lists `{ source, entries }` per loaded bucket whose bodies the workspace holds, so a refresh fetches only files whose blob id changed and answers the rest as `reused`.
@@ -587,7 +622,7 @@ async fn native_reply(eval: document::Eval, payload: &serde_json::Value) -> Resu
             .join::<Result<serde_json::Value, String>>()
             .await
             .map_err(|_| "Native operation failed".to_string())
-            .and_then(core::convert::identity),
+            .and_then(identity),
         | Err(_) => Err("Cannot send native request".into()),
     }
 }
@@ -622,7 +657,7 @@ pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>
         js!("try { return {Ok: await window.__TAURI__.core.invoke('open_extension')}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 /// Open the details drawer once its script is ready; the script waits until the drawer's content is drawn.
 pub(crate) fn open_details() {
@@ -641,6 +676,10 @@ pub(crate) fn open_file_picker(slug: &'static str) {
     EventName::from(["open", "file", "picker"]).fire(js!(
         "const picker = document.getElementById('source-file-' + {slug}); if (picker) { picker.value = ''; picker.click(); }"
     ));
+}
+/// Show the presentation dialog as a modal dialog.
+pub(crate) fn open_presentation() {
+    EventName::from(["open", "presentation"]).fire(js_file!("open-presentation.js", ()));
 }
 /// Expand the Settings page's Oakley section once it renders, then focus and scroll to its heading, again for two frames so the router's scroll to the top does not undo it.
 pub(crate) fn open_oakley_settings() {
@@ -683,11 +722,11 @@ pub(crate) async fn prepare_desktop_bag_export() -> Result<serde_json::Value, St
         js!("try { return {Ok: await window.__TAURI__.core.invoke('prepare_bag_export')}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn prepare_desktop_export(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("prepare_desktop_export", js!("const value = {request}; try { return {Ok: await window.__TAURI__.core.invoke('prepare_export', { request: await (window.acornAssets?.inline(value) ?? value) })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) fn publish_json(topic: &str, payload: &str) {
     let source = serde_json::from_str::<serde_json::Value>(payload).and_then(|payload| js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.publish({topic}, {payload});"));
@@ -715,7 +754,7 @@ pub(crate) async fn read_storage_status() -> Result<serde_json::Value, String> {
 pub(crate) async fn refresh_local_source(root: &str) -> Result<RefreshedFolder, String> {
     query::<Result<RefreshedFolder, String>>("refresh_local_source", js!("return await window.acornWorkspace.refreshLocal({root});"))
         .await
-        .and_then(core::convert::identity)
+        .and_then(identity)
 }
 pub(crate) async fn refresh_storage_status() -> Result<serde_json::Value, String> {
     query("refresh_storage_status", js!("return await window.acornWorkspaceStorage.status()")).await
@@ -800,7 +839,7 @@ pub(crate) async fn review_desktop_candidate(request: &serde_json::Value) -> Res
         js!("try { return {Ok: await window.__TAURI__.core.invoke('review_candidate', {request})}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn review_desktop_hook(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>(
@@ -808,31 +847,31 @@ pub(crate) async fn review_desktop_hook(request: &serde_json::Value) -> Result<s
         js!("try { return {Ok: await window.__TAURI__.core.invoke('reviewed_hook', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) fn review_fragments_channel() -> document::Eval {
     bound_channel("review_fragments_channel", js_file!("review-fragments-channel.js", ()))
 }
 pub(crate) async fn run_desktop_automation(request: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("run_desktop_automation", js!("try { return {Ok: await window.__TAURI__.core.invoke('run_automation', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn run_desktop_folder_checks(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("run_desktop_folder_checks", js!("try { return {Ok: await window.__TAURI__.core.invoke('run_local', { request: {request}, folder: true })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn run_desktop_local(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("run_desktop_local", js!("try { return {Ok: await window.__TAURI__.core.invoke('run_local', { request: {request} })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) async fn run_desktop_repository_checks(request: &serde_json::Value, repository: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("run_desktop_repository_checks", js!("try { return {Ok: await window.__TAURI__.core.invoke('run_local', { request: {request}, repository: {repository} })}; } catch (error) { return {Err: String(error)}; }"))
         .await
-        .and_then(core::convert::identity)
+        .and_then(identity)
 }
 pub(crate) async fn run_desktop_snapshot_checks(request: &serde_json::Value, snapshot: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("run_desktop_snapshot_checks", js!("const value = {snapshot}; try { return {Ok: await window.__TAURI__.core.invoke('run_local', { request: {request}, snapshot: await (window.acornAssets?.inline(value) ?? value) })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) fn run_editor_tool() {
     EventName::from(["run", "editor", "tool"]).fire(js!("document.getElementById('tool-run')?.click()"));
@@ -854,11 +893,11 @@ pub(crate) async fn save_desktop_export(id: u64) -> Result<bool, String> {
         js!("try { return {Ok: await window.__TAURI__.core.invoke('save_export', {id: {id}})}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) async fn save_desktop_snapshot(files: &serde_json::Value) -> Result<Option<serde_json::Value>, String> {
     query::<Result<Option<serde_json::Value>, String>>("save_desktop_snapshot", js!("const value = {files}; try { return {Ok: await window.__TAURI__.core.invoke('save_snapshot', { files: await (window.acornAssets?.inline(value) ?? value) })}; } catch (error) { return {Err: String(error)}; }"))
-        .await.and_then(core::convert::identity)
+        .await.and_then(identity)
 }
 pub(crate) fn save_editor_tool() {
     EventName::from(["save", "editor", "tool"]).fire(js!("document.getElementById('tool-save')?.click()"));
@@ -886,7 +925,7 @@ pub(crate) async fn select_desktop_automation() -> Result<Option<serde_json::Val
         js!("try { return {Ok: await window.__TAURI__.core.invoke('select_automation')}; } catch (error) { return {Err: String(error)}; }"),
     )
     .await
-    .and_then(core::convert::identity)
+    .and_then(identity)
 }
 pub(crate) fn set_graph_url(kind: &str, edge: &str, selection: &str, signature: &str) {
     let args = (kind, edge, selection, signature);

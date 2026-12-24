@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "research-highlight",
+  "title": "Research highlight",
+  "description": "One dense slide for each project: achievement, impact and approach beside an image and credits.",
+  "sources": [
+    "project",
+    "projects"
+  ],
+  "defaultFor": [],
+  "theme": "acorn-light",
+  "footer": {
+    "start": "U.S. Department of Energy | Office of Science",
+    "end": "Energy.gov/science"
+  },
+  "slides": [
+    {
+      "layout": "highlight",
+      "repeat": "each",
+      "title": "source",
+      "panels": [
+        {
+          "content": "achievements",
+          "heading": "Scientific Achievement",
+          "limit": 4
+        },
+        {
+          "content": "impact",
+          "heading": "Significance and Impact",
+          "limit": 4
+        },
+        {
+          "content": "approach",
+          "heading": "Technical Approach",
+          "limit": 4
+        },
+        {
+          "content": "image",
+          "area": "media"
+        },
+        {
+          "content": "credits",
+          "area": "details"
+        }
+      ]
+    }
+  ]
+}

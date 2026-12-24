@@ -7,12 +7,14 @@ use super::{commands, file, kind_name};
 use crate::details::{self, Detail, DetailTab};
 use crate::label::{Label, TagLabel};
 use crate::planning::overview::{provenance, related_research, source_mode, status, status_label, Diagnostics};
+use crate::presentations::PresentationButton;
 use crate::script;
 use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::CodeEditor;
 use crate::ui::Icon;
 use crate::workspace::ModeLabel;
 use acorn_schema::planning::{Kind, LinkKind, Plan, Portfolio};
+use acorn_web::deck::DeckSelection;
 use acorn_web::session::{FileSet, Workspace};
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
@@ -156,6 +158,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                         let after = section.map(|(index, _)| index);
                         rsx! {
                             div { class: "plan-detail",
+                                PresentationButton { id: "create-plan-presentation", class: "details-presentation", label: plan.title().to_string(), selection: DeckSelection::Plan(plan.id.to_string()) }
                                 if jump.is_some() || !plan.assets.is_empty() {
                                     div { class: "plan-detail-jumps",
                                         if let Some(jump) = jump {

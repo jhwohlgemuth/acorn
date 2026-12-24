@@ -1,0 +1,46 @@
+[package]
+edition = "2021"
+exclude.workspace = true
+name = "acorn-export"
+version.workspace = true
+readme = "README.md"
+description = "Portable presentation decks for ACORN research activities and plans"
+categories = ["rendering", "text-processing"]
+authors.workspace = true
+documentation.workspace = true
+keywords = ["export", "presentation", "research", "revealjs", "wasm"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+acorn-core = { workspace = true, features = ["alloc"] }
+acorn-macros = { workspace = true }
+acorn-schema = { workspace = true, features = ["alloc"] }
+data-encoding = { workspace = true }
+derive_more = { workspace = true }
+eserde = { workspace = true }
+jsonc-parser = { workspace = true }
+pulldown-cmark = { version = "0.13.4", default-features = false }
+quick-xml = { workspace = true }
+serde = { workspace = true, features = ["alloc"] }
+serde_json = { workspace = true, features = ["alloc"] }
+sha2 = { version = "0.11.2", default-features = false }
+strum = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+proptest = "1.9.0"
+
+[features]
+default = ["std"]
+alloc = []
+embed = []
+std = ["alloc", "acorn-core/std", "acorn-schema/std", "serde/std", "serde_json/std", "thiserror/std"]
+
+[[example]]
+name = "render_deck"
+required-features = ["embed"]
+
+[lints]
+workspace = true

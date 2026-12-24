@@ -1622,6 +1622,29 @@ h2.section-card-title{margin:0}
 .drone-image-option img{width:100%;max-width:110px;height:auto;aspect-ratio:1;border-radius:6px;background:#fff}
 .drone-image-name small{display:block;color:var(--muted)}
 .drone-image-actions{justify-content:flex-end;margin:16px 0 0}
+.details-presentation{display:flex;align-items:center;gap:6px;width:fit-content;margin:2px 0 18px auto;padding:6px 12px}
+.presentation-dialog{width:min(640px,calc(100vw - 32px));max-width:none;max-height:calc(100vh - 48px);box-sizing:border-box;padding:22px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);text-align:left;overflow:auto}
+.presentation-dialog h2{margin:0 0 6px;color:var(--heading);font-size:18px;overflow-wrap:anywhere}
+.presentation-dialog .field{margin:0}
+.presentation-dialog .field select{width:100%;box-sizing:border-box}
+.presentation-sources{min-width:0;margin:12px 0 0;padding:0;border:0}
+.presentation-sources legend{margin-bottom:6px;color:var(--heading);font-weight:600}
+.presentation-sources ol{max-height:220px;margin:0;padding:0;overflow:auto;list-style:none;border:1px solid var(--border);border-radius:8px}
+.presentation-sources li{margin:0;display:flex;align-items:center;gap:6px;padding:6px 10px}
+.presentation-sources li+li{border-top:1px solid var(--border)}
+.presentation-sources label{display:flex;flex:1;align-items:center;gap:8px;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.presentation-sources input,.presentation-notes input{width:16px;height:16px;min-height:0;margin:0;flex:none}
+.workspace .presentation-sources button{display:grid;place-items:center;width:28px;height:28px;min-height:0;padding:0}
+.presentation-sources .nav-icon{width:16px;height:16px;margin:0}
+.presentation-options{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 0}
+.presentation-notes{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}
+.presentation-notes+p{margin:4px 0 0}
+.presentation-outline{margin-top:12px;font-size:13px}
+.presentation-outline summary{cursor:pointer;color:var(--heading);font-weight:600}
+.presentation-outline :is(ol,ul){max-height:180px;margin:6px 0 0;padding-left:28px;overflow:auto}
+.presentation-outline li{margin:4px 0;overflow-wrap:anywhere}
+.presentation-result ul{margin:12px 0 0;padding-left:20px;font-size:13px}
+.presentation-actions{justify-content:flex-end;margin:16px 0 0}
 .catalog-bookmarks{padding:0;list-style:none}
 .catalog-bookmarks[data-layout=cards]{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
 .catalog-activity-bookmark-entry{display:flex;min-width:0}

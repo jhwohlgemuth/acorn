@@ -111,7 +111,8 @@ pub struct Phase {
 #[derive(Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize, Validate)]
 #[serde(deny_unknown_fields)]
 pub struct Plan {
-    /// Wiki-relative assets owned by a folder plan, ordered by path.
+    /// Wiki-relative assets, ordered by path:
+    /// everything in a folder plan's folder, or a single-file plan's saved drawings in `_assets/diagrams/<plan path without .md>/`.
     #[serde(default)]
     pub assets: Vec<Asset>,
     /// Bucket that supplied the plan, when the input named one.

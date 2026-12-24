@@ -7,7 +7,7 @@ window.acornDownload = (text, filename = "acorn-result.json", mime = "applicatio
     } else {
     let url;
     try {
-        url = URL.createObjectURL(new Blob([text], { type: ["application/json;charset=utf-8", "application/json-patch+json;charset=utf-8", "text/plain;charset=utf-8", "text/turtle;charset=utf-8"].includes(mime) ? mime : "text/plain;charset=utf-8" }));
+        url = URL.createObjectURL(new Blob([text], { type: ["application/json;charset=utf-8", "application/json-patch+json;charset=utf-8", "text/html;charset=utf-8", "text/plain;charset=utf-8", "text/turtle;charset=utf-8"].includes(mime) ? mime : "text/plain;charset=utf-8" }));
         const link = document.createElement("a");
         link.href = url;
         link.download = filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "acorn-result.txt";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 const root = process.argv[2];
 assert.ok(root, "Pass the built public directory");
 const walk = async (path) => (await Promise.all((await readdir(path, { withFileTypes: true })).map(async (entry) => entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)]))).flat();
@@ -22,4 +22,13 @@ assert.ok(!html.includes("fonts.googleapis.com"), "Runtime fonts must be local")
 const stylesheet = html.match(/<link id="initial-app-stylesheet" rel="stylesheet" href="([^"]+)"/)?.[1];
 assert.ok(stylesheet?.includes("/assets/"), "The application stylesheet must load from the HTML head");
 assert.ok(files.includes(join(root, stylesheet.slice(stylesheet.indexOf("/assets/") + 1))), "The HTML stylesheet must reference a packaged asset");
+const reveal = new URL("../../acorn-export/assets/vendor/revealjs/", import.meta.url);
+const payload = await readFile(wasm[0]);
+for (const name of ["LICENSE", "notes.js", "reset.css", "reveal.css", "reveal.js"]) {
+    const packaged = files.find((path) => /[\\/]reveal(?:-dxh[^\\/]+)?$/.test(dirname(path)) && basename(path) === `${name}.bin`);
+    assert.ok(packaged, `Missing RevealJS file: ${name}`);
+    const source = await readFile(new URL(name, reveal));
+    assert.ok((await readFile(packaged)).equals(source), `The release bundler changed the RevealJS file ${name}`);
+    assert.equal(payload.indexOf(source.subarray(0, 512)), -1, `RevealJS file ${name} must not be embedded in the WASM payload`);
+}
 console.log(`Single WASM payload verified: ${(await stat(wasm[0])).size} bytes; bindings: ${Buffer.byteLength(bindings)} bytes; ten operation exports.`);

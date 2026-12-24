@@ -49,6 +49,17 @@ fn test_picker_extensions_match_supported_workspace_formats() {
     }
 }
 #[test]
+fn test_save_limits_depend_on_the_file_kind() {
+    let (text, deck) = (2 * 1024 * 1024, 16 * 1024 * 1024);
+    assert_eq!(refused_save("result.json", text), None);
+    assert!(refused_save("result.json", text + 1).unwrap().contains("2 MiB"));
+    assert_eq!(refused_save("acorn-combined.html", deck), None);
+    assert!(refused_save("acorn-combined.html", deck + 1).unwrap().contains("16 MiB"));
+    for name in ["", ".", "..", "a/b.html", "a\\b.html"] {
+        assert!(refused_save(name, 1).is_some(), "{name}");
+    }
+}
+#[test]
 fn test_unknown_native_authority_is_rejected() {
     assert!(serde_json::from_value::<AskRequest>(
         json!({"agent":"codex","consent":true,"message":"hello","context":"","turns":[],"path":"/tmp/secret"})

@@ -429,6 +429,12 @@ pub enum MimeType {
     /// Gzip-compressed data.
     #[display("application/gzip")]
     Gzip,
+    /// HyperText Markup Language (HTML)
+    ///
+    /// See <https://html.spec.whatwg.org/>
+    #[display("text/html")]
+    #[serde(alias = "htm")]
+    Html,
     /// Linked Data [JSON](https://www.json.org/json-en.html)
     ///
     /// See <https://json-ld.org/>
@@ -782,6 +788,7 @@ impl From<&str> for MimeType {
     /// | --- | --- |
     /// | cff | application/yaml |
     /// | csv | text/csv |
+    /// | html | text/html |
     /// | jpg | image/jpeg |
     /// | jpeg | image/jpeg |
     /// | json | application/json |
@@ -818,6 +825,7 @@ impl From<&str> for MimeType {
             | "epub" => MimeType::Epub,
             | "gguf" => MimeType::Gguf,
             | "gz" => MimeType::Gzip,
+            | "htm" | "html" => MimeType::Html,
             | "jpg" | "jpeg" => MimeType::Jpeg,
             | "json" => MimeType::Json,
             | "jsonc" => MimeType::Jsonc,
@@ -950,6 +958,7 @@ impl MimeType {
         match self {
             | Self::Docx => vec!["docx", "docm"],
             | Self::Excel => vec!["xlsx", "xls", "xlsb", "xlsm"],
+            | Self::Html => vec!["html", "htm"],
             | Self::Jpeg => vec!["jpeg", "jpg"],
             | Self::JsonLines => vec!["jsonl", "ndjson"],
             | Self::LdJson => vec!["jsonld", "json-ld"],
@@ -999,6 +1008,7 @@ impl MimeType {
             | MimeType::Excel => "xlsx",
             | MimeType::Gguf => "gguf",
             | MimeType::Gzip => "tar.gz",
+            | MimeType::Html => "html",
             | MimeType::Jpeg => "jpeg",
             | MimeType::Json => "json",
             | MimeType::Jsonc => "jsonc",
@@ -1068,11 +1078,11 @@ impl MimeType {
     /// ```
     pub fn highlight_language(&self) -> Option<&'static str> {
         match self {
+            | Self::Html => Some("markup"),
             | Self::Json | Self::JsonLines | Self::Sbom => Some("json"),
             | Self::Markdown => Some("markdown"),
             | Self::Vendor(extension) => match extension.as_str() {
                 | "diff" | "patch" => Some("diff"),
-                | "htm" | "html" => Some("markup"),
                 | "py" => Some("python"),
                 | "sh" => Some("bash"),
                 | _ => None,
@@ -1081,11 +1091,11 @@ impl MimeType {
             | _ => None,
         }
     }
-    /// Resolve a textual MIME type from a path, falling back to content inference.
+    /// Resolve a textual MIME type from a path, falling back to content inference. HTML counts as plain text here.
     #[cfg(feature = "std")]
     pub fn from_path_or_content(path: &Path, content: &str) -> Self {
         let detected = Self::from(path.to_string_lossy().as_ref());
-        match detected.is_unknown() || detected.is_vendor() {
+        match detected.is_html() || detected.is_unknown() || detected.is_vendor() {
             | true => Self::infer_from(content),
             | false => detected,
         }
@@ -1191,8 +1201,8 @@ impl MimeType {
     /// ```
     pub fn is_text_asset(&self) -> bool {
         match self {
-            | Self::Csv | Self::JsonLines => true,
-            | Self::Vendor(extension) => matches!(extension.as_str(), "diff" | "htm" | "html" | "patch" | "py" | "sh"),
+            | Self::Csv | Self::Html | Self::JsonLines => true,
+            | Self::Vendor(extension) => matches!(extension.as_str(), "diff" | "patch" | "py" | "sh"),
             | _ => false,
         }
     }

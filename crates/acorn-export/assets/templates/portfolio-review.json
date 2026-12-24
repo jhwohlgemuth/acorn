@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "id": "portfolio-review",
+  "title": "Portfolio review",
+  "description": "Several projects with contents, a section for each project and closing contacts.",
+  "sources": [
+    "projects"
+  ],
+  "defaultFor": [
+    "projects"
+  ],
+  "theme": "acorn-dark",
+  "slides": [
+    {
+      "layout": "title",
+      "panels": [
+        {
+          "content": "identity",
+          "area": "details"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "contents",
+          "limit": 10
+        }
+      ]
+    },
+    {
+      "layout": "section",
+      "repeat": "each",
+      "panels": [
+        {
+          "content": "identity",
+          "area": "details"
+        }
+      ]
+    },
+    {
+      "layout": "image-text",
+      "repeat": "each",
+      "title": "source",
+      "panels": [
+        {
+          "content": "summary",
+          "limit": 6
+        },
+        {
+          "content": "image",
+          "area": "media"
+        }
+      ]
+    },
+    {
+      "layout": "closing",
+      "panels": [
+        {
+          "content": "contact",
+          "limit": 8
+        }
+      ]
+    }
+  ]
+}

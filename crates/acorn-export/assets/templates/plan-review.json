@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "id": "plan-review",
+  "title": "Plan review",
+  "description": "A plan's outcome, remaining phases, blockers and next step.",
+  "sources": [
+    "plan"
+  ],
+  "defaultFor": [
+    "plan"
+  ],
+  "theme": "acorn-dark",
+  "slides": [
+    {
+      "layout": "title",
+      "panels": [
+        {
+          "content": "identity",
+          "area": "details"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "outcome"
+        }
+      ]
+    },
+    {
+      "layout": "table",
+      "panels": [
+        {
+          "content": "phases",
+          "limit": 8
+        }
+      ]
+    },
+    {
+      "layout": "facts",
+      "panels": [
+        {
+          "content": "next-phase"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "blockers",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "table",
+      "panels": [
+        {
+          "content": "risks",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "acceptance",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "diagrams"
+        }
+      ]
+    }
+  ]
+}

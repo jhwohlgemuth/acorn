@@ -9,6 +9,7 @@ use acorn_core::{
     time::Day,
     util::{decode_toml_value, MimeType},
 };
+use acorn_export::deck::Theme;
 use acorn_schema::{
     enrichment::Provider,
     standard::{zon, Standard},
@@ -21,7 +22,7 @@ use serde_json;
 use serde_json::Value;
 use serde_norway;
 use std::path::Path;
-use strum::VariantNames;
+use strum::{IntoEnumIterator, VariantNames};
 
 fn current_report_year() -> i16 {
     Timestamp::now().to_zoned(TimeZone::UTC).year()
@@ -184,6 +185,13 @@ pub(crate) fn parse_check_format(s: &str) -> Result<MimeType, String> {
             "unknown check format '{s}' — expected one of: cff, json, jsonc, jsonld, markdown, rdfxml, ron, text, toml, turtle, yaml, zon"
         )),
     }
+}
+/// Parse a presentation theme.
+pub(crate) fn parse_deck_theme(value: &str) -> Result<Theme, String> {
+    let valid = Theme::iter().map(|theme| theme.to_string()).collect::<Vec<_>>().join(", ");
+    Theme::iter()
+        .find(|theme| theme.to_string() == value)
+        .ok_or_else(|| format!("unknown theme; use one of: {valid}"))
 }
 /// Parse an enrichment provider name.
 pub(crate) fn parse_enrichment_provider(value: &str) -> Result<Provider, String> {

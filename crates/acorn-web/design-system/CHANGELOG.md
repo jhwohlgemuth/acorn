@@ -8,7 +8,7 @@ First release.
 
 - 38 tokens and five themes (Dark, Light, Retro, USWDS and Grid with four accents) as CSS and JSON.
 - 31 local SVG assets with license texts.
-- 20 component recipes and five page patterns with semantics, states, keyboard behavior and responsive limits.
+- 20 component recipes and six page patterns with semantics, states, keyboard behavior and responsive limits.
 - Guidance for coding agents in `AGENTS.md` and `agent-manifest.json`.
 - HTML and Dioxus examples with navigation, a form, a table, a searchable Portfolio, and a details drawer with tabs.
 - A static Storybook under `storybook/`.

@@ -14,6 +14,8 @@ graph LR
     S --> SERVICE
     S --> A["acorn-lib</br>native services"]
     ANALYSIS --> A
+    S --> EXPORT["acorn-export</br>RevealJS presentations"]
+    EXPORT --> B
     H --> A
     M --> A
     A --> B["acorn-cli</br>command-line application"]

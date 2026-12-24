@@ -1,0 +1,80 @@
+<svg width="1194" height="680" xmlns='http://www.w3.org/2000/svg' style='font-size:initial;' class="pikchr" viewBox="0 0 1194.71 680.4" data-pikchr-date="20260403102956">
+<path d="M52.0659,300.24L345.826,300.24A11.52 11.52 0 0 0 357.346 288.72L357.346,196.56A11.52 11.52 0 0 0 345.826 185.04L52.0659,185.04A11.52 11.52 0 0 0 40.5459 196.56L40.5459,288.72A11.52 11.52 0 0 0 52.0659 300.24Z"  style="fill:rgb(232,241,251);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="198.946" y="231.048" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Submit highlight</text>
+<text x="198.946" y="254.232" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">New highlight</text>
+<path d="M440.866,300.24L734.626,300.24A11.52 11.52 0 0 0 746.146 288.72L746.146,196.56A11.52 11.52 0 0 0 734.626 185.04L440.866,185.04A11.52 11.52 0 0 0 429.346 196.56L429.346,288.72A11.52 11.52 0 0 0 440.866 300.24Z"  style="fill:rgb(231,243,233);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="587.746" y="219.456" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Keep every receipt</text>
+<text x="587.746" y="242.64" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Receipt export + Teams</text>
+<text x="587.746" y="265.824" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Logbook: every 5 min</text>
+<path d="M829.666,300.24L1123.43,300.24A11.52 11.52 0 0 0 1134.95 288.72L1134.95,196.56A11.52 11.52 0 0 0 1123.43 185.04L829.666,185.04A11.52 11.52 0 0 0 818.146 196.56L818.146,288.72A11.52 11.52 0 0 0 829.666 300.24Z"  style="fill:rgb(255,244,214);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="976.546" y="219.456" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Download JSONL</text>
+<text x="976.546" y="242.64" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">All originals + corrections</text>
+<text x="976.546" y="265.824" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Check export freshness</text>
+<path d="M52.0659,134.64L345.826,134.64A11.52 11.52 0 0 0 357.346 123.12L357.346,30.96A11.52 11.52 0 0 0 345.826 19.44L52.0659,19.44A11.52 11.52 0 0 0 40.5459 30.96L40.5459,123.12A11.52 11.52 0 0 0 52.0659 134.64Z"  style="fill:rgb(232,241,251);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="198.946" y="53.856" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">My submissions</text>
+<text x="198.946" y="77.04" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Edit selected</text>
+<text x="198.946" y="100.224" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Latest confirmed highlight</text>
+<path d="M440.866,134.64L734.626,134.64A11.52 11.52 0 0 0 746.146 123.12L746.146,30.96A11.52 11.52 0 0 0 734.626 19.44L440.866,19.44A11.52 11.52 0 0 0 429.346 30.96L429.346,123.12A11.52 11.52 0 0 0 440.866 134.64Z"  style="fill:rgb(232,241,251);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="587.746" y="53.856" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Save correction</text>
+<text x="587.746" y="77.04" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">New receipt ID</text>
+<text x="587.746" y="100.224" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Links original + previous</text>
+<polygon points="429.346,77.04 412.066,83.52 412.066,70.56" style="fill:rgb(0,102,44)"/>
+<path d="M357.346,77.04L420.706,77.04"  style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<polygon points="587.746,167.76 581.266,150.48 594.226,150.48" style="fill:rgb(0,102,44)"/>
+<path d="M587.746,134.64L587.746,159.12"  style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<polygon points="429.346,242.64 412.066,249.12 412.066,236.16" style="fill:rgb(0,102,44)"/>
+<path d="M357.346,242.64L420.706,242.64"  style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<polygon points="818.146,242.64 800.866,249.12 800.866,236.16" style="fill:rgb(0,102,44)"/>
+<path d="M746.146,242.64L809.506,242.64"  style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<path d="M1134.95,242.64L1178.15,242.64L1178.15,336.24"  style="fill:none;stroke-width:2.16;stroke-linejoin:round;stroke:rgb(0,102,44);" />
+<path d="M80.8659,505.44L317.026,505.44A11.52 11.52 0 0 0 328.546 493.92L328.546,408.96A11.52 11.52 0 0 0 317.026 397.44L80.8659,397.44A11.52 11.52 0 0 0 69.3459 408.96L69.3459,493.92A11.52 11.52 0 0 0 80.8659 505.44Z"  style="fill:rgb(243,240,255);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="198.946" y="439.848" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Stage + inspect</text>
+<text x="198.946" y="463.032" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Review latest content</text>
+<path d="M368.866,505.44L605.026,505.44A11.52 11.52 0 0 0 616.546 493.92L616.546,408.96A11.52 11.52 0 0 0 605.026 397.44L368.866,397.44A11.52 11.52 0 0 0 357.346 408.96L357.346,493.92A11.52 11.52 0 0 0 368.866 505.44Z"  style="fill:rgb(243,240,255);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="486.946" y="439.848" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Apply</text>
+<text x="486.946" y="463.032" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Confirm changes</text>
+<path d="M656.866,505.44L893.026,505.44A11.52 11.52 0 0 0 904.546 493.92L904.546,408.96A11.52 11.52 0 0 0 893.026 397.44L656.866,397.44A11.52 11.52 0 0 0 645.346 408.96L645.346,493.92A11.52 11.52 0 0 0 656.866 505.44Z"  style="fill:rgb(243,240,255);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="774.946" y="439.848" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">run --index</text>
+<text x="774.946" y="463.032" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Optional promotion</text>
+<path d="M944.866,505.44L1181.03,505.44A11.52 11.52 0 0 0 1192.55 493.92L1192.55,408.96A11.52 11.52 0 0 0 1181.03 397.44L944.866,397.44A11.52 11.52 0 0 0 933.346 408.96L933.346,493.92A11.52 11.52 0 0 0 944.866 505.44Z"  style="fill:rgb(243,240,255);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="1062.95" y="439.848" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Report</text>
+<text x="1062.95" y="463.032" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">New local PDF</text>
+<polygon points="198.946,380.16 192.466,362.88 205.426,362.88" style="fill:rgb(0,102,44)"/>
+<path d="M1178.15,336.24L198.946,336.24L198.946,371.52"  style="fill:none;stroke-width:3.24;stroke-linejoin:round;stroke:rgb(0,102,44);" />
+<polygon points="357.346,451.44 340.066,457.92 340.066,444.96" style="fill:rgb(0,102,44)"/>
+<path d="M328.546,451.44L348.706,451.44"  style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<polygon points="645.346,451.44 628.066,457.92 628.066,444.96" style="fill:rgb(0,102,44)"/>
+<path d="M616.546,451.44L636.706,451.44"  style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<polygon points="933.346,451.44 916.066,457.92 916.066,444.96" style="fill:rgb(0,102,44)"/>
+<path d="M904.546,451.44L924.706,451.44"  style="fill:none;stroke-width:3.24;stroke:rgb(0,102,44);" />
+<path d="M80.8659,678.24L1181.03,678.24A11.52 11.52 0 0 0 1192.55 666.72L1192.55,567.36A11.52 11.52 0 0 0 1181.03 555.84L80.8659,555.84A11.52 11.52 0 0 0 69.3459 567.36L69.3459,666.72A11.52 11.52 0 0 0 80.8659 678.24Z"  style="fill:rgb(255,244,214);stroke-width:0;stroke:rgb(24,60,67);" />
+<text x="630.946" y="593.856" text-anchor="middle" font-weight="bold" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">OWNER-TRIGGERED MILESTONES</text>
+<text x="630.946" y="617.04" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Teams: workspace created / no report changes</text>
+<text x="630.946" y="640.224" text-anchor="middle" fill="rgb(24,60,67)" font-size="115%" dominant-baseline="central">Email: review requested / report ready / actionable failure</text>
+<polygon points="486.946,555.84 482.626,544.32 491.266,544.32" style="fill:rgb(80,106,112)"/>
+<path d="M486.946,505.44L486.946,550.08"  style="fill:none;stroke-width:2.16;stroke:rgb(80,106,112);stroke-dasharray:7.2,7.2;" />
+<polygon points="1062.95,555.84 1058.63,544.32 1067.27,544.32" style="fill:rgb(80,106,112)"/>
+<path d="M1062.95,505.44L1062.95,550.08"  style="fill:none;stroke-width:2.16;stroke:rgb(80,106,112);stroke-dasharray:7.2,7.2;" />
+<ellipse cx="43.92" cy="188.414" rx="41.76" ry="25.92"  style="fill:rgb(255,228,102);stroke-width:1.728;stroke:rgb(117,67,0);" />
+<text x="43.92" y="188.414" text-anchor="middle" font-weight="bold" fill="rgb(117,67,0)" font-size="115%" dominant-baseline="central">NEW</text>
+<path d="M157.186,202.32L240.706,202.32A8.64 8.64 0 0 0 249.346 193.68L249.346,176.4A8.64 8.64 0 0 0 240.706 167.76L157.186,167.76A8.64 8.64 0 0 0 148.546 176.4L148.546,193.68A8.64 8.64 0 0 0 157.186 202.32Z"  style="fill:rgb(32,87,149);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="198.946" y="185.04" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">USER</text>
+<path d="M157.186,36.72L240.706,36.72A8.64 8.64 0 0 0 249.346 28.08L249.346,10.8A8.64 8.64 0 0 0 240.706 2.16L157.186,2.16A8.64 8.64 0 0 0 148.546 10.8L148.546,28.08A8.64 8.64 0 0 0 157.186 36.72Z"  style="fill:rgb(32,87,149);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="198.946" y="19.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">USER</text>
+<path d="M545.986,36.72L629.506,36.72A8.64 8.64 0 0 0 638.146 28.08L638.146,10.8A8.64 8.64 0 0 0 629.506 2.16L545.986,2.16A8.64 8.64 0 0 0 537.346 10.8L537.346,28.08A8.64 8.64 0 0 0 545.986 36.72Z"  style="fill:rgb(32,87,149);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="587.746" y="19.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">USER</text>
+<path d="M509.986,202.32L665.506,202.32A8.64 8.64 0 0 0 674.146 193.68L674.146,176.4A8.64 8.64 0 0 0 665.506 167.76L509.986,167.76A8.64 8.64 0 0 0 501.346 176.4L501.346,193.68A8.64 8.64 0 0 0 509.986 202.32Z"  style="fill:rgb(0,102,44);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="587.746" y="185.04" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">AUTOMATED</text>
+<path d="M866.386,202.32L1086.71,202.32A8.64 8.64 0 0 0 1095.35 193.68L1095.35,176.4A8.64 8.64 0 0 0 1086.71 167.76L866.386,167.76A8.64 8.64 0 0 0 857.746 176.4L857.746,193.68A8.64 8.64 0 0 0 866.386 202.32Z"  style="fill:rgb(128,90,11);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="976.546" y="185.04" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">DEV / REVIEWER</text>
+<path d="M117.586,414.72L280.306,414.72A8.64 8.64 0 0 0 288.946 406.08L288.946,388.8A8.64 8.64 0 0 0 280.306 380.16L117.586,380.16A8.64 8.64 0 0 0 108.946 388.8L108.946,406.08A8.64 8.64 0 0 0 117.586 414.72Z"  style="fill:rgb(98,64,138);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="198.946" y="397.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">DEVELOPER</text>
+<path d="M405.586,414.72L568.306,414.72A8.64 8.64 0 0 0 576.946 406.08L576.946,388.8A8.64 8.64 0 0 0 568.306 380.16L405.586,380.16A8.64 8.64 0 0 0 396.946 388.8L396.946,406.08A8.64 8.64 0 0 0 405.586 414.72Z"  style="fill:rgb(98,64,138);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="486.946" y="397.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">DEVELOPER</text>
+<path d="M693.586,414.72L856.306,414.72A8.64 8.64 0 0 0 864.946 406.08L864.946,388.8A8.64 8.64 0 0 0 856.306 380.16L693.586,380.16A8.64 8.64 0 0 0 684.946 388.8L684.946,406.08A8.64 8.64 0 0 0 693.586 414.72Z"  style="fill:rgb(98,64,138);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="774.946" y="397.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">DEVELOPER</text>
+<path d="M981.586,414.72L1144.31,414.72A8.64 8.64 0 0 0 1152.95 406.08L1152.95,388.8A8.64 8.64 0 0 0 1144.31 380.16L981.586,380.16A8.64 8.64 0 0 0 972.946 388.8L972.946,406.08A8.64 8.64 0 0 0 981.586 414.72Z"  style="fill:rgb(98,64,138);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="1062.95" y="397.44" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">DEVELOPER</text>
+<path d="M520.786,573.12L741.106,573.12A8.64 8.64 0 0 0 749.746 564.48L749.746,547.2A8.64 8.64 0 0 0 741.106 538.56L520.786,538.56A8.64 8.64 0 0 0 512.146 547.2L512.146,564.48A8.64 8.64 0 0 0 520.786 573.12Z"  style="fill:rgb(128,90,11);stroke-width:0;stroke:rgb(255,255,255);" />
+<text x="630.946" y="555.84" text-anchor="middle" font-weight="bold" fill="rgb(255,255,255)" font-size="92%" dominant-baseline="central">DEV / REVIEWER</text>
+</svg>

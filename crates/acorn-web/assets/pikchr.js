@@ -1,20 +1,7 @@
-// Draws Pikchr diagrams in plan details with the vendored Pikchr WebAssembly build (assets/vendor/pikchr, 0BSD).
-// Diagrams show as an <img> of the generated SVG, so diagram text never runs as markup in the page.
-const PIKCHR_PLAINTEXT_ERRORS = 0x0001;
-const PIKCHR_DARK_MODE = 0x0002;
-// Largest source drawn; Emscripten's default 64 KiB stack holds the UTF-8 copy with room to spare.
-const PIKCHR_SOURCE_LIMIT = 16_384;
-// Flags for one drawing: plain-text errors always, inverted colours on dark themes.
-function pikchrFlags(dark) {
-    return PIKCHR_PLAINTEXT_ERRORS | (dark ? PIKCHR_DARK_MODE : 0);
-}
-// pikchr() reports an error with a negative width and the message in place of the SVG.
-function pikchrResult(width, text) {
-    return width < 0 ? { error: text.trim() || "This diagram could not be drawn." } : { svg: text };
-}
-function observePikchr(script) {
+// Shows Pikchr diagrams in plan details, drawn by assets/diagram.js. Diagrams show as an <img> of the generated SVG, so
+// diagram text never runs as markup in the page.
+function observePikchr() {
     const drawn = new WeakMap();
-    let renderer = null;
     let frame = 0;
     function show(host, result) {
         const canvas = host.querySelector(".plan-detail-pikchr-canvas");
@@ -33,17 +20,13 @@ function observePikchr(script) {
     }
     async function draw(host, text, dark) {
         host.dataset.pikchrState = "drawing";
-        try {
-            renderer ||= loadRenderer(script?.dataset.pikchr);
-            const render = await renderer;
-            // A diagram left behind while the renderer loaded is not drawn: its image would load detached, and an
-            // aborted load never revokes its object URL. Forgetting it lets the diagram draw if it is shown again.
-            if (host.isConnected) show(host, render(text, pikchrFlags(dark)));
-            else drawn.delete(host);
-        } catch {
-            renderer = null;
-            show(host, { unavailable: true, error: "The Pikchr renderer could not load; the diagram source is shown below." });
-        }
+        const { draw: drawDiagram } = await pikchrDrawing();
+        const result = await drawDiagram("pikchr", text, { dark });
+        // A diagram left behind while the renderer loaded is not shown: its image would load detached, and an aborted
+        // load never revokes its object URL. Forgetting it lets the diagram draw if it is shown again.
+        if (!host.isConnected) drawn.delete(host);
+        else if (result.unavailable) show(host, { unavailable: true, error: `${result.error} The diagram source is shown below.` });
+        else show(host, result);
     }
     // Draw every diagram whose source or theme changed since it was last drawn, including Dioxus re-renders.
     function discover() {
@@ -69,31 +52,9 @@ function observePikchr(script) {
     });
     schedule();
 }
-// Loads the vendored Emscripten module once and returns render(text, flags) -> { svg } | { error }.
-async function loadRenderer(base) {
-    if (!base) throw new Error("No Pikchr module path");
-    await new Promise((resolve, reject) => {
-        const glue = document.createElement("script");
-        glue.src = `${base}/pikchr.js`;
-        glue.addEventListener("load", resolve, { once: true });
-        glue.addEventListener("error", reject, { once: true });
-        document.head.append(glue);
-    });
-    // The Fossil glue names a cache-busting file (pikchr-v<n>.wasm); hand it the vendored bytes instead.
-    const response = await fetch(`${base}/pikchr.wasm`);
-    if (!response.ok) throw new Error(`Pikchr module: HTTP ${response.status}`);
-    const module = await window.initPikchrModule({ wasmBinary: await response.arrayBuffer() });
-    return (text, flags) => pikchrRender(module, text, flags);
+// The drawing step is a separate script that may run after this one.
+function pikchrDrawing() {
+    if (window.acornDiagram) return Promise.resolve(window.acornDiagram);
+    return new Promise((resolve) => window.addEventListener("acorn-diagram-ready", () => resolve(window.acornDiagram), { once: true }));
 }
-// Call pikchr(zText, zClass, mFlags, &width, &height). ccall copies the text onto the module stack, so oversized
-// sources are refused before the call.
-function pikchrRender(module, text, flags) {
-    if (text.length > PIKCHR_SOURCE_LIMIT) return { error: `Diagrams over ${PIKCHR_SOURCE_LIMIT} characters are not drawn.` };
-    const stack = module.stackSave();
-    const size = module.stackAlloc(8);
-    const output = module.ccall("pikchr", "string", ["string", "string", "number", "number", "number"], [text, "pikchr", flags, size, size + 4]);
-    const width = module.getValue(size, "i32");
-    module.stackRestore(stack);
-    return pikchrResult(width, output || "");
-}
-if (typeof document !== "undefined") observePikchr(document.currentScript);
+if (typeof document !== "undefined") observePikchr();

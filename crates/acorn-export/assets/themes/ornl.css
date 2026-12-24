@@ -1,0 +1,16 @@
+/* ORNL brand palette, with the poster header (dark title over a full-width green rule) and footer (green band with white ORNL and DOE logos). */
+:root { color-scheme: light; --deck-background: #ffffff; --deck-text: #373a36; --deck-muted: #373a36; --deck-accent: #00662c; --deck-rule: #dbdcdb; --deck-panel: #dbdcdb; --deck-panel-text: #373a36; --deck-band: #00662c; --deck-band-text: #ffffff; --deck-label: #b50094; }
+.reveal .slides > section { padding-block: 32px 68px; print-color-adjust: exact; }
+.reveal .slides header { border-block-end-width: 4px; margin: 0 -56px 18px; padding-block-end: 10px; padding-inline: 56px; }
+.reveal .slides > :is(.layout-title, .layout-section, .layout-closing) header { background: var(--deck-leaf) 56px calc(100% - 14px) / auto 92px no-repeat; min-height: 92px; padding-block: 56px 14px; padding-inline-start: 178px; position: relative; }
+.reveal .slides > :is(.layout-title, .layout-section, .layout-closing) header::before { background: #7dba00; content: ""; height: 92px; inset-block-end: 14px; inset-inline-start: 154px; position: absolute; width: 5px; }
+.reveal .brand { align-items: center; background: var(--deck-band); box-sizing: border-box; display: flex; height: 56px; inset: auto 0 0; justify-content: space-between; padding-inline: 24px 120px; pointer-events: none; position: absolute; }
+.reveal .brand span { background: center / contain no-repeat; height: 38px; }
+.reveal .brand .ornl { aspect-ratio: 3400 / 818; background-image: var(--deck-logo-ornl); }
+.reveal .brand .doe { aspect-ratio: 335 / 96; background-image: var(--deck-logo-doe); }
+.reveal .slides .labels { inset-block: 6px auto; inset-inline: auto 24px; line-height: 1; }
+.reveal .controls button { background: #ffffff; border-radius: 50%; }
+.reveal .slides > .layout-highlight { padding: 12px 18px 66px; }
+.reveal .slides .layout-highlight header { margin: 0 -18px 8px; padding: 0 200px 6px 18px; border-block-end: 4px solid var(--deck-accent); }
+.reveal .slides .layout-highlight footer { padding-inline: 208px 278px; }
+.reveal .slides .layout-highlight footer ~ .brand { background: none; }

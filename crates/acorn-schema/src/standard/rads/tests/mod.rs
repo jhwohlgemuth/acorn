@@ -281,6 +281,31 @@ fn test_alloc_feature_serialization() {
     assert!(yaml.contains("swh:1:cnt"));
 }
 #[test]
+fn test_authored_image_passes_over_saved_drawings() {
+    let mut activity = drone_campaign_activity(serde_json::json!({"id": "geo:35.93,-84.31", "place": [{"text": "Site"}]}));
+    let mut lead = |urls: &[&str]| {
+        let media = urls
+            .iter()
+            .map(|url| serde_json::json!({"caption": "A", "contentUrl": url}))
+            .collect::<Vec<_>>();
+        activity.meta.media = Some(serde_json::from_value(serde_json::json!(media)).unwrap());
+        activity.authored_image_url()
+    };
+    assert_eq!(
+        lead(&["acorn-diagram-mission-1.svg", " figures/a.png "]).as_deref(),
+        Some("figures/a.png")
+    );
+    assert_eq!(lead(&["saved/acorn-diagram-b--mission-1.svg", " "]), None);
+    for authored in [
+        "acorn-diagram-1.png",
+        "acorn-diagram-overview.svg",
+        "diagram-overview-1.svg",
+        "diagram-overview.svg",
+    ] {
+        assert_eq!(lead(&[authored]).as_deref(), Some(authored));
+    }
+}
+#[test]
 fn test_aspect_model_markdown_includes_nested_fields() {
     let details = ModelDetails::init()
         .name("model".to_string())
@@ -1383,6 +1408,21 @@ fn test_metadata() {
         .build();
     assert_eq!(meta.clone().first_image_content_url(), href);
     assert_eq!(meta.first_image_caption(), caption);
+    let drawing = ImageObject::init()
+        .caption("Mission".to_owned())
+        .content_url("acorn-diagram-mission-1.svg".to_owned())
+        .build();
+    let authored = ImageObject::init().caption(caption.to_owned()).content_url(href.to_owned()).build();
+    let with = |images: Vec<ImageObject>| {
+        ResearchActivityMetadata::init()
+            .identifier("test-data".to_string())
+            .media(images.into_iter().map(MediaObject::Image).collect::<Vec<_>>())
+            .build()
+    };
+    let meta = with(vec![drawing.clone(), authored]);
+    assert_eq!(meta.clone().first_image_content_url(), href);
+    assert_eq!(meta.first_image_caption(), caption);
+    assert_eq!(with(vec![drawing]).first_image_caption(), DEFAULT_CAPTION);
     let meta = ResearchActivityMetadata::init().identifier("test-data".to_string()).media(vec![]).build();
     assert_eq!(meta.clone().first_image_content_url(), DEFAULT_HREF);
     assert_eq!(meta.first_image_caption(), DEFAULT_CAPTION);

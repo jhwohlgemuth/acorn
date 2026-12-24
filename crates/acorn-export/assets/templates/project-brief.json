@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "id": "project-brief",
+  "title": "Project brief",
+  "description": "One project in about ten slides, from its mission to its contact.",
+  "sources": [
+    "project"
+  ],
+  "defaultFor": [
+    "project"
+  ],
+  "theme": "acorn-dark",
+  "slides": [
+    {
+      "layout": "title",
+      "panels": [
+        {
+          "content": "identity",
+          "area": "details"
+        },
+        {
+          "content": "image",
+          "area": "media"
+        }
+      ]
+    },
+    {
+      "layout": "statement",
+      "panels": [
+        {
+          "content": "mission"
+        }
+      ]
+    },
+    {
+      "layout": "statement",
+      "panels": [
+        {
+          "content": "challenge"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "approach",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "impact",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "achievements",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "capabilities",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "research",
+          "limit": 8
+        }
+      ]
+    },
+    {
+      "layout": "facts",
+      "panels": [
+        {
+          "content": "organizations"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "updates",
+          "limit": 6
+        }
+      ]
+    },
+    {
+      "layout": "closing",
+      "panels": [
+        {
+          "content": "contact"
+        }
+      ]
+    }
+  ]
+}

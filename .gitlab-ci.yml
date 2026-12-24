@@ -90,6 +90,7 @@ prepare-environment:
         - crates/acorn-core/Cargo.toml
         - crates/acorn-diff/Cargo.toml
         - crates/acorn-daemon/**/*
+        - crates/acorn-export/Cargo.toml
         - crates/acorn-host/Cargo.toml
         - crates/acorn-lib/Cargo.toml
         - crates/acorn-lib/src/io/sidecar/needle/**/*
@@ -467,6 +468,7 @@ test-portability:
         - crates/acorn-analysis/**/*
         - crates/acorn-cmd/**/*
         - crates/acorn-diff/**/*
+        - crates/acorn-export/**/*
         - crates/acorn-host/**/*
         - crates/acorn-lib/**/*
         - crates/acorn-schema/**/*

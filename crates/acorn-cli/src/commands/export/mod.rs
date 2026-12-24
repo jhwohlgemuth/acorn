@@ -58,6 +58,7 @@ pub(crate) mod html;
 #[cfg(feature = "pdf")]
 pub(crate) mod pdf;
 pub(crate) mod powerpoint;
+pub(crate) mod revealjs;
 pub(crate) mod updates;
 
 trait ExportHandler {
@@ -99,6 +100,8 @@ struct ExportRequest {
     reference: Option<PathBuf>,
     combine: bool,
     #[builder(default)]
+    deck: revealjs::DeckOptions,
+    #[builder(default)]
     dry_run: bool,
     #[builder(default)]
     #[cfg_attr(not(feature = "pdf"), allow(dead_code))]
@@ -119,6 +122,7 @@ struct ExportRequest {
 }
 struct PdfExportHandler;
 struct PowerPointExportHandler;
+struct RevealjsExportHandler;
 struct StructuredExportHandler;
 struct UpdatesExportHandler;
 impl ExportHandler for BagExportHandler {
@@ -230,6 +234,7 @@ impl ExportRequest {
             | (_, FileFormat::Bag) => Box::new(BagExportHandler),
             | (_, FileFormat::Pdf) => Box::new(PdfExportHandler),
             | (_, FileFormat::Powerpoint) => Box::new(PowerPointExportHandler),
+            | (_, FileFormat::Revealjs) => Box::new(RevealjsExportHandler),
         }
     }
 }
@@ -415,6 +420,11 @@ impl ExportHandler for PowerPointExportHandler {
                 | Err(why) => Err(why),
             }
         })
+    }
+}
+impl ExportHandler for RevealjsExportHandler {
+    fn export<'a>(&'a self, request: ExportRequest) -> ApiFuture<'a> {
+        Box::pin(async move { request.export_presentations().await })
     }
 }
 impl ExportHandler for StructuredExportHandler {
@@ -810,6 +820,7 @@ pub async fn run(
         target,
         since,
         false,
+        &revealjs::DeckOptions::default(),
         threads,
         verbose,
         offline,
@@ -844,6 +855,7 @@ pub async fn run_with_import_context(
     target: Target,
     since: Option<&str>,
     full_timestamp: bool,
+    deck: &revealjs::DeckOptions,
     threads: usize,
     verbose: &Verbosity,
     offline: bool,
@@ -883,6 +895,7 @@ pub async fn run_with_import_context(
                             .combine(*combine)
                             .dry_run(dry_run)
                             .full_timestamp(full_timestamp)
+                            .deck(deck.clone())
                             .strict(strict)
                             .crosswalk_import(crosswalk_import)
                             .target(target)

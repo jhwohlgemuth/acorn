@@ -22,6 +22,7 @@
     - [💾 Data](./concepts/aspect/data.md)
     - [Computation](./concepts/aspect/computation.md)
   - [LEAF Design System](./concepts/leaf.md)
+  - [Presentations](./concepts/presentations.md)
   - [Standards, formats, and interoperability](./concepts/standards.md)
     - [Dublin Core](./concepts/dublin-core.md)
     - [Uniform Resource Names](./concepts/urn.md)

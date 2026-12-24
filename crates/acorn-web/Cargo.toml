@@ -18,6 +18,7 @@ acorn-acre = { workspace = true, features = ["alloc", "ron"] }
 acorn-analysis = { workspace = true, default-features = false, features = ["alloc"] }
 acorn-core = { workspace = true, features = ["alloc"] }
 acorn-diff.workspace = true
+acorn-export = { workspace = true, features = ["alloc"] }
 acorn-macros = { workspace = true, default-features = false }
 acorn-schema.workspace = true
 bon.workspace = true

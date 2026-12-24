@@ -11,6 +11,7 @@ use acorn::{
     io::ContainerTarget,
 };
 use acorn_core::options::CommonRuntime;
+use acorn_export::deck::Notes;
 use acorn_host::terminal::Label;
 use acorn_schema::discovery::RemoteOrganizationRole;
 use acorn_schema::standard::Standard;
@@ -21,7 +22,7 @@ use color_eyre::{eyre, eyre::eyre};
 use core::future::Future;
 pub use db::{initialize_database, initialize_database_with_policy, DatabaseConfig};
 use download::model::Whitelist;
-use export::export_schema;
+use export::{export_schema, revealjs::DeckOptions};
 use jiff::SignedDuration;
 use tokio::runtime::Runtime;
 use tracing::info;
@@ -345,9 +346,17 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                     strict,
                     target,
                     since,
+                    template,
+                    theme,
+                    no_notes,
                     verbose,
                     ..
                 } = arguments.as_ref();
+                let deck = DeckOptions {
+                    notes: if *no_notes { Notes::Omit } else { Notes::Include },
+                    template: template.clone(),
+                    theme: *theme,
+                };
                 match initialize_database(config).await {
                     | Ok(()) => {
                         export::run_with_import_context(
@@ -377,6 +386,7 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                             *target,
                             since.as_deref(),
                             *full_timestamp,
+                            &deck,
                             threads,
                             verbose,
                             offline,
