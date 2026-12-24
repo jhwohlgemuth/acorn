@@ -50,6 +50,8 @@ stages:
   before_script:
     - mkdir -p target/dx/acorn-web/release/web/public
     - pkg-config --exists webkit2gtk-4.1 || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes libwebkit2gtk-4.1-dev)
+    # Presentation export tests draw diagrams in an installed browser.
+    - command -v chromium >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes chromium fonts-liberation)
 
 # ---------------------------------------------------------------- prepare ----
 
