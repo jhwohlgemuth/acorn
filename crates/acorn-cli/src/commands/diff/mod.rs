@@ -10,7 +10,11 @@ use acorn_core::{
     },
     util::MimeType,
 };
-use acorn_host::{fs::read_text, terminal::Label};
+use acorn_diff::UnifiedDiffOptions;
+use acorn_host::{
+    fs::read_text_bounded,
+    terminal::{stdout_text, Label},
+};
 use color_eyre::eyre::{eyre, Report, WrapErr};
 use std::path::Path;
 
@@ -38,11 +42,11 @@ impl WriteSemanticDiff for SemanticDiff {
     fn write(self) -> Void {
         match self {
             | SemanticDiff::Unified(output) => {
-                write_stdout(output);
+                write_stdout(stdout_text(output));
                 Ok(())
             }
             | SemanticDiff::JsonPatch(patch) => serde_json::to_string_pretty(&patch)
-                .map(|output| write_stdout(format!("{output}\n")))
+                .map(|output| write_stdout(stdout_text(format!("{output}\n"))))
                 .map_err(|error| eyre!("Serialize JSON Patch — {error}")),
         }
     }
@@ -91,7 +95,9 @@ fn read_regular_file(path: &Path) -> Result<String, Report> {
     path.is_file()
         .then_some(())
         .ok_or_else(|| eyre!("Diff input is not a regular file: {}", path.display()))
-        .and_then(|()| read_text(path).wrap_err_with(|| format!("Read UTF-8 diff input {}", path.display())))
+        .and_then(|()| {
+            read_text_bounded(path, UnifiedDiffOptions::new().max_input_bytes()).wrap_err_with(|| format!("Read UTF-8 diff input {}", path.display()))
+        })
 }
 fn render_distance(distance: SimilarityDistance) -> String {
     match distance {

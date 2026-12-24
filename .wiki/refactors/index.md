@@ -9,7 +9,6 @@ Currency reviewed 2026-12-01; scope, checks and blockers are in the [portfolio r
 - [Centralize Rust subprocess construction through cmd! and args!](command-macro-convergence.md) — Prepared macro forms and direct process/argv migrations remain; rebaseline call-site inventory.
 - [Complete structured research-activity enrichment](core/research-activity-enrichment-integration.md) — Typed contributor/date/funding merge policy and provider/consumer integration remain.
 - [Harden container creation on remote Docker hosts](core/remote-create-container-targets.md) — Whole-attempt runner/GPU/container preflight and rollback remain; desktop bot staging is a narrower accepted contract.
-- [Bound and extend portable diff operations](acorn-diff-resource-and-api-hardening.md) — Bounded JSON/unified entry points, label escaping and patch APIs landed; consumer migration, CLI output, sequence arrays and fuzz/benchmark gates remain.
 - [Complete the shared API client contract](api/shared-client-contract.md) — Provider inventory/shared client contract and bounded migrations remain.
 - [Establish the CLI composition boundary](core/cli-composition-boundary.md) — Parser/startup/request/dispatch/exit composition remains coupled; desktop DTOs do not close it.
 - [Resolve workspace dependency audit findings](workspace-dependency-audit.md) — triaged 2026-12-13: 57 unignored entries; AUD-03 (stale ignores) ready; AUD-02 (compatible lockfile updates, 35 entries) ready; major upgrades follow.

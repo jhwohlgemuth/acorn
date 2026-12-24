@@ -2,7 +2,7 @@
 use super::selected_file;
 use crate::{
     script,
-    syntax::CodeBlock,
+    syntax::{CodeBlock, DiffReview},
     ui::{ChoiceField, Icon, ToggleField},
 };
 use acorn_core::util::MimeType;
@@ -103,7 +103,7 @@ pub(super) fn Configuration() -> Element {
             if let Some(value) = current {
                 if let Some(content) = value.get("content").and_then(Value::as_str) {
                     if value.get("changed").and_then(Value::as_bool) == Some(false) { p { "The configuration is already formatted." } }
-                    CodeBlock { text: acorn_diff::unified_diff(&source(), content, "source", "formatted-copy"), language: "diff", label: "Copy configuration diff" }
+                    DiffReview { before: source(), after: content, before_label: "source", after_label: "formatted-copy", language: format(), label: "Copy configuration diff" }
                     details { summary { Icon { name: "code" } "Formatted copy" } CodeBlock { text: content.to_string(), language: format(), label: "Copy formatted configuration" } }
                     p { "Choose a Save destination for {filename} after accepting the copy." }
                     ToggleField { label: "Accept this formatted copy", checked: accepted(), disabled: busy(), onchange: move |value: bool| accepted.set(value) }

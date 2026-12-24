@@ -122,7 +122,7 @@ use acorn_analysis::readability::ReadabilityType;
 use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails, FairEvidence, FairPrinciple, FairProfile};
 use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput, Expression};
 use acorn_core::util::MimeType;
-use acorn_diff::{unified_diff, DiffValue, JsonPatch};
+use acorn_diff::{JsonDiffOptions, JsonPatch, UnifiedDiffOptions};
 use acorn_schema::codec::{decode_value, DocumentCodec};
 use acorn_schema::pid::{raid, Identifier, PersistentIdentifierParse, ISNI, ORCID, PID};
 use acorn_schema::standard::crosswalk::{ConversionWarning, Crosswalk, DublinCoreImportOptions, RaidImportOptions};
@@ -914,6 +914,9 @@ pub fn crosswalk_metadata_as(
     .map(JsValue::unchecked_into)
 }
 /// Compare supplied content and return a Rust-native serializable result.
+///
+/// Both modes apply the default `acorn-diff` limits and report an exceeded limit as an error. Equal texts always give an
+/// empty unified diff.
 pub fn diff(before: &str, after: &str, mode: &str) -> Result<ContentDiffResult, String> {
     match mode {
         | "json-patch" => serde_json::from_str::<Value>(before)
@@ -921,18 +924,22 @@ pub fn diff(before: &str, after: &str, mode: &str) -> Result<ContentDiffResult, 
             .and_then(|before| {
                 serde_json::from_str::<Value>(after)
                     .map_err(|_| "After content must be valid JSON for JSON Patch mode".to_string())
-                    .map(|after| {
-                        let operations = before.diff(&after);
-                        ContentDiffResult::JsonPatch {
-                            changed: !operations.is_empty(),
-                            operations,
-                        }
+                    .and_then(|after| JsonDiffOptions::new().diff(&before, &after).map_err(|why| why.to_string()))
+                    .map(|operations| ContentDiffResult::JsonPatch {
+                        changed: !operations.is_empty(),
+                        operations,
                     })
             }),
-        | "unified" => Ok(ContentDiffResult::Unified {
-            changed: before != after,
-            diff: unified_diff(before, after, "before", "after"),
-        }),
+        | "unified" => {
+            let changed = before != after;
+            let unified = match changed {
+                | true => UnifiedDiffOptions::new().diff(before, after, "before", "after"),
+                | false => Ok(String::new()),
+            };
+            unified
+                .map(|diff| ContentDiffResult::Unified { changed, diff })
+                .map_err(|why| why.to_string())
+        }
         | _ => Err(format!("Unsupported diff mode '{mode}'")),
     }
 }

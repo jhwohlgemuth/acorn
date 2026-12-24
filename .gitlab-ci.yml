@@ -324,6 +324,7 @@ fuzz-smoke:
       when: on_success
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
+        - crates/acorn-diff/**/*
         - crates/acorn-lib/**/*
         - fuzz/**/*
         - Cargo.toml
@@ -331,6 +332,7 @@ fuzz-smoke:
         - .gitlab-ci.yml
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
+        - crates/acorn-diff/**/*
         - crates/acorn-lib/**/*
         - fuzz/**/*
         - Cargo.toml
@@ -343,6 +345,7 @@ fuzz-smoke:
     - cargo --version
     - cargo "+${NIGHTLY_TOOLCHAIN}" --version
     - rm -rf fuzz/artifacts
+    - timeout --foreground --kill-after=30 180 cargo "+${NIGHTLY_TOOLCHAIN}" fuzz run --fuzz-dir fuzz diff fuzz/corpus/diff -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1
     - timeout --foreground --kill-after=30 180 cargo "+${NIGHTLY_TOOLCHAIN}" fuzz run --fuzz-dir fuzz location_repository fuzz/corpus/location_repository -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1
     - timeout --foreground --kill-after=30 180 cargo "+${NIGHTLY_TOOLCHAIN}" fuzz run --fuzz-dir fuzz powerpoint fuzz/corpus/powerpoint -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1
     - timeout --foreground --kill-after=30 180 cargo "+${NIGHTLY_TOOLCHAIN}" fuzz run --fuzz-dir fuzz rads fuzz/corpus/research_activity -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1

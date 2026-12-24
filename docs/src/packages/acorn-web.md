@@ -84,7 +84,7 @@ Both operations report generic [URNs](../concepts/urn.md) with the `urn` kind. A
 
 `validateMetadataStandard` accepts content, a standard, and a format. Portable standards are Citation File Format, CKAN, DataCite, Dublin Core, document text, InvenioRDM, Kitfile, ModelKit, RAiD, Research Activity Data, and plain text. Formats are `cff`, `json`, `jsonc`, `json-ld`, `markdown`, `rdf-xml`, `text`, `toml`, `turtle`, `yaml`, and `zon`; each standard still rejects formats its codec does not support. Dublin Core accepts native graph JSON or YAML, JSON-LD, RDF/XML, and Turtle.
 
-`diffContent` returns either a three-line-context unified text diff or a deterministic RFC 6902 JSON Patch. JSON Patch mode requires valid JSON on both sides.
+`diffContent` returns either a three-line-context unified text diff or a deterministic RFC 6902 JSON Patch. JSON Patch mode requires valid JSON on both sides. Both modes throw when the comparison exceeds a default [`acorn-diff` limit](acorn-diff.md#limits).
 
 `assessFairMetadata` evaluates JSON metadata against all 41 RDA FAIR Data Maturity Model indicators and returns the ordered findings plus per-principle and total counts. It uses only evidence present in the supplied value and does not resolve evidence URIs.
 

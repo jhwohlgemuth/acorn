@@ -21,8 +21,8 @@ use acorn::{
 #[cfg(feature = "exec")]
 use acorn_acre::WorkflowAction;
 use acorn_core::{options::CommonRuntime, Location};
-use acorn_diff::unified_diff;
-use acorn_host::terminal::Label;
+use acorn_diff::UnifiedDiffOptions;
+use acorn_host::terminal::{escape_controls, stdout_text, Label};
 use acorn_schema::{
     enrichment::Provider,
     standard::rads::ResearchActivity,
@@ -133,18 +133,18 @@ where
 fn format_diff(old: &str, new: &str, path: &Path, color: bool) -> String {
     let before_label = format!("a/{}", path.display());
     let after_label = format!("b/{}", path.display());
-    let diff = unified_diff(old, new, &before_label, &after_label);
+    let diff = UnifiedDiffOptions::new()
+        .diff(old, new, &before_label, &after_label)
+        .unwrap_or_else(|why| format!("Diff omitted: {why}\n"));
+    let colorize = |line: &str| match line {
+        | line if line.starts_with("--- ") || line.starts_with('-') => line.red().to_string(),
+        | line if line.starts_with("+++ ") || line.starts_with('+') => line.green().to_string(),
+        | line if line.starts_with("@@") => line.cyan().to_string(),
+        | line => line.dimmed().to_string(),
+    };
     match color {
-        | false => diff,
-        | true => diff
-            .split_inclusive('\n')
-            .map(|line| match line {
-                | line if line.starts_with("--- ") || line.starts_with('-') => line.red().to_string(),
-                | line if line.starts_with("+++ ") || line.starts_with('+') => line.green().to_string(),
-                | line if line.starts_with("@@") => line.cyan().to_string(),
-                | line => line.dimmed().to_string(),
-            })
-            .collect(),
+        | false => stdout_text(diff),
+        | true => escape_controls(&diff).split_inclusive('\n').map(colorize).collect(),
     }
 }
 fn format_file<T>(path: &Path, options: &CommandOptions) -> Result<FormatResult, Report>

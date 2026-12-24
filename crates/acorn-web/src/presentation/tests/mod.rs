@@ -59,6 +59,15 @@ fn test_diff_counts_distinguish_headers_from_changed_separators() {
     );
 }
 #[test]
+fn test_diff_text_is_empty_without_changes_and_bounded_with_them() {
+    let lines = "a\n".repeat(20_001);
+    assert_eq!(diff_text(&lines, &lines, "before", "after"), Ok(String::new()));
+    let oversize = diff_text("", &lines, "before", "after").map_err(|why| why.to_string());
+    assert_eq!(oversize, Err("diff exceeded the line limit of 20000".to_string()));
+    let changed = diff_text("a\n", "b\n", "before", "after");
+    assert_eq!(changed.as_deref(), Ok("--- before\n+++ after\n@@ -1 +1 @@\n-a\n+b\n"));
+}
+#[test]
 fn test_exports_preserve_artifact_bytes_and_nested_patch_values() {
     let diff = export(Tool::Diff, &json!({"mode":"unified","diff":"--- before\n+++ after\n+<script>\n"}));
     assert_eq!(diff.content, "--- before\n+++ after\n+<script>\n");

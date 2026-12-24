@@ -335,6 +335,13 @@ async fn test_format_acre_yaml_preserves_comments_and_legacy_version_omission() 
     Ok(())
 }
 #[test]
+fn test_format_diff_escapes_controls_and_replaces_oversize_output() {
+    let colored = format_diff("old\n", "new\u{9b}2J\n", Path::new("activity.json"), true);
+    assert!(colored.contains("new\\u{9b}2J"));
+    let oversize = format_diff("", &"a\n".repeat(20_001), Path::new("activity.json"), false);
+    assert_eq!(oversize, "Diff omitted: diff exceeded the line limit of 20000\n");
+}
+#[test]
 fn test_format_diff_uses_labeled_unified_output_and_optional_color() {
     let plain = format_diff("old\n", "new\n", Path::new("activity.json"), false);
     let colored = format_diff("old\n", "new\n", Path::new("activity.json"), true);

@@ -1,5 +1,6 @@
 use crate::script;
 use crate::ui::Icon;
+use acorn_web::presentation::diff_text;
 use dioxus::prelude::*;
 
 const EDITOR_ASSETS: Asset = asset!("/assets/generated/editor");
@@ -26,6 +27,20 @@ pub(crate) fn CodeBlock(text: String, language: String, #[props(default = "Copy 
             div { class: "code-viewport",
                 pre { Code { text, language } }
                 div { class: "line-numbers", "aria-hidden": "true" }
+            }
+        }
+    }
+}
+/// Shows a change for review: its unified diff, or the complete updated text when the diff exceeds a limit.
+#[component]
+pub(crate) fn DiffReview(before: String, after: String, before_label: String, after_label: String, language: String, label: &'static str) -> Element {
+    match diff_text(&before, &after, &before_label, &after_label) {
+        | Ok(diff) => rsx! { CodeBlock { text: diff, language: "diff", label } },
+        | Err(why) => {
+            let notice = format!("The {why}, so the changes cannot be highlighted. Review the complete updated text before accepting it.");
+            rsx! {
+                p { role: "status", "{notice}" }
+                CodeBlock { text: after, language, label: "Copy updated text" }
             }
         }
     }

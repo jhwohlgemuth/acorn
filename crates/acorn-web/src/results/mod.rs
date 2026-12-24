@@ -5,7 +5,6 @@ use crate::syntax::{Code, CodeBlock, CopyButton};
 use crate::ui::{Icon, ResultTree, Route};
 use acorn_analysis::{CheckCategory, CheckSeverity};
 use acorn_core::big_o::{Exponent, Expression, LatexExpression, Term};
-use acorn_diff::unified_diff;
 use acorn_web::search::ui::SearchField;
 use acorn_web::{
     operations::Tool,
@@ -504,7 +503,9 @@ fn FormatResult(
     ondiff: Option<EventHandler<(String, String)>>,
 ) -> Element {
     let formatted = text(&value, "content").to_owned();
-    let diff = source.as_ref().map(|source| unified_diff(source, &formatted, "before", "after"));
+    let diff = source
+        .as_ref()
+        .map(|source| presentation::diff_text(source, &formatted, "before", "after"));
     let comparison = source.as_ref().map(|source| ((**source).clone(), formatted.clone()));
     rsx! {
         p { class: "status diagnostic-status", Icon { name: "check" } if value.get("changed").and_then(Value::as_bool) == Some(true) { "Formatted" } else { "Already formatted" } }
@@ -522,9 +523,11 @@ fn FormatResult(
                     if let (Some(comparison), Some(ondiff)) = (comparison.clone(), ondiff) { ondiff.call(comparison); }
                 }, Icon { name: "diff" } "Open in Compare" }
             }
-            if let Some(diff) = diff {
-                if diff.is_empty() { p { class: "muted", "No changes from the input." } }
-                else { CodeBlock { text: diff, language: "diff", label: "Copy diff" } }
+            match diff {
+                Some(Ok(diff)) if diff.is_empty() => rsx! { p { class: "muted", "No changes from the input." } },
+                Some(Ok(diff)) => rsx! { CodeBlock { text: diff, language: "diff", label: "Copy diff" } },
+                Some(Err(why)) => rsx! { p { class: "muted", "Changes are not shown: {why}." } },
+                None => rsx! {},
             }
         }
     }

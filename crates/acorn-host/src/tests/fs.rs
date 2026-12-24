@@ -94,7 +94,8 @@ fn test_selected_text_bounds_and_atomic_save() {
     let path = directory.path().join("data.json");
     super::super::fs::write_text(&path, "old").unwrap();
     assert_eq!(super::super::fs::read_text_bounded(&path, 3).unwrap(), "old");
-    assert!(super::super::fs::read_text_bounded(&path, 2).is_err());
+    let oversize = super::super::fs::read_text_bounded(&path, 2).unwrap_err();
+    assert!(oversize.to_string().contains("exceeds the size limit of 2 bytes"), "{oversize}");
     super::super::fs::write_text(&path, "new").unwrap();
     assert_eq!(super::super::fs::read_text_bounded(&path, 3).unwrap(), "new");
     std::fs::write(&path, [255]).unwrap();

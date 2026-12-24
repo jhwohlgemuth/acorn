@@ -9,7 +9,7 @@ use acorn_core::util::{constants::app::APPLICATION, MimeType};
 use acorn_core::Noul;
 use acorn_core::Untrusted;
 use acorn_schema::{
-    standard::Standard::ResearchActivityData,
+    standard::Standard::{Czml, ResearchActivityData},
     vocabulary::{VocabularyFuzzyMode, VocabularyOutcome},
 };
 use core::cell::RefCell;
@@ -508,6 +508,23 @@ fn test_preview_reports_ambiguous_sources_without_projecting() {
     );
 }
 #[test]
+fn test_preview_reports_diff_limits_instead_of_a_partial_patch() {
+    let packets = (0..6_000)
+        .map(|index| format!(r#",{{"id":"{index}","name":"Packet"}}"#))
+        .collect::<String>();
+    let scene = |name: &str| format!(r#"[{{"id":"document","name":"{name}","version":"1.0"}}{packets}]"#);
+    let target = FixPreviewTarget {
+        fix_ids: vec!["fix-0001".to_string()],
+        original: scene("Old title"),
+        proposed: scene("New title"),
+        source_format: MimeType::Json,
+        standard: Czml,
+        target: "scene.czml".to_string(),
+    };
+    let error = target.reviewed_diff().expect_err("canonical scene exceeds the line limit");
+    assert!(error.to_string().contains("diff exceeded the line limit of 20000"), "{error}");
+}
+#[test]
 fn test_preview_retains_document_changes_from_mixed_actions_and_omits_net_zero_targets() {
     let mut mixed = planned_document_fix();
     mixed.actions.push(FixAction::Manual {
@@ -536,6 +553,20 @@ fn test_preview_retains_document_changes_from_mixed_actions_and_omits_net_zero_t
         net_zero.diagnostics.first().map(|diagnostic| diagnostic.summary.as_str()),
         Some("No net document change")
     );
+}
+#[test]
+fn test_preview_source_rejects_files_over_the_input_limit() {
+    let root = tempdir().unwrap();
+    let path = root.path().join("activity.json");
+    let maximum = acorn_diff::UnifiedDiffOptions::new().max_input_bytes();
+    let length = u64::try_from(maximum).unwrap();
+    let file = fs::File::create(&path).unwrap();
+    file.set_len(length).unwrap();
+    let accepted = PreviewSource::new("activity.json", ResearchActivityData, &path);
+    file.set_len(length.saturating_add(1)).unwrap();
+    let rejected = PreviewSource::new("activity.json", ResearchActivityData, &path);
+    assert!(matches!(accepted, PreviewSource::Available { content, .. } if content.len() == maximum));
+    assert!(matches!(rejected, PreviewSource::Unavailable { message, .. } if message.contains(&format!("size limit of {maximum} bytes"))));
 }
 #[test]
 fn test_registered_recipe_registry_exposes_only_curated_vectors() {

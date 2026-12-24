@@ -2,7 +2,7 @@
 use super::selected_file;
 use crate::{
     script,
-    syntax::CodeBlock,
+    syntax::{CodeBlock, DiffReview},
     ui::{Icon, ToggleField},
 };
 use acorn_core::util::MimeType;
@@ -108,7 +108,7 @@ pub(super) fn Enrichment() -> Element {
             if let (Some((_,preview)),Some(source))=(current,selected.clone()) {
                 if let Some(content)=preview.get("content").and_then(Value::as_str) {
                     if preview.get("changed").and_then(Value::as_bool)==Some(false){p {"No content changes were returned. Review diagnostics for lookup failures or missing identifiers."}}
-                    CodeBlock {text:acorn_diff::unified_diff(&source.content,content,&source.path,"enriched-copy"),language:"diff",label:"Copy enrichment diff"}
+                    DiffReview {before:source.content.to_string(),after:content,before_label:source.path.clone(),after_label:"enriched-copy",language:MimeType::from(source.path.as_str()).file_type(),label:"Copy enrichment diff"}
                     details {summary {Icon { name: "search" } "Lookup diagnostics"}CodeBlock {text:preview.get("diagnostics").and_then(Value::as_str).unwrap_or("No diagnostics.").to_string(),language:"text",label:"Copy enrichment diagnostics"}}
                     p { "Add the accepted copy to the workspace or choose a Save destination for enriched-copy.{MimeType::from(source.path.as_str()).file_type()}." }
                     ToggleField {label:"Accept this enriched copy",checked:accepted()==identity,disabled:busy(),onchange:{let identity=identity.clone();move|value:bool|accepted.set(if value{identity.clone()}else{String::new()})}}

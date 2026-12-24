@@ -395,7 +395,10 @@ pub fn read_text_bounded(path: impl AsRef<Path>, limit: usize) -> Result<String,
                 .read_to_end(&mut bytes)
                 .and_then(|_| {
                     if bytes.len() > limit {
-                        Err(io::Error::new(io::ErrorKind::InvalidData, "Selected file exceeds the size limit"))
+                        Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            format!("Selected file exceeds the size limit of {limit} bytes"),
+                        ))
                     } else {
                         String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
                     }

@@ -11,7 +11,7 @@ use crate::io::{FromPath, InputOutput};
 use acorn_core::util::constants::app::APPLICATION;
 use acorn_core::util::{MimeType, SemanticVersion};
 use acorn_core::Location;
-use acorn_diff::unified_diff;
+use acorn_diff::UnifiedDiffOptions;
 use acorn_schema::agent::tools::ToolEffects;
 use acorn_schema::enrichment::Provider;
 use acorn_schema::standard::crosswalk::CrosswalkStandard;
@@ -144,7 +144,7 @@ pub struct FormatChange {
     pub original: String,
     /// Proposed replacement text.
     pub content: String,
-    /// Unified difference; empty when no changes are needed.
+    /// Unified difference; empty when no changes are needed, or a one-line notice when it exceeds a diff limit.
     pub diff: String,
     /// Vocabulary or conversion diagnostics.
     pub warnings: Vec<String>,
@@ -363,11 +363,13 @@ impl FormatPreviewInput {
                 };
                 formatted.map(|(before, content, warnings, conflicts, failures)| {
                     let diff_before = if self.enrich { &original } else { &before };
-                    let diff = if diff_before == &content {
-                        String::new()
-                    } else {
-                        unified_diff(diff_before, &content, &format!("a/{}", path.display()), &format!("b/{}", path.display()))
+                    let before_label = format!("a/{}", path.display());
+                    let after_label = format!("b/{}", path.display());
+                    let rendered = match diff_before == &content {
+                        | true => Ok(String::new()),
+                        | false => UnifiedDiffOptions::new().diff(diff_before, &content, &before_label, &after_label),
                     };
+                    let diff = rendered.unwrap_or_else(|why| format!("Diff omitted: {why}\n"));
                     FormatChange {
                         source: path.to_path_buf(),
                         original,

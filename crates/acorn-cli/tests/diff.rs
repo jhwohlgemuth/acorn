@@ -2,7 +2,7 @@
 //! Integration tests for semantic and similarity comparisons.
 use assert_cmd::Command;
 use serde_json::Value;
-use std::fs::write;
+use std::fs::{write, File};
 use tempfile::tempdir;
 
 fn acorn_diff() -> Command {
@@ -32,6 +32,50 @@ fn test_diff_dublin_core_compares_rdf_syntaxes_semantically() {
         .expect("Dublin Core semantic diff output");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(String::from_utf8_lossy(&output.stdout).trim().is_empty());
+}
+#[test]
+fn test_diff_oversize_input_fails_with_the_byte_limit() {
+    let directory = tempdir().expect("temporary directory");
+    let small = directory.path().join("small.txt");
+    let large = directory.path().join("large.txt");
+    write(&small, "old\n").expect("write small fixture");
+    File::create(&large)
+        .and_then(|file| file.set_len(16 * 1024 * 1024 + 1))
+        .expect("create oversize fixture");
+    [["--format", "diff"], ["--format", "json-patch"], ["--method", "exact"]]
+        .into_iter()
+        .for_each(|options| {
+            let output = acorn_diff()
+                .args([small.as_os_str(), large.as_os_str()])
+                .args(options)
+                .output()
+                .expect("oversize diff output");
+            assert!(!output.status.success(), "{options:?}");
+            assert!(output.stdout.is_empty(), "{options:?}");
+            assert!(
+                String::from_utf8_lossy(&output.stderr).contains("size limit of 16777216 bytes"),
+                "{options:?}"
+            );
+        });
+}
+#[test]
+fn test_diff_redirected_output_is_a_raw_patch() {
+    let directory = tempdir().expect("temporary directory");
+    let before = directory.path().join("before.txt");
+    let after = directory.path().join("after.txt");
+    let (old, new) = ("keep\r\nold\u{1b}[2J\rend\n", "keep\r\nnew\u{9b}m\u{202e}\n");
+    write(&before, old).expect("write before fixture");
+    write(&after, new).expect("write after fixture");
+    let output = acorn_diff()
+        .args([before.as_os_str(), after.as_os_str()])
+        .output()
+        .expect("raw diff output");
+    let labels = [format!("a/{}", before.display()), format!("b/{}", after.display())];
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        acorn_diff::unified_diff(old, new, &labels[0], &labels[1])
+    );
 }
 #[test]
 fn test_diff_semantic_default_remains_unified() {
