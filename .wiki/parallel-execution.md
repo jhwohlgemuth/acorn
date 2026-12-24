@@ -77,7 +77,6 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | ENR-01 | [Complete structured research-activity enrichment](refactors/core/research-activity-enrichment-integration.md) | discovery candidate merge |
 | ACDM-16 | [macOS acornd bundle, activation, and SSH acceptance](features/acornd-macos.md) | CI/build |
 | AUD-03 | [Resolve workspace dependency audit findings](refactors/workspace-dependency-audit.md) | CI/build |
-| ZON-01 | [Review and harden the ZON codec](refactors/zon-codec-hardening.md) | ZON codec |
 | COV-04 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | serve command tests |
 | COV-05 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | SWHID command tests |
 | COV-08 | [Close high-value CLI coverage gaps](testing/cli-coverage.md) | link command tests |

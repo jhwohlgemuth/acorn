@@ -30,7 +30,7 @@ November 26 execution: INV-01's generated `Rational` laws now cover normalizatio
 
 INV-02's Big-O generator covers comparison reversal, self-equivalence, transitivity of determined dominance, equivalent product rewrites, and arbitrary parser input. The `big_o` integration suite passed all 28 tests at its default and 4,096-case settings on November 26; strict `acorn-core` package Clippy passed. The generator remains in `crates/acorn-core/tests/big_o.rs` for INV-18.
 
-INV-03's generated JSON, JSONC, and YAML value round trips, deterministic encoding, and all unsupported `MimeType` cases passed at 4,096 cases after the owner approved `serde_json/float_roundtrip`. The saved finite-float regression remains in `crates/acorn-schema/tests/proptest-regressions/codec/value.txt`. A release microbenchmark parsing five representative float strings 5 million times took 0.082 seconds per warm run without the feature and 0.157–0.158 seconds with it; this measures only that workload. Package Clippy passed. ZON property coverage remains with ZON-06.
+INV-03's generated JSON, JSONC, and YAML value round trips, deterministic encoding, and all unsupported `MimeType` cases passed at 4,096 cases after the owner approved `serde_json/float_roundtrip`. The saved finite-float regression remains in `crates/acorn-schema/tests/proptest-regressions/codec/value.txt`. A release microbenchmark parsing five representative float strings 5 million times took 0.082 seconds per warm run without the feature and 0.157–0.158 seconds with it; this measures only that workload. Package Clippy passed. ZON has separate property coverage in its own test module.
 
 INV-09 added `proptest` as a dev-dependency in the four target crates. `cargo check --workspace` passed and `cargo tree -e normal --invert proptest` found no production dependency path. The unrelated alloc-free `acorn-core` import and impl were gated behind `alloc`; the full `make check-wasm` matrix then passed with Rustup's installed WASM compiler. Native package Clippy and formatting passed.
 
@@ -57,7 +57,7 @@ November 26 review at `3eddc62b` plus the current worktree. No tests were run fo
 - `acorn-store` now has a generated state-machine test in its own crate; `crates/acorn-daemon/src/tests/mod.rs` also covers claims, pause, reload, and history with fixed examples.
 - `Rational` (`crates/acorn-core/src/util/math/mod.rs:22`) uses `i128` with checked arithmetic and underpins `big_o::compare`. Generated laws now accompany its fixed examples.
 - Big-O has a parser and LaTeX output but no notation printer, so a parse/print round trip is impossible. `crates/acorn-core/tests/big_o.rs` lists its equivalence and transitivity cases by hand. `Dominance` is documented as a "Proven relationship" and reaches users through the CLI and WASM (`compare_big_o`, `compare_big_o_list`).
-- `codec::{decode_value, encode_value}` (`crates/acorn-schema/src/codec.rs:240`) support JSON, JSONC, YAML, and ZON. Generated tests now call them directly for JSON, JSONC, and YAML; ZON remains owned by ZON-06.
+- `codec::{decode_value, encode_value}` (`crates/acorn-schema/src/codec.rs:240`) support JSON, JSONC, YAML, and ZON. Generated tests now call them directly for JSON, JSONC, and YAML; ZON has its own generated round trips in `crates/acorn-schema/src/standard/zon/tests/mod.rs`.
 - Generated laws now cover `split_list`, `merge_unique`, `merge_unique_by`, `redact_sensitive_text`, and `expand_brace_glob` in `crates/acorn-core/src/util/alloc/mod.rs`.
 - CKAN, Invenio, Huwise, and OCP each have a generated document round trip beside fixed examples.
 - `fuzz/` (`acorn-fuzz`, its own workspace) has three targets: `location_repository`, `powerpoint`, and `research_activity`. CI job `fuzz-smoke` runs each for 5 seconds.
@@ -91,7 +91,7 @@ Each phase runs its focused tests. Workspace-wide `make lint` and `make test` st
 
 # Dependencies
 
-- [ZON codec hardening](../refactors/zon-codec-hardening.md) ZON-06 owns ZON property coverage. Add ZON to the completed codec generator after ZON-06 is removed.
+- ZON hardening landed on 2026-12-24, so ZON can now join the codec generator. Compare its numbers by value: ZON decodes whole-number floats from `1e16` as integers and writes negative zero as `0`.
 - [PID verification](pid-verification.md) PID-14 claims the CI/build lock first. INV-12 and INV-14 claim it afterwards and serialize with PID-05 and PID-11.
 - The workspace manifest and lockfile lock is released after INV-09.
 - The Verus proof of `Rational` is [PID-17](pid-verification.md#pid-17--prove-the-rational-arithmetic-core), because it changes production code. Its property-test prerequisite is satisfied.

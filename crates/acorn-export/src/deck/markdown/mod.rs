@@ -263,9 +263,9 @@ pub fn fields(markdown: &str, names: &[&str]) -> Vec<Fact> {
 fn uncommented(html: &str) -> (String, usize) {
     let mut pieces = html.split("<!--");
     let before = pieces.next().unwrap_or_default().to_string();
-    pieces.fold((before, 0), |(shown, count), piece| {
-        let after = piece.split_once("-->").map(|(_, after)| after).unwrap_or_default();
-        (shown + after, count.saturating_add(1))
+    pieces.fold((before, 0), |(mut shown, count), piece| {
+        shown.push_str(piece.split_once("-->").map(|(_, after)| after).unwrap_or_default());
+        (shown, count.saturating_add(1))
     })
 }
 /// Fenced diagram sources in reading order, each with its nearest heading.

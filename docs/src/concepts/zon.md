@@ -11,7 +11,24 @@ contact{email:researcher@example.org,name:Researcher}
 
 The portable `acorn_schema::standard::zon` codec emits a deterministic strict profile: object keys and table columns are sorted, booleans use `T` and `F`, null uses `null`, line endings are LF, and output has no trailing whitespace or final newline. Decoding also accepts the selected aliases used by the pinned TypeScript reference implementation, including `@N` root-table headers, single-quoted strings, exponent numbers, and case-insensitive boolean and null aliases. Encoding always returns to the canonical form.
 
-ACORN's profile is pinned to upstream commit [`1b5917dbbf254ba11fb217a378d8ea05a17598d2`](https://github.com/ZON-Format/zon-TS/commit/1b5917dbbf254ba11fb217a378d8ea05a17598d2). It supports JSON primitives, objects, arrays, compound arrays, and uniform-object tables. It rejects the separate labeled v2 syntax and enforces bounded document, line, depth, array, and object sizes.
+ACORN's profile is pinned to upstream commit [`1b5917dbbf254ba11fb217a378d8ea05a17598d2`](https://github.com/ZON-Format/zon-TS/commit/1b5917dbbf254ba11fb217a378d8ea05a17598d2). It supports JSON primitives, objects, arrays, compound arrays, and uniform-object tables. It rejects the separate labeled v2 syntax, duplicate object keys, and duplicate table columns.
+
+ZON does not mark whole-number floats. ACORN writes a float such as `1e16` as `10000000000000000`, which decodes as an integer with the same numeric value. Negative zero is written as `0`.
+
+## Limits and errors
+
+Encoding and decoding enforce the same limits, so any value that encodes can be decoded again:
+
+| Limit | Value | Code |
+|---|---|---|
+| Document size | 100 MiB | `E301` |
+| Line length | 1 MiB | `E302` |
+| Array items or table rows | 1,000,000 | `E303` |
+| Object keys or table columns | 100,000 | `E304` |
+| Nesting depth | 100 | `E103` |
+| Table column names, counted once per row across all tables | 1 GiB | `E301` |
+
+A decoding error reports a stable code. Syntax errors also report the one-based line and column in the original document, counting blank lines and counting columns in Unicode characters. When a document has several syntax errors, the first one the decoder reaches is reported.
 
 For `tests/fixtures/data/valid_project/index.json`, the compact JSON data is 3,018 bytes, canonical ZON is 3,302 bytes, and the checked-in pretty JSON is 4,385 bytes. These are byte-size comparisons only; token counts depend on the selected model and tokenizer.
 

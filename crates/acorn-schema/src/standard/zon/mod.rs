@@ -22,12 +22,14 @@ const LIMITS: Limits = Limits {
     document_bytes: MAX_DOCUMENT_BYTES,
     line_bytes: MAX_LINE_BYTES,
     object_keys: MAX_OBJECT_KEYS,
+    table_name_bytes: MAX_TABLE_NAME_BYTES,
 };
 const MAX_ARRAY_ITEMS: usize = 1_000_000;
 const MAX_DEPTH: usize = 100;
 const MAX_DOCUMENT_BYTES: usize = 100 * 1024 * 1024;
 const MAX_LINE_BYTES: usize = 1024 * 1024;
 const MAX_OBJECT_KEYS: usize = 100_000;
+const MAX_TABLE_NAME_BYTES: usize = 1024 * 1024 * 1024;
 /// Stable error code emitted by the pinned ZON profile.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ZonErrorCode {
@@ -75,6 +77,7 @@ struct Limits {
     document_bytes: usize,
     line_bytes: usize,
     object_keys: usize,
+    table_name_bytes: usize,
 }
 /// Error returned while encoding or decoding ZON data.
 #[derive(Builder, Clone, Debug, Eq, PartialEq)]
@@ -84,6 +87,35 @@ pub struct ZonError {
     column: Option<usize>,
     context: Option<String>,
     line: Option<usize>,
+}
+impl Limits {
+    fn check_depth(self, depth: usize) -> Result<(), ZonErrorCode> {
+        match depth > self.depth {
+            | true => Err(E103),
+            | false => Ok(()),
+        }
+    }
+    fn check_items(self, items: usize) -> Result<(), ZonErrorCode> {
+        match items > self.array_items {
+            | true => Err(E303),
+            | false => Ok(()),
+        }
+    }
+    fn check_keys(self, keys: usize) -> Result<(), ZonErrorCode> {
+        match keys > self.object_keys {
+            | true => Err(E304),
+            | false => Ok(()),
+        }
+    }
+    /// Check the bytes of column names in all tables of a document, counting each name once per row.
+    ///
+    /// A table header states its names once, but every decoded row owns a copy of them.
+    fn check_table_names(self, bytes: usize) -> Result<(), ZonErrorCode> {
+        match bytes > self.table_name_bytes {
+            | true => Err(E301),
+            | false => Ok(()),
+        }
+    }
 }
 impl core::error::Error for ZonError {}
 impl fmt::Display for ZonError {
@@ -212,22 +244,26 @@ fn validate_encoded(source: &str, limits: Limits) -> Result<(), ZonError> {
     }
 }
 fn validate_value(value: &Value, depth: usize, limits: Limits) -> Result<(), ZonError> {
-    match depth > limits.depth {
-        | true => Err(ZonError::from(E103)),
-        | false => match value {
-            | Value::Array(values) if values.len() > limits.array_items => Err(ZonError::from(E303)),
-            | Value::Array(values) => values.iter().try_for_each(|value| validate_value(value, depth + 1, limits)),
-            | Value::Object(fields) if fields.len() > limits.object_keys => Err(ZonError::from(E304)),
-            | Value::Object(fields) => fields.iter().try_for_each(|(key, value)| match key.is_empty() {
-                | true => Err(ZonError::from(E104)),
-                | false => rules::zon(key)
-                    .map_err(|_| ZonError::from(E101))
-                    .and_then(|()| validate_value(value, depth + 1, limits)),
-            }),
-            | Value::String(value) => rules::zon(value).map_err(|_| ZonError::from(E101)),
-            | _ => Ok(()),
-        },
-    }
+    limits.check_depth(depth).map_err(ZonError::from).and_then(|()| match value {
+        | Value::Array(values) => {
+            let items = limits.check_items(values.len()).map_err(ZonError::from);
+            items.and_then(|()| values.iter().try_for_each(|value| validate_value(value, depth + 1, limits)))
+        }
+        | Value::Object(fields) => {
+            let keys = limits.check_keys(fields.len()).map_err(ZonError::from);
+            keys.and_then(|()| {
+                fields.iter().try_for_each(|(key, value)| match key.is_empty() {
+                    | true => Err(ZonError::from(E104)),
+                    | false => {
+                        let key = rules::zon(key).map_err(|_| ZonError::from(E101));
+                        key.and_then(|()| validate_value(value, depth + 1, limits))
+                    }
+                })
+            })
+        }
+        | Value::String(value) => rules::zon(value).map_err(|_| ZonError::from(E101)),
+        | _ => Ok(()),
+    })
 }
 
 #[cfg(test)]

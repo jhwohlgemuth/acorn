@@ -5,7 +5,7 @@ use acorn_acre::{AcreSchemaVersion, WorkflowAction};
 use acorn_analysis::{
     check_readability_for_text, check_readability_for_text_with_threshold, readability::ReadabilityType, CheckCategory, CheckSeverity, FairEvidence,
 };
-use acorn_core::prelude::{vec, ToString, Vec};
+use acorn_core::prelude::{format, vec, ToString, Vec};
 use acorn_core::util::{MarkdownSupport, MimeType, ToProse};
 use acorn_schema::codec::DocumentCodec;
 use acorn_schema::hardware::Memory;

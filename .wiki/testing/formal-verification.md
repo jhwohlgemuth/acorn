@@ -25,7 +25,7 @@ This Epic is complete when both child plans are retired: the Big-O dominance ver
 - [Invariant tests and Lean proofs for portable algorithms](invariant-verification.md) — codec and Big-O parse fuzz targets, the pinned Lean toolchain, and Lean soundness proofs for Big-O verdicts linked to Rust through generated vectors.
 - [Consolidate and verify portable PID algorithms](pid-verification.md) — the Verus toolchain and portable checksum crate, production-connected ORCID/ISNI, ISBN, ROR and ARK/NOID proofs, shared PID parsing helpers, the curated Miri target, and the `Rational` proof (PID-17).
 
-No other plan currently claims formal proof work. [ZON codec hardening](../refactors/zon-codec-hardening.md) adds property, conformance and fuzz tests only; link it here only if it takes on proofs.
+No other plan currently claims formal proof work.
 
 # Current coordination
 

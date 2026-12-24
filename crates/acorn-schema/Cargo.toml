@@ -66,6 +66,10 @@ tokio = { workspace = true, features = ["macros", "rt"] }
 name = "vocabulary"
 harness = false
 
+[[bench]]
+name = "zon"
+harness = false
+
 [features]
 default = ["std"]
 core = ["acorn-core/core"]
