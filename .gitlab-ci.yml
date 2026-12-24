@@ -309,81 +309,6 @@ test-rubric:
     # Error-severity findings on lines a merge request changes fail the job.
     - if [ "$CI_PIPELINE_SOURCE" = merge_request_event ]; then make rubric-check RUBRIC_BASE="$CI_MERGE_REQUEST_DIFF_BASE_SHA"; fi
 
-# RADS v1 reference suite (`make ontology`): OWL 2 RL profile, entailment, SHACL and the 66
-# migration mappings. Java, ROBOT, uv and Python are CI-only tools; nothing here enters a binary.
-test-ontology:
-  stage: test
-  # Temurin 25.0.5+8 JRE on Ubuntu Noble, pinned by multi-arch index digest.
-  image: eclipse-temurin:25.0.5_8-jre-noble@sha256:23481dc33a759b79d62814ceb1ec27a0d1a84da9d7aab0609577427176fbb1b7
-  tags:
-    - amd64
-  timeout: 20 minutes
-  variables:
-    UV_VERSION: "0.12.10"
-    UV_SHA256_X86_64: 173d95a0c32d18c896c46ba6fafbf3cf9c14ab74b033f81b76c883ef492a976b
-    UV_SHA256_AARCH64: 9ff6b9d4665edcdd3a88dcc73cd1eb641754deb927f14e8c62ebfde6bf4f5f5e
-    UV_PYTHON: "3.12.8"
-    UV_PYTHON_PREFERENCE: only-managed
-    UV_CACHE_DIR: $CI_PROJECT_DIR/.cache/uv
-    UV_PYTHON_INSTALL_DIR: $CI_PROJECT_DIR/.cache/uv-python
-    # Must equal ROBOT_SHA256 in scripts/qa/ontology.py; the script below fails on a mismatch.
-    ROBOT_SHA256: 53cd275c8e4c0dad1fc2c1c34174876795cd7d6b6926e1444adcbb0cb3c7ab26
-  cache:
-    # The runner re-verifies the cached jar's SHA-256 before every use.
-    - key: robot-$ROBOT_SHA256
-      paths:
-        - target/ontology/
-    - key:
-        files:
-          - scripts/qa/ontology.py.lock
-        prefix: uv-$UV_VERSION-python-$UV_PYTHON
-      paths:
-        - .cache/uv/
-        - .cache/uv-python/
-  rules:
-    - if: $CI_COMMIT_TAG
-      when: never
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      changes:
-        - .gitlab-ci.yml
-        - Makefile
-        - crates/acorn-schema/src/knowledge/**/*
-        - crates/acorn-schema/src/standard/rads/ontology/**/*
-        - docs/src/_assets/ontology/**/*
-        - scripts/qa/**/*
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  before_script:
-    - command -v make >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes make)
-    - |
-      case "$(uname -m)" in
-        x86_64|amd64) uv_arch=x86_64; uv_sha256="$UV_SHA256_X86_64" ;;
-        aarch64|arm64) uv_arch=aarch64; uv_sha256="$UV_SHA256_AARCH64" ;;
-        *) echo "Unsupported uv architecture: $(uname -m)" >&2; exit 1 ;;
-      esac
-      uv_asset="uv-${uv_arch}-unknown-linux-gnu"
-      mkdir -p target/tools/uv
-      curl -fsSL --retry 3 "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${uv_asset}.tar.gz" -o "target/tools/uv/${uv_asset}.tar.gz"
-      echo "${uv_sha256}  target/tools/uv/${uv_asset}.tar.gz" | sha256sum --check --strict -
-      tar -xzf "target/tools/uv/${uv_asset}.tar.gz" -C target/tools/uv --strip-components=1
-    - export PATH="${CI_PROJECT_DIR}/target/tools/uv:${PATH}"
-    - grep -Fxq "ROBOT_SHA256 = \"${ROBOT_SHA256}\"" scripts/qa/ontology.py || (echo "ROBOT_SHA256 in .gitlab-ci.yml does not match scripts/qa/ontology.py" >&2; exit 1)
-    - java -version
-    - uv --version
-    - uv python install "${UV_PYTHON}"
-  script:
-    - |
-      set -o pipefail
-      mkdir -p target/ontology
-      make ontology 2>&1 | tee target/ontology-report.log
-    # Each of the four checks must report its own PASS line.
-    - test "$(grep -c '^PASS  ' target/ontology-report.log)" -eq 4
-  artifacts:
-    name: "ontology-${CI_PIPELINE_ID}-${CI_JOB_ID}"
-    paths:
-      - target/ontology-report.log
-    expire_in: 30 days
-    when: always
-
 # --------------------------------------------------------- extended-test ----
 
 fuzz-smoke:
@@ -421,6 +346,80 @@ fuzz-smoke:
     - timeout --foreground --kill-after=30 180 cargo "+${NIGHTLY_TOOLCHAIN}" fuzz run --fuzz-dir fuzz location_repository fuzz/corpus/location_repository -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1
     - timeout --foreground --kill-after=30 180 cargo "+${NIGHTLY_TOOLCHAIN}" fuzz run --fuzz-dir fuzz powerpoint fuzz/corpus/powerpoint -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1
     - timeout --foreground --kill-after=30 180 cargo "+${NIGHTLY_TOOLCHAIN}" fuzz run --fuzz-dir fuzz rads fuzz/corpus/research_activity -- -max_total_time=5 -rss_limit_mb=2048 -timeout=5 -print_final_stats=1
+
+# RADS v1 reference suite (`make ontology`): OWL 2 RL profile, entailment, SHACL and the 66
+# migration mappings. Java, ROBOT, uv and Python are CI-only tools; nothing here enters a binary.
+test-ontology:
+  stage: extended-test
+  # Temurin 25.0.5+8 JRE on Ubuntu Noble, pinned by multi-arch index digest.
+  image: eclipse-temurin:25.0.5_8-jre-noble@sha256:23481dc33a759b79d62814ceb1ec27a0d1a84da9d7aab0609577427176fbb1b7
+  tags:
+    - amd64
+  timeout: 20 minutes
+  variables:
+    UV_VERSION: "0.12.10"
+    UV_SHA256_X86_64: 173d95a0c32d18c896c46ba6fafbf3cf9c14ab74b033f81b76c883ef492a976b
+    UV_SHA256_AARCH64: 9ff6b9d4665edcdd3a88dcc73cd1eb641754deb927f14e8c62ebfde6bf4f5f5e
+    UV_PYTHON: "3.12.8"
+    UV_PYTHON_PREFERENCE: only-managed
+    UV_CACHE_DIR: $CI_PROJECT_DIR/.cache/uv
+    UV_PYTHON_INSTALL_DIR: $CI_PROJECT_DIR/.cache/uv-python
+    # Must equal ROBOT_SHA256 in scripts/qa/ontology.py; the script below fails on a mismatch.
+    ROBOT_SHA256: 53cd275c8e4c0dad1fc2c1c34174876795cd7d6b6926e1444adcbb0cb3c7ab26
+  cache:
+    # The runner re-verifies the cached jar's SHA-256 before every use.
+    - key: robot-$ROBOT_SHA256
+      paths:
+        - target/ontology/
+    - key:
+        files:
+          - scripts/qa/ontology.py.lock
+        prefix: uv-$UV_VERSION-python-$UV_PYTHON
+      paths:
+        - .cache/uv/
+        - .cache/uv-python/
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - .gitlab-ci.yml
+        - Makefile
+        - crates/acorn-schema/src/knowledge/**/*
+        - crates/acorn-schema/src/standard/rads/ontology/**/*
+        - docs/src/_assets/ontology/**/*
+        - scripts/qa/**/*
+  before_script:
+    - (command -v curl && command -v make) >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes ca-certificates curl make)
+    - |
+      case "$(uname -m)" in
+        x86_64|amd64) uv_arch=x86_64; uv_sha256="$UV_SHA256_X86_64" ;;
+        aarch64|arm64) uv_arch=aarch64; uv_sha256="$UV_SHA256_AARCH64" ;;
+        *) echo "Unsupported uv architecture: $(uname -m)" >&2; exit 1 ;;
+      esac
+      uv_asset="uv-${uv_arch}-unknown-linux-gnu"
+      mkdir -p target/tools/uv
+      curl -fsSL --retry 3 "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${uv_asset}.tar.gz" -o "target/tools/uv/${uv_asset}.tar.gz"
+      echo "${uv_sha256}  target/tools/uv/${uv_asset}.tar.gz" | sha256sum --check --strict -
+      tar -xzf "target/tools/uv/${uv_asset}.tar.gz" -C target/tools/uv --strip-components=1
+    - export PATH="${CI_PROJECT_DIR}/target/tools/uv:${PATH}"
+    - grep -Fxq "ROBOT_SHA256 = \"${ROBOT_SHA256}\"" scripts/qa/ontology.py || (echo "ROBOT_SHA256 in .gitlab-ci.yml does not match scripts/qa/ontology.py" >&2; exit 1)
+    - java -version
+    - uv --version
+    - uv python install "${UV_PYTHON}"
+  script:
+    - |
+      set -o pipefail
+      mkdir -p target/ontology
+      make ontology 2>&1 | tee target/ontology-report.log
+    # Each of the four checks must report its own PASS line.
+    - test "$(grep -c '^PASS  ' target/ontology-report.log)" -eq 4
+  artifacts:
+    name: "ontology-${CI_PIPELINE_ID}-${CI_JOB_ID}"
+    paths:
+      - target/ontology-report.log
+    expire_in: 30 days
+    when: always
 
 test-desktop:
   extends: .rust-test-native

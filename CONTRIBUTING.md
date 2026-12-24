@@ -269,7 +269,7 @@ The [Rust projection](./crates/acorn-schema/src/standard/rads/ontology/mod.rs) e
 
 #### Ontology checks in CI
 
-The `test-ontology` job in [`.gitlab-ci.yml`](./.gitlab-ci.yml) runs `make ontology` on every default-branch pipeline. It also runs for merge requests that change ontology assets, `scripts/qa/`, the `Makefile`, `.gitlab-ci.yml`, the Rust projection under `crates/acorn-schema/src/standard/rads/ontology/` or `crates/acorn-schema/src/knowledge/`. The job pins its tools:
+The `test-ontology` job in [`.gitlab-ci.yml`](./.gitlab-ci.yml) runs `make ontology` in the `extended-test` stage, for merge requests and default-branch pipelines that change ontology assets, `scripts/qa/`, the `Makefile`, `.gitlab-ci.yml`, the Rust projection under `crates/acorn-schema/src/standard/rads/ontology/` or `crates/acorn-schema/src/knowledge/`. The job pins its tools:
 
 - Java: the Temurin 25.0.5 JRE image, by digest.
 - uv: version 0.12.10, verified against the SHA-256 recorded in the job.
