@@ -9,11 +9,20 @@ cargo-fuzz = true
 
 [dependencies]
 acorn-core = { path = "../crates/acorn-core" }
+acorn-diff = { path = "../crates/acorn-diff" }
 acorn-lib = { path = "../crates/acorn-lib", features = ["powerpoint"] }
 acorn-schema = { path = "../crates/acorn-schema" }
+json-patch = "4.2.0"
 libfuzzer-sys = "0.4"
 serde_json = "1"
 serde_norway = "0.9.42"
+
+[[bin]]
+name = "diff"
+path = "fuzz_targets/diff.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "location_repository"

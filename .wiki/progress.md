@@ -1013,15 +1013,17 @@ Git commit message: Add bounded raster catalog images and complete local Researc
 
 Git commit message: Complete browser and gather URN support and require mintable RAD identifiers
 
-## Implementation — acorn-diff hardening (DIF)
+## Implementation — acorn-diff hardening (complete; plan retired)
 
-- Plan: `.wiki/refactors/acorn-diff-resource-and-api-hardening.md`; active phase: none; state: in progress.
-- Authorized scope: DIF-02 to DIF-05, DIF-08 and DIF-09, then DIF-10 and INV-13 (cloud thread, 2026-12-17). DIF-11 (CI) was excluded.
-- Baseline and local work: `824f9db` on main; commits `344bbf5`..`71482db` on `claude/project-thread-6tjjg4` (PR 9), touching only `crates/acorn-diff/src/`.
-- Verified state: see the plan's "Implemented contract" section for commands and results.
-- Remaining work: DIF-06 and DIF-13 ready; DIF-07 after DIF-06; DIF-11 after DIF-07; DIF-12 last.
-- Blockers: none. The unified default is 20,000 lines per input (owner decision, 2026-12-17).
-- Next action: DIF-06, migrating `acorn-lib` semantic diff and fix previews to `JsonDiffOptions::diff` and `UnifiedDiffOptions::diff`.
+- Plan: retired 2026-12-24 after its library, CLI, line-terminator, fuzz/benchmark and documentation phases. Two gaps outside the planned write sets were closed too: the uncovered intake, format, MCP, WASM and browser callers, and the `dhat` development dependency.
+- Baseline and local work: `45bc647c`; everything is uncommitted on `agent/zealous-dubinsky-8cac33`. A code review found seven issues, all fixed.
+- Durable record: `docs/src/packages/acorn-diff.md` (limits, output rules, measurements), `ARCHITECTURE.md`, and the tests beside each caller.
+- Verified (2026-12-24, Windows): `acorn-diff` tests in default, alloc-only and `preserve_order` configurations; `cargo clippy --workspace --no-deps --all-features --all-targets -- -D warnings`; `make check-wasm`; `make design-check`; `make web-pages` and `make web-test-pages` at `/acorn`; a 60-second fuzz run (516,691 inputs, no failure) of the target with a manifest reduced to its own dependencies, because building the full fuzz crate exceeded a 12 GB container. Four new tests were shown to fail when their fixes were reverted.
+- `cargo nextest run`: 4,251 of 4,253 passed. `acorn-core::untrusted_ui` timed out on a cold build and passes alone. `io::mcp::tests::server::test_bundle_is_deterministic_and_structurally_valid` fails on Windows because `zip` 9.9.0 reports entry mode 0664 instead of 0644; this work does not touch the bundle code, its test or `zip`.
+- Not run: the CI `fuzz-smoke` job with the new target, and the browser's oversized-diff notice in a live host panel.
+- Next action: none for DIF. The Windows bundle modes need an owner.
+
+Git commit message: Bound and escape every diff, and fuzz the portable diff crate
 
 ## Implementation — Published workspace design system
 

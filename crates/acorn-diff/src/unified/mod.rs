@@ -1,11 +1,10 @@
 use crate::{DiffError, Limit, MissingNewlineHint, UnifiedDiffOptions};
-use alloc::{
-    borrow::Cow,
-    string::{String, ToString},
-};
+use alloc::{string::String, vec::Vec};
 use core::fmt::{self, Write as _};
 use similar::TextDiff;
 
+/// Marks a rendered line that has no line feed in its input.
+const MISSING_NEWLINE_MARKER: &str = "\\ No newline at end of file\n";
 /// Forwards text to a sink until the next segment would pass `maximum` bytes.
 struct BoundedWriter<'sink, W: ?Sized> {
     exceeded: bool,
@@ -64,6 +63,8 @@ impl UnifiedDiffOptions {
     }
     /// Streams a unified line diff of `before` and `after` into `sink` within these limits.
     ///
+    /// Only `\n` ends a line, as in LF-based patch tools: `\r\n` stays intact and a lone `\r` is ordinary content.
+    ///
     /// Labels are escaped onto one physical line: backslash becomes `\\`, tab, line feed and carriage return become
     /// `\t`, `\n` and `\r`, other C0 controls and DEL become `\xHH`, and C1 controls become `\u{HH}`. Other Unicode
     /// is kept. Changed content is written byte for byte, so the output is a valid patch but is not safe to print to a
@@ -105,26 +106,36 @@ impl UnifiedDiffOptions {
         after_label: &str,
         sink: &mut W,
     ) -> Result<(), DiffError> {
-        let text = TextDiff::from_lines(before, after);
-        let before_label = escape_label(before_label);
-        let after_label = escape_label(after_label);
-        let hint = self.missing_newline_hint == MissingNewlineHint::Show;
+        let before_lines = before.split_inclusive('\n').collect::<Vec<_>>();
+        let after_lines = after.split_inclusive('\n').collect::<Vec<_>>();
+        let alignment = TextDiff::configure().diff_slices(&before_lines, &after_lines);
+        let marker = match self.missing_newline_hint {
+            | MissingNewlineHint::Omit => "",
+            | MissingNewlineHint::Show => MISSING_NEWLINE_MARKER,
+        };
         let mut writer = BoundedWriter {
             exceeded: false,
             maximum: self.max_output_bytes,
             sink,
             written: 0,
         };
-        let written = fmt::write(
-            &mut writer,
-            format_args!(
-                "{}",
-                text.unified_diff()
-                    .context_radius(self.context_radius)
-                    .missing_newline_hint(hint)
-                    .header(&before_label, &after_label)
-            ),
-        );
+        let written = alignment
+            .unified_diff()
+            .context_radius(self.context_radius)
+            .iter_hunks()
+            .enumerate()
+            .try_for_each(|(index, hunk)| {
+                let labels = match index {
+                    | 0 => write!(writer, "--- {}\n+++ {}\n", EscapedLabel(before_label), EscapedLabel(after_label)),
+                    | _ => Ok(()),
+                };
+                labels.and_then(|()| writeln!(writer, "{}", hunk.header())).and_then(|()| {
+                    hunk.iter_changes().try_for_each(|change| match change.value().ends_with('\n') {
+                        | true => write!(writer, "{}{}", change.tag(), change.value()),
+                        | false => write!(writer, "{}{}\n{marker}", change.tag(), change.value()),
+                    })
+                })
+            });
         match (written, writer.exceeded) {
             | (Ok(()), _) => Ok(()),
             | (Err(_), true) => Err(Limit::OutputBytes.exceeded(self.max_output_bytes)),
@@ -143,14 +154,6 @@ pub fn unified_diff(before: &str, after: &str, before_label: &str, after_label: 
         .with_max_output_bytes(usize::MAX)
         .diff(before, after, before_label, after_label)
         .unwrap_or_default()
-}
-/// Escapes header-forging and terminal-control characters in a unified-diff label.
-fn escape_label(label: &str) -> Cow<'_, str> {
-    let needs_escape = label.chars().any(|character| character == '\\' || character.is_control());
-    match needs_escape {
-        | true => Cow::Owned(EscapedLabel(label).to_string()),
-        | false => Cow::Borrowed(label),
-    }
 }
 
 #[cfg(test)]

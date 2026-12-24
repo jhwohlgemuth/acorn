@@ -53,12 +53,10 @@ fn apply_unified(before: &str, patch: &str) -> String {
 fn exceeded(limit: Limit, maximum: usize) -> DiffError {
     DiffError::LimitExceeded { limit, maximum }
 }
-/// Generates line content without line terminators.
-///
-/// A lone carriage return is excluded: `similar` treats it as a line break, which LF-only patch tools do not (see the
-/// DIF plan's lone-CR finding).
+/// Generates line content without line feeds; a lone carriage return is ordinary content.
 fn line_text() -> impl Strategy<Value = String> {
-    vec(prop_oneof![Just('a'), Just('b'), Just(' '), Just('\t'), Just('é'), Just('☃')], 0..4).prop_map(|characters| characters.into_iter().collect())
+    let character = prop_oneof![Just('a'), Just('b'), Just(' '), Just('\t'), Just('\r'), Just('é'), Just('☃')];
+    vec(character, 0..4).prop_map(|characters| characters.into_iter().collect())
 }
 /// Generates multi-line text with LF or CRLF endings and an optional missing final newline.
 fn multiline_text() -> impl Strategy<Value = String> {
@@ -69,7 +67,7 @@ fn multiline_text() -> impl Strategy<Value = String> {
             .collect::<String>();
         match trailing {
             | true => text,
-            | false => text.trim_end_matches(['\r', '\n']).into(),
+            | false => text.strip_suffix('\n').unwrap_or(&text).into(),
         }
     })
 }
@@ -221,9 +219,16 @@ fn test_includes_labels_hunk_and_missing_newline_hint() {
     assert!(output.contains("\\ No newline at end of file"));
 }
 #[test]
-fn test_lone_carriage_return_is_a_line_break() {
+fn test_lone_carriage_return_at_end_of_input_gets_missing_newline_hint() {
+    let output = unified_diff("a\r", "b\r", "a", "b");
+    let marker = "\\ No newline at end of file\n";
+    assert_eq!(output, format!("--- a\n+++ b\n@@ -1 +1 @@\n-a\r\n{marker}+b\r\n{marker}"));
+    assert_eq!(apply_unified("a\r", &output), "b\r");
+}
+#[test]
+fn test_lone_carriage_return_is_line_content() {
     let output = unified_diff("a\rb\n", "a\rc\n", "a", "b");
-    assert_eq!(output, "--- a\n+++ b\n@@ -1,2 +1,2 @@\n a\r-b\n+c\n");
+    assert_eq!(output, "--- a\n+++ b\n@@ -1 +1 @@\n-a\rb\n+a\rc\n");
 }
 #[test]
 fn test_reports_failing_sink() {

@@ -1,6 +1,6 @@
 //! Same-standard semantic comparison for supplied ACORN content
 use acorn_core::util::{MarkdownDecode, MarkdownSupport, MimeType};
-use acorn_diff::{unified_diff, DiffValue, JsonPatch};
+use acorn_diff::{DiffError, JsonDiffOptions, JsonPatch, Limit, UnifiedDiffOptions};
 use acorn_schema::{
     codec::DocumentCodec,
     pid::raid,
@@ -42,6 +42,8 @@ pub enum SemanticDiff {
 /// Failure to perform a requested semantic comparison.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SemanticDiffError {
+    /// Input, traversal or output exceeded a default [`acorn_diff`] limit.
+    Limit(DiffError),
     /// Content could not be parsed as the selected standard.
     Parse {
         /// Input label.
@@ -123,10 +125,22 @@ impl SemanticDiff {
     ///
     /// Automatic unified comparison falls back to a raw text diff when semantic detection or parsing is unavailable.
     /// Explicit-standard and JSON Patch comparisons return the semantic error instead.
+    ///
+    /// Every path is bounded by the defaults of [`UnifiedDiffOptions`] and [`JsonDiffOptions`]. Each input is checked
+    /// against [`UnifiedDiffOptions::max_input_bytes`] before it is parsed. Exceeding any limit returns
+    /// [`SemanticDiffError::Limit`]; it never falls back to a raw text diff. Equal texts need no alignment, so they give
+    /// an empty unified diff at any line count.
     pub fn compare(before: &DiffInput<'_>, after: &DiffInput<'_>, format: DiffFormat, standard: Option<Standard>) -> Result<Self, SemanticDiffError> {
-        let semantic = Self::compare_semantic(before, after, format, standard);
+        let maximum = UnifiedDiffOptions::new().max_input_bytes();
+        let limit = Limit::InputBytes;
+        let semantic = match before.content.len().max(after.content.len()) > maximum {
+            | true => Err(SemanticDiffError::Limit(DiffError::LimitExceeded { limit, maximum })),
+            | false => Self::compare_semantic(before, after, format, standard),
+        };
         match (format, standard, semantic) {
-            | (DiffFormat::Unified, None, Err(_)) => Ok(Self::Unified(unified_diff(before.content, after.content, before.label, after.label))),
+            | (DiffFormat::Unified, None, Err(why)) if !matches!(why, SemanticDiffError::Limit(_)) => {
+                Self::unified(before.content, after.content, before.label, after.label)
+            }
             | (_, _, result) => result,
         }
     }
@@ -155,17 +169,28 @@ impl SemanticDiff {
                 }),
             })
             .and_then(|(standard, before_value, after_value)| match format {
-                | DiffFormat::JsonPatch => Ok(Self::JsonPatch(before_value.diff(&after_value))),
+                | DiffFormat::JsonPatch => {
+                    let patch = JsonDiffOptions::new().diff(&before_value, &after_value);
+                    patch.map(Self::JsonPatch).map_err(SemanticDiffError::Limit)
+                }
                 | DiffFormat::Unified => standard
                     .render_pair(&before_value, &after_value, &before.media_type)
-                    .map(|(left, right)| Self::Unified(unified_diff(&left, &right, before.label, after.label))),
+                    .and_then(|(left, right)| Self::unified(&left, &right, before.label, after.label)),
             })
+    }
+    fn unified(before: &str, after: &str, before_label: &str, after_label: &str) -> Result<Self, SemanticDiffError> {
+        let diff = match before == after {
+            | true => Ok(String::new()),
+            | false => UnifiedDiffOptions::new().diff(before, after, before_label, after_label),
+        };
+        diff.map(Self::Unified).map_err(SemanticDiffError::Limit)
     }
 }
 impl Error for SemanticDiffError {}
 impl fmt::Display for SemanticDiffError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            | Self::Limit(error) => write!(formatter, "could not compare content: {error}"),
             | Self::Parse { label, message } => write!(formatter, "could not parse {label}: {message}"),
             | Self::Serialize(message) => write!(formatter, "could not serialize canonical content: {message}"),
             | Self::StandardMismatch { before, after } => write!(formatter, "standards do not match: {before} and {after}"),

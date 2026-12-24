@@ -14,7 +14,11 @@ use crate::{
 };
 use acorn_core::util::{suffix, MimeType};
 use acorn_core::Untrusted;
-use acorn_host::fs::{read_text, SafePath};
+use acorn_diff::UnifiedDiffOptions;
+use acorn_host::{
+    fs::{read_text_bounded, SafePath},
+    terminal::stdout_text,
+};
 use acorn_schema::standard::Standard;
 use color_eyre::eyre::{eyre, Report};
 use serde::Serialize;
@@ -382,6 +386,8 @@ impl FixReport {
 }
 impl PreviewSource {
     /// Read one checked source for preview projection.
+    ///
+    /// Reads at most [`UnifiedDiffOptions::max_input_bytes`] by default; a larger file is unavailable.
     #[must_use]
     pub fn new(target: &str, standard: Standard, path: &Path) -> Self {
         path.metadata()
@@ -392,7 +398,7 @@ impl PreviewSource {
                     .then_some(())
                     .ok_or_else(|| format!("Preview source is not a regular file — {}", path.display()))
             })
-            .and_then(|()| read_text(path).map_err(|why| why.to_string()))
+            .and_then(|()| read_text_bounded(path, UnifiedDiffOptions::new().max_input_bytes()).map_err(|why| why.to_string()))
             .map(|content| Self::Available {
                 source_format: MimeType::from_path_or_content(path, &content),
                 content,
@@ -427,6 +433,6 @@ fn diagnostic(fix_ids: Vec<String>, message: impl Into<String>, summary: impl In
 }
 fn write_stdout(value: impl Into<String>) {
     let mut stdout = io::stdout().lock();
-    let _ = stdout.write_all(value.into().as_bytes());
+    let _ = stdout.write_all(stdout_text(value.into()).as_bytes());
     let _ = stdout.flush();
 }

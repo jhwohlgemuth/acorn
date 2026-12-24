@@ -637,6 +637,26 @@ fn test_test_command() {
     }
 }
 #[test]
+fn test_text_diff_changes_escape_controls_and_mark_every_line() {
+    let changes = text_diff_changes_with_color("a\u{1b}[2J\nsame", "b\rc\nsame", false);
+    assert_eq!(
+        changes,
+        vec![
+            (similar::ChangeTag::Delete, "- a\\u{1b}[2J\n".to_string()),
+            (similar::ChangeTag::Insert, "+ b\\rc\n".to_string()),
+            (similar::ChangeTag::Equal, "  same\n".to_string()),
+        ]
+    );
+}
+#[test]
+fn test_text_diff_changes_replace_oversize_input_with_a_notice() {
+    let maximum = acorn_diff::UnifiedDiffOptions::new().max_lines();
+    let (accepted, rejected) = ("a\n".repeat(maximum), "a\n".repeat(maximum.saturating_add(1)));
+    assert_eq!(text_diff_changes_with_color("", &accepted, false).len(), maximum);
+    let notice = text_diff_changes_with_color("", &rejected, false);
+    assert!(matches!(notice.as_slice(), [(similar::ChangeTag::Equal, line)] if line.contains("Diff omitted") && line.contains("20000 lines")));
+}
+#[test]
 fn test_text_diff_changes_without_color_has_no_ansi_sequences() {
     let changes = text_diff_changes_with_color("old\n", "new\n", false);
     assert_eq!(

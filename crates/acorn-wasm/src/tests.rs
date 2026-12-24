@@ -244,6 +244,18 @@ fn test_crosswalk_same_format_and_auto_target() {
         .contains("cannot be converted"));
 }
 #[test]
+fn test_diff_content_reports_exceeded_limits() {
+    let lines = "a\n".repeat(20_001);
+    assert_eq!(diff("", &lines, "unified").unwrap_err(), "diff exceeded the line limit of 20000");
+    let equal = diff(&lines, &lines, "unified").unwrap();
+    assert!(matches!(equal, ContentDiffResult::Unified { changed: false, diff } if diff.is_empty()));
+    let operations = format!("[{}0]", "0,".repeat(100_000));
+    assert_eq!(
+        diff("[]", &operations, "json-patch").unwrap_err(),
+        "diff exceeded the operation limit of 100000"
+    );
+}
+#[test]
 fn test_diff_content_supports_unified_and_json_patch_modes() {
     let unified = diff("before\n", "after\n", "unified").unwrap();
     assert!(matches!(unified, ContentDiffResult::Unified { changed: true, .. }));

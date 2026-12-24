@@ -15,6 +15,12 @@ Semantic mode accepts `diff` (`unified` is an alias) and `json-patch`. A standar
 
 For Dublin Core, semantic mode decodes native graph JSON, JSON-LD, RDF/XML, and Turtle into the same normalized graph before comparison. Equivalent RDF in different syntaxes produces an empty diff. Unified output uses the first file's syntax; JSON Patch operates on ACORN's canonical graph JSON representation.
 
+### Limits and output
+
+Each file is limited to 16 MiB in both modes, and a larger file is rejected without being read completely. Unified comparison also stops at 20,000 lines per side, counted after canonical formatting, unless both sides are equal, and JSON Patch stops at 100,000 operations. An exceeded limit is an error that names the limit; ACORN never prints a partial patch or falls back to another comparison.
+
+Redirected or piped output is the raw patch, byte for byte. When standard output is a terminal, control characters and Unicode bidirectional overrides are shown as escapes such as `\u{1b}`, so compared content cannot control the terminal. Redirect the output to a file if you intend to apply it.
+
 ## Similarity comparison
 
 Files remain the default operands:

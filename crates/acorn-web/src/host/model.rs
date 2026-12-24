@@ -1,7 +1,7 @@
 //! Reviewable configuration export for existing local models.
 use crate::{
     script,
-    syntax::CodeBlock,
+    syntax::{CodeBlock, DiffReview},
     ui::{ChoiceField, Icon, ToggleField},
 };
 use dioxus::prelude::*;
@@ -50,7 +50,7 @@ pub(super) fn Models() -> Element {
                     if let Some(review) = value.get("review").and_then(Value::as_str) {
                         p {"Settings: " code {{value.get("path").and_then(Value::as_str).unwrap_or_default()}}}
                         p {"Backup: " code {{value.get("backup").and_then(Value::as_str).unwrap_or_default()}}}
-                        CodeBlock {text:acorn_diff::unified_diff(value.get("before").and_then(Value::as_str).unwrap_or_default(),content,filename,"updated-settings"),language:"diff",label:"Copy settings diff"}
+                        DiffReview {before:value.get("before").and_then(Value::as_str).unwrap_or_default(),after:content,before_label:filename,after_label:"updated-settings",language:if filename.ends_with("yaml")||filename.ends_with("yml"){"yaml"}else{"json"},label:"Copy settings diff"}
                         if value.get("changed").and_then(Value::as_bool)==Some(false) {p {"The selected settings already match this configuration."}}
                         else {
                             ToggleField {label:"Apply this exact update and preserve the original backup",checked:consent()==review,disabled:busy(),onchange:{let review=review.to_string();move|value:bool|consent.set(if value{review.clone()}else{String::new()})}}

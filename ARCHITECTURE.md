@@ -80,7 +80,7 @@ Code should import from the narrowest prelude that matches its behavior: `prelud
 
 ### `acorn-diff`
 
-`acorn-diff` owns alloc-only unified-text and deterministic RFC 6902 transformations. It accepts strings or `serde_json::Value` instances, performs no file access, and has no dependency on another ACORN crate. Same-standard parsing, canonical serialization, and fallback policy remain in `acorn-lib::analyzer::diff`.
+`acorn-diff` owns alloc-only unified-text and deterministic RFC 6902 transformations. It accepts strings or `serde_json::Value` instances, performs no file access, and has no dependency on another ACORN crate. Same-standard parsing, canonical serialization, and fallback policy remain in `acorn-lib::analyzer::diff`. First-party callers use the bounded `JsonDiffOptions` and `UnifiedDiffOptions` entry points. Changed content stays raw in its output; hosts escape it for display with `acorn_host::terminal`.
 
 ### `acorn-export`
 

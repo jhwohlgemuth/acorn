@@ -71,6 +71,29 @@ async fn test_acre_native_preview_rejects_oversized_input() {
     assert!(input.preview(root.path(), true).await.is_err());
     assert_eq!(fs::read_to_string(root.path().join(".acorn.json")).expect("unchanged source"), source);
 }
+#[tokio::test]
+async fn test_apply_writes_content_when_its_diff_exceeds_a_limit() {
+    let root = tempdir().expect("temporary root");
+    let models = (0..20_001).map(|index| format!("acme/model-{index}")).collect::<Vec<_>>();
+    fs::write(root.path().join(".acorn.json"), json!({ "models": models }).to_string()).expect("large fixture");
+    let input = FormatPreviewInput {
+        input: InputReference::File(PathBuf::from(".acorn.json")),
+        standard: FormatStandard::ApplicationConfigurationResearchEnablement,
+        ..cff_input()
+    };
+    let preview = input.clone().preview(root.path(), true).await.expect("preview without a diff");
+    let change = preview.changes.first().expect("one change");
+    assert_eq!(change.diff, "Diff omitted: diff exceeded the line limit of 20000\n");
+    let apply = FormatApplyInput {
+        input,
+        destination: PathBuf::from("formatted.json"),
+        overwrite: false,
+    };
+    let applied = apply.apply(root.path(), true).await.expect("large format apply");
+    assert!(applied.applied);
+    let written = fs::read_to_string(root.path().join("formatted.json")).expect("formatted file");
+    assert_eq!(written, change.content);
+}
 #[test]
 fn test_crosswalk_preview_surfaces_loss_warnings_and_invalid_input_does_not_write() {
     let root = tempdir().expect("temporary root");

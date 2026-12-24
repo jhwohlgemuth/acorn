@@ -16,7 +16,7 @@ phase_budget_hours: 5
 
 # Currency review — 2026-12-01
 
-Scope: `Existing property tests`, `fuzz/fuzz_targets/`, `diff API`, `Makefile`, `proof-project inventory`; overlapping history through `b8579271` and the existing uncommitted tree. The earlier law-test phases are pruned and their tests remain. Fuzz has RAD/location/PowerPoint targets; the additional codec/Big-O targets and Lean project are absent. INV-13's unified-diff apply-oracle laws landed on 2026-12-17 (PR 9); they pin a lone-CR divergence that DIF-13 owns. Passing Rust tests do not substitute for missing proof artifacts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
+Scope: `Existing property tests`, `fuzz/fuzz_targets/`, `diff API`, `Makefile`, `proof-project inventory`; overlapping history through `b8579271` and the existing uncommitted tree. The earlier law-test phases are pruned and their tests remain. Fuzz has diff/RAD/location/PowerPoint/TOML targets; the additional codec/Big-O targets and Lean project are absent. INV-13's unified-diff apply-oracle laws landed on 2026-12-17 (PR 9) and have covered lone carriage returns since 2026-12-23. Passing Rust tests do not substitute for missing proof artifacts. Source/fixture inspection is distinguished from executed checks in the root portfolio review.
 
 # Goal
 

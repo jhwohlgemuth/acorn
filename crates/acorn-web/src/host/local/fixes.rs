@@ -1,7 +1,7 @@
 //! Source-bound non-Needle fix review and explicit creation of a separate local copy.
 use crate::{
     script,
-    syntax::CodeBlock,
+    syntax::{CodeBlock, DiffReview},
     ui::{ChoiceField, Icon, ToggleField},
 };
 use acorn_core::util::MimeType;
@@ -115,7 +115,7 @@ pub(super) fn Fixes() -> Element {
             }
             if let (Some(proposal),Some(source))=(proposal,selected.clone()){
                 if let Some(proposed)=proposal.get("proposed").and_then(Value::as_str){
-                    CodeBlock {text:acorn_diff::unified_diff(&source.content,proposed,&source.path,&copy_name),language:"diff",label:"Copy proposed diff"}
+                    DiffReview {before:source.content.to_string(),after:proposed,before_label:source.path.clone(),after_label:copy_name.clone(),language:MimeType::from(source.path.as_str()).file_type(),label:"Copy proposed diff"}
                     details {summary {Icon { name: "filecheck" } "Rationale and provenance"}CodeBlock {text:serde_json::to_string_pretty(proposal.get("fix").unwrap_or(&Value::Null)).unwrap_or_default(),language:"json",label:"Copy fix provenance"}}
                     ToggleField {label:"Accept this exact change as a separate copy",checked:accept()==acceptance,disabled:busy(),onchange:{let acceptance=acceptance.clone();move|v:bool|accept.set(if v{acceptance.clone()}else{String::new()})}}
                     button {disabled:busy()||accept()!=acceptance,onclick:{let source=source.clone();let proposed=proposed.to_string();let acceptance=acceptance.clone();let copy_name=copy_name.clone();move |_|{

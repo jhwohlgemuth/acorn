@@ -9,9 +9,9 @@ use acorn::io::api::webhooks::store::OperationQueue;
 use acorn::io::api::Configuration;
 use acorn::io::config::ApplicationConfiguration;
 use acorn_core::util::MimeType;
-use acorn_diff::unified_diff;
+use acorn_diff::UnifiedDiffOptions;
 use acorn_host::fs::file_checksum;
-use acorn_host::terminal::Label;
+use acorn_host::terminal::{stdout_text, Label};
 use acorn_schema::validation::Validate;
 use clap_verbosity_flag::Verbosity;
 use color_eyre::eyre::{eyre, Result};
@@ -237,15 +237,15 @@ pub fn inspect(config: &Path, batch_id: &str, verbose: &Verbosity) -> Result<()>
             inspection.projects.iter().for_each(|project| {
                 println!("Project {} -> {} ({})", project.project_id, project.destination.display(), project.state);
                 println!("Base: {}  Final: {}", project.base_digest, project.final_digest);
-                print!(
-                    "{}",
-                    unified_diff(
-                        &project.base_content,
-                        &project.proposed_content,
-                        &format!("a/{}", project.destination.display()),
-                        &format!("b/{}", project.destination.display())
-                    )
-                );
+                let before_label = format!("a/{}", project.destination.display());
+                let after_label = format!("b/{}", project.destination.display());
+                let (base, proposed) = (&project.base_content, &project.proposed_content);
+                let rendered = match base == proposed {
+                    | true => Ok(String::new()),
+                    | false => UnifiedDiffOptions::new().diff(base, proposed, &before_label, &after_label),
+                };
+                let diff = rendered.unwrap_or_else(|why| format!("Diff omitted: {why}\n"));
+                print!("{}", stdout_text(diff));
             });
         }
     })

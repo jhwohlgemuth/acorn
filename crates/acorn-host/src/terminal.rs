@@ -1,6 +1,8 @@
 //! Small terminal presentation primitives.
+use core::iter::once;
 #[cfg(feature = "terminal")]
 use owo_colors::{OwoColorize, Style};
+use std::io::{self, IsTerminal};
 
 /// Shared logging labels with optional terminal styling.
 pub struct Label;
@@ -174,5 +176,43 @@ impl LabelStyle {
     #[cfg(not(feature = "terminal"))]
     fn present(self, value: String) -> String {
         value
+    }
+}
+/// Replace characters that could control a terminal with visible escapes such as `\u{1b}`.
+///
+/// Newlines, tabs and the carriage return of a `\r\n` pair are kept; every other control character and each Unicode
+/// bidirectional embedding, override or isolate character is escaped. Unlike
+/// [`TerminalText`](acorn_core::TerminalText), nothing is dropped, so a reviewer can see what a diff changes.
+///
+/// ```
+/// use acorn_host::terminal::escape_controls;
+///
+/// assert_eq!(escape_controls("+\u{1b}[2Jnew\r\n"), "+\\u{1b}[2Jnew\r\n");
+/// ```
+#[must_use]
+pub fn escape_controls(text: &str) -> String {
+    let following = text.chars().skip(1).map(Some).chain(once(None));
+    text.chars()
+        .zip(following)
+        .fold(String::with_capacity(text.len()), |mut output, (character, next)| {
+            let layout = matches!((character, next), ('\n' | '\t', _) | ('\r', Some('\n')));
+            let bidirectional = matches!(character, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            match (character.is_control() && !layout, bidirectional) {
+                | (false, false) => output.push(character),
+                | (true, _) => output.extend(character.escape_default()),
+                | (_, true) => output.extend(character.escape_unicode()),
+            }
+            output
+        })
+}
+/// Prepare machine-readable text for standard output.
+///
+/// A terminal receives the [`escape_controls`] view. Pipes and files receive `text` unchanged, so a redirected patch
+/// stays applicable.
+#[must_use]
+pub fn stdout_text(text: String) -> String {
+    match io::stdout().is_terminal() {
+        | true => escape_controls(&text),
+        | false => text,
     }
 }

@@ -2,6 +2,7 @@
 use crate::operations::Tool;
 use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails};
 use acorn_core::util::MimeType;
+use acorn_diff::{DiffError, UnifiedDiffOptions};
 use core::cmp::Reverse;
 use serde_json::Value;
 use strum::IntoEnumIterator;
@@ -94,6 +95,18 @@ pub fn diff_counts(diff: &str) -> (usize, usize) {
                 removed.saturating_add(usize::from(line.starts_with('-'))),
             )
         })
+}
+/// Render a unified diff for display; equal texts give an empty diff.
+///
+/// # Errors
+///
+/// Returns [`DiffError::LimitExceeded`] when the comparison exceeds a default `acorn-diff` limit. A caller that asks for
+/// acceptance of the change must then show the change in another way.
+pub fn diff_text(before: &str, after: &str, before_label: &str, after_label: &str) -> Result<String, DiffError> {
+    match before == after {
+        | true => Ok(String::new()),
+        | false => UnifiedDiffOptions::new().diff(before, after, before_label, after_label),
+    }
 }
 /// Produce the user-facing artifact rather than the result envelope when supported.
 pub fn export(tool: Tool, value: &Value) -> Export {
