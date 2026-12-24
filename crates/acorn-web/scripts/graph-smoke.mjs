@@ -508,9 +508,14 @@ try {
     const sortControlBox = await page.locator('.graph-sort-control .skip-check-choices').boundingBox();
     const neighborhoodControlBox = await page.locator('.graph-neighborhood-choices').boundingBox();
     const radiusControlBox = await radiusInput.boundingBox();
-    assert.ok(Math.abs(sortControlBox.y - neighborhoodControlBox.y) < 2 && Math.abs(sortControlBox.y - radiusControlBox.y) < 2, 'last-row controls align at the top');
+    assert.ok(Math.abs(sortControlBox.y - neighborhoodControlBox.y) < 2 && Math.abs(sortControlBox.y - radiusControlBox.y) < 2, `last-row controls align at the top (${sortControlBox.y}, ${neighborhoodControlBox.y}, ${radiusControlBox.y})`);
     assert.ok(Math.abs(sortControlBox.y + sortControlBox.height - neighborhoodControlBox.y - neighborhoodControlBox.height) < 2 && Math.abs(sortControlBox.y + sortControlBox.height - radiusControlBox.y - radiusControlBox.height) < 3, `last-row controls align at the bottom (${sortControlBox.height}, ${neighborhoodControlBox.height}, ${radiusControlBox.height})`);
     assert.ok(Math.abs(sortBox.width - radiusBox.width) < 20, 'Focus radius is about the width of Sort entities');
+    // System fonts differ in width, so widen the labels to stand in for a wide one.
+    const wideLabels = await page.addStyleTag({ content: '.graph-display-controls .field > span { letter-spacing: 2px }' });
+    const [wideSortTop, wideRadiusTop] = [(await page.locator('.graph-sort-control .skip-check-choices').boundingBox()).y, (await radiusInput.boundingBox()).y];
+    assert.ok(Math.abs(wideSortTop - wideRadiusTop) < 2, `last-row controls stay aligned under a wide font (${wideSortTop}, ${wideRadiusTop})`);
+    await wideLabels.evaluate(element => element.remove());
     assert.ok(await page.locator('.graph-neighborhood-choices').evaluate(element => element.classList.contains('vocabulary-choices')), 'Neighborhood reuses the Review Settings choice styling');
     assert.equal(await page.locator('.graph-neighborhood-choices button').count(), 2, 'Neighborhood offers two choices');
     assert.ok((await page.locator('.graph-legend').boundingBox()).y >= (await page.locator('.graph-visual').boundingBox()).y + (await page.locator('.graph-visual').boundingBox()).height, 'expanded Settings keeps legend below canvas');
