@@ -10,9 +10,12 @@ use acorn::{
     },
     io::{
         config::FilterSet,
+        database::{schema::Table, Database},
         document::{SourceDocument, SourceDocuments},
         enrichment::Enrich,
-        files_all_with_max_depth, files_from_gitlab_merge_request, remove_fields, ApiResult, Fingerprint, PathExt,
+        files_all_with_max_depth, files_from_gitlab_merge_request,
+        gather::{extraction::Field, pipeline::Extraction},
+        remove_fields, ApiResult, Fingerprint, PathExt,
     },
 };
 use acorn_analysis::{check_err, CheckBatch, CheckCategory};
@@ -21,23 +24,36 @@ use acorn_host::fs::file_uri_to_path;
 use color_eyre::eyre::eyre;
 use core::iter::once;
 use futures::future::join_all;
+use itertools::Itertools;
+use serde_json::json;
 use std::{
     fs::remove_file,
     path::{Path, PathBuf},
 };
 
+mod scrape;
+
+pub(crate) use scrape::Scrape;
+
 trait Process {
-    async fn process(self, load_checks: CheckBatch, failures: Vec<String>, options: &Options, resolved: Option<Records>) -> ApiResult<()>;
+    async fn process(self, load_checks: CheckBatch, failures: Vec<String>, options: &Options, gathered: Gathered) -> ApiResult<()>;
 }
 enum Input {
     Documents {
         values: Vec<ApiResult<SourceDocument>>,
-        resolved: Option<Records>,
+        gathered: Gathered,
     },
     Remote(Vec<RemoteSearchResponse>),
 }
+/// Results obtained while loading inputs, before analysis and persistence.
+#[derive(Default)]
+struct Gathered {
+    extractions: Vec<Extraction>,
+    resolved: Option<Records>,
+}
 impl Process for SourceDocuments {
-    async fn process(self, load_checks: CheckBatch, failures: Vec<String>, options: &Options, resolved: Option<Records>) -> ApiResult<()> {
+    async fn process(self, load_checks: CheckBatch, failures: Vec<String>, options: &Options, gathered: Gathered) -> ApiResult<()> {
+        let Gathered { extractions, resolved } = gathered;
         let output_policy = GatherOutputPolicy::from(options);
         let DiscoveryExtension {
             citation_format,
@@ -62,9 +78,14 @@ impl Process for SourceDocuments {
         let (candidate_results, persistence_checks) = if *no_local_database {
             (Vec::new(), CheckBatch::empty())
         } else {
-            let history_checks = discoveries.persist(database_path);
-            let (candidate_results, candidate_checks) = discoveries.persist_candidates(*fuzzy, database_path);
-            (candidate_results, history_checks.combine(candidate_checks))
+            let (candidates, checks) = discoveries.admit(*fuzzy, database_path);
+            let database = Database::<Table>::from_path(database_path.clone());
+            let (stored, failed): (Vec<_>, Vec<_>) = extractions.iter().map(|value| value.persist(&database)).partition_result();
+            let failed = failed.iter().map(|why| check_err!(CheckCategory::Schema, message: why.to_string()));
+            (
+                candidates.into_iter().chain(stored.into_iter().flatten()).collect(),
+                checks.combine(failed.collect()),
+            )
         };
         let (analysis_checks, temporary_paths) = discoveries.analyze(options).await;
         let checks = load_checks
@@ -76,7 +97,8 @@ impl Process for SourceDocuments {
         });
         let report = Report::new(checks.as_slice(), discoveries, inputs)
             .with_candidates(candidate_results)
-            .with_citation_format(*citation_format);
+            .with_citation_format(*citation_format)
+            .with_extractions(extractions);
         let report = if options.extension.drafts {
             report.with_drafts(*fuzzy, None)
         } else {
@@ -87,7 +109,7 @@ impl Process for SourceDocuments {
 }
 async fn execute(input: Input, options: &Options) -> ApiResult<()> {
     match (input, options.extension.remote.as_ref()) {
-        | (Input::Documents { values, resolved }, _) => process(values, resolved, options).await,
+        | (Input::Documents { values, gathered }, _) => process(values, gathered, options).await,
         | (Input::Remote(responses), Some(remote)) => remote.process(responses, options),
         | (Input::Remote(_), None) => Err(eyre!("Missing remote gather request")),
     }
@@ -119,9 +141,9 @@ fn is_excluded(value: &str, options: &Options) -> bool {
     });
     output || database
 }
-async fn prepare(options: &Options) -> ApiResult<Prepared<Input>> {
-    match options.extension.remote.as_ref() {
-        | Some(remote) => remote
+async fn prepare(options: &Options, scrape: Option<&Scrape>) -> ApiResult<Prepared<Input>> {
+    match (options.extension.remote.as_ref(), scrape) {
+        | (Some(remote), _) => remote
             .fetch(options.extension.resolve, options.common.offline)
             .await
             .and_then(|responses| {
@@ -147,7 +169,11 @@ async fn prepare(options: &Options) -> ApiResult<Prepared<Input>> {
                     .map(|entries| Prepared::new(Input::Remote(responses), Fingerprint::from_entries(entries)))
                     .map_err(Into::into)
             }),
-        | None => prepare_documents(options).await,
+        | (None, Some(scrape)) => match scrape.load(&options.extension.input, options.common.offline).await {
+            | Ok((values, extractions)) => prepare_values(values, extractions, options.extension.resolve).await,
+            | Err(why) => Err(why),
+        },
+        | (None, None) => prepare_documents(options).await,
     }
 }
 async fn prepare_documents(options: &Options) -> ApiResult<Prepared<Input>> {
@@ -207,33 +233,7 @@ async fn prepare_documents(options: &Options) -> ApiResult<Prepared<Input>> {
                                 .collect::<Vec<_>>();
                             let loaded = join_all(expanded.iter().map(|value| SourceDocument::load(value.as_str(), offline))).await;
                             let values = items.into_iter().chain(loaded).collect::<Vec<_>>();
-                            let entries = values
-                                .iter()
-                                .enumerate()
-                                .map(|(index, value)| match value {
-                                    | Ok(document) => (
-                                        format!("{}:{}:{}", document.source, document.format, index),
-                                        document.content.as_bytes().to_vec(),
-                                    ),
-                                    | Err(why) => (format!("error:{index}"), why.to_string().into_bytes()),
-                                })
-                                .collect::<Vec<_>>();
-                            let resolved = match resolve {
-                                | true => {
-                                    let sources = values.iter().filter_map(|value| value.as_ref().ok().cloned()).collect::<Vec<_>>();
-                                    Some(Records::from(sources).resolve().await)
-                                }
-                                | false => None,
-                            };
-                            match resolved.as_ref() {
-                                | Some(records) => serde_json::to_value(records)
-                                    .map(|value| remove_fields(value, &["observed_at"]))
-                                    .and_then(|value| serde_json::to_vec(&value))
-                                    .map(|content| entries.into_iter().chain([("<resolved>".to_string(), content)]).collect())
-                                    .map_err(color_eyre::Report::from),
-                                | None => Ok(entries),
-                            }
-                            .map(|entries| Prepared::new(Input::Documents { values, resolved }, Fingerprint::from_entries(entries)))
+                            prepare_values(values, Vec::new(), *resolve).await
                         }
                         | Err(why) => Err(why),
                     }
@@ -242,13 +242,54 @@ async fn prepare_documents(options: &Options) -> ApiResult<Prepared<Input>> {
         }
     }
 }
-async fn process(values: Vec<ApiResult<SourceDocument>>, resolved: Option<Records>, options: &Options) -> ApiResult<()> {
+/// Resolve identifiers when asked and fingerprint everything that can change the report.
+async fn prepare_values(values: Vec<ApiResult<SourceDocument>>, extractions: Vec<Extraction>, resolve: bool) -> ApiResult<Prepared<Input>> {
+    let entries = values
+        .iter()
+        .enumerate()
+        .map(|(index, value)| match value {
+            | Ok(document) => (
+                format!("{}:{}:{}", document.source, document.format, index),
+                document.content.as_bytes().to_vec(),
+            ),
+            | Err(why) => (format!("error:{index}"), why.to_string().into_bytes()),
+        })
+        .collect::<Vec<_>>();
+    let extracted = extractions.iter().map(|value| {
+        let unresolved = value.unresolved().into_iter().map(Field::path).collect::<Vec<_>>();
+        (
+            format!("{}:fields", value.source().final_uri),
+            json!([value.data(), unresolved]).to_string().into_bytes(),
+        )
+    });
+    let entries = entries.into_iter().chain(extracted).collect::<Vec<_>>();
+    let resolved = match resolve {
+        | true => {
+            let sources = values.iter().filter_map(|value| value.as_ref().ok().cloned()).collect::<Vec<_>>();
+            Some(Records::from(sources).resolve().await)
+        }
+        | false => None,
+    };
+    match resolved.as_ref() {
+        | Some(records) => serde_json::to_value(records)
+            .map(|value| remove_fields(value, &["observed_at"]))
+            .and_then(|value| serde_json::to_vec(&value))
+            .map(|content| entries.into_iter().chain([("<resolved>".to_string(), content)]).collect())
+            .map_err(color_eyre::Report::from),
+        | None => Ok(entries),
+    }
+    .map(|entries| {
+        let gathered = Gathered { extractions, resolved };
+        Prepared::new(Input::Documents { values, gathered }, Fingerprint::from_entries(entries))
+    })
+}
+async fn process(values: Vec<ApiResult<SourceDocument>>, gathered: Gathered, options: &Options) -> ApiResult<()> {
     match options.extension.enrich && options.common.offline {
         | true => Err(eyre!("--enrich cannot be used with --offline")),
-        | false => process_available(values, resolved, options).await,
+        | false => process_available(values, gathered, options).await,
     }
 }
-async fn process_available(values: Vec<ApiResult<SourceDocument>>, resolved: Option<Records>, options: &Options) -> ApiResult<()> {
+async fn process_available(values: Vec<ApiResult<SourceDocument>>, gathered: Gathered, options: &Options) -> ApiResult<()> {
     let (enrich, format) = (options.extension.enrich, options.extension.format);
     let load_checks = values
         .iter()
@@ -269,10 +310,10 @@ async fn process_available(values: Vec<ApiResult<SourceDocument>>, resolved: Opt
                 | false => Err(eyre!("Enrichment completed with {} provider failure(s)", failures.len())),
             }
         }
-        | false => sources.process(load_checks, failures, options, resolved).await,
+        | false => sources.process(load_checks, failures, options, gathered).await,
     }
 }
-pub async fn run(options: Options, watch: Option<WatchOptions>) -> ApiResult<()> {
+pub(crate) async fn run(options: Options, watch: Option<WatchOptions>, scrape: Option<Scrape>) -> ApiResult<()> {
     match watch {
         | Some(watch) => {
             let has_remote_input = options
@@ -288,9 +329,16 @@ pub async fn run(options: Options, watch: Option<WatchOptions>) -> ApiResult<()>
                 || has_remote_input;
             let roots = options.extension.roots();
             let watch = WatchOptions { network, ..watch };
-            watch::run("gather", &roots, watch, || prepare(&options), |input| execute(input, &options)).await
+            watch::run(
+                "gather",
+                &roots,
+                watch,
+                || prepare(&options, scrape.as_ref()),
+                |input| execute(input, &options),
+            )
+            .await
         }
-        | None => match prepare(&options).await {
+        | None => match prepare(&options, scrape.as_ref()).await {
             | Ok(prepared) => execute(prepared.value, &options).await,
             | Err(why) => Err(why),
         },

@@ -321,6 +321,31 @@ fn test_raw_format_silently_returns_nonzero_for_load_failures() {
     assert!(output.stderr.is_empty());
 }
 #[test]
+fn test_scrape_refuses_offline_mode_and_private_addresses() {
+    for (mode, message) in [(vec!["--offline"], "unavailable offline"), (vec![], "non-public address")] {
+        let output = Command::cargo_bin("acorn")
+            .unwrap()
+            .args(mode)
+            .args([
+                "--no-local-database",
+                "gather",
+                "http://127.0.0.1:9/",
+                "--scrape",
+                "--selector",
+                "title=h1",
+            ])
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(message),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+#[test]
 fn test_terse_format_suppresses_discovery_table() {
     let output = Command::cargo_bin("acorn")
         .unwrap()

@@ -1532,6 +1532,41 @@ Directory inputs are searched recursively. Use `--max-depth 1` to search only di
 * `--citation-format <FORMAT>` — Citation format used for resolved DOI lines
 * `-s`, `--standard <STANDARD>` — Metadata standard to validate against
 * `--text <TEXT>` — Literal text to inspect; may be repeated
+* `--scrape` — Extract research activity fields from HTML pages with explicit CSS selectors.
+
+   Every INPUT must be an HTTP or HTTPS page URL. Private network addresses are refused and standard input is not read.
+* `--selector <FIELD=CSS>` — Map one field to a CSS selector; may be repeated for different fields.
+
+   Fields: title, subtitle, sections.achievement, sections.approach, sections.capabilities, sections.challenge, sections.impact, sections.mission
+
+   Example: --selector "title=h1.project-title"
+* `--attribute <FIELD=NAME>` — Read an HTML attribute instead of the text of a selected field.
+
+   Example: --selector "title=meta[name='citation_title']" --attribute "title=content"
+* `--require <FIELD>` — Fail when a selected field has no value; may be repeated
+* `--inference <PROVIDER>` — Ask a model to propose values for required fields that selectors left empty.
+
+   Sends the text of each incomplete page to the provider. Proposals are reported but never saved to the local database.
+
+  Possible values:
+  - `ollama`:
+    Call an Ollama server through its OpenAI-compatible HTTP API
+  - `openai`:
+    Call an OpenAI-compatible HTTP endpoint
+
+* `--model <MODEL>` — Model used with `--inference`
+* `--base-url <URL>` — OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`
+* `--endpoint-mode <MODE>` — OpenAI-compatible endpoint shape
+
+  Possible values:
+  - `chat-completions`:
+    Use `POST /v1/chat/completions`
+  - `responses`:
+    Use `POST /v1/responses`
+
+* `--timeout <DURATION>` — Maximum time for each model request, up to 10 minutes
+
+  Default value: `30s`
 * `-v`, `--verbose` — Increase logging verbosity
 * `-q`, `--quiet` — Decrease logging verbosity
 

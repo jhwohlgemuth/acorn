@@ -63,7 +63,7 @@ use serde_json::Value;
 
 mod inference;
 
-pub use inference::{Client, InferenceError};
+pub use inference::{Client, Generation, InferenceError};
 
 const RESPONSE_SCHEMA_NAME: &str = "acorn_response";
 
@@ -111,12 +111,18 @@ struct ChatChoice {
 }
 #[derive(Clone, Debug, Serialize)]
 struct ChatCompletionRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_tokens: Option<u32>,
     messages: Vec<ChatMessageRequest>,
     model: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     response_format: Option<ChatResponseFormat>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seed: Option<u64>,
     store: bool,
     stream: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temperature: Option<f64>,
 }
 #[derive(Clone, Debug, Deserialize)]
 struct ChatCompletionResponse {
@@ -227,9 +233,13 @@ struct ResponsesOutput {
 #[derive(Clone, Debug, Serialize)]
 struct ResponsesRequest {
     input: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_output_tokens: Option<u32>,
     model: String,
     store: bool,
     stream: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    temperature: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     text: Option<ResponsesText>,
 }

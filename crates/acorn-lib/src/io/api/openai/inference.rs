@@ -24,9 +24,9 @@ trait Decode {
     fn decode(self, mode: EndpointMode, schema: Option<&Value>, selected_model: &str) -> Result<InferenceResult, InferenceError>;
 }
 trait InferenceRequestExt {
-    fn build(&self, mode: EndpointMode, model: &str, structured_output: bool) -> Result<Value, InferenceError>;
-    fn build_chat(&self, model: &str, structured_output: bool) -> Result<Value, InferenceError>;
-    fn build_responses(&self, model: &str, structured_output: bool) -> Result<Value, InferenceError>;
+    fn build(&self, mode: EndpointMode, model: &str, structured_output: bool, generation: Generation) -> Result<Value, InferenceError>;
+    fn build_chat(&self, model: &str, structured_output: bool, generation: Generation) -> Result<Value, InferenceError>;
+    fn build_responses(&self, model: &str, structured_output: bool, generation: Generation) -> Result<Value, InferenceError>;
 }
 /// Typed failure returned by OpenAI-compatible inference.
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -82,6 +82,7 @@ pub struct Client {
     backend_name: &'static str,
     #[with(skip)]
     capabilities: InferenceCapabilities,
+    generation: Generation,
     #[with(skip)]
     mode: EndpointMode,
     #[with(skip)]
@@ -89,6 +90,16 @@ pub struct Client {
     offline: bool,
     #[with(skip)]
     options: Options,
+}
+/// Sampling settings sent with every request; an absent value leaves the endpoint's default in place.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Generation {
+    /// Largest number of output tokens.
+    pub max_output_tokens: Option<u32>,
+    /// Sampling seed; the Responses API has no seed, so a request in that mode is rejected.
+    pub seed: Option<u64>,
+    /// Sampling temperature.
+    pub temperature: Option<f64>,
 }
 struct ValidatedRequest {
     loopback: bool,
@@ -142,6 +153,7 @@ impl Client {
                 structured_output: false,
                 tools: false,
             },
+            generation: Generation::default(),
             mode,
             model: model.into(),
             offline: false,
@@ -159,7 +171,7 @@ impl Client {
     pub async fn infer_checked(&self, request: &InferenceRequest) -> Result<InferenceResult, InferenceError> {
         match validate_response_schema(request.response_schema.as_ref()).and_then(|()| self.validate_request(request)) {
             | Err(why) => Err(why),
-            | Ok(validated) => match request.build(self.mode, &validated.model, self.capabilities.structured_output) {
+            | Ok(validated) => match request.build(self.mode, &validated.model, self.capabilities.structured_output, self.generation) {
                 | Err(why) => Err(why),
                 | Ok(body) => match serde_json::to_string(&body)
                     .map(|body| self.options.clone().with_body(body))
@@ -231,6 +243,7 @@ impl fmt::Debug for Client {
         formatter
             .debug_struct("Client")
             .field("capabilities", &self.capabilities)
+            .field("generation", &self.generation)
             .field("mode", &self.mode)
             .field("offline", &self.offline)
             .finish()
@@ -310,13 +323,16 @@ impl InferenceFinishReason {
     }
 }
 impl InferenceRequestExt for InferenceRequest {
-    fn build(&self, mode: EndpointMode, model: &str, structured_output: bool) -> Result<Value, InferenceError> {
+    fn build(&self, mode: EndpointMode, model: &str, structured_output: bool, generation: Generation) -> Result<Value, InferenceError> {
         match mode {
-            | EndpointMode::ChatCompletions => self.build_chat(model, structured_output),
-            | EndpointMode::Responses => self.build_responses(model, structured_output),
+            | EndpointMode::ChatCompletions => self.build_chat(model, structured_output, generation),
+            | EndpointMode::Responses if generation.seed.is_some() => Err(InferenceError::InvalidRequest(
+                "the Responses API does not accept a sampling seed".to_string(),
+            )),
+            | EndpointMode::Responses => self.build_responses(model, structured_output, generation),
         }
     }
-    fn build_chat(&self, model: &str, structured_output: bool) -> Result<Value, InferenceError> {
+    fn build_chat(&self, model: &str, structured_output: bool, generation: Generation) -> Result<Value, InferenceError> {
         let response_format = self
             .response_schema
             .as_ref()
@@ -326,26 +342,31 @@ impl InferenceRequestExt for InferenceRequest {
                 kind: "json_schema",
             });
         serde_json::to_value(ChatCompletionRequest {
+            max_tokens: generation.max_output_tokens,
             messages: vec![ChatMessageRequest {
                 content: self.prompt.body.clone(),
                 role: "user",
             }],
             model: model.to_string(),
             response_format,
+            seed: generation.seed,
             store: false,
             stream: false,
+            temperature: generation.temperature,
         })
         .map_err(|why| InferenceError::InvalidRequest(why.to_string()))
     }
-    fn build_responses(&self, model: &str, structured_output: bool) -> Result<Value, InferenceError> {
+    fn build_responses(&self, model: &str, structured_output: bool, generation: Generation) -> Result<Value, InferenceError> {
         let text = self.response_schema.as_ref().filter(|_| structured_output).map(|schema| ResponsesText {
             format: schema.clone().into(),
         });
         serde_json::to_value(ResponsesRequest {
             input: self.prompt.body.clone(),
+            max_output_tokens: generation.max_output_tokens,
             model: model.to_string(),
             store: false,
             stream: false,
+            temperature: generation.temperature,
             text,
         })
         .map_err(|why| InferenceError::InvalidRequest(why.to_string()))

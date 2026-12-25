@@ -51,7 +51,7 @@ Local evidence: `crates/acorn-lib/src/io/api/openai/mod.rs` exposes Chat Complet
 - **Proposed additions:** `docs/src/inference/beam.md` and dedicated fixtures under `tests/fixtures/inference/beam/`; enumerate exact fixture files before implementation. Update `docs/src/SUMMARY.md` under the documentation lock.
 - **Conditional integration surfaces:** API/configuration roots, endpoint snapshots, CLI parsing/generated help, and manifests require an exact write set and their named locks. Do not edit all candidate files by default. No deletion is planned.
 - Consume the [shared API client contract](../refactors/api/shared-client-contract.md) and coordinate changes with its owner. Existing landed transport functionality can be evaluated without waiting for the entire refactor.
-- Any gather integration is owned by [gather extraction](gather-extraction.md) and follows its typed validation/provenance contract; it is not required for the first explicit inference consumer.
+- Any gather integration extends `acorn-lib` `io::gather` and follows its typed validation/provenance contract; it is not required for the first explicit inference consumer.
 - Follow the [Provider/model leaves lane](../parallel-execution.md). Workspace changes, if proven necessary, use the workspace-graph lock defined there. Beam does not depend on Julia, Noul, ONNX, or Needle release validation. The [sidecar Epic](slm-sidecars.md) (E-SLM) coordinates this plan alongside them without adding a dependency.
 
 # Sequence and stop gates

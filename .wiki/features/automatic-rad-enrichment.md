@@ -37,7 +37,7 @@ Given a RAD source and explicit enrichment consent, maximize evidence-backed enr
 
 - Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: none; coordinate terminology with GAT and ENR owners
+- Prerequisites: none; coordinate terminology with the ENR owner and the [gather page extraction boundary](../../ARCHITECTURE.md)
 - Exact write set: `crates/acorn-lib/src/io/enrichment/capability-contract.md` (new), `.wiki/features/automatic-rad-enrichment.md`
 - Primary integration lock: enrichment capability contract
 - Outcome: Define capability identity, field/evidence claims, deterministic/agent classification, prerequisites, offline/network/credential mode, conflict policy, provenance, and the ordered no-agent then agent lifecycle.
@@ -70,7 +70,7 @@ Given a RAD source and explicit enrichment consent, maximize evidence-backed enr
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: AEN-03; GAT and ENR capability leaves as available
+- Prerequisites: AEN-03; ENR capability leaves as available
 - Exact write set: `crates/acorn-cli/src/commands/format/mod.rs`, `crates/acorn-cli/src/commands/format/tests/mod.rs`, `crates/acorn-cli/src/commands/gather/mod.rs`, `crates/acorn-cli/src/commands/gather/tests/mod.rs`
 - Primary integration lock: enrichment workflow composition
 - Outcome: Offer explicit automatic enrichment through CLI format/gather flows, default to the no-agent pass, and make the agent pass opt-in. Present deterministic facts, conflicts, unresolved fields, and proposals through one review result.

@@ -22,7 +22,6 @@ use scraper::{Html, Selector};
 /// Largest supplied HTML document, in bytes, accepted by [`Extractor::extract`].
 #[cfg(feature = "scrape")]
 pub const MAX_DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
-
 /// Number of distinct nonempty values accepted for a field.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Cardinality {
@@ -187,6 +186,17 @@ impl core::str::FromStr for Field {
     }
 }
 impl Field {
+    /// Every supported field, in alphabetical order.
+    pub const ALL: [Self; 8] = [
+        Self::Achievement,
+        Self::Approach,
+        Self::Capabilities,
+        Self::Challenge,
+        Self::Impact,
+        Self::Mission,
+        Self::Subtitle,
+        Self::Title,
+    ];
     /// Return the schema's scalar or list shape.
     pub const fn cardinality(self) -> Cardinality {
         match self {
@@ -372,16 +382,7 @@ mod tests {
     }
     #[test]
     fn test_field_shapes_and_round_trip() {
-        for field in [
-            Field::Achievement,
-            Field::Approach,
-            Field::Capabilities,
-            Field::Challenge,
-            Field::Impact,
-            Field::Mission,
-            Field::Subtitle,
-            Field::Title,
-        ] {
+        for field in Field::ALL {
             assert_eq!(field.path().parse::<Field>().unwrap(), field);
             let expected = if matches!(field, Field::Challenge | Field::Mission | Field::Subtitle | Field::Title) {
                 Cardinality::One

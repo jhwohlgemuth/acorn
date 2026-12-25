@@ -1039,6 +1039,16 @@ yaml\t'YAML'"
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l citation-format -d 'Citation format used for resolved DOI lines' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s s -l standard -d 'Metadata standard to validate against' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l text -d 'Literal text to inspect; may be repeated' -r
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l selector -d 'Map one field to a CSS selector; may be repeated for different fields' -r
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l attribute -d 'Read an HTML attribute instead of the text of a selected field' -r
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l require -d 'Fail when a selected field has no value; may be repeated' -r
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l inference -d 'Ask a model to propose values for required fields that selectors left empty' -r -f -a "ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
+openai\t'Call an OpenAI-compatible HTTP endpoint'"
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l model -d 'Model used with `--inference`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l base-url -d 'OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l endpoint-mode -d 'OpenAI-compatible endpoint shape' -r -f -a "chat-completions\t'Use `POST /v1/chat/completions`'
+responses\t'Use `POST /v1/responses`'"
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l timeout -d 'Maximum time for each model request, up to 10 minutes' -r
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
 native\t'Require native filesystem notifications'
 poll\t'Poll local and network sources'"
@@ -1049,6 +1059,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand gather" -l raw -d 'Print ide
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l enrich -d 'Enrich gathered research activity data with all applicable providers'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s t -l terse -d 'Use compact check output and suppress the discovery table'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -l resolve -d 'Resolve supported identifiers through their metadata providers'
+complete -c acorn -n "__fish_acorn_using_subcommand gather" -l scrape -d 'Extract research activity fields from HTML pages with explicit CSS selectors'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s v -l verbose -d 'Increase logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s q -l quiet -d 'Decrease logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand gather" -s w -l watch -d 'Re-run check or gather when input content changes'
@@ -1097,6 +1108,16 @@ yaml\t'YAML'"
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l citation-format -d 'Citation format used for resolved DOI lines' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s s -l standard -d 'Metadata standard to validate against' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l text -d 'Literal text to inspect; may be repeated' -r
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l selector -d 'Map one field to a CSS selector; may be repeated for different fields' -r
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l attribute -d 'Read an HTML attribute instead of the text of a selected field' -r
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l require -d 'Fail when a selected field has no value; may be repeated' -r
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l inference -d 'Ask a model to propose values for required fields that selectors left empty' -r -f -a "ollama\t'Call an Ollama server through its OpenAI-compatible HTTP API'
+openai\t'Call an OpenAI-compatible HTTP endpoint'"
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l model -d 'Model used with `--inference`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l base-url -d 'OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`' -r
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l endpoint-mode -d 'OpenAI-compatible endpoint shape' -r -f -a "chat-completions\t'Use `POST /v1/chat/completions`'
+responses\t'Use `POST /v1/responses`'"
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l timeout -d 'Maximum time for each model request, up to 10 minutes' -r
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
 native\t'Require native filesystem notifications'
 poll\t'Poll local and network sources'"
@@ -1107,6 +1128,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l raw -d 'Print id
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l enrich -d 'Enrich gathered research activity data with all applicable providers'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s t -l terse -d 'Use compact check output and suppress the discovery table'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l resolve -d 'Resolve supported identifiers through their metadata providers'
+complete -c acorn -n "__fish_acorn_using_subcommand harvest" -l scrape -d 'Extract research activity fields from HTML pages with explicit CSS selectors'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s v -l verbose -d 'Increase logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s q -l quiet -d 'Decrease logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand harvest" -s w -l watch -d 'Re-run check or gather when input content changes'

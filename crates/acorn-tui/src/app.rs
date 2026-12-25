@@ -1,4 +1,4 @@
-use crate::screens;
+use crate::screens::{self, gather::LocalGather};
 use crate::theme::Theme;
 use crate::{Screen, TuiOptions};
 use acorn::analyzer::fix::Plan;
@@ -46,6 +46,8 @@ pub struct App {
     pub gguf_picker: Option<State<GgufPickerData>>,
     /// Gather screen state
     pub gather: GatherState,
+    /// Local gather running on a worker thread.
+    pub(crate) gather_local: Option<LocalGather>,
     /// Pending remote gather response.
     pub(crate) gather_remote: Option<Receiver<Result<RemoteSearchResponse, String>>>,
     /// Theme picker state
@@ -191,6 +193,7 @@ impl App {
             check: CheckState::new(),
             gguf_picker: None,
             gather: GatherState::new(),
+            gather_local: None,
             gather_remote: None,
             theme_picker: State::new(ThemePickerData {
                 names: Theme::NAMES.to_vec(),
@@ -202,7 +205,7 @@ impl App {
     /// Run the TUI event loop
     pub fn run(&mut self, terminal: &mut Terminal<CrosstermBackend<Stdout>>) -> Result<()> {
         loop {
-            screens::gather::poll_remote(self);
+            screens::gather::poll(self);
             terminal.draw(|f| self.render(f))?;
             if self.should_quit {
                 break;

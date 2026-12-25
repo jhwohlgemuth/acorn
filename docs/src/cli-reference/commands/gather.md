@@ -70,6 +70,50 @@ printf 'https://ror.org/01qz5mb56' | acorn gather
 
 Non-empty standard input is gathered automatically and can be combined with positional inputs. arXiv identifiers may use modern or legacy `arXiv:` forms or `arxiv.org/abs/` and `/pdf/` URLs. ISNI and ORCID have the same number shape, so discovery requires an explicit `ISNI` or `ORCID` label or the corresponding registry URL; an unlabeled compatible value is not guessed. RRIDs require an explicit `RRID:` label or an approved `n2t.net` or SciCrunch resolver URL; an unlabeled registry payload is not discovered. Generic [URNs](../../concepts/urn.md) are discovered by RFC 8141 syntax; a more specific parser wins, so `urn:isbn:...` is reported once as an ISBN. Remote URLs require network access. Global `--offline` mode rejects remote input and cannot be combined with `--resolve`.
 
+## Extract fields from web pages
+
+Use `--scrape` with one or more `--selector FIELD=CSS` mappings to copy specific values from HTML pages into research activity fields. Every input must be an `http` or `https` page URL.
+
+```sh
+acorn gather https://example.org/project --scrape \
+  --selector "title=h1" \
+  --selector "sections.mission=.project-summary" \
+  --selector "sections.impact=#impact li" \
+  --require sections.mission
+```
+
+| Option | Purpose |
+|---|---|
+| `--selector FIELD=CSS` | Map a field to a CSS selector. Repeat it for other fields; each field accepts one mapping. The text before the first `=` is the field, so CSS may contain `=` and `:`. |
+| `--attribute FIELD=NAME` | Read an HTML attribute instead of the element's text, such as `--selector "title=meta[name='citation_title']" --attribute "title=content"`. |
+| `--require FIELD` | Fail when the selector finds no value. Other fields are optional. |
+
+The supported fields are `title`, `subtitle`, `sections.achievement`, `sections.approach`, `sections.capabilities`, `sections.challenge`, `sections.impact`, and `sections.mission`. `title`, `subtitle`, `sections.challenge`, and `sections.mission` hold one value, so a selector that matches several different values is rejected rather than guessed. The other fields keep every distinct match in page order. Whitespace is normalized, and each value must satisfy the same rules that `acorn check` applies to research activity data.
+
+ACORN reads the HTML that the server returns. It does not run scripts, follow links in the page, or sign in. Field names and selectors are checked before any request. One command accepts up to 64 pages of 8 MiB each. Every request allows 30 seconds, 5 redirects, and 2 retries, sends no credentials, accepts only UTF-8 HTML or XHTML, and refuses private network addresses. If one page cannot be fetched, the command fails and reports nothing. A page whose values are ambiguous or invalid fails on its own; the other pages are still reported.
+
+The report lists each extracted value beside the identifiers found on the same page. JSON and YAML reports add an `extractions` entry for each page with the assembled `data`, the selector and match behind each value, and the page's final URL, content digest, and retrieval time. Unless `--no-local-database` is set, a page with every required field is stored as a [candidate](#research-activity-candidates) identified by its final URL. Gathering an unchanged page again leaves the candidate unchanged.
+
+`--scrape` can be combined with `--resolve`, `--watch`, `--format`, and `--output`. It cannot be combined with `--raw`, `--text`, `--enrich`, `--osti`, `--merge-request`, `--standard`, or file filters, and it does not read standard input.
+
+### Propose missing fields with a model
+
+Add `--inference` to ask a model about required fields that the selectors left empty. No model is called without this option.
+
+```sh
+acorn gather https://example.org/project --scrape \
+  --selector "title=h1" \
+  --selector "sections.mission=.project-summary" \
+  --require sections.mission \
+  --inference ollama --model llama3.2
+```
+
+`--inference` accepts `ollama` or `openai` and requires `--model` and at least one `--require` field. `--base-url`, `--endpoint-mode`, and `--timeout` work as they do for [`acorn infer`](infer.md). The readable text of each incomplete page is sent to that provider, so use a local model for pages that must not leave your machine.
+
+A page is sent only when it was extracted successfully and still lacks a required value. The model sees only the missing fields. Its answer cannot replace an extracted value, and each proposal must pass the same field rules. Accepted proposals appear with the status `proposed`; JSON and YAML reports record the provider, model, prompt revision, parameters, and request and response fingerprints. Proposals are never saved to the local database, and neither is the page that needed them. If the provider fails or a proposal is rejected, the field stays unresolved, the extracted values are kept, and the command fails.
+
+With `--watch`, answers are kept in memory until you stop watching. An unchanged page reuses its answer; a change to the page, fields, model, prompt, or settings sends a new request.
+
 ## Enrich RAD inputs
 
 Use `--enrich` to enrich valid RAD inputs in memory before identifier discovery. Unlike `format --enrich`, gather does not rewrite source files. With `--raw --enrich`, enriched RAD candidates are emitted as JSON Lines for downstream processing.
