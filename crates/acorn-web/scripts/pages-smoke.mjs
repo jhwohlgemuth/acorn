@@ -519,6 +519,21 @@ try {
         group.style.removeProperty("width");
         return clipped;
     }), "Overflowing list labels are clipped beneath the fade");
+    for (const tile of ["Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers"]) {
+        await page.getByRole("button", { name: `Hide ${tile}` }).click();
+        await page.waitForFunction(() => document.querySelectorAll(".portfolio-dashboard [data-tile-id]").length === 5);
+        const { grid, tiles } = await page.locator(".portfolio-dashboard").evaluate((dashboard) => ({
+            grid: dashboard.getBoundingClientRect().width,
+            tiles: [...dashboard.querySelectorAll(".dashboard-tile")].map((node) => ({ id: node.dataset.tileId, ...node.getBoundingClientRect().toJSON() })),
+        }));
+        assert.deepEqual(tiles.filter(({ width }) => Math.abs(width - grid) >= 1).map(({ id, width }) => `${id}: ${width}px of ${grid}px`), [], `Every tile fills its column on a phone with ${tile} hidden`);
+        const overlaps = tiles.flatMap((left, index) => tiles.slice(index + 1)
+            .filter((right) => left.left < right.right - 1 && right.left < left.right - 1 && left.top < right.bottom - 1 && right.top < left.bottom - 1)
+            .map((right) => `${left.id} and ${right.id}`));
+        assert.deepEqual(overlaps, [], `No tiles overlap on a phone with ${tile} hidden`);
+        await restoreHidden.click();
+        await page.waitForFunction(() => document.querySelectorAll(".portfolio-dashboard [data-tile-id]").length === 6);
+    }
     assert.ok(await dashboardSettings.evaluate((settings) => settings.getBoundingClientRect().width <= innerWidth), "Expanded dashboard settings fit a 390px viewport");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "The dashboard fits a 390px viewport");
     await page.setViewportSize({ width: 1280, height: 720 });

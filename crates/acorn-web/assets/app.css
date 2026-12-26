@@ -1214,8 +1214,8 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .workspace .dashboard-tile-controls button:hover:enabled{background:var(--hover)}
 .dashboard-tile-controls button:disabled{opacity:.45}
 .portfolio-dashboard[data-layout=custom]{grid-template-columns:repeat(4,minmax(0,1fr))}
-.portfolio-dashboard[data-layout=custom]>.dashboard-slot:has(.metric){grid-column:span 1}
-.portfolio-dashboard[data-layout=custom]>.dashboard-slot:not(:has(.metric)){grid-column:span 2}
+.portfolio-dashboard[data-layout=custom]>.dashboard-slot:where(:has(.metric)){grid-column:span 1}
+.portfolio-dashboard[data-layout=custom]>.dashboard-slot:where(:not(:has(.metric))){grid-column:span 2}
 .portfolio-dashboard[data-layout=default]{grid-template-columns:repeat(6,minmax(0,1fr))}
 .portfolio-dashboard[data-layout=default]>.dashboard-slot:nth-child(-n+3){grid-column:span 2}
 .portfolio-dashboard[data-layout=default]>.dashboard-slot:nth-child(4){grid-column:span 3;grid-row:span 2}
