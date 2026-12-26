@@ -1,0 +1,105 @@
+use super::*;
+use serde_json::json;
+
+fn categories(tally: &Tally) -> Vec<(&str, usize)> {
+    tally
+        .categories
+        .iter()
+        .map(|category| (category.label.as_str(), category.count))
+        .collect()
+}
+fn with_records<T>(activities: &[Value], read: impl FnOnce(&Records<'_>) -> T) -> T {
+    let files = (0..activities.len()).map(|index| SuppliedFile {
+        path: format!("{index}/index.json"),
+        content: "".into(),
+    });
+    let files = files.collect::<Vec<_>>();
+    read(&files.iter().zip(activities).collect::<Vec<_>>())
+}
+
+#[test]
+fn test_figures_count_once_and_explain_themselves() {
+    let activities = [
+        json!({"meta": {"status": "active", "outputs": [{"title": "Data"}, {"title": "Paper"}], "organizations": [{"name": "ORNL"}], "doi": "10.5072/one"}}),
+        json!({"meta": {"status": "paused", "outputs": {"title": "Code"}, "organizations": [{"name": "ornl"}], "contributors": [{"name": "Sample Person"}]}}),
+        json!({"meta": {}}),
+    ];
+    with_records(&activities, |records| {
+        let figure = |figure: Figure| (figure.value, figure.detail.unwrap_or_default());
+        assert_eq!(figure(Figure::activities(records)), (3, "1 active".into()));
+        assert_eq!(figure(Figure::outputs(records)), (3, "2 activities".into()));
+        assert_eq!(figure(Figure::identifiers(records)), (1, "1 type".into()));
+        assert_eq!(figure(Figure::organizations(records)), (1, String::new()));
+        assert_eq!(figure(Figure::contributors(records)), (1, String::new()));
+    });
+    with_records(&[], |records| {
+        assert_eq!(Figure::activities(records), Figure::default());
+        assert_eq!(Figure::outputs(records), Figure::default());
+        assert_eq!(Figure::identifiers(records), Figure::default());
+    });
+}
+#[test]
+fn test_leading_counts_what_it_leaves_out() {
+    let categories = ranked((0..9).map(|index| (format!("topic {index}"), 1)));
+    let tally = Tally {
+        categories,
+        ..Tally::default()
+    };
+    let (shown, more) = tally.leading(6);
+    assert_eq!((shown.len(), more), (6, 3));
+    let (shown, more) = tally.leading(9);
+    assert_eq!((shown.len(), more), (9, 0));
+    let (shown, more) = tally.leading(20);
+    assert_eq!((shown.len(), more), (9, 0));
+    let empty = Tally::default();
+    let (shown, more) = empty.leading(6);
+    assert_eq!((shown.len(), more), (0, 0));
+}
+#[test]
+fn test_organizations_and_partners_accept_one_or_many() {
+    let activities = [
+        json!({"meta": {"organizations": [{"name": "Kyoto University"}, {"name": "ORNL"}], "partners": "IBM"}}),
+        json!({"meta": {"organizations": {"name": "ORNL"}, "partners": ["IBM", " ", "NASA"]}}),
+        json!({"meta": {"organizations": "ORNL", "partners": null}}),
+    ];
+    with_records(&activities, |records| {
+        assert_eq!(categories(&Tally::organizations(records)), [("ORNL", 3), ("Kyoto University", 1)]);
+        assert_eq!(categories(&Tally::partners(records)), [("IBM", 2), ("NASA", 1)]);
+        assert!(Tally::technology(records).categories.is_empty());
+    });
+}
+#[test]
+fn test_statuses_and_identifiers_rank_by_count() {
+    let activities = [
+        json!({"meta": {"status": "active", "doi": "10.5072/one"}}),
+        json!({"meta": {"status": "completed", "doi": ["10.5072/one", "10.5072/two"], "ror": "https://ror.org/01qz5mb56"}}),
+        json!({"meta": {"status": "completed"}}),
+        json!({"meta": {}}),
+    ];
+    with_records(&activities, |records| {
+        assert_eq!(
+            categories(&Tally::statuses(records)),
+            [("completed", 2), ("active", 1), ("Not provided", 1)]
+        );
+        assert_eq!(categories(&Tally::identifiers(records)), [("DOI", 2), ("ROR", 1)]);
+    });
+}
+#[test]
+fn test_topics_count_activities_once_and_break_ties_by_name() {
+    let activities = [
+        json!({"meta": {"keywords": ["mapping", "Mapping", "visualization"]}}),
+        json!({"meta": {"keywords": ["mapping", "geospatial"]}}),
+        json!({"meta": {"keywords": ["geospatial", "visualization"]}}),
+        json!({"meta": {"keywords": "mapping"}}),
+    ];
+    with_records(&activities, |records| {
+        assert_eq!(
+            categories(&Tally::topics(records)),
+            [("mapping", 3), ("geospatial", 2), ("visualization", 2)]
+        );
+    });
+    with_records(&activities[3..], |records| {
+        assert_eq!(categories(&Tally::topics(records)), [("mapping", 1)])
+    });
+    with_records(&[], |records| assert!(Tally::topics(records).categories.is_empty()));
+}

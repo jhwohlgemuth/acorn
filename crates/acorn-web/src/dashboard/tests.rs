@@ -9,8 +9,14 @@ fn bookmarks(paths: &[&str]) -> ActivityBookmarks {
     let saved = paths.iter().map(|path| json!({ "activity": path })).collect::<Vec<_>>();
     ActivityBookmarks::parse(&json!(saved).to_string())
 }
+/// Order of the default dashboard's tiles, leaving out those that people can add.
 fn order(layout: &TileLayout) -> Vec<&str> {
-    layout.tiles.iter().map(|tile| tile.id.as_ref()).collect()
+    layout
+        .tiles
+        .iter()
+        .filter(|tile| tile.id.is_default())
+        .map(|tile| tile.id.as_ref())
+        .collect()
 }
 fn place(layout: &TileLayout, id: TileId) -> Option<GridCell> {
     layout.placed().iter().find(|tile| tile.id == id).and_then(|tile| tile.cell)
@@ -70,23 +76,6 @@ fn test_data_source_reads_known_names_only() {
         .into_iter()
         .all(|name| DataSource::from_str(name).is_err()));
     assert_eq!(DataSource::default(), DataSource::Portfolio);
-}
-#[test]
-fn test_donut_gradient_handles_counts_and_empty_data() {
-    let segments = vec![
-        ChartSegment {
-            label: "first".into(),
-            count: 1,
-            color: "red".into(),
-        },
-        ChartSegment {
-            label: "second".into(),
-            count: 3,
-            color: "blue".into(),
-        },
-    ];
-    assert_eq!(donut_gradient(&segments), "red 0.00% 25.00%, blue 25.00% 100.00%");
-    assert!(donut_gradient(&[]).is_empty());
 }
 #[test]
 fn test_grid_cell_fits_inside_the_grid_and_clear_of_other_tiles() {
@@ -177,6 +166,19 @@ fn test_tile_layout_converts_version_1_positions_it_cannot_keep() {
     }));
 }
 #[test]
+fn test_tile_layout_hides_tiles_that_the_default_dashboard_lacks() {
+    let default = TileLayout::default();
+    assert!(default.tiles.iter().all(|tile| tile.hidden != tile.id.is_default()));
+    assert_eq!(default.tiles.len(), TileId::iter().count());
+    let added = default.set_visible(TileId::Outputs, true);
+    let restored = added.set_visible(TileId::Statuses, false).restore_hidden();
+    assert_eq!(restored, added, "restoring neither adds nor removes tiles");
+    let every = TileId::iter().fold(default, |layout, id| layout.set_visible(id, true));
+    let placed = every.place_at(TileId::Partners, cell(60, 5));
+    assert_eq!(TileLayout::from_saved(&placed.to_saved()), Some(placed.clone()));
+    assert!(placed.to_saved().len() < 4096, "every tile fits in the space for a saved layout");
+}
+#[test]
 fn test_tile_layout_ignores_text_it_cannot_read() {
     [
         "",
@@ -261,7 +263,10 @@ fn test_tile_layout_places_tiles_in_empty_grid_cells() {
 fn test_tile_layout_reads_by_row_and_then_column_once_positioned() {
     let placed = TileLayout::default().place_at(TileId::Activities, cell(9, 5));
     let ids = |layout: &TileLayout| layout.reading_order().iter().map(|tile| tile.id).collect::<Vec<_>>();
-    assert_eq!(ids(&TileLayout::default()), TileId::iter().collect::<Vec<_>>());
+    assert_eq!(
+        ids(&TileLayout::default()),
+        TileId::iter().filter(|id| id.is_default()).collect::<Vec<_>>()
+    );
     assert_eq!(ids(&placed).first(), Some(&TileId::Organizations));
     assert_eq!(ids(&placed).last(), Some(&TileId::Activities));
     let cells = placed.reading_order().iter().filter_map(|tile| tile.cell).collect::<Vec<_>>();

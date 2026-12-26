@@ -1661,31 +1661,6 @@ pub(crate) fn TagFilter(
         }
     }
 }
-pub(crate) fn top_topics(records: &[(&SuppliedFile, &Value)]) -> Vec<(String, usize)> {
-    let counts = records.iter().fold(BTreeMap::new(), |mut counts, (_, value)| {
-        session::many(value.pointer("/meta/keywords").unwrap_or(&Value::Null))
-            .into_iter()
-            .filter_map(Value::as_str)
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .for_each(|keyword| {
-                counts
-                    .entry(keyword.to_owned())
-                    .and_modify(|count: &mut usize| *count = count.saturating_add(1))
-                    .or_insert(1);
-            });
-        counts
-    });
-    let mut topics = counts.into_iter().collect::<Vec<_>>();
-    topics.sort_by(|(left, left_count), (right, right_count)| {
-        right_count
-            .cmp(left_count)
-            .then_with(|| left.to_lowercase().cmp(&right.to_lowercase()))
-            .then_with(|| left.cmp(right))
-    });
-    topics.truncate(6);
-    topics
-}
 pub(crate) fn tree_children(paths: &[String], prefix: &str, descending: bool) -> Vec<(bool, String)> {
     let mut children = paths
         .iter()

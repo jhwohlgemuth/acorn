@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 
+mod chart;
+mod data;
 mod view;
 
 pub(crate) use view::Dashboard;
@@ -29,7 +31,7 @@ enum DataSource {
     /// Every loaded and validated bookmark, whatever the search and filters.
     Bookmarks,
 }
-/// A dashboard tile, in its original order on the page.
+/// A dashboard tile, in its original order on the page. Those after `Identifiers` are hidden until people add them.
 #[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, Ord, PartialEq, PartialOrd)]
 #[strum(serialize_all = "kebab-case")]
 enum TileId {
@@ -39,12 +41,11 @@ enum TileId {
     TopTopics,
     Statuses,
     Identifiers,
-}
-#[derive(Clone, PartialEq)]
-struct ChartSegment {
-    label: String,
-    count: usize,
-    color: String,
+    UniqueIdentifiers,
+    Outputs,
+    Technology,
+    Partners,
+    OrganizationActivities,
 }
 /// The activities a source provides, with the number it leaves out and why.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -182,14 +183,14 @@ impl Tile {
     fn is_number(&self) -> bool {
         self.size.rows <= 2
     }
-    /// A shown tile at its default size, without a free position.
+    /// A tile at its default size, without a free position, shown when the default dashboard has it.
     fn new(id: TileId) -> Self {
         let [size, ..] = id.sizes();
         Self {
             id,
             size,
             cell: None,
-            hidden: false,
+            hidden: !id.is_default(),
         }
     }
     /// The tile as an entry of a version 2 layout.
@@ -205,10 +206,17 @@ impl TileId {
     /// Class the stylesheet uses for the tile's content.
     const fn class(self) -> &'static str {
         match self {
-            | Self::Activities | Self::Contributors | Self::Organizations => "metric",
+            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => "metric",
             | Self::Identifiers => "identifier-donut",
+            | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => "count-tile",
             | Self::Statuses => "status-donut",
-            | Self::TopTopics => "topic-bars",
+        }
+    }
+    /// Whether the default dashboard shows the tile.
+    const fn is_default(self) -> bool {
+        match self {
+            | Self::Activities | Self::Contributors | Self::Identifiers | Self::Organizations | Self::Statuses | Self::TopTopics => true,
+            | Self::OrganizationActivities | Self::Outputs | Self::Partners | Self::Technology | Self::UniqueIdentifiers => false,
         }
     }
     fn label(self) -> &'static str {
@@ -216,17 +224,26 @@ impl TileId {
             | Self::Activities => "Activities",
             | Self::Contributors => "Contributors",
             | Self::Identifiers => "Identifiers",
+            | Self::OrganizationActivities => "Activities by organization",
             | Self::Organizations => "Organizations",
+            | Self::Outputs => "Outputs",
+            | Self::Partners => "Partners",
             | Self::Statuses => "Statuses",
+            | Self::Technology => "Technology",
             | Self::TopTopics => "Top topics",
+            | Self::UniqueIdentifiers => "Unique identifiers",
         }
     }
     /// Sizes the tile can have, starting with its default.
     const fn sizes(self) -> [TileSize; 3] {
         match self {
-            | Self::Activities | Self::Contributors | Self::Organizations => [TileSize::new(4, 2), TileSize::new(3, 2), TileSize::new(6, 2)],
+            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => {
+                [TileSize::new(4, 2), TileSize::new(3, 2), TileSize::new(6, 2)]
+            }
             | Self::Identifiers | Self::Statuses => [TileSize::new(6, 3), TileSize::new(4, 4), TileSize::new(6, 4)],
-            | Self::TopTopics => [TileSize::new(6, 6), TileSize::new(4, 4), TileSize::new(12, 4)],
+            | Self::OrganizationActivities | Self::Partners | Self::Technology | Self::TopTopics => {
+                [TileSize::new(6, 6), TileSize::new(4, 4), TileSize::new(12, 4)]
+            }
         }
     }
 }
@@ -300,7 +317,7 @@ impl TileLayout {
             let tile = Tile::new(id);
             Tile {
                 size: if positioned && tile.is_number() { number } else { tile.size },
-                hidden: hidden.contains(&id),
+                hidden: tile.hidden || hidden.contains(&id),
                 ..tile
             }
         });
@@ -464,9 +481,13 @@ impl TileLayout {
             | None => self.clone(),
         }
     }
+    /// Show every tile of the default dashboard again.
     fn restore_hidden(&self) -> Self {
-        let tiles = self.tiles.iter().map(|tile| Tile { hidden: false, ..*tile }).collect();
-        Self { tiles }
+        let tiles = self.tiles.iter().map(|tile| Tile {
+            hidden: tile.hidden && !tile.id.is_default(),
+            ..*tile
+        });
+        Self { tiles: tiles.collect() }
     }
     fn restore_order(&self) -> Self {
         let mut tiles = self.tiles.clone();
@@ -555,19 +576,6 @@ impl TileSize {
     const fn new(columns: u8, rows: u8) -> Self {
         Self { columns, rows }
     }
-}
-fn donut_gradient(segments: &[ChartSegment]) -> String {
-    let denominator = segments.iter().map(|segment| segment.count).sum::<usize>().max(1) as f64;
-    segments
-        .iter()
-        .scan(0_usize, |offset, segment| {
-            let start = *offset as f64 * 100.0 / denominator;
-            *offset = offset.saturating_add(segment.count);
-            let end = *offset as f64 * 100.0 / denominator;
-            Some(format!("{} {start:.2}% {end:.2}%", segment.color))
-        })
-        .collect::<Vec<_>>()
-        .join(", ")
 }
 
 #[cfg(test)]

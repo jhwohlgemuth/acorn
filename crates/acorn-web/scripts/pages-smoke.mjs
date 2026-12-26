@@ -60,7 +60,9 @@ async function savedLayout(page) {
     const text = await page.evaluate((key) => localStorage.getItem(key), layoutKey);
     const saved = text && JSON.parse(text);
     assert.ok(!saved || saved.schema === 2, `The app saves version 2 layouts: ${text}`);
-    const tiles = saved?.pages.portfolio.tiles ?? originalTiles.map((id) => ({ id }));
+    const every = saved?.pages.portfolio.tiles ?? originalTiles.map((id) => ({ id }));
+    // Tiles that the original dashboard lacks stay hidden until someone adds them.
+    const tiles = every.filter((tile) => originalTiles.includes(tile.id) || !tile.hidden);
     const named = (name) => Object.fromEntries(tiles.filter((tile) => tile[name]).map((tile) => [tile.id, tile[name]]));
     return { order: tiles.map(({ id }) => id), hidden: tiles.filter((tile) => tile.hidden).map(({ id }) => id), cells: named("cell"), sizes: named("size") };
 }
@@ -357,8 +359,13 @@ try {
     })), "List labels use one line and a fade mask");
     assert.equal(await page.getByRole("heading", { name: "Activity types" }).count(), 0);
     assert.equal(await page.getByRole("heading", { name: "Top topics" }).count(), 1);
-    assert.equal(await page.locator(".topic-bars .proportion").count(), 6);
-    const topicTile = await page.locator(".topic-bars").boundingBox();
+    const topics = page.locator('[data-tile-id="top-topics"]');
+    assert.deepEqual(await topics.locator(".count-bars > li").allInnerTexts().then((rows) => rows.slice(0, 3).map((row) => row.split(/\s+/).join(" "))), ["visualization 8", "geospatial 5", "modeling 5"]);
+    assert.equal(await topics.locator(".count-bars > li").count(), 8);
+    assert.equal(await topics.locator(".count-more").textContent(), "+6 more", "Categories without room are counted");
+    const barWidths = await topics.locator(".count-bar").evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().width));
+    assert.ok(Math.abs(barWidths[1] / barWidths[0] - 5 / 8) < 0.01, `Bars start at zero: ${barWidths}`);
+    const topicTile = await topics.boundingBox();
     const donutTiles = await Promise.all([page.locator(".status-donut").boundingBox(), page.locator(".identifier-donut").boundingBox()]);
     assert.ok(topicTile && donutTiles.every(Boolean) && Math.abs(topicTile.height - (donutTiles[0].height + donutTiles[1].height + 16)) < 1, "Top topics matches the combined donut tile height");
     assert.equal(await page.locator(".status-donut .donut-legend-row").count(), 4);
@@ -634,6 +641,26 @@ try {
     assert.match(await page.locator(".notifications .notification").last().locator(".notification-text").textContent(), /Dashboard layout reset/);
     assert.equal(await page.getByRole("button", { name: "Reset dashboard" }).isDisabled(), true);
     await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
+    // Tiles beyond the default ones, in their smallest sizes.
+    const smallTiles = { "unique-identifiers": { columns: 3, rows: 2 }, outputs: { columns: 3, rows: 2 } };
+    for (const id of ["technology", "partners", "organization-activities"]) smallTiles[id] = { columns: 4, rows: 4 };
+    await showDashboardLayout(page, { order: [...Object.keys(smallTiles), ...originalTiles], hidden: originalTiles, sizes: smallTiles });
+    const addedTile = (id) => page.locator(`[data-tile-id="${id}"]`);
+    assert.equal(await addedTile("unique-identifiers").locator(".dashboard-tile-heading > .small").textContent(), "3 types");
+    assert.equal(await addedTile("outputs").locator(".metric-value").textContent(), "0");
+    await addedTile("technology").getByText("No technology in these activities").waitFor();
+    assert.equal(await addedTile("organization-activities").locator(".count-bars > li").count(), 6);
+    // Element boxes, because the scrollable size counts a font's line height, which is larger than the digits.
+    const overflowing = await page.locator(".dashboard-tile-content").evaluateAll((contents) => contents.flatMap((content) => {
+        const tile = content.getBoundingClientRect();
+        const outside = [...content.querySelectorAll("*")].filter((node) => {
+            const box = node.getBoundingClientRect();
+            return box.bottom > tile.bottom + 1 || box.right > tile.right + 1;
+        });
+        return outside.map((node) => `${content.closest("[data-tile-id]").dataset.tileId} ${node.className || node.tagName}`);
+    }));
+    assert.deepEqual(overflowing, [], "Small tiles hold their content");
+    await showDashboardLayout(page, { order: originalTiles });
     const dataSource = page.getByRole("group", { name: "Dashboard data" });
     const counted = page.locator(".dashboard-counted");
     const tileCounts = () => page.locator(".portfolio-dashboard").evaluate((dashboard) => ({ activities: dashboard.querySelector('[data-tile-id="activities"] .metric-value').textContent, statuses: dashboard.querySelector(".status-donut .donut-center strong").textContent }));
@@ -693,8 +720,8 @@ try {
             if (name === "default" && width === 1440) {
                 const [, , topicsWidth, topicsHeight] = (await tilePlaces(page))["top-topics"];
                 assert.ok(Math.abs(topicsWidth - topicsHeight) <= 2, `Tiles with as many rows as columns are square on a desktop: ${topicsWidth} by ${topicsHeight}`);
-                const unused = await page.locator(".topic-bars").evaluate((tile) => tile.getBoundingClientRect().bottom - [...tile.querySelectorAll("progress")].at(-1).getBoundingClientRect().bottom);
-                assert.ok(unused <= 48, `Bars use the full height of their tile (${unused}px left)`);
+                const unused = await topics.evaluate((tile) => tile.getBoundingClientRect().bottom - tile.querySelector(".count-more").getBoundingClientRect().bottom);
+                assert.ok(unused <= 24, `Bars use the full height of their tile (${unused}px left)`);
                 const filled = await page.locator(".metric").first().evaluate((tile) => tile.querySelector(".metric-value").getBoundingClientRect().height / tile.querySelector(".dashboard-tile-content").getBoundingClientRect().height);
                 assert.ok(filled >= 0.8 && filled <= 1.01, `A number fills the space below its title (${Math.round(filled * 100)}%)`);
             }
@@ -742,7 +769,7 @@ try {
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
     await page.evaluate(() => window.acornChrome.theme.choose("light"));
-    assert.deepEqual(await page.locator(".identifier-donut .donut-legend-label").allTextContents(), ["DOI", "ORCID", "ROR"]);
+    assert.deepEqual(await page.locator(".identifier-donut .donut-legend-label").allTextContents(), ["DOI", "ROR", "ORCID"]);
     assert.match(await page.locator(".identifier-donut .donut-chart").evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
     assert.equal(Number(await page.locator(".identifier-donut .donut-center strong").textContent()),
         (await page.locator(".identifier-donut .donut-legend-row strong").allTextContents()).map(Number).reduce((sum, count) => sum + count, 0));

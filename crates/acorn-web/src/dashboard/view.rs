@@ -1,20 +1,22 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
-use super::{donut_gradient, ChartSegment, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
+use super::chart::{Bars, ChartSegment, Donut, Metric};
+use super::data::{Category, Content, Tally};
+use super::{Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
 use crate::ui::{Icon, Route, SegmentedChoice};
 use crate::view_memory;
 use crate::window_sync;
-use crate::workspace::top_topics;
 use crate::WorkspaceContent;
-use acorn_web::session;
-use alloc::collections::BTreeMap;
 use core::str::FromStr;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
-use strum::IntoEnumIterator;
 
+/// Bars in a tile of four rows.
+const FEWEST_BARS: usize = 6;
 const IDENTIFIER_COLOR_COUNT: usize = 8;
+/// Bars in a taller tile.
+const MOST_BARS: usize = 8;
 const ORDER_NOT_SAVED: &str = "Tile order changed, but could not be saved on this device.";
 const PLACEMENT_NOT_SAVED: &str = "Tile placement changed, but could not be saved on this device.";
 const SIZE_NOT_SAVED: &str = "Tile size changed, but could not be saved on this device.";
@@ -176,13 +178,14 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     };
     let tiles = layout.reading_order();
     let tile_count = tiles.len();
-    let every_tile = TileId::iter().count();
+    let tile_noun = if tile_count == 1 { "tile" } else { "tiles" };
+    let restorable = layout.restore_hidden() != layout;
     rsx! {
         details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open,
             summary { class: "section-card-summary", title: "Show or hide the dashboard",
                 span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "chart" } }
                 h2 { class: "section-card-title", "Dashboard" }
-                span { class: "section-card-meta", if tile_count == every_tile { "{tile_count} tiles" } else { "{tile_count} of {every_tile} tiles" } }
+                span { class: "section-card-meta", "{tile_count} {tile_noun}" }
             }
             div { class: "dashboard-actions",
                 div { class: "dashboard-source",
@@ -223,7 +226,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
                     }
                     div { class: "dashboard-other-controls",
                         button { class: "dashboard-arrange", r#type: "button", disabled: !tile_ready(), "aria-pressed": arranging, title: "Show empty grid cells for placing tiles", onclick: move |_| { arrange_tiles.toggle(); arrangement.release(); }, "Place freely" }
-                        button { class: "dashboard-restore", r#type: "button", disabled: !tile_ready() || tile_count == every_tile, onclick: move |_| arrangement.apply(tile_layout().restore_hidden(), "Hidden dashboard tiles restored.", VISIBILITY_NOT_SAVED), "Restore hidden tiles" }
+                        button { class: "dashboard-restore", r#type: "button", disabled: !tile_ready() || !restorable, onclick: move |_| arrangement.apply(tile_layout().restore_hidden(), "Hidden dashboard tiles restored.", VISIBILITY_NOT_SAVED), "Restore hidden tiles" }
                         button { class: "dashboard-reset", r#type: "button", disabled: !tile_ready() || !customized, onclick: move |_| arrangement.reset(), "Reset dashboard" }
                     }
                 }
@@ -231,16 +234,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
             if empty { div { class: "card empty dashboard-no-data", p { "{counted.advice()}" } } } else {
             div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-positioned": arranging || layout.positioned(), "data-editing": editing, "data-arranging": arranging,
                 for (position, tile) in tiles.into_iter().enumerate() {
-                    TileFrame { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile,
-                        match tile.id {
-                            TileId::Activities => rsx! { Metric { count: validated.len() } },
-                            TileId::Organizations => rsx! { Metric { count: session::entities(&validated, "organizations").len() } },
-                            TileId::Contributors => rsx! { Metric { count: session::entities(&validated, "contributors").len() } },
-                            TileId::TopTopics => rsx! { TopicBars { counts: top_topics(&validated), total: validated.len() } },
-                            TileId::Statuses => rsx! { StatusDonut { counts: session::distribution(validated.iter().map(|(_, value)| session::activity_status(value))) } },
-                            TileId::Identifiers => rsx! { IdentifierDonut { counts: session::distribution(session::identifier_labels(&validated)) } },
-                        }
-                    }
+                    TileFrame { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile, content: Content::of(tile.id, &validated) }
                 }
                 if arranging && tile_count > 0 {
                     for cell in layout.empty_cells() {
@@ -272,47 +266,18 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     }
 }
 #[component]
-fn Donut(
-    center_label: &'static str,
-    empty_message: &'static str,
-    segments: Vec<ChartSegment>,
-    #[props(default)] description: Option<&'static str>,
-) -> Element {
-    let total = segments.iter().map(|segment| segment.count).sum::<usize>();
-    let gradient = donut_gradient(&segments);
-    rsx! {
-        if let Some(description) = description { p { class: "small muted", "{description}" } }
-        if total == 0 { p { class: "muted", "{empty_message}" } }
-        else { div { class: "donut-content",
-            div { class: "donut-chart", style: format!("background:conic-gradient({gradient})"), "aria-hidden": "true",
-                div { class: "donut-center", strong { "{total}" } small { "{center_label}" } }
-            }
-            div { class: "donut-legend", for segment in segments {
-                div { class: "donut-legend-row",
-                    span { class: "donut-legend-label", span { class: "donut-swatch", style: format!("background:{}", segment.color), "aria-hidden": "true" } "{segment.label}" }
-                    strong { "{segment.count}" }
-                }
-            } }
-        } }
-    }
-}
-#[component]
-fn IdentifierDonut(counts: BTreeMap<String, usize>) -> Element {
-    let segments = counts
+fn IdentifierDonut(tally: Tally) -> Element {
+    let segments = tally
+        .categories
         .into_iter()
         .enumerate()
-        .map(|(index, (label, count))| ChartSegment {
+        .map(|(index, Category { label, count })| ChartSegment {
             color: format!("var(--identifier-{})", index % IDENTIFIER_COLOR_COUNT),
             label,
             count,
         })
         .collect();
-    rsx! { Donut { center_label: "unique IDs", empty_message: "No identifiers in these activities", description: Some("Unique values across these activities."), segments } }
-}
-#[component]
-fn Metric(count: usize) -> Element {
-    let digits = count.to_string().len();
-    rsx! { strong { class: "metric-value", style: "--value-length:{digits}", "{count}" } }
+    rsx! { Donut { center_label: "unique IDs", empty_message: tally.empty, description: tally.note, segments } }
 }
 fn status_color(status: &str) -> &'static str {
     match status {
@@ -324,16 +289,17 @@ fn status_color(status: &str) -> &'static str {
     }
 }
 #[component]
-fn StatusDonut(counts: BTreeMap<String, usize>) -> Element {
-    let segments = counts
+fn StatusDonut(tally: Tally) -> Element {
+    let segments = tally
+        .categories
         .into_iter()
-        .map(|(label, count)| ChartSegment {
+        .map(|Category { label, count }| ChartSegment {
             color: status_color(&label).into(),
             label,
             count,
         })
         .collect();
-    rsx! { Donut { center_label: "activities", empty_message: "No activities", segments } }
+    rsx! { Donut { center_label: "activities", empty_message: tally.empty, segments } }
 }
 #[component]
 fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -> Element {
@@ -389,7 +355,7 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
 }
 /// One tile: its title, its content, and while editing the controls that move, resize and hide it.
 #[component]
-fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, children: Element) -> Element {
+fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, content: Content) -> Element {
     let Arrangement {
         arranging,
         dragged,
@@ -401,6 +367,11 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, chil
     let id = tile.id;
     let name = id.as_ref();
     let style = layout.read().style(&tile);
+    let detail = match &content {
+        | Content::Counts(_) => None,
+        | Content::Figure(figure) => figure.detail.clone(),
+    };
+    let bars = if tile.size.rows > 4 { MOST_BARS } else { FEWEST_BARS };
     let class = if dragged() == Some(id) {
         "dashboard-slot is-dragging"
     } else if drop_tile() == Some(id) {
@@ -431,19 +402,19 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, chil
             },
             article { class: "card dashboard-tile {id.class()}", "data-tile-id": name, "aria-labelledby": "dashboard-tile-{name}",
                 if editing() { TileControls { arrangement, tile, first, last } }
-                h3 { id: "dashboard-tile-{name}", class: "dashboard-tile-title", "{id.label()}" }
-                div { class: "dashboard-tile-content", {children} }
+                div { class: "dashboard-tile-heading",
+                    h3 { id: "dashboard-tile-{name}", class: "dashboard-tile-title", "{id.label()}" }
+                    if let Some(detail) = detail { span { class: "small muted", "{detail}" } }
+                }
+                div { class: "dashboard-tile-content",
+                    match (content, id) {
+                        (Content::Figure(figure), _) => rsx! { Metric { figure } },
+                        (Content::Counts(tally), TileId::Identifiers) => rsx! { IdentifierDonut { tally } },
+                        (Content::Counts(tally), TileId::Statuses) => rsx! { StatusDonut { tally } },
+                        (Content::Counts(tally), _) => rsx! { Bars { tally, limit: bars } },
+                    }
+                }
             }
-        }
-    }
-}
-#[component]
-fn TopicBars(counts: Vec<(String, usize)>, total: usize) -> Element {
-    rsx! {
-        if counts.is_empty() { p { class: "muted", "No keywords in these activities" } }
-        else {
-            p { class: "small muted", "Activities can appear under more than one topic." }
-            for (label, count) in counts { div { class: "proportion", p { span { "{label}" } span { "{count}" } } progress { value: "{count}", max: "{total}", "aria-label": "{label}: {count} of {total} activities" } } }
         }
     }
 }

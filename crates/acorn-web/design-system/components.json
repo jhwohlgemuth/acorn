@@ -1704,7 +1704,8 @@
           "Button activation."
         ],
         "consumer": [
-          "Tile sizes and order: set --tile-columns, --tile-columns-medium, --tile-columns-narrow and --tile-rows on each .dashboard-slot, and --value-length, the number of characters, on a .metric-value."
+          "Tile sizes and order: set --tile-columns, --tile-columns-medium, --tile-columns-narrow and --tile-rows on each .dashboard-slot, and --value-length, the number of characters, on a .metric-value.",
+          "Bar tiles: list categories from the largest in ol.count-bars, set --share on each .count-bar to its percentage of the largest count, and give the number left out as +N more."
         ],
         "nonportable": [
           "Portfolio data, search and routing.",

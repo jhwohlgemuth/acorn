@@ -1210,6 +1210,8 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .dashboard-empty-cell.is-drop-target{border-color:var(--focus);background:var(--active)}
 .dashboard-tile{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;height:100%;min-width:0;margin:0;padding:16px}
 .workspace .dashboard-tile-title{margin:0;color:var(--heading);font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.dashboard-tile-heading{display:flex;align-items:baseline;justify-content:space-between;gap:2px 10px;min-width:0}
+.dashboard-tile-heading>.small{white-space:nowrap}
 .dashboard-tile-content{display:flex;flex:1;flex-direction:column;min-height:0}
 .dashboard-tile-content>.small{margin:0 0 10px}
 .dashboard-tile-controls{display:flex;flex-wrap:wrap;gap:4px;margin:-7px -7px 0}
@@ -1255,10 +1257,14 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .metric-value{display:block;margin:auto;font:700 clamp(40px,min(var(--tile-room)/.82,(100cqi - 36px)/(var(--value-length,2)*.62)),180px)/.82 ui-monospace,monospace}
 .distribution-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:var(--portfolio-gap)}
 .distribution-stack{display:grid;gap:var(--portfolio-gap)}
-/* Bars share the tile's full height and thicken with it. */
-.topic-bars .proportion{display:flex;flex:1;flex-direction:column;justify-content:center;gap:3px;min-height:38px}
-.topic-bars .proportion p{margin:0;overflow-wrap:anywhere}
-.topic-bars .proportion progress{flex:0 1 40%;min-height:12px;max-height:32px}
+/* Rows share the tile's full height, and labels, bars and counts line up across them. */
+.count-bars{--bar:#28864f;display:grid;flex:1;grid-template-columns:fit-content(42%) minmax(0,1fr) auto;grid-auto-rows:minmax(24px,1fr);gap:4px 10px;margin:0;padding:0;list-style:none;font-size:13px}
+.count-bars>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;margin:0}
+.count-label{line-height:1.2;overflow-wrap:anywhere}
+.count-bar{display:block;width:var(--share);min-width:3px;height:72%;max-height:40px;border-radius:0 4px 4px 0;background:var(--bar);forced-color-adjust:none;print-color-adjust:exact}
+.count-bars strong{font:650 14px ui-monospace,monospace;text-align:right}
+.dashboard-tile-content>.count-more{margin:8px 0 0}
+@media(forced-colors:active){.count-bar{background:CanvasText}}
 .donut-content{display:flex;flex:1;align-items:center;gap:20px;flex-wrap:wrap}
 .identifier-donut .donut-content{--identifier-0:var(--status-active);--identifier-1:var(--status-paused);--identifier-2:var(--status-completed);--identifier-3:#c678dd;--identifier-4:var(--status-canceled);--identifier-5:#56b6c2;--identifier-6:#d19a66;--identifier-7:#e3a5cf}
 .workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .identifier-donut .donut-content{--identifier-3:#713785;--identifier-5:#087c88;--identifier-6:#8b4f17;--identifier-7:#9a417d}
@@ -2670,6 +2676,7 @@ details.plan-detail-agent>summary.plan-detail-agent-summary{margin:0;padding:0;l
 .workspace[data-theme=uswds] :is(.patch-operation,.patch-filter)[data-operation=replace]{--operation-color:#1a4480}
 .workspace[data-theme=uswds] .readability-result[data-status=review]{--score-color:#936f38}
 .workspace[data-theme=uswds] .source-option-icon{background:#faf3d1}
+.workspace[data-theme=uswds] .count-bars{--bar:#005ea2}
 .workspace[data-theme=uswds] .proportion progress:not([data-tone=red]):not([data-tone=yellow]),.workspace[data-theme=uswds] .browser-storage progress{accent-color:#005ea2}
 .workspace[data-theme=uswds] .identifier-donut .donut-content{--identifier-2:#1a4480;--identifier-3:#775540;--identifier-5:#07648d;--identifier-6:#3d4551;--identifier-7:#216e1f}
 .workspace[data-theme=uswds] .readability-result[data-status=pass]{--score-color:#005ea2}
@@ -2937,6 +2944,7 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .workspace[data-theme=grid] .status.ambiguous{color:#c3b8ff;background:#8b7cf61a}
 .workspace[data-theme=grid] .workflow-example{--workflow-accent:var(--grid-accent)}
 .workspace[data-theme=grid] .readability-result[data-status=pass]{--score-color:var(--grid-accent)}
+.workspace[data-theme=grid] .count-bars{--bar:var(--grid-accent)}
 .workspace[data-theme=grid] .proportion progress:not([data-tone=red]):not([data-tone=yellow]){accent-color:var(--grid-accent)}
 .workspace[data-theme=grid] .source-option-icon{background:color-mix(in srgb,var(--grid-accent) 12%,var(--card))}
 .workspace[data-theme=grid] :is(.file-tree details>summary:hover,.file-leaf:hover:enabled){background:color-mix(in srgb,var(--grid-accent) 12%,transparent);color:var(--grid-accent)}
