@@ -53,6 +53,9 @@ pub(crate) enum Route {
         gsel: String,
         gsig: String,
     },
+    /// The dashboard alone; `source` names what its tiles count.
+    #[route("/dashboard?:source", DashboardPage)]
+    Dashboard { source: String },
     #[route("/planning?:..query")]
     Planning { query: crate::planning::PlanningQuery },
     #[route("/:page")]
@@ -162,7 +165,7 @@ impl WindowType {
             return Self::CodeEditor;
         }
         match route {
-            | Route::Page { page } if page == "dashboard" => Self::Dashboard,
+            | Route::Dashboard { .. } => Self::Dashboard,
             | Route::Home {} | Route::Graph { .. } | Route::Page { .. } | Route::Planning { .. } => Self::Workspace,
         }
     }
@@ -484,6 +487,10 @@ pub(crate) fn editor_source_file(workspace: &Workspace, source: Option<&Supplied
             .cloned()
     })
 }
+#[component]
+fn DashboardPage(source: String) -> Element {
+    rsx! { InfoPage { page: "dashboard", source } }
+}
 /// Centered page message with an icon, heading and actions for loading data.
 #[component]
 pub(crate) fn EmptyPage(icon: &'static str, title: &'static str, children: Element) -> Element {
@@ -734,7 +741,7 @@ fn identifier_choices() -> Vec<(String, &'static str, &'static str)> {
         .collect()
 }
 #[component]
-fn InfoPage(page: String) -> Element {
+fn InfoPage(page: String, #[props(default)] source: String) -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
     let mut oakley_hidden = use_context::<OakleyHidden>().0;
     let mut saved_note_hidden = use_context::<SavedNoteHidden>().0;
@@ -821,9 +828,9 @@ fn InfoPage(page: String) -> Element {
             "{title}"
         }
             match page.as_str() {
-                "portfolio" => rsx! { Portfolio { dashboard_only: false } },
+                "portfolio" => rsx! { Portfolio {} },
                 "graph" => rsx! { ResearchGraphPage {} },
-                "dashboard" => rsx! { Portfolio { dashboard_only: true } },
+                "dashboard" => rsx! { Portfolio { source } },
                 "geospatial" => rsx! { Geospatial {} },
                 "host" => rsx! { crate::host::Host {} },
                 "bot" => rsx! { crate::host::Bots {} },
@@ -1361,6 +1368,7 @@ fn Shell() -> Element {
     let window_type = WindowType::for_route(&route, editor_popout());
     let current = match route {
         | Route::Home {} => "home".to_owned(),
+        | Route::Dashboard { .. } => "dashboard".to_owned(),
         | Route::Graph { .. } => "graph".to_owned(),
         | Route::Page { page } if page == "skill" => "skills".to_owned(),
         | Route::Page { page } => page,

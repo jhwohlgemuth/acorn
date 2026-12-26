@@ -132,6 +132,12 @@ impl Counted {
             .join(" · ")
     }
 }
+impl DataSource {
+    /// Source named in an address: nothing when it names none, and Portfolio when the name is unknown.
+    fn from_address(name: &str) -> Option<Self> {
+        (!name.is_empty()).then(|| Self::from_str(name).unwrap_or_default())
+    }
+}
 impl GridCell {
     /// Whether a tile of `size` that starts here covers `cell`.
     fn covers(self, size: TileSize, cell: Self) -> bool {

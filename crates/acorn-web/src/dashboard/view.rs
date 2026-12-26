@@ -2,7 +2,7 @@
 use super::{donut_gradient, ChartSegment, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
-use crate::ui::{Icon, SegmentedChoice};
+use crate::ui::{Icon, Route, SegmentedChoice};
 use crate::view_memory;
 use crate::window_sync;
 use crate::workspace::top_topics;
@@ -97,14 +97,26 @@ impl Arrangement {
 ///
 /// `paths` name the validated activities that match the Portfolio search and filters, which tiles count unless people
 /// choose their bookmarks instead.
+///
+/// `address` is the source named by the address of a tab that shows only the dashboard. That tab keeps its choice in
+/// its address, so it survives a reload and other tabs cannot change it.
 #[component]
-pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, children: Element) -> Element {
+pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool, children: Element) -> Element {
     let content = use_context::<WorkspaceContent>().0;
     let bookmarks = use_context::<Signal<ActivityBookmarks>>();
-    let mut source = use_signal(|| {
+    let nav = use_navigator();
+    let mut chosen = use_signal(|| {
         let saved = view_memory::remembered_portfolio(SOURCE_SETTING, &["portfolio", "bookmarks"], "portfolio");
         DataSource::from_str(saved).unwrap_or_default()
     });
+    let standalone = address.is_some();
+    let source = address.as_deref().and_then(DataSource::from_address).unwrap_or(chosen());
+    use_effect(use_reactive!(|address| {
+        let source = chosen.peek().as_ref().to_owned();
+        if address.is_some_and(|name| name.is_empty()) {
+            nav.replace(Route::Dashboard { source });
+        }
+    }));
     let mut tile_layout = use_signal(TileLayout::default);
     let mut tile_ready = use_signal(|| false);
     let mut arrange_tiles = use_signal(|| false);
@@ -138,7 +150,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
     });
     let snapshot = content();
     let activities = snapshot.activities();
-    let counted = match source() {
+    let counted = match source {
         | DataSource::Bookmarks => {
             let unvalidated = snapshot.unvalidated_activities();
             let loaded = activities.iter().map(|(file, _)| file.path.as_str()).collect();
@@ -174,11 +186,14 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
             }
             div { class: "dashboard-actions",
                 div { class: "dashboard-source",
-                    SegmentedChoice { label: "Dashboard data", class: "vocabulary-choices dashboard-source-choices", value: source().as_ref().to_owned(),
+                    SegmentedChoice { label: "Dashboard data", class: "vocabulary-choices dashboard-source-choices", value: source.as_ref().to_owned(),
                         choices: vec![("portfolio".into(), "Portfolio".into(), "Count validated activities that match the search and filters".into()), ("bookmarks".into(), "Bookmarks".into(), "Count every loaded and validated bookmark".into())],
                         onchange: move |value: String| {
                             view_memory::remember_portfolio(SOURCE_SETTING, &value);
-                            source.set(DataSource::from_str(&value).unwrap_or_default());
+                            chosen.set(DataSource::from_str(&value).unwrap_or_default());
+                            if standalone {
+                                nav.replace(Route::Dashboard { source: value });
+                            }
                         }
                     }
                     span { class: "small muted dashboard-counted", role: "status", "{summary}" }
@@ -188,7 +203,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                         Icon { name: edit_icon }
                         "{edit_label}"
                     }
-                    if !standalone { a { class: "dashboard-open", href: "dashboard", target: "_blank", rel: "noopener noreferrer", "Open dashboard in new tab ↗" } }
+                    if !standalone { a { class: "dashboard-open", href: "dashboard?source={source.as_ref()}", target: "_blank", rel: "noopener noreferrer", "Open dashboard in new tab ↗" } }
                 }
                 div { id: "dashboard-toolbar", class: "dashboard-toolbar", role: "group", "aria-label": "Edit dashboard", hidden: !editing,
                     div { class: "dashboard-sort",

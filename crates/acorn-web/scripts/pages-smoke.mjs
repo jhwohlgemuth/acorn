@@ -473,6 +473,7 @@ try {
     const dashboardPage = await newDashboardPage;
     await dashboardPage.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
     assert.equal(new URL(dashboardPage.url()).pathname, `${prefix}/dashboard`);
+    assert.equal(new URL(dashboardPage.url()).search, "?source=portfolio", "The new tab names the current source");
     await dashboardPage.waitForFunction(() => document.querySelectorAll('.portfolio-dashboard [data-tile-id]').length === 6 && document.querySelector('.portfolio-dashboard [data-tile-id]')?.dataset.tileId === "organizations");
     assert.equal(await dashboardPage.locator(".catalog-activity-section,.dashboard-open,.dashboard-tile-controls").count(), 0, "The new tab shows the dashboard without the project listing");
     const activityCount = await page.locator('.metric[data-tile-id="activities"] strong').textContent();

@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::Route;
 use serde_json::json;
 
 const fn cell(row: u8, column: u8) -> GridCell {
@@ -48,6 +49,19 @@ fn test_counted_portfolio_follows_the_matching_activities() {
     assert_eq!(Counted::portfolio(&paths, 2).summary(), "2 activities");
     assert_eq!(Counted::portfolio(&paths, 5).summary(), "2 of 5 activities");
     assert_eq!(Counted::portfolio(&paths[..1], 1).summary(), "1 activity");
+}
+#[test]
+fn test_data_source_from_address() {
+    let source = |address: &str| match Route::from_str(address) {
+        | Ok(Route::Dashboard { source }) => Ok(DataSource::from_address(&source)),
+        | route => Err(route),
+    };
+    assert!(matches!(source("/dashboard"), Ok(None)));
+    assert!(matches!(source("/dashboard/"), Ok(None)));
+    assert!(matches!(source("/dashboard?source="), Ok(None)));
+    assert!(matches!(source("/dashboard?source=bookmarks"), Ok(Some(DataSource::Bookmarks))));
+    assert!(matches!(source("/dashboard?source=portfolio"), Ok(Some(DataSource::Portfolio))));
+    assert!(matches!(source("/dashboard?source=everything"), Ok(Some(DataSource::Portfolio))));
 }
 #[test]
 fn test_data_source_reads_known_names_only() {

@@ -1133,7 +1133,11 @@ pub(crate) fn planning_summary(sources: &[Source]) -> Option<String> {
     (wikis > 0).then(|| parts.join(" · "))
 }
 #[component]
-pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
+pub(crate) fn Portfolio(
+    /// Source named by the address of a tab that shows only the dashboard.
+    source: Option<String>,
+) -> Element {
+    let dashboard_only = source.is_some();
     let mut workspace = use_context::<Signal<Workspace>>();
     // Read instead of the workspace while rendering, so picking an activity does not rerun this page.
     let content = use_context::<crate::WorkspaceContent>().0;
@@ -1453,7 +1457,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 } }
             }
             }
-            Dashboard { paths: dashboard_paths, standalone: dashboard_only, open: dashboard_only || !empty_portfolio,
+            Dashboard { paths: dashboard_paths, address: source, open: dashboard_only || !empty_portfolio,
             if filtered.is_empty() && !listed.is_empty() { div { class: "card empty", h2 { "No matching activities" } p { "Try another search or reset the filters." } button { onclick: move |_| { search.set(String::new()); status.set(String::new()); tags.set(BTreeSet::new()); }, "Reset filters" } } }
             }
 
@@ -1545,7 +1549,7 @@ fn report_load(mut message: Signal<String>, mut tone: Signal<LoadTone>, text: St
 fn route_tool(route: &Route) -> Option<Tool> {
     match route {
         | Route::Page { page } => Tool::iter().find(|tool| tool.slug() == page),
-        | Route::Home {} | Route::Graph { .. } | Route::Planning { .. } => None,
+        | Route::Dashboard { .. } | Route::Home {} | Route::Graph { .. } | Route::Planning { .. } => None,
     }
 }
 /// Comma- or newline-separated folder names, trimmed, deduplicated in order and limited to plain names.
