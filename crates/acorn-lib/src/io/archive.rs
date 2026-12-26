@@ -524,6 +524,8 @@ impl DeterministicZipEntry {
         let options = SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Stored)
             .last_modified_time(zip::DateTime::default())
+            // Readers ignore the permissions of entries marked as DOS, which is the default on Windows.
+            .system(zip::System::Unix)
             .unix_permissions(self.mode);
         archive
             .start_file_from_path(self.destination.as_path(), options)
