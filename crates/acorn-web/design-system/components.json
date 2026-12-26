@@ -1677,7 +1677,7 @@
       "responsive": {
         "constraints": [
           "Tiles reflow from four columns to one.",
-          "The dashboard has 12 columns from 960px of its own width, 6 from 600px and 2 below that; tiles keep their listed order at every width."
+          "The dashboard has 12 columns from 960px of its own width, 6 from 600px and 2 below that; tiles keep their listed order at every width. With 12 columns, rows match the column width up to 96px, so equal spans are square."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
@@ -1704,7 +1704,7 @@
           "Button activation."
         ],
         "consumer": [
-          "Tile sizes and order: set --tile-columns, --tile-columns-medium, --tile-columns-narrow and --tile-rows on each .dashboard-slot."
+          "Tile sizes and order: set --tile-columns, --tile-columns-medium, --tile-columns-narrow and --tile-rows on each .dashboard-slot, and --value-length, the number of characters, on a .metric-value."
         ],
         "nonportable": [
           "Portfolio data, search and routing.",

@@ -689,6 +689,14 @@ try {
             assert.ok(geometry.covered >= (width >= 820 ? least : 75), `The ${name} dashboard covers its grid at ${width}px: ${JSON.stringify(geometry)}`);
             const resized = Object.entries(geometry.sizes).filter(([id, size]) => Math.abs(size - measured.default.sizes[id]) > 1).map(([id, size]) => `${id}: ${measured.default.sizes[id]}px to ${size}px`);
             assert.deepEqual(resized, [], `No tile changes width at ${width}px, ${name}`);
+            if (name === "default" && width === 1440) {
+                const [, , topicsWidth, topicsHeight] = (await tilePlaces(page))["top-topics"];
+                assert.ok(Math.abs(topicsWidth - topicsHeight) <= 2, `Tiles with as many rows as columns are square on a desktop: ${topicsWidth} by ${topicsHeight}`);
+                const unused = await page.locator(".topic-bars").evaluate((tile) => tile.getBoundingClientRect().bottom - [...tile.querySelectorAll("progress")].at(-1).getBoundingClientRect().bottom);
+                assert.ok(unused <= 48, `Bars use the full height of their tile (${unused}px left)`);
+                const filled = await page.locator(".metric").first().evaluate((tile) => tile.querySelector(".metric-value").getBoundingClientRect().height / tile.querySelector(".dashboard-tile-content").getBoundingClientRect().height);
+                assert.ok(filled >= 0.8 && filled <= 1.01, `A number fills the space below its title (${Math.round(filled * 100)}%)`);
+            }
             if (width === 1440) {
                 const packed = await tilePlaces(page);
                 await arrange.click();

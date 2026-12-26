@@ -1198,8 +1198,10 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .file-leaf:hover:enabled{background:transparent;color:var(--link)}
 .file-leaf[aria-pressed=true]{background:transparent;color:var(--link)}
 .file-leaf:disabled{opacity:.45;color:var(--muted);cursor:not-allowed}
+/* Registered, so it is measured once on the grid and inherited by tiles, which are containers themselves. */
+@property --dashboard-row{syntax:"<length>";inherits:true;initial-value:64px}
 /* Packed by the browser: rows grow instead of clipping, and the default flow keeps reading order the same as visual order. */
-.portfolio-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(64px,auto);gap:var(--portfolio-gap)}
+.portfolio-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(var(--dashboard-row),auto);gap:var(--portfolio-gap)}
 .portfolio-dashboard>.empty{grid-column:1/-1}
 .dashboard-slot{position:relative;grid-row:span var(--tile-rows);grid-column:span var(--tile-columns-narrow);min-width:0;container-type:inline-size}
 .dashboard-slot.is-dragging{opacity:.55}
@@ -1217,12 +1219,13 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .workspace .dashboard-tile-controls .dashboard-drag-handle:active{cursor:grabbing}
 .workspace .dashboard-tile-controls :is(button,select):hover:enabled{background-color:var(--hover)}
 .dashboard-tile-controls button:disabled{opacity:.45}
+/* The space inside a tile below its title, from the rows it spans. */
+.dashboard-tile{--tile-room:calc(var(--tile-rows)*(var(--dashboard-row) + 16px) - 78px - var(--tile-controls,0px))}
 /* Content makes room for the controls, so tiles keep their height while people edit. */
 .portfolio-dashboard[data-editing=true] .dashboard-tile{--tile-controls:32px;gap:7px}
-.portfolio-dashboard[data-editing=true] .metric-value{font-size:clamp(40px,22cqi,50px)}
 @container dashboard (min-width:600px){.portfolio-dashboard{grid-template-columns:repeat(6,minmax(0,1fr))}.dashboard-slot{grid-column:span var(--tile-columns-medium)}}
 @container dashboard (min-width:960px){
-.portfolio-dashboard{grid-template-columns:repeat(12,minmax(0,1fr))}
+.portfolio-dashboard{--dashboard-row:clamp(64px,calc((100cqi - var(--dashboard-inset,36px) + 16px)/12 - 16px),96px);grid-template-columns:repeat(12,minmax(0,1fr))}
 .dashboard-slot{grid-column:span var(--tile-columns)}
 .portfolio-dashboard[data-positioned=true]>.dashboard-slot{grid-row:var(--tile-row)/span var(--tile-rows);grid-column:var(--tile-column)/span var(--tile-columns)}
 .portfolio-dashboard[data-arranging=true]>.dashboard-empty-cell{display:grid;grid-row:var(--tile-row);grid-column:var(--tile-column);border:1px dashed var(--border);border-radius:8px;background:color-mix(in srgb,var(--card) 35%,transparent)}
@@ -1248,18 +1251,22 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .workspace a.dashboard-open:hover{background:var(--hover)}
 @container dashboard (max-width:959.98px){.dashboard-arrange{display:none}}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--portfolio-gap)}
-.metric-value{display:block;margin:auto 0;font:700 clamp(40px,22cqi,64px)/1 ui-monospace,monospace}
+/* As large as both the tile's height and the length of its number allow. */
+.metric-value{display:block;margin:auto;font:700 clamp(40px,min(var(--tile-room)/.82,(100cqi - 36px)/(var(--value-length,2)*.62)),180px)/.82 ui-monospace,monospace}
 .distribution-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:var(--portfolio-gap)}
 .distribution-stack{display:grid;gap:var(--portfolio-gap)}
-.topic-bars .proportion p{margin:8px 0 3px;overflow-wrap:anywhere}
+/* Bars share the tile's full height and thicken with it. */
+.topic-bars .proportion{display:flex;flex:1;flex-direction:column;justify-content:center;gap:3px;min-height:38px}
+.topic-bars .proportion p{margin:0;overflow-wrap:anywhere}
+.topic-bars .proportion progress{flex:0 1 40%;min-height:12px;max-height:32px}
 .donut-content{display:flex;flex:1;align-items:center;gap:20px;flex-wrap:wrap}
 .identifier-donut .donut-content{--identifier-0:var(--status-active);--identifier-1:var(--status-paused);--identifier-2:var(--status-completed);--identifier-3:#c678dd;--identifier-4:var(--status-canceled);--identifier-5:#56b6c2;--identifier-6:#d19a66;--identifier-7:#e3a5cf}
 .workspace:is([data-theme=light],[data-theme=retro],[data-theme=uswds]) .identifier-donut .donut-content{--identifier-3:#713785;--identifier-5:#087c88;--identifier-6:#8b4f17;--identifier-7:#9a417d}
-.identifier-donut{--donut-surround:128px}
-.donut-chart{display:grid;place-items:center;width:clamp(104px,min(42cqi,calc(var(--tile-rows,4)*80px - var(--donut-surround,98px) - var(--tile-controls,0px))),240px);aspect-ratio:1;border-radius:50%;flex:none}
+.identifier-donut{--donut-surround:50px}
+.donut-chart{display:grid;place-items:center;width:clamp(104px,min(42cqi,calc(var(--tile-room) - var(--donut-surround,20px))),240px);aspect-ratio:1;border-radius:50%;flex:none}
 @container(max-width:360px){.donut-content{flex-direction:column;align-items:stretch;gap:12px}.donut-chart{align-self:center;width:min(70cqi,220px)}.donut-legend{width:100%}}
 /* Beside other tiles, a ring above its legend leaves that legend room within the tile's rows. */
-@container dashboard (min-width:600px){@container(max-width:360px){.donut-chart{width:clamp(104px,min(70cqi,calc(var(--tile-rows,4)*80px - var(--donut-surround,98px) - 80px - var(--tile-controls,0px))),220px)}}}
+@container dashboard (min-width:600px){@container(max-width:360px){.donut-chart{width:clamp(104px,min(70cqi,calc(var(--tile-room) - var(--donut-surround,20px) - 80px)),220px)}}}
 .donut-center{display:grid;place-content:center;width:60%;aspect-ratio:1;border-radius:50%;background:var(--card);text-align:center}
 .donut-center strong{font:650 24px ui-monospace,monospace}
 .donut-center small{color:var(--muted);font-size:11px}
@@ -1557,7 +1564,7 @@ h2.section-card-title{margin:0}
 .catalog-activity-section>.catalog-toolbar{justify-content:flex-end;margin-block:4px 0}
 .workspace .portfolio-dashboard-section{container:dashboard/inline-size}
 .portfolio-dashboard-section>.dashboard-actions{padding-top:4px}
-.workspace [data-page=dashboard] details.portfolio-dashboard-section{padding:0;overflow:visible;border:0;background:none}
+.workspace [data-page=dashboard] details.portfolio-dashboard-section{--dashboard-inset:0px;padding:0;overflow:visible;border:0;background:none}
 .workspace [data-page=dashboard] .portfolio-dashboard-section>:not(summary){margin-inline:0}
 .catalog-activity-section,.catalog-bookmark-section{margin:var(--portfolio-gap) 0}
 .workspace [data-page=dashboard] details.portfolio-dashboard-section>summary{display:none}

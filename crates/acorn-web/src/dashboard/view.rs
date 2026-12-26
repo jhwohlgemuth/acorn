@@ -296,7 +296,8 @@ fn IdentifierDonut(counts: BTreeMap<String, usize>) -> Element {
 }
 #[component]
 fn Metric(count: usize) -> Element {
-    rsx! { strong { class: "metric-value", "{count}" } }
+    let digits = count.to_string().len();
+    rsx! { strong { class: "metric-value", style: "--value-length:{digits}", "{count}" } }
 }
 fn status_color(status: &str) -> &'static str {
     match status {
