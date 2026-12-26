@@ -1,5 +1,5 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
-use super::{donut_gradient, tile_span, ChartSegment, GridCell, TileLayout, PORTFOLIO_TILES};
+use super::{donut_gradient, ChartSegment, GridCell, Tile, TileId, TileLayout};
 use crate::script;
 use crate::ui::{Icon, SegmentedChoice};
 use crate::window_sync;
@@ -8,6 +8,7 @@ use crate::WorkspaceContent;
 use acorn_web::session;
 use alloc::collections::{BTreeMap, BTreeSet};
 use dioxus::prelude::*;
+use strum::IntoEnumIterator;
 
 const IDENTIFIER_COLOR_COUNT: usize = 8;
 const ORDER_NOT_SAVED: &str = "Tile order changed, but could not be saved on this device.";
@@ -17,9 +18,9 @@ const VISIBILITY_NOT_SAVED: &str = "Tile visibility changed, but could not be sa
 #[derive(Clone, Copy, PartialEq)]
 struct Arrangement {
     arranging: Signal<bool>,
-    dragged: Signal<Option<String>>,
+    dragged: Signal<Option<TileId>>,
     drop_cell: Signal<Option<GridCell>>,
-    drop_tile: Signal<Option<String>>,
+    drop_tile: Signal<Option<TileId>>,
     layout: Signal<TileLayout>,
     ready: Signal<bool>,
 }
@@ -35,8 +36,8 @@ impl Arrangement {
         });
     }
     /// End a drag and return the tile that was dragged.
-    fn release(mut self) -> Option<String> {
-        let source = self.dragged.peek().clone();
+    fn release(mut self) -> Option<TileId> {
+        let source = *self.dragged.peek();
         self.dragged.set(None);
         self.drop_tile.set(None);
         self.drop_cell.set(None);
@@ -64,8 +65,8 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
     let mut tile_layout = use_signal(TileLayout::default);
     let mut tile_ready = use_signal(|| false);
     let mut arrange_tiles = use_signal(|| false);
-    let dragged = use_signal(|| None::<String>);
-    let drop_tile = use_signal(|| None::<String>);
+    let dragged = use_signal(|| None::<TileId>);
+    let drop_tile = use_signal(|| None::<TileId>);
     let mut drop_cell = use_signal(|| None::<GridCell>);
     let arrangement = Arrangement {
         arranging: arrange_tiles,
@@ -78,7 +79,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
     use_future(move || async move {
         let restored = script::load_dashboard_layout().await;
         if let Ok(Some(saved)) = restored {
-            tile_layout.set(saved.normalized());
+            tile_layout.set(saved);
         }
         tile_ready.set(true);
     });
@@ -88,7 +89,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
         while changes.recv::<serde_json::Value>().await.is_ok() {
             let layout = script::reload_dashboard_layout().await;
             match layout {
-                | Ok(Some(saved)) => tile_layout.set(saved.normalized()),
+                | Ok(Some(saved)) => tile_layout.set(saved),
                 | Ok(None) => tile_layout.set(TileLayout::default()),
                 | Err(_) => break,
             }
@@ -104,17 +105,15 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
     let layout = tile_layout();
     let customized = layout != TileLayout::default();
     let arranging = arrange_tiles();
-    let tiles = layout.order.iter().filter(|id| layout.visible(id)).cloned().collect::<Vec<_>>();
+    let tiles = layout.reading_order();
     let tile_count = tiles.len();
-    let metrics = tiles.iter().filter(|id| tile_span(id) == 1).collect::<Vec<_>>();
-    let metric_count = metrics.len();
-    let first_metric = metrics.first().map(|id| (*id).clone());
+    let every_tile = TileId::iter().count();
     rsx! {
         details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open,
             summary { class: "section-card-summary", title: "Show or hide the dashboard",
                 span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "chart" } }
                 h2 { class: "section-card-title", "Dashboard" }
-                span { class: "section-card-meta", if tile_count == PORTFOLIO_TILES.len() { "{tile_count} tiles" } else { "{tile_count} of {PORTFOLIO_TILES.len()} tiles" } }
+                span { class: "section-card-meta", if tile_count == every_tile { "{tile_count} tiles" } else { "{tile_count} of {every_tile} tiles" } }
             }
             div { class: "dashboard-actions",
                 details { class: "dashboard-settings",
@@ -137,24 +136,23 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                         }
                         div { class: "dashboard-other-controls",
                             button { class: "dashboard-arrange", r#type: "button", disabled: !tile_ready(), "aria-pressed": arranging, title: "Show empty grid cells for placing tiles", onclick: move |_| { arrange_tiles.toggle(); arrangement.release(); }, "Place freely" }
-                            button { class: "dashboard-restore", r#type: "button", disabled: !tile_ready() || layout.hidden.is_empty(), onclick: move |_| arrangement.apply(tile_layout().restore_hidden(), "Hidden dashboard tiles restored.", VISIBILITY_NOT_SAVED), "Restore hidden tiles" }
+                            button { class: "dashboard-restore", r#type: "button", disabled: !tile_ready() || tile_count == every_tile, onclick: move |_| arrangement.apply(tile_layout().restore_hidden(), "Hidden dashboard tiles restored.", VISIBILITY_NOT_SAVED), "Restore hidden tiles" }
                             button { class: "dashboard-reset", r#type: "button", disabled: !tile_ready() || !customized, onclick: move |_| arrangement.reset(), "Reset dashboard" }
                             if !standalone { a { class: "dashboard-open", href: "dashboard", target: "_blank", rel: "noopener noreferrer", "Open dashboard in new tab ↗" } }
                         }
                     }
                 }
             }
-            div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-layout": if customized || arranging { "custom" } else { "default" }, "data-positioned": arranging || !layout.positions.is_empty(), "data-arranging": arranging, "data-metric-count": "{metric_count}",
-                for (position, tile_id) in tiles.into_iter().enumerate() {
-                    TileSlot { key: "{tile_id}", arrangement, first: position == 0, last: position + 1 == tile_count, first_metric: first_metric.as_ref() == Some(&tile_id), tile_id: tile_id.clone(),
-                        match tile_id.as_str() {
-                            "activities" => rsx! { MetricTile { tile_id: "activities", label: "Activities", count: validated.len() } },
-                            "organizations" => rsx! { MetricTile { tile_id: "organizations", label: "Organizations", count: session::entities(&validated, "organizations").len() } },
-                            "contributors" => rsx! { MetricTile { tile_id: "contributors", label: "Contributors", count: session::entities(&validated, "contributors").len() } },
-                            "top-topics" => rsx! { TopicBars { counts: top_topics(&validated), total: validated.len() } },
-                            "statuses" => rsx! { StatusDonut { counts: session::distribution(validated.iter().map(|(_, value)| session::activity_status(value))) } },
-                            "identifiers" => rsx! { IdentifierDonut { counts: session::distribution(session::identifier_labels(&validated)) } },
-                            _ => rsx! {},
+            div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-layout": if customized || arranging { "custom" } else { "default" }, "data-positioned": arranging || layout.positioned(), "data-arranging": arranging,
+                for (position, tile) in tiles.into_iter().enumerate() {
+                    TileSlot { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile,
+                        match tile.id {
+                            TileId::Activities => rsx! { MetricTile { tile_id: "activities", label: "Activities", count: validated.len() } },
+                            TileId::Organizations => rsx! { MetricTile { tile_id: "organizations", label: "Organizations", count: session::entities(&validated, "organizations").len() } },
+                            TileId::Contributors => rsx! { MetricTile { tile_id: "contributors", label: "Contributors", count: session::entities(&validated, "contributors").len() } },
+                            TileId::TopTopics => rsx! { TopicBars { counts: top_topics(&validated), total: validated.len() } },
+                            TileId::Statuses => rsx! { StatusDonut { counts: session::distribution(validated.iter().map(|(_, value)| session::activity_status(value))) } },
+                            TileId::Identifiers => rsx! { IdentifierDonut { counts: session::distribution(session::identifier_labels(&validated)) } },
                         }
                     }
                 }
@@ -162,7 +160,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                     for cell in layout.empty_cells() {
                         div { key: "empty-{cell.row}-{cell.column}", class: if drop_cell() == Some(cell) { "dashboard-empty-cell is-drop-target" } else { "dashboard-empty-cell" }, "data-grid-cell": "{cell.row}-{cell.column}", style: "--tile-row:{cell.row};--tile-column:{cell.column}", "aria-label": "Empty dashboard position, row {cell.row}, column {cell.column}",
                             ondragover: move |event| {
-                                if dragged().is_some_and(|source| tile_layout().can_place(&source, cell)) {
+                                if dragged().is_some_and(|source| tile_layout().can_place(source, cell)) {
                                     event.prevent_default();
                                     event.data_transfer().set_drop_effect("move");
                                     drop_cell.set(Some(cell));
@@ -172,7 +170,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                             ondrop: move |event| {
                                 event.prevent_default();
                                 let current = tile_layout();
-                                let next = arrangement.release().map(|source| current.place_at(&source, cell));
+                                let next = arrangement.release().map(|source| current.place_at(source, cell));
                                 if let Some(next) = next.filter(|next| *next != current) {
                                     arrangement.apply(next, &format!("Tile placed at row {}, column {}.", cell.row, cell.column), PLACEMENT_NOT_SAVED);
                                 }
@@ -259,7 +257,7 @@ fn StatusDonut(counts: BTreeMap<String, usize>) -> Element {
 }
 /// One tile with its drag handle and its move and hide buttons.
 #[component]
-fn TileSlot(arrangement: Arrangement, tile_id: String, first: bool, last: bool, first_metric: bool, children: Element) -> Element {
+fn TileSlot(arrangement: Arrangement, tile: Tile, first: bool, last: bool, children: Element) -> Element {
     let Arrangement {
         arranging,
         mut dragged,
@@ -268,29 +266,24 @@ fn TileSlot(arrangement: Arrangement, tile_id: String, first: bool, last: bool, 
         layout,
         ready,
     } = arrangement;
-    let label = PORTFOLIO_TILES
-        .iter()
-        .find(|(tile, _)| *tile == tile_id)
-        .map_or("Tile", |(_, label)| *label);
-    let cell = layout.read().placement(&tile_id).unwrap_or(GridCell { row: 1, column: 1 });
-    let span = tile_span(&tile_id);
-    let class = if dragged().as_ref() == Some(&tile_id) {
+    let id = tile.id;
+    let label = id.label();
+    let style = layout.read().style(&tile);
+    let class = if dragged() == Some(id) {
         "dashboard-slot is-dragging"
-    } else if drop_tile().as_ref() == Some(&tile_id) {
+    } else if drop_tile() == Some(id) {
         "dashboard-slot is-drop-target"
     } else {
         "dashboard-slot"
     };
-    let (up_id, down_id, hide_id) = (tile_id.clone(), tile_id.clone(), tile_id.clone());
-    let (drag_id, over_id, drop_id) = (tile_id.clone(), tile_id.clone(), tile_id);
     rsx! {
-        div { class, "data-first-metric": if first_metric { "true" } else { "false" }, style: "--tile-row:{cell.row};--tile-column:{cell.column};--tile-span:{span}",
+        div { class, style,
             ondragover: move |event| {
-                if !arranging() && dragged().is_some_and(|source| source != over_id) {
+                if !arranging() && dragged().is_some_and(|source| source != id) {
                     event.prevent_default();
                     event.data_transfer().set_drop_effect("move");
-                    if drop_tile().as_ref() != Some(&over_id) {
-                        drop_tile.set(Some(over_id.clone()));
+                    if drop_tile() != Some(id) {
+                        drop_tile.set(Some(id));
                     }
                 }
             },
@@ -298,7 +291,7 @@ fn TileSlot(arrangement: Arrangement, tile_id: String, first: bool, last: bool, 
                 if !arranging() {
                     event.prevent_default();
                     let current = layout();
-                    let next = arrangement.release().map(|source| current.move_to(&source, &drop_id));
+                    let next = arrangement.release().map(|source| current.move_to(source, id));
                     if let Some(next) = next.filter(|next| *next != current) {
                         arrangement.apply(next, "Dashboard tiles reordered.", ORDER_NOT_SAVED);
                     }
@@ -308,20 +301,20 @@ fn TileSlot(arrangement: Arrangement, tile_id: String, first: bool, last: bool, 
                 button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), draggable: "true", "aria-label": if arranging() { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if arranging() { "Drag {label} to an empty grid cell" } else { "Drag {label} to reorder" },
                     ondragstart: move |event| {
                         let transfer = event.data_transfer();
-                        let _ = transfer.set_data("text/plain", &drag_id);
+                        let _ = transfer.set_data("text/plain", id.as_ref());
                         transfer.set_effect_allowed("move");
-                        dragged.set(Some(drag_id.clone()));
+                        dragged.set(Some(id));
                         drop_tile.set(None);
                         drop_cell.set(None);
                     },
                     ondragend: move |_| { arrangement.release(); },
                     "⋮⋮"
                 }
-                button { r#type: "button", disabled: !ready() || first, "aria-label": "Move {label} up", title: "Move {label} up", onclick: move |_| arrangement.apply(layout().move_by(&up_id, -1), &format!("Moved {label} up."), ORDER_NOT_SAVED), "↑" }
-                button { r#type: "button", disabled: !ready() || last, "aria-label": "Move {label} down", title: "Move {label} down", onclick: move |_| arrangement.apply(layout().move_by(&down_id, 1), &format!("Moved {label} down."), ORDER_NOT_SAVED), "↓" }
+                button { r#type: "button", disabled: !ready() || first, "aria-label": "Move {label} up", title: "Move {label} up", onclick: move |_| arrangement.apply(layout().move_by(id, -1), &format!("Moved {label} up."), ORDER_NOT_SAVED), "↑" }
+                button { r#type: "button", disabled: !ready() || last, "aria-label": "Move {label} down", title: "Move {label} down", onclick: move |_| arrangement.apply(layout().move_by(id, 1), &format!("Moved {label} down."), ORDER_NOT_SAVED), "↓" }
                 button { r#type: "button", disabled: !ready(), "aria-label": "Hide {label}", title: "Hide {label}",
                     onclick: move |_| {
-                        arrangement.apply(layout().set_visible(&hide_id, false), &format!("{label} hidden."), VISIBILITY_NOT_SAVED);
+                        arrangement.apply(layout().set_visible(id, false), &format!("{label} hidden."), VISIBILITY_NOT_SAVED);
                         script::focus_dashboard_settings();
                     },
                     "×"

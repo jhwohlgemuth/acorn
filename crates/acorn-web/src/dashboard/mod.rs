@@ -1,4 +1,9 @@
+//! Portfolio dashboard: which tiles it shows, how large each one is and where it sits.
 use alloc::collections::BTreeMap;
+use core::cmp::Reverse;
+use core::str::FromStr;
+use serde::{Deserialize, Serialize};
+use strum::{AsRefStr, EnumIter, EnumString, IntoEnumIterator};
 
 mod view;
 
@@ -6,263 +11,354 @@ pub(crate) use view::Dashboard;
 
 const GRID_COLUMNS: u8 = 4;
 const GRID_ROWS: u8 = 8;
-const PORTFOLIO_TILES: [(&str, &str); 6] = [
-    ("activities", "Activities"),
-    ("organizations", "Organizations"),
-    ("contributors", "Contributors"),
-    ("top-topics", "Top topics"),
-    ("statuses", "Statuses"),
-    ("identifiers", "Identifiers"),
-];
+/// Columns of the 12-column grid that one free placement step covers.
+const STEP_COLUMNS: u8 = 3;
+/// A dashboard tile, in its original order on the page.
+#[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, Ord, PartialEq, PartialOrd)]
+#[strum(serialize_all = "kebab-case")]
+enum TileId {
+    Activities,
+    Organizations,
+    Contributors,
+    TopTopics,
+    Statuses,
+    Identifiers,
+}
 #[derive(Clone, PartialEq)]
-pub(crate) struct ChartSegment {
-    pub(crate) label: String,
-    pub(crate) count: usize,
-    pub(crate) color: String,
+struct ChartSegment {
+    label: String,
+    count: usize,
+    color: String,
 }
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
-pub(crate) struct TileLayout {
-    pub(crate) order: Vec<String>,
-    pub(crate) hidden: Vec<String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub(crate) positions: BTreeMap<String, GridCell>,
-}
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 pub(crate) struct GridCell {
-    pub(crate) row: u8,
-    pub(crate) column: u8,
+    row: u8,
+    column: u8,
+}
+/// Layout as saved in the browser: tile IDs in order, the hidden ones, and any free positions.
+#[derive(Clone, Deserialize, Serialize)]
+struct SavedLayout {
+    order: Vec<String>,
+    hidden: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    positions: BTreeMap<String, GridCell>,
+}
+/// One tile with its size, its free position when it has one, and whether it is shown.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Tile {
+    id: TileId,
+    size: TileSize,
+    cell: Option<GridCell>,
+    hidden: bool,
+}
+/// Every dashboard tile in reading order, each listed once.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(from = "SavedLayout", into = "SavedLayout")]
+pub(crate) struct TileLayout {
+    tiles: Vec<Tile>,
+}
+/// Size of a tile in columns of a 12-column grid and in rows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct TileSize {
+    columns: u8,
+    rows: u8,
+}
+impl GridCell {
+    /// Whether a tile of `size` placed here stays in the grid and clear of `occupied`.
+    fn fits(self, size: TileSize, occupied: &[(Self, TileSize)]) -> bool {
+        let end = self.column.saturating_add(size.steps());
+        let in_grid = (1..=GRID_ROWS).contains(&self.row) && self.column >= 1 && end <= GRID_COLUMNS.saturating_add(1);
+        in_grid
+            && occupied
+                .iter()
+                .filter(|(cell, _)| cell.row == self.row)
+                .all(|(cell, size)| end <= cell.column || cell.column.saturating_add(size.steps()) <= self.column)
+    }
+    /// Every cell of the first `rows` rows, in reading order.
+    fn within(rows: u8) -> impl Iterator<Item = Self> {
+        (1..=rows).flat_map(|row| (1..=GRID_COLUMNS).map(move |column| Self { row, column }))
+    }
+}
+impl From<TileLayout> for SavedLayout {
+    fn from(layout: TileLayout) -> Self {
+        let name = |tile: &Tile| tile.id.as_ref().to_owned();
+        Self {
+            order: layout.tiles.iter().map(name).collect(),
+            hidden: layout.tiles.iter().filter(|tile| tile.hidden).map(name).collect(),
+            positions: layout.tiles.iter().filter_map(|tile| tile.cell.map(|cell| (name(tile), cell))).collect(),
+        }
+    }
+}
+impl Tile {
+    /// Whether this tile shows a single number.
+    fn is_number(&self) -> bool {
+        self.size.rows <= 2
+    }
+    /// A shown tile at its default size, without a free position.
+    fn new(id: TileId) -> Self {
+        let [size, ..] = id.sizes();
+        Self {
+            id,
+            size,
+            cell: None,
+            hidden: false,
+        }
+    }
+}
+impl TileId {
+    fn label(self) -> &'static str {
+        match self {
+            | Self::Activities => "Activities",
+            | Self::Contributors => "Contributors",
+            | Self::Identifiers => "Identifiers",
+            | Self::Organizations => "Organizations",
+            | Self::Statuses => "Statuses",
+            | Self::TopTopics => "Top topics",
+        }
+    }
+    /// Sizes the tile can have, starting with its default.
+    const fn sizes(self) -> [TileSize; 3] {
+        match self {
+            | Self::Activities | Self::Contributors | Self::Organizations => [TileSize::new(4, 2), TileSize::new(3, 2), TileSize::new(6, 2)],
+            | Self::Identifiers | Self::Statuses => [TileSize::new(6, 3), TileSize::new(4, 4), TileSize::new(6, 4)],
+            | Self::TopTopics => [TileSize::new(6, 6), TileSize::new(4, 4), TileSize::new(12, 4)],
+        }
+    }
 }
 impl Default for TileLayout {
     fn default() -> Self {
         Self {
-            order: PORTFOLIO_TILES.iter().map(|(id, _)| (*id).into()).collect(),
-            hidden: Vec::new(),
-            positions: BTreeMap::new(),
+            tiles: TileId::iter().map(Tile::new).collect(),
         }
     }
 }
-impl GridCell {
-    fn fits(self, id: &str, occupied: &[(Self, u8)]) -> bool {
-        let span = tile_span(id);
-        let Some(end_column) = self.column.checked_add(span) else {
-            return false;
-        };
-        (1..=GRID_ROWS).contains(&self.row)
-            && (1..=GRID_COLUMNS).contains(&self.column)
-            && end_column <= GRID_COLUMNS.saturating_add(1)
-            && occupied.iter().all(|(cell, width)| {
-                cell.row != self.row
-                    || end_column <= cell.column
-                    || cell.column.checked_add(*width).is_some_and(|occupied_end| occupied_end <= self.column)
-            })
+impl From<SavedLayout> for TileLayout {
+    /// Keeps known tiles once each in their saved order, then adds the ones the saved layout lacks.
+    fn from(saved: SavedLayout) -> Self {
+        let named = saved.order.iter().filter_map(|id| TileId::from_str(id).ok());
+        let tiles = named.chain(TileId::iter()).fold(Vec::<Tile>::new(), |mut tiles, id| {
+            if !tiles.iter().any(|tile| tile.id == id) {
+                let tile = Tile::new(id);
+                let cell = saved.positions.get(id.as_ref()).copied().filter(|cell| cell.fits(tile.size, &[]));
+                let hidden = saved.hidden.iter().any(|hidden| hidden == id.as_ref());
+                tiles.push(Tile { cell, hidden, ..tile });
+            }
+            tiles
+        });
+        Self { tiles }
     }
 }
 impl TileLayout {
-    pub(crate) fn normalized(&self) -> Self {
-        let known = |id: &str| PORTFOLIO_TILES.iter().any(|(tile, _)| *tile == id);
-        let mut result = Self {
-            order: Vec::new(),
-            hidden: Vec::new(),
-            positions: BTreeMap::new(),
-        };
-        for id in self.order.iter().map(String::as_str).chain(PORTFOLIO_TILES.iter().map(|(id, _)| *id)) {
-            if known(id) && !result.order.iter().any(|current| current == id) {
-                result.order.push(id.into());
-            }
-        }
-        for id in &self.hidden {
-            if known(id) && !result.hidden.contains(id) {
-                result.hidden.push(id.clone());
-            }
-        }
-        for (id, cell) in &self.positions {
-            if known(id) && cell.fits(id, &[]) {
-                result.positions.insert(id.clone(), *cell);
-            }
-        }
-        result
+    /// Whether `cell` has room for the tile once it leaves its current place.
+    fn can_place(&self, id: TileId, cell: GridCell) -> bool {
+        let occupied = self.occupied(Some(id));
+        self.tile(id).is_some_and(|tile| cell.fits(tile.size, &occupied))
     }
-    pub(crate) fn restore_order(&self) -> Self {
-        Self {
-            order: Self::default().order,
-            hidden: self.normalized().hidden,
-            positions: BTreeMap::new(),
-        }
-    }
-    pub(crate) fn move_by(&self, id: &str, offset: isize) -> Self {
-        let mut next = self.normalized();
-        let visible = next
-            .order
-            .iter()
-            .enumerate()
-            .filter_map(|(index, tile)| next.visible(tile).then_some(index))
-            .collect::<Vec<_>>();
-        if let Some((position, current)) = visible
-            .iter()
-            .copied()
-            .enumerate()
-            .find(|(_, index)| next.order.get(*index).is_some_and(|tile| tile == id))
-        {
-            if let Some(target) = position
-                .checked_add_signed(offset)
-                .and_then(|position| visible.get(position))
-                .copied()
-                .filter(|target| *target != current)
-            {
-                next.order.swap(current, target);
-                next.positions.clear();
-            }
-        }
-        next
-    }
-    pub(crate) fn move_to(&self, id: &str, target: &str) -> Self {
-        let mut next = self.normalized();
-        let positions = next
-            .order
-            .iter()
-            .enumerate()
-            .filter_map(|(index, tile)| next.visible(tile).then_some(index))
-            .collect::<Vec<_>>();
-        let mut tiles = next.order.iter().filter(|tile| next.visible(tile)).cloned().collect::<Vec<_>>();
-        if let (Some(from), Some(to)) = (tiles.iter().position(|tile| tile == id), tiles.iter().position(|tile| tile == target)) {
-            if from == to {
-                return next;
-            }
-            let tile = tiles.remove(from);
-            tiles.insert(to, tile);
-            for (index, tile) in positions.into_iter().zip(tiles) {
-                if let Some(slot) = next.order.get_mut(index) {
-                    *slot = tile;
-                }
-            }
-            next.positions.clear();
-        }
-        next
-    }
-    pub(crate) fn placement(&self, id: &str) -> Option<GridCell> {
-        self.visible_positions().get(id).copied()
-    }
-    pub(crate) fn place_at(&self, id: &str, cell: GridCell) -> Self {
-        let mut next = self.normalized();
-        if !next.visible(id) || !PORTFOLIO_TILES.iter().any(|(tile, _)| *tile == id) {
-            return next;
-        }
-        let mut positions = next.visible_positions();
-        let occupied = positions
-            .iter()
-            .filter(|(tile, _)| tile.as_str() != id)
-            .map(|(tile, position)| (*position, tile_span(tile)))
-            .collect::<Vec<_>>();
-        if cell.fits(id, &occupied) {
-            positions.insert(id.into(), cell);
-            next.positions.retain(|tile, _| next.hidden.contains(tile));
-            next.positions.extend(positions);
-        }
-        next
-    }
-    pub(crate) fn empty_cells(&self) -> Vec<GridCell> {
-        let positions = self.visible_positions();
-        let occupied = positions.iter().map(|(tile, cell)| (*cell, tile_span(tile))).collect::<Vec<_>>();
-        let rows = positions
-            .values()
-            .map(|cell| cell.row)
-            .max()
-            .unwrap_or(0)
-            .saturating_add(1)
-            .min(GRID_ROWS);
-        (1..=rows)
-            .flat_map(|row| (1..=GRID_COLUMNS).map(move |column| GridCell { row, column }))
-            .filter(|cell| {
-                !occupied.iter().any(|(position, span)| {
-                    position.row == cell.row
-                        && position
-                            .column
-                            .checked_add(*span)
-                            .is_some_and(|end| (position.column..end).contains(&cell.column))
-                })
+    /// Cells that no shown tile covers, with one spare row below the last tile.
+    fn empty_cells(&self) -> Vec<GridCell> {
+        let occupied = self.occupied(None);
+        let last = occupied.iter().map(|(cell, _)| cell.row).max().unwrap_or(0);
+        let covered = |cell: &GridCell| {
+            occupied.iter().any(|(start, size)| {
+                let columns = start.column..start.column.saturating_add(size.steps());
+                start.row == cell.row && columns.contains(&cell.column)
             })
+        };
+        GridCell::within(last.saturating_add(1).min(GRID_ROWS))
+            .filter(|cell| !covered(cell))
             .collect()
     }
-    pub(crate) fn can_place(&self, id: &str, cell: GridCell) -> bool {
-        let positions = self.visible_positions();
-        let occupied = positions
+    /// Swap the tile with the shown tile `offset` places away, returning to flow order.
+    fn move_by(&self, id: TileId, offset: isize) -> Self {
+        let shown = self.shown().map(|tile| tile.id).collect::<Vec<_>>();
+        let target = shown
             .iter()
-            .filter(|(tile, _)| tile.as_str() != id)
-            .map(|(tile, position)| (*position, tile_span(tile)))
-            .collect::<Vec<_>>();
-        PORTFOLIO_TILES.iter().any(|(tile, _)| *tile == id) && cell.fits(id, &occupied)
+            .position(|shown| *shown == id)
+            .and_then(|position| position.checked_add_signed(offset))
+            .and_then(|position| shown.get(position))
+            .copied();
+        target.map_or_else(|| self.clone(), |target| self.move_to(id, target))
     }
-    fn visible_positions(&self) -> BTreeMap<String, GridCell> {
-        let mut positions = BTreeMap::new();
-        let mut occupied = Vec::new();
-        for id in self.order.iter().filter(|id| self.visible(id)) {
-            if let Some(cell) = self.positions.get(id).copied().filter(|cell| cell.fits(id, &occupied)) {
-                positions.insert(id.clone(), cell);
-                occupied.push((cell, tile_span(id)));
+    /// Move the tile to the place of `target`, shifting the shown tiles between them and leaving hidden ones where they are.
+    fn move_to(&self, id: TileId, target: TileId) -> Self {
+        let shown = self.shown().copied().collect::<Vec<_>>();
+        let place = |id: TileId| shown.iter().position(|tile| tile.id == id);
+        match (place(id), place(target)) {
+            | (Some(from), Some(to)) if from != to => {
+                let mut moved = shown;
+                let tile = moved.remove(from);
+                moved.insert(to, tile);
+                let mut moved = moved.into_iter();
+                let tiles = self
+                    .tiles
+                    .iter()
+                    .map(|tile| if tile.hidden { *tile } else { moved.next().unwrap_or(*tile) })
+                    .collect();
+                Self { tiles }.packed()
             }
+            | _ => self.clone(),
         }
-        for id in self.order.iter().filter(|id| self.visible(id)) {
-            if positions.contains_key(id) {
-                continue;
+    }
+    /// Places and sizes of the shown tiles other than `except`.
+    fn occupied(&self, except: Option<TileId>) -> Vec<(GridCell, TileSize)> {
+        self.placed()
+            .into_iter()
+            .filter(|tile| Some(tile.id) != except)
+            .filter_map(|tile| tile.cell.map(|cell| (cell, tile.size)))
+            .collect()
+    }
+    /// The layout without free positions.
+    fn packed(self) -> Self {
+        let tiles = self.tiles.into_iter().map(|tile| Tile { cell: None, ..tile }).collect();
+        Self { tiles }
+    }
+    /// Put the tile at `cell` when it fits, fixing the place of every other shown tile.
+    fn place_at(&self, id: TileId, cell: GridCell) -> Self {
+        if self.shown().any(|tile| tile.id == id) && self.can_place(id, cell) {
+            let placed = self.placed();
+            let place = |tile: &Tile| {
+                if tile.id == id {
+                    Some(cell)
+                } else {
+                    placed.iter().find(|placed| placed.id == tile.id).and_then(|placed| placed.cell)
+                }
+            };
+            let tiles = self
+                .tiles
+                .iter()
+                .map(|tile| Tile {
+                    cell: place(tile).or(tile.cell),
+                    ..*tile
+                })
+                .collect();
+            Self { tiles }
+        } else {
+            self.clone()
+        }
+    }
+    /// The shown tiles, each with a place: its own when that is free, otherwise the first one with room.
+    fn placed(&self) -> Vec<Tile> {
+        let keep = |placed: Vec<Tile>, tile: &Tile, candidates: Vec<GridCell>| {
+            let occupied = placed
+                .iter()
+                .filter_map(|tile| tile.cell.map(|cell| (cell, tile.size)))
+                .collect::<Vec<_>>();
+            let cell = candidates.into_iter().find(|cell| cell.fits(tile.size, &occupied));
+            placed.into_iter().chain(cell.map(|cell| Tile { cell: Some(cell), ..*tile })).collect()
+        };
+        let fixed = self
+            .shown()
+            .fold(Vec::new(), |placed, tile| keep(placed, tile, tile.cell.into_iter().collect()));
+        self.shown().fold(fixed, |placed, tile| {
+            if placed.iter().any(|placed| placed.id == tile.id) {
+                placed
+            } else {
+                keep(placed, tile, GridCell::within(GRID_ROWS).collect())
             }
-            if let Some(cell) = (1..=GRID_ROWS)
-                .flat_map(|row| (1..=GRID_COLUMNS).map(move |column| GridCell { row, column }))
-                .find(|cell| cell.fits(id, &occupied))
-            {
-                positions.insert(id.clone(), cell);
-                occupied.push((cell, tile_span(id)));
-            }
+        })
+    }
+    /// Whether any tile has a free position.
+    fn positioned(&self) -> bool {
+        self.tiles.iter().any(|tile| tile.cell.is_some())
+    }
+    /// The shown tiles as the page lists them: by row and then column once positioned, so narrow screens keep that order.
+    fn reading_order(&self) -> Vec<Tile> {
+        if self.positioned() {
+            let mut placed = self.placed();
+            placed.sort_by_key(|tile| tile.cell);
+            placed
+        } else {
+            self.shown().copied().collect()
         }
-        positions
     }
-    pub(crate) fn visible(&self, id: &str) -> bool {
-        !self.hidden.iter().any(|hidden| hidden == id)
+    fn restore_hidden(&self) -> Self {
+        let tiles = self.tiles.iter().map(|tile| Tile { hidden: false, ..*tile }).collect();
+        Self { tiles }
     }
-    pub(crate) fn restore_hidden(&self) -> Self {
-        let mut next = self.normalized();
-        next.hidden.clear();
-        next
+    fn restore_order(&self) -> Self {
+        let mut tiles = self.tiles.clone();
+        tiles.sort_by_key(|tile| tile.id);
+        Self { tiles }.packed()
     }
-    pub(crate) fn set_visible(&self, id: &str, visible: bool) -> Self {
-        let mut next = self.normalized();
-        next.hidden.retain(|hidden| hidden != id);
-        if !visible && PORTFOLIO_TILES.iter().any(|(tile, _)| *tile == id) {
-            next.hidden.push(id.into());
-        }
-        next
+    fn set_visible(&self, id: TileId, visible: bool) -> Self {
+        let hidden = |tile: &Tile| if tile.id == id { !visible } else { tile.hidden };
+        let tiles = self
+            .tiles
+            .iter()
+            .map(|tile| Tile {
+                hidden: hidden(tile),
+                ..*tile
+            })
+            .collect();
+        Self { tiles }
     }
-    pub(crate) fn sort_by_label(&self, descending: bool) -> Self {
-        let mut next = self.normalized();
-        next.positions.clear();
-        next.order.sort_by(|left, right| {
-            let label = |id: &str| PORTFOLIO_TILES.iter().find(|(tile, _)| *tile == id).map_or("", |(_, name)| *name);
-            label(left).to_ascii_lowercase().cmp(&label(right).to_ascii_lowercase())
-        });
+    /// The shown tiles in flow order.
+    fn shown(&self) -> impl Iterator<Item = &Tile> {
+        self.tiles.iter().filter(|tile| !tile.hidden)
+    }
+    fn sort_by_label(&self, descending: bool) -> Self {
+        let mut tiles = self.tiles.clone();
         if descending {
-            next.order.reverse();
+            tiles.sort_by_key(|tile| Reverse(tile.id.label()));
+        } else {
+            tiles.sort_by_key(|tile| tile.id.label());
         }
-        next
+        Self { tiles }.packed()
     }
     /// Sort choice the tile order matches; empty for a custom or freely placed layout, so no choice is highlighted.
     fn sorted_as(&self) -> &'static str {
-        if !self.positions.is_empty() {
+        let order = |layout: &Self| layout.tiles.iter().map(|tile| tile.id).collect::<Vec<_>>();
+        let current = order(self);
+        if self.positioned() {
             ""
-        } else if self.order == Self::default().order {
+        } else if current == order(&Self::default()) {
             "original"
-        } else if self.order == self.sort_by_label(false).order {
+        } else if current == order(&self.sort_by_label(false)) {
             "az"
-        } else if self.order == self.sort_by_label(true).order {
+        } else if current == order(&self.sort_by_label(true)) {
             "za"
         } else {
             ""
         }
     }
+    /// CSS variables with the tile's size and place, which the stylesheet turns into grid lines.
+    fn style(&self, tile: &Tile) -> String {
+        let cell = self
+            .placed()
+            .iter()
+            .find(|placed| placed.id == tile.id)
+            .and_then(|placed| placed.cell)
+            .unwrap_or(GridCell { row: 1, column: 1 });
+        let numbers = self.shown().filter(|tile| tile.is_number()).map(|tile| tile.id).collect::<Vec<_>>();
+        let first = numbers.first() == Some(&tile.id);
+        let step = tile.size.steps();
+        // Number tiles widen to fill their row as others are hidden.
+        let (medium, wide) = match (tile.is_number(), numbers.len()) {
+            | (true, 1) => (2, 4),
+            | (true, 2) => (1, 2),
+            | (true, _) if first => (2, 2),
+            | _ => (step, step),
+        };
+        let TileSize { columns, rows } = tile.size;
+        let GridCell { row, column } = cell;
+        format!("--tile-columns:{columns};--tile-rows:{rows};--tile-row:{row};--tile-column:{column};--tile-span:{step};--tile-span-medium:{medium};--tile-span-wide:{wide}")
+    }
+    fn tile(&self, id: TileId) -> Option<&Tile> {
+        self.tiles.iter().find(|tile| tile.id == id)
+    }
 }
-fn tile_span(id: &str) -> u8 {
-    if matches!(id, "activities" | "organizations" | "contributors") {
-        1
-    } else {
-        2
+impl TileSize {
+    const fn new(columns: u8, rows: u8) -> Self {
+        Self { columns, rows }
+    }
+    /// Free placement steps the tile covers, at least one.
+    const fn steps(self) -> u8 {
+        let steps = self.columns / STEP_COLUMNS;
+        if steps == 0 {
+            1
+        } else {
+            steps
+        }
     }
 }
 fn donut_gradient(segments: &[ChartSegment]) -> String {
