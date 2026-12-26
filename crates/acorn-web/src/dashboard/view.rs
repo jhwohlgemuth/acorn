@@ -1,12 +1,15 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
-use super::{donut_gradient, ChartSegment, GridCell, Tile, TileId, TileLayout, TileSize};
+use super::{donut_gradient, ChartSegment, Counted, DataSource, GridCell, Tile, TileId, TileLayout, TileSize};
+use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
 use crate::ui::{Icon, SegmentedChoice};
+use crate::view_memory;
 use crate::window_sync;
 use crate::workspace::top_topics;
 use crate::WorkspaceContent;
 use acorn_web::session;
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::BTreeMap;
+use core::str::FromStr;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use strum::IntoEnumIterator;
@@ -15,6 +18,8 @@ const IDENTIFIER_COLOR_COUNT: usize = 8;
 const ORDER_NOT_SAVED: &str = "Tile order changed, but could not be saved on this device.";
 const PLACEMENT_NOT_SAVED: &str = "Tile placement changed, but could not be saved on this device.";
 const SIZE_NOT_SAVED: &str = "Tile size changed, but could not be saved on this device.";
+/// Portfolio setting that remembers the last source chosen.
+const SOURCE_SETTING: &str = "dashboardSource";
 const VISIBILITY_NOT_SAVED: &str = "Tile visibility changed, but could not be saved on this device.";
 /// Tile layout with the state of an edit in progress.
 #[derive(Clone, Copy, PartialEq)]
@@ -88,10 +93,18 @@ impl Arrangement {
         self.release();
     }
 }
-/// The dashboard section, built from the validated activities at `paths`; `children` follow the tiles.
+/// The dashboard section; `children` follow the tiles.
+///
+/// `paths` name the validated activities that match the Portfolio search and filters, which tiles count unless people
+/// choose their bookmarks instead.
 #[component]
 pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, children: Element) -> Element {
     let content = use_context::<WorkspaceContent>().0;
+    let bookmarks = use_context::<Signal<ActivityBookmarks>>();
+    let mut source = use_signal(|| {
+        let saved = view_memory::remembered_portfolio(SOURCE_SETTING, &["portfolio", "bookmarks"], "portfolio");
+        DataSource::from_str(saved).unwrap_or_default()
+    });
     let mut tile_layout = use_signal(TileLayout::default);
     let mut tile_ready = use_signal(|| false);
     let mut arrange_tiles = use_signal(|| false);
@@ -124,15 +137,25 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
         }
     });
     let snapshot = content();
-    let shown = paths.iter().map(String::as_str).collect::<BTreeSet<_>>();
-    let validated = snapshot
-        .activities()
+    let activities = snapshot.activities();
+    let counted = match source() {
+        | DataSource::Bookmarks => {
+            let unvalidated = snapshot.unvalidated_activities();
+            let loaded = activities.iter().map(|(file, _)| file.path.as_str()).collect();
+            let unvalidated = unvalidated.iter().map(|(file, _)| file.path.as_str()).collect();
+            Counted::bookmarks(&bookmarks.read(), &loaded, &unvalidated)
+        }
+        | DataSource::Portfolio => Counted::portfolio(&paths, activities.len()),
+    };
+    let validated = activities
         .into_iter()
-        .filter(|(file, _)| shown.contains(file.path.as_str()))
+        .filter(|(file, _)| counted.paths.contains(&file.path))
         .collect::<Vec<_>>();
+    let summary = counted.summary();
+    let empty = validated.is_empty();
     let layout = tile_layout();
     let customized = layout != TileLayout::default();
-    let editing = edit_tiles();
+    let editing = edit_tiles() && !empty;
     let arranging = editing && arrange_tiles();
     let (edit_icon, edit_label) = if editing {
         ("check", "Done editing")
@@ -150,8 +173,18 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                 span { class: "section-card-meta", if tile_count == every_tile { "{tile_count} tiles" } else { "{tile_count} of {every_tile} tiles" } }
             }
             div { class: "dashboard-actions",
+                div { class: "dashboard-source",
+                    SegmentedChoice { label: "Dashboard data", class: "vocabulary-choices dashboard-source-choices", value: source().as_ref().to_owned(),
+                        choices: vec![("portfolio".into(), "Portfolio".into(), "Count validated activities that match the search and filters".into()), ("bookmarks".into(), "Bookmarks".into(), "Count every loaded and validated bookmark".into())],
+                        onchange: move |value: String| {
+                            view_memory::remember_portfolio(SOURCE_SETTING, &value);
+                            source.set(DataSource::from_str(&value).unwrap_or_default());
+                        }
+                    }
+                    span { class: "small muted dashboard-counted", role: "status", "{summary}" }
+                }
                 div { class: "dashboard-view-controls",
-                    button { class: "dashboard-edit", r#type: "button", disabled: !tile_ready(), "aria-expanded": editing, "aria-controls": "dashboard-toolbar", onclick: move |_| arrangement.toggle_editing(),
+                    button { class: "dashboard-edit", r#type: "button", disabled: !tile_ready() || empty, "aria-expanded": editing, "aria-controls": "dashboard-toolbar", onclick: move |_| arrangement.toggle_editing(),
                         Icon { name: edit_icon }
                         "{edit_label}"
                     }
@@ -180,6 +213,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                     }
                 }
             }
+            if empty { div { class: "card empty dashboard-no-data", p { "{counted.advice()}" } } } else {
             div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-positioned": arranging || layout.positioned(), "data-editing": editing, "data-arranging": arranging,
                 for (position, tile) in tiles.into_iter().enumerate() {
                     TileFrame { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile,
@@ -216,6 +250,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                     }
                 }
                 if tile_count == 0 { div { class: "card empty", p { "No dashboard tiles shown. Choose Edit dashboard, then Restore hidden tiles or Reset dashboard." } } }
+            }
             }
             {children}
         }
@@ -257,7 +292,7 @@ fn IdentifierDonut(counts: BTreeMap<String, usize>) -> Element {
             count,
         })
         .collect();
-    rsx! { Donut { center_label: "unique IDs", empty_message: "No identifiers in matching activities", description: Some("Unique values across matching activities."), segments } }
+    rsx! { Donut { center_label: "unique IDs", empty_message: "No identifiers in these activities", description: Some("Unique values across these activities."), segments } }
 }
 #[component]
 fn Metric(count: usize) -> Element {
@@ -282,7 +317,7 @@ fn StatusDonut(counts: BTreeMap<String, usize>) -> Element {
             count,
         })
         .collect();
-    rsx! { Donut { center_label: "activities", empty_message: "No matching activities", segments } }
+    rsx! { Donut { center_label: "activities", empty_message: "No activities", segments } }
 }
 #[component]
 fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -> Element {
@@ -389,10 +424,10 @@ fn TileFrame(arrangement: Arrangement, tile: Tile, first: bool, last: bool, chil
 #[component]
 fn TopicBars(counts: Vec<(String, usize)>, total: usize) -> Element {
     rsx! {
-        if counts.is_empty() { p { class: "muted", "No keywords in matching activities" } }
+        if counts.is_empty() { p { class: "muted", "No keywords in these activities" } }
         else {
             p { class: "small muted", "Activities can appear under more than one topic." }
-            for (label, count) in counts { div { class: "proportion", p { span { "{label}" } span { "{count}" } } progress { value: "{count}", max: "{total}", "aria-label": "{label}: {count} of {total} matching activities" } } }
+            for (label, count) in counts { div { class: "proportion", p { span { "{label}" } span { "{count}" } } progress { value: "{count}", max: "{total}", "aria-label": "{label}: {count} of {total} activities" } } }
         }
     }
 }

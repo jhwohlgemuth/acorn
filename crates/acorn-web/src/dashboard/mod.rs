@@ -1,4 +1,6 @@
 //! Portfolio dashboard: which tiles it shows, how large each one is and where it sits.
+use crate::planning::bookmarks::ActivityBookmarks;
+use alloc::collections::BTreeSet;
 use core::cmp::Reverse;
 use core::fmt;
 use core::str::FromStr;
@@ -17,6 +19,16 @@ const GRID_ROWS: u8 = 96;
 const SCHEMA: u64 = 2;
 /// Empty rows offered below the last tile while arranging.
 const SPARE_ROWS: u8 = 2;
+/// Activities that every tile counts.
+#[derive(AsRefStr, Clone, Copy, Debug, Default, EnumIter, EnumString, Eq, PartialEq)]
+#[strum(serialize_all = "kebab-case")]
+enum DataSource {
+    /// Validated activities that match the Portfolio search and filters.
+    #[default]
+    Portfolio,
+    /// Every loaded and validated bookmark, whatever the search and filters.
+    Bookmarks,
+}
 /// A dashboard tile, in its original order on the page.
 #[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, Ord, PartialEq, PartialOrd)]
 #[strum(serialize_all = "kebab-case")]
@@ -33,6 +45,19 @@ struct ChartSegment {
     label: String,
     count: usize,
     color: String,
+}
+/// The activities a source provides, with the number it leaves out and why.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct Counted {
+    source: DataSource,
+    /// Workspace paths of the validated activities to count.
+    paths: BTreeSet<String>,
+    /// Activities the source could offer: every validated one, or every bookmark.
+    available: usize,
+    /// Bookmarks whose file is not loaded.
+    missing: usize,
+    /// Bookmarks whose file is loaded but not validated.
+    unvalidated: usize,
 }
 /// Row and column where a tile starts, both counted from one.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -58,6 +83,54 @@ pub(crate) struct TileLayout {
 struct TileSize {
     columns: u8,
     rows: u8,
+}
+impl Counted {
+    /// What to do when there is nothing to count.
+    fn advice(&self) -> &'static str {
+        match (self.source, self.available) {
+            | (DataSource::Bookmarks, 0) => "No bookmarks yet. Choose the bookmark button on an activity to count it here.",
+            | (DataSource::Bookmarks, _) => "None of your bookmarks can be counted. Load their files, or validate them in Review.",
+            | (DataSource::Portfolio, 0) => "No validated activities yet. Load files and validate them to fill the dashboard.",
+            | (DataSource::Portfolio, _) => "No validated activities match the search and filters.",
+        }
+    }
+    /// Bookmarks in `saved` that name one of the `validated` paths; `unvalidated` holds the other loaded activities.
+    fn bookmarks(saved: &ActivityBookmarks, validated: &BTreeSet<&str>, unvalidated: &BTreeSet<&str>) -> Self {
+        let named = saved.iter().map(|bookmark| bookmark.activity.as_str()).collect::<BTreeSet<_>>();
+        let paths = named.intersection(validated).map(|path| (*path).to_owned()).collect::<BTreeSet<_>>();
+        let unvalidated = named.difference(validated).filter(|path| unvalidated.contains(*path)).count();
+        Self {
+            source: DataSource::Bookmarks,
+            available: named.len(),
+            missing: named.len().saturating_sub(paths.len()).saturating_sub(unvalidated),
+            unvalidated,
+            paths,
+        }
+    }
+    /// Validated activities matching the search and filters, out of `available` validated ones.
+    fn portfolio(paths: &[String], available: usize) -> Self {
+        Self {
+            paths: paths.iter().cloned().collect(),
+            available,
+            ..Self::default()
+        }
+    }
+    /// How many activities the tiles count, and how many bookmarks are left out.
+    fn summary(&self) -> String {
+        let used = self.paths.len();
+        let noun = |count: usize| if count == 1 { "activity" } else { "activities" };
+        let part = |count: usize, reason: &str| (count > 0).then(|| format!("{count} {reason}"));
+        let counted = match self.source {
+            | DataSource::Bookmarks => format!("{used} bookmarked {}", noun(used)),
+            | DataSource::Portfolio if used < self.available => format!("{used} of {} {}", self.available, noun(self.available)),
+            | DataSource::Portfolio => format!("{used} {}", noun(used)),
+        };
+        let left_out = [part(self.missing, "not loaded"), part(self.unvalidated, "not validated")];
+        core::iter::once(counted)
+            .chain(left_out.into_iter().flatten())
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
 }
 impl GridCell {
     /// Whether a tile of `size` that starts here covers `cell`.

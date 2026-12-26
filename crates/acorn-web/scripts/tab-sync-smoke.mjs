@@ -169,7 +169,7 @@ try {
     await page.locator('nav a[title="Settings"]').click();
     await page.locator("#browser-storage > summary").click();
     await page.getByRole("button", { name: "Delete all data" }).click();
-    await dashboard.waitForFunction(() => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === "0");
+    await dashboard.getByText(/^No validated activities yet/).waitFor();
     await page.locator('nav a[title="Home"]').click();
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await dashboard.waitForFunction(() => Number(document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent) > 0);

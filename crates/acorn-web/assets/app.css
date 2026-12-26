@@ -1229,6 +1229,9 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 .portfolio-dashboard[data-arranging=true]>.dashboard-empty-cell.is-drop-target{border-color:var(--focus);background:var(--active)}
 }
 .dashboard-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;margin:0 0 var(--portfolio-gap);padding-top:24px}
+.dashboard-source{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0}
+.dashboard-source-choices{min-width:176px}
+.dashboard-no-data{margin:0}
 .dashboard-view-controls{display:flex;flex:1 1 auto;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 12px}
 .workspace .dashboard-edit{display:inline-flex;align-items:center;gap:5px}
 .dashboard-edit .nav-icon{width:14px;height:14px}

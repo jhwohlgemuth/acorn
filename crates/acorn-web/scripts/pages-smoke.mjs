@@ -517,6 +517,7 @@ try {
     await settledDashboard(page);
     assert.deepEqual(await tilePlaces(page), placedFreely, "Free placement returns after visiting a narrower width");
     await page.reload();
+    await waitForServices(page);
     await page.locator('.portfolio-dashboard[data-positioned=true] [data-tile-id="activities"]').waitFor();
     await settledDashboard(page);
     assert.deepEqual(await tilePlaces(page), placedFreely, "Free placement survives a reload");
@@ -632,6 +633,44 @@ try {
     assert.match(await page.locator(".notifications .notification").last().locator(".notification-text").textContent(), /Dashboard layout reset/);
     assert.equal(await page.getByRole("button", { name: "Reset dashboard" }).isDisabled(), true);
     await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
+    const dataSource = page.getByRole("group", { name: "Dashboard data" });
+    const counted = page.locator(".dashboard-counted");
+    const tileCounts = () => page.locator(".portfolio-dashboard").evaluate((dashboard) => ({ activities: dashboard.querySelector('[data-tile-id="activities"] .metric-value').textContent, statuses: dashboard.querySelector(".status-donut .donut-center strong").textContent }));
+    const portfolioCounts = await tileCounts();
+    assert.equal(await counted.textContent(), `${portfolioCounts.activities} activities`);
+    await dataSource.getByRole("button", { name: "Bookmarks" }).click();
+    await page.getByText(/^No bookmarks yet/).waitFor();
+    assert.equal(await page.locator(".portfolio-dashboard").count(), 0, "An empty source shows advice instead of tiles of zeros");
+    assert.equal(await editDashboard.isDisabled(), true);
+    const bookmarkToggles = page.locator(".catalog-activity-section .planning-bookmark-toggle");
+    await bookmarkToggles.nth(0).click();
+    await bookmarkToggles.nth(1).click();
+    await counted.getByText("2 bookmarked activities", { exact: true }).waitFor();
+    assert.deepEqual(await tileCounts(), { activities: "2", statuses: "2" }, "Every tile counts the bookmarks");
+    await page.evaluate(() => {
+        const key = "acorn.portfolio.bookmarks.v1";
+        localStorage.setItem(key, JSON.stringify([{ activity: "missing/index.json" }, ...JSON.parse(localStorage.getItem(key))]));
+    });
+    await page.reload();
+    await waitForServices(page);
+    await counted.getByText("2 bookmarked activities · 1 not loaded", { exact: true }).waitFor();
+    assert.equal(await dataSource.getByRole("button", { name: "Bookmarks" }).getAttribute("aria-pressed"), "true", "The last source is the default for the next visit");
+    const activitySearch = page.getByRole("searchbox", { name: "Search activities" });
+    await activitySearch.fill("zzqqxx");
+    await page.locator(".catalog-activity-section").waitFor({ state: "detached" });
+    assert.deepEqual(await tileCounts(), { activities: "2", statuses: "2" }, "Bookmarks ignore the search");
+    await dataSource.getByRole("button", { name: "Portfolio" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByText("No validated activities match the search and filters.").waitFor();
+    assert.equal(await counted.textContent(), `0 of ${portfolioCounts.activities} activities`);
+    await activitySearch.fill("");
+    await counted.getByText(`${portfolioCounts.activities} activities`, { exact: true }).waitFor();
+    assert.deepEqual(await tileCounts(), portfolioCounts, "Portfolio counts every matching activity again");
+    await page.evaluate(() => localStorage.setItem("acorn.portfolio.bookmarks.v1", "[]"));
+    await page.reload();
+    await waitForServices(page);
+    await page.locator(".portfolio-dashboard [data-tile-id]").first().waitFor();
+    await editDashboard.click();
     const numberTiles = originalTiles.slice(0, 3);
     const dashboardLayouts = [
         { name: "default", least: 90, layout: { order: originalTiles, hidden: [] } },

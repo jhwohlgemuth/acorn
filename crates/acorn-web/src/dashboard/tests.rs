@@ -4,6 +4,10 @@ use serde_json::json;
 const fn cell(row: u8, column: u8) -> GridCell {
     GridCell { row, column }
 }
+fn bookmarks(paths: &[&str]) -> ActivityBookmarks {
+    let saved = paths.iter().map(|path| json!({ "activity": path })).collect::<Vec<_>>();
+    ActivityBookmarks::parse(&json!(saved).to_string())
+}
 fn order(layout: &TileLayout) -> Vec<&str> {
     layout.tiles.iter().map(|tile| tile.id.as_ref()).collect()
 }
@@ -15,6 +19,44 @@ fn saved(schema: u64, page: serde_json::Value) -> TileLayout {
     TileLayout::from_saved(&text).unwrap()
 }
 
+#[test]
+fn test_counted_bookmarks_ignore_filters_duplicates_and_unusable_files() {
+    let validated = BTreeSet::from(["a/index.json", "b/index.json", "c/index.json"]);
+    let unvalidated = BTreeSet::from(["draft/index.json"]);
+    let saved = bookmarks(&["b/index.json", "gone/index.json", "b/index.json", "draft/index.json", "a/index.json"]);
+    let counted = Counted::bookmarks(&saved, &validated, &unvalidated);
+    assert_eq!(counted.paths, BTreeSet::from(["a/index.json".to_owned(), "b/index.json".to_owned()]));
+    assert_eq!((counted.available, counted.missing, counted.unvalidated), (4, 1, 1));
+    assert_eq!(counted.summary(), "2 bookmarked activities · 1 not loaded · 1 not validated");
+    let one = Counted::bookmarks(&bookmarks(&["a/index.json"]), &validated, &unvalidated);
+    assert_eq!(one.summary(), "1 bookmarked activity");
+}
+#[test]
+fn test_counted_explains_an_empty_source() {
+    let none = BTreeSet::new();
+    let empty = Counted::bookmarks(&ActivityBookmarks::default(), &none, &none);
+    assert_eq!(empty.summary(), "0 bookmarked activities");
+    assert!(empty.advice().starts_with("No bookmarks yet"));
+    let unusable = Counted::bookmarks(&bookmarks(&["gone/index.json"]), &none, &none);
+    assert!(unusable.paths.is_empty() && unusable.advice().starts_with("None of your bookmarks"));
+    assert!(Counted::portfolio(&[], 0).advice().starts_with("No validated activities yet"));
+    assert!(Counted::portfolio(&[], 3).advice().contains("search and filters"));
+}
+#[test]
+fn test_counted_portfolio_follows_the_matching_activities() {
+    let paths = ["a/index.json".to_owned(), "b/index.json".to_owned()];
+    assert_eq!(Counted::portfolio(&paths, 2).summary(), "2 activities");
+    assert_eq!(Counted::portfolio(&paths, 5).summary(), "2 of 5 activities");
+    assert_eq!(Counted::portfolio(&paths[..1], 1).summary(), "1 activity");
+}
+#[test]
+fn test_data_source_reads_known_names_only() {
+    assert!(DataSource::iter().all(|source| DataSource::from_str(source.as_ref()) == Ok(source)));
+    assert!(["", "Bookmarks", "everything"]
+        .into_iter()
+        .all(|name| DataSource::from_str(name).is_err()));
+    assert_eq!(DataSource::default(), DataSource::Portfolio);
+}
 #[test]
 fn test_donut_gradient_handles_counts_and_empty_data() {
     let segments = vec![
