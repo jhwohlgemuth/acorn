@@ -7,6 +7,7 @@ use crate::workspace::top_topics;
 use crate::WorkspaceContent;
 use acorn_web::session;
 use alloc::collections::{BTreeMap, BTreeSet};
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use strum::IntoEnumIterator;
 
@@ -26,10 +27,12 @@ struct Arrangement {
 }
 impl Arrangement {
     /// Show `next`, report `message`, then save; `failure` is reported when the browser refuses to save.
+    ///
+    /// The save belongs to the app rather than the calling tile, which hiding it removes before the save could run.
     fn apply(mut self, next: TileLayout, message: &str, failure: &'static str) {
         self.layout.set(next.clone());
         script::notify_dashboard(message, "success");
-        spawn(async move {
+        spawn_forever(async move {
             if !script::save_dashboard_layout(&next).await.unwrap_or(false) {
                 script::notify_dashboard(failure, "warning");
             }
@@ -48,7 +51,7 @@ impl Arrangement {
         self.layout.set(TileLayout::default());
         self.arranging.set(false);
         script::notify_dashboard("Dashboard layout reset.", "success");
-        spawn(async move {
+        spawn_forever(async move {
             if !script::reset_dashboard_layout().await.unwrap_or(false) {
                 script::notify_dashboard(
                     "Dashboard layout reset for this session, but saved settings could not be cleared.",
