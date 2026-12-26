@@ -182,6 +182,7 @@ Work started from `main` at `d3418312` on `feat/dashboard-tiles`, with one commi
 - **Checks.** `pages-smoke.mjs` measures each layout in the first acceptance criterion at 390, 820, 1440 and 2000 px, and checks that **Place freely** starts from the places the packed grid shows. Set `ACORN_DASHBOARD_GEOMETRY=1` to print the measurements. The same layouts were measured in Firefox and WebKit with the same results to within 0.2 points of coverage.
 - **Frame and edit mode.** `TileFrame` renders the title, the content and, while editing, `TileControls`. `--tile-room` is the height left below the title, which numbers and rings use. The edit toolbar replaced the collapsible **Settings**, which held the sort, restore, reset and new-tab controls. Hiding a tile focuses its neighbor through `focus_dashboard_tile` in `script/mod.rs`, a file DTL-06's write set had left out.
 - **Data source.** `Counted` holds the paths to count and why bookmarks are left out. The last choice is the `dashboardSource` Portfolio setting. An empty source replaces the tiles with advice.
+- **Tabs.** `Route::Dashboard` carries the source of a dashboard tab, and each tab keeps only that. Bookmarks (`main.rs`), layout and workspace are shared through storage events. `tab-sync-smoke.mjs` passes at `/` and `/acorn/`.
 - **Browsers.** The complete `pages-smoke.mjs` runs in Chromium. In Firefox it stops at a button color check, and in WebKit at a cross-tab count, on `d3418312` as well.
 - **Saved layout.** Version 2 is described in the browser README. Free positions use the 12 columns and up to 96 rows. DTL-05 also changed `app.css`, which its write set had left out, so that empty cells are one column wide.
 
@@ -196,20 +197,9 @@ Measured in Chromium with the sample data, after rows became square. The window 
 
 # Execution phases
 
-All phases use one lock, so they run one at a time. DTL-01 to DTL-06 and DTL-18 are done. DTL-09 to DTL-11 deliver the four requested tile types and can come before dragging and keyboard editing (DTL-07, DTL-17 and DTL-08). DTL-19 completes the data source and can come at any point. DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
+All phases use one lock, so they run one at a time. DTL-01 to DTL-06, DTL-18 and DTL-19 are done. DTL-09 to DTL-11 deliver the four requested tile types and can come before dragging and keyboard editing (DTL-07, DTL-17 and DTL-08). DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
 
 After any change under `crates/acorn-web/`, run the build and Pages test steps named in `AGENTS.md`. "Pages smoke" below means those steps.
-
-## DTL-19 — Keep the dashboard tab complete and in step
-
-- Status: ready
-- Budget: 5 active hours maximum
-- Prerequisites: none
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/tab-sync-smoke.mjs`, `crates/acorn-web/README.md`
-- Primary integration lock: browser dashboard
-- Outcome: The dashboard opened in a new tab or window starts with the current source, then follows bookmark, layout and workspace changes live while keeping its own source.
-- Focused validation: Unit tests for a missing or unknown source in the address; `tab-sync-smoke.mjs` with two dashboard tabs on different sources, a bookmark added and removed, a layout change, reload, direct visit and Delete all data, at both `/` and `/acorn/`; Pages smoke
-- Handoff: Record what is shared and what each tab keeps; later phases must keep `tab-sync-smoke.mjs` passing.
 
 ## DTL-07 — Drag and resize packed tiles with mouse or touch
 
@@ -323,9 +313,9 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 
 ## DTL-20 — Open the dashboard window in ACORN Desktop
 
-- Status: planned
+- Status: ready
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-19
+- Prerequisites: none
 - Exact write set: `crates/acorn-desktop/tauri.conf.json`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-web/README.md`
 - Primary integration lock: Desktop window allowlist
 - Outcome: The dashboard link opens one read-and-arrange window of the app itself, with no native commands, and closing the main window closes it.
@@ -336,7 +326,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-08, DTL-12, DTL-15, DTL-19
+- Prerequisites: DTL-08, DTL-12, DTL-15
 - Exact write set: `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/dashboard-tiles.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/parallel-execution.md`, `.wiki/plan-network.md`, `.wiki/progress.md`
 - Primary integration lock: browser dashboard
 - Outcome: Every acceptance criterion has recorded evidence from Chromium, Firefox and WebKit at both `/` and `/acorn/`.
