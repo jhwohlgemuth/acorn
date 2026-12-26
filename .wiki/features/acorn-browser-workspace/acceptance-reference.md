@@ -18,7 +18,11 @@ Report: **check ID + worksheet name + platform/build + expected/actual + evidenc
 | 8. Rhai extensions and integration provisioning | 9 | 8.1-8.6 | DAS-06, DRI-02 |
 | 9. Report publication and bot observation | 10 | 9.1-9.6 | DLW-05, DAS-07 |
 | 10. Release, Install and final cross-platform review | 11 | 10.1-10.6 | DRP-01, DRP-03, DRP-04, DRP-05, DRP-06, DRP-07, DRP-08, BWA-04, BWA-03, BWA-05 |
-| 11. Issues and acceptance decision | 12 | 11.1-11.3 | All active shared, macOS and Linux phases; Windows rows belong to DWN and Needle is excluded |
+| 11. Saved data, browser tabs and sources | 12 | 11.1-11.7 | BWA-03, BWA-05 |
+| 12. Presentations: create and choose | 13 | 12.1-12.7 | BWA-03, BWA-05 |
+| 13. Presentations: slides | 14 | 13.1-13.6 | BWA-03, BWA-05 |
+| 14. Planning, project details and globe | 15 | 14.1-14.7 | BWA-03, BWA-05 |
+| 15. Issues and acceptance decision | 16 | 15.1-15.3 | All active shared, macOS and Linux phases; Windows rows belong to DWN and Needle is excluded |
 
 ## 1. Desktop foundation and content selection
 
@@ -110,8 +114,47 @@ Report: **check ID + worksheet name + platform/build + expected/actual + evidenc
 - **10.5 - Hosted browser**
 - **10.6 - Final accessibility**
 
-## 11. Issues and acceptance decision
+## 11. Saved data, browser tabs and sources
 
-- **11.1 - Reconcile evidence**
-- **11.2 - Fix and rerun**
-- **11.3 - Release decision**
+- **11.1 - Two tabs, different files**
+- **11.2 - Two tabs, same file**
+- **11.3 - Projects from templates**
+- **11.4 - Saved data note and list**
+- **11.5 - Save failure and protection**
+- **11.6 - Remove a source**
+- **11.7 - Clear settings and data**
+
+## 12. Presentations: create and choose
+
+- **12.1 - Open and download**
+- **12.2 - Blocked tab and desktop**
+- **12.3 - Order and leave out projects**
+- **12.4 - Templates and themes**
+- **12.5 - Plugin choices**
+- **12.6 - Added plugins**
+- **12.7 - Speaker notes and PDF**
+
+## 13. Presentations: slides
+
+- **13.1 - Image alignment**
+- **13.2 - Reading and navigation**
+- **13.3 - Finding and pointing**
+- **13.4 - References and glossary**
+- **13.5 - Diagrams, formulas and code**
+- **13.6 - Charts, ASPECT and phases**
+
+## 14. Planning, project details and globe
+
+- **14.1 - Plan lists and fading**
+- **14.2 - Related items and bookmarks**
+- **14.3 - Diagrams and tables in details**
+- **14.4 - ASPECT and record text**
+- **14.5 - YAML records and images**
+- **14.6 - Portfolio without activities**
+- **14.7 - Globe view and ORNL marker**
+
+## 15. Issues and acceptance decision
+
+- **15.1 - Reconcile evidence**
+- **15.2 - Fix and rerun**
+- **15.3 - Release decision**
