@@ -149,17 +149,25 @@ fn test_tile_layout_steps_past_hidden_tiles() {
     assert_eq!(hidden.set_visible(TileId::TopTopics, true), default);
 }
 #[test]
-fn test_tile_layout_style_names_size_place_and_span() {
+fn test_tile_layout_style_names_size_and_place() {
     let style = |layout: &TileLayout, id| layout.style(layout.tile(id).unwrap());
     let default = TileLayout::default();
     assert_eq!(
         style(&default, TileId::TopTopics),
-        "--tile-columns:6;--tile-rows:6;--tile-row:2;--tile-column:1;--tile-span:2;--tile-span-medium:2;--tile-span-wide:2"
+        "--tile-columns:6;--tile-columns-medium:3;--tile-columns-narrow:2;--tile-rows:6;--tile-row:3;--tile-column:1;--tile-placed-columns:6"
     );
-    assert!(style(&default, TileId::Activities).ends_with("--tile-span:1;--tile-span-medium:2;--tile-span-wide:2"));
-    assert!(style(&default, TileId::Contributors).ends_with("--tile-span:1;--tile-span-medium:1;--tile-span-wide:1"));
-    let alone = default.set_visible(TileId::Organizations, false).set_visible(TileId::Contributors, false);
-    assert!(style(&alone, TileId::Activities).ends_with("--tile-span:1;--tile-span-medium:2;--tile-span-wide:4"));
+    let number = style(&default, TileId::Contributors);
+    assert!(number.starts_with("--tile-columns:4;--tile-columns-medium:2;--tile-columns-narrow:1;--tile-rows:2;"));
+    let alone = default.set_visible(TileId::Organizations, false).set_visible(TileId::Activities, false);
+    let size = |style: &str| style.split(";--tile-row:").next().map(str::to_owned);
+    assert_eq!(
+        size(&style(&alone, TileId::Contributors)),
+        size(&number),
+        "hiding a tile never resizes another"
+    );
+    let gap = default.place_at(TileId::Identifiers, GridCell { row: 4, column: 3 });
+    assert_eq!(gap.row_line(3), 9, "Top topics is the tallest tile of the second row");
+    assert_eq!(gap.row_line(4), 11, "an empty row keeps its place");
 }
 #[test]
 fn test_tile_sizes_stay_within_the_grid_and_start_with_the_default() {

@@ -9,6 +9,9 @@ mod view;
 
 pub(crate) use view::Dashboard;
 
+/// Rows of the finer grid given to a free placement row without tiles.
+const EMPTY_ROW: u8 = 2;
+/// Columns offered for free placement, each [`STEP_COLUMNS`] wide.
 const GRID_COLUMNS: u8 = 4;
 const GRID_ROWS: u8 = 8;
 /// Columns of the 12-column grid that one free placement step covers.
@@ -73,6 +76,10 @@ impl GridCell {
                 .iter()
                 .filter(|(cell, _)| cell.row == self.row)
                 .all(|(cell, size)| end <= cell.column || cell.column.saturating_add(size.steps()) <= self.column)
+    }
+    /// First grid line of this cell's column on the 12-column grid.
+    const fn line(self) -> u8 {
+        self.column.saturating_sub(1).saturating_mul(STEP_COLUMNS).saturating_add(1)
     }
     /// Every cell of the first `rows` rows, in reading order.
     fn within(rows: u8) -> impl Iterator<Item = Self> {
@@ -321,27 +328,37 @@ impl TileLayout {
             ""
         }
     }
-    /// CSS variables with the tile's size and place, which the stylesheet turns into grid lines.
-    fn style(&self, tile: &Tile) -> String {
-        let cell = self
-            .placed()
-            .iter()
-            .find(|placed| placed.id == tile.id)
-            .and_then(|placed| placed.cell)
-            .unwrap_or(GridCell { row: 1, column: 1 });
-        let numbers = self.shown().filter(|tile| tile.is_number()).map(|tile| tile.id).collect::<Vec<_>>();
-        let first = numbers.first() == Some(&tile.id);
-        let step = tile.size.steps();
-        // Number tiles widen to fill their row as others are hidden.
-        let (medium, wide) = match (tile.is_number(), numbers.len()) {
-            | (true, 1) => (2, 4),
-            | (true, 2) => (1, 2),
-            | (true, _) if first => (2, 2),
-            | _ => (step, step),
+    /// First line of a free placement row on the finer grid, below the tallest tile of each row above it.
+    fn row_line(&self, row: u8) -> u8 {
+        let occupied = self.occupied(None);
+        let height = |row: u8| {
+            let tallest = occupied.iter().filter(|(cell, _)| cell.row == row).map(|(_, size)| size.rows).max();
+            tallest.unwrap_or(EMPTY_ROW)
         };
+        (1..row).map(height).fold(1, u8::saturating_add)
+    }
+    /// CSS variables with the tile's size and free place, which the stylesheet turns into grid lines.
+    fn style(&self, tile: &Tile) -> String {
         let TileSize { columns, rows } = tile.size;
-        let GridCell { row, column } = cell;
-        format!("--tile-columns:{columns};--tile-rows:{rows};--tile-row:{row};--tile-column:{column};--tile-span:{step};--tile-span-medium:{medium};--tile-span-wide:{wide}")
+        let placed = self
+            .placed()
+            .into_iter()
+            .find(|placed| placed.id == tile.id)
+            .and_then(|placed| placed.cell);
+        let place = placed.map(|cell| {
+            let steps = tile.size.steps().saturating_mul(STEP_COLUMNS);
+            format!(
+                ";--tile-row:{};--tile-column:{};--tile-placed-columns:{steps}",
+                self.row_line(cell.row),
+                cell.line()
+            )
+        });
+        let medium = columns.div_ceil(2);
+        let narrow = if tile.is_number() { 1 } else { 2 };
+        format!(
+            "--tile-columns:{columns};--tile-columns-medium:{medium};--tile-columns-narrow:{narrow};--tile-rows:{rows}{}",
+            place.unwrap_or_default()
+        )
     }
     fn tile(&self, id: TileId) -> Option<&Tile> {
         self.tiles.iter().find(|tile| tile.id == id)

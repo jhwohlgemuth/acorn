@@ -146,7 +146,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                     }
                 }
             }
-            div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-layout": if customized || arranging { "custom" } else { "default" }, "data-positioned": arranging || layout.positioned(), "data-arranging": arranging,
+            div { class: "portfolio-dashboard", "data-dashboard-page": "portfolio", "data-positioned": arranging || layout.positioned(), "data-arranging": arranging,
                 for (position, tile) in tiles.into_iter().enumerate() {
                     TileSlot { key: "{tile.id.as_ref()}", arrangement, first: position == 0, last: position + 1 == tile_count, tile,
                         match tile.id {
@@ -161,7 +161,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                 }
                 if arranging && tile_count > 0 {
                     for cell in layout.empty_cells() {
-                        div { key: "empty-{cell.row}-{cell.column}", class: if drop_cell() == Some(cell) { "dashboard-empty-cell is-drop-target" } else { "dashboard-empty-cell" }, "data-grid-cell": "{cell.row}-{cell.column}", style: "--tile-row:{cell.row};--tile-column:{cell.column}", "aria-label": "Empty dashboard position, row {cell.row}, column {cell.column}",
+                        div { key: "empty-{cell.row}-{cell.column}", class: if drop_cell() == Some(cell) { "dashboard-empty-cell is-drop-target" } else { "dashboard-empty-cell" }, "data-grid-cell": "{cell.row}-{cell.column}", style: "--tile-row:{layout.row_line(cell.row)};--tile-column:{cell.line()}", "aria-label": "Empty dashboard position, row {cell.row}, column {cell.column}",
                             ondragover: move |event| {
                                 if dragged().is_some_and(|source| tile_layout().can_place(source, cell)) {
                                     event.prevent_default();

@@ -53,6 +53,38 @@ async function waitForServices(page) {
     assert.equal(await page.locator("a#webmcp-status").getAttribute("href"), "https://mcpservers.org/learn/what-is-webmcp");
     assert.equal(await page.locator("a#webmcp-status").evaluate(link => getComputedStyle(link).textDecorationLine), "none");
 }
+// Show a saved dashboard layout without a reload, the way a change made in another tab arrives.
+async function showDashboardLayout(page, layout) {
+    await page.evaluate((next) => {
+        window.acornDashboardLayout.save("portfolio", next);
+        window.dispatchEvent(new StorageEvent("storage", { key: "acorn.dashboard.layout.v1", newValue: crypto.randomUUID(), storageArea: localStorage }));
+    }, layout);
+    const shown = layout.order.filter((id) => !layout.hidden.includes(id));
+    await page.waitForFunction((ids) => [...document.querySelectorAll(".portfolio-dashboard [data-tile-id]")].map((tile) => tile.dataset.tileId).join() === ids, shown.join());
+}
+// Problems with where the tiles sit: overlaps, tiles outside the grid or below their smallest size, and visual order that differs from page order.
+async function dashboardGeometry(page) {
+    return page.locator(".portfolio-dashboard").evaluate((dashboard) => {
+        const style = getComputedStyle(dashboard);
+        const [gap, columns, grid] = [Number.parseFloat(style.rowGap), style.gridTemplateColumns.split(" ").length, dashboard.getBoundingClientRect()];
+        const column = (grid.width + gap) / columns;
+        const smallest = { 2: { number: 1, chart: 2 }, 6: { number: 2, chart: 2 }, 12: { number: 3, chart: 4 } }[columns];
+        const tiles = [...dashboard.querySelectorAll(".dashboard-slot")].map((slot) => {
+            const { left, right, top, bottom, width, height } = slot.getBoundingClientRect();
+            const tile = slot.querySelector(".dashboard-tile");
+            return { id: tile.dataset.tileId, left, right, top, bottom, width, height, least: smallest[tile.matches(".metric") ? "number" : "chart"] * column - gap };
+        });
+        const before = (one, other) => one.top < other.top - 1 || (Math.abs(one.top - other.top) <= 1 && one.left < other.left);
+        const problems = tiles.flatMap((tile, index) => [
+            ...(tile.width < tile.least - 1 ? [`${tile.id} is ${tile.width}px wide, less than ${tile.least}px`] : []),
+            ...(tile.left < grid.left - 1 || tile.right > grid.right + 1 || tile.bottom > grid.bottom + 1 ? [`${tile.id} leaves the grid`] : []),
+            ...(index > 0 && !before(tiles[index - 1], tile) ? [`${tile.id} appears before ${tiles[index - 1].id}`] : []),
+            ...tiles.slice(index + 1).filter((other) => tile.left < other.right - 1 && other.left < tile.right - 1 && tile.top < other.bottom - 1 && other.top < tile.bottom - 1).map((other) => `${tile.id} overlaps ${other.id}`),
+        ]);
+        const covered = tiles.reduce((sum, { width, height }) => sum + (width + gap) * (height + gap), 0) / ((grid.width + gap) * (grid.height + gap));
+        return { columns, covered: Math.round(covered * 1000) / 10, height: Math.round(grid.height), problems, sizes: Object.fromEntries(tiles.map(({ id, width }) => [id, Math.round(width)])) };
+    });
+}
 const engine = process.env.ACORN_WEB_ENGINE ?? "chromium";
 const browserType = { chromium, firefox, webkit }[engine];
 assert.ok(browserType, `Unknown browser engine: ${engine}`);
@@ -349,11 +381,10 @@ try {
     await page.getByRole("button", { name: "Hide Organizations" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 0);
     await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.includes("organizations"));
-    const halfRowMetric = await page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => ({ width: tile.getBoundingClientRect().width, valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize), labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize) }));
-    assert.ok(halfRowMetric.width > wideMetric.width && halfRowMetric.valueSize > wideMetric.valueSize && halfRowMetric.labelSize > wideMetric.labelSize, "Two visible metrics expand to half-row tiles with larger content");
+    const metricWidth = () => page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => tile.getBoundingClientRect().width);
+    assert.ok(Math.abs(await metricWidth() - wideMetric.width) < 1, "Hiding a number tile leaves the others at their size");
     await page.getByRole("button", { name: "Hide Contributors" }).click();
-    const fullRowMetric = await page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => ({ width: tile.getBoundingClientRect().width, valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize), labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize) }));
-    assert.ok(fullRowMetric.width > halfRowMetric.width && fullRowMetric.valueSize >= halfRowMetric.valueSize && fullRowMetric.labelSize > halfRowMetric.labelSize, "One visible metric fills its row with a larger label");
+    assert.ok(Math.abs(await metricWidth() - wideMetric.width) < 1, "The last number tile keeps its size");
     assert.equal(await restoreHidden.isEnabled(), true);
     await restoreHidden.click();
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
@@ -417,19 +448,19 @@ try {
     const emptyCell = page.locator('.dashboard-empty-cell[data-grid-cell="1-4"]');
     await emptyCell.waitFor({ state: "visible" });
     await page.getByRole("button", { name: "Drag Activities to place" }).dragTo(emptyCell);
-    assert.equal(await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => getComputedStyle(slot).gridColumnStart), "4");
+    assert.equal(await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => getComputedStyle(slot).gridColumnStart), "10");
     const narrowPlacedMetric = await page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => ({ direction: getComputedStyle(tile).flexDirection, valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize), labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize), valueBottom: tile.querySelector("strong").getBoundingClientRect().bottom, labelTop: tile.querySelector("small").getBoundingClientRect().top }));
     assert.ok(narrowPlacedMetric.direction === "column" && narrowPlacedMetric.valueSize >= 52 && narrowPlacedMetric.labelSize >= 14 && narrowPlacedMetric.labelTop > narrowPlacedMetric.valueBottom, "Single-column metric tiles show a large value above a readable label");
     await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").positions?.activities?.column === 4);
     await arrange.click();
     assert.equal(await arrange.getAttribute("aria-pressed"), "false");
-    assert.equal(await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => getComputedStyle(slot).gridColumnStart), "4", "Free placement remains after exiting arrange mode");
+    assert.equal(await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => getComputedStyle(slot).gridColumnStart), "10", "Free placement remains after exiting arrange mode");
     await dashboardSort.getByRole("button", { name: "Original" }).click();
     await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").order[0] === "activities");
     assert.equal(await page.evaluate(() => window.acornDashboardLayout.load("portfolio").positions), undefined, "Original clears free positions");
     await page.getByRole("button", { name: "Move Statuses up" }).click();
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)).then((ids) => ids.slice(3, 5)), ["statuses", "top-topics"]);
-    assert.equal(await page.locator(".portfolio-dashboard").evaluate((dashboard) => getComputedStyle(dashboard).gridTemplateColumns.split(" ").length), 4, "Customized dashboard has four columns");
+    assert.equal(await page.locator(".portfolio-dashboard").evaluate((dashboard) => getComputedStyle(dashboard).gridTemplateColumns.split(" ").length), 12, "A desktop has twelve columns");
     const metricRows = await page.locator('.portfolio-dashboard .dashboard-slot:has(.metric)').evaluateAll((slots) => slots.map((slot) => {
         const bounds = slot.getBoundingClientRect();
         return { top: bounds.top, left: bounds.left };
@@ -493,9 +524,37 @@ try {
     await page.waitForFunction(() => window.acornDashboardLayout.load("portfolio").hidden.length === 1);
     await page.getByRole("button", { name: "Reset dashboard" }).click();
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
-    assert.equal(await page.locator(".portfolio-dashboard").getAttribute("data-layout"), "default");
+    assert.equal(await dashboardSort.getByRole("button", { name: "Original" }).getAttribute("aria-pressed"), "true");
     assert.match(await page.locator(".notifications .notification").last().locator(".notification-text").textContent(), /Dashboard layout reset/);
     assert.equal(await page.getByRole("button", { name: "Reset dashboard" }).isDisabled(), true);
+    await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
+    const tileOrder = ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"];
+    const numberTiles = tileOrder.slice(0, 3);
+    const dashboardLayouts = [
+        { name: "default", least: 90, layout: { order: tileOrder, hidden: [] } },
+        { name: "reordered", least: 75, layout: { order: ["statuses", "activities", "top-topics", "organizations", "identifiers", "contributors"], hidden: [] } },
+        ...tileOrder.map((id) => ({ name: `without ${id}`, least: numberTiles.includes(id) ? 90 : 75, layout: { order: tileOrder, hidden: [id] } })),
+    ];
+    for (const width of [390, 820, 1440, 2000]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForFunction((expected) => innerWidth === expected, width);
+        await page.locator("main").evaluate(async (main) => {
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            await Promise.allSettled(main.getAnimations().map((animation) => animation.finished));
+        });
+        const measured = {};
+        for (const { name, least, layout } of dashboardLayouts) {
+            await showDashboardLayout(page, layout);
+            const geometry = await dashboardGeometry(page);
+            measured[name] = geometry;
+            assert.deepEqual(geometry.problems, [], `Dashboard tiles stay in place at ${width}px, ${name}`);
+            assert.ok(geometry.covered >= (width >= 820 ? least : 75), `The ${name} dashboard covers its grid at ${width}px: ${JSON.stringify(geometry)}`);
+            const resized = Object.entries(geometry.sizes).filter(([id, size]) => Math.abs(size - measured.default.sizes[id]) > 1).map(([id, size]) => `${id}: ${measured.default.sizes[id]}px to ${size}px`);
+            assert.deepEqual(resized, [], `No tile changes width at ${width}px, ${name}`);
+        }
+        if (process.env.ACORN_DASHBOARD_GEOMETRY) console.log(width, JSON.stringify(Object.fromEntries(Object.entries(measured).map(([name, { columns, covered, height }]) => [name, [columns, covered, height]]))));
+    }
+    await page.getByRole("button", { name: "Reset dashboard" }).click();
     await page.waitForFunction(() => !localStorage.getItem("acorn.dashboard.layout.v1"));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
@@ -519,21 +578,6 @@ try {
         group.style.removeProperty("width");
         return clipped;
     }), "Overflowing list labels are clipped beneath the fade");
-    for (const tile of ["Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers"]) {
-        await page.getByRole("button", { name: `Hide ${tile}` }).click();
-        await page.waitForFunction(() => document.querySelectorAll(".portfolio-dashboard [data-tile-id]").length === 5);
-        const { grid, tiles } = await page.locator(".portfolio-dashboard").evaluate((dashboard) => ({
-            grid: dashboard.getBoundingClientRect().width,
-            tiles: [...dashboard.querySelectorAll(".dashboard-tile")].map((node) => ({ id: node.dataset.tileId, ...node.getBoundingClientRect().toJSON() })),
-        }));
-        assert.deepEqual(tiles.filter(({ width }) => Math.abs(width - grid) >= 1).map(({ id, width }) => `${id}: ${width}px of ${grid}px`), [], `Every tile fills its column on a phone with ${tile} hidden`);
-        const overlaps = tiles.flatMap((left, index) => tiles.slice(index + 1)
-            .filter((right) => left.left < right.right - 1 && right.left < left.right - 1 && left.top < right.bottom - 1 && right.top < left.bottom - 1)
-            .map((right) => `${left.id} and ${right.id}`));
-        assert.deepEqual(overlaps, [], `No tiles overlap on a phone with ${tile} hidden`);
-        await restoreHidden.click();
-        await page.waitForFunction(() => document.querySelectorAll(".portfolio-dashboard [data-tile-id]").length === 6);
-    }
     assert.ok(await dashboardSettings.evaluate((settings) => settings.getBoundingClientRect().width <= innerWidth), "Expanded dashboard settings fit a 390px viewport");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "The dashboard fits a 390px viewport");
     await page.setViewportSize({ width: 1280, height: 720 });
