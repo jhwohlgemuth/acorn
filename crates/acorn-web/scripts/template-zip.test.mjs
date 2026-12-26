@@ -22,7 +22,8 @@ test("project download contains every UTF-8 source file", async () => {
         document: { createElement: () => ({ click() {} }) },
         setTimeout: () => {},
     };
-    runInNewContext(source, context);
+    // The app runs its scripts as the body of an async function.
+    await runInNewContext(`(async () => {\n${source}\n})()`, context);
     const directory = await mkdtemp(join(tmpdir(), "acorn-template-zip-"));
     const path = join(directory, "project.zip");
     try {
