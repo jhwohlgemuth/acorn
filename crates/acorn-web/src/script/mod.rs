@@ -13,7 +13,6 @@
 //! browser APIs or prove that they are available at runtime.
 // This module is the sole owner of browser evaluation; all callers use named scripts.
 #![allow(clippy::disallowed_methods)]
-use crate::dashboard::TileLayout;
 use crate::local_source::{LocalSource, RefreshedFolder};
 use crate::workspace::BucketHistory;
 use acorn_macros::{js, js_file};
@@ -565,9 +564,6 @@ pub(crate) async fn inline_deck_images(images: &DeckImages) -> Result<DeckImages
     )
     .await
 }
-pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
-    query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
-}
 /// Fetch staged RevealJS files by name, in the order given.
 pub(crate) async fn load_deck_runtime(base: &str, names: &[String]) -> Result<Vec<String>, String> {
     let args = (base, names);
@@ -795,6 +791,10 @@ pub(crate) fn query<T: DeserializeOwned>(name: &'static str, source: Result<Stri
         }
     }
 }
+/// Read the dashboard layout text saved in this browser, waiting for the script that guards it.
+pub(crate) async fn read_dashboard_layout() -> Result<Option<String>, String> {
+    query("read_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.read()")).await
+}
 pub(crate) async fn read_remote_history() -> Result<BucketHistory, String> {
     query("read_remote_history", js!("if (!window.acornRemote) await new Promise(resolve => window.addEventListener('acorn-remote-ready', resolve, {once:true})); return window.acornRemote.history.read();")).await
 }
@@ -812,9 +812,6 @@ pub(crate) async fn refresh_local_source(root: &str) -> Result<RefreshedFolder, 
 }
 pub(crate) async fn refresh_storage_status() -> Result<serde_json::Value, String> {
     query("refresh_storage_status", js!("return await window.acornWorkspaceStorage.status()")).await
-}
-pub(crate) async fn reload_dashboard_layout() -> Result<Option<TileLayout>, String> {
-    query("reload_dashboard_layout", js!("return window.acornDashboardLayout.load('portfolio')")).await
 }
 pub(crate) fn remember_details_focus() {
     EventName::from(["remember", "details", "focus"]).fire(js!("window.acornDetails?.rememberFocus()"));
@@ -848,11 +845,7 @@ pub(crate) fn request_editor_state(topic: &str, after: u64) {
     ));
 }
 pub(crate) async fn reset_dashboard_layout() -> Result<bool, String> {
-    query(
-        "reset_dashboard_layout",
-        js!("return window.acornDashboardLayout?.reset('portfolio') ?? false"),
-    )
-    .await
+    query("reset_dashboard_layout", js!("return window.acornDashboardLayout?.reset() ?? false")).await
 }
 pub(crate) async fn restore_saved_workspace() -> Result<serde_json::Value, String> {
     query("restore_saved_workspace", js!("return await window.acornWorkspaceStorage.restore()")).await
@@ -935,13 +928,6 @@ pub(crate) async fn run_desktop_snapshot_checks(request: &serde_json::Value, sna
 }
 pub(crate) fn run_editor_tool() {
     EventName::from(["run", "editor", "tool"]).fire(js!("document.getElementById('tool-run')?.click()"));
-}
-pub(crate) async fn save_dashboard_layout(layout: &TileLayout) -> Result<bool, String> {
-    query(
-        "save_dashboard_layout",
-        js!("return window.acornDashboardLayout?.save('portfolio', {layout}) ?? false"),
-    )
-    .await
 }
 pub(crate) async fn save_desktop_credential(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("save_desktop_credential", js_file!("desktop-credential-save.js", ()));
@@ -1125,6 +1111,14 @@ pub(crate) fn warm_operations() {
 }
 pub(crate) fn workspace_picker_channel() -> document::Eval {
     bound_channel("workspace_picker_channel", js!("if (!window.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); window.acornWorkspace.connect(batch => dioxus.send(batch)); await dioxus.recv();"))
+}
+/// Save the dashboard layout text; `false` when it is too long, a newer version saved the current one, or storage is refused.
+pub(crate) async fn write_dashboard_layout(text: &str) -> Result<bool, String> {
+    query(
+        "write_dashboard_layout",
+        js!("return window.acornDashboardLayout?.write({text}) ?? false"),
+    )
+    .await
 }
 pub(crate) async fn yield_main_thread() -> Result<serde_json::Value, String> {
     query(

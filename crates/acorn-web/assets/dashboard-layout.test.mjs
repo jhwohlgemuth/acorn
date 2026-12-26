@@ -4,64 +4,68 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 
 const script = await readFile(new URL("dashboard-layout.js", import.meta.url), "utf8");
+const key = "acorn.dashboard.layout.v1";
 const create = (storage) => {
-    const context = { window: {}, JSON, Object, Set };
+    const context = { window: {}, JSON };
     runInNewContext(script, context);
     return context.createDashboardLayoutStorage(() => storage);
 };
-const plain = (value) => JSON.parse(JSON.stringify(value));
 const values = () => {
     const data = new Map();
-    return { data, storage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: (key) => data.delete(key) } };
+    return { data, storage: { getItem: (name) => data.get(name) ?? null, setItem: (name, value) => data.set(name, value), removeItem: (name) => data.delete(name) } };
+};
+const layoutOf = (length) => {
+    const [start, end] = ['{"schema":2,"pad":"', '"}'];
+    return `${start}${"x".repeat(length - start.length - end.length)}${end}`;
 };
 
-test("corrupt and unsupported saved layouts retain safe defaults", () => {
+test("a layout is read back as saved and removed when cleared", () => {
     const { data, storage } = values();
     const layout = create(storage);
-    data.set("acorn.dashboard.layout.v1", "{");
-    assert.equal(plain(layout.load("portfolio")).order[0], "activities");
-    assert.equal(layout.save("portfolio", { order: ["identifiers"] }), true);
-    data.set("acorn.dashboard.layout.v1", JSON.stringify({ schema: 2, pages: { portfolio: { order: ["identifiers"] } } }));
-    assert.equal(plain(layout.load("portfolio")).order[0], "activities");
-    assert.equal(layout.save("portfolio", { order: ["statuses"] }), false);
-    assert.equal(JSON.parse(data.get("acorn.dashboard.layout.v1")).schema, 2);
-    assert.equal(layout.reset("portfolio"), false);
+    assert.equal(layout.read(), null);
+    assert.equal(layout.write('{"schema":2}'), true);
+    assert.equal(create(storage).read(), '{"schema":2}');
     assert.equal(layout.clear(), true);
+    assert.equal(data.size, 0);
+});
+test("corrupt and older layouts are replaced, newer ones are kept", () => {
+    const { data, storage } = values();
+    const layout = create(storage);
+    for (const text of ["{", "[]", "null", '{"schema":1,"pages":{}}', '{"schema":2}']) {
+        data.set(key, text);
+        assert.equal(layout.write('{"schema":2,"pages":{}}'), true, text);
+    }
+    data.set(key, '{"schema":3}');
+    assert.equal(layout.write('{"schema":2}'), false);
+    assert.equal(layout.reset(), false);
+    assert.equal(data.get(key), '{"schema":3}');
+    data.set(key, `{"schema":3,"pad":"${"x".repeat(5000)}"}`);
+    assert.equal(layout.write('{"schema":2}'), false, "a longer layout from a newer version is kept too");
+    assert.equal(layout.clear(), true, "clearing saved settings removes it on purpose");
+    assert.equal(data.size, 0);
+    data.set(key, '{"schema":2}');
+    assert.equal(layout.reset(), true);
     assert.equal(data.size, 0);
 });
 test("failed saves leave the prior layout intact", () => {
     const { data, storage } = values();
-    const layout = create(storage);
-    assert.equal(layout.save("portfolio", { order: ["statuses"] }), true);
-    const previous = data.get("acorn.dashboard.layout.v1");
+    data.set(key, '{"schema":2}');
     const quota = create({ ...storage, setItem() { throw Error("quota"); } });
-    assert.equal(quota.save("portfolio", { order: ["identifiers"] }), false);
-    assert.equal(data.get("acorn.dashboard.layout.v1"), previous);
+    assert.equal(quota.write('{"schema":2,"pages":{}}'), false);
+    assert.equal(data.get(key), '{"schema":2}');
+    const denied = create({ getItem() { throw Error("denied"); }, setItem() { throw Error("denied"); }, removeItem() { throw Error("denied"); } });
+    assert.equal(denied.read(), null);
+    assert.equal(denied.write('{"schema":2}'), false);
+    assert.equal(denied.reset(), false);
+    assert.equal(denied.clear(), false);
 });
-test("page-scoped layouts restore normalized order and visibility", () => {
+test("reading and saving share one size limit", () => {
     const { data, storage } = values();
     const layout = create(storage);
-    assert.deepEqual(plain(layout.load("portfolio")), { order: ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"], hidden: [] });
-    assert.equal(layout.save("portfolio", { order: ["statuses", "statuses", "unknown", "activities"], hidden: ["contributors", "contributors", "unknown"] }), true);
-    assert.deepEqual(plain(create(storage).load("portfolio")), { order: ["statuses", "activities", "organizations", "contributors", "top-topics", "identifiers"], hidden: ["contributors"] });
-    assert.equal(JSON.parse(data.get("acorn.dashboard.layout.v1")).schema, 1);
-    assert.equal(layout.load("aspect"), null);
-    assert.equal(layout.save("aspect", { order: [] }), false);
-    assert.equal(layout.reset("portfolio"), true);
-    assert.equal(data.size, 0);
-});
-test("free tile positions persist and invalid cells are ignored", () => {
-    const { storage } = values();
-    const layout = create(storage);
-    assert.equal(layout.save("portfolio", { positions: {
-        activities: { row: 1, column: 4 },
-        statuses: { row: 2, column: 3 },
-        identifiers: { row: 1, column: 4 },
-        contributors: { row: 9, column: 1 },
-        unknown: { row: 1, column: 1 },
-    } }), true);
-    assert.deepEqual(plain(create(storage).load("portfolio").positions), {
-        activities: { row: 1, column: 4 },
-        statuses: { row: 2, column: 3 },
-    });
+    assert.equal(layout.write(layoutOf(4096)), true);
+    assert.equal(layout.read()?.length, 4096);
+    assert.equal(layout.write(layoutOf(4097)), false);
+    assert.equal(layout.read()?.length, 4096, "a refused save keeps the saved layout");
+    data.set(key, layoutOf(4097));
+    assert.equal(layout.read(), null);
 });

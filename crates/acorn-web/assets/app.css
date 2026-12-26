@@ -1218,8 +1218,8 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 @container dashboard (min-width:960px){
 .portfolio-dashboard{grid-template-columns:repeat(12,minmax(0,1fr))}
 .dashboard-slot{grid-column:span var(--tile-columns)}
-.portfolio-dashboard[data-positioned=true]>.dashboard-slot{grid-row:var(--tile-row)/span var(--tile-rows);grid-column:var(--tile-column)/span var(--tile-placed-columns)}
-.portfolio-dashboard[data-arranging=true]>.dashboard-empty-cell{display:grid;grid-row:var(--tile-row)/span 2;grid-column:var(--tile-column)/span 3;border:1px dashed var(--border);border-radius:8px;background:color-mix(in srgb,var(--card) 35%,transparent)}
+.portfolio-dashboard[data-positioned=true]>.dashboard-slot{grid-row:var(--tile-row)/span var(--tile-rows);grid-column:var(--tile-column)/span var(--tile-columns)}
+.portfolio-dashboard[data-arranging=true]>.dashboard-empty-cell{display:grid;grid-row:var(--tile-row);grid-column:var(--tile-column);border:1px dashed var(--border);border-radius:8px;background:color-mix(in srgb,var(--card) 35%,transparent)}
 .portfolio-dashboard[data-arranging=true]>.dashboard-empty-cell.is-drop-target{border-color:var(--focus);background:var(--active)}
 }
 .dashboard-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;margin:0 0 var(--portfolio-gap);padding-top:24px}

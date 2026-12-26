@@ -1,14 +1,18 @@
 use super::*;
 use serde_json::json;
 
+const fn cell(row: u8, column: u8) -> GridCell {
+    GridCell { row, column }
+}
 fn order(layout: &TileLayout) -> Vec<&str> {
     layout.tiles.iter().map(|tile| tile.id.as_ref()).collect()
 }
 fn place(layout: &TileLayout, id: TileId) -> Option<GridCell> {
     layout.placed().iter().find(|tile| tile.id == id).and_then(|tile| tile.cell)
 }
-fn saved(value: serde_json::Value) -> TileLayout {
-    serde_json::from_value(value).unwrap()
+fn saved(schema: u64, page: serde_json::Value) -> TileLayout {
+    let text = json!({ "schema": schema, "pages": { "portfolio": page } }).to_string();
+    TileLayout::from_saved(&text).unwrap()
 }
 
 #[test]
@@ -29,23 +33,108 @@ fn test_donut_gradient_handles_counts_and_empty_data() {
     assert!(donut_gradient(&[]).is_empty());
 }
 #[test]
-fn test_grid_cell_fits_inside_the_grid_and_beside_other_tiles() {
-    let number = TileSize::new(4, 2);
+fn test_grid_cell_fits_inside_the_grid_and_clear_of_other_tiles() {
+    let number = TileSize::new(3, 2);
     let chart = TileSize::new(6, 3);
-    let cell = |row, column| GridCell { row, column };
-    assert!(cell(1, 4).fits(number, &[]));
-    assert!(cell(1, 3).fits(chart, &[]));
-    assert!(!cell(1, 4).fits(chart, &[]), "a chart needs two free steps");
+    assert!(cell(1, 10).fits(number, &[]), "a tile may end at the last column");
+    assert!(!cell(1, 11).fits(number, &[]));
+    assert!(cell(GRID_ROWS - 1, 1).fits(number, &[]), "a tile may end at the last row");
+    assert!(!cell(GRID_ROWS, 1).fits(number, &[]));
     assert!(!cell(0, 1).fits(number, &[]));
     assert!(!cell(1, 0).fits(number, &[]));
-    assert!(!cell(GRID_ROWS + 1, 1).fits(number, &[]));
-    assert!(!cell(1, u8::MAX).fits(number, &[]));
-    let occupied = [(cell(1, 2), chart)];
-    assert!(cell(1, 1).fits(number, &occupied));
+    assert!(!cell(u8::MAX, u8::MAX).fits(number, &[]));
+    let occupied = [(cell(3, 4), chart)];
+    assert!(cell(3, 1).fits(number, &occupied), "ends where the chart starts");
+    assert!(!cell(3, 2).fits(number, &occupied));
+    assert!(cell(3, 10).fits(number, &occupied), "starts where the chart ends");
+    assert!(!cell(5, 9).fits(number, &occupied));
     assert!(cell(1, 4).fits(number, &occupied));
-    assert!(!cell(1, 1).fits(chart, &occupied));
-    assert!(!cell(1, 3).fits(number, &occupied));
-    assert!(cell(2, 2).fits(chart, &occupied));
+    assert!(!cell(2, 4).fits(number, &occupied));
+    assert!(cell(6, 4).fits(number, &occupied));
+}
+#[test]
+fn test_tile_layout_converts_version_1_layouts_without_positions() {
+    let upgraded = saved(
+        1,
+        json!({"order": ["statuses", "statuses", "unknown", "activities"], "hidden": ["contributors", "unknown"]}),
+    );
+    let expected = ["statuses", "activities", "organizations", "contributors", "top-topics", "identifiers"];
+    assert_eq!(order(&upgraded), expected);
+    assert!(upgraded.tile(TileId::Contributors).unwrap().hidden && upgraded.shown().count() == 5);
+    assert!(!upgraded.positioned());
+    assert!(upgraded.tiles.iter().all(|tile| tile.size == Tile::new(tile.id).size));
+    assert_eq!(saved(1, json!({})), TileLayout::default());
+}
+#[test]
+fn test_tile_layout_converts_version_1_positions() {
+    let position = |row: u8, column: u8| json!({ "row": row, "column": column });
+    let upgraded = saved(
+        1,
+        json!({
+            "order": ["organizations", "activities", "contributors", "top-topics", "statuses", "identifiers"],
+            "hidden": ["identifiers"],
+            "positions": {
+                "activities": position(1, 4), "organizations": position(1, 1), "contributors": position(1, 2),
+                "top-topics": position(2, 3), "statuses": position(4, 2), "identifiers": position(4, 1),
+            },
+        }),
+    );
+    let own = |id| upgraded.tile(id).unwrap().cell;
+    assert_eq!(own(TileId::Organizations), Some(cell(1, 1)));
+    assert_eq!(own(TileId::Contributors), Some(cell(1, 4)));
+    assert_eq!(own(TileId::Activities), Some(cell(1, 10)), "the gap beside it stays");
+    assert_eq!(own(TileId::TopTopics), Some(cell(3, 7)));
+    assert_eq!(own(TileId::Statuses), Some(cell(11, 4)), "below the tall chart and the empty row");
+    assert_eq!(own(TileId::Identifiers), Some(cell(11, 1)), "a hidden tile keeps its place");
+    assert_eq!(upgraded.tile(TileId::Activities).unwrap().size, TileSize::new(3, 2));
+    assert_eq!(upgraded.tile(TileId::Statuses).unwrap().size, TileSize::new(6, 3));
+    assert_eq!(upgraded.placed(), upgraded.shown().copied().collect::<Vec<_>>(), "nothing overlaps");
+    assert_eq!(TileLayout::from_saved(&upgraded.to_saved()), Some(upgraded));
+}
+#[test]
+fn test_tile_layout_converts_version_1_positions_it_cannot_keep() {
+    let upgraded = saved(
+        1,
+        json!({"positions": {
+            "activities": {"row": 1, "column": 1}, "organizations": {"row": 1, "column": 1}, "contributors": {"row": 9, "column": 1},
+            "top-topics": {"row": 2, "column": 4}, "statuses": {"row": 1.5, "column": 1}, "identifiers": "corrupt",
+        }}),
+    );
+    assert_eq!(place(&upgraded, TileId::Activities), Some(cell(1, 1)));
+    assert_eq!(
+        place(&upgraded, TileId::Organizations),
+        Some(cell(1, 4)),
+        "an overlapping tile moves to the first free place"
+    );
+    assert_eq!(upgraded.tile(TileId::Contributors).unwrap().cell, None);
+    assert_eq!(
+        upgraded.tile(TileId::TopTopics).unwrap().cell,
+        None,
+        "a chart cannot start in the last column"
+    );
+    let placed = upgraded.placed();
+    assert_eq!(placed.len(), 6);
+    assert!(placed.iter().all(|tile| {
+        let others = placed.iter().filter(|other| other.id != tile.id);
+        let others = others.filter_map(|other| other.cell.map(|cell| (cell, other.size))).collect::<Vec<_>>();
+        tile.cell.is_some_and(|cell| cell.fits(tile.size, &others))
+    }));
+}
+#[test]
+fn test_tile_layout_ignores_text_it_cannot_read() {
+    [
+        "",
+        "{",
+        "null",
+        "[]",
+        r#"{"schema":2}"#,
+        r#"{"schema":2,"pages":[]}"#,
+        r#"{"schema":3,"pages":{"portfolio":{"tiles":[]}}}"#,
+        r#"{"pages":{"portfolio":{"tiles":[]}}}"#,
+    ]
+    .into_iter()
+    .for_each(|text| assert_eq!(TileLayout::from_saved(text), None, "{text}"));
+    assert_eq!(saved(2, json!({"tiles": "corrupt"})), TileLayout::default());
 }
 #[test]
 fn test_tile_layout_moves_to_shown_target_without_moving_hidden_tiles() {
@@ -60,56 +149,90 @@ fn test_tile_layout_moves_to_shown_target_without_moving_hidden_tiles() {
     assert_eq!(moved.move_to(TileId::Activities, TileId::Activities), moved);
 }
 #[test]
+fn test_tile_layout_places_tiles_as_automatic_placement_does() {
+    let default = TileLayout::default();
+    let cells = |layout: &TileLayout| layout.placed().iter().filter_map(|tile| tile.cell).collect::<Vec<_>>();
+    assert_eq!(cells(&default), [cell(1, 1), cell(1, 5), cell(1, 9), cell(3, 1), cell(3, 7), cell(6, 7)]);
+    let without_number = default.set_visible(TileId::Organizations, false);
+    assert_eq!(cells(&without_number), [cell(1, 1), cell(1, 5), cell(3, 1), cell(3, 7), cell(6, 7)]);
+    let reordered = default.move_to(TileId::Contributors, TileId::TopTopics);
+    assert_eq!(
+        cells(&reordered),
+        [cell(1, 1), cell(1, 5), cell(3, 1), cell(3, 7), cell(5, 7), cell(8, 7)],
+        "a later tile never fills a gap before an earlier one"
+    );
+}
+#[test]
 fn test_tile_layout_places_tiles_in_empty_grid_cells() {
     let default = TileLayout::default();
-    let target = GridCell { row: 1, column: 4 };
-    assert_eq!(place(&default, TileId::Activities), Some(GridCell { row: 1, column: 1 }));
+    let target = cell(9, 5);
     assert!(default.empty_cells().contains(&target));
     let placed = default.place_at(TileId::Activities, target);
     assert_eq!(place(&placed, TileId::Activities), Some(target));
-    assert_eq!(place(&placed, TileId::Organizations), place(&default, TileId::Organizations));
-    assert!(!placed.empty_cells().contains(&target));
+    let others = TileId::iter().filter(|id| *id != TileId::Activities);
+    assert!(others.into_iter().all(|id| place(&placed, id) == place(&default, id)));
+    assert!(placed.empty_cells().contains(&cell(1, 1)), "the gap it leaves stays open");
+    assert!(!placed.empty_cells().contains(&cell(10, 8)));
+    assert!(placed.can_place(TileId::Activities, cell(9, 6)), "a tile may overlap its own old place");
     assert!(!placed.can_place(TileId::Statuses, target));
     assert_eq!(placed.place_at(TileId::Statuses, target), placed);
-    assert_eq!(placed.place_at(TileId::Activities, GridCell { row: 9, column: 1 }), placed);
-    assert_eq!(placed.place_at(TileId::Activities, GridCell { row: 1, column: u8::MAX }), placed);
+    assert_eq!(placed.place_at(TileId::Activities, cell(GRID_ROWS, 1)), placed);
+    assert_eq!(placed.place_at(TileId::Activities, cell(1, u8::MAX)), placed);
+    assert_eq!(TileLayout::from_saved(&placed.to_saved()).as_ref(), Some(&placed));
     assert!(!placed.sort_by_label(false).positioned());
     assert!(!placed.restore_order().positioned());
 }
 #[test]
 fn test_tile_layout_reads_by_row_and_then_column_once_positioned() {
-    let placed = TileLayout::default().place_at(TileId::Activities, GridCell { row: 1, column: 4 });
+    let placed = TileLayout::default().place_at(TileId::Activities, cell(9, 5));
     let ids = |layout: &TileLayout| layout.reading_order().iter().map(|tile| tile.id).collect::<Vec<_>>();
     assert_eq!(ids(&TileLayout::default()), TileId::iter().collect::<Vec<_>>());
     assert_eq!(ids(&placed).first(), Some(&TileId::Organizations));
-    assert_eq!(ids(&placed).get(2), Some(&TileId::Activities));
+    assert_eq!(ids(&placed).last(), Some(&TileId::Activities));
     let cells = placed.reading_order().iter().filter_map(|tile| tile.cell).collect::<Vec<_>>();
     assert!(cells.is_sorted() && cells.len() == 6);
 }
 #[test]
 fn test_tile_layout_reads_saved_layouts() {
-    let default = TileLayout::default();
-    let malformed = saved(json!({
-        "order": ["statuses", "statuses", "unknown"],
-        "hidden": ["contributors", "contributors", "unknown"],
-        "positions": {"activities": {"row": 1, "column": 4}, "statuses": {"row": 1, "column": 4}, "unknown": {"row": 1, "column": 1}},
-    }));
-    assert_eq!(
-        order(&malformed),
-        ["statuses", "activities", "organizations", "contributors", "top-topics", "identifiers"]
+    let layout = saved(
+        2,
+        json!({"tiles": [
+            {"id": "statuses", "size": {"columns": 4, "rows": 4}, "hidden": true},
+            {"id": "statuses", "size": {"columns": 6, "rows": 4}},
+            {"id": "unknown", "size": {"columns": 4, "rows": 2}},
+            {"id": "top-topics", "size": {"columns": 5, "rows": 5}, "cell": {"row": 1, "column": 8}},
+            {"id": "activities", "size": "corrupt", "cell": {"row": 1, "column": 9}, "hidden": "corrupt"},
+            "corrupt",
+        ]}),
     );
-    assert!(malformed.tile(TileId::Contributors).unwrap().hidden);
-    assert_eq!(malformed.tile(TileId::Activities).unwrap().cell, Some(GridCell { row: 1, column: 4 }));
-    assert_eq!(
-        malformed.tile(TileId::Statuses).unwrap().cell,
-        None,
-        "a position outside the grid is dropped"
+    let expected = ["statuses", "top-topics", "activities", "organizations", "contributors", "identifiers"];
+    assert_eq!(order(&layout), expected);
+    let statuses = layout.tile(TileId::Statuses).unwrap();
+    assert!(
+        statuses.hidden && statuses.size == TileSize::new(4, 4),
+        "the first entry of a tile counts"
     );
-    assert_eq!(saved(serde_json::to_value(&malformed).unwrap()), malformed);
+    let topics = layout.tile(TileId::TopTopics).unwrap();
+    assert_eq!(topics.size, TileSize::new(6, 6), "a size the tile cannot have becomes its default");
+    assert_eq!(topics.cell, None, "a place outside the grid at that size is dropped");
+    let activities = layout.tile(TileId::Activities).unwrap();
+    assert_eq!((activities.cell, activities.hidden), (Some(cell(1, 9)), false));
+    assert_eq!(TileLayout::from_saved(&layout.to_saved()), Some(layout));
+}
+#[test]
+fn test_tile_layout_restores_a_hidden_tile_without_moving_the_tile_in_its_place() {
+    let target = cell(9, 1);
+    let placed = TileLayout::default().place_at(TileId::Activities, target);
+    let covered = placed.set_visible(TileId::Activities, false).place_at(TileId::Organizations, target);
+    let restored = covered.restore_hidden();
+    assert_eq!(place(&restored, TileId::Organizations), Some(target));
     assert_eq!(
-        serde_json::to_value(&default).unwrap(),
-        json!({"order": ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"], "hidden": []})
+        place(&restored, TileId::Activities),
+        Some(cell(1, 1)),
+        "it takes the first free place instead"
     );
+    let apart = placed.set_visible(TileId::Activities, false).place_at(TileId::Organizations, cell(9, 5));
+    assert_eq!(place(&apart.restore_hidden(), TileId::Activities), Some(target));
 }
 #[test]
 fn test_tile_layout_restores_hidden_tiles_without_changing_order() {
@@ -123,6 +246,20 @@ fn test_tile_layout_restores_hidden_tiles_without_changing_order() {
 fn test_tile_layout_restores_order_without_changing_visibility() {
     let hidden = TileLayout::default().set_visible(TileId::TopTopics, false);
     assert_eq!(hidden.sort_by_label(true).restore_order(), hidden);
+}
+#[test]
+fn test_tile_layout_saves_only_what_differs_from_a_shown_packed_tile() {
+    let layout = TileLayout::default().set_visible(TileId::Organizations, false);
+    let text = serde_json::from_str::<serde_json::Value>(&layout.to_saved()).unwrap();
+    let tile = |index: usize| text.pointer(&format!("/pages/portfolio/tiles/{index}")).unwrap();
+    assert_eq!(text.get("schema"), Some(&json!(2)));
+    assert_eq!(*tile(0), json!({"id": "activities", "size": {"columns": 4, "rows": 2}}));
+    assert_eq!(
+        *tile(1),
+        json!({"id": "organizations", "size": {"columns": 4, "rows": 2}, "hidden": true})
+    );
+    let placed = TileLayout::default().place_at(TileId::Activities, cell(90, 1));
+    assert!(placed.to_saved().len() < 1024, "well under the browser's 4096 character limit");
 }
 #[test]
 fn test_tile_layout_sorts_labels_without_changing_visibility() {
@@ -154,7 +291,7 @@ fn test_tile_layout_style_names_size_and_place() {
     let default = TileLayout::default();
     assert_eq!(
         style(&default, TileId::TopTopics),
-        "--tile-columns:6;--tile-columns-medium:3;--tile-columns-narrow:2;--tile-rows:6;--tile-row:3;--tile-column:1;--tile-placed-columns:6"
+        "--tile-columns:6;--tile-columns-medium:3;--tile-columns-narrow:2;--tile-rows:6;--tile-row:3;--tile-column:1"
     );
     let number = style(&default, TileId::Contributors);
     assert!(number.starts_with("--tile-columns:4;--tile-columns-medium:2;--tile-columns-narrow:1;--tile-rows:2;"));
@@ -165,20 +302,16 @@ fn test_tile_layout_style_names_size_and_place() {
         size(&number),
         "hiding a tile never resizes another"
     );
-    let gap = default.place_at(TileId::Identifiers, GridCell { row: 4, column: 3 });
-    assert_eq!(gap.row_line(3), 9, "Top topics is the tallest tile of the second row");
-    assert_eq!(gap.row_line(4), 11, "an empty row keeps its place");
 }
 #[test]
 fn test_tile_sizes_stay_within_the_grid_and_start_with_the_default() {
     TileId::iter().for_each(|id| {
         let sizes = id.sizes();
         assert_eq!(sizes.first(), Some(&Tile::new(id).size));
-        assert!(sizes.iter().all(|size| (1..=12).contains(&size.columns) && size.rows >= 2));
+        assert!(sizes.iter().all(|size| (3..=GRID_COLUMNS).contains(&size.columns) && size.rows >= 2));
         assert!(sizes
             .iter()
             .enumerate()
             .all(|(index, size)| !sizes.iter().skip(index + 1).any(|other| other == size)));
-        assert!(sizes.iter().all(|size| (1..=GRID_COLUMNS).contains(&size.steps())));
     });
 }

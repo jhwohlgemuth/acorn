@@ -33,7 +33,7 @@ impl Arrangement {
         self.layout.set(next.clone());
         script::notify_dashboard(message, "success");
         spawn_forever(async move {
-            if !script::save_dashboard_layout(&next).await.unwrap_or(false) {
+            if !script::write_dashboard_layout(&next.to_saved()).await.unwrap_or(false) {
                 script::notify_dashboard(failure, "warning");
             }
         });
@@ -80,8 +80,8 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
         ready: tile_ready,
     };
     use_future(move || async move {
-        let restored = script::load_dashboard_layout().await;
-        if let Ok(Some(saved)) = restored {
+        let saved = script::read_dashboard_layout().await.ok().flatten();
+        if let Some(saved) = saved.as_deref().and_then(TileLayout::from_saved) {
             tile_layout.set(saved);
         }
         tile_ready.set(true);
@@ -90,12 +90,8 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
         let mut changes = window_sync::subscribe_storage("acorn.dashboard.layout.v1");
         // The storage event carries the new value; the layout is read back from storage instead.
         while changes.recv::<serde_json::Value>().await.is_ok() {
-            let layout = script::reload_dashboard_layout().await;
-            match layout {
-                | Ok(Some(saved)) => tile_layout.set(saved),
-                | Ok(None) => tile_layout.set(TileLayout::default()),
-                | Err(_) => break,
-            }
+            let saved = script::read_dashboard_layout().await.ok().flatten();
+            tile_layout.set(saved.as_deref().and_then(TileLayout::from_saved).unwrap_or_default());
         }
     });
     let snapshot = content();
@@ -161,7 +157,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, standalone: bool, open: bool, childr
                 }
                 if arranging && tile_count > 0 {
                     for cell in layout.empty_cells() {
-                        div { key: "empty-{cell.row}-{cell.column}", class: if drop_cell() == Some(cell) { "dashboard-empty-cell is-drop-target" } else { "dashboard-empty-cell" }, "data-grid-cell": "{cell.row}-{cell.column}", style: "--tile-row:{layout.row_line(cell.row)};--tile-column:{cell.line()}", "aria-label": "Empty dashboard position, row {cell.row}, column {cell.column}",
+                        div { key: "empty-{cell.row}-{cell.column}", class: if drop_cell() == Some(cell) { "dashboard-empty-cell is-drop-target" } else { "dashboard-empty-cell" }, "data-grid-cell": "{cell.row}-{cell.column}", style: "--tile-row:{cell.row};--tile-column:{cell.column}", "aria-hidden": "true",
                             ondragover: move |event| {
                                 if dragged().is_some_and(|source| tile_layout().can_place(source, cell)) {
                                     event.prevent_default();
