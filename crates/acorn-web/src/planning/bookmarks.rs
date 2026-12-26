@@ -1,5 +1,6 @@
 //! Bookmarks kept in browser local storage: plans and phases listed on Planning > Overview, and research activities
-//! listed on Portfolio, each drawn like its source.
+//! listed on Portfolio, each drawn like its source. A bookmark whose source is hidden or not loaded stays saved, but is
+//! neither listed nor counted until the source is back.
 use super::overview::Row;
 use crate::ui::Icon;
 use crate::view_memory;
@@ -46,15 +47,11 @@ pub(crate) enum Target<'a> {
     Phase(&'a Plan, &'a Phase),
     /// A loaded plan.
     Plan(&'a Plan),
-    /// A plan or phase that is not in the loaded workspace.
-    Missing,
 }
 /// Something that can be bookmarked, saved under its own local storage key.
 pub(crate) trait Bookmarkable: Clone + DeserializeOwned + PartialEq + Serialize + 'static {
     /// Local storage key holding this kind of bookmark.
     const STORAGE: &'static str;
-    /// Visible name used when the bookmark no longer matches loaded content.
-    fn label(&self) -> String;
 }
 impl ActivityBookmark {
     /// Bookmark for the activity at `path`.
@@ -77,39 +74,30 @@ impl Bookmark {
             plan: plan.to_owned(),
         }
     }
-    /// Match against `plans`.
-    pub(crate) fn target<'a>(&self, plans: &'a [Plan]) -> Target<'a> {
+    /// Match against `plans`; nothing when the plan or phase is not among them.
+    pub(crate) fn target<'a>(&self, plans: &'a [Plan]) -> Option<Target<'a>> {
         let plan = plans.iter().find(|plan| plan.id.as_str() == self.plan);
         let phase = plan
             .zip(self.phase.as_deref())
             .and_then(|(plan, id)| plan.phases.iter().find(|phase| phase.id.to_string() == id));
         match (plan, self.phase.is_some(), phase) {
-            | (Some(plan), false, _) => Target::Plan(plan),
-            | (Some(plan), true, Some(phase)) => Target::Phase(plan, phase),
-            | _ => Target::Missing,
+            | (Some(plan), false, _) => Some(Target::Plan(plan)),
+            | (Some(plan), true, Some(phase)) => Some(Target::Phase(plan, phase)),
+            | _ => None,
         }
     }
 }
 impl Bookmarkable for ActivityBookmark {
     const STORAGE: &'static str = ACTIVITY_BOOKMARK_STORAGE;
-    fn label(&self) -> String {
-        self.activity.clone()
-    }
 }
 impl Bookmarkable for Bookmark {
     const STORAGE: &'static str = BOOKMARK_STORAGE;
-    fn label(&self) -> String {
-        match &self.phase {
-            | Some(phase) => format!("{phase} · {}", self.plan),
-            | None => self.plan.clone(),
-        }
-    }
 }
 impl BookmarkList<Bookmark> {
     /// Bookmarks to list on Overview, in the order of `shown` (the plan rows after Settings, sort and direction):
     /// a plan's own bookmark before its phases, saved order among equals.
-    /// Bookmarks whose plan the Settings hide are left out;
-    /// bookmarks with no target in `plans` follow at the end so they can still be removed.
+    /// Bookmarks whose plan the Settings hide are left out, as are those with no target in `plans`, which holds the plans
+    /// of the wikis that are shown, and phases of proposed plans, which have no card.
     pub(crate) fn arranged(&self, plans: &[Plan], shown: &[Row<'_>]) -> Vec<&Bookmark> {
         let at = |plan: &Plan| shown.iter().position(|row| row.plan.id == plan.id);
         let mut kept = self
@@ -117,9 +105,9 @@ impl BookmarkList<Bookmark> {
             .iter()
             .filter_map(|bookmark| {
                 let place = match bookmark.target(plans) {
-                    | Target::Phase(plan, _) => at(plan).map(|index| (index, 1)),
-                    | Target::Plan(plan) => at(plan).map(|index| (index, 0)),
-                    | Target::Missing => Some((usize::MAX, 2)),
+                    | Some(Target::Phase(plan, _)) if plan.is_executable() => at(plan).map(|index| (index, 1)),
+                    | Some(Target::Plan(plan)) => at(plan).map(|index| (index, 0)),
+                    | _ => None,
                 };
                 place.map(|place| (place, bookmark))
             })
@@ -137,17 +125,9 @@ impl<T: Bookmarkable> BookmarkList<T> {
     pub(crate) fn forget() -> bool {
         view_memory::forget(T::STORAGE)
     }
-    /// Whether no bookmark is saved.
-    pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
     /// Saved bookmarks, newest first.
     pub(crate) fn iter(&self) -> core::slice::Iter<'_, T> {
         self.0.iter()
-    }
-    /// Number of saved bookmarks.
-    pub(crate) fn len(&self) -> usize {
-        self.0.len()
     }
     /// Bookmarks saved in browser storage; missing or unreadable storage is no bookmarks.
     pub(crate) fn load() -> Self {
@@ -222,18 +202,5 @@ pub(crate) fn BookmarkToggle<T: Bookmarkable>(bookmark: T, label: String, class:
             }
         },
         | None => rsx! {},
-    }
-}
-/// Bookmark whose plan, phase or activity is not shown: it keeps its saved name and can be removed. `hidden` means its
-/// wiki is loaded but hidden by the wiki toggles.
-#[component]
-pub(crate) fn MissingBookmark<T: Bookmarkable>(bookmark: T, hidden: bool) -> Element {
-    let key = bookmark.label();
-    let reason = if hidden { "Its wiki is hidden" } else { "Not in the loaded workspace" };
-    rsx! {
-        li { class: "planning-bookmark",
-            span { class: "planning-bookmark-open planning-bookmark-missing", Icon { name: "alert" } span { "{key}" } span { class: "small muted", "{reason}" } }
-            BookmarkToggle { bookmark: bookmark.clone(), label: key.clone() }
-        }
     }
 }

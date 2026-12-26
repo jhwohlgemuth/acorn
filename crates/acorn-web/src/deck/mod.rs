@@ -1,10 +1,13 @@
 //! Presentations of loaded projects, plans and Epics: their content, images and saved diagram drawings.
+use crate::presentation::label;
 use crate::session::{SuppliedFile, Workspace};
 use acorn_core::util::MimeType;
-use acorn_export::deck::{ActivitySource, Content, Drawing, ImageData, Owner, Part, PlanSource, ProjectionOptions, Raster, Request, SavedFile};
+use acorn_core::Diagnostic;
+use acorn_export::deck::{ActivitySource, Content, Drawing, ImageData, Owner, Part, PlanSource, ProjectionOptions, Request, SavedFile};
 use acorn_schema::planning::Plan;
 use acorn_schema::standard::rads::ResearchActivity;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
+use case::CaseExt;
 use data_encoding::BASE64;
 
 /// Longest file name without its extension; `acornDownload` cuts a name at 100 characters.
@@ -18,6 +21,101 @@ pub enum DeckSelection {
     Plan(String),
     /// Validated research activities, by record path, in slide order.
     Projects(Vec<String>),
+}
+/// Projects offered for a presentation: their slide order, and which of them are left out.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SourceOrder {
+    left_out: BTreeSet<String>,
+    order: Vec<String>,
+}
+impl DeckSelection {
+    /// A presentation's report as lines to read: entries that say the same are one line, which names what they concern
+    /// and, among several projects, whose it is.
+    pub fn report_lines(&self, report: &[Diagnostic]) -> Vec<String> {
+        let projects = match self {
+            | Self::Plan(_) => &[],
+            | Self::Projects(paths) => paths.as_slice(),
+        };
+        let owners = |entry: &Diagnostic| {
+            let paths = projects.iter().filter(|path| entry.source.as_ref() == Some(*path));
+            paths.cloned().collect::<BTreeSet<_>>()
+        };
+        let found = report.iter().fold(Vec::<(&str, String, BTreeSet<String>)>::new(), |mut found, entry| {
+            let subject = subject(entry);
+            let known = found
+                .iter_mut()
+                .find(|(message, other, _)| *message == entry.message && *other == subject);
+            match known {
+                | Some((.., paths)) => paths.extend(owners(entry)),
+                | None => found.push((&entry.message, subject, owners(entry))),
+            }
+            found
+        });
+        let start = Vec::<(&str, Vec<String>, BTreeSet<String>)>::new();
+        let lines = found.into_iter().fold(start, |mut lines, (message, subject, paths)| {
+            let known = lines.iter_mut().find(|(other, _, owners)| *other == message && *owners == paths);
+            match known {
+                | Some((_, subjects, _)) => subjects.push(subject),
+                | None => lines.push((message, vec![subject], paths)),
+            }
+            lines
+        });
+        let count = projects.len();
+        lines
+            .into_iter()
+            .map(|(message, subjects, paths)| {
+                let subjects = subjects.into_iter().filter(|subject| !subject.is_empty()).collect::<Vec<_>>();
+                let line = match subjects.as_slice() {
+                    | [] => message.to_string(),
+                    | subjects => format!("{}: {message}", subjects.join(", ")),
+                };
+                match (paths.len(), paths.first()) {
+                    | (1, Some(path)) if count > 1 => format!("{line} ({path})"),
+                    | (shown, Some(_)) if count > 1 && shown == count => format!("{line} (all {count} projects)"),
+                    | (shown, Some(_)) if count > 1 => format!("{line} ({shown} of {count} projects)"),
+                    | _ => line,
+                }
+            })
+            .collect()
+    }
+}
+impl SourceOrder {
+    /// Every path, included and in the order given.
+    pub fn new(order: Vec<String>) -> Self {
+        Self {
+            left_out: BTreeSet::new(),
+            order,
+        }
+    }
+    /// Put a left-out path back where it was.
+    pub fn include(&mut self, path: &str) {
+        self.left_out.remove(path);
+    }
+    /// Paths in the presentation, in slide order.
+    pub fn included(&self) -> Vec<String> {
+        self.order.iter().filter(|path| !self.left_out.contains(*path)).cloned().collect()
+    }
+    /// Leave a path out; its place is kept in case it comes back.
+    pub fn leave_out(&mut self, path: &str) {
+        if self.order.iter().any(|known| known == path) {
+            self.left_out.insert(path.to_owned());
+        }
+    }
+    /// Paths left out, in slide order.
+    pub fn left_out(&self) -> Vec<String> {
+        self.order.iter().filter(|path| self.left_out.contains(*path)).cloned().collect()
+    }
+    /// Move the included path at `from` so that it is the included path at `to`; positions past the end change nothing.
+    pub fn shift(&mut self, from: usize, to: usize) {
+        let included = self.included();
+        let target = included.get(to).filter(|_| from != to);
+        if let (Some(moved), Some(replaced)) = (included.get(from), target) {
+            self.order.retain(|path| path != moved);
+            let place = self.order.iter().position(|path| path == replaced).unwrap_or(self.order.len());
+            let place = if from < to { place.saturating_add(1) } else { place };
+            self.order.insert(place.min(self.order.len()), moved.clone());
+        }
+    }
 }
 impl Workspace {
     /// A validated activity that has not changed since its check, matching what Export accepts.
@@ -83,8 +181,10 @@ impl Workspace {
             .into_iter()
             .filter(|(file, _)| paths.contains(&file.path))
             .filter_map(|(file, value)| {
-                let image = self.document_image(&file.path, value).ok().flatten();
-                image.map(|(_, content)| (file.path.clone(), content))
+                let activity = serde_json::from_value::<ResearchActivity>(value.clone()).ok();
+                let reference = activity.and_then(|activity| activity.authored_image_url());
+                let image = reference.and_then(|reference| self.record_image(&file.path, &reference));
+                image.map(|content| (file.path.clone(), content))
             })
             .collect()
     }
@@ -178,10 +278,37 @@ fn image(content: Option<&String>) -> ImageData {
     match encoded {
         | None => ImageData::Missing("load the image from the same source as the record".to_string()),
         | Some(encoded) => {
-            let raster = BASE64.decode(encoded.as_bytes()).ok().and_then(Raster::new).map(ImageData::Raster);
-            raster.unwrap_or_else(|| ImageData::Missing("it is not a PNG, JPEG or WebP image".to_string()))
+            let data = BASE64.decode(encoded.as_bytes()).map(ImageData::read);
+            data.unwrap_or_else(|_| ImageData::Missing("its saved copy is damaged; load it again".to_string()))
         }
     }
+}
+/// What a report entry concerns, as people write it; empty when its message already says so.
+fn subject(entry: &Diagnostic) -> String {
+    let path = entry.path.as_deref().filter(|_| entry.code != "image-missing").unwrap_or_default();
+    let name = path.strip_prefix("meta.").unwrap_or(path);
+    let name = match name {
+        | "raid" => label(name).to_string(),
+        | "ror" | "swhid" => name.to_uppercase(),
+        | _ if name.is_empty() || name.starts_with(char::is_uppercase) => name.to_string(),
+        | _ => name.to_snake().replace('_', " ").to_capitalized(),
+    };
+    let named = entry.message.to_lowercase().contains(&name.to_lowercase());
+    if named {
+        String::new()
+    } else {
+        name
+    }
+}
+/// Plugin files with more added: a file with a known name takes that file's place, and others follow in the order given.
+pub fn with_files(files: &[(String, String)], added: Vec<(String, String)>) -> Vec<(String, String)> {
+    added.into_iter().fold(files.to_vec(), |mut files, (name, text)| {
+        match files.iter_mut().find(|(known, _)| *known == name) {
+            | Some((_, earlier)) => *earlier = text,
+            | None => files.push((name, text)),
+        }
+        files
+    })
 }
 
 #[cfg(test)]

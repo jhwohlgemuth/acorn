@@ -190,6 +190,19 @@ One or two sentences that make sense on their own: what will be true and for who
 
 These are writing conventions, not `PLN-*` rules, so the validator does not check them. Existing plans stay valid: adopt the conventions in the parts you are already editing, not in a separate rewrite. `Goal` in an older plan means `Outcome`.
 
+### Related plans and research
+
+A plan is related only to what it links. Tools read those links and never infer a relationship from a shared folder, name or topic.
+
+- Link each related plan with a relative `.md` path. Links under a dependency heading are prerequisites; put any other related plan under `Related plans` or where the text discusses it.
+- Link each research project or activity that the plan reads, changes or supports to its metadata file. A link to a project's folder stands for the activities directly in it.
+- Use the plan's or activity's title as the link text, at its first mention. A path in backticks, such as one in an exact write set, is not a link.
+- Link only files in the same repository, so every link resolves. Name research kept elsewhere by its persistent identifier or web address.
+
+```markdown
+Compare the counts in [Field survey](../field-survey/index.json) with [Shared keyword list](./keywords.md).
+```
+
 ### Coordination metadata
 
 An Epic is a non-executable plan of plans. Use `execution: coordination`, omit `phase_budget_hours`, and include no execution phases. State the shared outcome, what the linked plans cover, current decisions and blockers, and how completion will be recognized. Give every Epic a unique `code` ID: `E-` and two to six uppercase letters, such as `E-PAI`. The `E-` prefix keeps Epic IDs apart from plan IDs, which come from phase prefixes (`ACK`, `WDS`), so executable plans never declare `code`. Keep a code once assigned. Link to atomic executable child plans with relative `.md` links. The browser also displays older plans with zero parsed phases as Epics; add coordination metadata when maintaining those files. Epic time is excluded from portfolio effort totals so child estimates are not counted twice. An Epic's `status` is derived from its linked executable child plans: the most urgent child status, ignoring proposed children, or `proposed` when it has no other child.

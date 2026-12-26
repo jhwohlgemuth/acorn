@@ -6,7 +6,7 @@
     clippy::unwrap_used
 )]
 use super::*;
-use crate::deck::{Raster, Template};
+use crate::deck::{Piece, Raster, Template};
 
 const HECATE: &str = include_str!("../../../../../tests/fixtures/data/highlight/hecate/index.json");
 fn activity(json: &str) -> ResearchActivity {
@@ -22,6 +22,58 @@ fn project(sources: &[ActivitySource<'_>]) -> Content<Part> {
     Content::activities(sources, &ProjectionOptions::default()).unwrap()
 }
 
+#[test]
+fn test_activity_aspect_levels_are_compared_across_projects() {
+    let project_of = |title: &str, aspect: serde_json::Value| {
+        let mut value: serde_json::Value = serde_json::from_str(HECATE).unwrap();
+        value["title"] = title.into();
+        value["aspect"] = aspect;
+        serde_json::from_value::<ResearchActivity>(value).unwrap()
+    };
+    let real = serde_json::json!([{ "Real": { "modality": "signal", "quality": "Gold", "license": "MIT" } }, { "Synthetic": {} }]);
+    let works = [
+        project_of(
+            "Alpha: One",
+            serde_json::json!({ "autonomy": "Manual", "portability": "AutomatedInstaller", "maturity": 9, "data": real }),
+        ),
+        project_of("Beta: Two", serde_json::json!({ "autonomy": "HumanPrimary", "maturity": 1 })),
+        project_of("Gamma", serde_json::json!({})),
+    ];
+    let sources: Vec<_> = works.iter().map(|work| ActivitySource::new(work, "index.json")).collect();
+    let text = |group: &Group<Part>, key: Key| {
+        let section = group.section(key);
+        section.and_then(|section| section.parts.first()).and_then(Piece::block).map(Block::text)
+    };
+    let content = project(&sources);
+    let [alpha, _, gamma] = content.members.as_slice() else {
+        panic!("three projects")
+    };
+    assert_eq!(
+        text(alpha, Key::Aspect).unwrap(),
+        "Autonomy: Manual (0 of 5)\nPortability: Automated installer (4 of 5)\nMaturity: Proven (5 of 5, TRL 9)\nReal data: Signal, gold quality, MIT"
+    );
+    assert_eq!(text(alpha, Key::AspectChart).unwrap(), "Autonomy: 0\nPortability: 4\nMaturity: 5");
+    assert_eq!((text(gamma, Key::Aspect), text(gamma, Key::AspectChart)), (None, None));
+    let overview = &content.overview;
+    assert_eq!(text(overview, Key::AspectChart).unwrap(), "Autonomy: 1\nPortability: 4\nMaturity: 3");
+    let summary = text(overview, Key::AspectSummary).unwrap();
+    assert!(
+        summary.starts_with("Projects: 2 of 3 state levels\nAutonomy: 1 on average, Manual to Human-as-primary"),
+        "{summary}"
+    );
+    let table = text(overview, Key::AspectProjects).unwrap();
+    assert!(
+        table.starts_with("Project | Autonomy")
+            && table.contains("Beta")
+            && !table.contains("Beta: Two")
+            && table.contains("Not stated")
+            && !table.contains("Gamma"),
+        "{table}"
+    );
+    let one = project(&sources[1..]);
+    let shared = [Key::AspectChart, Key::AspectProjects, Key::AspectSummary].map(|key| text(&one.overview, key));
+    assert_eq!(shared, [None, None, None], "one project is nothing to compare");
+}
 #[test]
 fn test_activity_classification_and_draft_label_every_deck() {
     let mut secret = minimal("Secret work");
@@ -78,6 +130,8 @@ fn test_activity_full_record_projects_every_section() {
         Key::Impact,
         Key::Achievements,
         Key::Research,
+        Key::Aspect,
+        Key::AspectChart,
         Key::Organizations,
         Key::Contact,
         Key::Credits,
@@ -87,7 +141,7 @@ fn test_activity_full_record_projects_every_section() {
     assert!(!keys.contains(&Key::Capabilities));
     assert_eq!(draft.overview.notes.len(), 1);
     let omitted: Vec<&str> = draft.report.iter().filter_map(|entry| entry.path.as_deref()).collect();
-    assert_eq!(omitted, ["aspect", "meta.keywords"]);
+    assert_eq!(omitted, ["meta.keywords"]);
 }
 #[test]
 fn test_activity_highlight_matches_the_reference_powerpoint_fields() {
@@ -154,6 +208,83 @@ fn test_activity_several_projects_share_contents_and_contacts() {
     assert_eq!(
         content.overview.section(Key::Contents).unwrap().parts[0].text(),
         "HECATE: Path to Truly Self-Driving Networks\nSecond"
+    );
+}
+#[test]
+fn test_activity_three_projects_are_counted_and_two_are_not() {
+    let project_of = |status: &str, level: u8| {
+        let mut value: serde_json::Value = serde_json::from_str(HECATE).unwrap();
+        value["meta"]["status"] = status.into();
+        value["aspect"]["maturity"] = level.into();
+        serde_json::from_value::<ResearchActivity>(value).unwrap()
+    };
+    let works = [project_of("active", 7), project_of("active", 2), project_of("completed", 9)];
+    let sources: Vec<_> = works.iter().map(|work| ActivitySource::new(work, "index.json")).collect();
+    let chart = |content: &Content<Part>, key: Key| {
+        let section = content.overview.section(key);
+        section.and_then(|section| section.parts.first()).and_then(Piece::block).map(Block::text)
+    };
+    let three = project(&sources);
+    assert_eq!(chart(&three, Key::StatusChart).as_deref(), Some("Active: 2\nCompleted: 1"));
+    let levels = chart(&three, Key::MaturityChart).unwrap();
+    assert_eq!(levels.lines().count(), 3, "{levels}");
+    assert_eq!(chart(&three, Key::References).unwrap().lines().count(), 1, "one work of three projects");
+    assert_eq!(chart(&project(&sources[..2]), Key::StatusChart), None);
+}
+#[test]
+fn test_activity_three_projects_count_once_for_each_funder_and_keyword() {
+    let mut value: serde_json::Value = serde_json::from_str(HECATE).unwrap();
+    value["meta"]["sponsors"] = serde_json::json!(["Alpha", "Alpha", "Beta"].map(|name| serde_json::json!({ "name": name, "awards": [] })));
+    value["meta"]["keywords"] = serde_json::json!(["machine-learning", "machine learning", "networks"]);
+    let work = serde_json::from_value::<ResearchActivity>(value).unwrap();
+    let source = ActivitySource::new(&work, "index.json");
+    let content = project(&[source.clone(), source.clone(), source]);
+    let chart = |key: Key| content.overview.section(key).unwrap().parts[0].block().unwrap().text();
+    assert_eq!(chart(Key::FundersChart), "Alpha: 3\nBeta: 3");
+    assert_eq!(chart(Key::KeywordsChart), "Machine learning: 3\nNetworks: 3");
+}
+#[test]
+fn test_activity_unplaced_content_is_reported_unless_it_is_elsewhere() {
+    let mut work = activity(HECATE);
+    if let Some(sections) = work.sections.as_mut() {
+        sections.approach = vec!["```mermaid\nflowchart LR\n  A --> B\n```".to_string()];
+    }
+    let source = ActivitySource::new(&work, "index.json");
+    let report = |id: &str, sources: &[ActivitySource<'_>]| {
+        let content = Template::builtin(id).unwrap().select(project(sources));
+        content.report.into_iter().filter_map(|entry| entry.path).collect::<Vec<_>>()
+    };
+    let highlights = report("project-highlights", core::slice::from_ref(&source));
+    assert!(
+        highlights.iter().any(|path| path.eq_ignore_ascii_case("approach")),
+        "a diagram is content too: {highlights:?}"
+    );
+    assert!(highlights.iter().any(|path| path.eq_ignore_ascii_case("references")));
+    let portfolio = report("portfolio-review", &[source.clone(), source]);
+    assert!(
+        !portfolio.iter().any(|path| path.eq_ignore_ascii_case("references")),
+        "one list has them all: {portfolio:?}"
+    );
+}
+#[test]
+fn test_activity_unshown_keywords_are_reported() {
+    let work = activity(HECATE);
+    let source = ActivitySource::new(&work, "index.json");
+    let report = |id: &str, count: usize| {
+        let content = Template::builtin(id).unwrap().select(project(&vec![source.clone(); count]));
+        let paths = content.report.into_iter().filter_map(|entry| entry.path);
+        paths.filter(|path| path.contains("keywords")).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        report("portfolio-review", 2),
+        ["meta.keywords", "meta.keywords"],
+        "two projects have no chart"
+    );
+    assert_eq!(report("portfolio-review", 3), Vec::<String>::new(), "a chart counts them");
+    assert_eq!(
+        report("project-highlights", 3),
+        ["Most common keywords"],
+        "the template leaves the chart out"
     );
 }
 #[test]

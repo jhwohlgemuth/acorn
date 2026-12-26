@@ -349,10 +349,15 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
                     template,
                     theme,
                     no_notes,
+                    plugins,
+                    plugin_file,
+                    no_plugins,
                     verbose,
                     ..
                 } = arguments.as_ref();
                 let deck = DeckOptions {
+                    builtin: if *no_plugins { Some(Vec::new()) } else { plugins.clone() },
+                    files: plugin_file.clone(),
                     notes: if *no_notes { Notes::Omit } else { Notes::Include },
                     template: template.clone(),
                     theme: *theme,

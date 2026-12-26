@@ -13,15 +13,17 @@
     let openedAt = 0;
     // Plan source line of the phase last navigated to, revealed when the Source tab opens.
     let phaseLine = 0;
+    // Narrowest drawer that keeps its tables, tabs and diagrams readable, matching `--details-width` in app.css.
+    const narrowest = 560;
     // Until the reader drags the grip, the drawer follows 45% of the window.
     let width;
-    const preferredWidth = () => Math.round(innerWidth * 0.45);
-    const widest = () => Math.max(360, Math.round(innerWidth * 0.9));
+    const preferredWidth = () => Math.max(narrowest, Math.round(innerWidth * 0.45));
+    const widest = () => Math.max(narrowest, Math.round(innerWidth * 0.9));
     const dialog = () => document.getElementById("details-drawer");
     // Beside the page on desktop widths the drawer is non-modal: the page stays usable and scrollable, and opening it
     // does not make every element inert, which restyled the whole document (about 100 ms beside a 1,000-row table).
     // Narrow screens, where the drawer covers the page, keep the modal dialog.
-    const desktop = "(min-width: 601px)";
+    const desktop = "(min-width: 721px)";
     // A full-screen element (native, in the top layer, or the pseudo-fullscreen fallback) covers a non-modal drawer, so the
     // drawer opens modally above it.
     const fullscreen = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? document.querySelector(".is-pseudo-fullscreen");
@@ -32,13 +34,13 @@
         requestAnimationFrame(() => { keep(); requestAnimationFrame(keep); });
     }
     function resize(panel, requested, remember = true) {
-        if (remember) width = Math.round(Math.max(360, Math.min(requested, widest())));
-        const size = Math.min(width ?? Math.max(360, preferredWidth()), innerWidth);
+        if (remember) width = Math.round(Math.max(narrowest, Math.min(requested, widest())));
+        const size = Math.min(width ?? preferredWidth(), innerWidth);
         panel.style.setProperty("--details-width", `${size}px`);
         const grip = panel.querySelector(".details-resize");
         grip.setAttribute("aria-valuenow", String(size));
         grip.setAttribute("aria-valuemax", String(Math.min(widest(), innerWidth)));
-        grip.setAttribute("aria-valuemin", String(Math.min(360, innerWidth)));
+        grip.setAttribute("aria-valuemin", String(Math.min(narrowest, innerWidth)));
         grip.setAttribute("aria-valuetext", `${size} pixels`);
     }
     function showPhase(panel) {
@@ -49,6 +51,15 @@
         section.scrollIntoView({ block: "start" });
         return true;
     }
+    // The explanation of an ASPECT quarter moves to the other side of the chart when it would be cut off.
+    function placeExplanation(popup) {
+        const area = popup.closest(".details-body")?.getBoundingClientRect();
+        if (!area) return;
+        const figure = popup.parentElement.getBoundingClientRect();
+        const rooms = { above: figure.top - area.top, below: area.bottom - figure.bottom };
+        const [side, other] = popup.getBoundingClientRect().top < figure.top ? ["above", "below"] : ["below", "above"];
+        if (rooms[side] < popup.offsetHeight + 6 && rooms[other] > rooms[side]) popup.dataset.side = other;
+    }
     function setup(panel) {
         if (panel.dataset.ready) return;
         panel.dataset.ready = "true";
@@ -56,6 +67,12 @@
             const line = Number(event.target.closest?.(".plan-phase-section")?.dataset.line);
             if (line > 0) phaseLine = line;
         });
+        new MutationObserver(() => {
+            const popup = panel.querySelector(".aspect-popup:not([data-placed])");
+            if (!popup) return;
+            popup.dataset.placed = "true";
+            placeExplanation(popup);
+        }).observe(panel, { childList: true, subtree: true });
         const grip = panel.querySelector(".details-resize");
         let drag;
         grip.addEventListener("pointerdown", event => {
@@ -80,7 +97,9 @@
             if (event.key === "Escape" && !event.target.closest?.(".slideshow")) {
                 event.preventDefault();
                 event.stopPropagation();
-                panel.close();
+                // An open explanation of the ASPECT chart closes first.
+                const popup = panel.querySelector(".aspect-popup");
+                if (popup) popup.click(); else panel.close();
             }
         }, true);
         panel.addEventListener("keydown", event => {

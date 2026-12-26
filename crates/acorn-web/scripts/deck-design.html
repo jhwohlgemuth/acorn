@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slide design loop</title>
+<style>
+:root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; --line: light-dark(#cfd4da, #3b424d); --soft: light-dark(#5b636e, #a3abb8); }
+body { margin: 0; }
+header { align-items: center; background: Canvas; border-block-end: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 18px; inset-block-start: 0; padding: 10px 16px; position: sticky; z-index: 1; }
+h1 { font-size: 16px; margin: 0; }
+#status { color: var(--soft); flex: 1; }
+#error { background: light-dark(#fdecea, #3a1d1d); margin: 16px; overflow: auto; padding: 12px; white-space: pre-wrap; }
+main { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card)), 1fr)); padding: 16px; }
+article { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+article[data-problem] { border-color: light-dark(#b3261e, #ff8a80); }
+.pair { display: grid; gap: 8px; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+figure { margin: 0; }
+figcaption, small { color: var(--soft); font-size: 12px; }
+img { border: 1px solid var(--line); box-sizing: border-box; display: block; height: auto; width: 100%; }
+h2 { font-size: 13px; margin: 8px 0 0; overflow-wrap: anywhere; }
+ul { color: light-dark(#b3261e, #ff8a80); font-size: 12px; margin: 6px 0 0; padding-inline-start: 18px; }
+</style>
+<header>
+<h1>Slide design loop</h1>
+<label>Deck <select id="deck"></select></label>
+<label>Show <select id="view"><option value="both">Before and now</option><option value="now">Now</option><option value="before">Before</option></select></label>
+<label><input type="checkbox" id="changed"> Changed only</label>
+<label>Size <input type="range" id="size" min="280" max="1400" value="620"></label>
+<button type="button" id="keep">Use now as before</button>
+<span id="status" role="status"></span>
+</header>
+<pre id="error" role="alert" hidden></pre>
+<main></main>
+<script>
+const at = (id) => document.getElementById(id);
+const make = (name, attributes = {}, ...children) => { const node = Object.assign(document.createElement(name), attributes); node.append(...children); return node; };
+const asked = new URLSearchParams(location.search).get("deck");
+let state = { slides: [] };
+const picture = (kind, slide) => make("figure", {}, make("img", { alt: `${slide.title}, ${kind}`, src: `/${kind}/${slide.file}?${state.version}` }), make("figcaption", {}, kind === "now" ? "Now" : "Before"));
+const card = (slide) => {
+    const both = at("view").value === "both" && slide.changed && slide.earlier;
+    const kinds = both ? ["before", "now"] : [at("view").value === "before" && slide.earlier ? "before" : "now"];
+    const link = make("a", { href: `/decks/${slide.deck}.html#/${slide.h}/${slide.v}`, target: "_blank" }, `${slide.h + 1}.${slide.v + 1} ${slide.title}`);
+    const node = make("article", {}, make("div", { className: "pair" }, ...kinds.map((kind) => picture(kind, slide))), make("h2", {}, link), make("small", {}, `${slide.deck} · content reaches ${slide.used[0]}% across, ${slide.used[1]}% down${slide.earlier ? slide.changed ? " · changed" : "" : " · new"}`));
+    if (slide.problems.length) { node.dataset.problem = ""; node.append(make("ul", {}, ...slide.problems.map((problem) => make("li", {}, problem)))); }
+    return node;
+};
+const draw = () => {
+    const names = [...new Set(state.slides.map(({ deck }) => deck))];
+    const chosen = at("deck").value || asked || "";
+    at("deck").replaceChildren(make("option", { value: "" }, "All decks"), ...names.map((name) => make("option", { value: name }, name)));
+    at("deck").value = names.includes(chosen) ? chosen : "";
+    const shown = state.slides.filter(({ changed, deck }) => (!at("deck").value || deck === at("deck").value) && (changed || !at("changed").checked));
+    document.querySelector("main").style.setProperty("--card", `${at("size").value}px`);
+    document.querySelector("main").replaceChildren(...shown.map(card));
+    at("error").hidden = !state.error;
+    at("error").textContent = state.error;
+    const count = (test) => state.slides.filter(test).length;
+    at("status").textContent = state.busy ? "Rendering…" : `${state.slides.length} slides at ${state.size.join(" by ")}, ${count(({ changed }) => changed)} changed, ${count(({ problems }) => problems.length)} with problems`;
+};
+const load = async () => { state = await (await fetch("/state.json")).json(); draw(); };
+["deck", "view", "changed", "size"].forEach((id) => at(id).addEventListener("input", draw));
+at("keep").addEventListener("click", () => fetch("/keep", { method: "POST" }));
+new EventSource("/events").addEventListener("message", load);
+</script>
+</html>

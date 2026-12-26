@@ -1,21 +1,49 @@
-//! Home's list of local sources: folders and wikis from this device, loose files and the bundled sample, each with rename and remove controls.
+//! Home's list of local sources: folders and wikis from this device, projects created from templates, loose files and the
+//! bundled sample, each with rename and remove controls.
 //!
 //! The browser remembers each loaded folder's name and load mode. Where it supports directory handles (Chromium), it
 //! also keeps read access, so **Refresh** re-reads the folder in one click, asking once for permission after a reload.
 //! Elsewhere **Refresh…** asks the user to choose the folder again. Either way only that folder's files are replaced;
 //! other folders and repository buckets stay loaded. **Remove** unloads only that folder's files and forgets it; nothing
-//! on the device changes. Success and failure are notifications, not text on the page.
+//! on the device changes. It asks first when ACORN holds the only copy. Success and failure are notifications, not text on the page.
 use crate::sample;
 use crate::script;
 use crate::source_naming::{rename_id, rename_source};
-use crate::ui::{validate_files, Icon};
+use crate::ui::{storage_size, validate_files, Icon};
 use acorn_core::util::MimeType;
 use acorn_web::session::{Selection, Workspace};
 use acorn_web::source_name::source_key;
+use alloc::collections::BTreeSet;
 use dioxus::prelude::*;
 use serde::Deserialize;
 use serde_json::json;
 
+/// What a loaded local source is, which decides its description and whether it can be read again.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum LocalKind {
+    /// A folder or wiki the browser remembers; `live` ones are read again without choosing them.
+    Remembered { live: bool, wiki: bool },
+    /// Files opened, dropped or loaded from a URL on their own.
+    Loose,
+    /// A folder the browser has no original for: a project created from a template, or one whose device folder it no longer remembers.
+    Project,
+    /// The bundled sample.
+    Sample,
+}
+/// One local source in the workspace, as Home lists it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct LoadedSource {
+    /// Bytes of those files.
+    pub bytes: usize,
+    /// Files it holds.
+    pub count: usize,
+    /// Source key: its top-level workspace folder, or empty for loose files.
+    pub key: String,
+    /// What it is.
+    pub kind: LocalKind,
+    /// Visible name.
+    pub name: String,
+}
 /// A remembered local folder.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -26,28 +54,6 @@ pub(crate) struct LocalSource {
     pub mode: String,
     /// Top-level folder name in workspace paths.
     pub root: String,
-}
-/// What a loaded local source is, which decides its description and whether it can be read again.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum LocalKind {
-    /// A folder or wiki the browser remembers; `live` ones are read again without choosing them.
-    Remembered { live: bool, wiki: bool },
-    /// Files opened, dropped or loaded from a URL on their own.
-    Loose,
-    /// The bundled sample.
-    Sample,
-}
-/// One local source in the workspace, as Home lists it.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct LoadedSource {
-    /// Files it holds.
-    pub count: usize,
-    /// Source key: its top-level workspace folder, or empty for loose files.
-    pub key: String,
-    /// What it is.
-    pub kind: LocalKind,
-    /// Visible name.
-    pub name: String,
 }
 /// A folder read again, under the name it now has.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -63,9 +69,19 @@ impl LocalKind {
     fn description(self) -> &'static str {
         match self {
             | Self::Loose => "Files",
+            | Self::Project => "Only in ACORN",
             | Self::Remembered { wiki: true, .. } => "Wiki only",
             | Self::Remembered { wiki: false, .. } => "Folder",
             | Self::Sample => "Bundled with ACORN",
+        }
+    }
+    /// Where the original is and what only ACORN's saved data holds.
+    pub(crate) fn place(self) -> &'static str {
+        match self {
+            | Self::Loose => "Opened from this device or a link. A copy, with your edits, is saved here.",
+            | Self::Project => "Created or edited in ACORN. The only copy is saved here.",
+            | Self::Remembered { .. } => "Folder on this device, which ACORN does not change. A copy, with your edits, is saved here.",
+            | Self::Sample => "Bundled with ACORN. A copy, with your edits, is saved here.",
         }
     }
     /// How the source is read again, when it can be.
@@ -73,11 +89,11 @@ impl LocalKind {
         match self {
             | Self::Remembered { live: true, .. } => Some("Refreshes in place"),
             | Self::Remembered { live: false, .. } => Some("Choose the folder again to refresh"),
-            | Self::Loose | Self::Sample => None,
+            | Self::Loose | Self::Project | Self::Sample => None,
         }
     }
 }
-/// Local sources present in the workspace: remembered folders, then the sample and other named sources the browser cannot read again.
+/// Local sources present in the workspace: remembered folders, then every other local folder and any loose files, so none is hidden.
 pub(crate) fn loaded(workspace: &Workspace, remembered: &[LocalSource]) -> Vec<LoadedSource> {
     let folders = remembered.iter().map(|source| {
         let kind = LocalKind::Remembered {
@@ -86,23 +102,44 @@ pub(crate) fn loaded(workspace: &Workspace, remembered: &[LocalSource]) -> Vec<L
         };
         (source.root.as_str(), kind)
     });
-    let named = workspace
-        .names
-        .keys()
-        .map(String::as_str)
+    let local = workspace
+        .files
+        .iter()
+        .filter(|file| workspace.source_for(&file.path).is_none())
+        .collect::<Vec<_>>();
+    let others = local
+        .iter()
+        .map(|file| source_key(&file.path))
         .filter(|key| !remembered.iter().any(|source| source.root == *key))
-        .map(|key| (key, if key == sample::FOLDER { LocalKind::Sample } else { LocalKind::Loose }));
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|key| {
+            let kind = match key {
+                | "" => LocalKind::Loose,
+                | sample::FOLDER => LocalKind::Sample,
+                | _ => LocalKind::Project,
+            };
+            (key, kind)
+        });
     folders
-        .chain(named)
-        .map(|(key, kind)| LoadedSource {
-            count: workspace
-                .files
+        .chain(others)
+        .map(|(key, kind)| {
+            let (count, bytes) = local
                 .iter()
-                .filter(|file| source_key(&file.path) == key && workspace.source_for(&file.path).is_none())
-                .count(),
-            key: key.to_owned(),
-            kind,
-            name: workspace.source_name(key),
+                .filter(|file| source_key(&file.path) == key)
+                .fold((0_usize, 0_usize), |(count, bytes), file| {
+                    (count.saturating_add(1), bytes.saturating_add(file.size()))
+                });
+            LoadedSource {
+                bytes,
+                count,
+                key: key.to_owned(),
+                kind,
+                name: match workspace.source_name(key) {
+                    | name if name.is_empty() => "Files".to_owned(),
+                    | name => name,
+                },
+            }
         })
         .filter(|source| source.count > 0)
         .collect()
@@ -113,6 +150,8 @@ pub(crate) fn LocalSources() -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
     let mut busy = use_signal(String::new);
+    // A source that is asked about before it is deleted.
+    let mut asked = use_signal(|| None::<LoadedSource>);
     let remembered = use_resource(move || async move {
         let _files = workspace.read().files.len();
         script::local_sources().await
@@ -164,18 +203,22 @@ pub(crate) fn LocalSources() -> Element {
         }
         busy.set(String::new());
     };
-    let mut remove = move |root: String| {
+    let mut remove = move |root: String, kind: LocalKind| {
         let name = workspace.peek().source_name(&root);
         let next = workspace.peek().without_folder(&root);
         input.set(next.content());
         workspace.set(next);
         script::forget_local_source(&root);
-        script::notify_dashboard(
-            &format!("Removed {name} from the workspace. Files on your device are unchanged."),
-            "success",
-        );
+        let kept = match kind {
+            | LocalKind::Project => "Its only copy was in this workspace.",
+            | LocalKind::Loose | LocalKind::Remembered { .. } | LocalKind::Sample => "Files on your device are unchanged.",
+        };
+        script::notify_dashboard(&format!("Removed {name} from the workspace. {kept}"), "success");
     };
     rsx! {
+        if let Some(source) = asked() {
+            RemoveDialog { key: "{source.key}", source: source.clone(), onkeep: move |()| asked.set(None), onremove: move |()| { asked.set(None); remove(source.key.clone(), source.kind); } }
+        }
         if !sources.is_empty() {
             details { class: "card bucket-sources local-sources", open: true, "aria-label": "Loaded local sources",
                 summary { class: "bucket-sources-summary",
@@ -194,7 +237,7 @@ pub(crate) fn LocalSources() -> Element {
                                         if let Some(note) = source.kind.refresh_note() { span { "{note}" } }
                                     }
                                 }
-                                span { class: "bucket-source-size", "{source.count} files" }
+                                span { class: "bucket-source-size", if source.count == 1 { "1 file" } else { "{source.count} files" } " · {storage_size(source.bytes as u64)}" }
                             }
                             div { class: "actions bucket-source-actions",
                                 button { id: rename_id(&source.key), r#type: "button", disabled: !busy().is_empty(), title: "Change the name shown on Home and in Planning",
@@ -215,18 +258,50 @@ pub(crate) fn LocalSources() -> Element {
                                         if live { "Refresh" } else { "Refresh…" }
                                     }
                                 }
-                                button { r#type: "button", class: "danger", disabled: !busy().is_empty(), title: "Unload this source's files; nothing on your device changes",
+                                button { id: remove_id(&source.key), r#type: "button", class: "danger", disabled: !busy().is_empty(), "aria-haspopup": (source.kind == LocalKind::Project).then_some("dialog"), title: if source.kind == LocalKind::Project { "Delete these files; ACORN holds the only copy" } else { "Unload this source's files; nothing on your device changes" },
                                     onclick: {
-                                        let root = source.key.clone();
-                                        move |_| remove(root.clone())
+                                        let source = source.clone();
+                                        move |_| match source.kind {
+                                            | LocalKind::Project => asked.set(Some(source.clone())),
+                                            | kind => remove(source.key.clone(), kind),
+                                        }
                                     },
                                     Icon { name: "x" }
-                                    if source.kind == LocalKind::Sample { "Remove sample data" } else { "Remove" }
+                                    "Remove"
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+/// Element identifier of the button that removes the source `key`.
+fn remove_id(key: &str) -> String {
+    format!("remove-source-{key}")
+}
+/// Ask before deleting a source whose only copy is in ACORN.
+#[component]
+fn RemoveDialog(source: LoadedSource, onkeep: EventHandler<()>, onremove: EventHandler<()>) -> Element {
+    let files = match source.count {
+        | 1 => "Its file is".to_owned(),
+        | count => format!("Its {count} files are"),
+    };
+    let trigger = remove_id(&source.key);
+    let keep = use_callback(move |()| {
+        script::close_remove_source(&trigger);
+        onkeep.call(());
+    });
+    rsx! {
+        dialog { id: "remove-source-dialog", class: "source-name-dialog", "aria-labelledby": "remove-source-title", "aria-describedby": "remove-source-help",
+            onmounted: move |_| script::open_remove_source(),
+            onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); keep.call(()); } },
+            h2 { id: "remove-source-title", "Delete {source.name}?" }
+            p { id: "remove-source-help", class: "small muted", "{files} saved only in ACORN, so this cannot be undone. To keep a copy, choose Keep and download the open workspace under Settings → Your data." }
+            div { class: "actions source-name-actions",
+                button { id: "keep-source", r#type: "button", onclick: move |_| keep.call(()), "Keep" }
+                button { r#type: "button", class: "danger", onclick: move |_| { script::close_remove_source("home-source-trigger"); onremove.call(()); }, "Delete project" }
             }
         }
     }

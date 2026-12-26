@@ -10,6 +10,7 @@ use alloc::rc::Rc;
 use alloc::sync::Arc;
 use core::cell::RefCell;
 use dioxus::prelude::*;
+use saved_data::{SavedNoteHidden, StorageStatus};
 use strum::IntoEnumIterator;
 
 mod assistant;
@@ -29,6 +30,7 @@ mod presentations;
 mod research_graph;
 mod results;
 mod sample;
+mod saved_data;
 mod script;
 mod skill;
 mod slideshow;
@@ -79,67 +81,6 @@ impl SharedResearchIndex {
         })
     }
 }
-/// Notification cards for bucket body fetches: progress while files arrive, then any files that stayed unavailable
-/// until dismissed. Drawn first in the workspace's notification stack, so it follows the app theme and transient
-/// notifications queue below it.
-#[component]
-fn FetchStatus() -> Element {
-    let mut fetches = use_context::<BodyFetches>().0;
-    let files = use_context::<Memo<FileSet>>();
-    // A removed bucket takes its notice with it; the next bucket may reuse the prefix.
-    use_effect(move || {
-        let files = files.read();
-        let stale = fetches.read().keys().any(|prefix| !files.buckets.contains_key(prefix));
-        if stale {
-            fetches.write().retain(|prefix, _| files.buckets.contains_key(prefix));
-        }
-    });
-    let shown = fetches
-        .read()
-        .iter()
-        .map(|(prefix, fetch)| (prefix.clone(), files.read().source_name(prefix), fetch.clone()))
-        .collect::<Vec<_>>();
-    rsx! {
-        if !shown.is_empty() {
-            div { class: "fetch-notifications", role: "status",
-                for (prefix, name, fetch) in shown {
-                    if fetch.completed < fetch.total {
-                        {
-                            let share = fetch.completed as f64 / fetch.total.max(1) as f64;
-                            rsx! {
-                                div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "info",
-                                    span { class: "notification-icon notification-icon-info", ui::Icon { name: "download" } }
-                                    span { class: "fetch-notification-body",
-                                        strong { "Fetching {name}" }
-                                        span { class: "fetch-notification-detail", "{fetch.completed} of {fetch.total} files from its pinned commit" }
-                                    }
-                                    span { class: "notification-progress fetch-notification-progress", style: "transform:scaleX({share})" }
-                                }
-                            }
-                        }
-                    } else {
-                        div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "warning",
-                            span { class: "notification-icon notification-icon-warning", ui::Icon { name: "alert" } }
-                            span { class: "fetch-notification-body",
-                                strong { "{fetch.unavailable.len()} files in {name} are unavailable" }
-                                span { class: "fetch-notification-detail", "The bucket stays loaded; reload or refresh it to try again." }
-                                details { class: "fetch-notification-files",
-                                    summary { "Unavailable files" }
-                                    ul {
-                                        for (path, reason) in fetch.unavailable.clone() {
-                                            li { key: "{path}", code { "{path}" } " {reason}" }
-                                        }
-                                    }
-                                }
-                            }
-                            button { r#type: "button", "aria-label": "Dismiss unavailable files for {name}", onclick: move |_| { fetches.write().remove(&prefix); }, "Dismiss" }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 fn app() -> Element {
     let mut session = use_context_provider(|| Signal::new(String::new()));
     let mut url_entry = use_context_provider(|| Signal::new(None::<url_intent::UrlEntry>));
@@ -154,6 +95,11 @@ fn app() -> Element {
         .and_then(|value| value.as_bool());
     let initially_oakley_hidden = desktop_chat::initially_hidden(saved_oakley_hidden, desktop_chat::available());
     use_context_provider(|| desktop_chat::OakleyHidden(Signal::new(initially_oakley_hidden)));
+    let saved_note_hidden = js_sys::Reflect::get(&js_sys::global(), &"acornInitialSavedNoteHidden".into())
+        .ok()
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false);
+    use_context_provider(|| SavedNoteHidden(Signal::new(saved_note_hidden)));
     let mut workspace = use_context_provider(|| Signal::new(acorn_web::session::Workspace::default()));
     // Views derived from files alone read this memo, so selection and validation changes do not rebuild them.
     let file_set = use_memo(move || FileSet::from(&*workspace.read()));
@@ -174,7 +120,7 @@ fn app() -> Element {
             .collect::<Vec<_>>();
         script::settle_assets(&references);
     });
-    let mut storage_status = use_context_provider(|| Signal::new((0_usize, false, None::<u64>, None::<u64>)));
+    let mut storage_status = use_context_provider(|| Signal::new(StorageStatus::default()));
     let mut restored = use_signal(|| false);
     let mut skip_save = use_signal(|| false);
     // What storage last persisted, so each save sends only what changed and skips saves that would persist nothing.
@@ -265,7 +211,7 @@ fn app() -> Element {
                         (first, baseline)
                     };
                     if let Ok(status) = result {
-                        storage_status.set(ui::parse_storage_status(&status));
+                        storage_status.set(StorageStatus::from(&status));
                         if status.get("newFailure") == Some(&serde_json::Value::Bool(true)) {
                             persisted.set(StorageBaseline::default());
                             script::notify_workspace_save_failure("Workspace saving stopped. Browser storage may be full, unavailable, or changed in another tab. Your current session remains open.");
@@ -412,6 +358,67 @@ fn app() -> Element {
             Router::<ui::Route> {}
         } else {
             main { class: "page", role: "status", "Restoring saved workspace…" }
+        }
+    }
+}
+/// Notification cards for bucket body fetches: progress while files arrive, then any files that stayed unavailable
+/// until dismissed. Drawn first in the workspace's notification stack, so it follows the app theme and transient
+/// notifications queue below it.
+#[component]
+fn FetchStatus() -> Element {
+    let mut fetches = use_context::<BodyFetches>().0;
+    let files = use_context::<Memo<FileSet>>();
+    // A removed bucket takes its notice with it; the next bucket may reuse the prefix.
+    use_effect(move || {
+        let files = files.read();
+        let stale = fetches.read().keys().any(|prefix| !files.buckets.contains_key(prefix));
+        if stale {
+            fetches.write().retain(|prefix, _| files.buckets.contains_key(prefix));
+        }
+    });
+    let shown = fetches
+        .read()
+        .iter()
+        .map(|(prefix, fetch)| (prefix.clone(), files.read().source_name(prefix), fetch.clone()))
+        .collect::<Vec<_>>();
+    rsx! {
+        if !shown.is_empty() {
+            div { class: "fetch-notifications", role: "status",
+                for (prefix, name, fetch) in shown {
+                    if fetch.completed < fetch.total {
+                        {
+                            let share = fetch.completed as f64 / fetch.total.max(1) as f64;
+                            rsx! {
+                                div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "info",
+                                    span { class: "notification-icon notification-icon-info", ui::Icon { name: "download" } }
+                                    span { class: "fetch-notification-body",
+                                        strong { "Fetching {name}" }
+                                        span { class: "fetch-notification-detail", "{fetch.completed} of {fetch.total} files from its pinned commit" }
+                                    }
+                                    span { class: "notification-progress fetch-notification-progress", style: "transform:scaleX({share})" }
+                                }
+                            }
+                        }
+                    } else {
+                        div { key: "{prefix}", class: "notification fetch-notification", "data-kind": "warning",
+                            span { class: "notification-icon notification-icon-warning", ui::Icon { name: "alert" } }
+                            span { class: "fetch-notification-body",
+                                strong { "{fetch.unavailable.len()} files in {name} are unavailable" }
+                                span { class: "fetch-notification-detail", "The bucket stays loaded; reload or refresh it to try again." }
+                                details { class: "fetch-notification-files",
+                                    summary { "Unavailable files" }
+                                    ul {
+                                        for (path, reason) in fetch.unavailable.clone() {
+                                            li { key: "{path}", code { "{path}" } " {reason}" }
+                                        }
+                                    }
+                                }
+                            }
+                            button { r#type: "button", "aria-label": "Dismiss unavailable files for {name}", onclick: move |_| { fetches.write().remove(&prefix); }, "Dismiss" }
+                        }
+                    }
+                }
+            }
         }
     }
 }

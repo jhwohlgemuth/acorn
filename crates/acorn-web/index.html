@@ -63,6 +63,8 @@ try { window.acornInitialSidebarCollapsed = localStorage.getItem('acorn-sidebar-
 catch { window.acornInitialSidebarCollapsed = false; }
 try { const savedOakley = localStorage.getItem('acorn-oakley-hidden'); window.acornInitialOakleyHidden = savedOakley === null ? undefined : savedOakley === 'true'; }
 catch { window.acornInitialOakleyHidden = undefined; }
+try { window.acornInitialSavedNoteHidden = localStorage.getItem('acorn-saved-note-hidden') === 'true'; }
+catch { window.acornInitialSavedNoteHidden = false; }
 const markStylesReady = () => {
     const main = document.getElementById('main');
     if (main) main.setAttribute('data-styles-ready', '');

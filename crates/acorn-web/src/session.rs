@@ -4,8 +4,7 @@ use crate::util::constants::session::{ASSET_PREFIX, FILE_COUNT, FILE_LIMIT, LIMI
 use acorn_core::util::{MimeType, StringConversion};
 use acorn_schema::bucket::{Bucket, BucketSourceIdentity, BucketSourceKind};
 use acorn_schema::pid::{Identifier, PID};
-use acorn_schema::planning::projection::is_related;
-use acorn_schema::planning::{wiki_root, Plan, Portfolio, PortfolioSummary, Source, WikiKey, WorkspaceFile};
+use acorn_schema::planning::{wiki_root, LinkTarget, Plan, Portfolio, PortfolioSummary, Source, WikiKey, WorkspaceFile};
 use acorn_schema::util::constants::app::MAX_PLANNING_DOCUMENT_BYTES;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
@@ -100,6 +99,16 @@ pub struct RefreshConflict {
     pub path: String,
     /// The new upstream body, or `None` when upstream removed the file.
     pub upstream: Option<Arc<str>>,
+}
+/// A loaded file outside the planning wikis that a plan links to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RelatedFile<'a> {
+    /// The file.
+    pub file: &'a SuppliedFile,
+    /// Status of the research activity in the file; absent for any other file.
+    pub status: Option<String>,
+    /// Title of the research activity, or else the text of the link.
+    pub title: String,
 }
 /// Result of a user-mediated browser selection.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -388,6 +397,14 @@ impl SuppliedFile {
             | _ => None,
         }
     }
+    /// Content as the JSON that Research Activity validation reads:
+    /// YAML converted, anything else as stored, and nothing for YAML that does not parse.
+    pub fn activity_json(&self) -> Option<Arc<str>> {
+        match MimeType::from(self.path.as_str()) {
+            | MimeType::Yaml => document(&self.path, &self.content).map(|value| value.to_string().into()),
+            | _ => Some(Arc::clone(&self.content)),
+        }
+    }
     /// Byte size of an asset reference declaring one of `kinds` within [`FILE_LIMIT`].
     fn asset_size(&self, kinds: &[MimeType]) -> Option<usize> {
         self.asset()
@@ -441,6 +458,24 @@ impl Workspace {
                     .map(|value| (file, value))
             })
             .collect()
+    }
+    /// Files that validating the workspace checks: every JSON file, and each YAML file already known as an activity record.
+    pub fn activity_files(&self) -> Vec<SuppliedFile> {
+        self.files
+            .iter()
+            .filter(|file| match MimeType::from(file.path.as_str()) {
+                | MimeType::Json => true,
+                | MimeType::Yaml => self.validations.contains_key(&file.path),
+                | _ => false,
+            })
+            .cloned()
+            .collect()
+    }
+    /// The drafts, as original and changed text by path, whose files are loaded and still have the original text.
+    pub fn current_drafts(&self, drafts: &BTreeMap<String, (String, String)>) -> BTreeMap<String, (String, String)> {
+        let current = |path: &str, original: &str| self.files.iter().any(|file| file.path == path && *file.content == *original);
+        let kept = drafts.iter().filter(|(path, (original, _))| current(path, original));
+        kept.map(|(path, draft)| (path.clone(), draft.clone())).collect()
     }
     /// Manifest entries of each bucket listed in its manifest, either those whose bodies this workspace `held` or the rest.
     /// Manifest entries per bucket whose bodies this workspace holds or still needs, as `state` selects.
@@ -657,15 +692,46 @@ impl Workspace {
             .join("/");
         (!folder.is_empty()).then_some(folder)
     }
-    /// Plans whose `.wiki` parent project owns a workspace path; plans never relate across projects or buckets.
-    pub fn related_plans<'a>(&self, planning: &'a Planning, path: &str) -> Vec<&'a Plan> {
-        let (bucket, relative) = self.planning_location(path);
-        planning
-            .portfolio
-            .plans
+    /// Loaded files outside the planning wikis that a plan links to, in the order of its links and once each.
+    /// A link to a folder stands for the research activities in it. Links resolve inside the plan's own bucket.
+    pub fn related_files(&self, plan: &Plan) -> Vec<RelatedFile<'_>> {
+        let unvalidated = self.unvalidated_activities();
+        let values = self
+            .activities()
+            .into_iter()
+            .chain(unvalidated.iter().map(|(file, value)| (*file, value)));
+        let activities: BTreeMap<&str, &Value> = values.map(|(file, value)| (file.path.as_str(), value)).collect();
+        let located: Vec<(String, &SuppliedFile)> = self
+            .files
             .iter()
-            .filter(|plan| is_related(plan, &planning.portfolio.sources, bucket.as_ref(), &relative))
-            .collect()
+            .map(|file| (self.planning_location(&file.path), file))
+            .filter(|((bucket, path), _)| *bucket == plan.bucket && wiki_root(path).is_none())
+            .map(|((_, path), file)| (path, file))
+            .collect();
+        let linked = plan.links.iter().filter_map(|link| match &link.target {
+            | LinkTarget::Project { path } if !path.is_empty() => Some((path.as_str(), link.text.trim())),
+            | _ => None,
+        });
+        let found = linked.flat_map(|(target, text)| {
+            let named = |path: &str, file: &SuppliedFile| {
+                let folder = path.rsplit_once('/').map(|(folder, _)| folder);
+                path == target || (folder == Some(target) && activities.contains_key(file.path.as_str()))
+            };
+            let files: Vec<&SuppliedFile> = located.iter().filter(|(path, file)| named(path, file)).map(|(_, file)| *file).collect();
+            files.into_iter().map(move |file| (file, text))
+        });
+        found.fold(Vec::new(), |mut related: Vec<RelatedFile<'_>>, (file, text)| {
+            if !related.iter().any(|known| known.file.path == file.path) {
+                let value = activities.get(file.path.as_str());
+                let named = value.and_then(|value| value["title"].as_str()).unwrap_or(text);
+                related.push(RelatedFile {
+                    file,
+                    status: value.map(|value| activity_status(value).to_owned()),
+                    title: Some(named).filter(|title| !title.is_empty()).unwrap_or(&file.path).to_owned(),
+                });
+            }
+            related
+        })
     }
     /// Source modes and project boundaries without parsing any plan text.
     pub fn planning_sources(&self) -> Vec<Source> {

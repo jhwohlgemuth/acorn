@@ -1,5 +1,6 @@
 //! Browser workspace and presentation unit tests.
 use crate::icon::IconName;
+use crate::saved_data::StorageStatus;
 use acorn_web::research_index::{CatalogSort, ResearchIndex};
 use acorn_web::search::SearchPattern;
 use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceSource};
@@ -729,6 +730,43 @@ mod media_tests {
         );
     }
     #[test]
+    fn test_with_drone_render_edits_only_the_media_of_a_yaml_record() {
+        let path = "flight/index.yaml";
+        let before = "# Our record\nmeta:\n  status: active # kept\n  media:\n  - caption: Ours\n    contentUrl: ours.png\n\n  # People\n  keywords:\n  - river\ntitle: Flight\n";
+        let added = |content: &str| {
+            let chosen = drone_workspace("{}", &[(path, content)]).with_drone_renders(path, "front", &[(alpha(), png())]);
+            let next = chosen.expect("a YAML record takes a render");
+            let text = next.files.iter().find(|file| file.path == path).map(|file| file.content.to_string());
+            text.expect("record")
+        };
+        let after = added(before);
+        let (head, tail) = after.split_once("  media:\n").expect("media stays in place");
+        assert_eq!(head, "# Our record\nmeta:\n  status: active # kept\n");
+        assert!(tail.ends_with("\n\n  # People\n  keywords:\n  - river\ntitle: Flight\n"), "{after}");
+        let urls = |text: &str| {
+            let record = acorn_web::session::document(path, text).expect("YAML");
+            let media = record.pointer("/meta/media").and_then(Value::as_array).cloned().unwrap_or_default();
+            media
+                .iter()
+                .map(|item| item["contentUrl"].as_str().unwrap_or_default().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let render = alpha().file_name("front");
+        assert_eq!(urls(&after), [render.clone(), "ours.png".into()]);
+        assert_eq!(added(&after), after, "choosing again replaces the render");
+        assert_eq!(added(&before.replace('\n', "\r\n")), after.replace('\n', "\r\n"), "line endings stay");
+        for other in [
+            "title: Flight\n",
+            "meta:\n    status: active\ntitle: Flight\n",
+            "meta: {status: active}\ntitle: Flight\n",
+        ] {
+            let text = added(other);
+            assert_eq!(urls(&text), core::slice::from_ref(&render), "{text}");
+            let title = acorn_web::session::document(path, &text).and_then(|record| record.get("title").cloned());
+            assert_eq!(title, Some(json!("Flight")));
+        }
+    }
+    #[test]
     fn test_with_drone_render_refuses_and_leaves_the_workspace_unchanged() {
         let record = "{\"title\":\"Flight\"}";
         let workspace = drone_workspace(record, &[]);
@@ -737,11 +775,11 @@ mod media_tests {
             .is_err());
         assert!(workspace.with_drone_renders(RECORD, "rear", &[(alpha(), png())]).is_err());
         assert!(workspace.with_drone_renders("missing/index.json", "front", &[(alpha(), png())]).is_err());
-        let yaml = drone_workspace(record, &[("flight/index.yaml", "title: Flight\n")]);
-        assert!(
-            yaml.with_drone_renders("flight/index.yaml", "front", &[(alpha(), png())]).is_err(),
-            "only JSON records are edited"
-        );
+        let other = drone_workspace(record, &[("flight/index.md", "# Flight\n"), ("flight/list.yaml", "- Flight\n")]);
+        for path in ["flight/index.md", "flight/list.yaml"] {
+            let refused = other.with_drone_renders(path, "front", &[(alpha(), png())]);
+            assert!(refused.is_err(), "only JSON and YAML records are edited: {path}");
+        }
     }
     #[test]
     fn test_project_slides_keep_explicit_missing_references() {
@@ -1158,6 +1196,34 @@ mod session_tests {
     }
 
     #[test]
+    fn test_activity_files_keep_yaml_records_that_were_validated() {
+        let workspace = Workspace {
+            validations: [("a/index.yaml".to_owned(), json!({"valid": true, "stale": true}))].into(),
+            ..Workspace::default().replace(Selection {
+                files: vec![
+                    file("a/index.yaml", "title: Kept"),
+                    file("b/index.yaml", "title: Never validated"),
+                    file("c/index.json", "{}"),
+                    file("c/notes.md", "# Notes"),
+                ],
+                skipped: 0,
+            })
+        };
+        let paths = workspace.activity_files().into_iter().map(|file| file.path).collect::<Vec<_>>();
+        assert_eq!(paths, ["a/index.yaml", "c/index.json"]);
+    }
+    #[test]
+    fn test_activity_json_converts_yaml_and_keeps_other_text() {
+        let converted = file("a/index.yaml", "title: Project").activity_json();
+        assert_eq!(converted.as_deref(), Some(r#"{"title":"Project"}"#));
+        assert_eq!(file("a/index.yaml", "title: [").activity_json(), None, "broken YAML has no JSON");
+        assert_eq!(
+            file("a/index.json", "{").activity_json().as_deref(),
+            Some("{"),
+            "JSON keeps its own errors"
+        );
+    }
+    #[test]
     fn test_asset_references_count_their_bytes_and_must_match_the_file_kind() {
         let id = "0123456789abcdef0123456789abcdef";
         let png = file("cover.png", &format!("workspace-asset:image/png;2048;{id}"));
@@ -1197,6 +1263,16 @@ mod session_tests {
             ..Workspace::default()
         };
         assert_eq!(oversized.bytes(), usize::MAX, "declared sizes saturate instead of wrapping");
+    }
+    #[test]
+    fn test_current_drafts_are_those_of_unchanged_files() {
+        let workspace = Workspace::default().replace(Selection {
+            files: vec![file("a.json", "{}"), file("b.json", "[]")],
+            skipped: 0,
+        });
+        let draft = |path: &str, original: &str| (path.to_owned(), (original.to_owned(), "edited".to_owned()));
+        let drafts = [draft("a.json", "{}"), draft("b.json", "{}"), draft("gone.json", "{}")].into();
+        assert_eq!(workspace.current_drafts(&drafts), [draft("a.json", "{}")].into());
     }
     #[test]
     fn test_document_parses_yaml_by_path_and_json_otherwise() {
@@ -1604,9 +1680,102 @@ mod template_tests {
     use acorn_schema::Validate;
     #[cfg(target_arch = "wasm32")]
     use acorn_web::operations::{self, Request, Tool};
-    use acorn_web::session::{Selection, Workspace};
+    use acorn_web::research_index::ResearchIndex;
+    use acorn_web::session::{Selection, SuppliedFile, Workspace, WorkspaceBucket};
     use acorn_web::templates::*;
+    use alloc::collections::BTreeMap;
+    use serde_json::json;
 
+    fn bucket_workspace() -> Workspace {
+        let source = json!({"kind": "github", "host": "api.github.com", "project": "acorn-test/bucket", "path": "", "revision": "a".repeat(40)});
+        let bucket: WorkspaceBucket = serde_json::from_value(json!({"source": source, "reference": "main"})).expect("bucket");
+        Workspace {
+            files: vec![SuppliedFile {
+                path: "bucket-1/index.json".into(),
+                content: "{}".into(),
+            }],
+            buckets: BTreeMap::from([("bucket-1".to_owned(), bucket)]),
+            selected: Some("bucket-1/index.json".into()),
+            validations: BTreeMap::from([("bucket-1/index.json".to_owned(), json!({"valid": true}))]),
+            ..Workspace::default()
+        }
+    }
+
+    #[test]
+    fn test_template_copies_are_projects_of_their_own() {
+        let parse = |file: &SuppliedFile| serde_json::from_str::<serde_json::Value>(&file.activity_json().expect("record parses")).expect("JSON");
+        for template in TEMPLATES.iter() {
+            for format in [MimeType::Json, MimeType::Yaml] {
+                let mut workspace = Workspace::default();
+                for _ in 0..3 {
+                    let folder = template.free_folder(&workspace);
+                    let records = template.records(&format, &folder);
+                    let checked = records
+                        .iter()
+                        .map(|file| (file.path.clone(), json!({"valid": true, "value": parse(file)})));
+                    workspace = template.add_to(&workspace, &format, &folder, checked.collect()).expect("a copy fits");
+                }
+                let index = ResearchIndex::from(&workspace);
+                assert_eq!(index.projects.len(), 3 * template.files_for(&format).len(), "{} {format}", template.id);
+                for (original, copy) in template
+                    .files_for(&format)
+                    .iter()
+                    .zip(template.records(&format, &format!("{}-2", template.id)))
+                {
+                    let named = |file: &SuppliedFile| parse(file).pointer("/meta/identifier").and_then(|name| name.as_str().map(str::to_owned));
+                    assert_eq!(named(&copy), named(original).map(|name| format!("{name}-2")), "{} {format}", template.id);
+                    assert_eq!(copy.content.replace("-2", ""), original.content.replace("-2", ""), "nothing else changes");
+                }
+            }
+        }
+        let sites = find("multi-site-campaign")
+            .expect("bundled template")
+            .records(&MimeType::Json, "multi-site-campaign-2");
+        assert!(
+            sites.iter().any(|site| site.content.contains(r#""value": "second-site-2""#)),
+            "records of a copy refer to each other"
+        );
+    }
+    #[test]
+    fn test_template_joins_loaded_sources_as_named_folder() {
+        let template = find("single-activity").expect("bundled template");
+        let before = bucket_workspace();
+        let checked = BTreeMap::from([("single-activity/index.json".to_owned(), json!({"valid": true}))]);
+        let first = template
+            .add_to(&before, &MimeType::Json, "single-activity", checked)
+            .expect("template fits");
+        assert_eq!(first.buckets, before.buckets, "loaded buckets stay");
+        assert!(first.validations.contains_key("bucket-1/index.json"), "loaded results stay");
+        assert_eq!(first.selected.as_deref(), Some("single-activity/index.json"));
+        assert_eq!(first.source_name("single-activity"), template.title);
+        assert!(
+            template.add_to(&first, &MimeType::Json, "single-activity", BTreeMap::new()).is_err(),
+            "a taken folder is refused"
+        );
+        let folder = template.free_folder(&first);
+        let checked = BTreeMap::from([("single-activity-2/index.json".to_owned(), json!({"valid": true}))]);
+        let second = template.add_to(&first, &MimeType::Json, &folder, checked).expect("a second copy fits");
+        assert_eq!(second.selected.as_deref(), Some("single-activity-2/index.json"));
+        assert!(second.validations.contains_key("single-activity-2/index.json"));
+        assert_ne!(second.source_name("single-activity-2"), template.title, "copies have distinct names");
+        assert_eq!(
+            second.without_folder("single-activity-2").without_folder("single-activity").buckets,
+            before.buckets
+        );
+    }
+    #[test]
+    fn test_template_keeps_every_file_in_its_own_folder() {
+        for template in TEMPLATES.iter() {
+            for format in [MimeType::Json, MimeType::Yaml] {
+                let added = template
+                    .add_to(&Workspace::default(), &format, &template.id, BTreeMap::new())
+                    .expect("template fits");
+                let expected = template.project_files(&format).into_iter().map(|file| file.path).collect::<Vec<_>>();
+                assert_eq!(added.files.len(), expected.len(), "{} {format}", template.id);
+                assert!(added.files.iter().all(|file| expected.contains(&file.path)), "{} {format}", template.id);
+            }
+        }
+    }
     #[test]
     fn test_template_projects_fit_workspace_and_validate() {
         assert_eq!(TEMPLATES.len(), 19, "all bundled templates must load");
@@ -1807,6 +1976,7 @@ mod ui_tests {
 }
 mod label;
 mod planning;
+mod saved_data;
 mod software;
 mod tabs;
 mod url_intent_tests {
@@ -2225,12 +2395,20 @@ fn test_shared_research_index_reuses_until_content_changes() {
 }
 #[test]
 fn test_storage_estimates_retain_large_values_and_missing_state() {
-    let status = crate::ui::parse_storage_status(
-        &json!({"bytes":1024,"failed":false,"usage":6_u64 * 1024 * 1024 * 1024,"quota":300_u64 * 1024 * 1024 * 1024}),
+    let status = StorageStatus::from(
+        &json!({"bytes":1024,"failed":false,"persistent":true,"usage":6_u64 * 1024 * 1024 * 1024,"quota":300_u64 * 1024 * 1024 * 1024}),
     );
     assert_eq!(
         status,
-        (1024, false, Some(6_u64 * 1024 * 1024 * 1024), Some(300_u64 * 1024 * 1024 * 1024))
+        StorageStatus {
+            bytes: 1024,
+            failed: false,
+            persistent: Some(true),
+            quota: Some(300_u64 * 1024 * 1024 * 1024),
+            usage: Some(6_u64 * 1024 * 1024 * 1024),
+        }
     );
-    assert_eq!(crate::ui::parse_storage_status(&json!({})), (0, false, None, None));
+    let unknown = StorageStatus::from(&json!({}));
+    assert_eq!(unknown, StorageStatus::default());
+    assert_eq!(unknown.protection(), None, "a browser that cannot say makes no promise");
 }

@@ -378,6 +378,12 @@ cover-cli: ## Run scoped coverage analysis for acorn-cli.
 cover-lib: ## Run scoped coverage analysis for acorn-lib.
 	@cargo tarpaulin $(COVER_JOBS) -p acorn-lib $(COVER_ARGS)
 
+deck-design: ## Watch slide templates and themes, and show each sample slide now beside how it was (DECKS=pattern THEME=name|all SIZE=1280x720 PORT=8790).
+	@node crates/acorn-web/scripts/deck-design.mjs $(DECK_DESIGN_ARGS)
+
+deck-design-once: ## Do one round of deck-design, picture each deck in target/deck-design, and fail on slide problems (KEEP=1 takes these slides as the ones to compare with).
+	@node crates/acorn-web/scripts/deck-design.mjs --once $(if $(KEEP),--keep) $(DECK_DESIGN_ARGS)
+
 deck-test: ## Render sample RevealJS decks and check every slide in Chromium, Firefox and WebKit (install their Playwright browsers first).
 	@cargo run -p acorn-export --features embed --example render_deck -- target/decks
 	@node crates/acorn-web/scripts/deck-smoke.mjs target/decks
@@ -937,6 +943,7 @@ COVER_SCOPE = --workspace --exclude acorn-downstream-host-fixture --exclude xtas
 # tarpaulin --force-clean deletes the debug output folder, so coverage runs the CLI built under its own profile.
 COVER_TEST_BIN = $(abspath $(ARTIFACT_TARGET_DIR))/coverage/acorn$(if $(filter Windows_NT,$(OS)),.exe,)
 DEFAULT_ARM64_TARGET = aarch64-unknown-linux-musl
+DECK_DESIGN_ARGS = $(if $(DECKS),--decks="$(DECKS)") $(if $(THEME),--theme="$(THEME)") $(if $(SIZE),--size="$(SIZE)") $(if $(PORT),--port="$(PORT)")
 DEFAULT_TARGET = `awk -F ' = ' '$$1 ~ /default-target/ { gsub(/["\r]/, "", $$2); printf("%s",$$2) }' Cargo.toml | tr . _`
 DEFAULT_WINDOWS_TARGET = x86_64-pc-windows-gnu
 DEV_DEPENDENCIES = \
@@ -1009,7 +1016,7 @@ TASKS = abw-checklist abw-checklist-render abw-plan-check acorn-build-in-image a
 	bucket-push-ghcr build build-linux-amd64 build-linux-arm64 build-wasm build-windows-amd64 \
 	changelog changelog-release check-completions check-dependencies check-release-apps check-release-crates \
 	check-version check-wasm ci-retry ci-watch clean completions \
-	cover cover-all cover-clean deck-test design-preview desktop-bot-test desktop-build \
+	cover cover-all cover-clean deck-design deck-design-once deck-test design-preview desktop-bot-test desktop-build \
 	desktop-check desktop-companion desktop-dev desktop-dev-test desktop-package-dev desktop-package-manual \
 	desktop-preview-brew-check desktop-preview-cask desktop-preview-cask-check desktop-publish-manual desktop-publish-preview-cask desktop-release-candidate \
 	desktop-release-publish desktop-release-review desktop-release-tools-test desktop-save-diagnostics desktop-signing-status desktop-ui-test \

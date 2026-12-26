@@ -7,10 +7,10 @@ use acorn::{
 };
 use acorn_core::Severity;
 use acorn_export::deck::{
-    ActivitySource, Content, Drawing, ImageData, Notes, Owner, Part, Presentation, ProjectionOptions, Raster, Request, Runtime, SavedFile, Template,
-    Theme,
+    ActivitySource, Content, Drawing, Extension, ImageData, Notes, Owner, Part, Plugin, Plugins, Presentation, ProjectionOptions, Request, Runtime,
+    SavedFile, Template, Theme,
 };
-use acorn_export::util::constants::{MAX_DECK_BYTES, MAX_TEMPLATE_BYTES};
+use acorn_export::util::constants::{MAX_DECK_BYTES, MAX_PLUGIN_BYTES, MAX_TEMPLATE_BYTES};
 use acorn_host::{
     fs::{read_text, read_text_bounded, write_text, SafePath},
     terminal::Label,
@@ -34,6 +34,10 @@ const COMBINED_NAME: &str = "acorn-combined";
 /// Presentation choices from the command line.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct DeckOptions {
+    /// Built-in plugins allowed; all of them when none.
+    pub(crate) builtin: Option<Vec<Plugin>>,
+    /// Files of added plugins, in order.
+    pub(crate) files: Vec<PathBuf>,
     /// Whether speaker notes are written.
     pub(crate) notes: Notes,
     /// Built-in slide template, or the path of a JSON one; the source's default when none.
@@ -55,6 +59,28 @@ struct Records {
     base: PathBuf,
     paths: Vec<PathBuf>,
 }
+impl DeckOptions {
+    /// The allowed built-in plugins and the added files.
+    fn plugins(&self) -> ApiResult<Plugins> {
+        let files: ApiResult<Vec<(String, String)>> = self
+            .files
+            .iter()
+            .map(|path| {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                let text = read_text_bounded(path, MAX_PLUGIN_BYTES).map_err(|why| eyre!("Read plugin file {} — {why}", path.display()));
+                text.map(|text| (name, text))
+            })
+            .collect();
+        let extension = files.and_then(|files| Extension::supplied(&files).map_err(Report::from));
+        extension.map(|extension| Plugins {
+            builtin: self
+                .builtin
+                .as_ref()
+                .map_or_else(|| Plugins::default().builtin, |chosen| chosen.iter().copied().collect()),
+            extension,
+        })
+    }
+}
 impl ExportRequest {
     /// Write one presentation per project, one combined presentation, or one for a plan or Epic.
     pub(super) async fn export_presentations(&self) -> ApiResult<()> {
@@ -71,6 +97,8 @@ impl ExportRequest {
                 | Err(why) => Err(why),
             },
         };
+        // Files that cannot be used stop the export before any diagram is drawn.
+        let jobs = self.deck.plugins().and(jobs);
         let output = self.output.clone().unwrap_or_default();
         match jobs {
             | Ok(jobs) => {
@@ -178,10 +206,12 @@ impl Job {
     }
     fn render(&self, drawings: &[Drawing], deck: &DeckOptions) -> ApiResult<Presentation> {
         let content = self.content.clone().finish(drawings);
-        self.template
-            .arrange(&content)
-            .and_then(|slides| slides.to_reveal(&Runtime::embedded(), deck.theme.unwrap_or(slides.theme), deck.notes))
-            .map_err(Report::from)
+        deck.plugins().and_then(|plugins| {
+            self.template
+                .arrange(&content)
+                .and_then(|slides| slides.to_reveal(&Runtime::embedded(), deck.theme.unwrap_or(slides.theme), deck.notes, &plugins))
+                .map_err(Report::from)
+        })
     }
     /// Save a drawing beside its source, and list it in the media of the project that owns it.
     fn save(&self, request: &Request, drawing: &Drawing) -> ApiResult<()> {
@@ -229,7 +259,7 @@ impl Records {
             })
         })
     }
-    /// The record's lead image, when it is a raster file inside the base folder.
+    /// The record's lead image, when it is a file inside the base folder.
     fn image(&self, record: &Path, activity: &ResearchActivity) -> Option<ImageData> {
         activity.authored_image_url().map(|url| {
             let remote = url.starts_with("http://") || url.starts_with("https://");
@@ -241,8 +271,8 @@ impl Records {
                 | None => ImageData::Missing("the file was not found beside the record".to_string()),
                 | Some((_, file)) if !small(&file) => ImageData::Missing(format!("it is over {MAX_DECK_BYTES} bytes")),
                 | Some((_, file)) => {
-                    let raster = read(file).ok().and_then(Raster::new).map(ImageData::Raster);
-                    raster.unwrap_or_else(|| ImageData::Missing("it is not a PNG, JPEG or WebP image".to_string()))
+                    let data = read(file).map(ImageData::read);
+                    data.unwrap_or_else(|error| ImageData::Missing(format!("it could not be read: {error}")))
                 }
             }
         })

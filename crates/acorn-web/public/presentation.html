@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Presentation · ACORN</title>
+<style>
+:root{color-scheme:light dark}
+body{display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif;text-align:center}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<main><p id="status" role="status">Opening presentation…</p></main>
+<script>
+// Shows a presentation ACORN created in this browser. The address names the deck, so reloading this tab and the speaker
+// view, which frames this address, show the same slides. The deck brings its own content security policy.
+(async () => {
+    const settled = (request) => new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    const read = async () => {
+        const id = new URLSearchParams(location.search).get("deck") || "";
+        const opening = indexedDB.open("acorn.presentations.v1", 1);
+        opening.onupgradeneeded = () => opening.result.createObjectStore("decks", { keyPath: "id" });
+        const database = await settled(opening);
+        try { return (await settled(database.transaction("decks").objectStore("decks").get(id))); } finally { database.close(); }
+    };
+    const { html, isolated } = (await read().catch(() => undefined)) ?? {};
+    if (typeof html === "string" && isolated) {
+        // Added plugins run without this address, so their code cannot read the projects or settings ACORN stores here.
+        const frame = document.createElement("iframe");
+        frame.title = document.title = new DOMParser().parseFromString(html, "text/html").title;
+        frame.setAttribute("sandbox", "allow-downloads allow-modals allow-popups allow-popups-to-escape-sandbox allow-scripts");
+        frame.allow = "clipboard-write; fullscreen";
+        frame.srcdoc = html;
+        frame.addEventListener("load", () => frame.focus());
+        document.body.replaceChildren(frame);
+    } else if (typeof html === "string") {
+        document.open();
+        document.write(html);
+        document.close();
+    } else {
+        document.getElementById("status").textContent = "This presentation is no longer stored in this browser. Create it again in ACORN, or open the HTML file if you downloaded one.";
+    }
+})();
+</script>
+</body>
+</html>

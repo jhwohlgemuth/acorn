@@ -1,0 +1,17 @@
+{
+  "API": "Application programming interface: how one program uses another",
+  "ASPECT": "A profile of research software: portability, how it adapts, autonomy and maturity",
+  "DOI": "Digital object identifier: a permanent name for a publication or dataset",
+  "FAIR": "Findable, accessible, interoperable and reusable: principles for research data",
+  "GPU": "Graphics processing unit: a processor that does many calculations at once",
+  "HPC": "High-performance computing",
+  "ISO": "International Organization for Standardization",
+  "ML": "Machine learning",
+  "ORCID": "Open Researcher and Contributor ID: a permanent identifier for a person",
+  "RAD": "Research activity data: the record that ACORN keeps of a project",
+  "RAiD": "Research Activity Identifier: a permanent name for a project",
+  "ROR": "Research Organization Registry: permanent identifiers for organizations",
+  "SWHID": "Software Hash Identifier: a permanent name for source code",
+  "TRL": "Technology readiness level: from 1, a basic principle, to 9, proven in use",
+  "UTC": "Coordinated Universal Time"
+}

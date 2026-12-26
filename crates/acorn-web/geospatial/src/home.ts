@@ -1,4 +1,5 @@
 import { BoundingSphere, Cartesian2, Cartesian3, Cartographic, HeadingPitchRange, HeadingPitchRoll, Math as CesiumMath, Matrix4, SceneMode, Transforms, type Viewer } from "cesium";
+import type { State } from "./bridge.ts";
 
 // ORNL's location in the bundled ROR 2.15 index (https://ror.org/01qz5mb56).
 export const ornlHome = { latitude: 36.01036, longitude: -84.26964, height: 8000000 };
@@ -7,7 +8,10 @@ export const ornlLandmark = { latitude: 35 + 55 / 60 + 52.7 / 3600, longitude: -
 export const ornlLandmarkPosition = Cartesian3.fromDegrees(ornlLandmark.longitude, ornlLandmark.latitude);
 // Cesium converts the GLB's +Y pin axis to +Z; zero pitch and roll keep it along local up.
 export const ornlLandmarkOrientation = Transforms.headingPitchRollQuaternion(ornlLandmarkPosition, new HeadingPitchRoll(Math.PI / 2, 0, 0));
-/** Camera position and orientation each viewer opened with, which Reset view restores. */
+/** Whether the globe shows the ORNL landmark: only while it holds nothing of the user's, so the pin is never mistaken for one of their locations. */
+export const showsLandmark = ({ markers, projects = [], sites = [] }: Pick<State, "markers" | "projects" | "sites">, overlay: boolean) =>
+    !overlay && ![markers, projects, sites].some((added) => added.length > 0);
+/** Camera position and orientation that a new globe starts with, before a saved view is restored; Reset view returns to it. */
 const loadedViews = new WeakMap<Viewer, { position: Cartographic; heading: number; pitch: number; roll: number }>();
 export function configureHome(viewer: Viewer) {
     const target = Cartesian3.fromDegrees(ornlHome.longitude, ornlHome.latitude);
@@ -26,8 +30,8 @@ export function configureHome(viewer: Viewer) {
 }
 /** Wheel and pinch zoom step, slower than Cesium's default of 5. */
 export const zoomFactor = 2;
-/** Return the camera to exactly where and how it was when the globe loaded, in Columbus View, whatever the current
- * scene mode, position, tilt, heading or zoom. */
+/** Return the camera to exactly where and how a new globe starts, in Columbus View, whatever the current scene mode,
+ * position, tilt, heading or zoom. */
 export function resetView(viewer: Viewer) {
     const { camera, scene } = viewer;
     const loaded = loadedViews.get(viewer);

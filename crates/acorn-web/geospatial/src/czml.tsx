@@ -27,7 +27,8 @@ async function parsePackets(text: string) {
     return localPackets(packets, resolved);
 }
 
-export function LocalCzml({ viewerRef }: { viewerRef: RefObject<CesiumComponentRef<Viewer> | null> }) {
+/** The overlay control; `onOverlay` reports whether an overlay is shown on the globe. */
+export function LocalCzml({ viewerRef, onOverlay }: { viewerRef: RefObject<CesiumComponentRef<Viewer> | null>; onOverlay: (shown: boolean) => void }) {
     const active = useRef<CzmlDataSource | null>(null);
     const generation = useRef(0);
     const panel = useRef<HTMLDetailsElement>(null);
@@ -58,6 +59,7 @@ export function LocalCzml({ viewerRef }: { viewerRef: RefObject<CesiumComponentR
         originalClock.current = null;
     };
     useEffect(() => () => { generation.current++; restore(); }, []);
+    useEffect(() => onOverlay(Boolean(name)), [name]);
     useEffect(() => {
         const viewer = viewerRef.current?.cesiumElement;
         return viewer && animated ? viewer.clock.onTick.addEventListener((clock: Clock) => {

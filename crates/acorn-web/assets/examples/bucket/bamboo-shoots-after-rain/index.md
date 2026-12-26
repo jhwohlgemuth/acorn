@@ -21,6 +21,17 @@ meta:
   draft: true
   graphics:
     - caption: Fictional illustration for Bamboo Shoots After Rain
+aspect:
+  data:
+  - !Synthetic
+    availability: 1
+    license: CC0-1.0
+    modality: text
+    quality: Raw
+  portability: Limited
+  motivity: Computational
+  autonomy: Manual
+  maturity: 2
 ---
 # Bamboo Shoots After Rain
 > A fictional example of growth after change.

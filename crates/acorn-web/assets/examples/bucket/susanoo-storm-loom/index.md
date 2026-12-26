@@ -34,6 +34,17 @@ contact:
   organization: Tohoku University
   telephone: 202-555-0101
   url: https://example.org/sample-person
+aspect:
+  data:
+  - !Synthetic
+    availability: 1
+    license: CC0-1.0
+    modality: signal
+    quality: Bronze
+  portability: Source
+  motivity: Adaptive
+  autonomy: MachinePrimary
+  maturity: 3
 ---
 # Susanoo Storm Loom
 > A fictional model of wind, rain, and resilient patterns.

@@ -2,6 +2,7 @@
 use crate::session::{self, SuppliedFile, Workspace};
 use acorn_core::util::MimeType;
 use acorn_schema::standard::rads::ResearchActivity;
+use core::iter::once;
 use data_encoding::BASE64;
 use dioxus::prelude::*;
 use jsonc_parser::cst::{CstInputValue, CstRootNode};
@@ -143,6 +144,46 @@ impl Slide {
         }
     }
 }
+impl SuppliedFile {
+    /// `meta.media` of a JSON or YAML record, null when it has none; nothing for any other content.
+    fn media(&self) -> Option<Value> {
+        let record = match MimeType::from(self.path.as_str()) {
+            | MimeType::Json => {
+                let root = CstRootNode::parse(&self.content, &ParseOptions::default()).ok();
+                let object = root.and_then(|root| root.object_value());
+                object.and_then(|object| object.to_serde_value())
+            }
+            | MimeType::Yaml => session::document(&self.path, &self.content),
+            | _ => None,
+        };
+        let media = |record: Value| record.pointer("/meta/media").cloned().unwrap_or(Value::Null);
+        record.filter(Value::is_object).map(media)
+    }
+    /// Content of this JSON or YAML record with `meta.media` replaced and the rest of its text kept.
+    fn with_media(&self, media: &[Value]) -> Option<String> {
+        match MimeType::from(self.path.as_str()) {
+            | MimeType::Json => {
+                let root = CstRootNode::parse(&self.content, &ParseOptions::default()).ok();
+                if let Some(object) = root.as_ref().and_then(CstRootNode::object_value) {
+                    let meta = object.object_value_or_set("meta");
+                    let media = CstInputValue::Array(media.iter().map(cst_input).collect());
+                    match meta.get("media") {
+                        | Some(prop) => prop.set_value(media),
+                        | None => {
+                            meta.append("media", media);
+                        }
+                    }
+                }
+                root.map(|root| root.to_string())
+            }
+            | MimeType::Yaml => {
+                let record = session::document(&self.path, &self.content).filter(Value::is_object);
+                record.and_then(|record| yaml_with_media(&self.content, record, media))
+            }
+            | _ => None,
+        }
+    }
+}
 impl Workspace {
     fn activity_slides(&self, record_path: &str, value: &Value) -> Vec<Slide> {
         let folder = record_path.rsplit_once('/').map_or("", |(folder, _)| folder);
@@ -206,13 +247,14 @@ impl Workspace {
                     .transpose()
             })
     }
-    /// Catalog IDs of a validated JSON record's aircraft (its `ACORN model` subjects), such as `drone/dji-matrice-350-rtk`, each once.
+    /// Catalog IDs of a validated JSON or YAML record's aircraft (its `ACORN model` subjects), such as `drone/dji-matrice-350-rtk`, each once.
     ///
     /// Only records with at least one, the drone projects, offer a project image picker.
     pub fn drone_models(&self, record_path: &str) -> Vec<String> {
+        let editable = matches!(MimeType::from(record_path), MimeType::Json | MimeType::Yaml);
         self.validations
             .get(record_path)
-            .filter(|result| result.get("valid") == Some(&Value::Bool(true)) && MimeType::from(record_path) == MimeType::Json)
+            .filter(|result| result.get("valid") == Some(&Value::Bool(true)) && editable)
             .and_then(|result| result.pointer("/value/meta/subjects"))
             .map(session::many)
             .unwrap_or_default()
@@ -242,6 +284,11 @@ impl Workspace {
                 None
             }
         })
+    }
+    /// Content of an image a record refers to, as [`Workspace::image_file`] gives it, from the same loaded source.
+    pub fn record_image(&self, record_path: &str, reference: &str) -> Option<String> {
+        let folder = record_path.rsplit_once('/').map_or("", |(folder, _)| folder);
+        self.media_path(folder, reference).and_then(|path| self.image_file(&path))
     }
     /// Displayable URL for a loaded raster or SVG image: an object URL for an asset reference, else a data URL.
     pub fn image_src(&self, path: &str) -> Option<String> {
@@ -299,26 +346,16 @@ impl Workspace {
         let folder = record_path.rsplit_once('/').map_or("", |(folder, _)| folder);
         let prefix = if folder.is_empty() { String::new() } else { format!("{folder}/") };
         let names = renders.iter().map(|(model, _)| model.file_name(view)).collect::<Vec<_>>();
-        let record = self
-            .files
-            .iter()
-            .find(|file| file.path == record_path && MimeType::from(file.path.as_str()) == MimeType::Json);
+        let record = self.files.iter().find(|file| file.path == record_path);
         let missing = renders
             .iter()
             .find(|(model, _)| model.image(view).is_none())
             .map(|(model, _)| &model.label);
         let png = renders.iter().all(|(_, data_url)| data_url.starts_with("data:image/png;base64,"));
-        let root = record.and_then(|file| CstRootNode::parse(&file.content, &ParseOptions::default()).ok());
-        let object = root.as_ref().and_then(CstRootNode::object_value);
-        match (object, missing, png) {
+        let current = record.and_then(|file| file.media().map(|media| (file, media)));
+        match (current, missing, png) {
             | (Some(_), None, _) if renders.is_empty() => Err("Choose at least one drone. Nothing was changed.".into()),
-            | (Some(object), None, true) => {
-                let meta = object.object_value_or_set("meta");
-                let current = meta
-                    .get("media")
-                    .and_then(|media| media.value())
-                    .and_then(|value| value.to_serde_value())
-                    .unwrap_or(Value::Null);
+            | (Some((file, current)), None, true) => {
                 let existing = session::many(&current);
                 let earlier = existing
                     .iter()
@@ -355,31 +392,25 @@ impl Workspace {
                         json!({"caption": model.caption(view), "contentUrl": model.file_name(view), "width": render.width, "height": render.height})
                     })
                 });
-                let media = chosen.chain(kept).chain(shown).map(|item| cst_input(&item)).collect();
-                match meta.get("media") {
-                    | Some(prop) => prop.set_value(CstInputValue::Array(media)),
-                    | None => {
-                        meta.append("media", CstInputValue::Array(media));
-                    }
-                }
-                let content = root.as_ref().map(ToString::to_string).unwrap_or_default();
+                let media = chosen.chain(kept).chain(shown).collect::<Vec<_>>();
+                let content = file.with_media(&media);
                 let images = renders.iter().map(|(model, data_url)| SuppliedFile {
                     path: format!("{prefix}{}", model.file_name(view)),
                     content: data_url.as_str().into(),
                 });
-                let updated = SuppliedFile {
+                let updated = content.map(|content| SuppliedFile {
                     path: record_path.to_owned(),
                     content: content.into(),
-                };
-                let stored = images
-                    .chain(core::iter::once(updated))
-                    .try_fold(self.clone(), |next, file| next.with_file(file));
+                });
+                let stored = updated
+                    .ok_or_else(|| format!("The images of {record_path} could not be updated. Nothing was changed."))
+                    .and_then(|updated| images.chain(once(updated)).try_fold(self.clone(), |next, file| next.with_file(file)));
                 stored.map(|next| Self {
                     files: next.files.iter().filter(|file| !earlier.contains(&file.path)).cloned().collect(),
                     ..next
                 })
             }
-            | (None, _, _) => Err(format!("{record_path} is not a loaded JSON record. Nothing was changed.")),
+            | (None, _, _) => Err(format!("{record_path} is not a loaded JSON or YAML record. Nothing was changed.")),
             | (_, Some(label), _) => Err(format!("The {view} render of {label} is not staged. Nothing was changed.")),
             | (_, _, false) => Err("A render is not a PNG image. Nothing was changed.".into()),
         }
@@ -488,4 +519,47 @@ fn registered_url(content: &str) -> Option<String> {
 #[cfg(not(target_arch = "wasm32"))]
 fn registered_url(_content: &str) -> Option<String> {
     None
+}
+/// `content`, whose value is `record`, with only the lines of its `meta.media` replaced.
+///
+/// When the lines cannot be replaced without changing anything else, as in flow style, the whole record is written again.
+fn yaml_with_media(content: &str, mut record: Value, media: &[Value]) -> Option<String> {
+    if let Some(fields) = record.as_object_mut() {
+        let earlier = fields.get("meta").and_then(Value::as_object).cloned().unwrap_or_default();
+        let listed = once(("media".to_owned(), Value::Array(media.to_vec())));
+        fields.insert("meta".into(), earlier.into_iter().chain(listed).collect());
+    }
+    let lines = content.split_inclusive('\n').collect::<Vec<_>>();
+    let indent = |line: &str| line.len().saturating_sub(line.trim_start_matches(' ').len());
+    let blank = |line: &str| line.trim().is_empty() || line.trim_start().starts_with('#');
+    let meta = lines.iter().position(|line| line.trim_end() == "meta:");
+    let start = meta.map_or(lines.len(), |index| index.saturating_add(1));
+    let nested = lines.iter().skip(start).find(|line| !blank(line)).map_or(0, |line| indent(line));
+    let inside = lines.iter().skip(start).take_while(|line| blank(line) || indent(line) >= nested).count();
+    let listed = lines
+        .iter()
+        .skip(start)
+        .take(inside)
+        .position(|line| indent(line) == nested && line.trim_start().starts_with("media:"));
+    // Items of a list may stand at the same depth as its key.
+    let item = |line: &str| indent(line) == nested && line.trim_start().starts_with('-');
+    let from = start.saturating_add(listed.unwrap_or_default());
+    let old = listed.map_or(0, |_| {
+        let rest = lines.iter().skip(from.saturating_add(1));
+        rest.take_while(|line| !line.trim().is_empty() && (indent(line) > nested || item(line)))
+            .count()
+            .saturating_add(1)
+    });
+    let ending = if content.contains("\r\n") { "\r\n" } else { "\n" };
+    let block = serde_norway::to_string(&json!({ "media": media })).ok().map(|block| {
+        let pad = " ".repeat(nested);
+        block.lines().map(|line| format!("{pad}{line}{ending}")).collect::<String>()
+    });
+    let spliced = block.filter(|_| nested > 0).map(|block| {
+        let before = lines.iter().take(from).copied().collect::<String>();
+        let after = lines.iter().skip(from.saturating_add(old)).copied().collect::<String>();
+        format!("{before}{block}{after}")
+    });
+    let exact = |text: &String| serde_norway::from_str::<Value>(text).is_ok_and(|value| value == record);
+    spliced.filter(exact).or_else(|| serde_norway::to_string(&record).ok())
 }

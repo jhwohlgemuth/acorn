@@ -1449,7 +1449,7 @@ impl StaticAnalyzer<ValeConfig> for Vale {
                             | Ok(_) => {}
                             | Err(why) => error!(directory = parent, "=> {} Create - {why}", Label::fail()),
                         }
-                        let acronyms = Constant::last_values("acronyms");
+                        let acronyms = SchemaConstant::last_values("acronyms");
                         let partners = SchemaConstant::nth_values("partners", 1);
                         let sponsors = SchemaConstant::nth_values("sponsors", 1);
                         let abbreviations = Organization::alternative_names();

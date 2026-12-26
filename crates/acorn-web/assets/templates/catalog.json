@@ -90,31 +90,31 @@
     "replace": "Both site names",
     "files": [
       {
-        "path": "example-ridge/index.json",
+        "path": "multi-site-campaign/example-ridge/index.json",
         "asset": "multi-site-campaign/example-ridge.json"
       },
       {
-        "path": "second-site/index.json",
+        "path": "multi-site-campaign/second-site/index.json",
         "asset": "multi-site-campaign/second-site.json"
       }
     ],
     "yaml_files": [
       {
-        "path": "example-ridge/index.yaml",
+        "path": "multi-site-campaign/example-ridge/index.yaml",
         "asset": "multi-site-campaign/example-ridge.yaml"
       },
       {
-        "path": "second-site/index.yaml",
+        "path": "multi-site-campaign/second-site/index.yaml",
         "asset": "multi-site-campaign/second-site.yaml"
       }
     ],
     "images": [
       {
-        "path": "example-ridge/00.svg",
+        "path": "multi-site-campaign/example-ridge/00.svg",
         "asset": "illustrations/research.svg"
       },
       {
-        "path": "second-site/00.svg",
+        "path": "multi-site-campaign/second-site/00.svg",
         "asset": "illustrations/research.svg"
       }
     ]
@@ -372,31 +372,31 @@
     "replace": "Project titles, people, and papers",
     "files": [
       {
-        "path": "publication-first/index.json",
+        "path": "publication-project/publication-first/index.json",
         "asset": "publication-project/activity-1.json"
       },
       {
-        "path": "publication-second/index.json",
+        "path": "publication-project/publication-second/index.json",
         "asset": "publication-project/activity-2.json"
       }
     ],
     "yaml_files": [
       {
-        "path": "publication-first/index.yaml",
+        "path": "publication-project/publication-first/index.yaml",
         "asset": "publication-project/activity-1.yaml"
       },
       {
-        "path": "publication-second/index.yaml",
+        "path": "publication-project/publication-second/index.yaml",
         "asset": "publication-project/activity-2.yaml"
       }
     ],
     "images": [
       {
-        "path": "publication-first/00.svg",
+        "path": "publication-project/publication-first/00.svg",
         "asset": "illustrations/research.svg"
       },
       {
-        "path": "publication-second/00.svg",
+        "path": "publication-project/publication-second/00.svg",
         "asset": "illustrations/research.svg"
       }
     ]

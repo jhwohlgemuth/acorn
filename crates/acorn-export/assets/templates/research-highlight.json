@@ -21,18 +21,15 @@
       "panels": [
         {
           "content": "achievements",
-          "heading": "Scientific Achievement",
-          "limit": 4
+          "heading": "Scientific Achievement"
         },
         {
           "content": "impact",
-          "heading": "Significance and Impact",
-          "limit": 4
+          "heading": "Significance and Impact"
         },
         {
           "content": "approach",
-          "heading": "Technical Approach",
-          "limit": 4
+          "heading": "Technical Approach"
         },
         {
           "content": "image",

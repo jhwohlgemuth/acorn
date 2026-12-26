@@ -1,7 +1,7 @@
 use self::osti::{DoeLab, OrganizationRole as OstiOrganizationRole, SearchView as OstiSearchView};
 use super::parse::{
-    parse_check_category, parse_check_format, parse_deck_theme, parse_enrichment_provider, parse_exec_format, parse_exec_hook, parse_executor,
-    parse_mcpb_platform, parse_readability, parse_report_bound, parse_ssh_remote, parse_standard, parse_watch_duration,
+    parse_check_category, parse_check_format, parse_deck_plugin, parse_deck_theme, parse_enrichment_provider, parse_exec_format, parse_exec_hook,
+    parse_executor, parse_mcpb_platform, parse_readability, parse_report_bound, parse_ssh_remote, parse_standard, parse_watch_duration,
 };
 use super::DownloadCommands;
 use acorn::analyzer::host::{context, discovery::CitationFormat};
@@ -12,7 +12,7 @@ use acorn::util::constants::app::{DEFAULT_HUGGINGFACE_MINIMUM_DOWNLOAD_COUNT, DE
 use acorn::util::constants::env::{CHROME_PATH, MINIMUM_DOWNLOAD_COUNT, SEARCH_LIMIT};
 use acorn_analysis::{readability::ReadabilityType, CheckCategory};
 use acorn_core::{time::Milliseconds, util::MimeType, validation::ValidationError, Noul};
-use acorn_export::deck::Theme;
+use acorn_export::deck::{Plugin, Theme};
 use acorn_schema::agent::Quantization;
 use acorn_schema::enrichment::Provider;
 use acorn_schema::hardware::memory::Memory;
@@ -1110,6 +1110,17 @@ pub(crate) struct Export {
     /// Leave speaker notes and source paths out of RevealJS presentations; anyone with the file can read them otherwise
     #[arg(long, help_heading = "FLAGS", conflicts_with = "schema")]
     pub(crate) no_notes: bool,
+    /// Built-in plugins a RevealJS presentation may use, separated by commas: menu, simplemenu, verticator, search, pointer, zoom, copycode, glossary, references, sequence, tablechart, math, highlight, markdown (default: all but simplemenu, each only when the slides need it)
+    #[arg(long, value_name = "IDS", value_delimiter = ',', value_parser = parse_deck_plugin, help_heading = "OPTIONS", conflicts_with = "schema")]
+    pub(crate) plugins: Option<Vec<Plugin>>,
+    /// Add a third-party plugin to RevealJS presentations; repeat for each .js, .css or .json settings file
+    ///
+    /// Scripts run in the given order, in the browser of everyone who opens the presentation, so use ones you trust. Their network requests are blocked. Use a plugin's browser build, not an ES module.
+    #[arg(long, value_name = "PATH", help_heading = "OPTIONS", conflicts_with = "schema")]
+    pub(crate) plugin_file: Vec<PathBuf>,
+    /// Leave every built-in plugin out of RevealJS presentations
+    #[arg(long, help_heading = "FLAGS", conflicts_with_all = ["schema", "plugins"])]
+    pub(crate) no_plugins: bool,
     /// Suppress output from external commands while preserving ACORN output — useful for piping
     #[arg(long, value_name = "BOOL", help_heading = "FLAGS")]
     pub(crate) raw: bool,

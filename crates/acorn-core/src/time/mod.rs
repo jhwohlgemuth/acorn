@@ -351,6 +351,22 @@ impl Hours {
             | false => Self(value.clamp(0.0, f64::MAX)),
         }
     }
+    /// Round to a tenth of an hour, which is how estimates are shown.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::time::Hours;
+    ///
+    /// assert_eq!(Hours::new(2.0 / 3.0).map(|hours| hours.rounded().to_string()).as_deref(), Some("0.7"));
+    /// assert_eq!(Hours::new(5.0).map(|hours| hours.rounded().to_string()).as_deref(), Some("5"));
+    /// ```
+    pub fn rounded(self) -> Self {
+        let tenths = (self.0 * 10.0).round();
+        if tenths.is_finite() {
+            Self(tenths / 10.0)
+        } else {
+            self
+        }
+    }
     /// Add two quantities, saturating at [`f64::MAX`] hours instead of overflowing to infinity.
     /// ### Example
     /// ```rust

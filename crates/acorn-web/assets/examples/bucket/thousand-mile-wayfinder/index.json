@@ -69,5 +69,21 @@
     "organization": "Okinawa Institute of Science and Technology Graduate University",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Synthetic": {
+          "availability": 0,
+          "license": "CC0-1.0",
+          "modality": "text",
+          "quality": "Raw"
+        }
+      }
+    ],
+    "portability": "Limited",
+    "motivity": "Inert",
+    "autonomy": "Manual",
+    "maturity": 1
   }
 }

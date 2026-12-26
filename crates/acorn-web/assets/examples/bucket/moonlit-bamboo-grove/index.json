@@ -77,5 +77,21 @@
     "organization": "RIKEN",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "image",
+          "quality": "Gold"
+        }
+      }
+    ],
+    "portability": "Installable",
+    "motivity": "Projective",
+    "autonomy": "MachineAssisted",
+    "maturity": 9
   }
 }

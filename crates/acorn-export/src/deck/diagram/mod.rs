@@ -2,11 +2,12 @@
 //!
 //! A deck never holds diagram source. A projection returns one [`Request`] for each diagram, the host draws it, and
 //! [`Request::accept`] checks the drawing before [`Content::finish`](super::Content::finish) places it.
-use super::markdown::fences;
+use super::markdown::{fences, Fence};
 use super::{Block, Image, ImageData, Run};
 use crate::deck::warning;
 use crate::util::constants::{DRAWING_MARKER, MAX_CAPTION_CHARACTERS, MAX_DRAWING_BYTES, REFUSED_ELEMENTS};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
+use acorn_core::util::MimeType;
 use acorn_core::Diagnostic;
 use acorn_schema::planning::Plan;
 use acorn_schema::ImageObject;
@@ -266,7 +267,10 @@ impl Sources {
     /// Name every diagram of a document from its nearest heading and position; `sections` are headings and bodies.
     pub fn new<'a>(sections: impl IntoIterator<Item = (&'a str, &'a str)>, owner: &Owner) -> Self {
         let found = sections.into_iter().flat_map(|(heading, body)| fences(body, heading));
-        let requests = found.fold(Vec::<Request>::new(), |requests, (language, source, heading)| {
+        let requests = found.fold(Vec::<Request>::new(), |requests, fence| {
+            let Fence {
+                heading, language, source, ..
+            } = fence;
             let slug = slug(&heading);
             let stem = owner.target(&format!("{slug}-"));
             let stem = stem.strip_suffix(".svg").unwrap_or(&stem);
@@ -365,17 +369,15 @@ fn check_element(element: &BytesStart<'_>, root: bool) -> Result<(), String> {
     });
     let collected: Result<Vec<(String, String)>, String> = attributes.collect();
     collected.and_then(|attributes| {
-        let size = |name: &str| {
-            let value = attributes
-                .iter()
-                .find(|(key, _)| key == name)
-                .map(|(_, value)| value.trim_end_matches("px"));
-            value.and_then(|value| value.parse::<f64>().ok()).is_some_and(|value| value > 0.0)
-        };
+        let size = |name: &str| attributes.iter().any(|(key, value)| key == name && is_length(value));
         match (root, name.as_str()) {
             | (true, "svg") if !(size("width") && size("height")) => Err("the drawing has no explicit size".to_string()),
             | (true, "svg") => attributes.iter().try_for_each(|(key, value)| check_attribute(key, value)),
             | (true, _) => Err("the drawing is not an SVG".to_string()),
+            | (false, "image") => {
+                let mut outside = attributes.iter().filter(|(key, value)| !is_embedded_raster(key, value));
+                outside.try_for_each(|(key, value)| check_attribute(key, value))
+            }
             | (false, name) if REFUSED_ELEMENTS.contains(&name) => Err(format!("the drawing has a `{name}` element")),
             | (false, _) => attributes.iter().try_for_each(|(key, value)| check_attribute(key, value)),
         }
@@ -384,6 +386,28 @@ fn check_element(element: &BytesStart<'_>, root: bool) -> Result<(), String> {
 fn digest(language: Language, source: &str) -> String {
     let hash = Sha256::digest(format!("{language}\n{}\n{source}", language.renderer()).as_bytes());
     HEXLOWER.encode(hash.as_slice())
+}
+/// Whether an attribute holds a PNG, JPEG or WebP image inside the drawing itself, which loads nothing.
+fn is_embedded_raster(name: &str, value: &str) -> bool {
+    let reference = name.rsplit(':').next() == Some("href");
+    let raster = |kind: &str| {
+        [MimeType::Jpeg, MimeType::Png, MimeType::Webp]
+            .iter()
+            .any(|allowed| allowed.to_string() == kind)
+    };
+    let encoded = value
+        .strip_prefix("data:")
+        .and_then(|data| data.split_once(";base64,"))
+        .filter(|(kind, _)| raster(kind));
+    let plain = |data: &str| {
+        data.bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"+/=".contains(&byte) || byte.is_ascii_whitespace())
+    };
+    reference && encoded.is_some_and(|(_, data)| plain(data))
+}
+/// Whether an attribute is a size in pixels, the only unit a slide can use as it is.
+fn is_length(value: &str) -> bool {
+    value.trim_end_matches("px").parse::<f64>().is_ok_and(|value| value > 0.0)
 }
 /// Source hash recorded in a generated drawing.
 fn marker(svg: &str) -> Option<&str> {
@@ -394,6 +418,47 @@ fn marker(svg: &str) -> Option<&str> {
     root.and_then(|root| root.split_once(DRAWING_MARKER))
         .and_then(|(_, rest)| rest.strip_prefix("=\""))
         .and_then(|rest| rest.split('"').next())
+}
+/// Check an authored SVG image, giving it the size of its `viewBox` when it states none in pixels.
+pub(super) fn picture(svg: &str) -> Result<String, String> {
+    let body = svg.find("<svg").and_then(|start| svg.get(start..)).unwrap_or_default().trim_end();
+    let mut reader = Reader::from_str(body);
+    let root = match reader.read_event() {
+        | Ok(Event::Start(element)) => Some(element.into_owned()),
+        | _ => None,
+    };
+    let attribute = |name: &str| {
+        let found = root.as_ref().and_then(|root| root.try_get_attribute(name).ok().flatten());
+        found.map(|found| String::from_utf8_lossy(&found.value).to_string())
+    };
+    let sized = ["width", "height"]
+        .into_iter()
+        .all(|name| attribute(name).is_some_and(|value| is_length(&value)));
+    let view = attribute("viewBox").filter(|_| !sized).unwrap_or_default();
+    let apart = |letter: char| letter.is_whitespace() || letter == ',';
+    let numbers: Vec<f64> = view.split(apart).filter_map(|part| part.parse().ok()).collect();
+    let rest = usize::try_from(reader.buffer_position()).ok().and_then(|end| body.get(end..));
+    let picture = match (numbers.as_slice(), &root, rest) {
+        | ([_, _, width, height], Some(root), Some(rest)) => resized(root, *width, *height).map(|root| format!("{root}{rest}")),
+        | _ => None,
+    };
+    let picture = picture.unwrap_or_else(|| body.to_string());
+    check(&picture).map(|()| picture)
+}
+/// The start tag with this size in place of its own, or none when an attribute cannot be read.
+fn resized(root: &BytesStart<'_>, width: f64, height: f64) -> Option<String> {
+    let name = String::from_utf8_lossy(root.name().as_ref()).to_string();
+    let attributes: Result<Vec<_>, _> = root.attributes().collect();
+    attributes.ok().map(|attributes| {
+        let kept = attributes
+            .iter()
+            .filter(|attribute| !matches!(attribute.key.as_ref(), b"width" | b"height"));
+        let kept = kept.map(|attribute| {
+            let value = String::from_utf8_lossy(&attribute.value).replace('"', "&quot;");
+            format!(" {}=\"{value}\"", String::from_utf8_lossy(attribute.key.as_ref()))
+        });
+        format!("<{name} width=\"{width}\" height=\"{height}\"{}>", kept.collect::<String>())
+    })
 }
 /// Text of a character or predefined entity reference.
 fn resolve(reference: &BytesRef<'_>) -> Result<String, String> {

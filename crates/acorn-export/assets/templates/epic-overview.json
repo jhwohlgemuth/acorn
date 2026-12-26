@@ -2,7 +2,7 @@
   "version": 1,
   "id": "epic-overview",
   "title": "Epic overview",
-  "description": "An Epic's shared outcome, child plan status and blocked work.",
+  "description": "An Epic's shared outcome, child plan status, next steps and blocked work in a few slides.",
   "sources": [
     "epic"
   ],
@@ -15,6 +15,9 @@
       "layout": "title",
       "panels": [
         {
+          "content": "outcome"
+        },
+        {
           "content": "identity",
           "area": "details"
         }
@@ -22,50 +25,7 @@
     },
     {
       "layout": "list",
-      "panels": [
-        {
-          "content": "outcome"
-        }
-      ]
-    },
-    {
-      "layout": "table",
-      "panels": [
-        {
-          "content": "children",
-          "limit": 8
-        }
-      ]
-    },
-    {
-      "layout": "table",
-      "panels": [
-        {
-          "content": "child-next",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
-        {
-          "content": "blockers",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
-        {
-          "content": "coordination",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "list",
+      "direction": "down",
       "panels": [
         {
           "content": "diagrams"
@@ -73,12 +33,44 @@
       ]
     },
     {
+      "layout": "table",
+      "panels": [
+        {
+          "content": "children"
+        },
+        {
+          "content": "child-next"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "direction": "down",
+      "panels": [
+        {
+          "content": "hours-chart"
+        }
+      ]
+    },
+    {
       "layout": "facts",
       "repeat": "each",
+      "direction": "down",
       "title": "source",
       "panels": [
         {
           "content": "summary"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "blockers"
+        },
+        {
+          "content": "coordination"
         }
       ]
     }

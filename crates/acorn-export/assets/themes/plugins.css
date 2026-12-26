@@ -1,0 +1,73 @@
+/* Built-in plugins in the colours of the deck. */
+/* The menu button sits in the margin at the top left, level with the title, which moves aside on smaller screens to stay 18px away from it. */
+.reveal .slide-menu-button { inset: calc(43px * var(--slide-scale, 1) - 15px) auto auto 5px; }
+.reveal:has(> .slide-menu-button) .slides section { --menu-room: max(0px, calc(58px / var(--slide-scale, 1) - var(--slide-side))); }
+:is(.reveal-print, .reveal-scroll) .reveal:has(> .slide-menu-button) .slides section { --menu-room: 0px; }
+.reveal .slide-menu-button a { background: var(--deck-background); border: 1px solid var(--deck-rule); border-radius: 6px; display: grid; height: 30px; place-items: center; width: 32px; }
+.reveal .slide-menu-button :is(i, br) { display: none; }
+.reveal .slide-menu-button a::before { background: linear-gradient(var(--deck-text) 2px, transparent 2px) 0 0 / 100% 5px; content: ""; height: 12px; width: 16px; }
+.reveal .slide-menu-button a:hover { border-color: var(--deck-accent); }
+.slide-menu-wrapper { font-family: "Public Sans", "Segoe UI", Calibri, Arial, Helvetica, sans-serif; }
+.slide-menu-wrapper .slide-menu { background: var(--deck-background); border-inline-end: 1px solid var(--deck-rule); color: var(--deck-text); max-width: 85vw; width: 360px; }
+.slide-menu-wrapper .slide-menu-toolbar { border-block-end: 1px solid var(--deck-rule); font-size: 14px; height: 48px; }
+.slide-menu-wrapper .slide-menu-toolbar > li { color: var(--deck-text); font-weight: 700; }
+.slide-menu-wrapper .slide-menu-toolbar > li.active-toolbar-button { color: var(--deck-accent); text-decoration: none; text-shadow: none; }
+.slide-menu-wrapper .slide-menu-panel { height: calc(100% - 48px); }
+.slide-menu-wrapper .slide-menu-items { border: 0; }
+.slide-menu-wrapper :is(.slide-menu-item, .slide-menu-item-vertical) { border: 0; color: var(--deck-text); line-height: 1.35; padding: 9px 18px; }
+.slide-menu-wrapper .slide-menu-item { border-block-start: 1px solid var(--deck-rule); font-weight: 700; }
+.slide-menu-wrapper .slide-menu-item-vertical { font-size: 0.92em; padding-block: 5px; padding-inline-start: 36px; }
+.slide-menu-wrapper .active-menu-panel li.active { color: var(--deck-accent); }
+.slide-menu-wrapper .active-menu-panel li.selected { background: var(--deck-panel); color: var(--deck-panel-text); }
+.slide-menu-wrapper .slide-menu-item-number { color: inherit; opacity: 0.8; }
+.slide-menu-toolbar > li.toolbar-panel-button:hover { color: var(--deck-accent); }
+.reveal .codeblock button[data-cc] { border-end-start-radius: 6px; font-size: 16px; padding: 2px 10px; }
+.reveal .codeblock button[data-cc]:focus-visible { outline: 2px solid var(--deck-accent); outline-offset: -2px; }
+.reveal .codeblock:hover button[data-cc], .reveal .codeblock button[data-cc]:focus-visible { opacity: 1; }
+.reveal ul.verticator { color: var(--deck-accent); margin-inline-start: auto; }
+.reveal ul.verticator.visible { opacity: 1; }
+/* 24px is the narrowest margin of a slide, so the dots never cover its text. */
+.reveal ul.verticator .verticator-holder { padding-inline: 0; }
+:is(.reveal-print, .reveal-scroll) .slide-menu-button, .reveal-print :is(.reference-card, .slide-menu-wrapper, .verticator, .cursor-dot, .codeblock button[data-cc]) { display: none !important; }
+/* Charts keep to one colour, because each shows one measure. */
+.reveal .chart { --tablechart-axis-color: var(--deck-rule); --tablechart-bar-max: 34px; --tablechart-bar-color: var(--deck-accent); --tablechart-font-size: 0.8em; --tablechart-name-color: var(--deck-text); --tablechart-surface: var(--deck-background); --tablechart-value-color: var(--deck-text); }
+/* One phase at a time, under a line of numbers. The plugin adds its own styles after these, so these name one class more. */
+.reveal .panels .sequence .seq-rail { margin: 0.3em 0 1.1em; }
+.reveal .panels .sequence .seq-dot { background: var(--deck-background); border-color: var(--deck-rule); color: var(--deck-muted); font-size: 16px; height: 34px; width: 34px; }
+.reveal .panels .sequence .seq-dot.done { background: var(--deck-rule); border-color: var(--deck-rule); color: var(--deck-text); }
+.reveal .panels .sequence .seq-dot.now { background: var(--deck-accent); border-color: var(--deck-accent); color: var(--deck-background); font-size: 18px; height: 42px; width: 42px; }
+.reveal .panels .sequence .seq-seg { background: var(--deck-rule); }
+.reveal .panels .sequence .seq-seg.done { background: var(--deck-accent); }
+/* The title of the slide names the phase, and keeps the room of the longest name so that the line of numbers stays in place. */
+.reveal .panels .sequence .seq-stage .t { display: none; }
+.reveal section:has(> .panels .sequence) > header { box-sizing: border-box; }
+.reveal .panels .sequence .seq-stage .d { color: var(--deck-text); font-size: 1em; max-width: none; }
+.reveal .panels .sequence .seq-stage .w { border: 0; color: var(--deck-muted); font-size: 0.9em; margin-block-start: 0.8em; max-width: none; padding: 0; }
+html.reveal-print .reveal .panels .sequence .step { color: var(--deck-text); margin: 0 0 0.6em; padding-inline-start: 1.9em; }
+html.reveal-print .reveal .panels .sequence .step::before { background: var(--deck-accent); color: var(--deck-background); content: attr(data-number); display: block; font-size: 0.72em; height: 1.9em; inset: 0.05em auto auto 0; width: 1.9em; }
+html.reveal-print .reveal .panels .sequence .step .t { color: var(--deck-text); font-size: 1em; }
+html.reveal-print .reveal .panels .sequence .step :is(.d, .w) { color: var(--deck-text); font-size: 1em; margin: 0; }
+html.reveal-print .reveal .panels .sequence { column-count: 1; }
+/* A meaning takes no room until it shows, so it never counts as text that leaves its slide. */
+.reveal .panels .term { text-decoration: underline dotted; text-decoration-color: var(--deck-accent); }
+.reveal .panels .term-tip { background: var(--deck-panel); border-color: var(--deck-rule); color: var(--deck-panel-text); display: none; font-size: 20px; line-height: 1.35; }
+.reveal .panels .term:is(:hover, :focus, .active) .term-tip { display: block; }
+.reveal .panels .term-tip::after { border-top-color: var(--deck-panel); }
+.reveal .panels .term.tip-below .term-tip::after { border-bottom-color: var(--deck-panel); }
+.reveal .reference-card { background: var(--deck-panel); border: 1px solid var(--deck-rule); border-radius: 10px; box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.5); box-sizing: border-box; color: var(--deck-panel-text); font-size: 16px; line-height: 1.4; max-height: 60%; max-width: min(460px, calc(100% - 16px)); overflow: auto; padding: 12px 16px; position: absolute; text-align: start; width: max-content; z-index: 40; }
+.reveal .reference-card[hidden] { display: none; }
+.reveal .reference-card :is(a, small) { color: inherit; }
+.reveal :is(.reference-all, .reference-back) { background: transparent; border: 1px solid currentColor; border-radius: 6px; color: inherit; cursor: pointer; font: inherit; font-size: 15px; padding: 3px 12px; }
+.reveal .reference-all { margin-block-start: 10px; }
+.reveal .reference-back { color: var(--deck-accent); margin-inline-start: 0.6em; }
+/* The bar of topics has a strip of its own above the slides, which start below it. */
+.reveal .simplemenu-bar { --simplemenu-bar-background: var(--deck-panel); --simplemenu-bar-color: var(--deck-panel-text); --simplemenu-focus-color: var(--deck-accent); --simplemenu-font-max: 16px; --simplemenu-item-opacity: 1; --simplemenu-item-opacity-hover: 1; --simplemenu-item-padding: 0 14px; --simplemenu-marker-color: var(--deck-accent); --simplemenu-marker-thickness: 3px; --simplemenu-rule-color: var(--deck-rule); height: 36px; }
+/* Short names stay whole, and long ones share the room that is left. */
+.reveal .simplemenu-bar .simplemenu-menu { display: grid; grid-auto-columns: minmax(0, max-content); grid-auto-flow: column; height: 100%; max-width: 100%; }
+.reveal .simplemenu-bar li { height: 100%; min-width: 0; }
+.reveal .simplemenu-bar li a { display: block; flex: 0 1 auto; min-width: 0; line-height: 34px; overflow: hidden; text-overflow: ellipsis; }
+.reveal .simplemenu-bar li.active a { font-weight: 700; }
+.reveal:has(> .simplemenu-anchor):not(:is(.reveal-print, .reveal-scroll) *) { height: calc(100% - 36px); margin-block-start: 36px; overflow: visible; }
+.reveal:has(> .simplemenu-anchor) .slide-menu-button { margin-block-start: 36px; }
+:is(.reveal-print, .reveal-scroll) .simplemenu-bar { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .slide-menu-wrapper .slide-menu, .slide-menu-wrapper .slide-menu-overlay, .slide-menu-wrapper { transition: none; } }

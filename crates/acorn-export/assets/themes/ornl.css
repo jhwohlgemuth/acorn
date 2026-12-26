@@ -1,16 +1,28 @@
 /* ORNL brand palette, with the poster header (dark title over a full-width green rule) and footer (green band with white ORNL and DOE logos). */
 :root { color-scheme: light; --deck-background: #ffffff; --deck-text: #373a36; --deck-muted: #373a36; --deck-accent: #00662c; --deck-rule: #dbdcdb; --deck-panel: #dbdcdb; --deck-panel-text: #373a36; --deck-band: #00662c; --deck-band-text: #ffffff; --deck-label: #b50094; }
-.reveal .slides > section { padding-block: 32px 68px; print-color-adjust: exact; }
-.reveal .slides header { border-block-end-width: 4px; margin: 0 -56px 18px; padding-block-end: 10px; padding-inline: 56px; }
-.reveal .slides > :is(.layout-title, .layout-section, .layout-closing) header { background: var(--deck-leaf) 56px calc(100% - 14px) / auto 92px no-repeat; min-height: 92px; padding-block: 56px 14px; padding-inline-start: 178px; position: relative; }
-.reveal .slides > :is(.layout-title, .layout-section, .layout-closing) header::before { background: #7dba00; content: ""; height: 92px; inset-block-end: 14px; inset-inline-start: 154px; position: absolute; width: 5px; }
-.reveal .brand { align-items: center; background: var(--deck-band); box-sizing: border-box; display: flex; height: 56px; inset: auto 0 0; justify-content: space-between; padding-inline: 24px 120px; pointer-events: none; position: absolute; }
+.reveal .slides :is(section, section section):where(:not(.stack)) { --slide-padding: 24px var(--slide-side) 84px; print-color-adjust: exact; }
+.reveal .slides header { border-block-end-width: 4px; margin: 0 calc(-1 * var(--slide-side)) var(--title-gap); padding-block-end: 8px; padding-inline: calc(var(--slide-side) + var(--menu-room, 0px)) var(--slide-side); }
+.reveal .slides :is(.layout-title, .layout-section) header { background: var(--deck-leaf) calc(var(--slide-side) + var(--menu-room, 0px)) calc(100% - 14px) / auto 92px no-repeat; min-height: 92px; padding-block: 0 14px; padding-inline-start: calc(var(--slide-side) + var(--menu-room, 0px) + 122px); position: relative; }
+.reveal .slides :is(.layout-title, .layout-section) header::before { background: #7dba00; content: ""; height: 92px; inset-block-end: 14px; inset-inline-start: calc(var(--slide-side) + var(--menu-room, 0px) + 98px); position: absolute; width: 5px; }
+.reveal .brand { align-items: center; background: var(--deck-band); box-sizing: border-box; display: flex; height: 56px; inset: auto 0 0; justify-content: space-between; padding-inline: var(--slide-side) var(--foot-end); pointer-events: none; position: absolute; }
 .reveal .brand span { background: center / contain no-repeat; height: 38px; }
 .reveal .brand .ornl { aspect-ratio: 3400 / 818; background-image: var(--deck-logo-ornl); }
 .reveal .brand .doe { aspect-ratio: 335 / 96; background-image: var(--deck-logo-doe); }
-.reveal .slides .labels { inset-block: 6px auto; inset-inline: auto 24px; line-height: 1; }
-.reveal .controls button { background: #ffffff; border-radius: 50%; }
-.reveal .slides > .layout-highlight { padding: 12px 18px 66px; }
-.reveal .slides .layout-highlight header { margin: 0 -18px 8px; padding: 0 200px 6px 18px; border-block-end: 4px solid var(--deck-accent); }
-.reveal .slides .layout-highlight footer { padding-inline: 208px 278px; }
+.reveal .slides .labels { inset-block: 10px auto; inset-inline: auto var(--slide-side); line-height: 1; }
+/* The label stands above the title, which moves down for it with the menu button beside it. */
+.reveal .slides :is(section, section section):where(:not(.stack)):has(> .labels):not(.layout-highlight, :is(.layout-title, .layout-section):not(:has(.panel))) { --slide-padding: 36px var(--slide-side) 84px; }
+.reveal:has(.slides > .present:not(.stack, .layout-highlight) > .labels, .slides > .present > .present:not(.layout-highlight) > .labels) .slide-menu-button { inset-block-start: calc(55px * var(--slide-scale, 1) - 15px); }
+/* The square of arrows and the slide number stand in the middle of the band, whose height follows the slides. On touch
+   screens an arrow can be pressed a little outside the band as well. The band ends with the slide, so where a window is
+   wider or taller than slides get, they stay clear of the space beside and below it, where white would not show. */
+.reveal { --bar-foot: max(0px, (100% - var(--deck-height, 720px) * var(--slide-scale, 1)) / 2); --bar-side: max(0px, (100% - var(--deck-width, 1280px) * var(--slide-scale, 1)) / 2); }
+.reveal { --arrow: calc(var(--pad) / 9); --pad: calc(50px * var(--slide-scale, 1)); --pad-edge: calc(3px * var(--slide-scale, 1)); --corner: calc(var(--pad) + 26px); }
+@media (pointer: coarse) { .reveal { --reach: 10px; } }
+.reveal .controls[data-controls-layout="bottom-right"] { bottom: calc(var(--bar-foot) + var(--pad-edge)); color: var(--deck-band-text); right: calc(var(--bar-side) + 12px); }
+.reveal .controls button:focus-visible .controls-arrow { color: #b8e36b; }
+.reveal .slide-number { background: var(--deck-band); bottom: calc(var(--bar-foot) + 28px * var(--slide-scale, 1) - 13px); color: var(--deck-band-text); inset-inline-end: calc(var(--bar-side) + var(--corner)); }
+.reveal .slides .layout-highlight { --slide-padding: 12px var(--slide-side) 80px; }
+.reveal .slides .layout-highlight header { margin: 0 calc(-1 * var(--slide-side)) var(--title-gap); padding: 0 200px 6px calc(var(--slide-side) + var(--menu-room, 0px)); border-block-end: 4px solid var(--deck-accent); }
+/* The text keeps to one line where the controls take more of the band, on smaller screens. */
+.reveal .slides .layout-highlight footer { font-size: min(20px, calc((914px - var(--foot-end)) / 33)); padding-inline: calc(var(--slide-side) + 184px) calc(var(--foot-end) + 158px); }
 .reveal .slides .layout-highlight footer ~ .brand { background: none; }

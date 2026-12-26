@@ -569,7 +569,7 @@
         "kind": "css",
         "path": "crates/acorn-web/assets/app.css",
         "selector": ".workspace button,.workspace .dashboard-open,.acorn-tour .driver-popover-footer button",
-        "line": 2208
+        "line": 2315
       }
     }
   ],

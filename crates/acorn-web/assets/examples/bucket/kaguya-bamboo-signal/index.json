@@ -50,7 +50,9 @@
     "mission": "This fictional project explores imaginary bamboo growth and gentle light signals. All settings and observations are invented. It links each illustration to field notes so readers can compare the evidence and follow the sequence.",
     "challenge": "How can slow fictional growth be compared when the observer visits at different times? A single illustration cannot explain the order of observations or why one interpretation was chosen. Each entry therefore records its place in the sequence, describes what changed, and keeps gaps in the imagined evidence visible.",
     "approach": [
-      "Align each painted stalk with a simple timeline and note changes in height and color."
+      "Align each painted stalk with a simple timeline and note changes in height and color.",
+      "Fit each stalk to a growth curve: $$h(t) = \\frac{H}{1 + e^{-k (t - t_0)}}$$",
+      "```python\nimport numpy as np\n\ndef height(t, H, k, t0):\n    return H / (1 + np.exp(-k * (t - t0)))\n```"
     ],
     "impact": [
       "Demonstrate how patient notes make gradual change visible.",
@@ -72,5 +74,21 @@
     "organization": "Institute of Science Tokyo",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "signal",
+          "quality": "Gold"
+        }
+      }
+    ],
+    "portability": "AutomatedInstaller",
+    "motivity": "Adaptive",
+    "autonomy": "MachinePrimary",
+    "maturity": 6
   }
 }

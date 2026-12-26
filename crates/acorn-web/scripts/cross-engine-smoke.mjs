@@ -25,6 +25,9 @@ const server = createServer(async (request, response) => {
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const temporary = await mkdtemp(resolve(tmpdir(), `acorn-${engine}-effects-`));
+// Playwright WebKit on Windows often cannot read a picked file whose modified time is a whole second, as in a checkout.
+const publications = resolve(temporary, "publications.json");
+await writeFile(publications, await readFile("crates/acorn-web/assets/examples/publications.json"));
 const browser = await browserType.launch();
 try {
     const context = await browser.newContext({ acceptDownloads: true });
@@ -55,7 +58,7 @@ try {
         await page.waitForFunction((count) => window.__fileEvents.length > count, before);
         return page.evaluate((count) => window.__fileEvents[count], before);
     };
-    const fileSelection = await choose("Files", resolve("crates/acorn-web/assets/examples/publications.json"));
+    const fileSelection = await choose("Files", publications);
     assert.equal(fileSelection.type, "change", `Automated ${engine} file selection was cancelled`);
     await keepRandomName(page);
     await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
@@ -200,7 +203,7 @@ try {
         await page.getByRole("button", { name: "Folder", exact: true }).click();
         await page.locator(".notifications .notification-text").getByText(/Folder selection is unavailable in this browser/).waitFor();
         await page.evaluate(() => { document.createElement = window.__createElement; });
-        const fallbackSelection = await choose("Files", resolve("crates/acorn-web/assets/examples/publications.json"));
+        const fallbackSelection = await choose("Files", publications);
         assert.equal(fallbackSelection.type, "change");
         await keepRandomName(page);
         await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
@@ -209,7 +212,7 @@ try {
         await page.getByRole("button", { name: "Open file or folder", exact: false }).click();
         await page.getByRole("button", { name: "Folder", exact: true }).click();
         await page.locator(".notifications .notification-text").getByText(/Folder selection is unavailable/).waitFor();
-        await choose("Files", resolve("crates/acorn-web/assets/examples/publications.json"));
+        await choose("Files", publications);
         await keepRandomName(page);
         await page.locator(".sidebar-session").getByText("1 activity · 1 file", { exact: true }).waitFor();
     }
@@ -234,7 +237,7 @@ try {
             return [...seen];
         });
         assert.equal(layouts.length, 1, `Phase Tracker filters hold still at ${width}px: ${layouts.join(" | ")}`);
-        const paged = await planningPage.locator(".planning-attention .choice-control").getAttribute("data-overflow");
+        const paged = await planningPage.getByRole("group", { name: "Needs attention", exact: true }).locator(".choice-control").getAttribute("data-overflow");
         assert.equal(paged, "false", `The two Needs attention options fit without paging at ${width}px`);
     }
     await planningPage.close();

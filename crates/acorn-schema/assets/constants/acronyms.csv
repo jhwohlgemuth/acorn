@@ -6,7 +6,7 @@ Basic Linear Algebra Subprograms,BLAS
 Building Damage Indicators,BDI
 Center for Alternate Synchronization and Timing,CAST
 Command Line Interface,CLI
-Computer Processing Unit,CPU
+Central Processing Unit,CPU
 Critical Infrastructure Vulnerability Identification & Control,CIVIC
 Environment for the Analysis of Geo Located Energy Information,EAGLE-I
 Energy Dispersive X-ray Spectroscopy,EDS
@@ -27,7 +27,7 @@ Integrated Research Infrastructure,IRI
 In Support Of,ISO
 Julia for ACCelerators,JACC
 Large Language Model,LLM
-LIDAR,Light Detection and Ranging
+Light Detection and Ranging,LIDAR
 Laser-Induced Breakdown Spectroscopy,LIBS
 Low Level Virtual Machine,LLVM
 Multi-Dimensional Normalization,MDNorm
@@ -53,6 +53,6 @@ Technical Assistant for States and Tribes Initiative,TASTI
 Transport Security and Analysis,TSEA
 Unmanned Aerial System,UAS
 United States of America,USA
-VHSIC,Very High Speed Integrated Circuit
+Very High Speed Integrated Circuit,VHSIC
 Extreme-Scale Experiment-in-the-Loop,XLOOP
 X-ray Photoelectron Spectroscopy,XPS

@@ -235,6 +235,9 @@ Draft PDF and PowerPoint exports do not require authored media. When a RAD has n
 | `--theme ID` | `acorn-dark`, `acorn-light`, `ornl` (ORNL brand colors, with ORNL and DOE logos) or `uswds` |
 | `--combine` | One presentation of every selected project, `acorn-combined.html` |
 | `--no-notes` | Leave out speaker notes and source paths, which anyone with the file can otherwise read |
+| `--plugins IDS` | Built-in plugins the slides may use, separated by commas: `menu`, `simplemenu`, `verticator`, `search`, `pointer`, `zoom`, `copycode`, `glossary`, `references`, `sequence`, `tablechart`, `math`, `highlight`, `markdown`; without it, all but `simplemenu` |
+| `--no-plugins` | Leave every built-in plugin out |
+| `--plugin-file PATH` | Add a [third-party plugin](../../concepts/presentations.md#plugins); repeat for each `.js`, `.css` or `.json` settings file |
 | `--dry-run` | With `-v`, list the diagram files and presentations an export would write |
 
 Pikchr and Mermaid diagrams are drawn in the same browser that PDF export uses, so `--chrome-path`, `CHROME_PATH` and the offline rules above apply. ACORN saves each drawing beside its source and adds a project's drawings to its `media`, then reuses them until the source changes. A presentation whose diagrams are all saved needs no browser. A diagram that cannot be drawn leaves a labeled placeholder; add `-v` to see why.
@@ -310,7 +313,7 @@ The PowerPoint layer (`acorn-lib/src/io/powerpoint`) rewrites template parts as 
 - `add_slide_to_presentation_xml` appends an `<p:sldId>` entry and validates the `p:sldIdLst` end event, so unmatched tags error instead of returning malformed slides.
 - `update_relationship_target` rewrites targets through the parsed relationship model and rejects an absent current target.
 - `ensure_png_content_type` declares PNG media in `[Content_Types].xml` and is idempotent.
-- `replace_aspect_placeholders_with_picture` swaps each `{{ aspect }}` shape for an ASPECT rose-chart picture at the same bounds and preserves unrelated shapes.
+- `replace_aspect_placeholders_with_picture` swaps each `{{ aspect }}` shape for an ASPECT rose-chart picture at the same bounds and preserves unrelated shapes. The chart is the one [presentations](../../concepts/presentations.md) show.
 - `validate_xml_well_formed` revalidates every successful transform output.
 
 Each function is a total `Result` with part-qualified errors citing the failed file.

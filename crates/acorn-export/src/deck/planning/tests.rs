@@ -151,3 +151,19 @@ fn test_planning_own_diagram_files_are_requested_by_name() {
     assert_eq!(targets.len(), files.len());
     assert_ne!(targets[3].0, targets[4].0);
 }
+#[test]
+fn test_planning_steps_follow_the_plan_and_name_what_they_wait_for() {
+    let phases = "# Execution phases\n\n## A-01 \u{2014} First\n\n- Status: ready\n- Budget: 3 hours\n- Prerequisites: None.\n- Outcome: It runs.\n\n## A-02 \u{2014} Second\n\n- Status: blocked\n- Prerequisites: A-01\n";
+    let one = phases.split("## A-02").next().unwrap();
+    let steps = |body: &str| {
+        text(
+            &project(&portfolio(&[("a.md", format!("{PHASED}{body}"))]), "a.md").unwrap(),
+            Key::Progression,
+        )
+    };
+    assert_eq!(
+        steps(phases),
+        "1. A-01 First (Ready, 3 hours) It runs.\n2. A-02 Second (Blocked)  Needs: A-01"
+    );
+    assert_eq!(steps(one), "", "one phase is not a progression");
+}

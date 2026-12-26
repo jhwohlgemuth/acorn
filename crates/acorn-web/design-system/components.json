@@ -1357,7 +1357,11 @@
       "category": "container",
       "summary": "Side drawer showing one record with a close control.",
       "selectors": [
-        ".details-drawer"
+        ".details-drawer",
+        ".details-tools",
+        ".aspect-profile",
+        ".plan-markdown-table",
+        ".plan-related-item"
       ],
       "semantics": {
         "role": "dialog",
@@ -1371,6 +1375,31 @@
           "id": "open",
           "name": "Open",
           "communication": "Dialog visible; background inert."
+        },
+        {
+          "id": "actions",
+          "name": "Record actions",
+          "communication": "Quiet icon buttons with one word each, right-aligned under the images; the accessible name adds the record."
+        },
+        {
+          "id": "narrow-table",
+          "name": "Narrow table",
+          "communication": "Each row is a card with every value under its column's name; table roles are kept."
+        },
+        {
+          "id": "aspect",
+          "name": "ASPECT profile",
+          "communication": "A rose chart beside a legend. Each row has a color key and the attribute, then the name of its level in large type, a meter of five squares and the number. Keys and meters have square corners in USWDS and Grid. An empty quarter is level 0 or not stated; its popup and the legend tell which."
+        },
+        {
+          "id": "aspect-marked",
+          "name": "ASPECT quarter explained",
+          "communication": "A popup says what the attribute and its level mean. The other quarters fade, and the legend row gets a tint and an outline. Pointing at a row marks its quarter without the popup. Assistive technology reads the same text as the label of the quarter."
+        },
+        {
+          "id": "related",
+          "name": "Related items",
+          "communication": "A list for each relationship, headed by its name and count. Each item is a one-line button with its title, then its path or phases, ID and status; the title and path are cut off before the status."
         },
         {
           "id": "empty",
@@ -1397,19 +1426,20 @@
             "keys": [
               "Escape"
             ],
-            "action": "Closes the drawer and returns focus to the opener."
+            "action": "Closes an open ASPECT popup first; otherwise closes the drawer and returns focus to the opener."
           },
           {
             "keys": [
               "Tab"
             ],
-            "action": "Cycles within the drawer."
+            "action": "Cycles within the drawer. Each quarter of an ASPECT chart is a stop that opens its popup."
           }
         ]
       },
       "responsive": {
         "constraints": [
-          "Full width below 720px."
+          "Full screen up to 720px wide; above that, 45% of the window and never under 560px.",
+          "Tables of three or four columns become cards below 480px, wider ones below 620px."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
@@ -1433,7 +1463,7 @@
           "Focus management, Escape and inert background."
         ],
         "nonportable": [
-          "ACORN record loading, tabs and source views."
+          "ACORN record loading, tabs, source views and full-screen images and diagrams."
         ]
       },
       "source": [
@@ -1590,6 +1620,11 @@
           "id": "plan-list",
           "name": "Plan list row",
           "communication": "One line per plan; content is vertically centred in the row."
+        },
+        {
+          "id": "plan-faded",
+          "name": "Faded plan row or phase card",
+          "communication": "Set --plan-opacity from 100% (latest update) to 50% (oldest). A phase card uses its plan's date. Hover and keyboard focus show the item at full opacity, and prefers-contrast: more never fades it."
         },
         {
           "id": "empty",
@@ -2044,11 +2079,12 @@
       },
       "responsive": {
         "constraints": [
-          "Launcher stays in the bottom-right corner; label hides below 390px."
+          "Launcher stays in the bottom-right corner; its label hides up to 600px wide.",
+          "The avatar is 78px, and 65px where the label is hidden; it grows by 12% on hover and keyboard focus."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
-        "reducedMotion": "Avatar animations stop under prefers-reduced-motion.",
+        "reducedMotion": "Avatar animations and the growth on hover stop under prefers-reduced-motion.",
         "minInlineSize": 320
       },
       "tokens": [
@@ -2177,30 +2213,38 @@
     {
       "id": "presentation-dialog",
       "name": "Presentation dialog",
-      "summary": "A modal form that includes and orders sources, picks options and previews the result before a download.",
+      "summary": "A modal form that includes and orders sources, picks a template and theme from pictures of the first slide, and previews the result before opening or downloading it.",
       "components": [
         "fields",
         "buttons",
         "status"
       ],
       "structure": [
-        "dialog > form > h2",
-        "fieldset: ordered sources with a checkbox and move buttons",
-        "fields: template, theme, notes",
-        "details: outline of the result",
-        "actions: cancel, submit"
+        "dialog > form > header row: h2 and a close button at the top right, which stay in view",
+        "fieldset: ordered sources, each with a drag handle on the left and move up, move down and leave-out buttons on the right, then the sources left out",
+        "fieldset: templates on the cards of the Appearance theme choices: a still first slide, name and note, covered by a radio button; a ring marks the chosen one",
+        "fieldset: themes, pictured the same way",
+        "label: a file field over a dashed area, which takes a dropped file, below the templates and below the plugins",
+        "section: speaker notes, as an option tile: checkbox, icon, name, key and what it does; the checkbox alone marks it as on, so the tile stays quiet",
+        "section: plugins, with how many are on, an option tile for each built-in one, an area for added files and their names",
+        "section: outline of the result, with detail slides nested under their topic, then what is not shown and how many",
+        "footer: what came of the last try, the choices in words, then cancel, download, submit; it stays in view while the rest scrolls"
       ],
       "responsive": {
         "constraints": [
-          "Fits a 320px viewport; the dialog scrolls, not the page behind it."
+          "Fits a 320px viewport; the dialog scrolls, not the page behind it.",
+          "Preview cards wrap, and shrink below 520px.",
+          "Option tiles stand in up to three columns, and in one on a phone."
         ],
         "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
         "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
-        "reducedMotion": "No motion beyond short color transitions.",
+        "reducedMotion": "Sources slide to new places and fade in over 200ms; with reduced motion they change at once.",
         "minInlineSize": 320
       },
       "accessibility": [
-        "Order changes with buttons, not dragging, and each button names its source.",
+        "Order changes by dragging a handle, pressing arrow keys on it, or using the move buttons; all three work by touch, and dragging elsewhere in a row scrolls the list. The handle's name gives the source and its position, and focus follows the source.",
+        "An option tile is the label of its checkbox. One that the slides do not need says so in words, and can still be turned on or off.",
+        "Previews are inert, scriptless frames hidden from assistive technology; the radio button's label names the choice.",
         "Focus moves into the dialog and returns to the button that opened it."
       ],
       "behavior": {
@@ -2208,8 +2252,10 @@
           "Modal focus containment from dialog.showModal."
         ],
         "consumer": [
-          "Open, close, reorder and focus return.",
-          "Building and downloading the file."
+          "Open, close, reorder, leave out, add back and focus return.",
+          "Reading added plugin files, and saying why one was refused.",
+          "Building the file, then opening it in a new tab or downloading it.",
+          "A link to the result when the browser blocks the new tab."
         ],
         "nonportable": [
           "ACORN presentation rendering."
@@ -2262,6 +2308,54 @@
       "recipe": {
         "html": "index.html",
         "story": "patterns-research-intake-form--docs"
+      },
+      "stability": "experimental"
+    },
+    {
+      "id": "saved-data",
+      "name": "Saved data",
+      "summary": "A note that says what is saved and where, and a table that lists each saved source.",
+      "components": [
+        "status",
+        "tables",
+        "links",
+        "buttons"
+      ],
+      "structure": [
+        "note: icon, what is saved, link to the details, close button",
+        "table: source, where it lives, files, size",
+        "protection status and action"
+      ],
+      "responsive": {
+        "constraints": [
+          "The note wraps; the table scrolls inside its own region below 480px."
+        ],
+        "zoom": "Remains operable at 200% zoom; text wraps instead of clipping.",
+        "forcedColors": "Borders and focus outlines use system colors; state never depends on color alone.",
+        "reducedMotion": "No motion beyond short color transitions.",
+        "minInlineSize": 320
+      },
+      "accessibility": [
+        "The note is a labelled note region; it becomes an alert when saving fails.",
+        "Closing the note moves focus to the next control; the failure alert has no close button.",
+        "The failed state is worded, not shown by color alone.",
+        "The table has a name, column headers and row headers."
+      ],
+      "behavior": {
+        "native": [],
+        "consumer": [
+          "Measuring what is saved.",
+          "Remembering that the note was closed.",
+          "Asking the browser to protect saved data."
+        ],
+        "nonportable": [
+          "ACORN workspace storage."
+        ]
+      },
+      "syntheticData": true,
+      "recipe": {
+        "html": "index.html",
+        "story": "patterns-saved-data--docs"
       },
       "stability": "experimental"
     },

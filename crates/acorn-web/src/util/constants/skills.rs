@@ -358,6 +358,11 @@ pub const PLANNING_GUIDE: Guide = Guide {
             title: "Epics coordinate plans",
         },
         Commitment {
+            detail: "Every plan links the plans it relates to and the research projects or activities it reads, changes or supports, by relative path. A name, a path without a link or a shared folder does not relate them.",
+            icon: "link",
+            title: "Link plans and research",
+        },
+        Commitment {
             detail: "Set created and updated together on creation; keep created and refresh updated after every change to a plan or its supporting files.",
             icon: "save",
             title: "Plan and Epic dates",

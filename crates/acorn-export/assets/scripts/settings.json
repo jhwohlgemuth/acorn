@@ -1,0 +1,14 @@
+{
+  "backgroundTransition": "none",
+  "copycode": { "button": "hover", "csspath": false, "style": { "copiedbg": "var(--deck-accent)", "copiedcolor": "var(--deck-background)", "copybg": "var(--deck-panel)", "copycolor": "var(--deck-panel-text)" } },
+  "glossary": { "line": "var(--deck-accent)", "printList": false, "tipBg": "var(--deck-panel)", "tipBorder": "var(--deck-rule)", "tipColor": "var(--deck-panel-text)" },
+  "hash": true,
+  "maxScale": 4,
+  "menu": { "loadIcons": false, "numbers": true, "path": "data:text/css,/*", "titleSelector": "h1, h2" },
+  "pdfSeparateFragments": false,
+  "simplemenu": { "csspath": false },
+  "slideNumber": "c/t",
+  "tablechart": { "animate": false, "cssautoload": false, "labels": "outside", "tooltip": false },
+  "transition": "none",
+  "verticator": { "csspath": false, "offset": "0px" }
+}

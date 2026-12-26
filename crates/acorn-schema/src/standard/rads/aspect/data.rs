@@ -6,7 +6,7 @@ use crate::validation::{is_license, Validate, ValidationReport};
 #[cfg(feature = "std")]
 use acorn_core::prelude::alloc::Box;
 use acorn_core::prelude::alloc::{format, String, ToString, Vec};
-use acorn_core::util::{LinkedData, MarkdownSupport, StringInterpolation};
+use acorn_core::util::{LinkedData, MarkdownSupport, StringExt, StringInterpolation};
 use bon::Builder;
 use core::str::FromStr;
 use derive_more::Display;
@@ -209,6 +209,34 @@ pub struct DataDescriptionContext {
     pub(crate) quality: String,
 }
 impl_to_markdown!(Availability, DataReadinessLevel, GeospatialDataProcessingLevel, Modality, Quality);
+impl Data {
+    /// Where the data comes from and what is known of it, such as `Signal, gold quality, MIT`; nothing for a model.
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::standard::rads::aspect::{Availability, Data, DataDescription};
+    ///
+    /// let description = DataDescription::init().availability(Availability::Restricted).license("MIT".to_string()).build();
+    /// assert_eq!(Data::Real(description).summary(), Some(("Real", "Restricted, MIT".to_string())));
+    /// ```
+    pub fn summary(&self) -> Option<(&'static str, String)> {
+        let described = match self {
+            | Self::Real(details) => Some(("Real", details)),
+            | Self::Synthetic(details) => Some(("Synthetic", details)),
+            #[cfg(feature = "std")]
+            | Self::Model(_) => None,
+        };
+        described.map(|(origin, details)| {
+            let quality = details.quality.as_ref().map(|quality| format!("{quality} quality"));
+            let known = [
+                details.modality.as_ref().map(ToString::to_string),
+                quality.map(|quality| quality.to_lowercase()),
+                details.availability.as_ref().map(|availability| availability.to_string().to_lowercase()),
+                details.license.clone(),
+            ];
+            (origin, known.into_iter().flatten().collect::<Vec<_>>().join(", ").capitalized())
+        })
+    }
+}
 impl MarkdownSupport for Data {
     fn to_markdown(&self) -> String {
         match self {

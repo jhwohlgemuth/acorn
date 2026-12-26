@@ -573,10 +573,17 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
             await pending;
             let usage = null;
             let quota = null;
+            let persistent = null;
             try { ({ usage = null, quota = null } = await manager()?.estimate() || {}); } catch {}
             usage = Number.isSafeInteger(usage) && usage >= 0 ? usage : null;
             quota = Number.isSafeInteger(quota) && quota > 0 ? quota : null;
-            return { bytes, failed, usage, quota };
+            try { persistent = await manager()?.persisted?.() ?? null; } catch {}
+            persistent = typeof persistent === "boolean" ? persistent : null;
+            return { bytes, failed, usage, quota, persistent };
+        },
+        // Ask the browser not to evict this site's data on its own; false when it declines or cannot promise that.
+        async protect() {
+            try { return await manager()?.persist?.() === true; } catch { return false; }
         },
         // Reads run in the save queue; a legacy or schema 2 workspace found by the read is migrated after it, since saving queues too.
         async restore() {

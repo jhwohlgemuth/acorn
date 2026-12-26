@@ -305,7 +305,7 @@ pub(crate) fn OakleyChat() -> Element {
                         Icon { name: "alert" }
                         div {
                             strong { "Chat needs an assistant service" }
-                            p { Link { to: Route::Page { page: "settings".into() }, onclick: move |_| { open.set(false); script::open_oakley_settings(); }, "See settings" } " for available features." }
+                            p { Link { to: Route::Page { page: "settings".into() }, onclick: move |_| { open.set(false); script::open_settings_section("assistant-settings"); }, "See settings" } " for available features." }
                         }
                     }
                 }
@@ -321,7 +321,7 @@ pub(crate) fn OakleyChat() -> Element {
                         }
                         div { class: "oakley-chat-actions",
                             button { r#type: "button", class: "primary", disabled: working || too_large, onclick: move |_| { if native { consent.set(consent_key.clone()); } else { browser_consent.set(current_consent.clone()); } }, Icon { name: "shield" } "Allow" }
-                            Link { to: Route::Page { page: "settings".into() }, onclick: move |_| { open.set(false); script::open_oakley_settings(); }, "Review in Settings" }
+                            Link { to: Route::Page { page: "settings".into() }, onclick: move |_| { open.set(false); script::open_settings_section("assistant-settings"); }, "Review in Settings" }
                         }
                     }
                 }

@@ -204,6 +204,25 @@ pub trait StringConversion {
 }
 /// Add persistent-identifier utilities to string values.
 pub trait StringExt {
+    /// Uppercase the first letter and leave the rest as it is.
+    ///
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::StringExt;
+    ///
+    /// assert_eq!("waiting on ORNL".capitalized(), "Waiting on ORNL");
+    /// assert_eq!("".capitalized(), "");
+    /// ```
+    fn capitalized(&self) -> String
+    where
+        Self: AsRef<str>,
+    {
+        let mut letters = self.as_ref().chars();
+        letters
+            .next()
+            .map(|first| first.to_uppercase().chain(letters).collect())
+            .unwrap_or_default()
+    }
     /// Join lines with `\n` after trimming each one and dropping blank lines and lines that start with `comment`.
     ///
     /// ### Example
@@ -213,8 +232,56 @@ pub trait StringExt {
     /// assert_eq!("# note\nif (a) {\n    b\n}\n".compact_lines("#"), "if (a) {\nb\n}");
     /// ```
     fn compact_lines(&self, comment: &str) -> String;
+    /// Escape text so that an HTML or XML element or quoted attribute shows it as it is.
+    ///
+    /// Control characters other than line feeds and tabs become `U+FFFD`, because no document can hold them.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::StringExt;
+    ///
+    /// assert_eq!("<b title=\"A & B\">\0".escape_html(), "&lt;b title=&quot;A &amp; B&quot;&gt;\u{fffd}");
+    /// ```
+    fn escape_html(&self) -> String
+    where
+        Self: AsRef<str>,
+    {
+        let shown = |letter: char| {
+            if letter.is_control() && !matches!(letter, '\n' | '\t') {
+                '\u{fffd}'
+            } else {
+                letter
+            }
+        };
+        let text: String = self.as_ref().chars().map(shown).collect();
+        quick_xml::escape::escape(text.as_str()).into_owned()
+    }
     /// Check whether all characters in a string are numeric.
     fn is_numeric(&self) -> bool;
+    /// Whether text between dollar signs starts with an amount of money, as in "$5 to $10", and is not a formula.
+    ///
+    /// What follows an amount is prose, so it has words or stops at a sign that no formula ends with, as in "$5-$10".
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::StringExt;
+    ///
+    /// assert!("5 to ".is_price() && "1,200.50".is_price());
+    /// assert!(!"5x + 1".is_price() && !"E = mc^2".is_price());
+    /// ```
+    fn is_price(&self) -> bool
+    where
+        Self: AsRef<str>,
+    {
+        let text = self.as_ref();
+        let digit = |letter: char| letter.is_ascii_digit();
+        let amount = text.chars().all(|letter| digit(letter) || matches!(letter, ',' | '.'));
+        let ends = |letter: char| letter.is_alphanumeric() || matches!(letter, ')' | ']' | '|' | '!' | '\'');
+        let word = |part: &str| part.chars().count() > 1 && part.chars().all(char::is_alphabetic);
+        let mut parts = text
+            .split_whitespace()
+            .map(|part| part.trim_matches(|letter: char| !letter.is_alphanumeric()));
+        let prose = parts.any(word) || !text.ends_with(ends);
+        text.starts_with(digit) && !text.contains(['\\', '^', '_', '=', '{', '+']) && (amount || prose)
+    }
     /// Trim list values and discard empty strings when supported.
     fn trim_and_compact(self) -> Self
     where

@@ -7,9 +7,9 @@
             if (node.dataset.rendered !== latex) {
                 node.dataset.rendered = latex;
                 try {
-                    window.katex.render(latex, node, { output: "mathml", throwOnError: true });
+                    window.katex.render(latex, node, { displayMode: node.dataset.display === "true", output: "mathml", throwOnError: true });
                 } catch {
-                    node.textContent = node.getAttribute("data-notation") ?? node.textContent;
+                    node.textContent = node.getAttribute("data-notation") ?? latex;
                 }
             }
         }

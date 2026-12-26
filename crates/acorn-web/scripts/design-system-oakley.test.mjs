@@ -9,8 +9,11 @@ const catalog = await readFile(new URL("design-system/index.html", root), "utf8"
 const browserType = { chromium, firefox }[process.env.ACORN_WEB_ENGINE ?? "chromium"];
 assert.ok(browserType, "Supported Oakley browser engine");
 
-async function assertCenteredBlink(page, selector, closedTime) {
-    const blink = await page.locator(selector).first().evaluate((eye, time) => {
+/** Check that a blink closes around a fixed centre. A one-shot action is played in the same step, so it cannot end before it is read. */
+async function assertCenteredBlink(page, selector, closedTime, play) {
+    const blink = await page.evaluate(({ play, selector, time }) => {
+        if (play) document.querySelector(play).click();
+        const eye = document.querySelector(selector);
         const animation = eye.getAnimations()[0];
         animation.pause();
         animation.currentTime = 0;
@@ -19,7 +22,7 @@ async function assertCenteredBlink(page, selector, closedTime) {
         const closed = { y: parseFloat(getComputedStyle(eye).y), height: parseFloat(getComputedStyle(eye).height) };
         animation.cancel();
         return { open, closed };
-    }, closedTime);
+    }, { play, selector, time: closedTime });
     assert.ok(Math.abs(blink.open.y + blink.open.height / 2 - blink.closed.y - blink.closed.height / 2) < 0.5, `${selector} stays centered: ${JSON.stringify(blink)}`);
     assert.ok(blink.closed.height < blink.open.height / 2, `${selector} closes: ${JSON.stringify(blink)}`);
 }
@@ -95,8 +98,7 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         });
         await page.goto(preview.href);
         await assertCenteredBlink(page, "#states [data-st='idle'] .ok-blink", 4800);
-        await page.locator("#actions [data-play='double-blink']").click();
-        await assertCenteredBlink(page, "#actions [data-ac='double-blink'] .ok-dbl", 1776);
+        await assertCenteredBlink(page, "#actions [data-ac='double-blink'] .ok-dbl", 1776, "#actions [data-play='double-blink']");
         assert.equal(await page.locator("[data-catalog-link]").getAttribute("href"), "../index.html#agent-avatar");
         assert.equal(await page.locator("#heroAv svg").count(), 1);
         assert.equal(await page.locator("#states .card").count(), 4);
@@ -155,8 +157,7 @@ test("Oakley preview states, actions, themes, and launcher demo work offline", a
         await page.locator("#themeBtns").getByRole("button", { name: "System", exact: true }).click();
         await page.locator("#styleBtns").getByRole("button", { name: "Pixel", exact: true }).click();
         await assertCenteredBlink(page, "#states [data-st='idle'] .okp-blink", 4800);
-        await page.locator("#actions [data-play='double-blink']").click();
-        await assertCenteredBlink(page, "#actions [data-ac='double-blink'] .okp-dbl", 1728);
+        await assertCenteredBlink(page, "#actions [data-ac='double-blink'] .okp-dbl", 1728, "#actions [data-play='double-blink']");
         assert.equal(await page.locator("#heroAv svg.oakley-pixel").getAttribute("shape-rendering"), "crispEdges");
         await page.locator("#actionBtns").getByRole("button", { name: "Huh?", exact: true }).click();
         assert.equal(await page.locator("#heroAv .okp-huh").count(), 1);

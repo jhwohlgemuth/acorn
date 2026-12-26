@@ -25,12 +25,15 @@ use acorn_core::util::{LinkedData, MarkdownSupport};
 use bon::Builder;
 pub use data::{Availability, Data, DataDescription, DataDescriptionContext, DataReadinessLevel, GeospatialDataProcessingLevel, Modality, Quality};
 use derive_more::Display;
+pub use profile::{AspectAttribute, AspectLevel};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_repr::{Deserialize_repr, Serialize_repr};
 
 /// Data-related ASPECT types and utilities.
 pub mod data;
+/// Levels of an ASPECT profile and the rose chart that shows them.
+pub mod profile;
 /// Adaptive bi-directional team interaction among humans and machines that augments human capabilities for improved outcomes
 /// ### Notes
 /// - In general, represents the integration of human interaction with machine intelligence capabilities (see ISO 22989)
@@ -226,6 +229,58 @@ pub struct AspectFrameworkContext {
     pub(crate) motivity: String,
     pub(crate) autonomy: String,
     pub(crate) maturity: String,
+}
+impl Autonomy {
+    /// What the level says about how people and machines share the work.
+    pub const fn meaning(&self) -> &'static str {
+        match self {
+            | Self::Manual => "A person does the work. Any script does exactly what they expect.",
+            | Self::MachineAssisted => "A person does the task, with suggestions or support from a machine.",
+            | Self::HumanPrimary => "A person directs the work and approves the steps a machine proposes or runs.",
+            | Self::MachinePrimary => "A machine directs the work, and a person steps in for exceptions and checks.",
+            | Self::HumanAware => "A machine works on its own while a person monitors it, sets limits and can override it.",
+            | Self::MachineOnly => "A machine does the work without any person involved.",
+        }
+    }
+}
+impl Maturity {
+    /// What the level says about how proven the technology is.
+    pub const fn meaning(&self) -> &'static str {
+        match self {
+            | Self::Unvalidated => "The technology has not been assessed, or there is too little evidence that it is ready.",
+            | Self::Discovery => "Early exploration and basic research establish the principles.",
+            | Self::Concept => "The concept is defined, and first results show that it is feasible.",
+            | Self::Development => "The technology is built and validated in development.",
+            | Self::Prototype => "A working prototype is shown in a relevant environment.",
+            | Self::Proven => "The system has proven itself in real-world operation.",
+        }
+    }
+}
+impl Motivity {
+    /// What the level says about how the technology interacts with its environment.
+    pub const fn meaning(&self) -> &'static str {
+        match self {
+            | Self::Inert => "It computes nothing and does not interact with its environment.",
+            | Self::Computational => "It computes on its own, without input from its environment or output to it.",
+            | Self::Perceptive => "It receives input from its environment but does not act on it.",
+            | Self::Projective => "It acts on its environment without receiving input from it.",
+            | Self::Reactive => "It responds to input without remembering earlier interactions.",
+            | Self::Adaptive => "It responds to input and changes its behavior based on what it remembers.",
+        }
+    }
+}
+impl SoftwarePortability {
+    /// What the level says about where the technology can run.
+    pub const fn meaning(&self) -> &'static str {
+        match self {
+            | Self::Limited => "It is tied to one environment, and running it elsewhere takes major changes.",
+            | Self::Source => "It is compiled or run from source on each platform.",
+            | Self::Containerized => "It is packaged as a container image that runs wherever a container runtime does.",
+            | Self::Installable => "It can be installed on several platforms, with some manual setup.",
+            | Self::AutomatedInstaller => "A package manager such as npm or Homebrew installs and updates it.",
+            | Self::WebAssembly => "It runs in web browsers and other WebAssembly runtimes.",
+        }
+    }
 }
 impl Default for AspectFramework {
     fn default() -> Self {

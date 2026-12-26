@@ -1,5 +1,5 @@
 //! Planning Overview: the authoritative plan queue.
-use super::bookmarks::{Bookmark, BookmarkGroup, BookmarkToggle, Bookmarks, MissingBookmark, Target};
+use super::bookmarks::{Bookmark, BookmarkGroup, BookmarkToggle, Bookmarks, Target};
 use super::phases::{cards, choice_width, gaps, ImpactMeter, PhaseCard};
 use super::{noun, use_shown_planning, WikiScope};
 use crate::details::{self, Detail};
@@ -11,7 +11,7 @@ use acorn_schema::agent::FrontMatter;
 use acorn_schema::planning::{Impact, Kind, Plan, Portfolio, PrioritySource, RankedPlan, Source, SourceMode, Status, WikiKey};
 use acorn_web::search::ui::SearchField;
 use acorn_web::search::{SearchOptions, SearchPattern};
-use acorn_web::session::{self, FileSet, Planning, Workspace};
+use acorn_web::session::{self, FileSet, Workspace};
 use acorn_web::util::constants::planning::WIKI_COLORS;
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -20,6 +20,8 @@ use core::str::FromStr;
 use dioxus::prelude::*;
 use strum::{EnumIter, IntoEnumIterator};
 
+/// Opacity, in percent, that the least recently updated plan or its phases lose while older items fade.
+const AGE_FADE: i64 = 50;
 /// Highlighted priorities per wiki root: medal colour and impact emphasis.
 pub(crate) const HIGHLIGHTED_PLANS: usize = 3;
 /// Ranked priorities per wiki root that show their priority number.
@@ -74,6 +76,12 @@ pub(crate) struct Diagnostics<'a> {
     /// Warnings and errors without a matching plan, in reporting order.
     pub(crate) general: Vec<&'a Diagnostic>,
 }
+/// Span of the plans' latest updates, from which each plan and its phases get their opacity while older items fade.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Recency {
+    newest: i64,
+    oldest: i64,
+}
 /// One plan in the Overview queue with its authoritative position.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Row<'a> {
@@ -83,6 +91,15 @@ pub(crate) struct Row<'a> {
     pub(crate) position: usize,
     /// Position within the plan's own wiki root.
     pub(crate) rank: Option<&'a RankedPlan>,
+}
+/// A section of the plan list.
+pub(crate) struct Section<'a> {
+    /// Icon beside the heading.
+    pub(crate) icon: &'static str,
+    /// Heading.
+    pub(crate) label: &'static str,
+    /// Plans in the section, in list order.
+    pub(crate) rows: Vec<Row<'a>>,
 }
 impl<'a> Diagnostics<'a> {
     /// Diagnostics reported against a plan's own entrypoint.
@@ -141,6 +158,28 @@ impl PlanSort {
         }
     }
 }
+impl Recency {
+    /// Span over every dated plan in `plans`; nothing when none has a date.
+    pub(crate) fn new<'a>(plans: impl IntoIterator<Item = &'a Plan>) -> Option<Self> {
+        let updates = plans.into_iter().filter_map(Self::updated).collect::<Vec<_>>();
+        let newest = updates.iter().copied().max();
+        newest.zip(updates.iter().copied().min()).map(|(newest, oldest)| Self { newest, oldest })
+    }
+    /// Opacity in percent: 100 for the most recent update down to 50 for the oldest, in proportion to age. Undated plans count as the oldest.
+    pub(crate) fn opacity(self, plan: &Plan) -> i64 {
+        let age = self.newest.saturating_sub(Self::updated(plan).unwrap_or(self.oldest));
+        let span = self.newest.saturating_sub(self.oldest);
+        100_i64.saturating_sub(AGE_FADE.saturating_mul(age).checked_div(span).unwrap_or_default())
+    }
+    /// Seconds of the front matter `updated` date, or of `created` for a plan never updated since.
+    fn updated(plan: &Plan) -> Option<i64> {
+        let front = &plan.frontmatter;
+        [&front.updated, &front.created]
+            .into_iter()
+            .find_map(|date| date.as_deref().and_then(FrontMatter::instant))
+            .map(|instant| instant.as_second())
+    }
+}
 impl Row<'_> {
     /// Rank from the root's `.wiki/index.md` queue when it is one of the highlighted top three; nothing otherwise.
     pub(crate) fn highlighted(&self) -> Option<usize> {
@@ -151,6 +190,24 @@ impl Row<'_> {
         self.rank
             .filter(|rank| rank.source == PrioritySource::Index && rank.rank <= TOP_PLANS)
             .map(|rank| rank.rank)
+    }
+}
+impl<'a> Section<'a> {
+    /// Committed plans, then proposed ones, which are ideas that are not yet executable; each keeps the order of `rows`.
+    pub(crate) fn of(rows: Vec<Row<'a>>) -> [Self; 2] {
+        let (proposed, committed) = rows.into_iter().partition(|row| row.plan.is_proposed());
+        [
+            Self {
+                icon: "planning",
+                label: "Plans",
+                rows: committed,
+            },
+            Self {
+                icon: "compass",
+                label: "Proposed plans",
+                rows: proposed,
+            },
+        ]
     }
 }
 /// Filter and order queue rows, proposed plans last whatever the sort; an invalid regular expression is an error rather
@@ -258,6 +315,7 @@ pub(crate) fn Overview(selected: String) -> Element {
     let mut kind = use_signal(|| None::<Kind>);
     let mut status_filter = use_signal(|| None::<Status>);
     let mut impact = use_signal(|| None::<Impact>);
+    let mut faded = use_signal(|| false);
     let mut grouped = use_signal(|| false);
     // `list` shows each plan as its head line only; `cards` adds the next phase, stats and source.
     let mut layout = use_signal(|| "cards");
@@ -302,8 +360,11 @@ pub(crate) fn Overview(selected: String) -> Element {
     let arranged = arrange(&rows, &arrangement);
     let shown = arranged.clone().unwrap_or_default();
     let (epic_rows, plan_rows): (Vec<Row<'_>>, Vec<Row<'_>>) = shown.iter().cloned().partition(|row| row.plan.kind == Kind::Epic);
+    let sections = Section::of(plan_rows);
     let chosen = portfolio.plans.iter().find(|plan| plan.id.as_str() == selected);
     let diagnostics = Diagnostics::new(portfolio);
+    // Ages span every loaded plan, so filtering the list does not change a plan's opacity.
+    let recency = Recency::new(rows.iter().map(|row| row.plan)).filter(|_| faded());
     let roots = scope.palette();
     let row_view = |row: &Row<'_>| {
         let plan = row.plan;
@@ -323,8 +384,9 @@ pub(crate) fn Overview(selected: String) -> Element {
         let highlighted = row.highlighted();
         let wiki = plan.wiki_color(&roots, WIKI_COLORS);
         let code = plan.code();
+        let opacity = recency.map(|recency| format!("--plan-opacity:{}%", recency.opacity(plan)));
         rsx! {
-            li { key: "{id}", class: if highlighted.is_some() { "planning-plan planning-top" } else { "planning-plan" }, "data-kind": "{plan.kind}", "data-top": top.map(|rank| rank.to_string()), "data-wiki": wiki.map(|index| index.to_string()), "data-last-phase": last_phase.then_some("true"),
+            li { key: "{id}", style: opacity, class: if highlighted.is_some() { "planning-plan planning-top" } else { "planning-plan" }, "data-kind": "{plan.kind}", "data-top": top.map(|rank| rank.to_string()), "data-wiki": wiki.map(|index| index.to_string()), "data-last-phase": last_phase.then_some("true"),
                 button { r#type: "button", "aria-pressed": selected == id, "aria-haspopup": "dialog", title: "Open plan details", onclick: move |_| {
                     let snapshot = workspace.peek();
                     if let Some(found) = snapshot.planning().portfolio.plans.iter().find(|plan| plan.id.as_str() == target) { details::open(drawer, Detail::plan(found, &snapshot)); }
@@ -371,28 +433,21 @@ pub(crate) fn Overview(selected: String) -> Element {
     let saved = use_context::<Signal<Bookmarks>>().read().clone();
     let listed = saved.arranged(&portfolio.plans, &shown);
     let phase_cards = cards(portfolio);
-    let all_plans = scope.all.read().portfolio.plans.clone();
-    let bookmark_view = |bookmark: &Bookmark| {
-        let hidden = !matches!(bookmark.target(&all_plans), Target::Missing);
-        match bookmark.target(&portfolio.plans) {
-            | Target::Plan(plan) => {
-                let row = rows.iter().find(|row| row.plan.id == plan.id);
-                match row {
-                    | Some(row) => row_view(row),
-                    | None => rsx! { MissingBookmark { bookmark: bookmark.clone(), hidden } },
-                }
-            }
-            | Target::Phase(plan, phase) => {
-                let card = phase_cards.iter().find(|card| card.plan.id == plan.id && card.phase.id == phase.id);
-                match card {
-                    | Some(card) => {
-                        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}", bookmarked: true, plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: false, board: false, compact: false, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
-                    }
-                    | None => rsx! { MissingBookmark { bookmark: bookmark.clone(), hidden } },
-                }
-            }
-            | Target::Missing => rsx! { MissingBookmark { bookmark: bookmark.clone(), hidden } },
+    let bookmark_view = |bookmark: &Bookmark| match bookmark.target(&portfolio.plans) {
+        | Some(Target::Plan(plan)) => {
+            let row = rows.iter().find(|row| row.plan.id == plan.id);
+            row.map_or_else(|| rsx! {}, row_view)
         }
+        | Some(Target::Phase(plan, phase)) => {
+            let card = phase_cards.iter().find(|card| card.plan.id == plan.id && card.phase.id == phase.id);
+            match card {
+                | Some(card) => {
+                    rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}", bookmarked: true, plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), opacity: recency.map(|recency| recency.opacity(card.plan)), selected: false, board: false, compact: false, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
+                }
+                | None => rsx! {},
+            }
+        }
+        | None => rsx! {},
     };
     rsx! {
         if !mode_counts.is_empty() {
@@ -414,10 +469,11 @@ pub(crate) fn Overview(selected: String) -> Element {
                     ChoiceField { label: "Kind", value: kind().map(|value| value.to_string()).unwrap_or_default(), choices: kind_choices, width: 72, widths: Vec::new(), onchange: move |value: String| kind.set(parse_choice(&value)) }
                     ChoiceField { label: "Impact", value: impact().map(|value| value.to_string()).unwrap_or_default(), choices: impact_choices, width: 80, widths: impact_widths, onchange: move |value: String| impact.set(parse_choice(&value)) }
                     div { class: "planning-toggles",
+                        ToggleField { label: "Fade older plans", checked: faded(), disabled: false, onchange: move |value: bool| faded.set(value) }
                         ToggleField { label: "Group by wiki", checked: grouped(), disabled: false, onchange: move |value: bool| grouped.set(value) }
                     }
                     div { class: "actions",
-                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); sort.set(PlanSort::default()); descending.set(false); kind.set(None); status_filter.set(None); impact.set(None); grouped.set(false); layout.set("cards"); tags.set(BTreeSet::new()); }, "Reset" }
+                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); sort.set(PlanSort::default()); descending.set(false); kind.set(None); status_filter.set(None); impact.set(None); faded.set(false); grouped.set(false); layout.set("cards"); tags.set(BTreeSet::new()); }, "Reset" }
                     }
                 }
             }
@@ -449,22 +505,22 @@ pub(crate) fn Overview(selected: String) -> Element {
                     ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Epics", for row in epic_rows.iter() { {row_view(row)} } }
                 }
             }
-            if !plan_rows.is_empty() {
-                details { class: "planning-group planning-plan-group", open: true,
-                    summary { title: "Show or hide plans",
-                        h3 { span { class: "planning-group-name", Icon { name: "planning" } "Plans" } span { class: "planning-column-count", "{plan_rows.len()}" } }
+            for section in sections.iter().filter(|section| !section.rows.is_empty()) {
+                details { key: "{section.label}", class: "planning-group planning-plan-group", open: true,
+                    summary { title: "Show or hide {section.label.to_lowercase()}",
+                        h3 { span { class: "planning-group-name", Icon { name: section.icon } "{section.label}" } span { class: "planning-column-count", "{section.rows.len()}" } }
                     }
                     if grouped() {
-                        for (key, members) in groups(&plan_rows) {
+                        for (key, members) in groups(&section.rows) {
                             details { key: "{key.label()}", class: "planning-group", open: true, "data-wiki": members.first().and_then(|row| row.plan.wiki_color(&roots, WIKI_COLORS)).map(|index| index.to_string()),
-                                summary { title: "Show or hide plans in {files.read().wiki_name(&key)}",
+                                summary { title: "Show or hide {section.label.to_lowercase()} in {files.read().wiki_name(&key)}",
                                     h3 { span { class: "planning-group-name", span { class: "planning-wiki-swatch", "aria-hidden": "true" } "{files.read().wiki_name(&key)}" } span { class: "planning-column-count", "{members.len()}" } }
                                 }
-                                ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans in {files.read().wiki_name(&key)}", for row in members.iter() { {row_view(row)} } }
+                                ol { class: "planning-plans", "data-layout": layout(), "aria-label": "{section.label} in {files.read().wiki_name(&key)}", for row in members.iter() { {row_view(row)} } }
                             }
                         }
                     } else {
-                        ol { class: "planning-plans", "data-layout": layout(), "aria-label": "Plans", for row in plan_rows.iter() { {row_view(row)} } }
+                        ol { class: "planning-plans", "data-layout": layout(), "aria-label": section.label, for row in section.rows.iter() { {row_view(row)} } }
                     }
                 }
             }
@@ -500,15 +556,6 @@ pub(crate) fn queue(portfolio: &Portfolio) -> Vec<Row<'_>> {
         .into_iter()
         .enumerate()
         .map(|(position, (plan, rank))| Row { plan, position, rank })
-        .collect()
-}
-/// Loaded research activities under the plan's own `.wiki` parent project; never another project or bucket.
-pub(crate) fn related_research(workspace: &Workspace, planning: &Planning, plan: &Plan) -> Vec<String> {
-    workspace
-        .activities()
-        .into_iter()
-        .map(|(file, _)| file.path.clone())
-        .filter(|path| workspace.related_plans(planning, path).iter().any(|related| related.id == plan.id))
         .collect()
 }
 /// Source mode of the project that owns a plan's `.wiki` root.

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFile, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { extname, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { extname, join, resolve, sep } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { chromium, firefox, webkit } from "playwright";
-import { openSampleFolder } from "./source-name.mjs";
+import { keepRandomName, openSampleFolder } from "./source-name.mjs";
 
 const root = resolve(process.argv[2]);
 const prefix = `/${(process.argv[3] ?? "").replace(/^\/+|\/+$/g, "")}`.replace(/\/$/, "");
@@ -18,8 +19,8 @@ const server = createServer(async (request, response) => {
         assert.ok(file === root || file.startsWith(`${root}${sep}`));
         const candidate = await stat(file).then((info) => info.isDirectory() ? `${file}/index.html` : file).catch(() => file);
         const bytes = await readFile(candidate).catch(() => null);
-        // Expose navigation races with the asynchronously imported WebMCP adapter.
-        if (/\/webmcp-[^/]+\.js$/.test(candidate)) await setTimeout(750);
+        // Expose navigation races with the asynchronously imported WebMCP adapter and the lazily loaded Pikchr renderer.
+        if (/[\\/](webmcp-[^\\/]+\.js|pikchr\.wasm)$/.test(candidate)) await setTimeout(750);
         response.writeHead(bytes ? 200 : 404, { "Content-Type": types[extname(candidate)] ?? (bytes ? "application/octet-stream" : "text/html") });
         response.end(bytes ?? await readFile(`${root}/404.html`));
     } catch {
@@ -81,6 +82,8 @@ try {
     await page.goto(`${origin}${prefix}/`);
     await waitForServices(page);
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
+    const docs = page.locator(".home-docs");
+    assert.deepEqual(await docs.evaluate((link) => [link.href, link.target, link.rel]), ["https://www.jasonwohlgemuth.com/acorn/docs/", "_blank", "noopener"], "The docs open in a new tab");
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "light", "The first rendered workspace follows the system theme");
     assert.equal(await page.locator("#boot").getAttribute("aria-label"), "Loading ACORN Research Intelligence");
     assert.equal(await page.locator("#boot span").textContent(), "Plant an acorn, grow your science 🌱");
@@ -92,6 +95,18 @@ try {
     await page.reload();
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
     await oakley.waitFor({ state: "visible" });
+    // Oakley grows under the pointer inside a launcher that keeps its place and stays on screen.
+    const avatar = oakley.locator(".oakley-chat-avatar");
+    const wide = async (width) => page.waitForFunction((wanted) => Math.abs(document.querySelector("#oakley-launcher .oakley-chat-avatar").getBoundingClientRect().width - wanted) < 0.5, width);
+    await wide(78);
+    const resting = await oakley.boundingBox();
+    await oakley.hover();
+    await wide(78 * 1.12);
+    assert.deepEqual(await oakley.boundingBox(), resting, "the launcher keeps its place");
+    const grown = await avatar.boundingBox();
+    assert.ok(grown.x >= 0 && grown.x + grown.width <= page.viewportSize().width && grown.y + grown.height <= page.viewportSize().height, "Oakley stays on screen");
+    await page.mouse.move(0, 0);
+    await wide(78);
     const eye = oakley.locator(".ok-blink").first();
     assert.equal(await eye.evaluate((eye) => getComputedStyle(eye).animationName), "ok-blink", "Oakley blinks in the live UI");
     const blink = await eye.evaluate((eye) => {
@@ -193,8 +208,12 @@ try {
     }
     await page.locator('#workspace-navigation nav a[title="Skills"]').click();
     await page.getByRole("heading", { name: "Skills", exact: true }).waitFor();
-    // Skill diagrams load the Pikchr renderer lazily; let it settle so the reload below cannot abort its fetch.
-    await page.waitForFunction(() => [...document.querySelectorAll(".plan-detail-pikchr")].every((host) => ["ready", "unavailable", "error"].includes(host.dataset.pikchrState)));
+    // Skill diagrams appear after the heading and load the Pikchr renderer lazily; let them settle so the reload below cannot
+    // abort its fetch.
+    await page.waitForFunction(() => {
+        const hosts = [...document.querySelectorAll(".plan-detail-pikchr")];
+        return hosts.length > 0 && hosts.every((host) => ["ready", "unavailable", "error"].includes(host.dataset.pikchrState));
+    });
     assert.equal(await page.locator(".sidebar").evaluate((sidebar) => sidebar.getBoundingClientRect().width), 62, "Skill navigation keeps the sidebar narrow");
     await page.locator('#workspace-navigation nav a[title="Home"]').click();
     await page.getByRole("heading", { name: "Research Intelligence" }).waitFor();
@@ -893,8 +912,41 @@ try {
     await page.getByRole("radiogroup", { name: "Basemap layers" }).getByRole("radio").first().waitFor();
     assert.equal(await page.getByRole("radiogroup", { name: "Basemap layers" }).getByRole("radio").count(), 4, "Every basemap is directly discoverable");
     await page.locator("#geospatial-map").screenshot({ path: resolve(root, "geospatial-layer-control.png") });
+    // The camera belongs to the viewer, so the view stays where it was only while the viewer is not built again.
+    await page.locator("#geospatial-map .cesium-viewer").evaluate((viewer) => { viewer.dataset.kept = ""; });
     await page.getByRole("radio", { name: "Black Marble", exact: true }).click();
     assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Black Marble");
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.locator("#geospatial-map .cesium-viewer[data-kept]").count(), 1, "Changing the layer keeps the viewer and its view");
+    // The globe opens where it was left, in every mode. A saved view loses its `seed` when the globe saves its own.
+    const globe = () => page.evaluate(() => JSON.parse(localStorage.getItem("acorn.geospatial.v1")));
+    const visit = async (view) => {
+        await page.locator('nav a[title="Install"]').click();
+        await page.getByRole("heading", { name: "Desktop channels" }).waitFor();
+        await page.evaluate((view) => localStorage.setItem("acorn.geospatial.v1", JSON.stringify({ layer: "black-marble", view: { ...view, seed: true } })), view);
+        await page.locator('nav a[title="Geospatial"]').click();
+        await page.waitForFunction(() => !JSON.parse(localStorage.getItem("acorn.geospatial.v1")).view.seed, null, { timeout: 60000 });
+        assert.equal(await layerButton.getAttribute("aria-label"), "Map layers: Black Marble", "the basemap returns");
+        return (await globe()).view;
+    };
+    for (const view of [
+        { mode: "columbus", longitude: 139.65, latitude: 35.68, height: 900000, heading: 30, pitch: -60, roll: 0 },
+        { mode: "3d", longitude: -70.5, latitude: -33.4, height: 2000000, heading: 300, pitch: -75, roll: 0 },
+        { mode: "2d", longitude: 12.5, latitude: 41.9, height: 3000000, heading: 0, pitch: -90, roll: 0 },
+    ]) {
+        const found = await visit(view);
+        const turned = (one, other) => Math.abs(((one - other + 540) % 360) - 180);
+        const near = Math.abs(found.longitude - view.longitude) < 0.01 && Math.abs(found.latitude - view.latitude) < 0.01 && Math.abs(found.height / view.height - 1) < 0.01;
+        assert.ok(found.mode === view.mode && near && ["heading", "pitch", "roll"].every((angle) => turned(found[angle], view[angle]) < 0.5), `the globe opens where it was left: ${JSON.stringify({ found, view })}`);
+    }
+    // Zooming by wheel is saved while the globe stays open. Cesium never reports that such a move has ended.
+    const { height } = (await globe()).view;
+    await page.locator("#geospatial-map canvas").evaluate((canvas) => canvas.scrollIntoView({ block: "center" }));
+    await page.locator("#geospatial-map canvas").hover();
+    await page.mouse.wheel(0, -400);
+    await page.waitForFunction((before) => JSON.parse(localStorage.getItem("acorn.geospatial.v1")).view.height < before * 0.9, height, { timeout: 20000 });
+    await page.getByRole("button", { name: "Reset view", exact: true }).click();
+    await page.waitForFunction(() => { const { mode, longitude } = JSON.parse(localStorage.getItem("acorn.geospatial.v1")).view; return mode === "columbus" && Math.abs(longitude + 84.27) < 1; }, null, { timeout: 20000 });
     await page.locator('nav a[title="Install"]').click();
     await page.getByRole("heading", { name: "Desktop channels" }).waitFor();
     assert.deepEqual(await page.locator(".channel-mark").evaluateAll((marks) => marks.map((mark) => mark.dataset.brand)), ["appimage", "debian", "homebrew", "windows", "windows"]);
@@ -914,10 +966,111 @@ try {
     await planningPage.goto(`${origin}${prefix}/`);
     await planningPage.getByRole("button", { name: "Try Sample Data" }).click();
     await planningPage.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
+    // A bookmark whose source is not loaded stays saved, but is neither listed nor counted.
+    await planningPage.locator(".catalog-activity-section .catalog-activity-bookmark .planning-bookmark-toggle").first().click();
+    const activityBookmarks = planningPage.locator(".catalog-bookmark-section");
+    await activityBookmarks.locator(".section-card-meta").getByText("1 bookmark", { exact: true }).waitFor();
+    await planningPage.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem("acorn.portfolio.bookmarks.v1"));
+        localStorage.setItem("acorn.portfolio.bookmarks.v1", JSON.stringify([{ activity: "missing/index.json" }, ...saved]));
+        localStorage.setItem("acorn.planning.bookmarks.v1", JSON.stringify([{ plan: "missing/plan.md" }, { plan: "missing/plan.md", phase: "AA-01" }]));
+    });
     await planningPage.locator('nav a[title="Planning"]').click();
+    // "Fade older plans" dims plans by age, from full opacity down to 50%, except the one under the pointer or keyboard focus.
+    const plans = planningPage.locator('.planning-plans[aria-label="Plans"] > .planning-plan');
+    await plans.first().waitFor();
+    const opacities = () => plans.evaluateAll((items) => Promise.all(items.map(async (item) => {
+        await Promise.all(item.getAnimations().map((animation) => animation.finished.catch(() => {})));
+        return Number(getComputedStyle(item).opacity);
+    })));
+    assert.ok((await opacities()).every((opacity) => opacity === 1), "Plans start at full opacity");
+    await planningPage.locator(".planning-settings > summary").first().click();
+    const fade = planningPage.getByRole("group", { name: "Fade older plans" });
+    // The settings slide open, and what is inside has no role until they do.
+    await fade.getByRole("button", { name: "ON", exact: true }).waitFor();
+    assert.deepEqual(await fade.locator(".choice-bar button").allTextContents(), ["OFF", "ON"]);
+    await fade.getByRole("button", { name: "ON", exact: true }).click();
+    await planningPage.mouse.move(0, 0);
+    await planningPage.waitForFunction(() => document.querySelector('.planning-plans[aria-label="Plans"] > .planning-plan[style]'));
+    const fadedPlans = await opacities();
+    assert.ok(Math.max(...fadedPlans) === 1 && Math.min(...fadedPlans) === 0.5, `Plans fade from 1 to 0.5: ${fadedPlans}`);
+    const oldest = fadedPlans.indexOf(0.5);
+    await plans.nth(oldest).hover();
+    assert.equal((await opacities())[oldest], 1, "A hovered plan shows at full opacity");
+    await planningPage.mouse.move(0, 0);
+    assert.deepEqual(await opacities(), fadedPlans, "The plan fades again once the pointer leaves");
+    await plans.nth(oldest).getByRole("button").first().focus();
+    await planningPage.keyboard.press("Tab");
+    await planningPage.keyboard.press("Shift+Tab");
+    assert.equal((await opacities())[oldest], 1, "A plan with keyboard focus shows at full opacity");
+    if (process.env.PORTFOLIO_SHOTS) await planningPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/planning-fade.png`, fullPage: true });
+    await planningPage.locator(".planning-settings").first().getByRole("button", { name: /^Reset/ }).click();
+    assert.ok((await opacities()).every((opacity) => opacity === 1), "Reset turns the fade off");
+    // A plan is related to what it links, not to everything in its project.
+    const openPlan = (title) => plans.filter({ hasText: title }).getByRole("button", { name: new RegExp(title) }).first().click();
+    const detail = planningPage.getByRole("dialog");
+    await openPlan("Lunar observation ledger");
+    await detail.getByRole("tab", { name: "Related" }).click();
+    const research = detail.getByRole("region", { name: "Research" }).getByRole("button");
+    assert.deepEqual(
+      await research.evaluateAll((items) => items.map((item) => item.title)),
+      ["Open acorn-sample/jade-hare-observatory/index.json", "Open acorn-sample/chang-e-moon-ledger/index.json"],
+      "Only linked research is related",
+    );
+    const rows = detail.locator(".plan-related-item");
+    for (const theme of ["dark", "light", "retro", "uswds", "grid"]) {
+      await planningPage.evaluate((name) => { document.querySelector(".workspace").dataset.theme = name; }, theme);
+      for (const width of [360, 1440]) {
+        await planningPage.setViewportSize({ width, height: 900 });
+        const fits = await rows.evaluateAll((items) => items.every((item) => {
+          const [row, drawer] = [item, item.closest(".details-drawer")].map((element) => element.getBoundingClientRect());
+          const inside = [...item.children].every((child) => child.getBoundingClientRect().right <= row.right + 1);
+          const list = item.closest("ul");
+          return row.height <= 44 && list.offsetHeight <= list.children.length * 45 + 2 && inside && row.left >= drawer.left && row.right <= Math.min(drawer.right, innerWidth);
+        }));
+        assert.ok(fits, `Related rows stay on one line inside the drawer in ${theme} at ${width}px`);
+        if (process.env.PORTFOLIO_SHOTS) await planningPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/related-${theme}-${width}.png` });
+      }
+    }
+    await planningPage.evaluate(() => { document.querySelector(".workspace").dataset.theme = "dark"; });
+    await research.first().click();
+    await detail.getByRole("heading", { name: "Jade Hare Observatory" }).first().waitFor();
+    await planningPage.keyboard.press("Escape");
+    await detail.waitFor({ state: "detached" });
+    const planBookmarks = planningPage.locator(".planning-bookmark-group");
+    assert.equal(await planBookmarks.count(), 0, "Bookmarks without a loaded plan are not listed");
+    for (const place of [0, -1]) await plans.nth(place).locator(".planning-bookmark-toggle").click();
+    const listedBookmarks = async (count) => {
+        await planBookmarks.locator(".planning-column-count").getByText(`${count}`, { exact: true }).waitFor();
+        assert.equal(await planBookmarks.locator(".planning-bookmarks > li").count(), count, "The count is the number of bookmarks listed");
+    };
+    await listedBookmarks(2);
+    await planningPage.locator(".planning-wiki-chip").first().click();
+    await listedBookmarks(1);
+    await planningPage.getByRole("button", { name: "Show all", exact: true }).click();
+    await listedBookmarks(2);
+    assert.equal(await planningPage.evaluate(() => JSON.parse(localStorage.getItem("acorn.planning.bookmarks.v1")).length), 4, "Bookmarks that are not listed stay saved");
     await planningPage.getByText("Phase Tracker", { exact: true }).first().click();
     const phaseSettings = planningPage.locator(".planning-panel > .planning-settings");
     await phaseSettings.locator(":scope > summary").click();
+    // Phases fade the same way, each by the date of its plan; an expanded phase stays at full opacity.
+    const phaseCards = planningPage.locator(".planning-phase-cards > .planning-phase-card");
+    const phaseOpacities = () => phaseCards.evaluateAll((items) => Promise.all(items.map(async (item) => {
+        await Promise.all(item.getAnimations().map((animation) => animation.finished.catch(() => {})));
+        return { plan: item.querySelector(".planning-phase-meta > span").textContent, opacity: Number(getComputedStyle(item).opacity) };
+    })));
+    assert.ok((await phaseOpacities()).every(({ opacity }) => opacity === 1), "Phases start at full opacity");
+    await phaseSettings.getByRole("group", { name: "Fade older phases" }).getByRole("button", { name: "ON", exact: true }).click();
+    await planningPage.mouse.move(0, 0);
+    await planningPage.waitForFunction(() => document.querySelector(".planning-phase-card[style]"));
+    const fadedPhases = await phaseOpacities();
+    const phaseLevels = fadedPhases.map(({ opacity }) => opacity);
+    assert.ok(Math.max(...phaseLevels) === 1 && Math.min(...phaseLevels) === 0.5, `Phases fade from 1 to 0.5: ${phaseLevels}`);
+    assert.ok(fadedPhases.every((phase) => fadedPhases.every((other) => phase.plan !== other.plan || phase.opacity === other.opacity)), "Phases of one plan fade alike");
+    const oldestPhase = phaseCards.nth(phaseLevels.indexOf(0.5));
+    await oldestPhase.hover();
+    assert.equal((await phaseOpacities())[phaseLevels.indexOf(0.5)].opacity, 1, "A hovered phase shows at full opacity");
+    if (process.env.PORTFOLIO_SHOTS) await planningPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/phases-fade.png`, fullPage: true });
     // Reset changes the values from outside the bars, so the highlight must follow without a click on an option.
     const highlightsMatch = () => planningPage.waitForFunction(() => [...document.querySelectorAll(".planning-settings .choice-bar")].every((bar) => {
         const selected = bar.querySelector('[aria-pressed="true"]');
@@ -931,6 +1084,23 @@ try {
     await phaseSettings.getByRole("button", { name: "Reset", exact: true }).click();
     await planningPage.locator(".planning-count").getByText(/^15 remaining phases/).waitFor();
     await highlightsMatch();
+    // Critical impact has its own colour in every theme, apart from blocked work and high impact.
+    const impacts = await planningPage.evaluate(() => {
+        const page = document.querySelector(".planning-page");
+        const workspace = page.closest(".workspace");
+        const theme = workspace.dataset.theme;
+        const samples = page.appendChild(document.createElement("div"));
+        samples.innerHTML = '<span class="planning-impact" data-level="4"></span><span class="planning-plan-blocked"></span><span class="planning-impact" data-level="3"></span>';
+        const colours = ["dark", "light", "retro", "uswds", "grid"].map((name) => {
+            workspace.dataset.theme = name;
+            return [name, ...[...samples.children].map((sample) => getComputedStyle(sample).color)];
+        });
+        samples.remove();
+        if (theme === undefined) delete workspace.dataset.theme;
+        else workspace.dataset.theme = theme;
+        return colours;
+    });
+    for (const [theme, ...colours] of impacts) assert.equal(new Set(colours).size, 3, `critical, blocked and high differ in ${theme}: ${colours}`);
     await planningPage.locator("main").getByText("Graph", { exact: true }).first().click();
     const planningCanvas = planningPage.locator(".graph-visual");
     const fullscreenLegend = planningCanvas.locator(".graph-fullscreen-legend");
@@ -948,7 +1118,7 @@ try {
     assert.ok(planShapes.every(({ kind, shape }) => kind === "epic" || shape === "circle"), "Other plans stay circles");
     assert.ok(planShapes.every(({ offset }) => offset < 0.01), `Each shape is centered on its label: ${JSON.stringify(planShapes)}`);
     // A proposed plan that waits on a blocked one keeps the Proposed outline; red dashes would read as a dependency cycle.
-    const planOutlines = await planningPage.locator('.planning-node[data-kind="plan"]').first().evaluate((node) => Object.fromEntries(Object.entries({ proposed: ["proposed", false, false], waiting: ["proposed", true, false], cycle: ["proposed", true, true], blockedPath: ["ready", true, false], ready: ["ready", false, false] }).map(([name, [status, blocked, cycle]]) => {
+    const planOutlines = await planningPage.locator('.planning-node[data-kind="plan"]:not(.selected)').first().evaluate((node) => Object.fromEntries(Object.entries({ proposed: ["proposed", false, false], waiting: ["proposed", true, false], cycle: ["proposed", true, true], blockedPath: ["ready", true, false], ready: ["ready", false, false] }).map(([name, [status, blocked, cycle]]) => {
         const copy = node.cloneNode(true);
         Object.assign(copy.dataset, { status, blocked, cycle });
         node.parentNode.append(copy);
@@ -966,6 +1136,9 @@ try {
     assert.notEqual(proposedMark[0], proposedMark[1], "The Proposed mark stands out from the canvas");
     await planningPage.getByRole("button", { name: "Exit fullscreen graph" }).click();
     await fullscreenLegend.waitFor({ state: "hidden" });
+    await planningPage.locator('nav a[title="Portfolio"]').click();
+    await activityBookmarks.locator(".section-card-meta").getByText("1 bookmark", { exact: true }).waitFor();
+    assert.equal(await activityBookmarks.locator(".catalog-bookmarks > li").count(), 1, "An activity that is not loaded is not listed");
     await planningPage.close();
     const contentPage = await browser.newPage();
     await contentPage.goto(`${origin}${prefix}/`);
@@ -996,6 +1169,63 @@ try {
         assert.equal(await formatChoices.locator('button[aria-pressed="true"]').textContent(), format, `${file} selects its format`);
     }
     await contentPage.close();
+    // With nothing to act on, the batch actions are disabled and the dashboard is collapsed; both follow the loaded files.
+    const activity = await readFile(new URL("../../../tests/fixtures/data/valid_project/index.json", import.meta.url), "utf8");
+    const wikiFolder = await mkdtemp(join(tmpdir(), "acorn-wiki-"));
+    await mkdir(join(wikiFolder, "project/.wiki/_assets"), { recursive: true });
+    await writeFile(join(wikiFolder, "project/.wiki/index.md"), "# Plans\n");
+    for (const [name, title, status] of [["a", "First idea", "proposed"], ["b", "Committed work", "planned"], ["c", "Second idea", "proposed"]]) {
+        await writeFile(join(wikiFolder, `project/.wiki/${name}.md`), `---\ntype: Plan\ntitle: ${title}\nstatus: ${status}\nexecution: phased\n---\n\n# Execution phases\n\n## AB${name.toUpperCase()}-01 — Work\n\n- Status: planned\n`);
+    }
+    await writeFile(join(wikiFolder, "project/.wiki/_assets/data.json"), "{}");
+    await writeFile(join(wikiFolder, "project/.wiki/_assets/record.json"), activity);
+    const emptyPage = await browser.newPage();
+    // Chromium's own folder picker cannot be automated; without it the app uses a file input.
+    await emptyPage.addInitScript(() => { delete window.showDirectoryPicker; });
+    await emptyPage.goto(`${origin}${prefix}/`);
+    await waitForServices(emptyPage);
+    const openInPortfolio = async (kind, files, name, count) => {
+        await emptyPage.locator('nav a[title="Home"]').click();
+        await emptyPage.getByRole("button", { name: "Open file or folder" }).click();
+        const chosen = emptyPage.waitForEvent("filechooser").then((chooser) => chooser.setFiles(files));
+        await Promise.all([emptyPage.getByRole("button", { name: kind, exact: true }).click(), chosen]);
+        if (kind === "Files") await keepRandomName(emptyPage);
+        await emptyPage.waitForFunction((expected) => document.querySelector(".sidebar-session")?.textContent.includes(expected), count);
+        await emptyPage.locator('nav a[title="Portfolio"]').click();
+        await emptyPage.locator(".loaded-tree").filter({ hasText: name }).waitFor({ state: "attached" });
+    };
+    const openFile = (name, mimeType, content) => openInPortfolio("Files", { name, mimeType, buffer: Buffer.from(content) }, name, "1 file");
+    const portfolioState = (validate, read, present, open) => emptyPage.waitForFunction((expected) => {
+        const disabled = [...document.querySelectorAll(".batch-actions .actions button")].map((button) => button.disabled);
+        return JSON.stringify([...disabled, document.querySelector(".portfolio-dashboard-section")?.open]) === JSON.stringify(expected);
+    }, [!validate, !read, !read, !present, open]);
+    await openFile("notes.md", "text/markdown", "# Notes\n");
+    await portfolioState(false, false, false, false);
+    await emptyPage.getByText("The loaded files have no research activities.").waitFor();
+    if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-empty.png` });
+    await emptyPage.locator(".portfolio-dashboard-section > summary").click();
+    await portfolioState(false, false, false, true);
+    await openFile("other.json", "application/json", "{}");
+    await portfolioState(true, true, false, false);
+    await openFile("activity.json", "application/json", activity);
+    await portfolioState(true, true, true, true);
+    if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-filled.png` });
+    // A wiki alone is still an empty portfolio, whatever JSON it holds.
+    await openInPortfolio("Folder", wikiFolder, "record.json", "6 files");
+    await portfolioState(false, false, false, false);
+    if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/portfolio-wiki.png` });
+    // Proposed plans follow the others in a section of their own.
+    await emptyPage.locator('nav a[title="Planning"]').click();
+    await emptyPage.locator(".planning-plan-group").first().waitFor();
+    const planSections = () => emptyPage.locator(".planning-plan-group").evaluateAll((sections) => sections.map((section) => [...section.querySelectorAll(":scope > summary .planning-group-name, :scope > summary .planning-column-count, .planning-plan strong")].map((element) => element.textContent.trim())));
+    assert.deepEqual(await planSections(), [["Plans", "1", "Committed work"], ["Proposed plans", "2", "First idea", "Second idea"]]);
+    if (process.env.PORTFOLIO_SHOTS) await emptyPage.screenshot({ path: `${process.env.PORTFOLIO_SHOTS}/planning-proposed.png`, fullPage: true });
+    await emptyPage.locator(".planning-settings > summary").first().click();
+    await emptyPage.getByRole("group", { name: "Group by wiki" }).getByRole("button", { name: "ON", exact: true }).click();
+    await emptyPage.locator(".planning-plan-group .planning-group").first().waitFor();
+    assert.deepEqual((await planSections()).map(([label, count]) => [label, count]), [["Plans", "1"], ["Proposed plans", "2"]]);
+    await emptyPage.close();
+    await rm(wikiFolder, { recursive: true, force: true });
     const busyPage = await browser.newPage();
     await busyPage.goto(`${origin}${prefix}/review`);
     await waitForServices(busyPage);
@@ -1029,7 +1259,7 @@ try {
     await tourPage.locator("#appearance-settings > summary").click();
     await tourPage.waitForFunction(() => Boolean(window.acornDashboardLayout && window.acornChrome?.tour));
     await tourPage.getByRole("button", { name: "Clear saved settings" }).click();
-    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
+    await tourPage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
     assert.equal(await tourPage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
     await tourPage.locator('nav a[title="Home"]').click();
     await tourPage.getByRole("button", { name: "Take a tour" }).waitFor();
@@ -1072,6 +1302,8 @@ try {
     await themePage.evaluate(() => {
         window.acornDashboardLayout.save("portfolio", { order: ["statuses"], hidden: [] });
         localStorage.setItem("acorn.tour.completed.v1", "true");
+        localStorage.setItem("acorn-saved-note-hidden", "true");
+        localStorage.setItem("acorn.geospatial.v1", JSON.stringify({ layer: "black-marble" }));
         localStorage.setItem("acorn.bucket-history.v1", JSON.stringify({ repositories: ["https://example.com/bucket"], refs: [] }));
     });
     await themePage.locator("#browser-storage > summary").click();
@@ -1084,6 +1316,21 @@ try {
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), "true", "Data deletion preserves tour completion");
     assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Data deletion preserves dashboard layout");
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-sidebar-collapsed")), "true", "Data deletion preserves sidebar setting");
+    assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.geospatial.v1")), "Data deletion preserves the globe's view");
+    const clearButton = themePage.getByRole("button", { name: "Clear saved settings" });
+    assert.match(await clearButton.evaluate((button) => document.getElementById(button.getAttribute("aria-describedby")).textContent), /^Go back to the default settings.*your theme, .*globe views\..*Your files and bookmarks are kept\.$/);
+    if (process.env.DIAGRAM_SHOTS) {
+        await themePage.setViewportSize({ width: 1280, height: 900 });
+        for (const theme of ["dark", "light", "retro", "uswds", "grid"]) {
+            await themePage.locator(".workspace").evaluate((node, name) => { node.dataset.theme = name; }, theme);
+            await themePage.locator(".settings-reset").screenshot({ path: resolve(process.env.DIAGRAM_SHOTS, `reset-${theme}.png`) });
+        }
+        const roomy = themePage.viewportSize();
+        await themePage.setViewportSize({ width: 390, height: 844 });
+        await themePage.locator(".workspace").evaluate((node) => { node.dataset.theme = "dark"; });
+        await themePage.locator(".settings-reset").screenshot({ path: resolve(process.env.DIAGRAM_SHOTS, "reset-phone.png") });
+        await themePage.setViewportSize(roomy);
+    }
     await themePage.evaluate(() => {
         const remove = Storage.prototype.removeItem;
         Storage.prototype.removeItem = function (key) { if (key === "acorn.dashboard.layout.v1") throw Error("storage denied"); return remove.call(this, key); };
@@ -1094,12 +1341,14 @@ try {
     assert.ok(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), "Failed removal retains the saved layout");
     await themePage.evaluate(() => window.__restoreRemoveItem());
     await themePage.getByRole("button", { name: "Clear saved settings" }).click();
-    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
+    await themePage.getByRole("status").getByText("Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, settings section, and tab states cleared.", { exact: true }).waitFor();
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.theme.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.syntax.theme.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.tour.completed.v1")), null);
     assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-sidebar-collapsed")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn-saved-note-hidden")), null);
+    assert.equal(await themePage.evaluate(() => localStorage.getItem("acorn.geospatial.v1")), null);
     assert.equal(await themePage.getByRole("button", { name: "System", exact: true }).getAttribute("aria-pressed"), "true");
     assert.equal(await themePage.locator(".workspace").getAttribute("data-theme"), "light");
     await themePage.getByRole("button", { name: "Collapse sidebar" }).waitFor();

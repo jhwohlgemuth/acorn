@@ -28,6 +28,8 @@ pub static BANNER_LEAF: Asset = asset!("/assets/generated/leaf.svg", AssetOption
 pub const BANNER_MARK: &str = include_str!("../../../assets/generated/banner.svg");
 /// Largest file the Desktop shell fetches from a URL; matches `LIMIT` in `acorn_host::command::local::remote`.
 pub const DESKTOP_URL_LIMIT: usize = 2 * 1024 * 1024;
+/// Published documentation; a workspace served without the book has no copy of its own.
+pub const DOCUMENTATION_URL: &str = "https://www.jasonwohlgemuth.com/acorn/docs/";
 /// FAIR principles as value, name, icon and short label.
 pub const FAIR_CHECKS: [(&str, &str, &str, &str); 4] = [
     ("findable", "Findable", "search", "F"),

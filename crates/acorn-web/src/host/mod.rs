@@ -4,7 +4,7 @@ use crate::{
     snapshot::SnapshotSave,
     syntax::CodeBlock,
     tabs::{TabItem, TabPanels, Tabs},
-    ui::{prepare_template, Icon, Route, TemplatePrompt},
+    ui::{create_project, Icon, Route, TemplatePrompt},
     view_memory,
     workspace::LoadedFiles,
 };
@@ -92,11 +92,8 @@ pub(crate) fn Exports() -> Element {
                 if let Some((id, format)) = selected_template() {
                     TemplatePrompt { id, initial_format: format, busy: busy(), oncancel: move |_| selected_template.set(None), oncreate: move |(id, format): (String, MimeType)| async move {
                         busy.set(true); error.set(String::new());
-                        match prepare_template(&id, &format).await {
-                            Ok(loaded) => {
-                                input.set(loaded.content()); workspace.set(loaded);
-                                selected_template.set(None);
-                            }
+                        match create_project(&id, &format, workspace, input).await {
+                            Ok(()) => selected_template.set(None),
                             Err(why) => error.set(why),
                         }
                         busy.set(false);

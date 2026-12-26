@@ -60,9 +60,9 @@ try {
         send();
     }, workspace);
     const card = page.locator(".catalog-activity-item").filter({ has: page.locator('[data-path="flight/index.json"]') }).first();
-    const open = page.getByRole("button", { name: `Choose image for ${title}` });
+    const open = page.getByRole("button", { name: `Select image for ${title}` });
     await open.first().waitFor();
-    assert.equal(await page.getByRole("button", { name: "Choose image for Ground transect" }).count(), 0, "records without an aircraft get no picker");
+    assert.equal(await page.getByRole("button", { name: "Select image for Ground transect" }).count(), 0, "records without an aircraft get no picker");
     assert.deepEqual(models(), [], "nothing is fetched before the picker opens");
     // In both layouts the picker sits just right of the bookmark, on its line, and clear of the title and picture.
     const layouts = page.getByRole("group", { name: "Portfolio layout" });
@@ -144,7 +144,7 @@ try {
     await drawer.waitFor();
     const captions = () => drawer.locator(".details-images figcaption").allInnerTexts();
     assert.deepEqual(await captions(), ["Illustrative render of the Skydio X10, top view", templateCaption]);
-    const drawerOpen = drawer.getByRole("button", { name: `Choose image for ${title}` });
+    const drawerOpen = drawer.getByRole("button", { name: `Select image for ${title}` });
     await drawerOpen.click();
     await dialog.waitFor();
     await dialog.getByRole("button", { name: "Use image" }).click();
@@ -153,15 +153,16 @@ try {
     assert.deepEqual(await captions(), ["Illustrative render of the DJI Matrice 350 RTK, front view", templateCaption], "a new choice replaces the earlier render");
     await page.screenshot({ path: resolve(output, "details.png") });
 
-    // The button sits at the right edge, nearer its image than the text below it.
+    // Select and Present share one row, lower than the tabs, at the right edge, nearer the image than the text below it.
     const gaps = await drawer.evaluate(panel => {
         const box = element => element.getBoundingClientRect();
-        const button = box(panel.querySelector(".drone-image-open"));
+        const tools = panel.querySelector(".details-tools");
+        const [select, button] = [...tools.querySelectorAll(":scope>button")].map(box);
         const gallery = box(panel.querySelector(".details-images"));
-        const next = box(panel.querySelector(".drone-image-open").nextElementSibling);
-        return { above: button.top - gallery.bottom, below: next.top - button.bottom, right: Math.abs(gallery.right - button.right) };
+        const next = box(tools.nextElementSibling);
+        return { above: button.top - gallery.bottom, below: next.top - button.bottom, right: Math.abs(gallery.right - button.right), row: Math.abs(select.top - button.top), tab: box(panel.querySelector("[role=tab]")).height - button.height };
     });
-    assert.ok(gaps.right <= 1 && gaps.above >= 0 && gaps.above < gaps.below && gaps.below >= 12, JSON.stringify(gaps));
+    assert.ok(gaps.right <= 1 && gaps.above >= 0 && gaps.above < gaps.below && gaps.below >= 12 && gaps.row < 1 && gaps.tab > 0, JSON.stringify(gaps));
 
     // A failed fetch keeps the dialog open with a message and leaves the record untouched.
     await page.route("**/previews/*-front.png.bin", route => route.abort());

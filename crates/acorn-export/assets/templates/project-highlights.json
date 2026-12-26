@@ -2,7 +2,7 @@
   "version": 1,
   "id": "project-highlights",
   "title": "Project highlights",
-  "description": "One summary slide for each project, with its mission and impact.",
+  "description": "One summary slide for each project: mission and impact beside a large image.",
   "sources": [
     "project",
     "projects"
@@ -16,8 +16,7 @@
       "title": "source",
       "panels": [
         {
-          "content": "summary",
-          "limit": 6
+          "content": "summary"
         },
         {
           "content": "image",

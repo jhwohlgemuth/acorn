@@ -412,6 +412,6 @@ CodeMirror 6, Lezer parsers and their dependencies are bundled locally from the 
 
 ## RevealJS
 
-`scripts/stage-assets.py` copies the RevealJS 6.0.2 files from `crates/acorn-export/assets/vendor/revealjs/` into `generated/reveal/` without changing them. That folder's `NOTICE.md` records their source and SHA-256 values. The page loads them only when someone creates a presentation, and Rust checks each hash before use. RevealJS is released under the MIT license, reproduced in `vendor/reveal.LICENSE` and at the top of every presentation.
+`scripts/stage-assets.py` copies the RevealJS 6.0.2, plugin and KaTeX files from `crates/acorn-export/assets/vendor/revealjs/` into `generated/reveal/` without changing them. That folder's `NOTICE.md` records their source, licenses and SHA-256 values. The page loads only the ones a presentation uses, when someone creates it, and Rust checks each hash before use. RevealJS is released under the MIT license, reproduced in `vendor/reveal.LICENSE` and at the top of every presentation.
 
 The `ornl` presentation theme adds ORNL and U.S. Department of Energy logos to exported decks, as recorded in `crates/acorn-export/assets/brands/NOTICE.md`. The logos remain the property of their owners and are not covered by ACORN's MIT license.

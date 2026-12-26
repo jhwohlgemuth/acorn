@@ -1,16 +1,17 @@
 use crate::dashboard::{ChartSegment, DashboardTile, DonutTile, GridCell, MetricTile, TileLayout, PORTFOLIO_TILES};
 use crate::details::{self, Detail};
 use crate::label::{Label, TagLabel};
-use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle, MissingBookmark};
+use crate::planning::bookmarks::{ActivityBookmark, ActivityBookmarks, BookmarkToggle};
 use crate::presentations::PresentationButton;
 use crate::results::PidBadge;
+use crate::saved_data::{SavedNote, StorageStatus};
 use crate::script;
 use crate::source_naming::{name_new_sources, rename_id, rename_source, SourceNaming};
 use crate::ui::{execute, validate_files, ChoiceField, EmptyPage, FileInput, Icon, Route, SegmentedChoice, TemplatePicker, UrlFileInput};
 use crate::view_memory;
 use crate::window_sync;
 use acorn_core::util::MimeType;
-use acorn_schema::planning::{Source, SourceMode};
+use acorn_schema::planning::{wiki_root, Source, SourceMode};
 use acorn_schema::util::constants::app::PLANNING_ROOT;
 use acorn_web::acre_buckets::ConfiguredBucket;
 use acorn_web::deck::DeckSelection;
@@ -275,8 +276,9 @@ pub(crate) fn activity_keywords(value: &Value) -> BTreeSet<&str> {
         .filter_map(Value::as_str)
         .collect()
 }
+/// Status of a research activity with its icon.
 #[component]
-fn ActivityStatus(status: String) -> Element {
+pub(crate) fn ActivityStatus(status: String) -> Element {
     let (icon, label) = match status.as_str() {
         | "active" => ("play", "Active"),
         | "canceled" => ("x", "Canceled"),
@@ -314,7 +316,7 @@ async fn batch_results(tool: Tool, template: Request, files: &[SuppliedFile]) ->
 fn BucketSources(loading: bool, onrefresh: EventHandler<(String, String, &'static str, BucketStorage)>) -> Element {
     let mut workspace = use_context::<Signal<Workspace>>();
     let mut input = use_context::<Signal<String>>();
-    let storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
+    let storage_status = use_context::<Signal<StorageStatus>>();
     // Bytes each bucket keeps in browser storage, read again after every save.
     let kept = use_resource(move || async move {
         // Copied, not borrowed: a borrow held across the await below panics when a save sets the status meanwhile.
@@ -563,7 +565,7 @@ pub(crate) fn folder_modes(workspace: &Workspace, sources: &[Source]) -> BTreeMa
 }
 /// Tooltip for a tree folder: its planning role, then its source mode.
 fn folder_title(wiki: bool, mode: Option<SourceMode>) -> String {
-    let role = wiki.then_some("Planning wiki: plans relate only to research in its parent project folder");
+    let role = wiki.then_some("Planning wiki: plans relate to the research they link to");
     let mode = mode.map(|mode| ModeLabel(mode).to_string());
     [role.map(String::from), mode].into_iter().flatten().collect::<Vec<_>>().join(" · ")
 }
@@ -634,7 +636,7 @@ pub(crate) fn LoadedFiles(
     let mut descending = use_signal(|| false);
     let files = use_context::<Memo<FileSet>>();
     let sources = use_memo(move || files.read().planning_sources());
-    let storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
+    let storage_status = use_context::<Signal<StorageStatus>>();
     // Repository files saved with content other than their upstream body, read again after every save.
     let edited = use_resource(move || async move {
         // Copied, not borrowed: a borrow held across the await below panics when a save sets the status meanwhile.
@@ -869,6 +871,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             } }
         } }
         p { class: "load-limits small muted", "CFF, JSON, JSON-LD, RDF/XML, Turtle, YAML, Markdown, text, SVG, PNG, JPEG or WebP" br {} "{LIMITS_LABEL}" }
+        SavedNote {}
         details { class: "remote-entry", open: remote_open(), summary {
             "Open a " span { class: "repository-name repository-github", img { src: asset!("/assets/generated/github.svg"), alt: "", width: "16", height: "16" } "GitHub" }
             " or " span { class: "repository-name", img { src: asset!("/assets/generated/gitlab.svg"), alt: "", width: "16", height: "16" } "GitLab" } " bucket"
@@ -978,7 +981,7 @@ pub(crate) fn Loader(ontemplate: EventHandler<(String, MimeType)>) -> Element {
             if remote_scope() == "acre" {
                 p { class: "small muted", "Enter the file URL of an ACRE configuration (.acorn.json, .jsonc, .yaml, .yml, .toml or .ron). To use a file on this device, open it with Open file or folder. Nothing else is fetched until you confirm, and the file itself is not added to the workspace. Only this loader reads RON; Review and Format do not." }
             } else {
-                p { class: "small muted", "Public repositories, folder or file URLs. For branches containing /, enter the full branch above. Adding retains other sources. Loading the same repository folder refreshes that bucket. Local file and folder loads replace the workspace; sample data is added beside them." }
+                p { class: "small muted", "Public repositories, folder or file URLs. For branches containing /, enter the full branch above. Adding retains other sources. Loading the same repository folder refreshes that bucket. Local file and folder loads replace the workspace; template projects and sample data are added beside them." }
             }
             div { class: "acre-loader",
                 if let Some(Err(diagnostics)) = acre_preview() {
@@ -1217,6 +1220,11 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
         .map(|(file, value)| (*file, *value, false))
         .chain(unvalidated.iter().map(|(file, value)| (*file, value, true)))
         .collect::<Vec<_>>();
+    // A bookmark whose activity is not loaded stays saved, and is listed again once its source is back.
+    let bookmarked = saved_bookmarks
+        .iter()
+        .filter_map(|bookmark| listed.iter().find(|(file, _, _)| file.path == bookmark.activity).copied())
+        .collect::<Vec<_>>();
     let index = research.of(&snapshot);
     let tag_colors = tag_colors(&index.projects);
     let statuses = session::distribution(listed.iter().map(|(_, value, _)| session::activity_status(value)));
@@ -1287,10 +1295,16 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
     let dirty_count = unvalidated.len();
     let dirty_noun = if dirty_count == 1 { "activity" } else { "activities" };
     let activity_noun = if filtered.len() == 1 { "activity" } else { "activities" };
-    let bookmark_noun = if saved_bookmarks.len() == 1 { "bookmark" } else { "bookmarks" };
+    let bookmark_noun = if bookmarked.len() == 1 { "bookmark" } else { "bookmarks" };
     let project_noun = if project_count == 1 { "project" } else { "projects" };
     let record_noun = if activities.len() == 1 { "record" } else { "records" };
     let invalid = snapshot.validations.values().filter(|value| value["valid"] != true).count();
+    // Files in a planning wiki are not research activities, so a wiki alone leaves the portfolio empty even when it holds JSON.
+    let outside_wiki = |file: &SuppliedFile| wiki_root(&file.path).is_none();
+    let empty_portfolio = listed.is_empty() || !snapshot.files.iter().any(outside_wiki);
+    // Each batch action needs files of its own: Validate also reads known YAML activities, the others only JSON.
+    let nothing_to_read = !batch_files(&snapshot.files).iter().any(outside_wiki);
+    let nothing_to_validate = !snapshot.activity_files().iter().any(outside_wiki);
     let current_tile_layout = tile_layout();
     // Sort option the tile order matches; empty for a custom or freely placed layout, so no option is highlighted.
     let dashboard_sort = if !current_tile_layout.positions.is_empty() {
@@ -1370,15 +1384,6 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             }
         }
     };
-    let bookmark_view = |bookmark: &ActivityBookmark| {
-        let found = listed.iter().find(|(file, _, _)| file.path == bookmark.activity);
-        match found {
-            | Some((file, value, dirty)) => {
-                rsx! { li { key: "{file.path}", class: "catalog-activity-bookmark-entry", {activity_item(file, value, *dirty)} } }
-            }
-            | None => rsx! { MissingBookmark { key: "{bookmark.activity}", bookmark: bookmark.clone(), hidden: false } },
-        }
-    };
     rsx! {
         p { class: "lede", if dashboard_only { "Dashboard for {activities.len()} validated {record_noun} in this session" } else { "Research activities in this session · {activities.len()} validated {record_noun}" } }
         if snapshot.files.is_empty() && !dashboard_only {
@@ -1392,17 +1397,18 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
             section { class: "card batch-actions", "aria-labelledby": "batch-actions-heading",
                 h2 { id: "batch-actions-heading", "Batch Actions" }
                 div { class: "actions",
-                    button { r#type: "button", class: "primary", disabled: batch().is_some(), "aria-busy": batch() == Some("validate"), onclick: move |_| async move {
+                    button { r#type: "button", class: "primary", disabled: batch().is_some() || nothing_to_validate, "aria-busy": batch() == Some("validate"), onclick: move |_| async move {
                         batch.set(Some("validate")); batch_message.set(String::new()); discovered.set(Vec::new());
                         let files = workspace.peek().files.clone();
-                        let validations = validate_files(batch_files(&files)).await;
+                        let checked = workspace.peek().activity_files();
+                        let validations = validate_files(checked).await;
                         batch.set(None);
                         // A newer selection replaces the session while validation runs; its files are not these results' source.
                         if workspace.peek().files == files {
                             workspace.write().validations = validations.into_iter().map(|(path, result)| (path, result.unwrap_or_else(|message| json!({"valid":false,"error":message})))).collect();
                         }
                     }, Icon { name: "check" } if batch() == Some("validate") { "Validating…" } else { "Validate" } }
-                    button { r#type: "button", disabled: batch().is_some(), "aria-busy": batch() == Some("format"), onclick: move |_| async move {
+                    button { r#type: "button", disabled: batch().is_some() || nothing_to_read, "aria-busy": batch() == Some("format"), onclick: move |_| async move {
                         batch.set(Some("format")); batch_message.set(String::new()); discovered.set(Vec::new());
                         let files = workspace.peek().files.clone();
                         let sources = batch_files(&files);
@@ -1435,7 +1441,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                             batch_message.set("Loaded content changed while formatting, so no files were updated.".into());
                         }
                     }, Icon { name: "code" } if batch() == Some("format") { "Formatting…" } else { "Format" } }
-                    button { r#type: "button", disabled: batch().is_some(), "aria-busy": batch() == Some("discover"), onclick: move |_| async move {
+                    button { r#type: "button", disabled: batch().is_some() || nothing_to_read, "aria-busy": batch() == Some("discover"), onclick: move |_| async move {
                         batch.set(Some("discover")); batch_message.set(String::new()); discovered.set(Vec::new());
                         let sources = batch_files(&workspace.peek().files);
                         let outcomes = batch_results(Tool::Discover, Request::default(), &sources).await;
@@ -1446,7 +1452,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                         batch_message.set(format!("Found {count} persistent identifiers in {} of {} JSON files · {failed} could not be read", found.len(), sources.len()));
                         discovered.set(found);
                     }, Icon { name: "search" } if batch() == Some("discover") { "Discovering…" } else { "Discover" } }
-                    PresentationButton { id: "create-portfolio-presentation", label: "this portfolio", disabled: batch().is_some() || activities.is_empty(), selection: DeckSelection::Projects(activities.iter().map(|(file, _)| file.path.clone()).collect()) }
+                    PresentationButton { id: "create-portfolio-presentation", label: "this portfolio", disabled: batch().is_some() || activities.is_empty() || empty_portfolio, selection: DeckSelection::Projects(activities.iter().map(|(file, _)| file.path.clone()).collect()) }
                 }
                 p { class: "small muted", "Batch actions read every loaded JSON file and run when requested. Format saves changes to the workspace and validates the formatted files. Other files remain available in the loaded tree. {invalid} invalid or unreadable activities." }
                 if !batch_message().is_empty() { p { class: "status", role: "status", "{batch_message}" } }
@@ -1464,20 +1470,24 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 }
             }
             if dirty_count > 0 { p { class: "status activity-dirty-status", role: "status", "{dirty_count} edited {dirty_noun} not validated. Validate in Review or here to refresh Portfolio results." } }
-            if listed.is_empty() { p { class: "status invalid", "No validated activities yet. Validate the loaded JSON files, or inspect a file in Review." } }
+            if listed.is_empty() && nothing_to_validate {
+                p { class: "status", "The loaded files have no research activities. Open a project or start one from a template on Home." }
+            } else if listed.is_empty() {
+                p { class: "status invalid", "No validated activities yet. Validate the loaded JSON files, or inspect a file in Review." }
+            }
             SearchField { label: "Search activities", placeholder: "Search titles, people, organizations, identifiers or files…", query: search, options: search_options, error: pattern.as_ref().err().cloned() }
             div { class: "options status-filter",
                 ChoiceField { label: "Status", value: status(), choices: status_choices.iter().map(|choice| (choice.clone(), if choice.is_empty() { "All".to_owned() } else { choice.clone() }, "")).collect(), width: 96, widths: Vec::new(), onchange: move |value: String| status.set(value) }
             }
             TagFilter { counts: tag_counts.clone(), colors: tag_colors.iter().map(|(tag, color)| ((*tag).to_owned(), *color)).collect::<BTreeMap<_, _>>(), tags, match_all: tag_match_all, sort: tag_sort, descending: tag_descending, noun: "activities", unit: "keywords", placeholder: "Filter keywords", empty: "No keywords in loaded activities" }
-            if !saved_bookmarks.is_empty() { details { class: "card section-card portfolio-section catalog-bookmark-section", "aria-label": "Bookmarks", open: true,
+            if !bookmarked.is_empty() { details { class: "card section-card portfolio-section catalog-bookmark-section", "aria-label": "Bookmarks", open: true,
                 summary { class: "section-card-summary", title: "Show or hide bookmarks",
                     span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "bookmark" } }
                     h2 { class: "section-card-title", "Bookmarks" }
-                    span { class: "section-card-meta", role: "status", "{saved_bookmarks.len()} {bookmark_noun}" }
+                    span { class: "section-card-meta", role: "status", "{bookmarked.len()} {bookmark_noun}" }
                 }
                 ol { class: "catalog-activity-grid catalog-bookmarks", "data-layout": layout(), "aria-label": "Bookmarked activities",
-                    for bookmark in saved_bookmarks.iter() { {bookmark_view(bookmark)} }
+                    for (file, value, dirty) in bookmarked.iter() { li { key: "{file.path}", class: "catalog-activity-bookmark-entry", {activity_item(file, value, *dirty)} } }
                 }
             } }
             if !filtered.is_empty() { details { class: "card section-card portfolio-section catalog-activity-section", "aria-label": "Activities", open: true,
@@ -1508,7 +1518,7 @@ pub(crate) fn Portfolio(dashboard_only: bool) -> Element {
                 } }
             }
             }
-            details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open: true,
+            details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open: dashboard_only || !empty_portfolio,
             summary { class: "section-card-summary", title: "Show or hide the dashboard",
                 span { class: "section-card-mark", "aria-hidden": "true", Icon { name: "chart" } }
                 h2 { class: "section-card-title", "Dashboard" }

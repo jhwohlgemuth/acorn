@@ -24,7 +24,7 @@ assert.ok(stylesheet?.includes("/assets/"), "The application stylesheet must loa
 assert.ok(files.includes(join(root, stylesheet.slice(stylesheet.indexOf("/assets/") + 1))), "The HTML stylesheet must reference a packaged asset");
 const reveal = new URL("../../acorn-export/assets/vendor/revealjs/", import.meta.url);
 const payload = await readFile(wasm[0]);
-for (const name of ["LICENSE", "notes.js", "reset.css", "reveal.css", "reveal.js"]) {
+for (const name of ["LICENSE", "PLUGIN-LICENSES", "copycode.css", "copycode.js", "glossary.js", "highlight.js", "katex.css", "katex.js", "markdown.js", "menu.css", "menu.js", "notes.js", "pointer.css", "pointer.js", "reset.css", "reveal.css", "reveal.js", "search.js", "sequence.js", "simplemenu.css", "simplemenu.js", "tablechart.css", "tablechart.js", "verticator.css", "verticator.js", "zoom.js"]) {
     const packaged = files.find((path) => /[\\/]reveal(?:-dxh[^\\/]+)?$/.test(dirname(path)) && basename(path) === `${name}.bin`);
     assert.ok(packaged, `Missing RevealJS file: ${name}`);
     const source = await readFile(new URL(name, reveal));

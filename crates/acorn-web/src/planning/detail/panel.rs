@@ -1,18 +1,19 @@
 //! Drawer components: the plan detail tabs and the button that opens them.
 use super::markdown::{anchors, markdown};
-use super::phase::{phase_facts, phase_links, phases_section, prose, segments, PhaseLinks, Segment};
+use super::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, PhaseLinks, Segment};
 use super::render::{asset_view, view};
 use super::slideshow::AssetSlide;
 use super::{commands, file, kind_name};
 use crate::details::{self, Detail, DetailTab};
 use crate::label::{Label, TagLabel};
-use crate::planning::overview::{provenance, related_research, source_mode, status, status_label, Diagnostics};
+use crate::planning::noun;
+use crate::planning::overview::{provenance, source_mode, status, status_label, Diagnostics};
 use crate::presentations::PresentationButton;
 use crate::script;
 use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::CodeEditor;
 use crate::ui::Icon;
-use crate::workspace::ModeLabel;
+use crate::workspace::{ActivityStatus, ModeLabel};
 use acorn_schema::planning::{Kind, LinkKind, Plan, Portfolio};
 use acorn_web::deck::DeckSelection;
 use acorn_web::session::{FileSet, Workspace};
@@ -26,8 +27,21 @@ struct RelatedPlan {
     code: Option<String>,
     /// Whether the plan is an Epic, so the ID is labelled as an Epic ID.
     epic: bool,
+    /// What is left of the plan, in a few words.
+    note: String,
+    /// Status value and visible name.
+    status: Option<(String, &'static str)>,
     /// The plan's title, or its path when the plan is not in the portfolio.
     title: String,
+}
+impl RelatedPlan {
+    /// Icon of the kind of plan.
+    const fn icon(&self) -> &'static str {
+        match self.epic {
+            | true => "portfolio",
+            | false => "planning",
+        }
+    }
 }
 /// A button that opens plan `id`'s details over the current tab, so selecting a plan never switches tabs.
 #[component]
@@ -107,30 +121,32 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                         }
                     },
                     | DetailTab::Related => {
-                        let relations = relations(plan, portfolio);
-                        let related = related_research(&snapshot, &projection, plan);
-                        let linked = relations.iter().any(|(_, targets)| !targets.is_empty());
+                        let relations = relations(plan, portfolio).into_iter().filter(|(_, targets)| !targets.is_empty()).collect::<Vec<_>>();
+                        let (research, files): (Vec<_>, Vec<_>) = snapshot.related_files(plan).into_iter().partition(|related| related.status.is_some());
+                        let linked = [("Research", research), ("Files", files)].into_iter().filter(|(_, items)| !items.is_empty()).collect::<Vec<_>>();
                         rsx! {
-                            div { class: "plan-detail",
-                                h3 { class: "details-section-title", Icon { name: "planning" } "Plan relations" }
-                                if !linked { p { class: "small muted", "No plans link to or from this plan." } }
-                                for (label, targets) in relations.into_iter().filter(|(_, targets)| !targets.is_empty()) {
-                                    section { class: "plan-detail-relation-group", key: "{label}",
-                                        h4 { Icon { name: relation_icon(label) } "{label}" span { class: "graph-count-badge", "{targets.len()}" } }
-                                        ul { class: "plan-detail-relation-list",
-                                            for (target, related) in targets {
-                                                li { key: "{target}",
-                                                    if let Some(code) = &related.code { span { class: "planning-plan-code", title: if related.epic { "Epic ID" } else { "Plan ID (phase prefix)" }, "{code}" } }
-                                                    button { r#type: "button", class: "plan-markdown-link", title: "Open {target}", onclick: { let target = target.clone(); move |_| open_plan(target.clone()) }, "{related.title}" }
-                                                    code { "{target}" }
-                                                }
+                            div { class: "plan-detail plan-related",
+                                if relations.is_empty() && linked.is_empty() { p { class: "small muted", "This plan links to no loaded plans, research or files, and no plan links to it." } }
+                                for (label, targets) in relations {
+                                    RelatedGroup { key: "{label}", label, count: targets.len(),
+                                        for (target, related) in targets {
+                                            RelatedItem { key: "{target}", icon: related.icon(), title: related.title, note: related.note, path: target.clone(), onclick: move |()| open_plan(target.clone()),
+                                                if let Some(code) = &related.code { span { class: "planning-plan-code", title: if related.epic { "Epic ID" } else { "Plan ID (phase prefix)" }, "{code}" } }
+                                                if let Some((value, name)) = &related.status { span { class: "catalog-activity-status", "data-status": "{value}", if let Some(icon) = status_icon(value) { Icon { name: icon } } "{name}" } }
                                             }
                                         }
                                     }
                                 }
-                                h3 { class: "details-section-title", Icon { name: "book" } "Related research" }
-                                if related.is_empty() { p { class: "small muted", "No research activities under this plan's own project." } }
-                                else { ul { class: "details-entities", for path in related { li { key: "{path}", code { "{path}" } } } } }
+                                for (label, items) in linked {
+                                    RelatedGroup { key: "{label}", label, count: items.len(),
+                                        for item in items {
+                                            RelatedItem { key: "{item.file.path}", icon: relation_icon(if item.status.is_some() { "Research" } else { "File" }), title: item.title.clone(), note: item.file.path.clone(), path: item.file.path.clone(),
+                                                onclick: { let next = Detail::file(item.file, &snapshot); move |()| details::open(drawer, next.clone()) },
+                                                if let Some(status) = item.status.clone() { ActivityStatus { status } }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -158,7 +174,7 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
                         let after = section.map(|(index, _)| index);
                         rsx! {
                             div { class: "plan-detail",
-                                PresentationButton { id: "create-plan-presentation", class: "details-presentation", label: plan.title().to_string(), selection: DeckSelection::Plan(plan.id.to_string()) }
+                                div { class: "details-tools", PresentationButton { id: "create-plan-presentation", label: plan.title().to_string(), selection: DeckSelection::Plan(plan.id.to_string()) } }
                                 if jump.is_some() || !plan.assets.is_empty() {
                                     div { class: "plan-detail-jumps",
                                         if let Some(jump) = jump {
@@ -308,6 +324,30 @@ pub(crate) fn PlanDetail(id: String, tab: DetailTab) -> Element {
         }
     }
 }
+/// One relationship on the Related tab: its name, how many items it has, and the items as rows.
+#[component]
+fn RelatedGroup(label: &'static str, count: usize, children: Element) -> Element {
+    rsx! {
+        section { class: "plan-related-group", "aria-label": label,
+            h3 { Icon { name: relation_icon(label) } "{label}" span { class: "graph-count-badge", "{count}" } }
+            ul { {children} }
+        }
+    }
+}
+/// A plan or file on the Related tab as a one-line button that opens it; `children` are its ID and status.
+#[component]
+fn RelatedItem(icon: &'static str, title: String, note: String, path: String, onclick: EventHandler<()>, children: Element) -> Element {
+    rsx! {
+        li {
+            button { r#type: "button", class: "plan-related-item", title: "Open {path}", onclick: move |_| onclick.call(()),
+                span { class: "plan-related-icon", Icon { name: icon } }
+                strong { "{title}" }
+                span { class: "plan-related-note", "{note}" }
+                {children}
+            }
+        }
+    }
+}
 /// Icon for an agent command label from [`commands`].
 fn command_icon(label: &str) -> &'static str {
     match label {
@@ -321,6 +361,9 @@ fn relation_icon(label: &str) -> &'static str {
     match label {
         | "Child plans" | "Coordinated by" => "planning",
         | "Depends on" | "Needed by" => "graph",
+        | "File" => "file",
+        | "Files" => "folder-open",
+        | "Research" => "book",
         | _ => "link",
     }
 }
@@ -334,11 +377,18 @@ fn relations(plan: &Plan, portfolio: &Portfolio) -> Vec<(&'static str, Vec<(Stri
             .map(|other| RelatedPlan {
                 code: other.code(),
                 epic: other.kind == Kind::Epic,
+                note: match (other.kind, other.phases.len()) {
+                    | (Kind::Epic, _) => "Epic".to_owned(),
+                    | (Kind::Plan, count) => format!("{count} {}", noun(count, "phase", "phases")),
+                },
+                status: status(other).map(|value| (value.to_string(), status_label(value))),
                 title: other.title().to_string(),
             })
             .unwrap_or_else(|| RelatedPlan {
                 code: None,
                 epic: false,
+                note: String::new(),
+                status: None,
                 title: id.to_owned(),
             })
     };

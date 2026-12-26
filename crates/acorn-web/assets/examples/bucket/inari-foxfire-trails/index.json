@@ -62,7 +62,9 @@
     "mission": "This fictional project explores fictional lantern signals through a shifting forest. All settings and observations are invented. It links each illustration to field notes so readers can compare the evidence and follow the sequence.",
     "challenge": "How can a traveler compare several routes when each imagined signal moves between observations? A single illustration cannot explain the order of observations or why one interpretation was chosen. Each entry therefore records its place in the sequence, describes what changed, and keeps gaps in the imagined evidence visible.",
     "approach": [
-      "Mark each lantern position on a storybook route and keep the source sketches beside the map."
+      "Mark each lantern position on a storybook route and keep the source sketches beside the map.",
+      "Measure each leg between lanterns, then add the legs of a route: $$d = \\sqrt{\\Delta x^2 + \\Delta y^2}$$",
+      "```rust\nfn leg(a: (f64, f64), b: (f64, f64)) -> f64 {\n    (b.0 - a.0).hypot(b.1 - a.1)\n}\n```"
     ],
     "impact": [
       "Offer a clear atlas for comparing paths, signals, and uncertain turns.",
@@ -90,5 +92,29 @@
     "organization": "Nagoya University",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "signal",
+          "quality": "Gold"
+        }
+      },
+      {
+        "Synthetic": {
+          "availability": 2,
+          "license": "MIT",
+          "modality": "graph",
+          "quality": "Silver"
+        }
+      }
+    ],
+    "portability": "WebAssembly",
+    "motivity": "Reactive",
+    "autonomy": "HumanPrimary",
+    "maturity": 7
   }
 }

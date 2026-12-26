@@ -57,6 +57,8 @@ try {
     for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
         assert.ok(await bannerLines.evaluateAll(([first, second]) => first.getBoundingClientRect().bottom <= second.getBoundingClientRect().top), `save/discard sentences stay on separate lines at ${width}px`);
+        const gap = await page.locator(".editor-draft").evaluate((banner) => banner.getBoundingClientRect().right - [...banner.querySelectorAll("button")].at(-1).getBoundingClientRect().right);
+        assert.ok(gap > 0 && gap < 24, `save/discard buttons sit at the right edge at ${width}px`);
     }
     await page.setViewportSize({ width: 1280, height: 720 });
     await selectFile("bamboo-shoots-after-rain", "index.md");

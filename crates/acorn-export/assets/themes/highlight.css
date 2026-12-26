@@ -1,0 +1,9 @@
+/* Colors of source code. Each has a contrast of at least 4.5 to 1 on the slide background of every theme. */
+.reveal .hljs-comment, .reveal .hljs-quote { color: light-dark(#5a6570, #a3b5ba); font-style: italic; }
+.reveal .hljs-doctag, .reveal .hljs-keyword, .reveal .hljs-literal, .reveal .hljs-name, .reveal .hljs-selector-tag { color: light-dark(#8a1766, #f7a8d9); }
+.reveal .hljs-addition, .reveal .hljs-regexp, .reveal .hljs-string, .reveal .hljs-template-tag { color: light-dark(#0a5c2b, #a6dd9b); }
+.reveal .hljs-attr, .reveal .hljs-attribute, .reveal .hljs-link, .reveal .hljs-section, .reveal .hljs-title { color: light-dark(#0b4f9e, #90c8ff); }
+.reveal .hljs-built_in, .reveal .hljs-bullet, .reveal .hljs-meta, .reveal .hljs-number, .reveal .hljs-symbol, .reveal .hljs-type, .reveal .hljs-variable { color: light-dark(#7a4100, #f4ca8c); }
+.reveal .hljs-deletion { color: light-dark(#8a1c1c, #ffb1a8); }
+.reveal .hljs-emphasis { font-style: italic; }
+.reveal .hljs-strong { font-weight: 700; }

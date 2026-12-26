@@ -76,5 +76,21 @@
     "organization": "Japan Aerospace Exploration Agency",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "image",
+          "quality": "Bronze"
+        }
+      }
+    ],
+    "portability": "Source",
+    "motivity": "Computational",
+    "autonomy": "Manual",
+    "maturity": 2
   }
 }

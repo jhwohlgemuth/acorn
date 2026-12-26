@@ -2,7 +2,7 @@
   "version": 1,
   "id": "portfolio-review",
   "title": "Portfolio review",
-  "description": "Several projects with contents, a section for each project and closing contacts.",
+  "description": "Several projects: contents and numbers, their ASPECT levels beside a chart, then one project after another with its ASPECT profile, challenge, approach and results below it, and closing contacts and references.",
   "sources": [
     "projects"
   ],
@@ -15,27 +15,52 @@
       "layout": "title",
       "panels": [
         {
-          "content": "identity",
+          "content": "contents"
+        }
+      ]
+    },
+    {
+      "layout": "two-columns",
+      "heading": "The portfolio in numbers",
+      "panels": [
+        {
+          "content": "status-chart"
+        },
+        {
+          "content": "keywords-chart"
+        },
+        {
+          "content": "maturity-chart",
+          "area": "details"
+        },
+        {
+          "content": "funders-chart",
           "area": "details"
         }
       ]
     },
     {
-      "layout": "list",
+      "layout": "two-columns",
+      "heading": "ASPECT of the portfolio",
       "panels": [
         {
-          "content": "contents",
-          "limit": 10
+          "content": "aspect-summary",
+          "heading": "Levels"
+        },
+        {
+          "content": "aspect-chart",
+          "heading": "Average level (0 to 5)",
+          "area": "details"
         }
       ]
     },
     {
-      "layout": "section",
-      "repeat": "each",
+      "layout": "table",
+      "heading": "ASPECT by project",
+      "direction": "down",
       "panels": [
         {
-          "content": "identity",
-          "area": "details"
+          "content": "aspect-projects"
         }
       ]
     },
@@ -45,8 +70,7 @@
       "title": "source",
       "panels": [
         {
-          "content": "summary",
-          "limit": 6
+          "content": "summary"
         },
         {
           "content": "image",
@@ -55,11 +79,63 @@
       ]
     },
     {
-      "layout": "closing",
+      "layout": "two-columns",
+      "heading": "ASPECT",
+      "repeat": "each",
+      "direction": "down",
       "panels": [
         {
-          "content": "contact",
-          "limit": 8
+          "content": "aspect",
+          "heading": "Levels and data"
+        },
+        {
+          "content": "aspect-chart",
+          "heading": "Profile (0 to 5)",
+          "area": "details"
+        }
+      ]
+    },
+    {
+      "layout": "two-columns",
+      "repeat": "each",
+      "direction": "down",
+      "panels": [
+        {
+          "content": "challenge"
+        },
+        {
+          "content": "approach",
+          "area": "details"
+        }
+      ]
+    },
+    {
+      "layout": "two-columns",
+      "repeat": "each",
+      "direction": "down",
+      "panels": [
+        {
+          "content": "achievements"
+        },
+        {
+          "content": "research",
+          "area": "details"
+        }
+      ]
+    },
+    {
+      "layout": "table",
+      "panels": [
+        {
+          "content": "contact"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "references"
         }
       ]
     }

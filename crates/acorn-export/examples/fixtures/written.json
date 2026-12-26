@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "written",
+  "title": "Written",
+  "description": "Source code, formulas and a slide in Markdown.",
+  "sources": ["project"],
+  "slides": [
+    { "layout": "title" },
+    { "layout": "list", "heading": "Agenda", "markdown": "Two steps, then *questions*:\n\n- First, where $E_0 = 2x$\n- Second <!-- .element: class=\"fragment\" -->\n- Third <!-- .element: class=\"fragment\" -->\n\n```python\nprint(\"done\")\n```" },
+    { "layout": "list", "heading": "Formulas", "panels": [{ "content": "mission" }, { "content": "challenge" }] },
+    { "layout": "list", "heading": "Source", "panels": [{ "content": "approach" }] }
+  ]
+}

@@ -7,8 +7,21 @@
 )]
 use super::*;
 
+fn deck(slides: Vec<Slide>) -> Deck {
+    Deck {
+        glossary: Glossary::default(),
+        labels: Vec::new(),
+        language: "en".to_string(),
+        report: Vec::new(),
+        slides,
+        theme: Theme::Dark,
+        title: "Deck".to_string(),
+    }
+}
 fn slide(title: &str, blocks: Vec<Block>) -> Slide {
     Slide {
+        below: false,
+        cites: Vec::new(),
         footer: None,
         layout: Layout::List,
         notes: Vec::new(),
@@ -19,16 +32,6 @@ fn slide(title: &str, blocks: Vec<Block>) -> Slide {
         }]),
         subtitle: None,
         title: title.to_string(),
-    }
-}
-fn deck(slides: Vec<Slide>) -> Deck {
-    Deck {
-        labels: Vec::new(),
-        language: "en".to_string(),
-        report: Vec::new(),
-        slides,
-        theme: Theme::Dark,
-        title: "Deck".to_string(),
     }
 }
 
@@ -70,6 +73,42 @@ fn test_href_accepts_only_absolute_safe_addresses() {
     ] {
         assert!(Href::parse(refused).is_none(), "{refused}");
     }
+}
+#[test]
+fn test_image_data_reads_authored_svg_only_when_it_is_safe() {
+    let read = |root: &str, inner: &str| ImageData::read(format!("<?xml version=\"1.0\"?>\n<svg {root}>{inner}</svg>").into_bytes());
+    let drawing = |svg: &str| ImageData::Drawing(svg.to_string());
+    assert_eq!(
+        read("viewBox=\"0 0 640 360\"", "<path/>"),
+        drawing("<svg width=\"640\" height=\"360\" viewBox=\"0 0 640 360\"><path/></svg>")
+    );
+    for size in [
+        "width=\"210mm\" height=\"297mm\" viewBox=\"0 0 8 6\"",
+        "viewBox=\"0,0,8,6\" width='100%'",
+        "height=\"3\" viewBox=\"0\n0 8 6\"",
+        "width=\"0\" height=\"3\" viewBox=\"0 0 8 6\"",
+    ] {
+        let ImageData::Drawing(svg) = read(size, "<path/>") else {
+            panic!("{size}")
+        };
+        assert!(svg.starts_with("<svg width=\"8\" height=\"6\" viewBox=\"0"), "{svg}");
+        assert_eq!((svg.matches("width=").count(), svg.matches("height=").count()), (1, 1), "{svg}");
+        assert!(svg.ends_with("><path/></svg>"), "{svg}");
+    }
+    assert_eq!(
+        read("width=\"4\" height=\"3\" viewBox=\"0 0 8 6\"", "<path/>"),
+        drawing("<svg width=\"4\" height=\"3\" viewBox=\"0 0 8 6\"><path/></svg>")
+    );
+    let refused = [
+        read("", "<path/>"),
+        read("viewBox=\"0 0 0 0\"", "<path/>"),
+        read("viewBox=\"0 0 8 6\"", "<script>alert(1)</script>"),
+        read("viewBox=\"0 0 8 6\"", "<image href=\"https://example.com/a.png\"/>"),
+        read("viewBox=\"0 0 8 6\" onload=\"alert(1)\"", "<path/>"),
+        ImageData::read(b"GIF89a".to_vec()),
+    ];
+    refused.iter().for_each(|data| assert!(matches!(data, ImageData::Missing(_)), "{data:?}"));
+    assert!(matches!(ImageData::read(b"\x89PNG\r\n\x1a\n<svg".to_vec()), ImageData::Raster(_)));
 }
 #[test]
 fn test_raster_reads_the_type_from_the_bytes() {

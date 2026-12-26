@@ -2,7 +2,7 @@
   "version": 1,
   "id": "project-brief",
   "title": "Project brief",
-  "description": "One project in about ten slides, from its mission to its contact.",
+  "description": "One project in about four slides, from its mission to its contact.",
   "sources": [
     "project"
   ],
@@ -15,6 +15,9 @@
       "layout": "title",
       "panels": [
         {
+          "content": "mission"
+        },
+        {
           "content": "identity",
           "area": "details"
         },
@@ -25,88 +28,53 @@
       ]
     },
     {
-      "layout": "statement",
-      "panels": [
-        {
-          "content": "mission"
-        }
-      ]
-    },
-    {
-      "layout": "statement",
+      "layout": "two-columns",
       "panels": [
         {
           "content": "challenge"
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
+        },
         {
           "content": "approach",
-          "limit": 6
+          "area": "details"
         }
       ]
     },
     {
-      "layout": "list",
+      "layout": "two-columns",
       "panels": [
         {
-          "content": "impact",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
+          "content": "impact"
+        },
         {
           "content": "achievements",
-          "limit": 6
+          "area": "details"
         }
       ]
     },
     {
-      "layout": "list",
+      "layout": "two-columns",
+      "heading": "About the project",
       "panels": [
         {
-          "content": "capabilities",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
+          "content": "capabilities"
+        },
         {
-          "content": "research",
-          "limit": 8
-        }
-      ]
-    },
-    {
-      "layout": "facts",
-      "panels": [
+          "content": "research"
+        },
         {
           "content": "organizations"
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
+        },
         {
           "content": "updates",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "closing",
-      "panels": [
+          "area": "details"
+        },
         {
-          "content": "contact"
+          "content": "contact",
+          "area": "details"
+        },
+        {
+          "content": "references",
+          "area": "details"
         }
       ]
     }

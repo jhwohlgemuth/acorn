@@ -2,7 +2,7 @@
   "version": 1,
   "id": "plan-review",
   "title": "Plan review",
-  "description": "A plan's outcome, remaining phases, blockers and next step.",
+  "description": "A plan's outcome, remaining phases step by step, next step, blockers and risks in a few slides.",
   "sources": [
     "plan"
   ],
@@ -15,6 +15,9 @@
       "layout": "title",
       "panels": [
         {
+          "content": "outcome"
+        },
+        {
           "content": "identity",
           "area": "details"
         }
@@ -22,61 +25,44 @@
     },
     {
       "layout": "list",
-      "panels": [
-        {
-          "content": "outcome"
-        }
-      ]
-    },
-    {
-      "layout": "table",
-      "panels": [
-        {
-          "content": "phases",
-          "limit": 8
-        }
-      ]
-    },
-    {
-      "layout": "facts",
-      "panels": [
-        {
-          "content": "next-phase"
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
-        {
-          "content": "blockers",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "table",
-      "panels": [
-        {
-          "content": "risks",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "list",
-      "panels": [
-        {
-          "content": "acceptance",
-          "limit": 6
-        }
-      ]
-    },
-    {
-      "layout": "list",
+      "direction": "down",
       "panels": [
         {
           "content": "diagrams"
+        }
+      ]
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "progression"
+        }
+      ]
+    },
+    {
+      "layout": "table",
+      "panels": [
+        {
+          "content": "phases"
+        },
+        {
+          "content": "next-phase"
+        }
+      ],
+      "direction": "down"
+    },
+    {
+      "layout": "list",
+      "panels": [
+        {
+          "content": "blockers"
+        },
+        {
+          "content": "risks"
+        },
+        {
+          "content": "acceptance"
         }
       ]
     }

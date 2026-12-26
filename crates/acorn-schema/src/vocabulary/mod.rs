@@ -503,6 +503,7 @@ pub(crate) fn csv(file_name: impl AsRef<str>) -> Vec<Vec<String>> {
 }
 pub(crate) fn from_asset(file_name: &str) -> Option<&'static str> {
     match file_name {
+        | "acronyms.csv" => Some(include_str!("../../assets/constants/acronyms.csv")),
         | "keywords.csv" => Some(include_str!("../../assets/constants/keywords.csv")),
         | "organization.json" => Some(include_str!("../../assets/constants/organization.json")),
         | "partners.csv" => Some(include_str!("../../assets/constants/partners.csv")),

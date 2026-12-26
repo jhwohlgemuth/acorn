@@ -1,4 +1,4 @@
-import { Cartesian3, Color, ConstantProperty, TranslationRotationScale, createOsmBuildingsAsync, type Entity as CesiumEntity, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, SceneMode, Terrain, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
+import { Cartesian3, Color, ConstantProperty, TranslationRotationScale, createOsmBuildingsAsync, type Entity as CesiumEntity, EllipsoidTerrainProvider, GeographicTilingScheme, ImageryLayer, Ion, OpenStreetMapImageryProvider, SceneMode, createWorldTerrainAsync, UrlTemplateImageryProvider, Viewer as CesiumViewer } from "cesium";
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type CesiumComponentRef, Entity, Scene, useCesium, Viewer } from "resium";
@@ -9,7 +9,8 @@ import { LocalCzml } from "./czml";
 import { viewerConstructionFailed, viewerUnavailable } from "./viewer-failure";
 import { Checkbox } from "./components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "./components/ui/radio-group";
-import { configureHome, configureNavigation, fitTilt, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition } from "./home";
+import { configureHome, configureNavigation, fitTilt, focusLocation, ornlLandmarkOrientation, ornlLandmarkPosition, showsLandmark } from "./home";
+import { rememberView, restoreView, savedGlobe, saveGlobe } from "./saved-view";
 
 const layers = [
     { id: "black-marble", label: "Black Marble", detail: "Offline · NASA night imagery" },
@@ -253,7 +254,8 @@ function ViewerWatch({ onViewer }: { onViewer: (viewer: CesiumViewer | null) => 
     return null;
 }
 export function MapView({ state, base, select, error }: { state: State; base: string; select: (id: string) => void; error: (message: string) => void }) {
-    const [layerId, setLayerId] = useState<LayerId>("natural-earth");
+    const [layerId, setLayerId] = useState<LayerId>(() => layers.find((layer) => layer.id === savedGlobe().layer)?.id ?? "natural-earth");
+    useEffect(() => saveGlobe({ layer: layerId }), [layerId]);
     const [ionToken, setIonToken] = useState("");
     const [ionEnabled, setIonEnabled] = useState(false);
     const [buildingsEnabled, setBuildingsEnabled] = useState(false);
@@ -265,6 +267,7 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         setViewer(value);
     }, []);
     const [failed, setFailed] = useState(false);
+    const [overlay, setOverlay] = useState(false);
     // A layout effect, so the listener exists before Resium's async viewer creation can reject in this commit. Only the first
     // construction can fail this way: once a viewer has existed, later rejections are not construction failures.
     useLayoutEffect(() => {
@@ -281,15 +284,28 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         window.addEventListener("unhandledrejection", listener);
         return () => window.removeEventListener("unhandledrejection", listener);
     }, []);
-    const imagery = useMemo(() => createImagery(layerId, base, error), [base, layerId]);
-    const terrain = useMemo(() => new EllipsoidTerrainProvider(), []);
-    const ionTerrain = useMemo(() => {
-        if (!ionEnabled) return undefined;
+    // Resium builds a new viewer, with a new camera, when the basemap or terrain is given as a prop. Changing them on the
+    // viewer itself keeps the location, zoom, tilt and scene mode.
+    useEffect(() => {
+        if (!viewer || viewer.isDestroyed()) return;
+        const layer = createImagery(layerId, base, error);
+        viewer.imageryLayers.add(layer, 0);
+        viewer.scene.requestRender();
+        return () => { if (!viewer.isDestroyed()) viewer.imageryLayers.remove(layer); };
+    }, [viewer, base, layerId]);
+    useEffect(() => (viewer && !viewer.isDestroyed() ? rememberView(viewer) : undefined), [viewer]);
+    useEffect(() => {
+        if (!viewer || viewer.isDestroyed() || !ionEnabled) return;
         Ion.defaultAccessToken = ionToken.trim();
-        const value = Terrain.fromWorldTerrain({ requestVertexNormals: true, requestWaterMask: true });
-        value.errorEvent.addEventListener(() => error("Cesium World Terrain could not load. Check the ion token or disable terrain."));
-        return value;
-    }, [ionEnabled, ionToken]);
+        let cancelled = false;
+        createWorldTerrainAsync({ requestVertexNormals: true, requestWaterMask: true }).then((terrain) => {
+            if (!cancelled && !viewer.isDestroyed()) { viewer.terrainProvider = terrain; viewer.scene.requestRender(); }
+        }).catch(() => { if (!cancelled) error("Cesium World Terrain could not load. Check the ion token or disable terrain."); });
+        return () => {
+            cancelled = true;
+            if (!viewer.isDestroyed()) { viewer.terrainProvider = new EllipsoidTerrainProvider(); viewer.scene.requestRender(); }
+        };
+    }, [viewer, ionEnabled, ionToken]);
     useEffect(() => {
         if (!buildingsEnabled || !viewerRef.current?.cesiumElement) return;
         Ion.defaultAccessToken = ionToken.trim();
@@ -323,21 +339,22 @@ export function MapView({ state, base, select, error }: { state: State; base: st
         if (viewer && chosen) focusLocation(viewer, chosen);
     }, [state.selected, chosen && chosen.latitude, chosen && chosen.longitude]);
     const selectedLayer = layers.find((layer) => layer.id === layerId) ?? layers[0];
+    const landmark = showsLandmark(state, overlay);
     if (failed) return null;
-    return <><LocalCzml viewerRef={viewerRef} /><Viewer ref={viewerRef} full extend={[configureHome, configureNavigation]} animation={false} timeline={false} baseLayer={imagery} terrain={ionTerrain} terrainProvider={ionTerrain ? undefined : terrain}
+    return <><LocalCzml viewerRef={viewerRef} onOverlay={setOverlay} /><Viewer ref={viewerRef} full extend={[configureHome, restoreView, configureNavigation]} animation={false} timeline={false} baseLayer={false}
         baseLayerPicker={false} geocoder={false} homeButton={true} sceneMode={SceneMode.COLUMBUS_VIEW} sceneModePicker={true} navigationHelpButton={false}
         infoBox={false} selectionIndicator={true} fullscreenButton={false} requestRenderMode={true} showRenderLoopErrors={false}
         onSelectedEntityChange={(entity) => { if (entity && viewer && !viewer.isDestroyed() && viewer.entities.contains(entity)) select(entity.id); }}
         >
         <ViewerWatch onViewer={watchViewer} />
         <Scene onRenderError={() => error("WebGL rendering stopped. Use the organization table.")} />
-        <Entity id="ornl-landmark" name="Oak Ridge National Laboratory (ORNL)"
+        {landmark && <Entity id="ornl-landmark" name="Oak Ridge National Laboratory (ORNL)"
             position={ornlLandmarkPosition}
             orientation={ornlLandmarkOrientation}
-            model={{ uri: new URL("Assets/Models/ornl-marker.glb", base).href, minimumPixelSize: 64, scale: 1000, silhouetteColor: Color.WHITE, silhouetteSize: 1 }} />
+            model={{ uri: new URL("Assets/Models/ornl-marker.glb", base).href, minimumPixelSize: 64, scale: 1000, silhouetteColor: Color.WHITE, silhouetteSize: 1 }} />}
     </Viewer>
     {viewer && !viewer.isDestroyed() && <FullscreenButton key="fullscreen" viewer={viewer} />}
-    <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: ACORN (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>
+    {landmark && <p className="map-landmark-credit">ORNL landmark · Visitor Center location. Pin geometry: ACORN (MIT); ORNL oak-leaf artwork belongs to ORNL.</p>}
     {(state.markers.some((marker) => marker.location) || sites.length > 0) && <div className="map-project-legend" aria-label="Map marker legend">
         {state.markers.some((marker) => marker.location) && <>
             <span><i className="map-marker-single" aria-hidden="true" />One project or added location</span>

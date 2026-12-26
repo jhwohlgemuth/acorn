@@ -177,7 +177,7 @@ try {
     await local.getByText("Sample data", { exact: true }).waitFor();
     assert.equal(await page.locator(".bucket-sources:not(.local-sources) .bucket-source").count(), 2, "The sample keeps loaded buckets");
     assert.equal(await page.getByRole("button", { name: "Try Sample Data", exact: true }).count(), 0);
-    await local.getByRole("button", { name: "Remove sample data", exact: true }).click();
+    await local.getByRole("button", { name: "Remove", exact: true }).click();
     await local.waitFor({ state: "detached" });
     assert.equal(await rows.count(), 2);
     await page.getByRole("button", { name: "Try Sample Data", exact: true }).waitFor();
@@ -189,6 +189,31 @@ try {
     await persisted(1);
     await page.reload();
     await github.waitFor();
+    assert.equal(await rows.count(), 1);
+    // So does a project created from a template, which the browser holds the only copy of.
+    await page.getByRole("button", { name: /Start from template/ }).click();
+    await page.getByRole("region", { name: "Project templates" }).getByRole("button", { name: /Single activity/ }).click();
+    await page.getByRole("button", { name: "Create from template" }).click();
+    await page.waitForURL(/\/review(?:\?|$)/);
+    await page.locator(".sidebar-session").getByText("2 activities · 3 files", { exact: true }).waitFor();
+    await persisted(1);
+    await page.locator('nav a[title="Home"]').click();
+    await page.reload();
+    await local.getByText("Single activity", { exact: true }).waitFor();
+    assert.equal(await page.locator(".bucket-sources:not(.local-sources) .bucket-source").count(), 1, "A template project keeps loaded buckets");
+    await page.locator(".saved-note").getByText(/2 sources/).waitFor();
+    // The only copy of a project is deleted only after a second, clearly named choice.
+    const asked = page.getByRole("dialog", { name: "Delete Single activity?" });
+    await local.getByRole("button", { name: /^Remove/ }).click();
+    await asked.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Keep", "the safe choice has focus");
+    await page.keyboard.press("Escape");
+    await asked.waitFor({ state: "detached" });
+    await page.waitForFunction(() => document.activeElement?.id === "remove-source-single-activity");
+    await local.getByText("Single activity", { exact: true }).waitFor();
+    await local.getByRole("button", { name: /^Remove/ }).click();
+    await asked.getByRole("button", { name: "Delete project" }).click();
+    await local.waitFor({ state: "detached" });
     assert.equal(await rows.count(), 1);
     await github.getByRole("button", { name: "Remove bucket", exact: true }).click();
     await page.locator(".sidebar-session").getByText("0 activities · 0 files", { exact: true }).waitFor();

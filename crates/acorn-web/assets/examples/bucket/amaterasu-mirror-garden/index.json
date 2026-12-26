@@ -79,5 +79,21 @@
     "organization": "Kyoto University",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Synthetic": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "image",
+          "quality": "Silver"
+        }
+      }
+    ],
+    "portability": "Installable",
+    "motivity": "Perceptive",
+    "autonomy": "MachineAssisted",
+    "maturity": 4
   }
 }

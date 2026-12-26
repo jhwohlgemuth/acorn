@@ -3,9 +3,13 @@
 //! A source is projected into a [`Draft`], its diagrams are drawn by the host, a [`Template`] arranges the finished
 //! [`Content`] into a [`Deck`], and [`Deck::to_reveal`] writes one HTML file.
 pub mod activity;
+pub mod chart;
 pub mod diagram;
+pub mod glossary;
 pub mod markdown;
 pub mod planning;
+pub mod plugin;
+pub mod references;
 pub mod reveal;
 pub mod template;
 use crate::util::constants::{MAX_DECK_BYTES, MAX_SLIDES, SAFE_SCHEMES};
@@ -17,9 +21,13 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub use activity::ActivitySource;
+pub use chart::{Amount, Chart, ChartKind, Profile};
 pub use diagram::{Drawing, Language, Owner, Request, SavedFile};
+pub use glossary::Glossary;
 pub use planning::PlanSource;
-pub use reveal::{Notes, Presentation, Runtime, RuntimeFiles, Theme};
+pub use plugin::{Extension, Plugin, Plugins};
+pub use references::Reference;
+pub use reveal::{Notes, Presentation, Runtime, RuntimeFile, Theme};
 pub use template::Template;
 
 /// Where a panel sits on its slide.
@@ -39,20 +47,40 @@ pub enum Area {
 /// One piece of slide content; text is always data and never markup.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Block {
+    /// Amounts by category.
+    Chart(Chart),
     /// Preformatted text.
-    Code(String),
+    Code {
+        /// Language the author named, in lower case.
+        language: Option<String>,
+        /// Source text.
+        text: String,
+    },
     /// Labelled values.
     Facts(Vec<Fact>),
     /// An image or its labelled placeholder.
     Image(Image),
     /// List items in reading order; nesting is given by [`Item::depth`].
     List(Vec<Item>),
+    /// Markdown a slide template brings, checked by [`markdown::check`].
+    Markdown(String),
     /// A paragraph.
     Paragraph(Vec<Run>),
     /// A quotation.
     Quote(Vec<Run>),
+    /// Works that the slides name, by number.
+    References(Vec<Reference>),
+    /// Steps in the order they are taken.
+    Steps(Vec<Step>),
     /// A heading inside a panel.
     Subheading(Vec<Run>),
+    /// A table whose rows each start with the rose of an ASPECT profile.
+    Profiles {
+        /// Header cells, the first for the roses.
+        header: Vec<Vec<Run>>,
+        /// Body rows.
+        rows: Vec<Profile>,
+    },
     /// A table with a header row.
     Table {
         /// Header cells.
@@ -75,8 +103,11 @@ pub enum DeckError {
         /// Rendered size in bytes.
         size: usize,
     },
+    /// An added plugin file cannot be used.
+    #[error("{0}")]
+    Plugin(String),
     /// The RevealJS files are not the pinned release.
-    #[error("The RevealJS file {0} is not the pinned release")]
+    #[error("The RevealJS file {0} is missing or not the pinned release")]
     Runtime(String),
     /// The selection cannot become a presentation.
     #[error("{0}")]
@@ -88,7 +119,7 @@ pub enum DeckError {
 /// Image data, or the reason there is none.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ImageData {
-    /// A checked diagram drawing.
+    /// A checked SVG: a diagram drawing or an authored image.
     Drawing(String),
     /// No usable image; the text says why.
     Missing(String),
@@ -108,6 +139,18 @@ pub enum Key {
     /// Approach of a project.
     #[display("approach")]
     Approach,
+    /// ASPECT levels and data of a project.
+    #[display("aspect")]
+    Aspect,
+    /// ASPECT levels as a rose: those of a project, or the averages of several.
+    #[display("aspect-chart")]
+    AspectChart,
+    /// ASPECT levels of several projects in one table.
+    #[display("aspect-projects")]
+    AspectProjects,
+    /// Range and average of the ASPECT levels of several projects.
+    #[display("aspect-summary")]
+    AspectSummary,
     /// Blocked phases or child plans.
     #[display("blockers")]
     Blockers,
@@ -138,6 +181,12 @@ pub enum Key {
     /// Diagram files owned by a plan.
     #[display("diagrams")]
     Diagrams,
+    /// Projects by funder.
+    #[display("funders-chart")]
+    FundersChart,
+    /// Remaining hours of each child plan of an Epic.
+    #[display("hours-chart")]
+    HoursChart,
     /// Status and other facts for a title slide.
     #[display("identity")]
     Identity,
@@ -147,6 +196,12 @@ pub enum Key {
     /// Impact of a project.
     #[display("impact")]
     Impact,
+    /// Projects by keyword.
+    #[display("keywords-chart")]
+    KeywordsChart,
+    /// Projects by the maturity of their technology.
+    #[display("maturity-chart")]
+    MaturityChart,
     /// Mission of a project.
     #[display("mission")]
     Mission,
@@ -162,12 +217,21 @@ pub enum Key {
     /// Remaining phases by status.
     #[display("phases")]
     Phases,
+    /// Remaining phases in the order they are done, one step at a time.
+    #[display("progression")]
+    Progression,
+    /// Publications, datasets, books, patents and software that projects name.
+    #[display("references")]
+    References,
     /// Research focus and areas.
     #[display("research")]
     Research,
     /// Risks of a plan.
     #[display("risks")]
     Risks,
+    /// Projects by status.
+    #[display("status-chart")]
+    StatusChart,
     /// Mission and impact together, for one-slide summaries.
     #[display("summary")]
     Summary,
@@ -242,6 +306,10 @@ pub enum Style {
     Code,
     /// Emphasized text.
     Emphasis,
+    /// TeX formula on lines of its own.
+    Formula,
+    /// TeX formula within a line.
+    Math,
     /// Unstyled text.
     #[default]
     Plain,
@@ -267,6 +335,8 @@ pub struct Content<P = Block> {
 /// Ordered slides of one presentation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Deck {
+    /// Terms on the slides, with their meanings.
+    pub glossary: Glossary,
     /// Labels shown on every slide.
     pub labels: Vec<String>,
     /// Language of the deck text, as a BCP 47 tag.
@@ -302,6 +372,8 @@ pub struct Footer {
 /// Content of one project, plan or Epic.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Group<P = Block> {
+    /// Keys of the references the source names.
+    pub cites: Vec<String>,
     /// Text for the speaker, authored with the source.
     pub notes: Vec<String>,
     /// Where the source came from, such as a path; shown only in speaker notes.
@@ -384,6 +456,10 @@ pub struct Section<P = Block> {
 /// One slide.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Slide {
+    /// Whether the slide adds detail under the one before it, reached by moving down instead of right.
+    pub below: bool,
+    /// Keys of the references that the slide's project names, for the numbers after its title.
+    pub cites: Vec<String>,
     /// Footer band text.
     pub footer: Option<Footer>,
     /// Arrangement.
@@ -397,6 +473,20 @@ pub struct Slide {
     /// Title; the slide's only level-two heading.
     pub title: String,
 }
+/// One step of a plan.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Step {
+    /// What it achieves.
+    pub detail: Vec<Run>,
+    /// What it waits for.
+    pub needs: Vec<Run>,
+    /// Place in the order, from one.
+    pub number: usize,
+    /// Status and size.
+    pub state: String,
+    /// Name.
+    pub title: String,
+}
 /// Whether optional content is projected.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Detail {
@@ -406,23 +496,31 @@ pub enum Detail {
     /// Include the content.
     Include,
 }
+/// A piece of projected content, before or after diagrams are drawn.
+pub trait Piece: Clone {
+    /// The block, unless it is a diagram still to be drawn.
+    fn block(&self) -> Option<&Block>;
+}
 /// Projected content whose diagrams still have to be drawn.
 pub type Draft = Content<Part>;
 impl Block {
     /// Every run of text in the block, in reading order.
     pub fn runs(&self) -> Vec<&Run> {
         match self {
-            | Self::Code(_) | Self::Image(_) => Vec::new(),
+            | Self::Chart(_) | Self::Code { .. } | Self::Image(_) | Self::Markdown(_) | Self::References(_) => Vec::new(),
             | Self::Facts(facts) => facts.iter().flat_map(|fact| &fact.value).collect(),
             | Self::List(items) => items.iter().flat_map(|item| &item.text).collect(),
             | Self::Paragraph(runs) | Self::Quote(runs) | Self::Subheading(runs) => runs.iter().collect(),
+            | Self::Profiles { header, rows } => header.iter().chain(rows.iter().flat_map(|row| &row.cells)).flatten().collect(),
+            | Self::Steps(steps) => steps.iter().flat_map(|step| step.detail.iter().chain(&step.needs)).collect(),
             | Self::Table { header, rows } => header.iter().chain(rows.iter().flatten()).flatten().collect(),
         }
     }
     /// Plain text of the block, with labels, alternative text and captions.
     pub fn text(&self) -> String {
         match self {
-            | Self::Code(text) => text.clone(),
+            | Self::Chart(chart) => chart.text(),
+            | Self::Code { text, .. } | Self::Markdown(text) => text.clone(),
             | Self::Facts(facts) => {
                 let lines: Vec<String> = facts.iter().map(|fact| format!("{}: {}", fact.label, Run::text(&fact.value))).collect();
                 lines.join("\n")
@@ -430,6 +528,16 @@ impl Block {
             | Self::Image(image) => image.caption.clone().unwrap_or_else(|| image.alt.clone()),
             | Self::List(items) => items.iter().map(|item| Run::text(&item.text)).collect::<Vec<_>>().join("\n"),
             | Self::Paragraph(runs) | Self::Quote(runs) | Self::Subheading(runs) => Run::text(runs),
+            | Self::References(references) => {
+                let lines = references.iter().map(|reference| format!("{}. {}", reference.number, reference.text()));
+                lines.collect::<Vec<_>>().join("\n")
+            }
+            | Self::Profiles { header, rows } => {
+                let line = |cells: &[Vec<Run>]| cells.iter().map(|cell| Run::text(cell)).collect::<Vec<_>>().join(" | ");
+                let named = once(line(header.get(1..).unwrap_or_default()));
+                named.chain(rows.iter().map(|row| line(&row.cells))).collect::<Vec<_>>().join("\n")
+            }
+            | Self::Steps(steps) => steps.iter().map(Step::text).collect::<Vec<_>>().join("\n"),
             | Self::Table { header, rows } => {
                 let line = |cells: &Vec<Vec<Run>>| cells.iter().map(|cell| Run::text(cell)).collect::<Vec<_>>().join(" | ");
                 once(header).chain(rows).map(line).collect::<Vec<_>>().join("\n")
@@ -446,6 +554,7 @@ impl Content<Part> {
             .filter_map(|request| request.failure(drawings))
             .collect::<Vec<_>>();
         let finish = |group: Group<Part>| Group {
+            cites: group.cites,
             notes: group.notes,
             origin: group.origin,
             sections: group.sections.into_iter().map(|section| section.finish(drawings)).collect(),
@@ -479,6 +588,27 @@ impl Content<Part> {
     }
 }
 impl Deck {
+    /// The slides a presenter goes through.
+    /// The plugin that shows steps one at a time needs one slide for all of them, where a list of them can take several.
+    pub fn presented(self, plugins: &Plugins) -> Self {
+        let stepped = plugins.builtin.contains(&Plugin::Sequence);
+        let slides = self.slides.into_iter().fold(Vec::new(), |mut slides: Vec<Slide>, slide| {
+            match slides.last_mut() {
+                | Some(last) if stepped && slide.continues_steps(last) => {
+                    last.title = last.steps_title().to_string();
+                    let panels = last.panels.iter_mut().zip(slide.panels);
+                    panels.for_each(|(panel, more)| panel.blocks.extend(more.blocks));
+                }
+                | _ => slides.push(slide),
+            }
+            slides
+        });
+        Self { slides, ..self }
+    }
+    /// Slides by topic: each one starts with the slide reached by moving right, then the detail below it.
+    pub fn topics(&self) -> impl Iterator<Item = &[Slide]> {
+        self.slides.chunk_by(|_, next| next.below)
+    }
     /// Check the rules every renderer relies on.
     pub fn validate(&self) -> Result<(), DeckError> {
         let untitled = self.slides.iter().position(|slide| slide.title.trim().is_empty());
@@ -509,6 +639,12 @@ impl Fact {
             label: label.into(),
             value: Run::plain(value),
         }
+    }
+}
+impl Group {
+    /// Text of the content, piece by piece.
+    fn texts(&self) -> Vec<String> {
+        self.sections.iter().flat_map(|section| &section.parts).map(Block::text).collect()
     }
 }
 impl<P> Group<P> {
@@ -549,6 +685,31 @@ impl Image {
         }
     }
 }
+impl ImageData {
+    /// Read an authored PNG, JPEG, WebP or SVG image by its content, or say why it cannot be shown.
+    ///
+    /// An SVG must pass the same check as a diagram drawing, so it cannot run or load anything.
+    /// ### Example
+    /// ```rust
+    /// use acorn_export::deck::ImageData;
+    ///
+    /// let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><path d="M0 0h16"/></svg>"#;
+    /// assert!(matches!(ImageData::read(svg.into()), ImageData::Drawing(_)));
+    /// assert!(matches!(ImageData::read(b"GIF89a".to_vec()), ImageData::Missing(_)));
+    /// ```
+    pub fn read(bytes: Vec<u8>) -> Self {
+        let svg = core::str::from_utf8(&bytes)
+            .ok()
+            .filter(|text| text.contains("<svg"))
+            .map(diagram::picture);
+        match (svg, Raster::new(bytes)) {
+            | (_, Some(raster)) => Self::Raster(raster),
+            | (Some(Ok(svg)), None) => Self::Drawing(svg),
+            | (None, None) => Self::Missing("it is not a PNG, JPEG, WebP or SVG image".to_string()),
+            | (Some(Err(reason)), None) => Self::Missing(reason),
+        }
+    }
+}
 impl Item {
     /// A top-level bullet with plain text.
     pub fn bullet(text: impl Into<String>) -> Self {
@@ -561,6 +722,19 @@ impl Item {
 impl From<Block> for Part {
     fn from(value: Block) -> Self {
         Self::Block(value)
+    }
+}
+impl Piece for Block {
+    fn block(&self) -> Option<&Block> {
+        Some(self)
+    }
+}
+impl Piece for Part {
+    fn block(&self) -> Option<&Block> {
+        match self {
+            | Self::Block(block) => Some(block),
+            | Self::Diagram(_) => None,
+        }
     }
 }
 impl Raster {
@@ -616,6 +790,42 @@ impl Section<Part> {
             parts,
         };
         Some(section).filter(|section| !section.parts.is_empty())
+    }
+}
+impl Slide {
+    /// Whether the slide only goes on with the steps of the slide before it.
+    fn continues_steps(&self, before: &Self) -> bool {
+        let next = before.steps().and_then(|steps| steps.last().map(|step| step.number.saturating_add(1)));
+        let first = self.steps().and_then(|steps| steps.first().map(|step| step.number));
+        self.below && next.is_some() && first == next
+    }
+    /// The steps of a slide that has nothing else.
+    fn steps(&self) -> Option<Vec<&Step>> {
+        let steps = |block: &'_ Block| matches!(block, Block::Steps(_));
+        let only = self.panels.len() == 1 && self.panels.iter().flat_map(|panel| &panel.blocks).all(steps);
+        let blocks = self.panels.iter().flat_map(|panel| &panel.blocks);
+        let found = blocks.flat_map(|block| match block {
+            | Block::Steps(steps) => steps.iter().collect(),
+            | _ => Vec::new(),
+        });
+        only.then(|| found.collect())
+    }
+    /// The title without the number of a slide that others continue, such as `(1 of 2)`.
+    fn steps_title(&self) -> &str {
+        let numbered = self
+            .title
+            .rsplit_once(" (")
+            .filter(|(_, number)| number.ends_with(')') && number.contains(" of "));
+        numbered.map_or(self.title.as_str(), |(title, _)| title)
+    }
+}
+impl Step {
+    /// The step in words.
+    pub fn text(&self) -> String {
+        let needs = if self.needs.is_empty() { "" } else { " Needs: " };
+        let Self { number, state, title, .. } = self;
+        let (detail, waits) = (Run::text(&self.detail), Run::text(&self.needs));
+        format!("{number}. {title} ({state}) {detail}{needs}{waits}").trim_end().to_string()
     }
 }
 /// A report entry for content that is not on any slide.

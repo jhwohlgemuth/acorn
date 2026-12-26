@@ -66,7 +66,7 @@ try {
         const errors = [], external = [];
         page.on("pageerror", error => errors.push(error.message));
         page.on("response", response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
-        // Catalog model requests: the manifest and GLBs under Assets/Models, apart from the always-shown ORNL pin.
+        // Catalog model requests: the manifest and GLBs under Assets/Models, apart from the ORNL pin an empty globe shows.
         const modelRequests = [];
         page.on("request", request => { const path = new URL(request.url()).pathname; if (path.includes("/Assets/Models/") && !path.endsWith("/ornl-marker.glb")) modelRequests.push(path.slice(path.indexOf("/Assets/Models/"))); });
         await page.route("**/*", route => {

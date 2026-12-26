@@ -14,6 +14,7 @@ import {mount} from './map.js';
 window.events=[];
 window.bridge=mount(document.getElementById('geospatial-map'),{version:1,projects:[],markers:[],selected:null,theme:'dark'},event=>window.events.push(event));
 </script></html>`;
+const emptyState = { version: 1, projects: [], markers: [], sites: [], selected: null, theme: "dark" };
 const types = { ".css": "text/css", ".glb": "model/gltf-binary", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".wasm": "application/wasm" };
 const server = createServer(async (request, response) => {
     const pathname = new URL(request.url, "http://localhost").pathname.replace(/^\/acorn\//, "/");
@@ -49,6 +50,22 @@ try {
         await page.getByText("ORNL landmark", { exact: false }).waitFor();
         await page.waitForTimeout(1500);
         await page.screenshot({ path: resolve(output, prefix === "/" ? "root.png" : "subpath.png") });
+        // The pin and its credit leave once the user adds anything, and return when the globe is empty again.
+        const credit = page.locator(".map-landmark-credit");
+        const project = { id: "project", title: "Fixture project", activity_count: 1 };
+        const marker = { id: "https://ror.org/01qz5mb56", name: "Fixture", references: 1, project_ids: [], location: { latitude: 47, longitude: 8, country: "Switzerland" } };
+        const site = { id: "site:fixture", title: "Fixture site", latitude: 47, longitude: 8 };
+        for (const added of [{ projects: [project] }, { markers: [marker] }, { sites: [site] }]) {
+            await page.evaluate(state => window.bridge.update(state), { ...emptyState, ...added });
+            await credit.waitFor({ state: "detached" });
+            await page.evaluate(state => window.bridge.update(state), emptyState);
+            await credit.waitFor();
+        }
+        await page.locator(".map-czml input[type=file]").setInputFiles({ name: "site.czml", mimeType: "application/json", buffer: Buffer.from(JSON.stringify([{ id: "document", version: "1.0" }, { id: "point", position: { cartographicDegrees: [8, 47, 0] }, point: { pixelSize: 9 } }])) });
+        await credit.waitFor({ state: "detached" });
+        await page.screenshot({ path: resolve(output, prefix === "/" ? "root-overlay.png" : "subpath-overlay.png") });
+        await page.locator(".map-czml").getByRole("button", { name: "Clear overlay" }).click();
+        await credit.waitFor();
         assert.deepEqual(await page.evaluate(() => window.events), []);
         await page.evaluate(() => window.bridge.dispose());
         assert.equal(await page.locator("canvas").count(), 0);
@@ -56,7 +73,7 @@ try {
         assert.deepEqual(external, []);
         await page.close();
     }
-    console.log("ORNL landmark: root/subpath GLB loading, rendering, attribution, offline requests and disposal passed.");
+    console.log("ORNL landmark: root/subpath GLB loading, rendering, attribution, removal once content is added, offline requests and disposal passed.");
 } finally {
     await browser?.close();
     server.close();

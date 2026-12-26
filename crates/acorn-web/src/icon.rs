@@ -20,6 +20,7 @@ pub(crate) enum IconName {
     Database,
     Diff,
     Docs,
+    Dots,
     Download,
     DroneFront,
     DroneTop,
@@ -36,6 +37,7 @@ pub(crate) enum IconName {
     FontBig,
     FontSmall,
     Format,
+    Formula,
     Globe,
     Graph,
     GraphContributor,
@@ -47,6 +49,7 @@ pub(crate) enum IconName {
     Info,
     Link,
     List,
+    Markdown,
     Maximize,
     Menu,
     Minimize,
@@ -55,6 +58,7 @@ pub(crate) enum IconName {
     Pause,
     Planning,
     Play,
+    Pointer,
     Portfolio,
     Reset,
     Rows,
@@ -109,6 +113,7 @@ impl IconName {
             }
             | Self::Diff => r#"<path class="s" d="M18 3v18M6 8V3M3 6l3-3 3 3M3 18l3 3 3-3M6 21v-5M15 7h6M15 17h6" />"#,
             | Self::Docs => r#"<path class="s" d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z" />"#,
+            | Self::Dots => r#"<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="19" r="1.4"/>"#,
             | Self::Download => {
                 r#"<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />"#
             }
@@ -135,6 +140,7 @@ impl IconName {
             | Self::FontBig => r#"<path class="s" d="M2 19 8 5l6 14M4 14h8M18 18V7m-3 3 3-3 3 3"/>"#,
             | Self::FontSmall => r#"<path class="s" d="M2 19 8 5l6 14M4 14h8M18 7v11m-3-3 3 3 3-3"/>"#,
             | Self::Format => r#"<path d="M3 5h18M11 10h10M11 14h10M3 19h18M3 9l4 3-4 3"/>"#,
+            | Self::Formula => r#"<path d="M18 5H6l6 7-6 7h12"/>"#,
             | Self::Globe => {
                 r#"<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5" />
       <ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.5" />
@@ -162,6 +168,7 @@ impl IconName {
                 r#"<path d="m10 13 4-4m-6 6-2 2a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m4 1 2-2a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0"/>"#
             }
             | Self::List => r#"<path class="s" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />"#,
+            | Self::Markdown => r#"<path d="M3 17V7l4 5 4-5v10M17.500 7v10m-3.500-3.500 3.500 3.500 3.500-3.500"/>"#,
             | Self::Maximize => r#"<path class="s" d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" />"#,
             | Self::Menu => r#"<path class="s" d="M4 6h16M4 12h16M4 18h16" />"#,
             | Self::Minimize => r#"<path class="s" d="M3 8h5V3m13 5h-5V3M3 16h5v5m13-5h-5v5" />"#,
@@ -177,6 +184,7 @@ impl IconName {
                 r#"<path class="s" d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path class="s" d="m7 12 1.5 1.5L11 11m2 1h4m-10 4.5h10"/>"#
             }
             | Self::Play => r#"<path class="s" d="m8 4 12 8-12 8Z" />"#,
+            | Self::Pointer => r#"<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/>"#,
             | Self::Portfolio => {
                 r#"<rect class="s" x="3" y="3" width="7" height="7" rx="1" />
       <rect class="s" x="14" y="3" width="7" height="7" rx="1" />
@@ -234,6 +242,7 @@ impl IconName {
             | Self::Copy => Some("content_copy"),
             | Self::Database => Some("storage"),
             | Self::Diff => Some("difference"),
+            | Self::Dots => Some("more_vert"),
             | Self::Download => Some("file_download"),
             | Self::Expand => Some("unfold_more"),
             | Self::External => Some("launch"),
@@ -263,6 +272,7 @@ impl IconName {
             | Self::Pause => Some("pause"),
             | Self::Planning => Some("topic"),
             | Self::Play => Some("play_arrow"),
+            | Self::Pointer => Some("my_location"),
             | Self::Portfolio => Some("grid_view"),
             | Self::Reset => Some("autorenew"),
             | Self::Search => Some("search"),
@@ -279,7 +289,15 @@ impl IconName {
             | Self::X => Some("close"),
             | Self::ZoomIn => Some("zoom_in"),
             | Self::ZoomOut => Some("zoom_out"),
-            | Self::Bot | Self::Columns | Self::DroneFront | Self::DroneTop | Self::Rows | Self::Save | Self::Unknown => None,
+            | Self::Bot
+            | Self::Columns
+            | Self::DroneFront
+            | Self::DroneTop
+            | Self::Formula
+            | Self::Markdown
+            | Self::Rows
+            | Self::Save
+            | Self::Unknown => None,
         }
     }
 }

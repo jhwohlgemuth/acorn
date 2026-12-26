@@ -57,6 +57,10 @@ fn test_diagram_accept_refuses_anything_that_runs_or_loads() {
         wrap("<script>alert(1)</script>"),
         wrap("<g onclick=\"alert(1)\"/>"),
         wrap("<image href=\"https://example.com/a.png\"/>"),
+        wrap("<image href=\"data:image/svg+xml;base64,PHN2Zy8+\"/>"),
+        wrap("<image href=\"data:image/png;base64,iVBORw0KGgo=\" onload=\"alert(1)\"/>"),
+        wrap("<image href=\"data:image/png;base64,iVBORw0KGgo=\" style=\"fill:url(https://example.com/a)\"/>"),
+        wrap("<use href=\"data:image/png;base64,iVBORw0KGgo=\"/>"),
         wrap("<a href=\"javascript:alert(1)\"><text>x</text></a>"),
         wrap("<use xlink:href=\"https://example.com/a.svg#b\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"/>"),
         wrap("<style>@import 'https://example.com/a.css';</style>"),
@@ -87,6 +91,8 @@ fn test_diagram_accept_refuses_anything_that_runs_or_loads() {
     }
     let internal = wrap("<style>.a&gt;.b{marker-end:url(#arrow)}</style><use href=\"#a\"/><rect fill=\"url('#b')\"/>");
     assert!(request("box").accept(&internal, "x.svg").is_ok());
+    let embedded = wrap("<image width=\"4\" href=\"data:image/png;base64,iVBORw0KGgo=\"/>");
+    assert!(request("box").accept(&embedded, "x.svg").is_ok());
 }
 #[test]
 fn test_diagram_list_in_appends_once_and_keeps_the_record() {

@@ -20,7 +20,7 @@ body{background:#fff;color:#1b1b1b}
 .specimen .catalog-item>:is(button,.status,.badge,.source-feedback,.sample-panel){align-self:flex-start}
 .specimen .catalog-item>p{padding:0;margin:0}
 .specimen .catalog-item:has(.vocabulary-choices,.skip-check-choices,.result-filters,.grid-accent-choices){align-items:flex-start}
-.specimen p{margin:0;padding:0 16px 12px}
+.specimen p:not(.aspect-popup p){margin:0;padding:0 16px 12px}
 .specimen .workspace{min-height:0;padding:18px}
 .specimen .card{margin:0}
 .specimen .nav-item{max-width:220px}
@@ -46,7 +46,10 @@ body{background:#fff;color:#1b1b1b}
 .specimen .workspace .oakley{--oakley-ink:#00662c}
 .specimen .workspace[data-theme=dark] .oakley{--oakley-ink:#98c379}
 .specimen .workspace[data-theme=uswds] .oakley{--oakley-ink:#005ea2}
-.specimen .sample-oakley-launcher{display:inline-flex;align-items:center;justify-content:center;width:58px;height:58px;padding:0;border:2px solid #00662c;border-radius:50%;background:transparent;box-shadow:none}
+.specimen .sample-oakley-launcher{display:inline-flex;align-items:center;justify-content:center;width:77px;height:77px;padding:0;border:2px solid #00662c;border-radius:50%;background:transparent;box-shadow:none}
+.specimen .sample-oakley-launcher svg{width:65px;height:65px;transform-origin:50% 100%;transition:transform .18s ease}
+.specimen .sample-oakley-launcher:is(:hover,:focus-visible) svg{transform:scale(1.12)}
+@media(prefers-reduced-motion:reduce){.specimen .sample-oakley-launcher svg{transform:none!important;transition:none}}
 .specimen .workspace[data-theme=dark] .sample-oakley-launcher{border-color:#98c379}
 .specimen .workspace[data-theme=uswds] .sample-oakley-launcher{border-color:#005ea2;border-radius:50%!important}
 .specimen .workspace[data-theme=retro] .oakley{--oakley-ink:#2c3618}

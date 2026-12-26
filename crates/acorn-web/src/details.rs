@@ -1,6 +1,6 @@
 use crate::location::annotate;
 use crate::media::ImageCarousel;
-use crate::planning;
+use crate::planning::{self, detail::render::Passages};
 use crate::presentations::PresentationButton;
 use crate::results::ResultView;
 use crate::script;
@@ -10,6 +10,7 @@ use crate::tabs::{TabItem, TabPanels, Tabs};
 use crate::ui::{Icon, Route, ScrollTopButton, SegmentedChoice};
 use acorn_core::util::MimeType;
 use acorn_schema::planning::Plan;
+use acorn_schema::standard::rads::aspect::{AspectAttribute, AspectFramework, Data};
 use acorn_web::research_index::Project;
 use acorn_web::{
     deck::DeckSelection,
@@ -25,6 +26,7 @@ use bon::Builder;
 use case::CaseExt;
 use dioxus::prelude::*;
 use serde_json::Value;
+use strum::IntoEnumIterator;
 
 /// Element ID of the full-screen button over the drawer's images, refocused when the slideshow closes.
 const EXPAND_ID: &str = "details-images-expand";
@@ -234,6 +236,7 @@ fn ActivityOverview(value: Value) -> Element {
             div { dt { "Type" } dd { "{session::activity_type(&value)}" } }
             div { dt { "Status" } dd { "{session::activity_status(&value)}" } }
         }
+        if let Some(aspect) = value.get("aspect") { AspectProfile { aspect: aspect.clone() } }
         for (field, label, icon) in [("contributors", "Contributors", "users"), ("organizations", "Organizations", "globe")] {
             section { h3 { class: "details-section-title", Icon { name: icon } "{label}" span { class: "badge", "{session::many(&value[\"meta\"][field]).len()}" } }
                 ul { class: "details-entities", for entity in session::many(metadata(&value, field)) {
@@ -273,8 +276,8 @@ fn ActivityOverview(value: Value) -> Element {
                                 Icon { name: match name { "mission" => "compass", "challenge" => "alert", "approach" => "list", "impact" => "chart", _ => "book" } }
                                 "{acorn_web::presentation::label(name)}"
                             }
-                            if list { ul { class: "details-narrative-list", for paragraph in paragraphs { li { "{paragraph}" } } } }
-                            else { for paragraph in paragraphs { p { class: if name == "mission" { "details-description details-lead" } else { "details-description" }, "{paragraph}" } } }
+                            if list { ul { class: "details-narrative-list", for paragraph in paragraphs { li { Passages { text: paragraph.to_owned() } } } } }
+                            else { for paragraph in paragraphs { Passages { text: paragraph.to_owned(), class: if name == "mission" { "details-description details-lead" } else { "details-description" } } } }
                         }
                     }
                 }
@@ -300,6 +303,88 @@ fn ActivityOverview(value: Value) -> Element {
                 if let Some(email) = contact["email"].as_str() { if !email.is_empty() { p { a { href: "mailto:{email}", "{email}" } } } }
             }
         } }
+    }
+}
+/// ASPECT levels beside the rose chart that presentations and exports draw, then the data the technology uses.
+///
+/// Pointing at a quarter, tapping it or moving the focus to it explains its level and marks its row in the legend; pointing at a row marks
+/// its quarter.
+#[component]
+fn AspectProfile(aspect: Value) -> Element {
+    // The marked attribute, and whether its popup is open.
+    let mut marked = use_signal(|| None::<(AspectAttribute, bool)>);
+    let aspect = serde_json::from_value::<AspectFramework>(aspect).unwrap_or_default();
+    let levels = aspect.levels();
+    let data = aspect.data.iter().flatten().filter_map(Data::summary).collect::<Vec<_>>();
+    let is_marked = |attribute: AspectAttribute| marked().is_some_and(|(shown, _)| shown == attribute);
+    let level_of = |attribute: AspectAttribute| levels.iter().find(|level| level.attribute == attribute);
+    // A finger that is lifted leaves too, and the popup it opened has to stay.
+    let unmark = move |event: Event<PointerData>| {
+        if event.pointer_type() == "mouse" {
+            marked.set(None);
+        }
+    };
+    let popup = marked().filter(|(_, open)| *open).map(|(attribute, _)| (attribute, level_of(attribute)));
+    rsx! {
+        if !levels.is_empty() || !data.is_empty() {
+            section { class: "details-aspect",
+                h3 { class: "details-section-title", Icon { name: "chart" } "ASPECT profile" }
+                div { class: "aspect-profile", style: "--aspect-disc:{AspectAttribute::DISC_COLOR}",
+                    if !levels.is_empty() {
+                        div { class: "aspect-figure", onpointerleave: unmark, onfocusout: move |_| marked.set(None),
+                            svg { class: "aspect-rose", view_box: AspectAttribute::VIEW_BOX, role: "group", "aria-label": "ASPECT rose chart", "data-marked": marked().is_some(),
+                                circle { r: "{AspectAttribute::DISC_RADIUS}" }
+                                for attribute in AspectAttribute::iter() {
+                                    g { key: "{attribute}", class: "aspect-sector", role: "img", tabindex: "0",
+                                        "aria-label": level_of(attribute).map_or_else(|| format!("{attribute}: not stated"), |level| format!("{attribute}: {level}. {}", level.meaning)),
+                                        "data-marked": is_marked(attribute),
+                                        onpointerenter: move |_| marked.set(Some((attribute, true))),
+                                        onfocusin: move |_| marked.set(Some((attribute, true))),
+                                        onclick: move |_| marked.set(Some((attribute, true))),
+                                        path { class: "aspect-area", d: attribute.sector() }
+                                        if let Some(path) = level_of(attribute).and_then(|level| attribute.quarter(u64::from(level.score).saturating_mul(10))) {
+                                            path { class: "aspect-quarter", d: path, fill: attribute.color() }
+                                        }
+                                    }
+                                }
+                            }
+                            // Each quarter gets a popup of its own, which `details.js` puts on the side with room for it.
+                            for (attribute, level) in popup {
+                                div { key: "{attribute}", class: "aspect-popup", "data-below": attribute.direction().1 > 0, "aria-hidden": "true", style: "--aspect-color:{attribute.color()}", onclick: move |_| marked.set(None),
+                                    p { class: "aspect-popup-title", span { class: "aspect-key" } strong { "{attribute}" } }
+                                    p { class: "aspect-popup-about", "{attribute.meaning()}" }
+                                    if let Some(level) = level {
+                                        p { class: "aspect-popup-level", strong { "{level.name}" } span { "{level.score} of {AspectAttribute::HIGHEST}" } }
+                                        p { "{level.meaning}" }
+                                    } else {
+                                        p { "This project does not state a level." }
+                                    }
+                                }
+                            }
+                        }
+                        dl { class: "aspect-levels",
+                            for level in levels.clone() {
+                                div { key: "{level.attribute}", "data-marked": is_marked(level.attribute), style: "--aspect-color:{level.attribute.color()}",
+                                    onpointerenter: move |_| marked.set(Some((level.attribute, false))),
+                                    onpointerleave: unmark,
+                                    dt { span { class: "aspect-key", "aria-hidden": "true" } "{level.attribute}" }
+                                    dd { class: "aspect-level", "{level.name}" if let Some(trl) = level.trl { span { class: "badge", "TRL {trl}" } } }
+                                    dd { class: "aspect-score",
+                                        span { class: "aspect-meter", "aria-hidden": "true", for step in 0..AspectAttribute::HIGHEST { i { "data-filled": step < level.score } } }
+                                        "{level.score} of {AspectAttribute::HIGHEST}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if !data.is_empty() {
+                        dl { class: "aspect-data",
+                            for (origin, details) in data { div { dt { "{origin} data" } dd { if details.is_empty() { "Not described" } else { "{details}" } } } }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 #[component]
@@ -414,7 +499,7 @@ pub(crate) fn DetailsDrawer() -> Element {
         .unwrap_or_default();
     rsx! {
         dialog { id: "details-drawer", class: "details-drawer", "aria-labelledby": "details-title",
-            div { class: "details-resize", role: "separator", tabindex: "0", "aria-label": "Resize details drawer", "aria-orientation": "vertical", "aria-valuemin": "360", "aria-valuemax": "1200", "aria-valuenow": "640", title: "Drag to resize · Left/Right arrows to adjust width" }
+            div { class: "details-resize", role: "separator", tabindex: "0", "aria-label": "Resize details drawer", "aria-orientation": "vertical", "aria-valuemin": "560", "aria-valuemax": "1200", "aria-valuenow": "640", title: "Drag to resize · Left/Right arrows to adjust width" }
             if let Some(detail) = detail {
                 header { class: "details-header",
                     div { class: "details-heading",
@@ -460,8 +545,10 @@ pub(crate) fn DetailsDrawer() -> Element {
                             if let Some(finding) = &detail.finding { FindingOverview { finding: finding.clone(), value: detail.value.clone() } }
                             else if let Some(project) = &detail.project {
                                 ImageGallery { slides: snapshot.project_slides(&project.paths), label: project.title.clone() }
-                                if let Some(record) = project.paths.iter().find(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: record.clone(), label: project.title.clone() } }
-                                PresentationButton { id: "create-project-presentation", class: "details-presentation", label: project.title.clone(), disabled: project.paths.iter().any(|path| snapshot.validations.get(path).is_none_or(|result| result["valid"] != true || result["stale"] == true)), selection: DeckSelection::Projects(project.paths.clone()) }
+                                div { class: "details-tools",
+                                    if let Some(record) = project.paths.iter().find(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: record.clone(), label: project.title.clone() } }
+                                    PresentationButton { id: "create-project-presentation", label: project.title.clone(), disabled: project.paths.iter().any(|path| snapshot.validations.get(path).is_none_or(|result| result["valid"] != true || result["stale"] == true)), selection: DeckSelection::Projects(project.paths.clone()) }
+                                }
                                 if !project.summary.is_empty() { p { class: "details-description", "{project.summary}" } }
                                 dl { class: "details-facts", div { dt { "Identifier" } dd { "{project.id}" } } div { dt { "Activities" } dd { "{project.paths.len()}" } } }
                                 h3 { class: "details-section-title", "Organizations" }
@@ -493,8 +580,10 @@ pub(crate) fn DetailsDrawer() -> Element {
                                 }
                             } else if let Some(value) = &detail.value {
                                 if let Some(path) = detail.path.as_deref() { ImageGallery { slides: snapshot.slides(path, value), label: detail.title.clone() } }
-                                if let Some(path) = detail.path.as_deref().filter(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: path.to_owned(), label: detail.title.clone() } }
-                                if let Some(path) = detail.path.as_ref().filter(|path| snapshot.validations.get(*path).is_some_and(|result| result["valid"] == true && result["stale"] != true)) { PresentationButton { id: "create-project-presentation", class: "details-presentation", label: detail.title.clone(), selection: DeckSelection::Projects(vec![path.clone()]) } }
+                                div { class: "details-tools",
+                                    if let Some(path) = detail.path.as_deref().filter(|path| !snapshot.drone_models(path).is_empty()) { DroneImagePicker { record: path.to_owned(), label: detail.title.clone() } }
+                                    if let Some(path) = detail.path.as_ref().filter(|path| snapshot.validations.get(*path).is_some_and(|result| result["valid"] == true && result["stale"] != true)) { PresentationButton { id: "create-project-presentation", label: detail.title.clone(), selection: DeckSelection::Projects(vec![path.clone()]) } }
+                                }
                                 ActivityOverview { value: value.clone() }
                                 if !related.is_empty() {
                                     h3 { class: "details-section-title", "Related activities" }
@@ -523,7 +612,16 @@ pub(crate) fn DetailsDrawer() -> Element {
         }
     }
 }
-/// **Choose image** for a drone project (a validated record with an `ACORN model` subject): a modal checkbox group of the
+#[component]
+pub(crate) fn DiagnosticButton(finding: Value, source: Rc<String>, checks: Rc<Value>, tool: Tool) -> Element {
+    let drawer = use_context::<Signal<Option<Detail>>>();
+    rsx! { button { class: "inspect-diagnostic", r#type: "button", title: "Inspect this finding and its source", onclick: move |_| {
+        let path = finding.get("path").and_then(Value::as_str).or_else(|| finding.get("field").and_then(Value::as_str)).unwrap_or("No field path");
+        open(drawer, Detail::init().title("Diagnostic details").subtitle(path).source(source.to_string()).filename("input.txt").language("auto")
+            .maybe_value(serde_json::from_str(&source).ok()).checks(Value::clone(&checks)).tool(tool).finding(finding.clone()).build());
+    }, Icon { name: "search" } "Inspect" } }
+}
+/// **Select** an image for a drone project (a validated record with an `ACORN model` subject): a modal checkbox group of the
 /// staged catalog drone renders, the record's own aircraft first and preselected, with a front or top view for them all.
 /// Applying fetches only the chosen renders, stores them as the record's first `meta.media` images and keeps the change
 /// only if the record still validates. Nothing is fetched until the dialog opens; cancelling, even while saving, or a failure leaves the record
@@ -690,8 +788,8 @@ pub(crate) fn DroneImagePicker(record: String, label: String) -> Element {
         "Use image".to_owned()
     };
     rsx! {
-        button { id: "{trigger}", r#type: "button", class: "editor-icon-action drone-image-open", "aria-haspopup": "dialog", "aria-label": "Choose image for {label}", title: "Choose image", onclick: show,
-            Icon { name: "image" } span { class: "drone-image-open-label", "Choose image" }
+        button { id: "{trigger}", r#type: "button", class: "editor-icon-action drone-image-open", "aria-haspopup": "dialog", "aria-label": "Select image for {label}", title: "Select image", onclick: show,
+            Icon { name: "image" } span { class: "drone-image-open-label", "Select" }
         }
         if open() {
             dialog { id: "drone-image-dialog", class: "drone-image-dialog", "aria-labelledby": "drone-image-title",
@@ -733,15 +831,6 @@ pub(crate) fn DroneImagePicker(record: String, label: String) -> Element {
             }
         }
     }
-}
-#[component]
-pub(crate) fn DiagnosticButton(finding: Value, source: Rc<String>, checks: Rc<Value>, tool: Tool) -> Element {
-    let drawer = use_context::<Signal<Option<Detail>>>();
-    rsx! { button { class: "inspect-diagnostic", r#type: "button", title: "Inspect this finding and its source", onclick: move |_| {
-        let path = finding.get("path").and_then(Value::as_str).or_else(|| finding.get("field").and_then(Value::as_str)).unwrap_or("No field path");
-        open(drawer, Detail::init().title("Diagnostic details").subtitle(path).source(source.to_string()).filename("input.txt").language("auto")
-            .maybe_value(serde_json::from_str(&source).ok()).checks(Value::clone(&checks)).tool(tool).finding(finding.clone()).build());
-    }, Icon { name: "search" } "Inspect" } }
 }
 fn field_context<'a>(value: &'a Value, path: &str) -> Option<(Option<&'a Value>, &'a Value)> {
     let normalized = path.trim_start_matches('$').trim_start_matches('.').replace('[', ".").replace(']', "");

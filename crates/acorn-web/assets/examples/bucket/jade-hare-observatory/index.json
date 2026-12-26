@@ -57,7 +57,9 @@
     "mission": "This fictional project explores imagined craters and changing points of light. All settings and observations are invented. It links each illustration to field notes so readers can compare the evidence and follow the sequence.",
     "challenge": "How can a fictional observer distinguish a steady landmark from a passing glimmer? A single illustration cannot explain the order of observations or why one interpretation was chosen. Each entry therefore records its place in the sequence, describes what changed, and keeps gaps in the imagined evidence visible.",
     "approach": [
-      "Sketch the same horizon repeatedly and annotate where each bright point appears."
+      "Sketch the same horizon repeatedly and annotate where each bright point appears.",
+      "Compare two readings of one bright point as $\\Delta m = -2.5 \\log_{10}(F / F_0)$, where $F_0$ is the first reading.",
+      "```python\nfrom math import log10\n\ndef change(flux, first):\n    return -2.5 * log10(flux / first)\n```"
     ],
     "impact": [
       "Create an illustrative notebook that makes comparisons across observations easy."
@@ -83,5 +85,29 @@
     "organization": "National Astronomical Observatory of Japan",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "image",
+          "quality": "Silver"
+        }
+      },
+      {
+        "Synthetic": {
+          "availability": 2,
+          "license": "CC0-1.0",
+          "modality": "text",
+          "quality": "Bronze"
+        }
+      }
+    ],
+    "portability": "Containerized",
+    "motivity": "Adaptive",
+    "autonomy": "MachineAssisted",
+    "maturity": 5
   }
 }

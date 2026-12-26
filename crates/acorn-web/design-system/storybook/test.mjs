@@ -203,7 +203,7 @@ test("every catalog family has individual state stories and an overview", async 
     assert.equal(stories.filter((story) => story.name === "All States").length, catalog.components.length);
     assert.ok(stories.length >= 130);
     assert.equal(Object.values(index.entries).filter((entry) => entry.type === "docs").length, new Set(stories.map((story) => story.title)).size);
-    assert.equal(new Set(stories.filter((story) => story.title.startsWith("Patterns/")).map((story) => story.title)).size, 6);
+    assert.equal(new Set(stories.filter((story) => story.title.startsWith("Patterns/")).map((story) => story.title)).size, 7);
     const markup = await readFile(new URL("../index.html", import.meta.url), "utf8");
     for (const component of catalog.components) {
         const family = stories.filter((story) => story.importPath.endsWith(`/${component.id}.stories.js`));

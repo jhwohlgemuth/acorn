@@ -6,6 +6,7 @@ export const AllStates = {};
 export const Tile = { args: { specimen: "portfolio-tile" } };
 export const List = { args: { specimen: "portfolio-list" } };
 export const PlanListRow = { args: { specimen: "portfolio-plan-list" } };
+export const FadedPlanRow = { args: { specimen: "portfolio-plan-faded" } };
 export const Empty = { args: { specimen: "portfolio-empty" } };
 export const DisabledControls = { args: { disableControls: true } };
 export const LongContent = { args: { specimen: "portfolio-list", text: "A long research activity name to inspect wrapping at narrow viewport sizes" } };

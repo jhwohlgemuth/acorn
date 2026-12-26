@@ -41,6 +41,13 @@ fn test_hours_reject_negative_and_non_finite_values() {
     assert_eq!(serde_json::to_string(&Hours::new(2.5)).unwrap_or_default(), "2.5");
 }
 #[test]
+fn test_hours_round_to_a_tenth() {
+    let shown = |value: f64| Hours::new(value).map(|hours| hours.rounded().to_string()).unwrap_or_default();
+    assert_eq!([shown(0.0), shown(0.04), shown(2.0 / 3.0), shown(12.96)], ["0", "0", "0.7", "13"]);
+    let most = Hours::new(f64::MAX).unwrap_or_default();
+    assert_eq!(most.rounded(), most, "a rounded amount stays finite");
+}
+#[test]
 fn test_hours_saturate_instead_of_overflowing() {
     let most = Hours::new(f64::MAX).unwrap_or_default();
     assert_eq!((most + most).get(), f64::MAX);

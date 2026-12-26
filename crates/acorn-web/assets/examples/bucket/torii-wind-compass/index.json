@@ -77,5 +77,21 @@
     "organization": "The University of Osaka",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "signal",
+          "quality": "Silver"
+        }
+      }
+    ],
+    "portability": "WebAssembly",
+    "motivity": "Reactive",
+    "autonomy": "MachineAssisted",
+    "maturity": 5
   }
 }

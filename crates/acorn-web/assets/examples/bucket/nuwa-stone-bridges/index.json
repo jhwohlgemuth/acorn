@@ -53,7 +53,8 @@
     "mission": "This fictional project explores invented stone bridges across a painted valley. All settings and observations are invented. It links each illustration to field notes so readers can compare the evidence and follow the sequence.",
     "challenge": "How can a fictional repair plan show which gaps matter most without hiding uncertainty? A single illustration cannot explain the order of observations or why one interpretation was chosen. Each entry therefore records its place in the sequence, describes what changed, and keeps gaps in the imagined evidence visible.",
     "approach": [
-      "Arrange illustrated stones into alternate bridge patterns and compare their spans."
+      "Arrange illustrated stones into alternate bridge patterns and compare their spans.",
+      "Estimate the greatest bending moment of a span $L$ under an even load $w$: $$M = \\frac{w L^2}{8}$$"
     ],
     "impact": [
       "Give readers a clear example of tracing a design decision to its source notes.",
@@ -81,5 +82,21 @@
     "organization": "National Institute of Advanced Industrial Science and Technology",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Synthetic": {
+          "availability": 2,
+          "license": "MIT",
+          "modality": "image",
+          "quality": "Silver"
+        }
+      }
+    ],
+    "portability": "Containerized",
+    "motivity": "Adaptive",
+    "autonomy": "HumanAware",
+    "maturity": 6
   }
 }

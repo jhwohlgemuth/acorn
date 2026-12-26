@@ -99,7 +99,7 @@ Validate the final artifact:
 - Confirm the expected file exists at the resolved output path.
 - Confirm PDF output starts with a PDF header and can be opened or parsed.
 - Confirm PowerPoint output is a readable OOXML ZIP package with required relationships.
-- Confirm a RevealJS presentation is one HTML file that opens without a network. Run with `-v` to list omitted content and diagrams that were not drawn. Exports save drawings beside their sources and list a project's drawings in its `media`, so inspect that diff. Use `--no-notes` before sharing outside the team.
+- Confirm a RevealJS presentation is one HTML file that opens without a network. Run with `-v` to list omitted content and diagrams that were not drawn. Exports save drawings beside their sources and list a project's drawings in its `media`, so inspect that diff. Use `--no-notes` before sharing outside the team. `--plugins` and `--no-plugins` limit the built-in RevealJS plugins (all but `simplemenu`, the topic bar, are on by default); `--plugin-file` adds a third-party one, whose code runs for everyone who opens the file, so add only files the user chose.
 - Confirm BagIt output has the expected archive root and manifests.
 - Parse JSON or YAML output and re-run `acorn check` where applicable.
 

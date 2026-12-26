@@ -53,7 +53,9 @@
     "mission": "This fictional project explores seven imagined waterways joining a common shore. All settings and observations are invented. It links each illustration to field notes so readers can compare the evidence and follow the sequence.",
     "challenge": "How can small route changes be followed as fictional rivers meet? A single illustration cannot explain the order of observations or why one interpretation was chosen. Each entry therefore records its place in the sequence, describes what changed, and keeps gaps in the imagined evidence visible.",
     "approach": [
-      "Draw each tributary separately, then overlay the paths on a shared map."
+      "Draw each tributary separately, then overlay the paths on a shared map.",
+      "Estimate the flow of each river from its painted bed: $$Q = \\frac{1}{n} A R^{2/3} S^{1/2}$$",
+      "```json\n{ \"river\": \"Jade\", \"n\": 0.03, \"area\": 42.0, \"radius\": 1.8, \"slope\": 0.002 }\n```"
     ],
     "impact": [
       "Show how many observations can be gathered into one coherent atlas.",
@@ -81,5 +83,21 @@
     "organization": "Kyushu University",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 2,
+          "license": "CC-BY-4.0",
+          "modality": "text",
+          "quality": "Silver"
+        }
+      }
+    ],
+    "portability": "AutomatedInstaller",
+    "motivity": "Perceptive",
+    "autonomy": "HumanPrimary",
+    "maturity": 7
   }
 }

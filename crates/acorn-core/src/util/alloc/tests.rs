@@ -396,6 +396,12 @@ fn test_string_conversion_truncates_at_utf8_boundary() {
     assert_eq!("aéz".truncate_utf8(4), "aéz");
 }
 #[test]
+fn test_string_ext_capitalized_changes_only_the_first_letter() {
+    assert_eq!("on hold for DOE".capitalized(), "On hold for DOE");
+    assert_eq!("élan".to_string().capitalized(), "Élan");
+    assert_eq!("2 of 5".capitalized(), "2 of 5");
+}
+#[test]
 fn test_string_ext_compact_lines_drops_comments_and_indentation() {
     let script = "# note\r\nif (a) {\r\n\r\n    b # kept\r\n    # note\r\n}\r\n";
     let expected = "if (a) {\nb # kept\n}";
@@ -408,6 +414,20 @@ fn test_string_ext_compact_lines_drops_comments_and_indentation() {
 fn test_string_ext_default_compaction_is_identity() {
     let value = " value ".to_string();
     assert_eq!(value.clone().trim_and_compact(), value);
+}
+#[test]
+fn test_string_ext_escape_html_leaves_no_markup() {
+    assert_eq!("</a> & \"b\" 'c'".escape_html(), "&lt;/a&gt; &amp; &quot;b&quot; &apos;c&apos;");
+    assert_eq!("line\n\ttab\u{1}\u{7f}\r".escape_html(), "line\n\ttab\u{fffd}\u{fffd}\u{fffd}");
+}
+#[test]
+fn test_string_ext_is_price_tells_money_from_formulas() {
+    for price in ["5", "1,200.50", "5 to ", "5-", "20 per hour"] {
+        assert!(price.is_price(), "{price}");
+    }
+    for formula in ["", "x", "5x", "5x + 1", "2^n", "10 = 2k", "E = mc^2", "2\\pi"] {
+        assert!(!formula.is_price(), "{formula}");
+    }
 }
 #[test]
 fn test_string_ext_vectors_trim_compact_and_detect_numeric_values() {

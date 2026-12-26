@@ -2,7 +2,7 @@
 //! records.
 use super::bookmarks::{Bookmark, BookmarkToggle};
 use super::detail::OpenPlanDetail;
-use super::overview::{haystack, impact_choices, parse_choice, queue, status, status_label, HIGHLIGHTED_PLANS};
+use super::overview::{haystack, impact_choices, parse_choice, queue, status, status_label, Recency, HIGHLIGHTED_PLANS};
 use super::{noun, use_shown_planning, TabType, WikiScope};
 use crate::details::{self, Detail};
 use crate::script;
@@ -359,6 +359,8 @@ pub(crate) fn PhaseCard(
     phase: Phase,
     details: Details,
     gaps: Vec<Gap>,
+    /// Opacity in percent from the plan's latest update; nothing while older phases do not fade.
+    opacity: Option<i64>,
     selected: bool,
     board: bool,
     compact: bool,
@@ -398,7 +400,7 @@ pub(crate) fn PhaseCard(
         ("Handoff", details.handoff.clone()),
     ];
     rsx! {
-        li { class: if selected { "planning-phase-card selected" } else { "planning-phase-card" }, "data-items": if compact { "list" } else { "card" }, "data-bookmark": bookmarked, "data-top": medal, id: "planning-phase-{plan_id}-{phase_id}", "data-status": "{phase.status}", "data-wiki": wiki.map(|index| index.to_string()),
+        li { class: if selected { "planning-phase-card selected" } else { "planning-phase-card" }, "data-items": if compact { "list" } else { "card" }, "data-bookmark": bookmarked, "data-top": medal, id: "planning-phase-{plan_id}-{phase_id}", "data-status": "{phase.status}", "data-wiki": wiki.map(|index| index.to_string()), style: opacity.map(|opacity| format!("--plan-opacity:{opacity}%")),
             button { r#type: "button", class: "planning-phase-open", "aria-expanded": (!bookmarked).then_some(selected), title: bookmarked.then_some("Show this phase in the Phase Tracker"), onclick: move |_| {
                     let (pplan, pphase) = if selected { (String::new(), String::new()) } else { target.clone() };
                     // The router scrolls to the top on every push; expanding a card keeps the reader's place.
@@ -479,6 +481,7 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let mut items = use_signal(ItemStyle::default);
     let mut layout = use_signal(Layout::default);
     let mut attention = use_signal(|| false);
+    let mut faded = use_signal(|| false);
     let mut impact = use_signal(|| None::<Impact>);
     let mut query = use_signal(String::new);
     let mut search_options = use_signal(SearchOptions::default);
@@ -519,9 +522,11 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
     let plan_count = portfolio.plans.iter().filter(|plan| plan.is_executable()).count();
     let is_selected = |card: &Card<'_>| card.plan.id.as_str() == plan && card.phase.id.as_str() == phase;
     let known = phase.is_empty() || all.iter().any(is_selected);
+    // A phase has no date of its own, so it takes its plan's. Ages span every remaining phase, so filtering does not change them.
+    let recency = Recency::new(all.iter().map(|card| card.plan)).filter(|_| faded());
     let roots = scope.palette();
     let card_view = |card: &Card<'_>, board: bool| {
-        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}-{card.phase.line}", bookmarked: false, plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), selected: is_selected(card), board, compact: items() == ItemStyle::List, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
+        rsx! { PhaseCard { key: "{card.plan.id}-{card.phase.id}-{card.phase.line}", bookmarked: false, plan: card.plan.clone(), phase: card.phase.clone(), details: card.details.clone(), gaps: gaps(card), opacity: recency.map(|recency| recency.opacity(card.plan)), selected: is_selected(card), board, compact: items() == ItemStyle::List, top: card.top, wiki: card.plan.wiki_color(&roots, WIKI_COLORS) } }
     };
     rsx! {
         if portfolio.plans.is_empty() {
@@ -537,9 +542,12 @@ pub(crate) fn Phases(plan: String, phase: String) -> Element {
                         div { class: "planning-toggles planning-attention", title: "Phases with no estimate, integration lock or write set",
                             ToggleField { label: "Needs attention", checked: attention(), disabled: false, onchange: move |value: bool| attention.set(value) }
                         }
+                        div { class: "planning-toggles planning-attention", title: "Fade phases by how long ago their plan was updated",
+                            ToggleField { label: "Fade older phases", checked: faded(), disabled: false, onchange: move |value: bool| faded.set(value) }
+                        }
                     }
                     div { class: "actions",
-                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); status_filter.set(None); impact.set(None); tags.set(BTreeSet::new()); attention.set(false); layout.set(Layout::default()); items.set(ItemStyle::default()); sort.set(PhaseSort::default()); descending.set(false); }, "Reset" }
+                        button { r#type: "button", onclick: move |_| { query.set(String::new()); search_options.set(SearchOptions::default()); status_filter.set(None); impact.set(None); tags.set(BTreeSet::new()); attention.set(false); faded.set(false); layout.set(Layout::default()); items.set(ItemStyle::default()); sort.set(PhaseSort::default()); descending.set(false); }, "Reset" }
                     }
                 }
             }

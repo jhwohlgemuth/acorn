@@ -1,0 +1,4 @@
+/* A still slide outside RevealJS: the resets and slide size that RevealJS supplies in a presentation. */
+* { border: 0; font: inherit; margin: 0; padding: 0; }
+html, body, .reveal, .slides { height: 720px; overflow: hidden; width: 1280px; }
+.reveal .slides > section { position: relative; width: 1280px; }

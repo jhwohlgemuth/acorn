@@ -2,12 +2,17 @@
 use super::activity::facts_part;
 use super::diagram::{short_digest, slug, Language, Owner, Request, Sources};
 use super::markdown::{fields, parse, runs, Parsed};
-use super::{omitted, Block, Content, DeckError, Detail, Fact, Group, Item, Key, Part, ProjectionOptions, Run, Section, SourceKind, Style};
+use super::{
+    omitted, Amount, Block, Chart, ChartKind, Content, DeckError, Detail, Fact, Group, Item, Key, Part, ProjectionOptions, Run, Section, SourceKind,
+    Step, Style,
+};
 use crate::util::constants::{ACCEPTANCE_HEADINGS, BLOCKER_HEADINGS, COORDINATION_HEADINGS, OUTCOME_HEADINGS, RISK_HEADINGS};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::time::Hours;
+use acorn_core::util::StringExt;
 use acorn_core::Diagnostic;
 use acorn_schema::planning::{Estimate, Kind, Phase, Plan, Portfolio, Status};
+use core::cmp::Reverse;
 use core::iter::once;
 
 /// A plan or Epic, the portfolio it belongs to and the diagram files it owns.
@@ -162,6 +167,8 @@ impl PlanSource<'_> {
             Section::new(Key::Outcome, if plan.kind == Kind::Epic { "Shared outcome" } else { "Outcome" }, outcome),
             Section::new(Key::Children, "Child plans: remaining work", children),
             Section::new(Key::Phases, "Remaining work", phases),
+            Section::new(Key::Progression, "Phases", plan.steps()),
+            Section::new(Key::HoursChart, "Remaining hours by plan", self.hours_chart()),
             Section::new(Key::NextPhase, "Next phase", plan.next_phase().map(Phase::parts).unwrap_or_default()),
             Section::new(Key::ChildNext, "Next phase of each plan", next),
             Section::new(Key::Blockers, "Blocked work", self.blockers(&sources)),
@@ -171,6 +178,7 @@ impl PlanSource<'_> {
             Section::new(Key::Diagrams, "Diagrams", self.files()),
         ];
         let group = Group {
+            cites: Vec::new(),
             notes: Vec::new(),
             origin: format!("{}/{}", plan.root, plan.path),
             sections: sections.into_iter().flatten().collect(),
@@ -178,6 +186,15 @@ impl PlanSource<'_> {
             title: plan.title().to_string(),
         };
         (group, self.omissions(&sources))
+    }
+    /// Remaining hours of the child plans that have an estimate, the largest first.
+    fn hours_chart(&self) -> Vec<Part> {
+        let children = self.portfolio.epic_children(self.plan);
+        let counted = children.iter().filter(|child| !child.is_proposed());
+        let mut amounts: Vec<Amount> = counted.map(|child| Amount::hours(child.title(), child.estimate.hours)).collect();
+        amounts.sort_by_key(|amount| Reverse(amount.tenths));
+        let chart = Chart::new(ChartKind::Bar, "Remaining hours by plan", amounts);
+        chart.map(|chart| Part::Block(Block::Chart(chart))).into_iter().collect()
     }
     fn identity(&self) -> Vec<Part> {
         let plan = self.plan;
@@ -198,7 +215,11 @@ impl PlanSource<'_> {
             | Kind::Epic => Fact::new("Child plans", children.len().to_string()),
             | Kind::Plan => Fact::new("Remaining phases", plan.phases.len().to_string()),
         };
-        let impact = plan.frontmatter.impact.map(|impact| title_case(&impact.to_string())).unwrap_or_default();
+        let impact = plan
+            .frontmatter
+            .impact
+            .map(|impact| impact.to_string().replace('-', " ").capitalized())
+            .unwrap_or_default();
         facts_part(vec![
             Fact::new("Status", plan.effective_status.map(label).unwrap_or_default()),
             Fact::new("Impact", impact),
@@ -259,8 +280,8 @@ impl Wording for Estimate {
         match (self.estimated, self.unknown) {
             | (0, 0) => "None".to_string(),
             | (0, unknown) => format!("{unknown} not estimated"),
-            | (_, 0) => hours(self.hours),
-            | (_, unknown) => format!("{} and {unknown} not estimated", hours(self.hours)),
+            | (_, 0) => self.hours.rounded().to_string(),
+            | (_, unknown) => format!("{} and {unknown} not estimated", self.hours.rounded()),
         }
     }
 }
@@ -278,24 +299,49 @@ impl PhaseParts for Phase {
 }
 /// Slide content of a plan.
 trait PlanParts {
+    /// Hours a phase still takes, to a tenth.
+    fn phase_hours(&self, phase: &Phase) -> Option<Hours>;
     /// Phases by urgency, as table rows.
     fn phase_rows(&self) -> Vec<Vec<Vec<Run>>>;
+    /// Phases in the order of the plan, when there are several.
+    fn steps(&self) -> Vec<Part>;
     /// One child plan of an Epic.
     fn summary_group(&self) -> Group<Part>;
 }
 impl PlanParts for Plan {
+    fn phase_hours(&self, phase: &Phase) -> Option<Hours> {
+        phase.remaining.or(phase.budget).or(self.frontmatter.phase_budget).map(Hours::rounded)
+    }
     fn phase_rows(&self) -> Vec<Vec<Vec<Run>>> {
         let mut phases: Vec<&Phase> = self.phases.iter().collect();
         phases.sort_by_key(|phase| u8::from(phase.status));
-        let budget = self.frontmatter.phase_budget;
         let rows = phases.into_iter().map(|phase| {
-            let known = phase.remaining.or(phase.budget).or(budget);
-            let hours = known.map_or_else(|| "Not estimated".to_string(), hours);
+            let hours = self
+                .phase_hours(phase)
+                .map_or_else(|| "Not estimated".to_string(), |hours| hours.to_string());
             [format!("{} {}", phase.id, phase.title), label(phase.status), hours]
                 .map(Run::plain)
                 .to_vec()
         });
         rows.collect()
+    }
+    fn steps(&self) -> Vec<Part> {
+        let steps = self.phases.iter().enumerate().map(|(index, phase)| {
+            let told = |names: &[&str]| fields(&phase.body, names).into_iter().next().map(|fact| fact.value).unwrap_or_default();
+            let hours = self.phase_hours(phase).map(|hours| format!(", {hours} hours")).unwrap_or_default();
+            Step {
+                detail: told(&["Outcome"]),
+                needs: told(&["Prerequisites", "Prerequisite"])
+                    .into_iter()
+                    .filter(|run| !run.text.trim_end_matches('.').eq_ignore_ascii_case("none"))
+                    .collect(),
+                number: index.saturating_add(1),
+                state: format!("{}{hours}", label(phase.status)),
+                title: format!("{} {}", phase.id, phase.title),
+            }
+        });
+        let steps: Vec<Step> = steps.collect();
+        (steps.len() > 1).then_some(Part::Block(Block::Steps(steps))).into_iter().collect()
     }
     fn summary_group(&self) -> Group<Part> {
         let source = PlanSource {
@@ -320,12 +366,9 @@ impl PlanParts for Plan {
         }
     }
 }
-fn hours(value: Hours) -> String {
-    let rounded = (value.get() * 10.0).round() / 10.0;
-    format!("{rounded}")
-}
+/// `waiting-on-validation` as `Waiting on validation`.
 fn label(status: Status) -> String {
-    title_case(&status.to_string())
+    status.to_string().replace('-', " ").capitalized()
 }
 fn paragraph(runs: Vec<Run>) -> Vec<Part> {
     (!runs.is_empty()).then_some(Part::Block(Block::Paragraph(runs))).into_iter().collect()
@@ -351,15 +394,6 @@ fn table(header: [&str; 3], rows: Vec<Vec<Vec<Run>>>) -> Vec<Part> {
             vec![Part::Block(Block::Table { header, rows })]
         }
     }
-}
-/// `waiting-on-validation` as `Waiting on validation`.
-fn title_case(text: &str) -> String {
-    let spaced = text.replace('-', " ");
-    let mut letters = spaced.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

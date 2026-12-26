@@ -205,7 +205,7 @@ pub(crate) fn Planning(query: PlanningQuery) -> Element {
         document::Title { "Planning · {APP_NAME}" }
         section { class: "page tool-page planning-page", "data-page": "planning",
             h1 { class: "page-title", Icon { name: "planning" } "Planning" }
-            p { class: "lede", "Read-only planning portfolios from loaded .wiki folders. Plans relate only to research in their own project." }
+            p { class: "lede", "Read-only planning portfolios from loaded .wiki folders. A plan is related to the plans it shares links with and the research it links to." }
             Tabs { label: "Planning views", prefix: "planning", class: "review-modes", items, selected, panels: TabPanels::PerTab("planning-panel".into()),
                 onselect: move |name: String| { view_memory::remember(PAGE, &name); nav.replace(Route::from(PlanningQuery { ptab: name, pplan: plan.clone(), pphase: String::new() })); },
             }

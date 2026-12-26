@@ -169,6 +169,27 @@ fn test_identifier_unknown_name_identifier_is_ambiguous() {
     assert_eq!(Identifier::new("ISNI: 0000 0004 9229 9539").normalized().unwrap().kind, PID::ISNI);
 }
 #[test]
+fn test_identifier_url_opens_what_has_a_resolver() {
+    let url = |value: &str| Identifier::new(value).normalized().and_then(|identifier| identifier.url());
+    assert_eq!(url("https://dx.doi.org/10.1234/ABC").as_deref(), Some("https://doi.org/10.1234/ABC"));
+    assert_eq!(url("arXiv:2101.00001").as_deref(), Some("https://arxiv.org/abs/2101.00001"));
+    assert_eq!(
+        url("ark:/12148/btv1b8449691v").as_deref(),
+        Some("https://n2t.net/ark:12148/btv1b8449691v")
+    );
+    assert_eq!(url("https://example.com/report").as_deref(), Some("https://example.com/report"));
+    assert_eq!(url("ISBN 978-0-306-40615-7"), None);
+    let script = Identifier {
+        kind: PID::URL,
+        value: "javascript:alert(1)".to_string(),
+    };
+    assert_eq!(script.url(), None);
+    for kind in PID::iter().filter(|kind| !kind.can_resolve()) {
+        let value = "https://example.com".to_string();
+        assert_eq!(Identifier { kind, value }.url(), None);
+    }
+}
+#[test]
 fn test_identifier_urn_precedence_and_identity() {
     let isbn = Identifier::new("urn:isbn:0451450523").normalized().expect("expected valid ISBN URN");
     assert_eq!(isbn.kind, PID::ISBN);

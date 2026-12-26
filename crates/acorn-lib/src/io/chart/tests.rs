@@ -1,5 +1,5 @@
 use super::ChartOptions;
-use acorn_schema::standard::rads::aspect::{AspectFramework, Autonomy, Motivity, SoftwarePortability};
+use acorn_schema::standard::rads::aspect::{AspectAttribute, AspectFramework, Autonomy, Motivity, SoftwarePortability};
 use acorn_schema::TechnologyReadinessLevel;
 fn render_svg(aspect: Option<&AspectFramework>, options: ChartOptions) -> Option<String> {
     options
@@ -33,7 +33,7 @@ fn test_rose_chart_renders_png() {
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
 }
 #[test]
-fn test_rose_svg_contains_four_normalized_aspect_attributes() {
+fn test_rose_svg_draws_the_same_quarters_as_slides() {
     let aspect = AspectFramework::init()
         .autonomy(Autonomy::MachinePrimary)
         .motivity(Motivity::Adaptive)
@@ -41,29 +41,35 @@ fn test_rose_svg_contains_four_normalized_aspect_attributes() {
         .maturity(TechnologyReadinessLevel::Operational)
         .build();
     let svg = render_svg(Some(&aspect), show_text()).expect("complete ASPECT values should produce a chart");
-    ["Autonomy", "Motivity", "Portability", "Maturity", "3/5", "5/5", "2/5", "7/9"]
+    ["Autonomy", "Motivity", "Portability", "Maturity", "3/5", "5/5", "2/5", "4/5"]
         .iter()
         .for_each(|value| assert!(svg.contains(value)));
-    ["#00BDB5", "#006BA6", "#00662C", "#7DBA00"]
-        .iter()
-        .for_each(|color| assert!(svg.contains(color)));
-    assert!(svg.contains(r#"viewBox="0 0 300 300""#));
-    assert_eq!(svg.matches("fill=\"#d9dde2\"").count(), 1);
+    for (attribute, tenths) in [
+        (AspectAttribute::Autonomy, 30),
+        (AspectAttribute::Motivity, 50),
+        (AspectAttribute::Portability, 20),
+        (AspectAttribute::Maturity, 40),
+    ] {
+        let quarter = format!("<path d=\"{}\" fill=\"{}\"/>", attribute.quarter(tenths).unwrap(), attribute.color());
+        assert!(svg.contains(&quarter), "{attribute} looks as it does on slides: {svg}");
+    }
+    assert!(svg.contains(r#"viewBox="-150 -150 300 300""#));
     assert_eq!(svg.matches("class=\"score\"").count(), 4);
-    assert!(svg.contains(r##"<circle cx="150" cy="150" r="120" fill="#d9dde2""##));
-    assert!(svg.contains(r#"class="separators" d="M 150 50 V 250 M 50 150 H 250""#));
-    assert!(!svg.contains("A 120.000 120.000"));
-    assert!(svg.contains("A 100.000 100.000"));
-    assert!(!svg.contains("A 24.000 24.000"));
+    assert_eq!(svg.matches(r##"<circle r="120" fill="#e4e5e4"/>"##).count(), 1);
+    assert_eq!(svg.matches("<path").count(), 4, "no lines divide the quarters");
 }
 #[test]
-fn test_rose_svg_distinguishes_zero_from_missing_without_text() {
+fn test_rose_svg_draws_nothing_for_zero() {
     let aspect = AspectFramework::init().autonomy(Autonomy::Manual).build();
     let svg = render_svg(Some(&aspect), ChartOptions::default()).expect("zero ASPECT value should produce a chart");
-    assert!(svg.contains(r#"viewBox="30 30 240 240""#));
-    assert_eq!(svg.matches("class=\"zero-marker\"").count(), 1);
+    assert!(svg.contains(r#"viewBox="-120 -120 240 240""#));
+    assert!(svg.contains("<circle"), "level 0 has a chart");
+    assert_eq!(svg.matches("<path").count(), 0, "its quarter is empty");
     assert!(!svg.contains("class=\"label\""));
     assert!(!svg.contains("class=\"score\""));
+    let scored = render_svg(Some(&aspect), show_text()).expect("zero ASPECT value should produce a chart");
+    assert!(scored.contains(">0/5</text>"), "a score tells level 0 from one that is not stated");
+    assert_eq!(scored.matches(">N/A</text>").count(), 3);
 }
 #[test]
 fn test_rose_svg_hides_labels_and_scores_independently() {

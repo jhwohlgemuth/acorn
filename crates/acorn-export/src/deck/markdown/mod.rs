@@ -2,18 +2,20 @@
 use super::diagram::{Language, Sources};
 use super::{Block, Fact, Href, Item, Part, Run, Style};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
+use acorn_core::util::StringExt;
 use core::mem;
+use core::ops::Range;
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
-/// Parsed Markdown and the destinations a slide cannot use.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct Parsed {
-    /// How many HTML comments were left out.
-    pub comments: usize,
-    /// Link and image destinations that were left out; their text is kept.
-    pub dropped: Vec<String>,
-    /// Content in order.
-    pub parts: Vec<Part>,
+/// One stretch of a document: a fenced block, or the text around it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Passage {
+    /// Fenced code, after the info string that names its language.
+    Code(String, String),
+    /// Fenced diagram source and its language.
+    Diagram(Language, String),
+    /// Text as written, without surrounding blank space.
+    Text(String),
 }
 /// Content under construction.
 #[derive(Default)]
@@ -31,6 +33,28 @@ struct Builder {
     runs: Vec<Run>,
     styles: Vec<Style>,
     table: Option<Table>,
+}
+/// A fenced diagram and where it was found.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Fence {
+    /// Nearest heading above the fence.
+    pub(crate) heading: String,
+    /// Language of the source.
+    pub(crate) language: Language,
+    /// Bytes of the document the whole block takes.
+    pub(crate) range: Range<usize>,
+    /// Diagram source.
+    pub(crate) source: String,
+}
+/// Parsed Markdown and the destinations a slide cannot use.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Parsed {
+    /// How many HTML comments were left out.
+    pub comments: usize,
+    /// Link and image destinations that were left out; their text is kept.
+    pub dropped: Vec<String>,
+    /// Content in order.
+    pub parts: Vec<Part>,
 }
 #[derive(Default)]
 struct Table {
@@ -107,15 +131,25 @@ impl Builder {
                 | None => self.html(&text),
             },
             | Event::InlineHtml(text) => self.html(&text),
-            | Event::DisplayMath(text) | Event::InlineMath(text) | Event::Text(text) => self.text(&text, None),
+            | Event::DisplayMath(text) => self.text(text.trim(), Some(Style::Formula)),
+            | Event::InlineMath(text) if text.is_price() => self.text(&format!("${text}$"), None),
+            | Event::InlineMath(text) => self.text(&text, Some(Style::Math)),
+            | Event::Text(text) => self.text(&text, None),
         }
     }
     fn fence(&mut self, sources: &Sources) {
         if let Some((info, text)) = self.code.take() {
             self.flush_list();
             let request = Language::from_info(&info).and_then(|language| sources.request(language, &text));
-            self.parts
-                .push(request.map_or_else(|| Part::Block(Block::Code(text.trim_end().to_string())), Part::Diagram));
+            self.parts.push(request.map_or_else(
+                || {
+                    Part::Block(Block::Code {
+                        language: language(&info),
+                        text: text.trim_end().to_string(),
+                    })
+                },
+                Part::Diagram,
+            ));
         }
     }
     /// Close the open text as a list item, quotation or paragraph.
@@ -211,28 +245,53 @@ impl Builder {
         }
     }
 }
-/// Parse Markdown into slide content; `sources` names the diagrams of the document it belongs to.
-pub fn parse(markdown: &str, sources: &Sources) -> Parsed {
+/// Say why Markdown for a slide cannot be used: it holds HTML other than comments, an image, or an unsafe link.
+pub fn check(markdown: &str) -> Result<(), String> {
     let options = Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
-    let mut builder = Parser::new_ext(markdown, options).fold(Builder::default(), |mut builder, event| {
-        builder.event(event, sources);
-        builder
+    let problem = Parser::new_ext(markdown, options).find_map(|event| match event {
+        | Event::Start(Tag::Image { .. }) => Some("must not have images".to_string()),
+        | Event::Start(Tag::Link { dest_url, .. }) if Href::parse(&dest_url).is_none() => Some(format!("has a link that is not safe: {dest_url}")),
+        | Event::Html(text) | Event::InlineHtml(text) if !uncommented(&text).0.trim().is_empty() => {
+            Some("must not have HTML other than comments".to_string())
+        }
+        | _ => None,
     });
-    builder.flush_list();
-    Parsed {
-        comments: builder.comments,
-        dropped: builder.dropped,
-        parts: builder.parts,
-    }
+    problem.map_or(Ok(()), Err)
 }
-/// Inline content of one line of Markdown.
-pub fn runs(markdown: &str) -> Vec<Run> {
-    let Parsed { comments, parts, .. } = parse(markdown, &Sources::default());
-    match parts.as_slice() {
-        | [Part::Block(Block::Paragraph(runs))] => runs.clone(),
-        | _ if comments > 0 => Run::plain(uncommented(markdown).0.trim()),
-        | _ => Run::plain(markdown.trim()),
-    }
+/// Fenced blocks in reading order, each with its nearest heading, its info string, its place and its text.
+fn blocks(markdown: &str, heading: &str) -> Vec<(String, String, Range<usize>, String)> {
+    let parser = Parser::new_ext(markdown, Options::ENABLE_TABLES).into_offset_iter();
+    let start = (vec![], heading.to_string(), None::<(String, String)>, None::<String>);
+    let (found, ..) = parser.fold(start, |(mut found, mut heading, mut code, mut open), (event, range)| {
+        match event {
+            | Event::Start(Tag::Heading { .. }) => open = Some(String::new()),
+            | Event::End(TagEnd::Heading(_)) => heading = open.take().unwrap_or(heading.clone()),
+            | Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) => code = Some((info.to_string(), String::new())),
+            | Event::End(TagEnd::CodeBlock) => {
+                found.extend(code.take().map(|(info, source)| (heading.clone(), info, range, source)));
+            }
+            | Event::Code(text) | Event::Text(text) => match (code.as_mut(), open.as_mut()) {
+                | (Some((_, code)), _) => code.push_str(&text),
+                | (None, Some(open)) => open.push_str(&text),
+                | (None, None) => {}
+            },
+            | _ => {}
+        }
+        (found, heading, code, open)
+    });
+    found
+}
+/// Fenced diagrams in reading order, each with its nearest heading.
+pub(crate) fn fences(markdown: &str, heading: &str) -> Vec<Fence> {
+    let found = blocks(markdown, heading).into_iter().filter_map(|(heading, info, range, source)| {
+        Language::from_info(&info).map(|language| Fence {
+            heading,
+            language,
+            range,
+            source,
+        })
+    });
+    found.collect()
 }
 /// `Name: value` lines of a phase body, as facts, for the given names.
 pub fn fields(markdown: &str, names: &[&str]) -> Vec<Fact> {
@@ -259,6 +318,114 @@ pub fn fields(markdown: &str, names: &[&str]) -> Vec<Fact> {
         })
         .collect()
 }
+/// Language named by a code fence, when it is a plain name.
+fn language(info: &str) -> Option<String> {
+    let name = info.split([' ', ',', '{']).next().unwrap_or_default().to_ascii_lowercase();
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '+' | '#' | '-' | '_' | '.');
+    Some(name).filter(|name| !name.is_empty() && name.chars().all(plain))
+}
+/// Parse Markdown into slide content; `sources` names the diagrams of the document it belongs to.
+pub fn parse(markdown: &str, sources: &Sources) -> Parsed {
+    let options = Options::ENABLE_MATH | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
+    let mut builder = Parser::new_ext(markdown, options).fold(Builder::default(), |mut builder, event| {
+        builder.event(event, sources);
+        builder
+    });
+    builder.flush_list();
+    Parsed {
+        comments: builder.comments,
+        dropped: builder.dropped,
+        parts: builder.parts,
+    }
+}
+/// Divide a document into its diagrams, its fenced code and the text around them, in reading order.
+pub fn passages(markdown: &str) -> Vec<Passage> {
+    let between = |start: usize, end: usize| {
+        let text = markdown.get(start..end).unwrap_or_default().trim();
+        (!text.is_empty()).then(|| Passage::Text(text.to_string()))
+    };
+    let (found, shown) = blocks(markdown, "")
+        .into_iter()
+        .fold((vec![], 0), |(mut found, shown), (_, info, range, source)| {
+            found.extend(between(shown, range.start));
+            found.push(match Language::from_info(&info) {
+                | Some(language) => Passage::Diagram(language, source),
+                | None => Passage::Code(info, source),
+            });
+            (found, range.end)
+        });
+    found.into_iter().chain(between(shown, markdown.len())).collect()
+}
+/// Plain prose with the formulas between its dollar signs marked, and everything else as written.
+pub fn prose(text: &str) -> Vec<Run> {
+    let mut runs = Vec::new();
+    let mut plain = String::new();
+    let mut rest = text;
+    while let Some(index) = rest.find('$') {
+        let (before, after) = rest.split_at(index);
+        let (mark, style) = if after.starts_with("$$") {
+            ("$$", Style::Formula)
+        } else {
+            ("$", Style::Math)
+        };
+        let inner = after.get(mark.len()..).unwrap_or_default();
+        let closed = inner.split_once(mark).filter(|(tex, next)| {
+            let tight = !tex.is_empty() && (style == Style::Formula || tex.trim() == *tex);
+            tight && !tex.is_price() && !next.starts_with(|letter: char| letter.is_ascii_digit())
+        });
+        plain.push_str(before);
+        rest = match closed {
+            | Some((tex, next)) => {
+                runs.extend(Run::plain(mem::take(&mut plain)));
+                runs.push(Run {
+                    href: None,
+                    style,
+                    text: tex.trim().to_string(),
+                });
+                next
+            }
+            | None => {
+                plain.push_str(mark);
+                inner
+            }
+        };
+    }
+    plain.push_str(rest);
+    runs.extend(Run::plain(plain));
+    runs
+}
+/// Inline content of one line of Markdown.
+pub fn runs(markdown: &str) -> Vec<Run> {
+    let Parsed { comments, parts, .. } = parse(markdown, &Sources::default());
+    match parts.as_slice() {
+        | [Part::Block(Block::Paragraph(runs))] => runs.clone(),
+        | _ if comments > 0 => Run::plain(uncommented(markdown).0.trim()),
+        | _ => Run::plain(markdown.trim()),
+    }
+}
+/// Markdown with its formulas in the elements that the Math plugin typesets, or none when it has no formulas.
+pub(super) fn typeset(markdown: &str) -> Option<String> {
+    let options = Options::ENABLE_MATH | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS;
+    let found = Parser::new_ext(markdown, options)
+        .into_offset_iter()
+        .filter_map(|(event, range)| match event {
+            | Event::DisplayMath(tex) => Some((range, "math display", tex)),
+            | Event::InlineMath(tex) if !tex.is_price() => Some((range, "math", tex)),
+            | _ => None,
+        });
+    let (text, end) = found.fold((String::new(), 0), |(mut text, end), (range, class, tex)| {
+        text.push_str(markdown.get(end..range.start).unwrap_or_default());
+        text.push_str(&format!("<span class=\"{class}\">"));
+        // Written as references, no sign of the formula means anything to Markdown or HTML.
+        tex.trim().chars().for_each(|letter| match letter.is_ascii_alphanumeric() {
+            | true => text.push(letter),
+            | false => text.push_str(&format!("&#{};", u32::from(letter))),
+        });
+        text.push_str("</span>");
+        (text, range.end)
+    });
+    (end > 0).then(|| format!("{text}{}", markdown.get(end..).unwrap_or_default()))
+}
 /// HTML without its comments, and how many there were; one that never closes runs to the end.
 fn uncommented(html: &str) -> (String, usize) {
     let mut pieces = html.split("<!--");
@@ -267,32 +434,6 @@ fn uncommented(html: &str) -> (String, usize) {
         shown.push_str(piece.split_once("-->").map(|(_, after)| after).unwrap_or_default());
         (shown, count.saturating_add(1))
     })
-}
-/// Fenced diagram sources in reading order, each with its nearest heading.
-pub(crate) fn fences(markdown: &str, heading: &str) -> Vec<(Language, String, String)> {
-    let parser = Parser::new_ext(markdown, Options::ENABLE_TABLES);
-    let start = (vec![], heading.to_string(), None::<(String, String)>, None::<String>);
-    let (found, ..) = parser.fold(start, |(mut found, mut heading, mut code, mut open), event| {
-        match event {
-            | Event::Start(Tag::Heading { .. }) => open = Some(String::new()),
-            | Event::End(TagEnd::Heading(_)) => heading = open.take().unwrap_or(heading.clone()),
-            | Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) => code = Some((info.to_string(), String::new())),
-            | Event::End(TagEnd::CodeBlock) => {
-                let fence = code
-                    .take()
-                    .and_then(|(info, text)| Language::from_info(&info).map(|language| (language, text)));
-                found.extend(fence.map(|(language, text)| (language, text, heading.clone())));
-            }
-            | Event::Code(text) | Event::Text(text) => match (code.as_mut(), open.as_mut()) {
-                | (Some((_, code)), _) => code.push_str(&text),
-                | (None, Some(open)) => open.push_str(&text),
-                | (None, None) => {}
-            },
-            | _ => {}
-        }
-        (found, heading, code, open)
-    });
-    found
 }
 
 #[cfg(test)]

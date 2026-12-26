@@ -9,6 +9,7 @@ use crate::presentations::Presentations;
 use crate::research_graph::ResearchGraphPage;
 use crate::results::ResultView;
 use crate::sample;
+use crate::saved_data::{ProtectData, SavedNoteHidden, SavedSources, StorageStatus};
 use crate::script;
 use crate::skill::{Install, SkillPanel, Skills};
 use crate::syntax::{Code, CodeEditor};
@@ -29,8 +30,8 @@ use acorn_web::source_name::source_key;
 use acorn_web::templates;
 use acorn_web::util::constants::session::{FILE_LIMIT, TOTAL_LIMIT};
 use acorn_web::util::constants::ui::{
-    ACTIVITY_CHECKS, APP_NAME, BANNER_ACORN, BANNER_ACORN_PIXEL, BANNER_GRID, BANNER_LEAF, BANNER_MARK, DESKTOP_URL_LIMIT, FAIR_CHECKS,
-    FORMAT_CHOICES, FORMAT_WIDTHS, GIB, KIB, MIB, RAD_TITLE, REVIEW_PAGE, REVIEW_TOOLS, STANDARD_CHOICES, USWDS_FLAG, VERSION,
+    ACTIVITY_CHECKS, APP_NAME, BANNER_ACORN, BANNER_ACORN_PIXEL, BANNER_GRID, BANNER_LEAF, BANNER_MARK, DESKTOP_URL_LIMIT, DOCUMENTATION_URL,
+    FAIR_CHECKS, FORMAT_CHOICES, FORMAT_WIDTHS, GIB, KIB, MIB, RAD_TITLE, REVIEW_PAGE, REVIEW_TOOLS, STANDARD_CHOICES, USWDS_FLAG, VERSION,
 };
 use acorn_web::util::constants::DEFAULT_SKIPPED_FOLDERS;
 use alloc::collections::BTreeMap;
@@ -266,44 +267,6 @@ pub(crate) fn ChoiceField(
         }
     }
 }
-/// The OFF and ON options of a two-state [`SegmentedChoice`].
-pub(crate) fn off_on_choices() -> Vec<(String, String, String)> {
-    vec![("off".into(), "OFF".into(), String::new()), ("on".into(), "ON".into(), String::new())]
-}
-/// Render an equal-width segmented toggle group whose highlight slides to the selected option.
-///
-/// Each choice is `(value, label, title)`. With `icons`, each option shows its icon and uses the label as its accessible name;
-/// with `labeled` too, the label is also shown beside the icon.
-/// When `value` names no choice, no option is pressed and the highlight is hidden.
-#[component]
-pub(crate) fn SegmentedChoice(
-    label: String,
-    value: String,
-    choices: Vec<(String, String, String)>,
-    #[props(default = "vocabulary-choices")] class: &'static str,
-    #[props(default)] disabled: bool,
-    #[props(default)] icons: Vec<&'static str>,
-    #[props(default)] labeled: bool,
-    /// The enclosing fieldset's legend already names the group, so the options are not wrapped in a second named group.
-    #[props(default)]
-    legend: bool,
-    onchange: EventHandler<String>,
-) -> Element {
-    let count = choices.len();
-    let position = choices.iter().position(|(option, _, _)| option == &value);
-    let selected = position.unwrap_or_default();
-    rsx! {
-        div { class, role: (!legend).then_some("group"), "aria-label": (!legend).then_some(label), "data-selected": position.is_some(), style: "--choice-count:{count};--choice-index:{selected}",
-            for (index, (option, text, title)) in choices.into_iter().enumerate() {
-                button { r#type: "button", disabled, title: (!title.is_empty()).then_some(title), "aria-pressed": option == value, "aria-label": icons.get(index).filter(|_| !labeled).map(|_| text.clone()),
-                    onclick: move |_| onchange.call(option.clone()),
-                    if let Some(icon) = icons.get(index).copied() { Icon { name: icon } }
-                    if labeled || icons.get(index).is_none() { "{text}" }
-                }
-            }
-        }
-    }
-}
 fn conversion_overview(request: &Request, result: Option<&Value>) -> Option<(String, String, String)> {
     let resolved = |selected: &str, key: &str| {
         if selected == "auto" {
@@ -374,6 +337,37 @@ fn conversion_overview(request: &Request, result: Option<&Value>) -> Option<(Str
         | (true, true) => String::new(),
     };
     (!full.is_empty()).then_some((from, to, full))
+}
+/// Create a project from a bundled template once each of its records validates, and select it.
+///
+/// It joins the workspace as it is after validation, as a named local source: loaded folders, files and buckets stay.
+pub(crate) async fn create_project(id: &str, format: &MimeType, mut workspace: Signal<Workspace>, mut session: Signal<String>) -> Result<(), String> {
+    match templates::find(id) {
+        | Some(template) => {
+            let folder = template.free_folder(&workspace.peek());
+            let records = template.records(format, &folder);
+            let checked = validate_files(records.clone())
+                .await
+                .into_iter()
+                .filter_map(|(path, result)| result.ok().map(|value| (path, value)))
+                .filter(|(_, value)| value.get("valid").and_then(Value::as_bool) == Some(true))
+                .collect::<BTreeMap<_, _>>();
+            let invalid = records.iter().find(|file| !checked.contains_key(&file.path));
+            let added = match invalid {
+                | Some(file) => Err(format!("The bundled template file {} did not validate.", file.path)),
+                | None => template.add_to(&workspace.peek(), format, &folder, checked),
+            };
+            added.map(|loaded| {
+                let key = loaded.selected.as_deref().map(source_key).unwrap_or_default().to_owned();
+                let name = loaded.source_name(&key);
+                script::forget_local_source(&key);
+                session.set(loaded.content());
+                workspace.set(loaded);
+                script::notify_dashboard(&format!("Created {name} in this browser, beside your other sources."), "success");
+            })
+        }
+        | None => Err("This template is unavailable. Choose one from the template picker.".into()),
+    }
 }
 fn crosswalk_format_choices() -> Vec<(String, String, &'static str)> {
     once(("auto".into(), "AUTO".into(), "Infer a supported format"))
@@ -670,18 +664,16 @@ fn Home() -> Element {
                             Err(message) => script::notify_dashboard(&message, "error"),
                         }
                     }, Icon { name: "database" } if loading() { "Loading samples…" } else { "Try Sample Data" } } }
-                    if !desktop_chat::available() { a { class: "dashboard-open home-action home-docs", href: "{dioxus::cli_config::base_path().unwrap_or_default().trim_end_matches('/')}/docs/", Icon { name: "docs" } "Read the docs" } }
+                    if !desktop_chat::available() { a { class: "dashboard-open home-action home-docs", href: DOCUMENTATION_URL, target: "_blank", rel: "noopener", Icon { name: "docs" } "Read the docs" } }
                 }
             }
             Loader { ontemplate: move |selection| { template_error.set(String::new()); selected_template.set(Some(selection)); } }
             if let Some((id, format)) = selected_template() { TemplatePrompt { id, initial_format: format, busy: loading(), shareable: true, oncancel: move |_| selected_template.set(None), oncreate: move |(id, format): (String, MimeType)| async move {
                 loading.set(true);
-                let prepared = prepare_template(&id, &format).await;
+                let created = create_project(&id, &format, workspace, session).await;
                 loading.set(false);
-                match prepared {
-                    Ok(loaded) => {
-                        session.set(loaded.content());
-                        workspace.set(loaded);
+                match created {
+                    Ok(()) => {
                         selected_template.set(None);
                         script::clear_template_link();
                         nav.push(Route::Page { page: "review".into() });
@@ -745,12 +737,13 @@ fn identifier_choices() -> Vec<(String, &'static str, &'static str)> {
 fn InfoPage(page: String) -> Element {
     let mut collapsed = use_context::<Signal<bool>>();
     let mut oakley_hidden = use_context::<OakleyHidden>().0;
+    let mut saved_note_hidden = use_context::<SavedNoteHidden>().0;
     let mut map_pins = use_context::<Signal<MapPins>>();
     let mut bookmarks = use_context::<Signal<crate::planning::bookmarks::Bookmarks>>();
     let mut activity_bookmarks = use_context::<Signal<crate::planning::bookmarks::ActivityBookmarks>>();
     let mut session = use_context::<Signal<String>>();
     let mut workspace = use_context::<Signal<Workspace>>();
-    let mut storage_status = use_context::<Signal<(usize, bool, Option<u64>, Option<u64>)>>();
+    let mut storage_status = use_context::<Signal<StorageStatus>>();
     let recovery_timed_out = use_context::<crate::RecoveryTimedOut>().0;
     let mut storage_error = use_signal(String::new);
     let mut storage_message = use_signal(String::new);
@@ -767,7 +760,7 @@ fn InfoPage(page: String) -> Element {
     });
     use_future(move || async move {
         if let Ok(value) = script::read_storage_status().await {
-            storage_status.set(parse_storage_status(&value));
+            storage_status.set(StorageStatus::from(&value));
         }
     });
     use_future(move || async move {
@@ -807,7 +800,13 @@ fn InfoPage(page: String) -> Element {
             .collect::<Vec<_>>()
             .join("; ")
     });
-    let (saved_bytes, _, site_usage, site_quota) = storage_status();
+    let StorageStatus {
+        bytes: saved_bytes,
+        failed: save_failed,
+        usage: site_usage,
+        quota: site_quota,
+        ..
+    } = storage_status();
     let site_estimate = site_usage.zip(site_quota).filter(|(_, quota)| *quota > 0);
     let saved_label = if recovery_timed_out() {
         "Unavailable while recovery is stalled".to_string()
@@ -890,20 +889,26 @@ fn InfoPage(page: String) -> Element {
                                 span { class: "token function", "greet" } "(oakley);"
                             } }
                         }
-                        div { class: "actions",
-                            button { onclick: move |_| async move {
+                        div { class: "settings-reset", role: "group", "aria-labelledby": "clear-settings-title",
+                            div { class: "settings-reset-note", id: "clear-settings-note",
+                                h3 { id: "clear-settings-title", "Go back to the default settings" }
+                                p { "This clears your theme, code colors, sidebar, selected tabs and dashboard layout, and your Portfolio, graph and globe views. Oakley, the tour and any notices you closed go back to how they started." }
+                                p { class: "settings-reset-kept", Icon { name: "check" } "Your files and bookmarks are kept." }
+                            }
+                            button { class: "danger", "aria-describedby": "clear-settings-note", onclick: move |_| async move {
                                 collapsed.set(false);
                                 oakley_hidden.set(desktop_chat::initially_hidden(None, desktop_chat::available()));
+                                saved_note_hidden.set(false);
                                 let _ = js_sys::Reflect::set(&js_sys::global(), &"acornInitialSidebarCollapsed".into(), &false.into());
                                 let cleared = script::clear_appearance().await.unwrap_or(false);
                                 settings_message.set(if cleared {
-                                    "Saved appearance, sidebar, tour, dashboard, graph, Portfolio view, settings section, and tab states cleared."
+                                    "Saved appearance, sidebar, tour, dashboard, graph, globe, Portfolio view, settings section, and tab states cleared."
                                 } else {
                                     "Some saved settings could not be cleared. Check browser storage and retry."
                                 }.into());
                             }, "Clear saved settings" }
+                            if !settings_message().is_empty() { p { role: "status", class: "status", "{settings_message}" } }
                         }
-                        if !settings_message().is_empty() { p { role: "status", class: "status", "{settings_message}" } }
                     }
                     details { class: "card settings-section", id: "assistant-settings", summary { class: "settings-section-summary", h2 { Icon { name: "bot" } "Oakley assistant" } }
                         p { class: "small muted", "Oakley is the AI chat assistant in the corner of each page. It starts hidden in the browser and shown in the desktop app. Your choice is saved until you change it or clear saved settings." }
@@ -933,8 +938,10 @@ fn InfoPage(page: String) -> Element {
                         }
                     }
                     details { class: "card browser-storage settings-section", id: "browser-storage", summary { class: "settings-section-summary", h2 { Icon { name: "database" } "Browser storage" }
-                        if recovery_timed_out() || storage_status().1 || !storage_error().is_empty() { span { class: "settings-section-alert", "Needs attention" } }
+                        if recovery_timed_out() || save_failed || !storage_error().is_empty() { span { class: "settings-section-alert", "Needs attention" } }
                     }
+                        SavedSources {}
+                        ProtectData {}
                         if let Some((site_usage, site_quota)) = site_estimate {
                             div { class: "storage-usage-label", span { "Site usage" } strong { "{storage_size(site_usage)} of about {storage_size(site_quota)}" } }
                             progress { value: "{site_usage}", max: "{site_quota}", "aria-label": "Site storage used" }
@@ -942,7 +949,7 @@ fn InfoPage(page: String) -> Element {
                         } else {
                             p { class: "small muted", "Site usage estimate unavailable in this browser." }
                         }
-                        dl { class: "result-fields", dt { "ACORN saved workspace" } dd { "{saved_label}" } dt { "Latest save" } dd { if storage_status().1 { "Failed" } else { "No failure reported" } } }
+                        dl { class: "result-fields", dt { "ACORN saved workspace" } dd { "{saved_label}" } dt { "Latest save" } dd { if save_failed { "Failed" } else { "No failure reported" } } }
                         p { class: "small muted", "The saved-workspace size measures ACORN content. Site usage is the browser’s estimate for this origin, not total disk space or downloaded assets; cache coverage varies by browser." }
                         if recovery_timed_out() { p { role: "alert", class: "error", "The saved workspace database is not responding. Reloading repeats the same read. Close and reopen the browser to try recovery. ACORN has not erased that database. Deletion is disabled until storage responds." } }
                         div { class: "actions",
@@ -950,7 +957,7 @@ fn InfoPage(page: String) -> Element {
                                 storage_message.set("Refreshing browser estimate…".into());
                                 let estimate = script::refresh_storage_status().await;
                                 if let Ok(value) = estimate {
-                                    storage_status.set(parse_storage_status(&value));
+                                    storage_status.set(StorageStatus::from(&value));
                                     storage_message.set("Browser estimate refreshed.".into());
                                 } else {
                                     storage_message.set("Could not refresh the browser estimate.".into());
@@ -973,7 +980,7 @@ fn InfoPage(page: String) -> Element {
                                 credential_error.set(String::new());
                                 credential_message.set(String::new());
                                 if let Ok((workspace_deleted, remote_deleted)) = deleted {
-                                    if workspace_deleted { storage_status.set((0, false, None, None)); window_sync::notify_storage("acorn.workspace.changed.v1"); }
+                                    if workspace_deleted { storage_status.set(StorageStatus::default()); window_sync::notify_storage("acorn.workspace.changed.v1"); }
                                     if remote_deleted { recent_inputs.set((0, 0)); credential_status.set(String::new()); }
                                     if workspace_deleted && remote_deleted {
                                         storage_error.set(String::new());
@@ -988,7 +995,7 @@ fn InfoPage(page: String) -> Element {
                         }
                         if !storage_message().is_empty() { p { role: "status", class: "status", "{storage_message}" } }
                         if !storage_error().is_empty() { p { role: "alert", class: "error", "{storage_error}" } }
-                        if storage_status().1 && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
+                        if save_failed && !recovery_timed_out() { p { role: "alert", class: "error", "Workspace saving failed. Your current session remains open, but the saved copy was not updated. Free browser storage or reload if another tab changed this workspace." } }
                         p { class: "small muted", "Deletes loaded and saved files, tool input, map pins, Planning and Portfolio bookmarks, recent bucket inputs, and repository tokens in this tab. Clear bookmarks removes only Planning and Portfolio bookmarks. Appearance, tour, dashboard, graph, and settings section states remain until Clear saved settings is used." } }
                     details { class: "card settings-section", id: "repository-access", summary { class: "settings-section-summary", h2 { Icon { name: "shield" } "Repository access" } }
                         p { class: "small muted", "Repository tokens are scoped to each provider and HTTPS host. Add or replace them beside the repository loader on Home." }
@@ -1122,6 +1129,10 @@ pub(crate) fn NumberStepper(
         }
     }
 }
+/// The OFF and ON options of a two-state [`SegmentedChoice`].
+pub(crate) fn off_on_choices() -> Vec<(String, String, String)> {
+    vec![("off".into(), "OFF".into(), String::new()), ("on".into(), "ON".into(), String::new())]
+}
 #[component]
 fn Page(page: String) -> Element {
     if page == "home" {
@@ -1136,20 +1147,12 @@ fn Page(page: String) -> Element {
         rsx! { InfoPage { page } }
     }
 }
-pub(crate) fn parse_storage_status(value: &Value) -> (usize, bool, Option<u64>, Option<u64>) {
-    (
-        value["bytes"].as_u64().unwrap_or(0) as usize,
-        value["failed"] == true,
-        value["usage"].as_u64(),
-        value["quota"].as_u64(),
-    )
-}
 #[component]
 fn PlanningAbout() -> Element {
     rsx! {
         section { class: "card about-planning", h2 { "Research and planning in one workspace" }
             p { "Browse research activities alongside read-only planning portfolios. Load a local folder, a public GitHub or GitLab repository, or an authorized repository snapshot; each source keeps its own identity." }
-            p { "Planning includes an ordered Overview, Phase Tracker, Graph and Search. Project wikis can relate to research files in their own project; standalone wikis remain independent." }
+            p { "Planning includes an ordered Overview, Phase Tracker, Graph and Search. A plan is related to the plans it shares links with and to the research files it links to in its own repository or folder." }
             div { class: "actions", Link { to: Route::Page { page: "planning".into() }, "Open Planning →" } }
             p { class: "small muted", "Planning behavior draws on the open-source OKF Plan Browser. ACORN implements it in the existing workspace; viewing a plan does not execute it or change its source." }
         }
@@ -1167,61 +1170,6 @@ fn PlanningAbout() -> Element {
             p { "Browser tools run locally by default. Repository downloads contact the selected host, and Desktop agent assistance requires a separate selection and consent. Desktop installation channels are listed on Install with their current availability." }
             div { class: "actions", Link { to: Route::Page { page: "skills".into() }, "View Skills →" } Link { to: Route::Page { page: "install".into() }, "View release options →" } }
         }
-    }
-}
-/// Build and validate a workspace from a bundled template.
-pub(crate) async fn prepare_template(id: &str, format: &MimeType) -> Result<Workspace, String> {
-    match templates::find(id) {
-        | Some(template) => {
-            let records = template.files_for(format);
-            let files = template.project_files(format);
-            let expected = records.len().saturating_add(template.images.len());
-            let mut loaded = Workspace::default().replace(Selection { files, skipped: 0 });
-            if loaded.files.len() != expected || loaded.skipped != 0 {
-                Err("This template could not fit in the workspace.".into())
-            } else {
-                let checked_files = loaded
-                    .files
-                    .iter()
-                    .filter(|file| records.iter().any(|record| record.path == file.path))
-                    .map(|file| {
-                        let content = match MimeType::from(file.path.as_str()) {
-                            | MimeType::Yaml => serde_norway::from_str::<Value>(&file.content)
-                                .ok()
-                                .and_then(|value| serde_json::to_string(&value).ok())
-                                .map(Into::into),
-                            | MimeType::Json => Some(file.content.clone()),
-                            | _ => None,
-                        };
-                        content.map(|content| SuppliedFile {
-                            path: file.path.clone(),
-                            content,
-                        })
-                    })
-                    .collect::<Option<Vec<_>>>();
-                match checked_files {
-                    | None => Err("The bundled template file could not be parsed.".into()),
-                    | Some(files) => {
-                        let validations = validate_files(files).await;
-                        let invalid = validations.iter().find_map(|(path, result)| match result {
-                            | Ok(value) if value.get("valid").and_then(Value::as_bool) == Some(true) => None,
-                            | Ok(_) | Err(_) => Some(path.clone()),
-                        });
-                        match invalid {
-                            | Some(path) => Err(format!("The bundled template file {path} did not validate.")),
-                            | None => {
-                                loaded.validations = validations
-                                    .into_iter()
-                                    .filter_map(|(path, result)| result.ok().map(|value| (path, value)))
-                                    .collect();
-                                Ok(loaded)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        | None => Err("This template is unavailable. Choose one from the template picker.".into()),
     }
 }
 async fn prepare_url_draft(content: String) -> Result<Workspace, String> {
@@ -1354,6 +1302,40 @@ pub(crate) fn saved_editor_workspace(
 #[component]
 pub(crate) fn ScrollTopButton() -> Element {
     rsx! { button { r#type: "button", class: "scroll-top", "data-shown": "false", "aria-label": "Scroll to top", title: "Scroll to top", Icon { name: "chevron-up" } } }
+}
+/// Render an equal-width segmented toggle group whose highlight slides to the selected option.
+///
+/// Each choice is `(value, label, title)`. With `icons`, each option shows its icon and uses the label as its accessible name;
+/// with `labeled` too, the label is also shown beside the icon.
+/// When `value` names no choice, no option is pressed and the highlight is hidden.
+#[component]
+pub(crate) fn SegmentedChoice(
+    label: String,
+    value: String,
+    choices: Vec<(String, String, String)>,
+    #[props(default = "vocabulary-choices")] class: &'static str,
+    #[props(default)] disabled: bool,
+    #[props(default)] icons: Vec<&'static str>,
+    #[props(default)] labeled: bool,
+    /// The enclosing fieldset's legend already names the group, so the options are not wrapped in a second named group.
+    #[props(default)]
+    legend: bool,
+    onchange: EventHandler<String>,
+) -> Element {
+    let count = choices.len();
+    let position = choices.iter().position(|(option, _, _)| option == &value);
+    let selected = position.unwrap_or_default();
+    rsx! {
+        div { class, role: (!legend).then_some("group"), "aria-label": (!legend).then_some(label), "data-selected": position.is_some(), style: "--choice-count:{count};--choice-index:{selected}",
+            for (index, (option, text, title)) in choices.into_iter().enumerate() {
+                button { r#type: "button", disabled, title: (!title.is_empty()).then_some(title), "aria-pressed": option == value, "aria-label": icons.get(index).filter(|_| !labeled).map(|_| text.clone()),
+                    onclick: move |_| onchange.call(option.clone()),
+                    if let Some(icon) = icons.get(index).copied() { Icon { name: icon } }
+                    if labeled || icons.get(index).is_none() { "{text}" }
+                }
+            }
+        }
+    }
 }
 #[component]
 fn Shell() -> Element {
@@ -1539,7 +1521,8 @@ fn StandardField(label: &'static str, value: String, #[props(default)] include_a
     let choices = metadata_standard_choices(include_acre);
     rsx! { ChoiceField { label, value, choices, width: 37, widths: Vec::new(), onchange } }
 }
-fn storage_size(bytes: u64) -> String {
+/// `bytes` in the largest binary unit it fills.
+pub(crate) fn storage_size(bytes: u64) -> String {
     if bytes >= GIB {
         format!("{:.1} GiB", bytes as f64 / GIB as f64)
     } else if bytes >= MIB {
@@ -1667,7 +1650,7 @@ pub(crate) fn TemplatePicker(onselect: EventHandler<(String, MimeType)>) -> Elem
         } }
     } }
 }
-/// Preview a template and confirm replacement of the current workspace.
+/// Preview a template and confirm adding its project to the workspace.
 #[component]
 pub(crate) fn TemplatePrompt(
     id: String,
@@ -1690,7 +1673,7 @@ pub(crate) fn TemplatePrompt(
                 h3 { "{template.title}" }
                 p { "{template.description}" }
                 p { class: "small", "Includes: {template.includes}. Replace: {template.replace}." }
-                p { class: "muted small", "These fictional details are editable. Creating a project replaces the current workspace." }
+                p { class: "muted small", "These fictional details are editable. The project is added beside your loaded sources and saved in this browser." }
                 ChoiceField { label: "Format", compact: true, value: chosen_format.file_type(), choices: template_format_choices(), width: 48, widths: vec![48, 52], onchange: move |value: String| format.set(MimeType::from(value.as_str())) }
                 ul {
                     for file in template.files_for(&chosen_format) { li { "{file.path}" } }
@@ -1842,7 +1825,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                 .as_ref()
                 .is_some_and(|source| Some(&source.path) == snapshot.selected.as_ref() && *source.content == *content);
             if !source_is_current {
-                drafts.set(BTreeMap::new());
+                // Unsaved changes to files that are still there wait until those files are selected again.
+                let kept = snapshot.current_drafts(&drafts.peek());
                 let source = snapshot
                     .files
                     .iter()
@@ -1858,10 +1842,12 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     previous.format.clone()
                 };
                 let standard = standard_for_format_file(tool, source.as_ref().map(|file| file.path.as_str()), &previous.standard);
+                let draft = source.as_ref().and_then(|file| kept.get(&file.path)).map(|(_, draft)| draft.clone());
+                drafts.set(kept);
                 editor_source.set(source);
                 example_loaded.set(false);
                 request.set(Request {
-                    input: content,
+                    input: draft.unwrap_or(content),
                     format,
                     standard,
                     ..previous
@@ -1969,6 +1955,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                 p { "Edited copy of {file.path}." }
                 p { "Changes are kept here until you save or discard them." }
             }
+            if input.trim().is_empty() { small { "Add content before saving." } }
+            else if !save_allowed { small { "Reduce this input to fit the editor or workspace limit before saving." } }
             button { id: "tool-save", r#type: "button", disabled: !save_allowed, "aria-keyshortcuts": "Control+S Meta+S", onclick: move |_| {
                 let content = request().input;
                 if let Some((next, file)) = saved_editor_workspace(&workspace(), editor_source().as_ref(), &content, limit) {
@@ -1976,8 +1964,6 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                     script::notify_dashboard("Saved changes to workspace.", "success");
                 }
             }, "Save to workspace" }
-            if input.trim().is_empty() { small { "Add content before saving." } }
-            else if !save_allowed { small { "Reduce this input to fit the editor or workspace limit before saving." } }
             button { r#type: "button", onclick: move |_| {
                 if let Some(file) = &discard_file {
                     drafts.write().remove(&file.path);
@@ -2030,12 +2016,10 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
             if !toolbar_template_error().is_empty() { p { class: "source-feedback", role: "alert", "{toolbar_template_error()}" } }
             if let Some((id, format)) = toolbar_template() { TemplatePrompt { id, initial_format: format, busy: template_loading(), oncancel: move |_| toolbar_template.set(None), oncreate: move |(id, format): (String, MimeType)| async move {
                 template_loading.set(true);
-                let prepared = prepare_template(&id, &format).await;
+                let created = create_project(&id, &format, workspace, session).await;
                 template_loading.set(false);
-                match prepared {
-                    Ok(loaded) => {
-                        session.set(loaded.content());
-                        workspace.set(loaded);
+                match created {
+                    Ok(()) => {
                         selected_tool.set(Tool::Standard);
                         toolbar_template.set(None);
                         toolbar_template_error.set(String::new());
@@ -2247,7 +2231,8 @@ pub(crate) fn ToolWorkspace(initial_tool: Tool, review: bool, #[props(default)] 
                             value
                         });
                         running.set(false);
-                        if tool == Tool::Activity || (tool == Tool::Standard && submitted.standard == "research-activity-data" && submitted.format == "json") {
+                        let record_format = matches!(submitted.format.as_str(), "json" | "yaml");
+                        if tool == Tool::Activity || (tool == Tool::Standard && submitted.standard == "research-activity-data" && record_format) {
                             let current = workspace();
                             let path = editor_source.peek().as_ref().map(|file| file.path.clone()).or_else(|| current.selected.clone());
                             if let (Some(path), Ok(value)) = (path, &output) {
@@ -2456,18 +2441,20 @@ pub(crate) fn UrlFileInput(
         }
     }
 }
-/// Validate Research Activity files one at a time through [`execute`].
+/// Validate Research Activity files, JSON or YAML, one at a time through [`execute`].
 pub(crate) async fn validate_files(files: Vec<SuppliedFile>) -> Vec<(String, Result<Value, String>)> {
     let mut results = Vec::with_capacity(files.len());
     for file in files {
-        let result = execute(
-            Tool::Activity,
-            Request {
-                input: file.content.to_string(),
-                ..Request::default()
-            },
-        )
-        .await;
+        let result = match file.activity_json() {
+            | Some(input) => {
+                let request = Request {
+                    input: input.to_string(),
+                    ..Request::default()
+                };
+                execute(Tool::Activity, request).await
+            }
+            | None => Err("This file is not valid YAML.".to_owned()),
+        };
         results.push((file.path, result));
     }
     results

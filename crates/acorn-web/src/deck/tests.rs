@@ -60,6 +60,16 @@ fn test_images_come_from_the_same_source_as_the_record() {
         report.into_iter().filter(|entry| entry.code == "image-missing").count()
     };
     assert_eq!((report(&images), report(&DeckImages::new())), (0, 1));
+    let mut drawn = activity();
+    let value = drawn.validations.get_mut("hecate/index.json").unwrap();
+    let record = value["value"].to_string().replace("00.png", "00.svg");
+    value["value"] = serde_json::from_str(&record).unwrap();
+    drawn.files = vec![file("hecate/index.json", &record), file("hecate/00.svg", SVG)];
+    let content = drawn.deck_content(&selection, &drawn.deck_images(&selection)).unwrap();
+    assert!(
+        !content.report.iter().any(|entry| entry.code == "image-missing"),
+        "an SVG image is shown too"
+    );
 }
 #[test]
 fn test_names_keep_their_extension() {
@@ -141,4 +151,67 @@ fn test_project_drawings_join_the_project_media_once() {
     assert_eq!(text(&next, "hecate/index.json").matches(name).count(), 1);
     let (again, _) = next.with_drawing(&selection, &request, &drawing).unwrap();
     assert_eq!(text(&again, "hecate/index.json"), text(&next, "hecate/index.json"));
+}
+#[test]
+fn test_report_lines_name_what_is_left_out_and_whose() {
+    let entry = |source: &str, path: &str, message: &str| Diagnostic::init().code("omitted").message(message).path(path).source(source).build();
+    let hidden = "Not shown in presentations";
+    let report = [
+        entry("a.json", "meta.keywords", hidden),
+        entry("a.json", "meta.relatedResources", hidden),
+        entry("a.json", "meta.ror", hidden),
+        entry("a.json", "meta.media", "3 more images or videos are not shown"),
+        entry("b.json", "meta.keywords", hidden),
+        entry("b.json", "meta.relatedResources", hidden),
+        entry("c.json", "meta.keywords", hidden),
+        entry("Portfolio", "Speaker notes", "Speaker notes and source paths are left out"),
+    ];
+    let paths = ["a.json", "b.json", "c.json"].map(String::from).to_vec();
+    assert_eq!(
+        DeckSelection::Projects(paths).report_lines(&report),
+        [
+            "Keywords: Not shown in presentations (all 3 projects)",
+            "Related resources: Not shown in presentations (2 of 3 projects)",
+            "ROR: Not shown in presentations (a.json)",
+            "Media: 3 more images or videos are not shown (a.json)",
+            "Speaker notes and source paths are left out",
+        ]
+    );
+    assert_eq!(
+        DeckSelection::Projects(vec!["a.json".into()]).report_lines(&report[..4]),
+        [
+            "Keywords, Related resources, ROR: Not shown in presentations",
+            "Media: 3 more images or videos are not shown",
+        ]
+    );
+}
+#[test]
+fn test_source_order_moves_and_leaves_out_projects() {
+    let mut sources = SourceOrder::new(["a", "b", "c", "d"].map(String::from).to_vec());
+    sources.shift(0, 2);
+    assert_eq!(sources.included(), ["b", "c", "a", "d"], "moves down");
+    sources.shift(3, 0);
+    assert_eq!(sources.included(), ["d", "b", "c", "a"], "moves up");
+    sources.shift(1, 1);
+    sources.shift(0, 4);
+    sources.shift(9, 0);
+    assert_eq!(sources.included(), ["d", "b", "c", "a"], "nothing to move");
+    sources.leave_out("b");
+    sources.leave_out("unknown");
+    assert_eq!(
+        (sources.included(), sources.left_out()),
+        (vec!["d".into(), "c".into(), "a".into()], vec!["b".into()])
+    );
+    sources.shift(0, 1);
+    assert_eq!(sources.included(), ["c", "d", "a"], "positions count included projects only");
+    sources.include("b");
+    assert_eq!(sources.included(), ["b", "c", "d", "a"], "a project returns to its place");
+    assert!(sources.left_out().is_empty());
+}
+#[test]
+fn test_with_files_keeps_files_added_before() {
+    let file = |name: &str, text: &str| (name.to_string(), text.to_string());
+    let first = with_files(&[], vec![file("clock.js", "1"), file("clock.css", "2")]);
+    let both = with_files(&first, vec![file("chart.js", "3"), file("clock.js", "4")]);
+    assert_eq!(both, [file("clock.js", "4"), file("clock.css", "2"), file("chart.js", "3")]);
 }

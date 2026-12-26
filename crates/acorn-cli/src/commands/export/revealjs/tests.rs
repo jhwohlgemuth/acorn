@@ -41,6 +41,7 @@ fn test_deck_options_reach_the_presentation() {
         notes: Notes::Omit,
         template: Some("research-highlight".to_string()),
         theme: Some(Theme::Uswds),
+        ..DeckOptions::default()
     };
     let jobs = Records::new(Some(&path), vec![path.clone()]).unwrap().jobs(false, &options).unwrap();
     let html = render(jobs.first().unwrap(), &options);
@@ -53,6 +54,23 @@ fn test_deck_options_reach_the_presentation() {
         html.contains("Source: hecate/index.json") && !html.contains(&folder),
         "only the relative path is shown"
     );
+}
+#[test]
+fn test_deck_options_read_plugin_files() {
+    let root = tempdir().unwrap();
+    let path = root.path().join("clock.js");
+    write(&path, "window.RevealClock = { id: 'clock', init: () => {} };").unwrap();
+    let with = |builtin: Option<Vec<Plugin>>, files: Vec<PathBuf>| DeckOptions {
+        builtin,
+        files,
+        ..DeckOptions::default()
+    };
+    let plugins = with(None, vec![path]).plugins().unwrap();
+    assert_eq!(plugins.extension.names(), ["clock.js"]);
+    assert_eq!(plugins.builtin, Plugins::default().builtin);
+    assert_eq!(with(Some(Vec::new()), Vec::new()).plugins().unwrap(), Plugins::none());
+    let missing = with(None, vec![root.path().join("missing.js")]).plugins().unwrap_err().to_string();
+    assert!(missing.contains("missing.js"), "{missing}");
 }
 #[test]
 fn test_diagram_renderers_match_the_browser_workspace() {

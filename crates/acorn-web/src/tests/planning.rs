@@ -1,12 +1,12 @@
 use crate::planning::bookmarks::{
-    ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarkable, Bookmarks, ACTIVITY_BOOKMARK_STORAGE, BOOKMARK_LIMIT, BOOKMARK_STORAGE,
+    ActivityBookmark, ActivityBookmarks, Bookmark, Bookmarks, ACTIVITY_BOOKMARK_STORAGE, BOOKMARK_LIMIT, BOOKMARK_STORAGE,
 };
 use crate::planning::detail::markdown::{anchors, markdown, resolve, Href, Node};
 use crate::planning::detail::phase::{phase_facts, phase_links, phases_section, prose, segments, status_icon, Segment};
 use crate::planning::detail::render::fence_language;
 use crate::planning::detail::{commands, file as plan_file};
 use crate::planning::network::{analysis, blocked, cycles, describe, kind_label, network, short_label, Filters, Network};
-use crate::planning::overview::{arrange, groups, provenance, queue, related_research, source_mode, Arrangement, Diagnostics, PlanSort, Row};
+use crate::planning::overview::{arrange, groups, provenance, queue, source_mode, Arrangement, Diagnostics, PlanSort, Recency, Row, Section};
 use crate::planning::phases::{self, cards, columns, epics, gaps, mismatch, Card, Details, Filter, Gap, PhaseSort};
 use crate::planning::search::{
     file_types, search, snippet, toggled, Corpus, Field, Filters as SearchFilters, Hit, Problem, MATCH_LIMIT, QUERY_LIMIT,
@@ -17,7 +17,7 @@ use crate::tabs::active_name;
 use crate::ui::Route;
 use acorn_core::util::MimeType;
 use acorn_schema::bucket::{BucketSourceIdentity, BucketSourceKind};
-use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, PortfolioSummary, SourceMode, Status, WikiKey};
+use acorn_schema::planning::{Impact, Kind, LinkKind, LinkTarget, Plan, Portfolio, PortfolioSummary, SourceMode, Status, WikiKey};
 use acorn_web::search::SearchOptions;
 use acorn_web::session::{valid_path, FileMode, Selection, SuppliedFile, Workspace, WorkspaceBucket, WorkspacePath, WorkspaceSource};
 use acorn_web::util::constants::planning::WIKI_COLORS;
@@ -130,13 +130,11 @@ fn searchable() -> Workspace {
         ..Workspace::default()
     }
 }
-fn titles(workspace: &Workspace, path: &str) -> Vec<String> {
+/// Path and title of each file related to a plan.
+fn related(workspace: &Workspace, title: &str) -> Vec<(String, String)> {
     let planning = workspace.planning();
-    workspace
-        .related_plans(&planning, path)
-        .iter()
-        .map(|plan| plan.title().to_string())
-        .collect()
+    let files = workspace.related_files(plan(&planning, title));
+    files.into_iter().map(|related| (related.file.path.clone(), related.title)).collect()
 }
 /// One project wiki of plans named by title, each with a status and the plans it depends on.
 fn wiki(plans: &[(&str, &str, &[&str])]) -> Workspace {
@@ -186,9 +184,14 @@ fn test_home_sample_attaches_bucket_wiki_and_keeps_planning_sample_standalone() 
     assert_eq!(source_mode(sources, lunar), Some(SourceMode::ProjectWithWiki));
     assert_eq!(source_mode(sources, notebook), Some(SourceMode::StandaloneWiki));
     assert!(sources.iter().all(|source| source.mode != SourceMode::ProjectWithoutWiki));
-    let related = workspace.related_plans(&planning, "acorn-sample/jade-hare-observatory/index.json");
-    let titles: BTreeSet<&str> = related.iter().map(|plan| plan.title()).collect();
-    assert!(titles.contains("Lunar observation ledger") && !titles.contains("Field notebook sync"));
+    let linked = related(&workspace, "Lunar observation ledger");
+    assert_eq!(
+        linked.iter().map(|(path, _)| path.as_str()).collect::<Vec<_>>(),
+        [
+            "acorn-sample/jade-hare-observatory/index.json",
+            "acorn-sample/chang-e-moon-ledger/index.json"
+        ]
+    );
     let bucket_plans = planning
         .portfolio
         .plans
@@ -405,6 +408,37 @@ fn test_overview_diagnostics_keep_source_and_reporting_order() {
     assert_eq!(diagnostics.general, [&other, &pathless]);
 }
 #[test]
+fn test_overview_fades_plans_by_their_latest_update() {
+    let content = |title: &str, dates: &str| format!("---\ntype: Plan\ntitle: {title}\nstatus: ready\n{dates}---\n\n# Goal\n\nWork.\n");
+    let opacities = |plans: &[(&str, &str)]| {
+        let planning = Workspace {
+            files: plans
+                .iter()
+                .map(|(title, dates)| file(&format!("project/.wiki/{title}.md"), &content(title, dates)))
+                .collect(),
+            ..Workspace::default()
+        }
+        .planning();
+        let rows = queue(&planning.portfolio);
+        let recency = Recency::new(rows.iter().map(|row| row.plan));
+        rows.iter()
+            .map(|row| (row.plan.title().to_string(), recency.map(|recency| recency.opacity(row.plan))))
+            .collect::<BTreeMap<_, _>>()
+    };
+    let faded = opacities(&[
+        ("created", "created: 2026-01-06\n"),
+        ("middle", "created: 2025-01-01\nupdated: 2026-01-03\n"),
+        ("newest", "updated: 2026-01-11\n"),
+        ("oldest", "updated: 2026-01-01\n"),
+        ("undated", ""),
+    ]);
+    let expected = [("created", 75), ("middle", 60), ("newest", 100), ("oldest", 50), ("undated", 50)];
+    assert_eq!(faded, expected.map(|(title, opacity)| (title.to_string(), Some(opacity))).into());
+    let same_day = opacities(&[("a", "updated: 2026-01-01\n"), ("b", "updated: 2026-01-01\n")]);
+    assert!(same_day.values().all(|opacity| *opacity == Some(100)), "{same_day:?}");
+    assert!(opacities(&[("a", "")]).values().all(Option::is_none));
+}
+#[test]
 fn test_overview_groups_keep_arranged_order_within_each_wiki() {
     let workspace = crate::sample::add_to(&Workspace::default()).unwrap();
     let planning = workspace.planning();
@@ -449,6 +483,37 @@ fn test_overview_last_phase_marks_one_unblocked_phase_left() {
     .planning();
     let marked = ["Blocked", "One", "Proposed", "Two"].map(|title| plan(&planning, title).is_quick_win());
     assert_eq!(marked, [false, true, false, false]);
+}
+#[test]
+fn test_overview_lists_proposed_plans_after_committed_ones() {
+    let content = |title: &str, state: &str| {
+        format!(
+            "---\ntype: Plan\ntitle: {title}\nstatus: {state}\n---\n\n## {}-01 — Work\n\n- Status: planned\n",
+            title.to_uppercase()
+        )
+    };
+    let files = [("Ada", "proposed"), ("Bea", "planned"), ("Cid", "proposed"), ("Dot", "planned")];
+    let planning = Workspace {
+        files: files
+            .map(|(title, state)| file(&format!("project/.wiki/{title}.md"), &content(title, state)))
+            .into(),
+        ..Workspace::default()
+    }
+    .planning();
+    let sections = Section::of(queue(&planning.portfolio));
+    let listed = sections.map(|section| {
+        (
+            section.label,
+            section.rows.iter().map(|row| row.plan.title().to_owned()).collect::<Vec<_>>(),
+        )
+    });
+    assert_eq!(
+        listed,
+        [
+            ("Plans", vec!["Bea".to_owned(), "Dot".to_owned()]),
+            ("Proposed plans", vec!["Ada".to_owned(), "Cid".to_owned()])
+        ]
+    );
 }
 #[test]
 fn test_overview_next_phase_prefers_the_most_urgent_status() {
@@ -504,19 +569,6 @@ fn test_overview_rank_past_ten_shows_no_priority() {
     let rows = queue(&portfolio);
     assert_eq!(rows.iter().take(2).map(Row::top).collect::<Vec<_>>(), [Some(10), None]);
     assert!(rows.iter().take(2).all(|row| row.highlighted().is_none()));
-}
-#[test]
-fn test_overview_related_research_stays_in_the_plan_project() {
-    let mut workspace = workspace();
-    for path in ["bucket-1/alpha/activities/index.json", "bucket-1/beta/index.json", "research/index.json"] {
-        workspace.validations.insert(path.into(), json!({"valid": true, "value": {}}));
-    }
-    let planning = workspace.planning();
-    assert_eq!(
-        related_research(&workspace, &planning, plan(&planning, "Alpha plan")),
-        ["bucket-1/alpha/activities/index.json"]
-    );
-    assert!(related_research(&workspace, &planning, plan(&planning, "Standalone plan")).is_empty());
 }
 #[test]
 fn test_overview_source_labels_keep_repositories_and_modes_apart() {
@@ -1215,9 +1267,8 @@ fn test_planning_activity_bookmarks_are_kept_apart_from_plans() {
     let saved = ActivityBookmarks::default().toggled(activity.clone());
     assert_eq!(saved.to_json(), r#"[{"activity":"alpha/index.json"}]"#);
     assert_eq!(ActivityBookmarks::parse(&saved.to_json()), saved);
-    assert!(ActivityBookmarks::parse(r#"[{"plan":"a.md"}]"#).is_empty());
-    assert_eq!(activity.label(), "alpha/index.json");
-    assert!(saved.toggled(activity).is_empty());
+    assert_eq!(ActivityBookmarks::parse(r#"[{"plan":"a.md"}]"#), ActivityBookmarks::default());
+    assert_eq!(saved.toggled(activity), ActivityBookmarks::default());
 }
 #[test]
 fn test_planning_assets_store_only_verified_pdf_bytes() {
@@ -1240,12 +1291,44 @@ fn test_planning_assets_store_only_verified_pdf_bytes() {
     assert_eq!(chosen.content(), "");
 }
 #[test]
-fn test_planning_associates_only_same_parent_research() {
-    let workspace = workspace();
-    assert!(!titles(&workspace, "bucket-1/alpha/activities/index.json").is_empty());
-    assert!(titles(&workspace, "bucket-1/beta/index.json").is_empty());
-    assert!(titles(&workspace, "research/index.json").is_empty());
-    assert!(titles(&workspace, "bucket-1/alpha/.wiki/alpha.md").is_empty());
+fn test_planning_associates_only_files_that_a_plan_links_to() {
+    let links = "---\ntitle: Linked\n---\n\n[Text](../data/one.json), [again](../data/one.json), [Folder](../study/), [Plot](../data/plot.csv), [Gone](../data/gone.json), [Root](..), [Other project](../../beta/index.json) and `data/two.json`.\n";
+    let mut workspace = workspace();
+    let added = [
+        ("bucket-1/alpha/.wiki/linked.md", links),
+        ("bucket-1/alpha/data/one.json", "{}"),
+        ("bucket-1/alpha/data/plot.csv", "a"),
+        ("bucket-1/alpha/data/two.json", "{}"),
+        ("bucket-1/alpha/study/index.json", "{}"),
+        ("bucket-1/alpha/study/notes.md", "Notes"),
+        ("bucket-2/beta/index.json", "{}"),
+    ];
+    workspace.files.extend(added.map(|(path, content)| file(path, content)));
+    for path in [
+        "bucket-1/alpha/data/one.json",
+        "bucket-1/alpha/data/two.json",
+        "bucket-1/alpha/study/index.json",
+    ] {
+        let value = json!({"valid": true, "value": {"title": format!("Title of {path}")}});
+        workspace.validations.insert(path.into(), value);
+    }
+    let named = |path: &str, title: &str| (path.to_owned(), title.to_owned());
+    assert_eq!(
+        related(&workspace, "Linked"),
+        [
+            named("bucket-1/alpha/data/one.json", "Title of bucket-1/alpha/data/one.json"),
+            named("bucket-1/alpha/study/index.json", "Title of bucket-1/alpha/study/index.json"),
+            named("bucket-1/alpha/data/plot.csv", "Plot"),
+            named("bucket-1/beta/index.json", "Other project"),
+        ]
+    );
+    assert_eq!(related(&workspace, "Alpha plan"), [], "a plan is not related to its whole project");
+    let planning = workspace.planning();
+    let statuses = workspace
+        .related_files(plan(&planning, "Linked"))
+        .into_iter()
+        .map(|related| related.status.is_some());
+    assert_eq!(statuses.collect::<Vec<_>>(), [true, true, false, false]);
 }
 #[test]
 fn test_planning_bookmarks_are_cleared_with_all_data() {
@@ -1276,21 +1359,36 @@ fn test_planning_bookmarks_arranged_follow_overview_order_and_filters() {
     ]
     .into_iter()
     .fold(Bookmarks::default(), |list, bookmark| list.toggled(bookmark));
-    let order = |shown: &[Row<'_>]| saved.arranged(plans, shown).into_iter().map(Bookmarkable::label).collect::<Vec<_>>();
-    let plan = |plan: &Plan| Bookmark::plan(plan.id.as_str()).label();
-    let phased = Bookmark::phase(first.id.as_str(), &phase).label();
-    let missing = Bookmark::plan("missing/plan.md").label();
-    assert_eq!(
-        order(&by_title),
-        [plan(first), phased.clone(), plan(second), plan(third), missing.clone()]
-    );
+    let order = |shown: &[Row<'_>]| saved.arranged(plans, shown).into_iter().cloned().collect::<Vec<_>>();
+    let plan = |plan: &Plan| Bookmark::plan(plan.id.as_str());
+    let phased = Bookmark::phase(first.id.as_str(), &phase);
+    assert_eq!(order(&by_title), [plan(first), phased.clone(), plan(second), plan(third)]);
     let reversed = by_title.iter().rev().cloned().collect::<Vec<_>>();
-    assert_eq!(
-        order(&reversed),
-        [plan(third), plan(second), plan(first), phased.clone(), missing.clone()]
-    );
+    assert_eq!(order(&reversed), [plan(third), plan(second), plan(first), phased.clone()]);
     let filtered = by_title.iter().filter(|row| row.plan.id != second.id).cloned().collect::<Vec<_>>();
-    assert_eq!(order(&filtered), [plan(first), phased, plan(third), missing]);
+    assert_eq!(order(&filtered), [plan(first), phased, plan(third)]);
+}
+#[test]
+fn test_planning_bookmarks_of_hidden_and_missing_sources_are_not_listed() {
+    let planning = crate::sample::add_to(&Workspace::default()).unwrap().planning();
+    let portfolio = &planning.portfolio;
+    let saved = portfolio
+        .plans
+        .iter()
+        .flat_map(|plan| {
+            let phases = plan.phases.iter().map(|phase| Bookmark::phase(plan.id.as_str(), &phase.id.to_string()));
+            phases.chain([Bookmark::plan(plan.id.as_str()), Bookmark::phase(plan.id.as_str(), "GONE-01")])
+        })
+        .chain([Bookmark::plan("missing/plan.md")])
+        .fold(Bookmarks::default(), |list, bookmark| list.toggled(bookmark));
+    let listed = |portfolio: &Portfolio| saved.arranged(&portfolio.plans, &queue(portfolio)).len();
+    let drawn = |portfolio: &Portfolio| portfolio.plans.len() + cards(portfolio).len();
+    assert_eq!(listed(portfolio), drawn(portfolio), "every plan and every phase with a card");
+    let wiki = portfolio.wikis().remove(0);
+    let shown = planning.without_wikis(&BTreeSet::from([wiki])).portfolio;
+    assert!(!shown.plans.is_empty() && shown.plans.len() < portfolio.plans.len());
+    assert_eq!(listed(&shown), drawn(&shown), "a hidden wiki leaves no bookmarks behind");
+    assert!(saved.iter().len() > listed(portfolio), "bookmarks stay saved while they are not listed");
 }
 #[test]
 fn test_planning_bookmarks_parse_drop_duplicates_and_bad_input() {
@@ -1302,13 +1400,13 @@ fn test_planning_bookmarks_parse_drop_duplicates_and_bad_input() {
     );
     assert_eq!(Bookmarks::parse(&bookmarks.to_json()), bookmarks);
     assert_eq!(bookmarks.to_json(), r#"[{"plan":"a.md"},{"phase":"A-01","plan":"a.md"}]"#);
-    assert!(Bookmarks::parse("not json").is_empty());
-    assert!(Bookmarks::parse(r#"[{"plan":"a.md","extra":1}]"#).is_empty());
+    assert_eq!(Bookmarks::parse("not json"), Bookmarks::default());
+    assert_eq!(Bookmarks::parse(r#"[{"plan":"a.md","extra":1}]"#), Bookmarks::default());
     let many = (0..BOOKMARK_LIMIT + 5)
         .map(|index| format!(r#"{{"plan":"{index}.md"}}"#))
         .collect::<Vec<_>>()
         .join(",");
-    assert_eq!(Bookmarks::parse(&format!("[{many}]")).len(), BOOKMARK_LIMIT);
+    assert_eq!(Bookmarks::parse(&format!("[{many}]")).iter().len(), BOOKMARK_LIMIT);
 }
 #[test]
 fn test_planning_bookmarks_toggle_newest_first() {
@@ -1319,8 +1417,6 @@ fn test_planning_bookmarks_toggle_newest_first() {
     assert!(both.contains(&plan) && both.contains(&phase));
     let removed = both.toggled(plan.clone());
     assert_eq!(removed.iter().cloned().collect::<Vec<_>>(), [phase]);
-    assert_eq!(plan.label(), "a.md");
-    assert_eq!(Bookmark::phase("a.md", "A-01").label(), "A-01 · a.md");
 }
 #[test]
 fn test_planning_files_read_only_bounded_wiki_markdown() {

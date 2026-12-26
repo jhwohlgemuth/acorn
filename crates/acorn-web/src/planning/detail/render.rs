@@ -1,10 +1,13 @@
 //! Drawing Markdown nodes, in-drawer links and plan assets.
 use super::file;
-use super::markdown::{Href, Node};
+use super::markdown::{text, Href, Node};
 use crate::script;
+use crate::slideshow::{FullScreenButton, Slideshow};
 use crate::syntax::CodeBlock;
 use crate::ui::Icon;
 use acorn_core::util::MimeType;
+use acorn_export::deck::markdown::{passages, prose, Passage};
+use acorn_export::deck::{Language, Style};
 use acorn_schema::planning::Plan;
 use acorn_web::session::{SuppliedFile, Workspace};
 use alloc::collections::BTreeSet;
@@ -47,6 +50,50 @@ pub(super) fn asset_view(
                 Some(src) => rsx! { img { class: "plan-detail-image", src, alt: "{path}", loading: "lazy" } },
                 None => rsx! { p { class: "small muted", "No preview for this asset type." } },
             },
+        }
+    }
+}
+/// A diagram in either language presentations draw, with a [`FullScreenButton`] once it is drawn, which opens it alone in
+/// the shared [`Slideshow`] as large as the window allows. `place` names where it is, such as "this document".
+#[component]
+pub(crate) fn Diagram(language: Language, source: String, place: String) -> Element {
+    static NEXT: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+    let trigger = use_hook(|| format!("diagram-expand-{}", NEXT.fetch_add(1, core::sync::atomic::Ordering::Relaxed)));
+    let mut shown = use_signal(|| None::<usize>);
+    let name = match language {
+        | Language::Mermaid => "Mermaid diagram",
+        | Language::Pikchr => "Pikchr diagram",
+    };
+    let label = format!("in {place}");
+    let drawing = |source: String, label: String| match language {
+        | Language::Mermaid => rsx! { MermaidDiagram { source, label } },
+        | Language::Pikchr => rsx! { PikchrDiagram { source, label } },
+    };
+    rsx! {
+        div { class: "diagram-frame",
+            {drawing(source.clone(), label.clone())}
+            FullScreenButton { id: trigger.clone(), label: "{name} {label}", class: "details-images-expand", onclick: move |_| shown.set(Some(0)) }
+        }
+        if let Some(start) = shown() {
+            Slideshow { id: "diagram-slideshow", label: place, item: "diagram", count: 1, start, shown, return_focus: trigger,
+                figure { class: "carousel-slide", "data-slide-index": 0,
+                    div { class: "slideshow-stage", div { class: "slideshow-diagram diagram-zoom", {drawing(source, label)} } }
+                    figcaption { "{name}" }
+                }
+            }
+        }
+    }
+}
+/// Text with the formulas between its dollar signs typeset by `assets/complexity-math.js`; until then they show their source.
+#[component]
+fn Formulas(text: String) -> Element {
+    rsx! {
+        for run in prose(&text) {
+            match run.style {
+                | Style::Formula => rsx! { span { class: "complexity-math details-formula", "data-latex": "{run.text}", "data-display": "true", "{run.text}" } },
+                | Style::Math => rsx! { span { class: "complexity-math details-math", "data-latex": "{run.text}", "{run.text}" } },
+                | _ => rsx! { "{run.text}" },
+            }
         }
     }
 }
@@ -114,6 +161,21 @@ pub(crate) fn MermaidDiagram(source: String, label: String) -> Element {
         }
     }
 }
+/// Prose from a record, with the fenced diagrams and code and the formulas a presentation would show drawn in place, and the
+/// rest kept as written. Prose is a paragraph of `class`, or plain text without one.
+#[component]
+pub(crate) fn Passages(text: String, #[props(default)] class: String) -> Element {
+    rsx! {
+        for passage in passages(&text) {
+            match passage {
+                | Passage::Diagram(language, source) => rsx! { Diagram { language, source, place: "this section" } },
+                | Passage::Code(info, source) => rsx! { CodeBlock { text: source.trim_end().to_owned(), language: fence_language(&info) } },
+                | Passage::Text(text) if class.is_empty() => rsx! { span { Formulas { text } } },
+                | Passage::Text(text) => rsx! { p { class: "{class}", Formulas { text } } },
+            }
+        }
+    }
+}
 /// A Pikchr diagram, drawn in the browser by `assets/pikchr.js` from `source`. The source stays one disclosure away,
 /// and is shown open when the diagram cannot be drawn.
 #[component]
@@ -148,13 +210,10 @@ pub(super) fn view(
     match node {
         | Node::Break => rsx! { br {} },
         | Node::Code(text) => rsx! { code { "{text}" } },
-        | Node::CodeBlock(language, text) if fence_language(language) == "pikchr" => {
-            rsx! { PikchrDiagram { source: text.clone(), label: "in this document" } }
-        }
-        | Node::CodeBlock(language, text) if fence_language(language) == "mermaid" => {
-            rsx! { MermaidDiagram { source: text.clone(), label: "in this document" } }
-        }
-        | Node::CodeBlock(language, text) => rsx! { CodeBlock { text: text.clone(), language: fence_language(language) } },
+        | Node::CodeBlock(info, text) => match Language::from_info(info) {
+            | Some(language) => rsx! { Diagram { language, source: text.clone(), place: "this document" } },
+            | None => rsx! { CodeBlock { text: text.clone(), language: fence_language(info) } },
+        },
         | Node::Emphasis(nodes) => rsx! { em { {children(nodes)} } },
         | Node::Heading(level, anchor, nodes) => {
             let id = format!("plan-anchor-{anchor}");
@@ -188,14 +247,31 @@ pub(super) fn view(
         | Node::Rule => rsx! { hr {} },
         | Node::Strike(nodes) => rsx! { s { {children(nodes)} } },
         | Node::Strong(nodes) => rsx! { strong { {children(nodes)} } },
-        | Node::Table(head, rows) => rsx! {
-            div { class: "plan-markdown-table", tabindex: "0",
-                table {
-                    thead { tr { for cell in head.iter() { th { {children(cell)} } } } }
-                    tbody { for row in rows.iter() { tr { for cell in row.iter() { td { {children(cell)} } } } } }
+        | Node::Table(head, rows) => {
+            // Narrow panels lay each row of these out as a card; more columns need the change sooner.
+            let stack = match head.len() {
+                | 0..=2 => None,
+                | 3 | 4 => Some("narrow"),
+                | _ => Some("wide"),
+            };
+            rsx! {
+                div { class: "plan-markdown-table", tabindex: "0",
+                    // A table laid out as cards loses the roles it has by itself, so they are named.
+                    table { role: "table", "data-stack": stack,
+                        thead { role: "rowgroup", tr { role: "row", for cell in head.iter() { th { role: "columnheader", scope: "col", {children(cell)} } } } }
+                        tbody { role: "rowgroup",
+                            for row in rows.iter() {
+                                tr { role: "row",
+                                    for (index, cell) in row.iter().enumerate() {
+                                        td { role: "cell", "data-label": head.get(index).map(|name| text(name)).unwrap_or_default(), {children(cell)} }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        },
+        }
         | Node::Task(checked) => {
             rsx! { input { r#type: "checkbox", checked: *checked, disabled: true, "aria-label": if *checked { "Done" } else { "Not done" } } }
         }

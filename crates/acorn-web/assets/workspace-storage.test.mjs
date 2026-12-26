@@ -111,6 +111,21 @@ test("storage status preserves large estimates and distinguishes unavailable val
     assert.equal(unavailable.usage, null);
     assert.equal(unavailable.quota, null);
 });
+test("protection is reported when the browser can tell and granted only when it agrees", async () => {
+    const context = { window: {}, JSON, Event, Promise, Map };
+    runInNewContext(script, context);
+    const {storage} = memory();
+    const create = manager => context.createWorkspaceStorage(() => storage, () => undefined, () => manager);
+    const agreeable = {granted:false, estimate:async () => ({}), persisted:async () => agreeable.granted, persist:async () => (agreeable.granted = true)};
+    const saved = create(agreeable);
+    assert.equal((await saved.status()).persistent, false);
+    assert.equal(await saved.protect(), true);
+    assert.equal((await saved.status()).persistent, true);
+    assert.equal(await create({estimate:async () => ({}), persisted:async () => false, persist:async () => false}).protect(), false);
+    const silent = create({estimate:async () => ({})});
+    assert.equal((await silent.status()).persistent, null);
+    assert.equal(await silent.protect(), false);
+});
 test("git blob ids match git for text and bytes, and are absent without Web Crypto", async () => {
     const context = { window: {}, JSON, Event, Promise, Map, TextEncoder, Uint8Array, Array, crypto: globalThis.crypto };
     runInNewContext(script, context);

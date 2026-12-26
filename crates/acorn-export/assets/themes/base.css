@@ -1,23 +1,35 @@
-/* Slides are laid out at 1280 by 720 and scaled by RevealJS. Text is never smaller than 15px at that size. */
+/* Slides are laid out at 1280 by 720 and scaled by RevealJS; `start.js` makes them taller or wider to fit the screen's
+   shape, as `--deck-width` and `--deck-height`. Text is never smaller than 15px at that size. */
+/* The names RevealJS's own themes use, which added plugins read. */
+:root { --r-background-color: var(--deck-background); --r-heading-color: var(--deck-text); --r-link-color: var(--deck-accent); --r-main-color: var(--deck-text); --r-main-font-size: 24px; }
 html, body, .reveal-viewport { background: var(--deck-background); color: var(--deck-text); }
-.reveal { font-family: "Public Sans", "Segoe UI", Calibri, Arial, Helvetica, sans-serif; font-size: 26px; line-height: 1.35; --r-controls-color: var(--deck-accent); --r-progress-color: var(--deck-accent); }
+.reveal { font-family: "Public Sans", "Segoe UI", Calibri, Arial, Helvetica, sans-serif; font-size: 24px; line-height: 1.35; --r-controls-color: var(--deck-accent); --r-progress-color: var(--deck-accent); }
 .reveal .slides { text-align: start; }
-.reveal .slides > section { box-sizing: border-box; display: flex; flex-direction: column; height: 720px; padding: 40px 56px 48px; }
-.reveal .slides > section[hidden] { display: none; }
-.reveal .slides header { border-block-end: 3px solid var(--deck-accent); display: block; margin-block-end: 24px; padding-block-end: 12px; }
-.reveal h1, .reveal h2 { font-size: 40px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.reveal h3 { color: var(--deck-accent); font-size: 28px; font-weight: 700; line-height: 1.2; }
-.reveal h4 { font-size: 26px; font-weight: 700; margin-block-end: 10px; }
-.reveal .subtitle { color: var(--deck-muted); font-size: 26px; }
-.reveal .panels { display: block; flex: 1; min-height: 0; }
-.reveal .panels.split { display: grid; gap: 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.reveal .column { display: flex; flex-direction: column; gap: 14px; height: 100%; min-height: 0; min-width: 0; }
+/* Slides are sections in `.slides`, in a `.stack` of slides one below another, or in the pages of the scroll and print views. */
+.reveal .slides :is(section, section section):where(:not(.stack)) { box-sizing: border-box; display: flex; flex-direction: column; height: var(--deck-height, 720px); padding: var(--slide-padding); --slide-padding: 24px var(--slide-side) 64px; --slide-side: 44px; --title-gap: 24px; }
+/* RevealJS prints slides as plain blocks without padding. */
+html.reveal-print .reveal .slides section:not(.stack) { display: flex !important; padding: var(--slide-padding) !important; }
+.reveal .slides > .stack { padding: 0; }
+.reveal .slides section[hidden] { display: none; }
+.reveal .slides header { border-block-end: 3px solid var(--deck-accent); display: block; margin-block-end: var(--title-gap); padding-block-end: 8px; padding-inline-start: var(--menu-room, 0px); }
+.reveal h1, .reveal h2 { font-size: 34px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.reveal h3 { color: var(--deck-accent); font-size: 1.08em; font-weight: 700; line-height: 1.2; }
+.reveal h4 { font-size: 1em; font-weight: 700; margin-block-end: 0.35em; }
+.reveal .subtitle { color: var(--deck-muted); font-size: 22px; }
+.reveal .panels { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+.reveal .panels.split { gap: 32px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.reveal .panels.split:has(.panel-media) { gap: 28px; grid-template-columns: minmax(0, 23fr) minmax(0, 27fr); }
+/* Type grows to fill a slide with little on it, and shrinks a little to keep a slide whole. */
+.reveal .text-large .panels { font-size: 28px; }
+.reveal .text-medium .panels { font-size: 26px; }
+.reveal .text-small .panels { font-size: 20px; }
+.reveal .column { display: flex; flex-direction: column; gap: 0.9em; height: 100%; min-height: 0; min-width: 0; }
 .reveal .panel { min-width: 0; overflow-wrap: anywhere; }
-.reveal .panel > * + * { margin-block-start: 12px; }
-.reveal ul, .reveal ol { display: block; margin-inline-start: 28px; }
+.reveal .panel > * + * { margin-block-start: 0.4em; }
+.reveal ul, .reveal ol { display: block; margin-inline-start: 1.05em; }
 .reveal ul { list-style: disc; }
 .reveal ol { list-style: decimal; }
-.reveal li + li, .reveal li > ul, .reveal li > ol { margin-block-start: 10px; }
+.reveal li + li, .reveal li > ul, .reveal li > ol { margin-block-start: 0.4em; }
 .reveal strong { font-weight: 700; }
 .reveal em { font-style: italic; }
 .reveal code, .reveal pre { font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: 0.85em; }
@@ -25,48 +37,109 @@ html, body, .reveal-viewport { background: var(--deck-background); color: var(--
 .reveal blockquote { border-inline-start: 6px solid var(--deck-accent); padding-inline-start: 20px; }
 .reveal a { color: var(--deck-accent); text-decoration: underline; }
 .reveal a:focus-visible, .reveal button:focus-visible, .reveal pre:focus-visible { outline: 4px solid var(--deck-label); outline-offset: 3px; }
-.reveal dl > div { border-block-end: 1px solid var(--deck-rule); display: flex; gap: 12px; padding-block: 5px; }
+.reveal dl > div { border-block-end: 1px solid var(--deck-rule); display: flex; gap: 0.45em; padding-block: 0.2em; }
 .reveal dt { color: var(--deck-muted); flex: none; font-weight: 700; }
 .reveal dt::after { content: ":"; }
 .reveal dd { min-width: 0; }
-.reveal table { border-collapse: collapse; font-size: 24px; table-layout: fixed; width: 100%; }
-.reveal th, .reveal td { border-block-end: 1px solid var(--deck-rule); padding: 7px 12px 7px 0; text-align: start; vertical-align: top; }
+.reveal table { border-collapse: collapse; font-size: 0.92em; table-layout: fixed; width: 100%; }
+.reveal th, .reveal td { border-block-end: 1px solid var(--deck-rule); padding: 0.3em 0.5em 0.3em 0; text-align: start; vertical-align: top; }
 .reveal th { color: var(--deck-accent); font-weight: 700; }
 .reveal figure { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .reveal .panel-media { flex: 1 1 0; min-height: 0; }
 .reveal .panel-media figure { height: 100%; }
-.reveal img { display: block; flex: 0 1 auto; margin: 0 auto; max-height: 420px; max-width: 100%; min-height: 0; object-fit: contain; }
-.reveal img.drawing { background: #ffffff; padding: 12px; }
-.reveal figcaption { color: var(--deck-muted); font-size: 20px; }
+.reveal .panel-main:has(> figure) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+.reveal .panel-main > figure { flex: 1 1 0; }
+.reveal img { display: block; flex: 0 1 auto; height: auto; margin: 0; max-width: none; min-height: 0; object-fit: contain; width: 100%; }
+.reveal img.drawing { background: #ffffff; box-sizing: border-box; padding: 12px; }
+.reveal figcaption { color: var(--deck-muted); font-size: 18px; }
 .reveal .missing { border: 2px dashed var(--deck-rule); color: var(--deck-muted); padding: 24px; text-align: center; }
-.reveal .labels { color: var(--deck-label); font-size: 18px; font-weight: 700; inset-block-end: 10px; inset-inline-start: 56px; letter-spacing: 0.06em; position: absolute; }
-.reveal .controls { color: var(--deck-accent); }
-.reveal .slide-number { background: var(--deck-background); color: var(--deck-muted); font-family: inherit; font-size: 16px; }
-.reveal .layout-title header, .reveal .layout-section header, .reveal .layout-closing header { padding-block-start: 90px; }
-.reveal .layout-title header h1, .reveal .layout-section header h2 { font-size: 56px; }
-.reveal .slides header.long :is(h1, h2) { font-size: 30px; }
+/* A chart is a table with bars behind it until the chart plugin draws it. */
+.reveal .chart { flex: 1 1 0; justify-content: center; min-height: 0; }
+.reveal .panel:has(> .chart) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+.reveal .chart table { font-size: 0.8em; line-height: 1.2; table-layout: auto; }
+.reveal .chart :is(th, td) { border: 0; color: var(--deck-text); font-weight: 400; padding: 0.2em 0.6em 0.2em 0; vertical-align: middle; }
+.reveal .chart th { width: 38%; }
+.reveal .chart td::after { background: var(--deck-accent); border-radius: 0 4px 4px 0; content: ""; display: inline-block; height: 0.9em; margin-inline-start: 0.6em; vertical-align: -0.1em; max-width: calc(100% - 3.4em); width: calc(var(--share) * 0.8); }
+/* An ASPECT profile looks the same in every theme: ORNL colors on a disc with the same margin around every chart. */
+.reveal { --aspect-autonomy: #00b38f; --aspect-disc: #e4e5e4; --aspect-maturity: #7dba00; --aspect-motivity: #006ba6; --aspect-portability: #00662c; }
+.reveal .aspect-autonomy { --aspect-color: var(--aspect-autonomy); }
+.reveal .aspect-maturity { --aspect-color: var(--aspect-maturity); }
+.reveal .aspect-motivity { --aspect-color: var(--aspect-motivity); }
+.reveal .aspect-portability { --aspect-color: var(--aspect-portability); }
+.reveal .rose svg { display: block; fill: var(--aspect-disc); }
+.reveal .rose path { fill: var(--aspect-color); }
+.reveal figure.rose { flex: 1 1 0; justify-content: center; min-height: 0; }
+.reveal figure.rose svg { align-self: center; flex: 0 1 380px; max-width: 100%; min-height: 0; }
+.reveal .panel:has(> .rose) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+/* Seven projects fit a slide. The roses shrink with the smallest type, and are larger on slides with a few projects. */
+.reveal .profiles { font-size: 0.8em; --rose: min(56px, 2.92em); }
+.reveal .text-large .profiles { --rose: 76px; }
+.reveal .profiles :is(th, td) { padding-block: 5px; vertical-align: middle; }
+.reveal .profiles :is(th, td):first-child { width: calc(max(var(--rose), 3.6em) + 10px); }
+.reveal .profiles .rose svg { height: var(--rose); width: var(--rose); }
+/* The names beside a profile are its key, on a chip of the disc so that every color stands out. */
+.reveal .panels:has(.rose) [class^="aspect-"]:is(div) > dt::before, .reveal .profiles th[class^="aspect-"]::before { background: var(--aspect-color); border: 3px solid var(--aspect-disc); border-radius: 5px; content: ""; display: inline-block; height: 0.62em; margin-inline-end: 0.4em; vertical-align: -0.06em; width: 0.62em; }
+/* Phases one below another, with a number each. */
+.reveal .step { padding-inline-start: 1.9em; position: relative; }
+.reveal .step + .step { margin-block-start: 0.6em; }
+.reveal .step::before { background: var(--deck-accent); border-radius: 50%; color: var(--deck-background); content: attr(data-number); font-size: 0.72em; font-weight: 700; height: 1.9em; inset: 0.05em auto auto 0; line-height: 1.9em; position: absolute; text-align: center; width: 1.9em; }
+.reveal .step .t { font-weight: 700; }
+.reveal .sequence .state { color: var(--deck-muted); font-size: 0.8em; font-weight: 400; margin-inline-start: 0.4em; }
+.reveal .step .w { color: var(--deck-muted); }
+.reveal .references cite { font-style: italic; }
+.reveal .references small { color: var(--deck-muted); font-size: 0.8em; }
+.reveal .references li { overflow-wrap: anywhere; }
+.reveal .cite { font-size: 0.62em; font-weight: 400; line-height: 0; margin-inline-start: 0.15em; vertical-align: super; white-space: nowrap; }
+.reveal .cite a { text-decoration: none; }
+.reveal .labels { color: var(--deck-label); font-size: 18px; font-weight: 700; inset-block-end: 14px; inset-inline-start: var(--slide-side); letter-spacing: 0.06em; position: absolute; }
+/* The arrows stand on the edges of a square at the bottom right, each with a quarter of it to press, and the slide number
+   left of them. They keep their size on the screen while slides scale, so what a slide has at its foot stops short of them by
+   `--foot-end`, and `start.js` keeps text from under them. */
+.reveal { --arrow: 7px; --pad: 64px; --pad-edge: 6px; --reach: 4px; --corner: calc(var(--pad) + var(--pad-edge) + 14px); --foot-end: calc((var(--corner) + 76px) / var(--slide-scale, 1)); }
+@media (pointer: coarse) { .reveal { --arrow: 8.5px; --pad: 80px; } }
+:is(.reveal-print, .reveal-scroll) .reveal, .reveal:is(.reveal-print, .reveal-scroll) { --foot-end: 44px; }
+.reveal .controls[data-controls-layout="bottom-right"] { bottom: var(--pad-edge); color: var(--deck-accent); font-size: var(--arrow); height: var(--pad); margin: 0; right: var(--pad-edge); width: var(--pad); }
+/* `[class]` outweighs the places RevealJS gives the arrows of decks that go one way only, which would cut them off. */
+.reveal .controls[data-controls-layout="bottom-right"] button[class] { height: auto; inset: calc(-1 * var(--reach)); margin: 0; padding: 0; width: auto; }
+.reveal .controls .navigate-left { clip-path: polygon(0 0, 50% 50%, 0 100%); }
+.reveal .controls .navigate-right { clip-path: polygon(100% 0, 50% 50%, 100% 100%); }
+.reveal .controls .navigate-up { clip-path: polygon(0 0, 50% 50%, 100% 0); }
+.reveal .controls .navigate-down { clip-path: polygon(0 100%, 50% 50%, 100% 100%); }
+.reveal .controls .controls-arrow { inset: calc(50% - 1.8em) auto auto calc(50% - 1.8em); position: absolute; }
+.reveal .controls .navigate-left .controls-arrow { left: calc(var(--reach) + 1px); }
+.reveal .controls .navigate-right .controls-arrow { left: calc(100% - 3.6em - var(--reach) - 1px); }
+.reveal .controls .navigate-up .controls-arrow { top: calc(var(--reach) + 1px); }
+.reveal .controls .navigate-down .controls-arrow { top: calc(100% - 3.6em - var(--reach) - 1px); }
+.reveal .controls button:focus-visible { outline: none; }
+.reveal .controls button:focus-visible .controls-arrow { color: var(--deck-label); }
+.reveal .slide-number { background: var(--deck-background); bottom: 9px; color: var(--deck-muted); font-family: inherit; font-size: 16px; inset-inline-end: var(--corner); }
+.reveal .slides :is(.layout-title, .layout-section):not(:has(.panel)) { --menu-room: 0px; --slide-padding: calc(var(--deck-height, 720px) * 0.32) var(--slide-side) 48px; }
+.reveal .layout-title header h1, .reveal .layout-section header h2 { font-size: 48px; }
+.reveal .slides header.long :is(h1, h2) { font-size: 28px; }
 .reveal .slides header.longer :is(h1, h2) { font-size: 21px; }
-.reveal .slides header.long, .reveal .slides header.longer { padding-block-start: 0; }
-.reveal .layout-statement .panel > p { font-size: 40px; line-height: 1.3; }
-.reveal .slides > .layout-highlight { padding: 12px 18px 0; }
-.reveal .slides > .layout-highlight:has(footer) { padding-block-end: 66px; }
-.reveal .layout-highlight header { border: 0; margin: 0 0 8px; padding: 0; }
+.reveal .layout-statement .panel > p { font-size: 1.54em; line-height: 1.3; }
+.reveal .slides .layout-highlight { --slide-padding: 12px var(--slide-side) 24px; --slide-side: 24px; --title-gap: 16px; }
+.reveal .slides .layout-highlight:has(footer) { --slide-padding: 12px var(--slide-side) 80px; }
+.reveal .layout-highlight header { border: 0; margin: 0 0 var(--title-gap); padding: 0; padding-inline-start: var(--menu-room, 0px); }
 .reveal .layout-highlight header .subtitle { color: var(--deck-text); font-size: 22px; padding-inline-start: 14px; }
-.reveal .layout-highlight .panels.split { gap: 32px; grid-template-columns: minmax(0, 57fr) minmax(0, 41fr); }
-.reveal .layout-highlight .column { gap: 10px; }
-.reveal .layout-highlight .panel-main { flex: 1; font-size: 18px; line-height: 1.25; padding-inline-start: 8px; }
+.reveal .layout-highlight .panels.split:has(.column) { gap: 24px; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); }
+.reveal .layout-highlight .column { gap: 12px; }
+.reveal .layout-highlight .panel-main { font-size: 18px; line-height: 1.25; padding-inline-start: 8px; }
 .reveal .layout-highlight .panel-main h3 { color: var(--deck-text); font-size: 26px; }
 .reveal .layout-highlight .panel > * + * { margin-block-start: 3px; }
 .reveal .layout-highlight li + li { margin-block-start: 3px; }
-.reveal .layout-highlight figure { justify-content: center; }
-.reveal .layout-highlight img { max-height: 300px; }
 .reveal .layout-highlight figcaption { font-size: 15px; }
 .reveal .layout-highlight .panel-details { background: var(--deck-panel); color: var(--deck-panel-text); font-size: 16px; line-height: 1.25; margin-block-start: auto; padding: 10px 14px; }
 .reveal .layout-highlight .panel-details a, .reveal .layout-highlight .panel-details dt { color: inherit; }
 .reveal .layout-highlight dl > div { border: 0; display: block; padding-block: 1px; }
 .reveal .layout-highlight dt, .reveal .layout-highlight dd { display: inline; }
 .reveal .layout-highlight dt::after { content: ": "; }
-.reveal .layout-highlight footer { align-items: center; background: var(--deck-band); box-sizing: border-box; color: var(--deck-band-text); display: flex; flex: none; font-size: 20px; font-weight: 700; height: 56px; inset: auto 0 0; justify-content: space-between; padding-inline: 24px 110px; position: absolute; }
+.reveal .layout-highlight footer { align-items: center; background: var(--deck-band); box-sizing: border-box; color: var(--deck-band-text); display: flex; flex: none; font-size: 20px; font-weight: 700; height: 56px; inset: auto 0 0; justify-content: space-between; padding-inline: var(--slide-side) var(--foot-end); position: absolute; }
 .reveal .layout-highlight:has(.labels) header { padding-inline-end: 200px; }
-.reveal .layout-highlight .labels { inset-block: 14px auto; inset-inline: auto 24px; }
-@media print { .reveal .slides > section { height: 700px; } }
+.reveal .layout-highlight .labels { inset-block: 14px auto; inset-inline: auto var(--slide-side); }
+.reveal .math.display { display: block; margin-block: 0.4em; overflow-x: auto; overflow-y: hidden; }
+.reveal .panel [data-markdown] > * + * { margin-block-start: 0.4em; }
+.reveal .panel [data-markdown] h2, .reveal .panel [data-markdown] h1 { font-size: 1.15em; }
+.reveal .searchinput:focus-visible { outline: 4px solid var(--deck-label) !important; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { body { transition: none !important; } }
+@media print { .reveal .slides :is(section, section section):where(:not(.stack)) { height: 700px; } }

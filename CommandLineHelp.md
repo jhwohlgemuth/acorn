@@ -1112,6 +1112,11 @@ Export research activity data to a specific target
    One project: project-brief. One or several projects: project-highlights, research-highlight. Several projects: portfolio-review. Plan: plan-review. Epic: epic-overview. A path ending in .json uses your own slide template.
 * `--theme <ID>` — Theme for RevealJS presentations: acorn-dark, acorn-light, ornl or uswds (default: chosen by the template)
 * `--no-notes` — Leave speaker notes and source paths out of RevealJS presentations; anyone with the file can read them otherwise
+* `--plugins <IDS>` — Built-in plugins a RevealJS presentation may use, separated by commas: menu, simplemenu, verticator, search, pointer, zoom, copycode, glossary, references, sequence, tablechart, math, highlight, markdown (default: all but simplemenu, each only when the slides need it)
+* `--plugin-file <PATH>` — Add a third-party plugin to RevealJS presentations; repeat for each .js, .css or .json settings file
+
+   Scripts run in the given order, in the browser of everyone who opens the presentation, so use ones you trust. Their network requests are blocked. Use a plugin's browser build, not an ES module.
+* `--no-plugins` — Leave every built-in plugin out of RevealJS presentations
 * `--raw` — Suppress output from external commands while preserving ACORN output — useful for piping
 * `-S`, `--skip <LIST>` — Skip one or more available export check categories
 * `-r`, `--reference <PATH>` — Path to reference file to be used when exporting to PowerPoint

@@ -9,7 +9,7 @@ use acorn_core::{
     time::Day,
     util::{decode_toml_value, MimeType},
 };
-use acorn_export::deck::Theme;
+use acorn_export::deck::{Plugin, Theme};
 use acorn_schema::{
     enrichment::Provider,
     standard::{zon, Standard},
@@ -185,6 +185,10 @@ pub(crate) fn parse_check_format(s: &str) -> Result<MimeType, String> {
             "unknown check format '{s}' — expected one of: cff, json, jsonc, jsonld, markdown, rdfxml, ron, text, toml, turtle, yaml, zon"
         )),
     }
+}
+/// Parse a built-in presentation plugin.
+pub(crate) fn parse_deck_plugin(value: &str) -> Result<Plugin, String> {
+    value.trim().parse::<Plugin>().map_err(|why| why.to_string())
 }
 /// Parse a presentation theme.
 pub(crate) fn parse_deck_theme(value: &str) -> Result<Theme, String> {

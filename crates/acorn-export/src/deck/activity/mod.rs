@@ -1,18 +1,21 @@
 //! Research activities as deck content.
 use super::diagram::{Owner, Sources};
-use super::markdown::parse;
+use super::markdown::{parse, prose as typeset};
 use super::{
-    omitted, warning, Block, Content, DeckError, Detail, Fact, Group, Href, Image, ImageData, Item, Key, Part, ProjectionOptions, Run, Section,
-    SourceKind, Style,
+    omitted, warning, Amount, Block, Chart, ChartKind, Content, DeckError, Detail, Fact, Group, Href, Image, ImageData, Item, Key, Part, Profile,
+    ProjectionOptions, Reference, Run, Section, SourceKind, Style,
 };
-use crate::util::constants::{MAX_SOURCES, MAX_UPDATES, PORTFOLIO_TITLE};
+use crate::util::constants::{MAX_SOURCES, MAX_UPDATES, MIN_CHARTED_PROJECTS, PORTFOLIO_TITLE};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
+use acorn_core::util::StringExt;
 use acorn_core::Diagnostic;
 use acorn_macros::With;
 use acorn_schema::namespaces::DEFAULT_DOI_SCHEMA_URI;
+use acorn_schema::standard::rads::aspect::{AspectAttribute, AspectFramework, AspectLevel, Data, Maturity};
 use acorn_schema::standard::rads::logbook::{ActivityEntry, LogbookEntry};
 use acorn_schema::standard::rads::{ResearchActivity, Sections};
 use acorn_schema::{ClassificationLevel, MediaObject, Notes, Other};
+use strum::IntoEnumIterator;
 
 /// One research activity and what the host already loaded for it.
 #[derive(Clone, Debug, With)]
@@ -35,6 +38,22 @@ impl<'a> ActivitySource<'a> {
             image: None,
             path: path.into(),
         }
+    }
+    /// Levels in words with their place on the scale, then the data the technology uses.
+    fn aspect(&self) -> Vec<Part> {
+        let levels = self
+            .levels()
+            .into_iter()
+            .map(|level| Fact::new(level.attribute.to_string(), level.to_string()));
+        let data = self
+            .data()
+            .into_iter()
+            .map(|(origin, details)| Fact::new(format!("{origin} data"), details));
+        facts_part(levels.chain(data).collect())
+    }
+    fn aspect_chart(&self) -> Vec<Part> {
+        let chart = self.rose().map(|chart| Part::Block(Block::Chart(chart)));
+        chart.into_iter().collect()
     }
     fn contact(&self) -> Vec<Part> {
         let contact = &self.activity.contact;
@@ -91,6 +110,11 @@ impl<'a> ActivitySource<'a> {
         ];
         facts_part(facts)
     }
+    /// Origin of each data set that ASPECT describes, with what is known of it.
+    fn data(&self) -> Vec<(&'static str, String)> {
+        let sets = self.activity.aspect.iter().flat_map(|aspect| aspect.data.iter().flatten());
+        sets.filter_map(Data::summary).collect()
+    }
     fn formatted_notes(&self) -> Option<&Notes> {
         match self.activity.notes.as_ref() {
             | Some(Other::Formatted(notes)) => Some(notes),
@@ -99,7 +123,7 @@ impl<'a> ActivitySource<'a> {
     }
     fn funders(&self) -> Vec<String> {
         let funders = self.activity.meta.funders.iter().flat_map(|values| values.iter());
-        funders.map(|funding| funding.name.clone()).collect()
+        unique(funders.map(|funding| funding.name.clone()))
     }
     fn group(&self, options: &ProjectionOptions) -> (Group<Part>, Vec<Diagnostic>) {
         let activity = self.activity;
@@ -150,13 +174,17 @@ impl<'a> ActivitySource<'a> {
             ))
             .chain(written)
             .chain(research)
+            .chain(Section::new(Key::Aspect, "ASPECT", self.aspect()))
+            .chain(Section::new(Key::AspectChart, "ASPECT profile", self.aspect_chart()))
             .chain(Section::new(Key::Organizations, "Partners and funders", self.organizations()))
             .chain(Section::new(Key::Updates, "Recent updates", updates))
             .chain(Section::new(Key::Contact, "Contact", self.contact()))
             .chain(Section::new(Key::Credits, "Credits", self.credits()))
+            .chain(Section::new(Key::References, "References", references([self])))
             .chain(summary)
             .collect();
         let group = Group {
+            cites: Reference::collect([activity]).iter().map(Reference::key).collect(),
             notes: self.speaker_notes(),
             origin: self.path.clone(),
             sections: all,
@@ -169,7 +197,7 @@ impl<'a> ActivitySource<'a> {
     fn identity(&self) -> Vec<Part> {
         let status = self.activity.meta.status.to_string();
         facts_part(vec![
-            Fact::new("Status", capitalized(&status)),
+            Fact::new("Status", status.capitalized()),
             Fact::new("Lead", self.lead()),
             Fact::new("Organization", self.activity.contact.organization.clone()),
         ])
@@ -196,7 +224,11 @@ impl<'a> ActivitySource<'a> {
             .filter(|(url, _)| !url.is_empty())
             .collect();
         let extra = media().count().saturating_sub(1);
-        let more = (extra > 0).then(|| omitted(&self.path, "meta.media", format!("{extra} more images or videos are not shown")));
+        let count = match extra {
+            | 1 => "1 more image or video is not shown".to_string(),
+            | _ => format!("{extra} more images or videos are not shown"),
+        };
+        let more = (extra > 0).then(|| omitted(&self.path, "meta.media", count));
         match images.first() {
             | Some((url, caption)) => {
                 let data = self.image.clone().unwrap_or_else(|| ImageData::Missing("it was not loaded".to_string()));
@@ -220,31 +252,47 @@ impl<'a> ActivitySource<'a> {
             | None => (None, more.into_iter().collect()),
         }
     }
+    fn levels(&self) -> Vec<AspectLevel> {
+        self.activity.aspect.as_ref().map(AspectFramework::levels).unwrap_or_default()
+    }
     fn omissions(&self) -> Vec<Diagnostic> {
         let meta = &self.activity.meta;
+        let aspect = self.activity.aspect.as_ref();
+        let sets = aspect.and_then(|aspect| aspect.data.as_ref()).map_or(0, Vec::len);
         let fields = [
-            ("aspect", self.activity.aspect.is_some()),
-            ("meta.books", meta.books.is_some()),
+            ("aspect.computation", aspect.is_some_and(|aspect| aspect.computation.is_some())),
+            ("aspect.data", sets > self.data().len()),
             ("meta.contributors", meta.contributors.is_some()),
-            ("meta.handle", meta.handle.is_some()),
             ("meta.infrastructure", meta.infrastructure.is_some()),
             ("meta.keywords", !meta.keywords.is_empty()),
-            ("meta.outputs", meta.outputs.is_some()),
-            ("meta.patents", meta.patents.is_some()),
-            ("meta.publications", meta.publications.is_some()),
             ("meta.raid", meta.raid.is_some()),
             ("meta.relatedResources", meta.related_resources.is_some()),
             ("meta.resources", meta.resources.is_some()),
             ("meta.ror", meta.ror.is_some()),
-            ("meta.swhid", meta.swhid.is_some()),
             ("meta.technology", !meta.technology.is_empty()),
             ("meta.typedDates", meta.typed_dates.is_some()),
             ("meta.websites", meta.websites.is_some()),
         ];
         let present = fields.into_iter().filter(|(_, present)| *present);
+        let unread = Reference::unread(self.activity).into_iter().map(|(field, count)| {
+            let message = match count {
+                | 1 => "1 is not a reference, because ACORN cannot read an identifier in it".to_string(),
+                | _ => format!("{count} are not references, because ACORN cannot read an identifier in them"),
+            };
+            omitted(&self.path, field, message)
+        });
         present
             .map(|(field, _)| omitted(&self.path, field, "Not shown in presentations"))
+            .chain(unread)
             .collect()
+    }
+    /// ASPECT levels as a rose, when any are stated.
+    fn rose(&self) -> Option<Chart> {
+        let levels = self
+            .levels()
+            .into_iter()
+            .map(|level| Amount::average(level.attribute.to_string(), &[level.score]));
+        Chart::rose("ASPECT profile", levels)
     }
     fn organizations(&self) -> Vec<Part> {
         let notes = self.formatted_notes();
@@ -264,10 +312,7 @@ impl<'a> ActivitySource<'a> {
             .flat_map(|values| values.iter())
             .map(|organization| organization.name.clone());
         let named = meta.partners.iter().flat_map(|values| values.iter()).cloned();
-        named.chain(structured).fold(Vec::new(), |found, name| {
-            let known = found.contains(&name);
-            found.into_iter().chain((!known).then_some(name)).collect()
-        })
+        unique(named.chain(structured))
     }
     fn problem(&self) -> Option<DeckError> {
         let activity = self.activity;
@@ -343,12 +388,16 @@ impl Content<Part> {
             }
             | (_, None) => {
                 let (members, reports) = projected();
+                let overview = collection(sources);
+                // A chart counts the keywords of several projects; a slide template that leaves it out reports that itself.
+                let charted = overview.section(Key::KeywordsChart).is_some();
+                let shown = |entry: &Diagnostic| charted && entry.path.as_deref() == Some("meta.keywords");
                 Ok(Self {
                     kind: SourceKind::Projects,
                     labels: labels(sources),
-                    overview: collection(sources),
+                    overview,
                     members,
-                    report: reports.into_iter().flatten().collect(),
+                    report: reports.into_iter().flatten().filter(|entry| !shown(entry)).collect(),
                 })
             }
         }
@@ -362,12 +411,84 @@ impl Content<Part> {
         Self { overview, ..self }
     }
 }
-fn capitalized(text: &str) -> String {
-    let mut letters = text.chars();
-    letters
-        .next()
-        .map(|first| first.to_uppercase().chain(letters).collect())
-        .unwrap_or_default()
+/// Average level of each ASPECT attribute, when at least two projects state levels.
+fn aspect_average(sources: &[ActivitySource<'_>]) -> Option<Chart> {
+    let levels = aspect_levels(sources);
+    let several = levels.iter().any(|(_, levels)| levels.len() > 1);
+    let amounts = levels.iter().map(|(attribute, levels)| {
+        let scores: Vec<u8> = levels.iter().map(|level| level.score).collect();
+        Amount::average(attribute.to_string(), &scores)
+    });
+    several.then(|| Chart::rose("Average ASPECT profile", amounts)).flatten()
+}
+/// Levels of several projects by attribute, the lowest first.
+fn aspect_levels(sources: &[ActivitySource<'_>]) -> Vec<(AspectAttribute, Vec<AspectLevel>)> {
+    let all: Vec<AspectLevel> = sources.iter().flat_map(ActivitySource::levels).collect();
+    let found = AspectAttribute::iter().map(|attribute| {
+        let mut levels: Vec<AspectLevel> = all.iter().filter(|level| level.attribute == attribute).cloned().collect();
+        levels.sort_by_key(|level| level.score);
+        (attribute, levels)
+    });
+    found.filter(|(_, levels)| !levels.is_empty()).collect()
+}
+/// What several projects have in common in their ASPECT metadata.
+fn aspect_summary(sources: &[ActivitySource<'_>]) -> Vec<Part> {
+    let stated = sources.iter().filter(|source| !source.levels().is_empty()).count();
+    let levels = aspect_levels(sources).into_iter().map(|(attribute, levels)| {
+        let scores: Vec<u8> = levels.iter().map(|level| level.score).collect();
+        let average = Amount::average(attribute.to_string(), &scores).text();
+        let range = match (levels.first(), levels.last()) {
+            | (Some(low), Some(high)) if low.score < high.score => format!("{} to {}", low.name, high.name),
+            | (Some(only), _) => only.name.clone(),
+            | (None, _) => String::new(),
+        };
+        Fact::new(attribute.to_string(), format!("{average} on average, {range}"))
+    });
+    let origins = ["Real", "Synthetic"].into_iter().filter_map(|origin| {
+        let uses = |source: &&ActivitySource<'_>| source.data().iter().any(|(found, _)| *found == origin);
+        let count = sources.iter().filter(uses).count();
+        (count > 0).then(|| format!("{} in {count}", origin.to_lowercase()))
+    });
+    let data = origins.collect::<Vec<_>>().join(", ").capitalized();
+    let counted = Fact::new("Projects", format!("{stated} of {} state levels", sources.len()));
+    match stated > 1 {
+        | true => facts_part([counted].into_iter().chain(levels).chain([Fact::new("Data", data)]).collect()),
+        | false => Vec::new(),
+    }
+}
+/// ASPECT levels of each project that states any.
+fn aspect_table(sources: &[ActivitySource<'_>]) -> Vec<Part> {
+    let short = |source: &ActivitySource<'_>| source.activity.title.split(": ").next().unwrap_or_default().to_string();
+    let named = |source: &ActivitySource<'_>| {
+        let name = short(source);
+        let shared = sources.iter().filter(|other| short(other) == name).count() > 1;
+        if shared {
+            source.activity.title.clone()
+        } else {
+            name
+        }
+    };
+    let rows = sources.iter().filter_map(|source| {
+        let levels = source.levels();
+        let cells = AspectAttribute::iter().map(|attribute| {
+            let level = levels.iter().find(|level| level.attribute == attribute);
+            level.map_or_else(|| "Not stated".to_string(), |level| format!("{} {}", level.score, level.name))
+        });
+        let cells = [named(source)].into_iter().chain(cells).map(Run::plain).collect();
+        source.rose().map(|chart| Profile { cells, chart })
+    });
+    let rows: Vec<Profile> = rows.collect();
+    let attributes = AspectAttribute::iter().map(|attribute| attribute.to_string());
+    let header = ["Profile", "Project"]
+        .map(String::from)
+        .into_iter()
+        .chain(attributes)
+        .map(Run::plain)
+        .collect();
+    (rows.len() > 1)
+        .then_some(Part::Block(Block::Profiles { header, rows }))
+        .into_iter()
+        .collect()
 }
 /// Title, contents and contacts shared by several projects.
 fn collection(sources: &[ActivitySource<'_>]) -> Group<Part> {
@@ -392,11 +513,21 @@ fn collection(sources: &[ActivitySource<'_>]) -> Group<Part> {
         ),
         Section::new(Key::Contents, "Contents", vec![Part::Block(Block::List(titles))]),
         Section::new(Key::Contact, "Contacts", vec![Part::Block(contacts)]),
+        Section::new(Key::References, "References", references(sources)),
     ];
+    let aspect = [
+        Section::new(Key::AspectSummary, "ASPECT levels", aspect_summary(sources)),
+        Section::new(Key::AspectProjects, "ASPECT by project", aspect_table(sources)),
+    ];
+    let charts = statistics(sources)
+        .into_iter()
+        .chain(aspect_average(sources).map(|chart| (Key::AspectChart, chart)));
+    let charts = charts.filter_map(|(key, chart)| Section::new(key, chart.label.clone(), vec![Part::Block(Block::Chart(chart))]));
     Group {
+        cites: Vec::new(),
         notes: Vec::new(),
         origin: sources.iter().map(|source| source.path.as_str()).collect::<Vec<_>>().join(", "),
-        sections: sections.into_iter().flatten().collect(),
+        sections: sections.into_iter().chain(aspect).flatten().chain(charts).collect(),
         subtitle: None,
         title: PORTFOLIO_TITLE.to_string(),
     }
@@ -421,14 +552,18 @@ fn labels(sources: &[ActivitySource<'_>]) -> Vec<String> {
 }
 /// Statements as bullets; one that holds a fenced block is parsed as Markdown instead.
 fn list(texts: &[String], sources: &Sources) -> Vec<Part> {
+    let bullet = |statement: &str| Item {
+        text: typeset(statement),
+        ..Item::default()
+    };
     texts
         .iter()
         .filter(|text| !text.trim().is_empty())
         .fold(Vec::new(), |mut parts, statement| {
             match (statement.contains("```"), parts.last_mut()) {
                 | (true, _) => parts.extend(text(statement, sources)),
-                | (false, Some(Part::Block(Block::List(items)))) => items.push(Item::bullet(statement.clone())),
-                | (false, _) => parts.push(Part::Block(Block::List(vec![Item::bullet(statement.clone())]))),
+                | (false, Some(Part::Block(Block::List(items)))) => items.push(bullet(statement)),
+                | (false, _) => parts.push(Part::Block(Block::List(vec![bullet(statement)]))),
             }
             parts
         })
@@ -444,15 +579,60 @@ fn prose(sections: &Sections) -> Vec<(Key, &'static str, Vec<String>)> {
         (Key::Capabilities, "Capabilities", sections.capabilities.clone().unwrap_or_default()),
     ]
 }
-/// Plain prose; only fenced blocks are read as Markdown, so authored punctuation stays as written.
+/// Works that the projects name.
+fn references<'a, 'b: 'a>(sources: impl IntoIterator<Item = &'a ActivitySource<'b>>) -> Vec<Part> {
+    let found = Reference::collect(sources.into_iter().map(|source| source.activity));
+    (!found.is_empty()).then_some(Part::Block(Block::References(found))).into_iter().collect()
+}
+/// What several projects have in common, in charts.
+fn statistics(sources: &[ActivitySource<'_>]) -> Vec<(Key, Chart)> {
+    // A list of contents already says all there is to count in two projects.
+    let sources = if sources.len() < MIN_CHARTED_PROJECTS { &[] } else { sources };
+    let activities = || sources.iter().map(|source| source.activity);
+    let statuses = activities().map(|activity| activity.meta.status.to_string().capitalized());
+    let keywords = activities().flat_map(|activity| unique(activity.meta.keywords.iter().map(|keyword| keyword.replace('-', " ").capitalized())));
+    let levels: Vec<Maturity> = activities()
+        .filter_map(|activity| activity.aspect.as_ref().and_then(|aspect| aspect.maturity.clone()))
+        .map(Maturity::from)
+        .collect();
+    let steps = [
+        Maturity::Discovery,
+        Maturity::Concept,
+        Maturity::Development,
+        Maturity::Prototype,
+        Maturity::Proven,
+    ];
+    let maturity = steps.into_iter().map(|step| {
+        let count = levels.iter().filter(|level| **level == step).count();
+        Amount::count(step.to_string(), count)
+    });
+    let charts = [
+        (Key::StatusChart, Chart::tally("Projects by status", statuses)),
+        (Key::MaturityChart, Chart::new(ChartKind::Column, "Projects by maturity", maturity)),
+        (Key::KeywordsChart, Chart::tally("Most common keywords", keywords)),
+        (
+            Key::FundersChart,
+            Chart::tally("Projects by funder", sources.iter().flat_map(ActivitySource::funders)),
+        ),
+    ];
+    charts.into_iter().filter_map(|(key, chart)| chart.map(|chart| (key, chart))).collect()
+}
+/// Plain prose; only fenced blocks are read as Markdown, so punctuation other than formulas stays as written.
 fn text(value: &str, sources: &Sources) -> Vec<Part> {
     match value.contains("```") {
         | true => parse(value, sources).parts,
         | false => {
-            let runs = Some(Run::plain(value)).filter(|runs| !runs.is_empty());
+            let runs = Some(typeset(value)).filter(|runs| !runs.is_empty());
             runs.into_iter().map(|runs| Part::Block(Block::Paragraph(runs))).collect()
         }
     }
+}
+/// Names in order, each once.
+fn unique(names: impl Iterator<Item = String>) -> Vec<String> {
+    names.fold(Vec::new(), |found, name| {
+        let known = found.contains(&name);
+        found.into_iter().chain((!known).then_some(name)).collect()
+    })
 }
 
 #[cfg(test)]

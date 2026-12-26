@@ -29,6 +29,8 @@ use serde::de::DeserializeOwned;
 #[cfg(all(test, feature = "js-lint", not(target_arch = "wasm32")))]
 mod lint;
 
+/// Widest photo in a slide preview, in pixels: enough for its place in a thumbnail on a dense display.
+const PREVIEW_IMAGE_WIDTH: u32 = 480;
 /// Diagnostic name for a browser script event.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct EventName(String);
@@ -119,17 +121,15 @@ pub(crate) fn clear_code_link() {
 pub(crate) async fn clear_credential() -> Result<bool, String> {
     query("clear_credential", js!("return window.acornRemote?.clearCredential() ?? false")).await
 }
+/// Forget the files chosen in a file control, so choosing the same ones again reads them again.
+pub(crate) fn clear_file_picker(id: &str) {
+    EventName::from(["clear", "file", "picker"]).fire(js!("const picker = document.getElementById({id}); if (picker) picker.value = '';"));
+}
 pub(crate) fn clear_remote_history() {
     EventName::from(["clear", "remote", "history"]).fire(js!("window.acornRemote?.history.clear()"));
 }
 pub(crate) async fn clear_remote_history_counts() -> Result<(usize, usize), String> {
     query("clear_remote_history_counts", js!("window.acornRemote?.history.clear(); const history = window.acornRemote?.history.read(); return [history?.repositories.length ?? 0, history?.refs.length ?? 0];")).await
-}
-/// Forget the chosen slide template file, so choosing the same file again reads it again.
-pub(crate) fn clear_template_file() {
-    EventName::from(["clear", "template", "file"]).fire(js!(
-        "const picker = document.getElementById('presentation-file'); if (picker) picker.value = '';"
-    ));
 }
 pub(crate) fn clear_template_link() {
     EventName::from(["clear", "template", "link"]).fire(js!("window.acornUrl.setParameters('template', null)"));
@@ -156,6 +156,12 @@ pub(crate) fn close_presentation(trigger: &str) {
         "document.getElementById('presentation-dialog')?.close(); document.getElementById({trigger})?.focus()"
     ));
 }
+/// Close the dialog that asks before a source is deleted, and return focus to the element `trigger`.
+pub(crate) fn close_remove_source(trigger: &str) {
+    EventName::from(["close", "remove", "source"]).fire(js!(
+        "document.getElementById('remove-source-dialog')?.close(); document.getElementById({trigger})?.focus()"
+    ));
+}
 pub(crate) fn close_source_name(trigger: &str) {
     EventName::from(["close", "source", "name"]).fire(js!(
         "document.getElementById('source-name-dialog')?.close(); document.getElementById({trigger})?.focus()"
@@ -178,6 +184,10 @@ pub(crate) async fn credential_status() -> Result<String, String> {
 /// Whether the debug log panel is showing; false until its script has loaded.
 pub(crate) async fn debug_log_shown() -> Result<bool, String> {
     query("debug_log_shown", js!("return window.acornDebugLog?.shown() ?? false;")).await
+}
+/// Add `message` to the debug log, which shows it when turned on in Settings.
+pub(crate) fn debug_note(message: &str) {
+    EventName::from(["debug", "note"]).fire(js!("window.acornDebugLog?.record('app', {message})"));
 }
 pub(crate) async fn delete_desktop_credential(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("delete_desktop_credential", js_file!("desktop-credential-delete.js", ()));
@@ -335,10 +345,6 @@ pub(crate) async fn desktop_transfer(request: &serde_json::Value) -> Result<serd
 pub(crate) fn details_channel() -> document::Eval {
     bound_channel("details_channel", js!("if (!window.acornDetails) await new Promise(resolve => window.addEventListener('acorn-details-ready', resolve, {once:true})); window.acornDetails.connect(count => dioxus.send(count)); await dioxus.recv();"))
 }
-/// Add `message` to the debug log, which shows it when turned on in Settings.
-pub(crate) fn debug_note(message: &str) {
-    EventName::from(["debug", "note"]).fire(js!("window.acornDebugLog?.record('app', {message})"));
-}
 /// How many times the details drawer has been asked to open.
 pub(crate) async fn details_requests() -> Result<u64, String> {
     query("details_requests", js!("return window.acornDetails?.requests() ?? 0;")).await
@@ -364,21 +370,6 @@ pub(crate) fn download_result(content: &str, filename: &str, mime: &str) {
         "const [content, filename, mime] = {args}; window.acornDownload(content, filename, mime)"
     ));
 }
-/// Draw a Pikchr or Mermaid source as a standalone SVG.
-pub(crate) async fn draw_diagram(language: &str, source: &str) -> Result<String, String> {
-    let args = (language, source);
-    query::<Result<String, String>>("draw_diagram", js_file!("draw-diagram.js", args))
-        .await
-        .and_then(identity)
-}
-/// Replace stored image references with the `data:` URLs a presentation embeds.
-pub(crate) async fn inline_deck_images(images: &DeckImages) -> Result<DeckImages, String> {
-    query(
-        "inline_deck_images",
-        js!("const images = {images}; return await (window.acornAssets?.inline(images) ?? images)"),
-    )
-    .await
-}
 pub(crate) fn download_skill_definition(content: &str) {
     EventName::from(["download", "skill", "definition"]).fire(js!("window.acornDownload({content}, 'SKILL.md', 'text/plain;charset=utf-8')"));
 }
@@ -397,6 +388,18 @@ pub(crate) fn download_workspace(workspace: &Workspace) {
     EventName::from(["download", "workspace"]).fire(js!(
         "const value = {workspace}; window.acornDownload(JSON.stringify(await (window.acornAssets?.inline(value) ?? value)), 'acorn-workspace.json')"
     ));
+}
+/// Positions a reader drags projects between in the presentation dialog, as `(from, to)`; it also animates every change to
+/// the list.
+pub(crate) fn drag_presentation_sources() -> document::Eval {
+    bound_channel("drag_presentation_sources", js_file!("drag-presentation-sources.js", ()))
+}
+/// Draw a Pikchr or Mermaid source as a standalone SVG.
+pub(crate) async fn draw_diagram(language: &str, source: &str) -> Result<String, String> {
+    let args = (language, source);
+    query::<Result<String, String>>("draw_diagram", js_file!("draw-diagram.js", args))
+        .await
+        .and_then(identity)
 }
 /// Saved workspace paths of repository buckets that differ from their upstream body or have none (edits and local additions).
 pub(crate) async fn edited_workspace_paths() -> Result<BTreeSet<String>, String> {
@@ -436,14 +439,6 @@ pub(crate) fn focus_content() {
 pub(crate) fn focus_content_editor() {
     EventName::from(["focus", "content", "editor"]).fire(js!("requestAnimationFrame(() => document.getElementById('content-editor')?.focus())"));
 }
-/// Resolve after the next animation frame and the task that follows it, so DOM changes made before it are painted.
-pub(crate) async fn next_frame() {
-    let _ = query::<bool>(
-        "next_frame",
-        js!("await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0))); return true;"),
-    )
-    .await;
-}
 pub(crate) fn focus_content_next_frame() {
     EventName::from(["focus", "content", "next", "frame"]).fire(js!(
         "requestAnimationFrame(() => (document.getElementById('content-editor') || document.getElementById('content'))?.focus())"
@@ -479,6 +474,17 @@ pub(crate) fn focus_nav_toggle() {
 pub(crate) fn focus_plan_phase(id: &str, line: usize) {
     EventName::from(["focus", "plan", "phase"]).fire(js!("window.acornDetails?.focusPhase({id}, {line})"));
 }
+/// Focus the `control` (`drag`, `up`, `down` or `remove`) of the project `path` in the presentation dialog once the changed
+/// list is on the page, or the summary of what is left out when there is no such project.
+pub(crate) fn focus_presentation_source(control: &str, path: &str) {
+    EventName::from(["focus", "presentation", "source"]).fire(js_file!("focus-presentation-source.js", (control, path)));
+}
+/// Focus the control that follows Home's saved-data note, once the note is gone.
+pub(crate) fn focus_remote_entry() {
+    EventName::from(["focus", "remote", "entry"]).fire(js!(
+        "requestAnimationFrame(() => document.querySelector('.home .remote-entry > summary')?.focus())"
+    ));
+}
 pub(crate) fn focus_template_create() {
     EventName::from(["focus", "template", "create"]).fire(js!(
         "requestAnimationFrame(() => document.querySelector('.template-prompt .template-create')?.focus())"
@@ -501,6 +507,10 @@ pub(crate) fn focus_url_loader() {
 }
 pub(crate) fn fold_editor(id: &'static str) {
     EventName::from(["fold", "editor"]).fire(js!("window.acornEditors?.fold({id})"));
+}
+/// Stop remembering local folder `root` after it is removed from the workspace; the folder itself is untouched.
+pub(crate) fn forget_local_source(root: &str) {
+    EventName::from(["forget", "local", "source"]).fire(js!("await window.acornWorkspace?.forgetLocal({root})"));
 }
 pub(crate) async fn generate_desktop_credential(scope: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("generate_desktop_credential", js!("try { return {Ok: await window.__TAURI__.core.invoke('generate_credential', { scope: {scope}, consent: true })}; } catch (error) { return {Err: String(error)}; }"))
@@ -542,12 +552,21 @@ pub(crate) async fn hydrate_bucket(
         }
     }
 }
+/// Replace stored image references with the `data:` URLs a presentation embeds.
+pub(crate) async fn inline_deck_images(images: &DeckImages) -> Result<DeckImages, String> {
+    query(
+        "inline_deck_images",
+        js!("const images = {images}; return await (window.acornAssets?.inline(images) ?? images)"),
+    )
+    .await
+}
 pub(crate) async fn load_dashboard_layout() -> Result<Option<TileLayout>, String> {
     query("load_dashboard_layout", js!("if (!window.acornDashboardLayout) await new Promise(resolve => window.addEventListener('acorn-dashboard-layout-ready', resolve, {once:true})); return window.acornDashboardLayout.load('portfolio')")).await
 }
-/// Fetch the staged RevealJS files: license, notes, reset, script and style.
-pub(crate) async fn load_deck_runtime(base: &str) -> Result<[String; 5], String> {
-    query::<Result<[String; 5], String>>("load_deck_runtime", js_file!("load-deck-runtime.js", base))
+/// Fetch staged RevealJS files by name, in the order given.
+pub(crate) async fn load_deck_runtime(base: &str, names: &[String]) -> Result<Vec<String>, String> {
+    let args = (base, names);
+    query::<Result<Vec<String>, String>>("load_deck_runtime", js_file!("load-deck-runtime.js", args))
         .await
         .and_then(identity)
 }
@@ -602,10 +621,6 @@ pub(crate) async fn load_url_file(url: &str, limit: usize, workspace_file: bool)
     let args = (url, limit, workspace_file);
     query("load_url_file", js_file!("load-url-file.js", args)).await
 }
-/// Stop remembering local folder `root` after it is removed from the workspace; the folder itself is untouched.
-pub(crate) fn forget_local_source(root: &str) {
-    EventName::from(["forget", "local", "source"]).fire(js!("await window.acornWorkspace?.forgetLocal({root})"));
-}
 /// Folders loaded from this device that the browser remembers, for Home's refresh controls.
 pub(crate) async fn local_sources() -> Vec<LocalSource> {
     query::<Vec<LocalSource>>("local_sources", js!("if (!window.acornWorkspace) await new Promise(resolve => window.addEventListener('acorn-effects-ready', resolve, {once:true})); return await window.acornWorkspace.localSources();"))
@@ -628,6 +643,14 @@ async fn native_reply(eval: document::Eval, payload: &serde_json::Value) -> Resu
 }
 pub(crate) fn navigate_editor_issue(id: &'static str, direction: i8) {
     EventName::from(["navigate", "editor", "issue"]).fire(js!("window.acornEditors?.navigateIssue({id}, {direction})"));
+}
+/// Resolve after the next animation frame and the task that follows it, so DOM changes made before it are painted.
+pub(crate) async fn next_frame() {
+    let _ = query::<bool>(
+        "next_frame",
+        js!("await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0))); return true;"),
+    )
+    .await;
 }
 pub(crate) fn notify_dashboard(message: &str, kind: &'static str) {
     EventName::from(["notify", "dashboard"]).fire(js!("window.acornChrome?.notifications.notify({message}, {kind})"));
@@ -681,10 +704,24 @@ pub(crate) fn open_file_picker(slug: &'static str) {
 pub(crate) fn open_presentation() {
     EventName::from(["open", "presentation"]).fire(js_file!("open-presentation.js", ()));
 }
-/// Expand the Settings page's Oakley section once it renders, then focus and scroll to its heading, again for two frames so the router's scroll to the top does not undo it.
-pub(crate) fn open_oakley_settings() {
-    EventName::from(["open", "oakley", "settings"]).fire(js!(
-        "const show = (settings) => { settings.open = true; settings.querySelector('summary')?.focus({preventScroll:true}); settings.scrollIntoView({block:'start'}); }; const reveal = (frames) => { const settings = document.getElementById('assistant-settings'); if (settings) { show(settings); requestAnimationFrame(() => { show(settings); requestAnimationFrame(() => show(settings)); }); } else if (frames > 0) { requestAnimationFrame(() => reveal(frames - 1)); } }; reveal(120);"
+/// Open a presentation's address in a new tab that cannot reach this one; false when the browser blocked it.
+pub(crate) async fn open_presentation_tab(url: &str) -> Result<bool, String> {
+    query(
+        "open_presentation_tab",
+        js!("const tab = window.open({url}, '_blank'); if (tab) tab.opener = null; return Boolean(tab);"),
+    )
+    .await
+}
+/// Show the dialog that asks before a source is deleted, on its safe choice.
+pub(crate) fn open_remove_source() {
+    EventName::from(["open", "remove", "source"]).fire(js!(
+        "const dialog = document.getElementById('remove-source-dialog'); if (dialog && !dialog.open) dialog.showModal(); document.getElementById('keep-source')?.focus()"
+    ));
+}
+/// Expand the Settings section `id` once the page renders, then focus and scroll to its heading, again for two frames so the router's scroll to the top does not undo it.
+pub(crate) fn open_settings_section(id: &'static str) {
+    EventName::from(["open", "settings", "section"]).fire(js!(
+        "const id = {id}; const show = (settings) => { settings.open = true; settings.querySelector('summary')?.focus({preventScroll:true}); settings.scrollIntoView({block:'start'}); }; const reveal = (frames) => { const settings = document.getElementById(id); if (settings) { show(settings); requestAnimationFrame(() => { show(settings); requestAnimationFrame(() => show(settings)); }); } else if (frames > 0) { requestAnimationFrame(() => reveal(frames - 1)); } }; reveal(120);"
     ));
 }
 /// Show the source-name dialog and select its text field.
@@ -727,6 +764,18 @@ pub(crate) async fn prepare_desktop_bag_export() -> Result<serde_json::Value, St
 pub(crate) async fn prepare_desktop_export(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     query::<Result<serde_json::Value, String>>("prepare_desktop_export", js!("const value = {request}; try { return {Ok: await window.__TAURI__.core.invoke('prepare_export', { request: await (window.acornAssets?.inline(value) ?? value) })}; } catch (error) { return {Err: String(error)}; }"))
         .await.and_then(identity)
+}
+/// Resolve once the presentation dialog's project list has rested and no project is being dragged.
+pub(crate) async fn presentation_sources_settled() -> Result<bool, String> {
+    query("presentation_sources_settled", js_file!("presentation-sources-settled.js", ())).await
+}
+/// Stored image references as small `data:` URLs for slide previews.
+pub(crate) async fn preview_deck_images(images: &DeckImages) -> Result<DeckImages, String> {
+    query("preview_deck_images", js_file!("preview-deck-images.js", (images, PREVIEW_IMAGE_WIDTH))).await
+}
+/// Ask the browser not to delete saved data by itself, and return whether it agreed.
+pub(crate) async fn protect_storage() -> Result<bool, String> {
+    query("protect_storage", js!("return await window.acornWorkspaceStorage.protect()")).await
 }
 pub(crate) fn publish_json(topic: &str, payload: &str) {
     let source = serde_json::from_str::<serde_json::Value>(payload).and_then(|payload| js!("if (!window.acornWindowSync) await new Promise(resolve => window.addEventListener('acorn-window-sync-ready', resolve, {once:true})); window.acornWindowSync.publish({topic}, {payload});"));
@@ -943,6 +992,11 @@ pub(crate) fn set_oakley_hidden(hidden: bool) {
 pub(crate) fn set_review_fragment(fragment: &'static str) {
     EventName::from(["set", "review", "fragment"]).fire( js!("if (!window.acornUrl) await new Promise(resolve => window.addEventListener('acorn-url-ready', resolve, {once:true})); window.acornInitialReviewFragment = ''; window.acornUrl.setFragment({fragment})"));
 }
+/// Remember that the reader closed Home's saved-data note.
+pub(crate) fn set_saved_note_hidden(hidden: bool) {
+    EventName::from(["set", "saved", "note", "hidden"])
+        .fire(js!("try { localStorage.setItem('acorn-saved-note-hidden', String({hidden})); } catch {}"));
+}
 pub(crate) fn set_sidebar_collapsed(collapsed: bool) {
     EventName::from(["set", "sidebar", "collapsed"]).fire(js!(
         "try { localStorage.setItem('acorn-sidebar-collapsed', String({collapsed})); } catch {}"
@@ -990,6 +1044,13 @@ pub(crate) fn skills_fragment() -> String {
 }
 pub(crate) fn start_tour() {
     EventName::from(["start", "tour"]).fire(js!("window.acornChrome?.tour.start()"));
+}
+/// Keep a presentation's HTML in browser storage for a new tab to read, and return its identifier. An isolated one is shown
+/// where its scripts cannot reach what this browser stores.
+pub(crate) async fn store_presentation(html: &str, isolated: bool) -> Result<String, String> {
+    query::<Result<String, String>>("store_presentation", js_file!("store-presentation.js", (html, isolated)))
+        .await
+        .and_then(identity)
 }
 /// Bytes each repository bucket keeps in browser storage, keyed by bucket; unchanged `remote` files count nothing.
 pub(crate) async fn stored_bucket_bytes() -> Result<BTreeMap<String, u64>, String> {

@@ -21,6 +21,7 @@ use ::std::{
 };
 use acorn_cmd::command_exists;
 use acorn_core::util::{assets::EmbeddedAssets, *};
+use acorn_schema::util::assets::Constant as SchemaConstant;
 use proptest::prelude::*;
 #[cfg(test)]
 use similar_asserts::assert_eq;
@@ -233,7 +234,7 @@ fn test_is_uri_or_path() {
 }
 #[test]
 fn test_last_values() {
-    let values: Vec<String> = Constant::last_values("acronyms").collect();
+    let values: Vec<String> = SchemaConstant::last_values("acronyms").collect();
     assert!(!values.is_empty());
     assert!(values.iter().all(|v| !v.is_empty()));
     let empty: Vec<String> = Constant::last_values("nonexistent-file").collect();
@@ -365,10 +366,10 @@ fn test_normalized_string_conversion() {
 }
 #[test]
 fn test_nth_values() {
-    let first_column: Vec<String> = Constant::nth_values("acronyms", 0).collect();
+    let first_column: Vec<String> = SchemaConstant::nth_values("acronyms", 0).collect();
     assert!(!first_column.is_empty());
     assert!(first_column.iter().all(|v| !v.is_empty()));
-    let out_of_bounds: Vec<String> = Constant::nth_values("acronyms", 999).collect();
+    let out_of_bounds: Vec<String> = SchemaConstant::nth_values("acronyms", 999).collect();
     assert!(out_of_bounds.is_empty());
     let empty: Vec<String> = Constant::nth_values("nonexistent-file", 0).collect();
     assert!(empty.is_empty());

@@ -9,7 +9,6 @@ impl EmbeddedAssets for Constant {
     fn from_asset(file_name: &str) -> Option<String> {
         match file_name {
             | "accept.txt" => Some(String::from(include_str!("../../assets/constants/accept.txt"))),
-            | "acronyms.csv" => Some(String::from(include_str!("../../assets/constants/acronyms.csv"))),
             | "application.json" => Some(String::from(include_str!("../../assets/constants/application.json"))),
             | "needle.json" => Some(String::from(include_str!("../../assets/constants/needle.json"))),
             | "reject.txt" => Some(String::from(include_str!("../../assets/constants/reject.txt"))),

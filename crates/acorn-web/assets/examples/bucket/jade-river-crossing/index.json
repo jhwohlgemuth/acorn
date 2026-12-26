@@ -71,5 +71,21 @@
     "organization": "National Institute for Environmental Studies",
     "telephone": "202-555-0101",
     "url": "https://example.org/sample-person"
+  },
+  "aspect": {
+    "data": [
+      {
+        "Real": {
+          "availability": 1,
+          "license": "CC-BY-4.0",
+          "modality": "text",
+          "quality": "Bronze"
+        }
+      }
+    ],
+    "portability": "Source",
+    "motivity": "Perceptive",
+    "autonomy": "Manual",
+    "maturity": 3
   }
 }

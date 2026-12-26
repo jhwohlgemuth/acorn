@@ -8,9 +8,11 @@
 //! - Access the sub parts of a persistent identifier
 //!
 //! [RAiDs]: https://www.raid.org/
+use crate::util::constants::app::N2T_URI;
 use crate::util::constants::{HTTP_URL, RE_ARXIV, RE_ISNI_ORCID_AMBIGUOUS, RE_URL};
 use acorn_core::prelude::alloc::{format, vec, String, ToString, Vec};
 use acorn_core::util::{base32_crockford_decode, trim_unmatched_trailing_parentheses};
+use acorn_core::Location;
 use alloc::collections::BTreeSet;
 use bon::Builder;
 use core::fmt;
@@ -586,6 +588,31 @@ impl Identifier {
                 .map(|value| Self { kind, value }),
         }
     }
+    /// Address that opens what this identifier names, for the types that have a public resolver.
+    ///
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::pid::Identifier;
+    ///
+    /// let doi = Identifier::new("doi:10.1234/ABC").normalized().expect("a DOI");
+    /// assert_eq!(doi.url().as_deref(), Some("https://doi.org/10.1234/ABC"));
+    /// let book = Identifier::new("ISBN 978-0-306-40615-7").normalized().expect("an ISBN");
+    /// assert_eq!(book.url(), None);
+    /// ```
+    pub fn url(&self) -> Option<String> {
+        let value = &self.value;
+        let resolved = self.kind.can_resolve().then(|| match self.kind {
+            | PID::ARK if value.starts_with("ark:") => format!("{N2T_URI}/{value}"),
+            | PID::Arxiv => Arxiv::from_string(value).url(),
+            | PID::DOI => DOI::from_string(value).url(),
+            | PID::Handle => Handle::from_string(value).url(),
+            | PID::ISNI => ISNI::from_string(value).url(),
+            | PID::RRID => RRID::from_string(value).url(),
+            | PID::SWHID => SWHID::from_string(value).url(),
+            | _ => value.clone(),
+        });
+        resolved.filter(|url| Location::from(url).is_http_or_https())
+    }
     /// Return the deterministic identifier hash used in artifact paths
     #[cfg(feature = "std")]
     pub fn identifier_hash(&self) -> String {
@@ -767,6 +794,29 @@ impl PID {
     }
 }
 impl PID {
+    /// Whether a public resolver opens identifiers of this type, or they are addresses themselves.
+    ///
+    /// See [`Identifier::url`] for the address.
+    /// ### Example
+    /// ```rust
+    /// use acorn_schema::pid::PID;
+    ///
+    /// assert!(PID::DOI.can_resolve() && PID::URL.can_resolve());
+    /// assert!(!PID::ISBN.can_resolve() && !PID::Patent.can_resolve());
+    /// ```
+    pub fn can_resolve(&self) -> bool {
+        self.is_ark()
+            || self.is_arxiv()
+            || self.is_doi()
+            || self.is_handle()
+            || self.is_isni()
+            || self.is_orcid()
+            || self.is_raid()
+            || self.is_ror()
+            || self.is_rrid()
+            || self.is_swhid()
+            || self.is_url()
+    }
     /// Whether this PID type participates in artifact discovery
     pub fn is_discoverable(&self) -> bool {
         self.is_ark()
