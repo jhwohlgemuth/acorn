@@ -1,12 +1,13 @@
 # Feature plans
 
-SDK is the highest-priority plan as of 2026-12-23, followed by DCK and RDO. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
+DTL is the highest-priority plan as of 2026-12-25, followed by SDK, DCK and RDO. See the [portfolio review](../index.md#portfolio-review) for scope, checks and blockers.
 
 > Retained external acceptance assets are sanitized; see [privacy and reuse limits](../privacy.md).
 
 ## Implementation and design
 
-- [Create an SDK with one copy of each ACORN image](acorn-sdk.md) — **Top priority.** SDK-01 is ready: create `acorn-sdk` with the shared images; removing the duplicate SVGs, utilities for new CLI apps, a compiled starter and the ACORN skill follow.
+- [Dashboard tile layout and chart tiles](dashboard-tiles.md) — **Top priority.** DTL-01 is ready: fix number tiles that collapse on phones. A portfolio or bookmarks switch, one resizable grid, packed by default with **Place freely** kept, and value, bar, donut, trend, coverage and update tiles follow.
+- [Create an SDK with one copy of each ACORN image](acorn-sdk.md) — **High priority.** SDK-01 is ready: create `acorn-sdk` with the shared images; removing the duplicate SVGs, utilities for new CLI apps, a compiled starter and the ACORN skill follow.
 - [Create RevealJS presentations from projects, plans and Epics](revealjs-presentations.md) — **High priority.** Implemented in the browser and CLI (2026-12-23). DCK-11 waits for one observed Desktop save; DCK-18 is ready: publish RevealJS as an OCI artifact on GitLab that ACORN can load, then DCK-19 for Savannah.
 - [RADS v1 reasoning across docs, CLI and the workspace graph](rads-ontology-reasoning.md) — The [v1 guide](../../docs/src/concepts/rads-ontology.md) is published and GitLab CI runs the reference suite. The [discovery evaluation](rads-ontology-reasoning.md#offline-discovery-evaluation) informs the planned shared evaluator for default local reasoning with `--skip ontology`, reviewed enrichment and evidence in Graph. The [assertion lifecycle](rads-ontology-reasoning.md#assertion-lifecycle) separates evidence from authority to save a reviewed field.
 - [Run the assistant service from the acorn CLI and acornd](assistant-service-hosting.md) — **High priority.** ASV-01 is ready: freeze the Rust service (no Node or npm), the ACRE `assistant` and `daemon.assistant` sections and secret handling; then the `acorn-assistant` crate, `acorn serve assistant`, acornd supervision, Node retirement and Oakley setup follow.
@@ -30,7 +31,7 @@ SDK is the highest-priority plan as of 2026-12-23, followed by DCK and RDO. See 
 - [Azure Cosmos DB bucket downloads](azure-cosmos-buckets.md) — Named consumer/container and SDK qualification before Cosmos integration.
 - [Release-gated Beam inference integration](beam-inference-integration.md) — Verified model release/license/serving contract before Beam fixtures or integration; the plan is proposed (2026-12-23).
 - [Swift SLM capability profile](swift-slm-profile.md) — Swift license/host/runner/quality gates remain; an available Mac is not a model acceptance result.
-- [Julia decision sidecar profile](julia-decision-sidecar.md) — Julia protocol, pinned runner/assets, parity and quality gates remain; final release depends on ADP.
+- [Julia decision sidecar profile](julia-decision-sidecar.md) — Julia protocol, pinned runner/assets, parity and quality gates remain; final release needs the generic router.
 - [macOS acornd bundle, activation, and SSH acceptance](acornd-macos.md) — ACDM-16 is ready: build, sign and publish the macOS ARM64 daemon bundle; then local signed activation, SSH support and SSH acceptance follow.
 - [Install and operate the acornd background service](acornd-service.md) — Shared daemon documentation and final closeout, after the macOS and Windows plans finish.
 - [Automated JSONL management with the Vergil GitLab bot](vergil-gitlab-jsonl-automation/index.md) — BOT authority/boot/intake/recovery/review/report/schedule acceptance first; PA integration deferred until BOT-03.
@@ -59,7 +60,7 @@ SDK is the highest-priority plan as of 2026-12-23, followed by DCK and RDO. See 
 ## Coordination
 
 - [PowerApp and Power Automate highlight intake portfolio](powerapps-jsonl-intake/index.md) — Coordinates approval release, fallback, shared deployment and scheduled sync; no duplicate phases.
-- [Ask routing and sidecar coordination](slm-sidecars.md) — Coordinates deferred routing release, independent Swift/Julia feasibility and the proposed Beam endpoint; no duplicate phases.
+- [Ask routing and sidecar coordination](slm-sidecars.md) — Coordinates four proposals: the deferred routing release, independent Swift and Julia feasibility and the Beam endpoint; no duplicate phases.
 - [Discovery and Enrichment](discovery-enrichment/index.md) — Coordinates deterministic-first discovery, structured enrichment, agent-assisted ambiguity, caption proposals and visual similarity.
 - [Ontology, Reasoning, and Nanopublications](ontology-reasoning/index.md) — Coordinates local RADS v1 reasoning, bounded non-RAD concepts and traceable nanopublication evidence.
 

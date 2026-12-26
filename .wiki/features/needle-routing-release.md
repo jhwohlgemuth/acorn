@@ -3,12 +3,12 @@ type: Plan
 title: Needle routing, executor adapters, and Needle 3 release
 description: Release explicit native dispatch through acorn ask, validate heterogeneous executor bindings, and finish the Needle 3 release-host matrix on Windows x86_64.
 created: "2026-09-22"
-updated: "2026-12-10"
+updated: "2026-12-25"
 difficulty: high
 impact: high
 package: [workspace, acorn-lib, acorn-cli, acorn-schema]
 tags: [feature, inference, routing, tools, parity, mcp, acp, sidecar, needle, release-validation, os:windows]
-status: blocked
+status: proposed
 execution: phased
 phase_budget_hours: 5
 ---

@@ -3,12 +3,12 @@ type: Plan
 title: Julia decision sidecar profile
 description: Release an advisory Julia Choice and Noul sidecar behind the shared ask router after parity and quality gates.
 created: "2026-10-18"
-updated: "2026-12-01"
+updated: "2026-12-25"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli, acorn-core]
 tags: [feature, inference, slm, julia, sidecar, decision]
-status: planned
+status: proposed
 execution: phased
 phase_budget_hours: 5
 ---
@@ -259,7 +259,7 @@ Measure cold/warm latency, p50/p95, peak process-tree RSS, installed/download by
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ADP-07, JUL-13, JUL-14
+- Prerequisites: released generic router (proposed in the Needle routing plan); JUL-13, JUL-14
 - Exact write set: `docs/src/inference/slm.md`, `docs/src/SUMMARY.md`, `.wiki/index.md`, `.wiki/features/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`, `.wiki/features/julia-decision-sidecar.md`
 - Primary integration lock: SLM release gate
 - Outcome: Publish the advisory decision profile after its own gates pass; do not wait for Swift release.

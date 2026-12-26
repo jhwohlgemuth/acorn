@@ -3,12 +3,12 @@ type: Plan
 title: Swift SLM capability profile
 description: Release bounded Tongue, Redact, and Title sidecars behind the shared ask router after license, host, and quality gates.
 created: "2026-10-18"
-updated: "2026-12-01"
+updated: "2026-12-25"
 difficulty: high
 impact: high
 package: [acorn-lib, acorn-cli]
 tags: [feature, inference, slm, swift, sidecar]
-status: blocked
+status: proposed
 execution: phased
 phase_budget_hours: 5
 ---
@@ -78,7 +78,7 @@ Set `DAL_USAGE_DISABLED=1` for every managed process and verify offline executio
 
 # SLM implementation sequence
 
-Legal, host, and artifact feasibility work may proceed independently of native parity. Register each model through the landed sidecar contract, but release the profile only after ADP-07. Publish immutable assets before pinning hashes in Rust; retain explicit `acorn download slm <language|redact|title> [--status]` and custom locations. The [Julia profile](julia-decision-sidecar.md) has independent phases and gates.
+Legal, host, and artifact feasibility work may proceed independently of native parity. Register each model through the landed sidecar contract, but release the profile only after the generic router is released. Publish immutable assets before pinning hashes in Rust; retain explicit `acorn download slm <language|redact|title> [--status]` and custom locations. The [Julia profile](julia-decision-sidecar.md) has independent phases and gates.
 
 # Swift quality and release gates
 
@@ -354,7 +354,7 @@ Legal, host, and artifact feasibility work may proceed independently of native p
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: ADP-07, SLM-18, SLM-19, SLM-20, SLM-21
+- Prerequisites: released generic router (proposed in the Needle routing plan); SLM-18, SLM-19, SLM-20, SLM-21
 - Exact write set: `docs/src/inference/slm.md`, `docs/src/cli-reference/configuration.md`, `.wiki/features/swift-slm-profile.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/plan-network.md`, `.wiki/parallel-execution.md`
 - Primary integration lock: SLM release gate
 - Outcome: Run all platform/lifecycle/license/quality gates and mark only the tested three-capability profile stable.
