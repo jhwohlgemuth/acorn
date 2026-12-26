@@ -26,7 +26,6 @@ This Epic contains no executable work. Each child plan must preserve authored va
 # Child plans
 
 - [Compose automatic RAD enrichment with optional agents](../automatic-rad-enrichment.md) — Orchestrate deterministic/provider enrichment first and use agents only for bounded unresolved fields.
-- [Deterministic and assisted gather extraction](../gather-extraction.md) — Add bounded CSS extraction first, then an opt-in typed agent fallback only for unresolved required fields.
 - [Complete structured research-activity enrichment](../../refactors/core/research-activity-enrichment-integration.md) — Merge provider and logbook evidence into typed RAD fields with deterministic identities and conflict behavior.
 - [Automated image caption enrichment](../automated-caption-enrichment.md) — Define caption and alternative-text semantics, qualify a generation route, resolve bounded local images, and add reviewed proposals.
 - [Visual media similarity](../visual-media-similarity.md) — Rank related project images and expose duplicate evidence without deleting, selecting, or rewriting media.

@@ -24,7 +24,7 @@ use acorn::{
     io::{
         acp::{self, AgentProfile, Claude, Codex, OpenCode},
         api::{
-            openai::{Client as OpenAiClient, EndpointMode, Options},
+            openai::{Client as OpenAiClient, EndpointMode, Generation, Options},
             operation::InvocationContext,
             Configuration,
         },
@@ -118,6 +118,14 @@ impl ConfiguredInference {
     /// Generate bounded proposals from one already-computed analysis report.
     pub(crate) async fn suggest_fixes(&self, report: &AnalysisReport) -> Result<FixReport> {
         report.suggest_fixes(self, &FixOptions::from(self)).await
+    }
+    /// Apply sampling settings to an OpenAI-compatible backend; ACP agents choose their own.
+    pub(crate) fn with_generation(self, generation: Generation) -> Self {
+        let backend = match self.backend {
+            | Backend::Acp(client) => Backend::Acp(client),
+            | Backend::OpenAi(client) => Backend::OpenAi(client.with_generation(generation)),
+        };
+        Self { backend, ..self }
     }
     fn acp(arguments: &InferenceArgs, offline: bool, timeout: Milliseconds) -> Result<Self> {
         let working_directory = arguments

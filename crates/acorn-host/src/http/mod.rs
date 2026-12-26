@@ -81,6 +81,7 @@ pub struct HttpClient {
 pub struct HttpPolicy {
     allowed_authorities: AllowedAuthorities,
     connect_timeout: Duration,
+    decompressed: bool,
     max_redirects: usize,
     max_response_bytes: usize,
     proxied: bool,
@@ -324,6 +325,7 @@ impl Default for HttpPolicy {
         Self {
             allowed_authorities: AllowedAuthorities::unrestricted(),
             connect_timeout: Duration::from_secs(10),
+            decompressed: true,
             max_redirects: 5,
             max_response_bytes: 8 * 1024 * 1024,
             proxied: true,
@@ -383,6 +385,13 @@ impl HttpPolicy {
         self.user_agent = user_agent.into();
         self
     }
+    /// Return bodies exactly as sent, for a caller that decodes them itself.
+    ///
+    /// Any crate in a build can enable reqwest's automatic decompression for every client, so leaving its features off here is not enough.
+    pub fn without_decompression(mut self) -> Self {
+        self.decompressed = false;
+        self
+    }
     /// Connect directly, ignoring any configured proxy, for services on this computer.
     pub fn without_proxy(mut self) -> Self {
         self.proxied = false;
@@ -420,6 +429,11 @@ pub fn build_native_client(policy: HttpPolicy, follow_redirects: bool) -> Result
             }),
     };
     let builder = if policy.proxied { builder } else { builder.no_proxy() };
+    let builder = if policy.decompressed {
+        builder
+    } else {
+        builder.no_brotli().no_deflate().no_gzip().no_zstd()
+    };
     let builder = builder
         .redirect(redirect)
         .connect_timeout(policy.connect_timeout)

@@ -3447,7 +3447,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__gather)
-            opts="-p -i -m -o -t -s -v -q -w -h --drafts --fuzzy --poll-interval --filter --ignore --max-depth --merge-request --output --osti --organization --organization-role --lab --limit --offset --all --format --raw --enrich --terse --resolve --citation-format --standard --text --verbose --quiet --watch --watch-mode --help [INPUT]..."
+            opts="-p -i -m -o -t -s -v -q -w -h --drafts --fuzzy --poll-interval --filter --ignore --max-depth --merge-request --output --osti --organization --organization-role --lab --limit --offset --all --format --raw --enrich --terse --resolve --citation-format --standard --text --scrape --selector --attribute --require --inference --model --base-url --endpoint-mode --timeout --verbose --quiet --watch --watch-mode --help [INPUT]..."
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -3552,6 +3552,38 @@ _acorn() {
                     return 0
                     ;;
                 --text)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --selector)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --attribute)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --require)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --inference)
+                    COMPREPLY=($(compgen -W "ollama openai" -- "${cur}"))
+                    return 0
+                    ;;
+                --model)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --base-url)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --endpoint-mode)
+                    COMPREPLY=($(compgen -W "chat-completions responses" -- "${cur}"))
+                    return 0
+                    ;;
+                --timeout)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;

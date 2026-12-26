@@ -79,7 +79,7 @@ Use the documented real-engine path and pinned artifacts, not synthetic protocol
 - NDL-02 depends on [GitLab shell runner readiness](../testing/gitlab-shell-runner-readiness.md) GSR-02: runner 55645 can check out a tagged job, but job 4483744 was canceled and its final status update returned 403.
 - PAR-16 → ADP-06 → ADP-07 run in order under the Router release gate. NDL-02 → NDL-06 run under the Needle host matrix and are independent of the routing phases.
 - The [Swift](swift-slm-profile.md) and [Julia](julia-decision-sidecar.md) profiles consume the generic sidecar registration contract and keep their own release gates; [SLM sidecars](slm-sidecars.md) coordinates them.
-- The [CLI composition plan](../refactors/core/cli-composition-boundary.md) owns broad parser and startup normalization. The [gather plan](gather-extraction.md) owns extraction adapters. The [model acquisition plan](model-acquisition-hardening.md) owns shared acquisition and OCI changes.
+- The [CLI composition plan](../refactors/core/cli-composition-boundary.md) owns broad parser and startup normalization. `acorn-lib` `io::gather` owns extraction adapters. The [model acquisition plan](model-acquisition-hardening.md) owns shared acquisition and OCI changes.
 - Serialize shared registry, Needle, sidecar, CLI, manifest, CI and documentation roots with the [parallel guide](../parallel-execution.md).
 
 # Acceptance criteria

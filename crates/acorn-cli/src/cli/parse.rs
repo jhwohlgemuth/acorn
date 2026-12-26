@@ -2,6 +2,7 @@
 //! directly to library enum variants, eliminating the need for proxy enums
 //! that existed solely to derive `ValueEnum`.
 use acorn::io::config::application::Hook;
+use acorn::io::gather::extraction::Field;
 use acorn::io::ApiResult;
 use acorn::io::{Executor, Platform, Remote};
 use acorn_analysis::readability::ReadabilityType;
@@ -233,6 +234,10 @@ pub(crate) fn parse_executor(s: &str) -> Result<Executor, String> {
              virtual-machine, other"
         )),
     }
+}
+/// Parse a research activity field path used by page extraction.
+pub(crate) fn parse_gather_field(value: &str) -> Result<Field, String> {
+    value.trim().parse::<Field>().map_err(|why| why.to_string())
 }
 /// Parse an MCP Bundle target platform, including the 64-bit Windows target.
 pub(crate) fn parse_mcpb_platform(value: &str) -> Result<Platform, String> {

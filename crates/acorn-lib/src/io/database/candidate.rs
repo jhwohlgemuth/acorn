@@ -70,6 +70,12 @@ pub(crate) enum Provenance {
     Raid {
         records: Vec<pid::raid::Metadata>,
     },
+    #[cfg(feature = "scrape")]
+    Page {
+        fields: Value,
+        observed_at: String,
+        source: Value,
+    },
 }
 /// Portable identifier and action returned by candidate persistence.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

@@ -172,7 +172,7 @@ fn headers(request: &Request, secret: Option<&str>) -> Result<HeaderMap, String>
     }
 }
 fn policy() -> HttpPolicy {
-    HttpPolicy::default().with_max_redirects(0).with_timeout(TIMEOUT)
+    HttpPolicy::default().with_max_redirects(0).with_timeout(TIMEOUT).without_decompression()
 }
 async fn transfer(
     client: &HttpClient,

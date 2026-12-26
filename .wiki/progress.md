@@ -106,12 +106,13 @@
 - Remaining work: AID-02 onward, linked in the plan.
 - Next action: claim the RAD public API lock and start AID-02.
 
-## Implementation — Gather extraction
-- Plan: [Gather extraction](features/gather-extraction.md); active phase: none; state: GAT-02, GAT-03, GAT-06 and GAT-07 complete (cloud thread, 2026-12-17, branch `claude/project-thread-zhvpvm`, unmerged).
-- Authorized scope: Owner asked for progress on GAT; this slice was GAT-02/03/06/07. No manifest or lockfile changes; ACR files untouched.
-- Baseline: `824f9db`. Commits add `io/gather/{fetch,inference}.rs` with `fetch/tests.rs` and `inference/tests.rs`, `Extractor` in `extraction.rs`, `io/gather/tests.rs`, `tests/fixtures/gather/extraction.html`, and one scrape-gated case in `tests/gather_extraction.rs`.
-- Verified on Linux, Rust 1.100.1: `cargo test -p acorn-lib --features analysis,scrape --lib io::gather` (37 passed); `cargo test -p acorn-lib --features scrape --test gather_extraction` (9 passed); `cargo clippy -p acorn-lib --features analysis,scrape --lib --tests --no-deps` (no gather warnings); `make rubric-check` (0 findings); changed-file rustfmt; `cargo check -p acorn-lib` with `scrape`, with no default features, and with `wasm` on `wasm32-unknown-unknown`. Full `make lint`/`make test` were not run.
-- Next action: GAT-04. Add `--scrape` and `--selector` to `acorn gather` and compose `Fetcher` → `Extractor` → discovery/validation/persistence.
+## Implementation — Gather extraction (complete; plan retired)
+- Plan: retired 2026-12-23 at the owner's request after GAT-04, GAT-05 and GAT-08 to GAT-11. Durable record: [gather guide](../docs/src/cli-reference/commands/gather.md#extract-fields-from-web-pages), `ARCHITECTURE.md` and the `acorn-lib` `io::gather` tests.
+- Baseline and work: started at `cca3b1bf`, rebased on `7a80d9ec`, branch `agent/affectionate-lewin-345487`. Adds `io/gather/{backend,pipeline}`, `commands/gather/scrape`, sampling settings on the OpenAI-compatible client, `Records::admit` and a worker thread for the terminal gather screen.
+- Choices beyond the plan text, open to owner review: `--require`, `--attribute`, `--model`, `--base-url`, `--endpoint-mode` and `--timeout` accompany `--scrape`, `--selector` and `--inference`; `--inference` offers `ollama` and `openai` only; a page that contains a model proposal is reported but not stored.
+- Verified state (Windows): rebased on `7a80d9ec`, the full nextest run passed 4,260 of 4,264. Three of the other four pass when run apart from the full suite: `test_bot_transport_reads_authenticated_snapshot_without_exposing_details`, `test_windows_host_keeps_control_copy_only_after_install_succeeds` and `research_activity_normalization_is_idempotent` (49 to 74 seconds, and once over its 120-second limit). `test_bundle_is_deterministic_and_structurally_valid` fails on zip permission bits, identically on unmodified `7a80d9ec`. Workspace Clippy also passed after the rebase; the checks below ran before it. After the later evidence fix, 229 gather, OpenAI, discovery and candidate tests passed, and deliberate code breaks were caught by the matching tests. Also passed: format, workspace Clippy, all-feature Clippy without `acorn-desktop`, rubric (0 errors), `make check-wasm`, `make check-host`, scrape-only, inference-only, no-default and minimal CLI builds, API docs and wiki validation. `make check-portable` stops at `acorn-service`, whose own test lacks an `alloc::format` import; its remaining `acorn-lib` checks passed separately. `acorn-desktop` was not linted because it needs built web assets.
+- Next action: none for this plan. The first merge request pipeline should confirm the suite on Linux.
+Git commit message: Add page field extraction to gather and share its services with the TUI
 
 ## Implementation — Shared intake and approval experience
 

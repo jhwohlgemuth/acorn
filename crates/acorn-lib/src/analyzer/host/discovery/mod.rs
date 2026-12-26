@@ -5,6 +5,8 @@ use super::{
     runtime::{LinkEvidence, LinkOutcome},
     service::analyze_paths,
 };
+#[cfg(feature = "scrape")]
+use crate::io::gather::pipeline::Extraction;
 #[cfg(feature = "agentic")]
 use crate::RepositoryExt;
 use crate::{
@@ -466,6 +468,10 @@ pub struct Report {
     discoveries: Records,
     #[serde(skip_serializing_if = "Option::is_none")]
     drafts: Option<Vec<serde_json::Value>>,
+    #[builder(default)]
+    #[cfg(feature = "scrape")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    extractions: Vec<Extraction>,
     #[builder(default)]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     remote: Vec<RemoteSearchResponse>,
@@ -1457,7 +1463,14 @@ impl Records {
     pub fn persist(&self, database_path: &Option<PathBuf>) -> CheckBatch {
         let database = Database::<Table>::from_path(database_path.clone());
         let discovered_at = Timestamp::now();
-        self.0
+        let prepared = if self.is_empty() {
+            Ok(())
+        } else {
+            database.migrate_table(Table::Discoveries)
+        };
+        let failed = prepared.err().map(|why| check_err!(CheckCategory::Schema, message: why.to_string()));
+        let records = if failed.is_some() { &[] } else { self.0.as_slice() };
+        records
             .iter()
             .filter_map(|record| match record {
                 | Record::Discovery {
@@ -1484,7 +1497,14 @@ impl Records {
                 }
                 | Record::Check { .. } | Record::Finding { .. } => None,
             })
+            .chain(failed)
             .collect()
+    }
+    /// Record every discovery and its project candidates; return candidate results plus history and failure checks.
+    pub fn admit(&self, fuzzy: VocabularyFuzzyMode, database_path: &Option<PathBuf>) -> (Vec<CandidatePersistence>, CheckBatch) {
+        let history = self.persist(database_path);
+        let (candidates, checks) = self.persist_candidates(fuzzy, database_path);
+        (candidates, history.combine(checks))
     }
     /// Persist exact-identity project candidates and return results plus failure checks.
     pub fn persist_candidates(&self, fuzzy: VocabularyFuzzyMode, database_path: &Option<PathBuf>) -> (Vec<CandidatePersistence>, CheckBatch) {
@@ -1865,8 +1885,12 @@ impl Report {
                     .map(Record::serialize)
                     .collect::<Vec<_>>()
                     .join("\n");
+                #[cfg(feature = "scrape")]
+                let extracted = self.extractions.iter().map(Extraction::markdown).collect::<String>();
+                #[cfg(not(feature = "scrape"))]
+                let extracted = "";
                 Ok(format!(
-                    "# ACORN gather\n\n## Summary\n\n- Inputs: {}\n- Discoveries: {}\n- Matches: {}\n- Failures: {}\n\n## Discoveries\n\n{}\n\n## Remote matches\n\n{}\n\n## Checks\n\n{}",
+                    "# ACORN gather\n\n## Summary\n\n- Inputs: {}\n- Discoveries: {}\n- Matches: {}\n- Failures: {}\n\n## Discoveries\n\n{}\n\n{extracted}## Remote matches\n\n{}\n\n## Checks\n\n{}",
                     inputs,
                     discovery_count,
                     matches,
@@ -1940,7 +1964,14 @@ impl Report {
                 ]
             })
         });
-        (vec!["Type", "Value", "Status", "Source"], discoveries.chain(remote).collect())
+        #[cfg(feature = "scrape")]
+        let extracted = self.extractions.iter().flat_map(Extraction::rows);
+        #[cfg(not(feature = "scrape"))]
+        let extracted = core::iter::empty();
+        (
+            vec!["Type", "Value", "Status", "Source"],
+            discoveries.chain(remote).chain(extracted).collect(),
+        )
     }
     /// Build the title used for terminal table output.
     pub fn title(&self) -> String {
@@ -1993,27 +2024,16 @@ impl Report {
             ..self
         }
     }
+    /// Attach field values extracted from HTML pages.
+    #[cfg(feature = "scrape")]
+    pub fn with_extractions(self, extractions: Vec<Extraction>) -> Self {
+        Self { extractions, ..self }
+    }
     /// Attach remote search results to this report.
     pub fn with_remote(self, remote: Vec<RemoteSearchResponse>) -> Self {
-        let Self {
-            checks,
-            discoveries,
-            summary,
-            candidates,
-            citation_format,
-            drafts,
-            ..
-        } = self;
         let matches = remote.iter().map(|response| response.matches.len()).sum();
-        Self {
-            checks,
-            discoveries,
-            remote,
-            candidates,
-            summary: Summary { matches, ..summary },
-            citation_format,
-            drafts,
-        }
+        let summary = Summary { matches, ..self.summary };
+        Self { remote, summary, ..self }
     }
 }
 impl ResearchActivityCandidate {

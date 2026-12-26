@@ -119,7 +119,9 @@ Diagnostics use one type per layer. Codecs, parsers and planning use `acorn_core
 
 ### Extraction, artifact selection and interactive authentication
 
-The optional `acorn-lib/scrape` feature enables the HTML parser independently of transport and inference. Selector contracts and normalization live in `io::gather`. SQLite artifact selection resolves a current activity or an immutable revision to typed data with source-specific provenance. Renderer dispatch and portable manifests remain separate work.
+The optional `acorn-lib/scrape` feature enables the HTML parser independently of transport and inference; `acorn-cli` enables it. Selector contracts and normalization live in `io::gather`. `io::gather::pipeline` fixes the order for page extraction: compile selectors, fetch under `FetchPolicy`, extract, then check values against the RADS schema. `Pipeline` never calls a model. `Assistant` accepts only a page that passed those steps, asks an `InferenceBackend` through `io::gather::backend` for required fields that are still empty, and keeps each proposal `Untrusted` until it passes the same check. Extracted values are never replaced, and a page that contains a proposal is not persisted. `Records::admit` is the shared persistence step for `acorn gather` and the TUI gather screen, which runs it on a worker thread.
+
+SQLite artifact selection resolves a current activity or an immutable revision to typed data with source-specific provenance. Renderer dispatch and portable manifests remain separate work.
 
 The host auth feature exposes a browser interaction description before launch. After confirmation the presenter calls `prepare`, opens the challenge URL and calls `complete`. The host bounds the loopback listener and exchange, checks state and PKCE, verifies identity and nonce, and keeps grants in memory. The presenter owns browser launch and cancellation. Live tenant access, terminal prompts and protected persistence require separate integration.
 

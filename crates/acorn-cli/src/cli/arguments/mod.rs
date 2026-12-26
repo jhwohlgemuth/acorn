@@ -1,11 +1,13 @@
 use self::osti::{DoeLab, OrganizationRole as OstiOrganizationRole, SearchView as OstiSearchView};
 use super::parse::{
     parse_check_category, parse_check_format, parse_deck_plugin, parse_deck_theme, parse_enrichment_provider, parse_exec_format, parse_exec_hook,
-    parse_executor, parse_mcpb_platform, parse_readability, parse_report_bound, parse_ssh_remote, parse_standard, parse_watch_duration,
+    parse_executor, parse_gather_field, parse_mcpb_platform, parse_readability, parse_report_bound, parse_ssh_remote, parse_standard,
+    parse_watch_duration,
 };
 use super::DownloadCommands;
 use acorn::analyzer::host::{context, discovery::CitationFormat};
 use acorn::io::config::application::Hook;
+use acorn::io::gather::extraction::Field;
 use acorn::io::swhid::CalculationKind;
 use acorn::io::{Executor, Platform, Remote};
 use acorn::util::constants::app::{DEFAULT_HUGGINGFACE_MINIMUM_DOWNLOAD_COUNT, DEFAULT_HUGGINGFACE_SEARCH_LIMIT};
@@ -319,6 +321,14 @@ pub(crate) enum DiffOutputFormat {
     JsonPatch,
     /// Human-readable similarity result.
     Text,
+}
+/// Provider asked for required fields that a page's selectors did not match.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub(crate) enum FieldInferenceKind {
+    /// Call an Ollama server through its OpenAI-compatible HTTP API.
+    Ollama,
+    /// Call an OpenAI-compatible HTTP endpoint.
+    Openai,
 }
 /// Target export file formats available when exporting research activity data
 #[derive(Clone, Debug, Default, Display, EnumIs, ValueEnum)]
@@ -1326,6 +1336,8 @@ pub(crate) struct Gather {
     #[arg(long, value_name = "TEXT", help_heading = "OPTIONS")]
     pub(crate) text: Vec<String>,
     #[command(flatten)]
+    pub(crate) scrape: ScrapeArgs,
+    #[command(flatten)]
     pub(crate) verbose: Verbosity,
 }
 #[derive(Clone, Debug, Args)]
@@ -1722,6 +1734,52 @@ pub(crate) struct Runner {
     pub(crate) target: RemoteTarget,
     #[command(flatten)]
     pub(crate) verbose: Verbosity,
+}
+/// Page extraction options for `gather`.
+#[derive(Clone, Debug, Args)]
+pub(crate) struct ScrapeArgs {
+    /// Extract research activity fields from HTML pages with explicit CSS selectors.
+    ///
+    /// Every INPUT must be an HTTP or HTTPS page URL. Private network addresses are refused and standard input is not read.
+    #[arg(
+        long,
+        requires = "selector",
+        conflicts_with_all = ["enrich", "filter", "ignore", "max_depth", "merge_request", "osti", "raw", "standard", "text"],
+        help_heading = "FLAGS"
+    )]
+    pub(crate) scrape: bool,
+    /// Map one field to a CSS selector; may be repeated for different fields.
+    ///
+    /// Fields: title, subtitle, sections.achievement, sections.approach, sections.capabilities, sections.challenge, sections.impact, sections.mission
+    ///
+    /// Example: --selector "title=h1.project-title"
+    #[arg(long, requires = "scrape", value_name = "FIELD=CSS", help_heading = "EXTRACTION")]
+    pub(crate) selector: Vec<String>,
+    /// Read an HTML attribute instead of the text of a selected field.
+    ///
+    /// Example: --selector "title=meta[name='citation_title']" --attribute "title=content"
+    #[arg(long, requires = "scrape", value_name = "FIELD=NAME", help_heading = "EXTRACTION")]
+    pub(crate) attribute: Vec<String>,
+    /// Fail when a selected field has no value; may be repeated.
+    #[arg(long, requires = "scrape", value_name = "FIELD", value_parser = parse_gather_field, help_heading = "EXTRACTION")]
+    pub(crate) require: Vec<Field>,
+    /// Ask a model to propose values for required fields that selectors left empty.
+    ///
+    /// Sends the text of each incomplete page to the provider. Proposals are reported but never saved to the local database.
+    #[arg(long, requires_all = ["scrape", "require", "model"], value_enum, value_name = "PROVIDER", help_heading = "INFERENCE")]
+    pub(crate) inference: Option<FieldInferenceKind>,
+    /// Model used with `--inference`.
+    #[arg(long, requires = "inference", value_name = "MODEL", help_heading = "INFERENCE")]
+    pub(crate) model: Option<String>,
+    /// OpenAI-compatible base URL; overrides `OPENAI_SERVER_HOST`.
+    #[arg(long, requires = "inference", value_name = "URL", help_heading = "INFERENCE")]
+    pub(crate) base_url: Option<String>,
+    /// OpenAI-compatible endpoint shape.
+    #[arg(long, requires = "inference", value_enum, value_name = "MODE", help_heading = "INFERENCE")]
+    pub(crate) endpoint_mode: Option<InferenceEndpointMode>,
+    /// Maximum time for each model request, up to 10 minutes.
+    #[arg(long, requires = "inference", default_value = "30s", value_parser = parse_watch_duration, value_name = "DURATION", help_heading = "INFERENCE")]
+    pub(crate) timeout: SignedDuration,
 }
 /// Arguments for `acorn serve grpc`.
 #[derive(Clone, Debug, Args)]
