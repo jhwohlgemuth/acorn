@@ -773,7 +773,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcom
 complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "vale" -d 'Install the pinned Vale build used by prose analysis'
 complete -c acorn -n "__fish_acorn_using_subcommand pull; and __fish_seen_subcommand_from help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s b -l branch -d 'Export files that were changed in a given Git branch' -r
-complete -c acorn -n "__fish_acorn_using_subcommand export" -l chrome-path -d 'Chrome or Chromium executable to use for PDF export' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l chrome-path -d 'Chrome or Chromium executable to use for PDF export and for the diagrams in RevealJS presentations' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s c -l commit -d 'Export files that were changed in a given Git commit' -r
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l config -d 'Path to application configuration containing crosswalk import defaults' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s f -l format -d 'Export target file format' -r -f -a "pdf\t''
@@ -786,6 +786,7 @@ jsonl\t''
 markdown\t''
 powerpoint\t''
 rdf-xml\t''
+revealjs\t''
 turtle\t''
 yaml\t''
 zon\t''"
@@ -796,6 +797,10 @@ zip\t'ZIP archive'"
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l filter -d 'Regular expression pattern(s) applied to absolute paths of files to include during export' -r
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s i -l ignore -d 'Regular expression pattern(s) applied to absolute paths of files to exclude from export process' -r
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s o -l output -d 'Path to output directory where the export artifacts should be saved' -r -f -a "(__fish_complete_directories)"
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l template -d 'Slide template for RevealJS presentations (default: chosen from the source)' -r
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l theme -d 'Theme for RevealJS presentations: acorn-dark, acorn-light, ornl or uswds (default: chosen by the template)' -r
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l plugins -d 'Built-in plugins a RevealJS presentation may use, separated by commas: menu, simplemenu, verticator, search, pointer, zoom, copycode, glossary, references, sequence, tablechart, math, highlight, markdown (default: all but simplemenu, each only when the slides need it)' -r
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l plugin-file -d 'Add a third-party plugin to RevealJS presentations; repeat for each .js, .css or .json settings file' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s S -l skip -d 'Skip one or more available export check categories' -r
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s r -l reference -d 'Path to reference file to be used when exporting to PowerPoint' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s s -l standard -d 'Metadata standard to validate against' -r
@@ -819,6 +824,8 @@ complete -c acorn -n "__fish_acorn_using_subcommand export" -l show-aspect-score
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s m -l merge-request -d 'Export files that were changed in a given merge request (Gitlab) or pull request (GitHub)'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l schema -d 'Print JSON or YAML schema for the selected standard to stdout'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l tools -d 'Export the canonical Needle-compatible ACORN tool catalog as tools.json'
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l no-notes -d 'Leave speaker notes and source paths out of RevealJS presentations; anyone with the file can read them otherwise'
+complete -c acorn -n "__fish_acorn_using_subcommand export" -l no-plugins -d 'Leave every built-in plugin out of RevealJS presentations'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l raw -d 'Suppress output from external commands while preserving ACORN output — useful for piping'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -l strict -d 'Fail if conversion loses data (only for crosswalk exports)'
 complete -c acorn -n "__fish_acorn_using_subcommand export" -s v -l verbose -d 'Increase logging verbosity'

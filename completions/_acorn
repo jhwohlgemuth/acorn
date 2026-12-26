@@ -1669,12 +1669,12 @@ esac
 _arguments "${_arguments_options[@]}" : \
 '(--schema)-b+[Export files that were changed in a given Git branch]:BRANCH:_default' \
 '(--schema)--branch=[Export files that were changed in a given Git branch]:BRANCH:_default' \
-'--chrome-path=[Chrome or Chromium executable to use for PDF export]:PATH:_files' \
+'--chrome-path=[Chrome or Chromium executable to use for PDF export and for the diagrams in RevealJS presentations]:PATH:_files' \
 '(--schema)-c+[Export files that were changed in a given Git commit]:COMMIT:_default' \
 '(--schema)--commit=[Export files that were changed in a given Git commit]:COMMIT:_default' \
 '(--schema --tools)--config=[Path to application configuration containing crosswalk import defaults]:PATH:_files' \
-'-f+[Export target file format]:FORMAT:(pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml turtle yaml zon)' \
-'--format=[Export target file format]:FORMAT:(pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml turtle yaml zon)' \
+'-f+[Export target file format]:FORMAT:(pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml revealjs turtle yaml zon)' \
+'--format=[Export target file format]:FORMAT:(pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml revealjs turtle yaml zon)' \
 '--archive-format=[BagIt archive container format]:FORMAT:((7z\:"7-Zip archive"
 tar\:"Uncompressed TAR archive"
 tar.gz\:"Gzip-compressed TAR archive"
@@ -1684,6 +1684,10 @@ zip\:"ZIP archive"))' \
 '(--schema)*--ignore=[Regular expression pattern(s) applied to absolute paths of files to exclude from export process]:LIST:_default' \
 '(--schema)-o+[Path to output directory where the export artifacts should be saved]:DIRECTORY:_files -/' \
 '(--schema)--output=[Path to output directory where the export artifacts should be saved]:DIRECTORY:_files -/' \
+'(--schema)--template=[Slide template for RevealJS presentations (default\: chosen from the source)]:ID or PATH:_default' \
+'(--schema)--theme=[Theme for RevealJS presentations\: acorn-dark, acorn-light, ornl or uswds (default\: chosen by the template)]:ID:_default' \
+'(--schema)*--plugins=[Built-in plugins a RevealJS presentation may use, separated by commas\: menu, simplemenu, verticator, search, pointer, zoom, copycode, glossary, references, sequence, tablechart, math, highlight, markdown (default\: all but simplemenu, each only when the slides need it)]:IDS:_default' \
+'(--schema)*--plugin-file=[Add a third-party plugin to RevealJS presentations; repeat for each .js, .css or .json settings file]:PATH:_files' \
 '(--schema)*-S+[Skip one or more available export check categories]:LIST:_default' \
 '(--schema)*--skip=[Skip one or more available export check categories]:LIST:_default' \
 '(--schema)-r+[Path to reference file to be used when exporting to PowerPoint]:PATH:_files' \
@@ -1712,6 +1716,8 @@ poll\:"Poll local and network sources"))' \
 '(--schema)--merge-request[Export files that were changed in a given merge request (Gitlab) or pull request (GitHub)]' \
 '--schema[Print JSON or YAML schema for the selected standard to stdout]' \
 '(--schema -b --branch --combine -c --commit --config --archive-format --filter -i --ignore --show-aspect-labels --show-aspect-scores -m --merge-request -S --skip -r --reference --strict --from --to --crosswalk-contact --local-identifier)--tools[Export the canonical Needle-compatible ACORN tool catalog as tools.json]' \
+'(--schema)--no-notes[Leave speaker notes and source paths out of RevealJS presentations; anyone with the file can read them otherwise]' \
+'(--schema --plugins)--no-plugins[Leave every built-in plugin out of RevealJS presentations]' \
 '--raw[Suppress output from external commands while preserving ACORN output — useful for piping]' \
 '(--schema)--strict[Fail if conversion loses data (only for crosswalk exports)]' \
 '*-v[Increase logging verbosity]' \

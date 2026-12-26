@@ -3187,7 +3187,7 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__export)
-            opts="-b -c -f -i -m -o -S -r -s -v -q -w -h --branch --chrome-path --combine --commit --config --what-if --dry-run --format --archive-format --filter --full-timestamp --ignore --show-aspect-labels --show-aspect-scores --merge-request --output --schema --tools --raw --skip --reference --standard --strict --target --since --from --crosswalk-contact --local-identifier --to --verbose --quiet --watch --watch-mode --help [PATH]"
+            opts="-b -c -f -i -m -o -S -r -s -v -q -w -h --branch --chrome-path --combine --commit --config --what-if --dry-run --format --archive-format --filter --full-timestamp --ignore --show-aspect-labels --show-aspect-scores --merge-request --output --schema --tools --template --theme --no-notes --plugins --plugin-file --no-plugins --raw --skip --reference --standard --strict --target --since --from --crosswalk-contact --local-identifier --to --verbose --quiet --watch --watch-mode --help [PATH]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -3240,11 +3240,11 @@ _acorn() {
                     return 0
                     ;;
                 --format)
-                    COMPREPLY=($(compgen -W "pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml turtle yaml zon" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml revealjs turtle yaml zon" -- "${cur}"))
                     return 0
                     ;;
                 -f)
-                    COMPREPLY=($(compgen -W "pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml turtle yaml zon" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "pdf bag cff docx json json-ld jsonl markdown powerpoint rdf-xml revealjs turtle yaml zon" -- "${cur}"))
                     return 0
                     ;;
                 --archive-format)
@@ -3275,6 +3275,22 @@ _acorn() {
                     if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
                         compopt -o plusdirs
                     fi
+                    return 0
+                    ;;
+                --template)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --theme)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --plugins)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --plugin-file)
+                    COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
                 --skip)
