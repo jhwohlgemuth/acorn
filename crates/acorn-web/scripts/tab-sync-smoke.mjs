@@ -114,9 +114,9 @@ async function assertBothProjectsSurvive(hold) {
         await createProject(own, /Collaboration project/);
         await own.waitForFunction(() => document.getElementById("content")?.value.includes("collaboration-project"));
         // A held notice must not be needed: the save itself finds that storage moved on.
-        if (hold === "notice") await storedFolders(own, ["collaboration-project", "publication-first"]);
+        if (hold === "notice") await storedFolders(own, ["collaboration-project", "publication-project/publication-first"]);
         await held.evaluate(() => window.releaseSync());
-        await storedFolders(own, ["collaboration-project", "publication-first"]);
+        await storedFolders(own, ["collaboration-project", "publication-project/publication-first"]);
         const fresh = await context.newPage();
         await fresh.goto(url);
         await fresh.waitForFunction(() => /[1-9]\d* activit/.test(document.querySelector(".sidebar-session")?.textContent));
