@@ -1,5 +1,6 @@
 //! Portfolio dashboard: which tiles it shows, how large each one is and where it sits.
 use core::cmp::Reverse;
+use core::fmt;
 use core::str::FromStr;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -122,6 +123,15 @@ impl Tile {
     }
 }
 impl TileId {
+    /// Class the stylesheet uses for the tile's content.
+    const fn class(self) -> &'static str {
+        match self {
+            | Self::Activities | Self::Contributors | Self::Organizations => "metric",
+            | Self::Identifiers => "identifier-donut",
+            | Self::Statuses => "status-donut",
+            | Self::TopTopics => "topic-bars",
+        }
+    }
     fn label(self) -> &'static str {
         match self {
             | Self::Activities => "Activities",
@@ -153,6 +163,16 @@ impl TileLayout {
     fn can_place(&self, id: TileId, cell: GridCell) -> bool {
         let occupied = self.occupied(Some(id));
         self.tile(id).is_some_and(|tile| cell.fits(tile.size, &occupied))
+    }
+    /// Whether the tile can take `size`. With `free` places, that size also has to fit where the tile is.
+    fn can_resize(&self, id: TileId, size: TileSize, free: bool) -> bool {
+        let occupied = self.occupied(Some(id));
+        let fits = |cell: GridCell| cell.fits(size, &occupied);
+        id.sizes().contains(&size) && (!free || self.cell(id).is_some_and(fits))
+    }
+    /// Where the page shows the tile on a 12-column grid.
+    fn cell(&self, id: TileId) -> Option<GridCell> {
+        self.placed().into_iter().find(|placed| placed.id == id).and_then(|placed| placed.cell)
     }
     /// Cells that no shown tile covers, with [`SPARE_ROWS`] below the last tile.
     fn empty_cells(&self) -> Vec<GridCell> {
@@ -264,28 +284,41 @@ impl TileLayout {
         let tiles = self.tiles.into_iter().map(|tile| Tile { cell: None, ..tile }).collect();
         Self { tiles }
     }
-    /// Put the tile at `cell` when it fits, fixing the place of every other shown tile.
+    /// Fix the place of every shown tile, with this one at `cell` and `size`.
     ///
     /// A hidden tile gives up a place that the tile now covers, so showing it again cannot push the tile away.
+    fn fixed(&self, id: TileId, cell: GridCell, size: TileSize) -> Self {
+        let placed = self.placed();
+        let place = |tile: &Tile| placed.iter().find(|placed| placed.id == tile.id).and_then(|placed| placed.cell);
+        let tiles = self.tiles.iter().map(|tile| {
+            if tile.id == id {
+                Tile {
+                    cell: Some(cell),
+                    size,
+                    ..*tile
+                }
+            } else if tile.hidden {
+                let cell = tile.cell.filter(|own| own.fits(tile.size, &[(cell, size)]));
+                Tile { cell, ..*tile }
+            } else {
+                Tile { cell: place(tile), ..*tile }
+            }
+        });
+        Self { tiles: tiles.collect() }
+    }
+    /// The tile that takes the attention once this one is hidden: the next shown one, or else the one before it.
+    fn neighbor(&self, id: TileId) -> Option<TileId> {
+        let shown = self.reading_order();
+        let position = shown.iter().position(|tile| tile.id == id);
+        position.and_then(|position| {
+            let before = position.checked_sub(1).and_then(|before| shown.get(before));
+            shown.get(position.saturating_add(1)).or(before).map(|tile| tile.id)
+        })
+    }
+    /// Put the tile at `cell` when it fits, fixing the place of every other shown tile.
     fn place_at(&self, id: TileId, cell: GridCell) -> Self {
-        let moved = self.shown().find(|tile| tile.id == id).filter(|_| self.can_place(id, cell));
-        moved.map_or_else(
-            || self.clone(),
-            |moved| {
-                let placed = self.placed();
-                let place = |tile: &Tile| {
-                    if tile.id == id {
-                        Some(cell)
-                    } else if tile.hidden {
-                        tile.cell.filter(|own| own.fits(tile.size, &[(cell, moved.size)]))
-                    } else {
-                        placed.iter().find(|placed| placed.id == tile.id).and_then(|placed| placed.cell)
-                    }
-                };
-                let tiles = self.tiles.iter().map(|tile| Tile { cell: place(tile), ..*tile }).collect();
-                Self { tiles }
-            },
-        )
+        let tile = self.shown().find(|tile| tile.id == id).filter(|_| self.can_place(id, cell));
+        tile.map_or_else(|| self.clone(), |tile| self.fixed(id, cell, tile.size))
     }
     /// The shown tiles with the places they have on the page.
     ///
@@ -336,6 +369,20 @@ impl TileLayout {
             placed
         } else {
             self.shown().copied().collect()
+        }
+    }
+    /// Give the tile another of its sizes. With `free` places, no tile moves and a size that does not fit changes nothing.
+    fn resize(&self, id: TileId, size: TileSize, free: bool) -> Self {
+        match self.cell(id).filter(|_| self.can_resize(id, size, free)) {
+            | Some(cell) if free => self.fixed(id, cell, size),
+            | Some(_) => {
+                let tiles = self.tiles.iter().map(|tile| Tile {
+                    size: if tile.id == id { size } else { tile.size },
+                    ..*tile
+                });
+                Self { tiles: tiles.collect() }
+            }
+            | None => self.clone(),
         }
     }
     fn restore_hidden(&self) -> Self {
@@ -391,9 +438,8 @@ impl TileLayout {
     /// CSS variables with the tile's size and place, which the stylesheet turns into grid lines.
     fn style(&self, tile: &Tile) -> String {
         let TileSize { columns, rows } = tile.size;
-        let placed = self.placed().into_iter().find(|placed| placed.id == tile.id);
-        let place = placed
-            .and_then(|placed| placed.cell)
+        let place = self
+            .cell(tile.id)
             .map(|GridCell { row, column }| format!(";--tile-row:{row};--tile-column:{column}"));
         let medium = columns.div_ceil(2);
         let narrow = if tile.is_number() { 1 } else { 2 };
@@ -419,6 +465,11 @@ impl TileLayout {
             tiles
         });
         Self { tiles }
+    }
+}
+impl fmt::Display for TileSize {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} × {}", self.columns, self.rows)
     }
 }
 impl TileSize {

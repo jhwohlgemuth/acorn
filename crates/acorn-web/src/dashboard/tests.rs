@@ -149,6 +149,25 @@ fn test_tile_layout_moves_to_shown_target_without_moving_hidden_tiles() {
     assert_eq!(moved.move_to(TileId::Activities, TileId::Activities), moved);
 }
 #[test]
+fn test_tile_layout_names_the_neighbor_of_a_hidden_tile() {
+    let layout = TileLayout::default();
+    assert_eq!(layout.neighbor(TileId::Activities), Some(TileId::Organizations));
+    assert_eq!(
+        layout.neighbor(TileId::Identifiers),
+        Some(TileId::Statuses),
+        "the last tile hands over to the one before"
+    );
+    let placed = layout.place_at(TileId::Activities, cell(9, 1));
+    assert_eq!(
+        placed.neighbor(TileId::Identifiers),
+        Some(TileId::Activities),
+        "the next tile on the page, not in the saved order"
+    );
+    let others = TileId::iter().filter(|id| *id != TileId::Statuses);
+    let alone = others.fold(layout, |layout, id| layout.set_visible(id, false));
+    assert_eq!(alone.neighbor(TileId::Statuses), None);
+}
+#[test]
 fn test_tile_layout_places_tiles_as_automatic_placement_does() {
     let default = TileLayout::default();
     let cells = |layout: &TileLayout| layout.placed().iter().filter_map(|tile| tile.cell).collect::<Vec<_>>();
@@ -218,6 +237,43 @@ fn test_tile_layout_reads_saved_layouts() {
     let activities = layout.tile(TileId::Activities).unwrap();
     assert_eq!((activities.cell, activities.hidden), (Some(cell(1, 9)), false));
     assert_eq!(TileLayout::from_saved(&layout.to_saved()), Some(layout));
+}
+#[test]
+fn test_tile_layout_resizes_a_freely_placed_tile_where_it_fits() {
+    let small = TileSize::new(4, 4);
+    let tall = TileSize::new(6, 4);
+    let default = TileLayout::default();
+    let resized = default.resize(TileId::Statuses, small, true);
+    assert_eq!(resized, default, "taller than the space above Identifiers");
+    let hidden = default.set_visible(TileId::Identifiers, false);
+    let resized = hidden.resize(TileId::Statuses, small, true);
+    assert_eq!(resized.tile(TileId::Statuses).unwrap().size, small);
+    assert!(
+        resized.shown().all(|tile| tile.cell == place(&hidden, tile.id)),
+        "every tile stays in place"
+    );
+    assert!(hidden.can_resize(TileId::Statuses, tall, true));
+    assert!(
+        !hidden.can_resize(TileId::Activities, TileSize::new(6, 2), true),
+        "Organizations is in the way"
+    );
+    assert!(!hidden.can_resize(TileId::Statuses, TileSize::new(12, 4), true), "not one of its sizes");
+    assert!(!hidden.can_resize(TileId::Identifiers, small, true), "a hidden tile has no place");
+}
+#[test]
+fn test_tile_layout_resizes_a_packed_tile_and_lets_the_others_follow() {
+    let wide = TileSize::new(6, 2);
+    let default = TileLayout::default();
+    let resized = default.resize(TileId::Activities, wide, false);
+    assert!(!resized.positioned());
+    assert_eq!(resized.tile(TileId::Activities).unwrap().size, wide);
+    assert_eq!(place(&resized, TileId::Organizations), Some(cell(1, 7)));
+    assert_eq!(place(&resized, TileId::Contributors), Some(cell(3, 1)));
+    assert!(TileId::iter().skip(1).all(|id| resized.tile(id) == default.tile(id)));
+    assert_eq!(resized.resize(TileId::Activities, TileSize::new(4, 2), false), default);
+    assert_eq!(default.resize(TileId::Activities, TileSize::new(12, 4), false), default);
+    let hidden = default.set_visible(TileId::Activities, false);
+    assert_eq!(hidden.resize(TileId::Activities, wide, false), hidden);
 }
 #[test]
 fn test_tile_layout_restores_a_hidden_tile_without_moving_the_tile_in_its_place() {

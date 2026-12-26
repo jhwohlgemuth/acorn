@@ -159,7 +159,6 @@ try {
     await page.goto(`http://127.0.0.1:${server.address().port}${prefix}/`);
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
-    await page.locator(".dashboard-settings > summary").click();
     const popupPromise = page.context().waitForEvent("page");
     await page.getByRole("link", { name: "Open dashboard in new tab" }).click();
     const dashboard = await popupPromise;
@@ -175,10 +174,10 @@ try {
     await page.getByRole("button", { name: "Try Sample Data" }).click();
     await dashboard.waitForFunction(() => Number(document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent) > 0);
     await page.locator('nav a[title="Portfolio"]').click();
-    await page.locator(".dashboard-settings > summary").click();
+    await page.getByRole("button", { name: "Edit dashboard" }).click();
     await page.getByRole("button", { name: "Hide Organizations" }).click();
     await dashboard.locator('[data-tile-id="organizations"]').waitFor({ state: "detached" });
-    await dashboard.locator(".dashboard-settings > summary").click();
+    await dashboard.getByRole("button", { name: "Edit dashboard" }).click();
     await dashboard.getByRole("button", { name: "Move Statuses up" }).click();
     await page.waitForFunction(() => [...document.querySelectorAll("[data-tile-id]")].map(tile => tile.dataset.tileId).join() === "activities,contributors,statuses,top-topics,identifiers");
     const saved = await dashboard.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1"));

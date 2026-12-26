@@ -448,8 +448,9 @@ pub(crate) fn focus_content_next_frame() {
         "requestAnimationFrame(() => (document.getElementById('content-editor') || document.getElementById('content'))?.focus())"
     ));
 }
-pub(crate) fn focus_dashboard_settings() {
-    EventName::from(["focus", "dashboard", "settings"]).fire(js!("document.querySelector('.dashboard-settings > summary')?.focus()"));
+/// Focus the hide button of the dashboard tile with ID `tile`, or the button that restores hidden tiles when none is left.
+pub(crate) fn focus_dashboard_tile(tile: Option<&str>) {
+    EventName::from(["focus", "dashboard", "tile"]).fire(js!("requestAnimationFrame(() => (document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-tile-hide') ?? document.querySelector('.dashboard-restore'))?.focus())"));
 }
 pub(crate) fn focus_desktop_chat(open: bool) {
     EventName::from(["focus", "desktop", "chat"]).fire(js!(

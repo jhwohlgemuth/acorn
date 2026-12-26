@@ -97,6 +97,14 @@ async function settledDashboard(page) {
         await Promise.allSettled(main.getAnimations().map((animation) => animation.finished));
     });
 }
+// How a number tile shows its value: below a readable title and inside the tile.
+async function numberTile(page, id) {
+    return page.locator(`.metric[data-tile-id="${id}"]`).evaluate((tile) => {
+        const [bounds, title, value] = [tile, tile.querySelector("h3"), tile.querySelector(".metric-value")].map((node) => node.getBoundingClientRect());
+        const [titleSize, valueSize] = ["h3", ".metric-value"].map((name) => Number.parseFloat(getComputedStyle(tile.querySelector(name)).fontSize));
+        return { width: bounds.width, valueSize, readable: titleSize >= 14 && valueSize >= 40 && title.bottom <= value.top && value.bottom <= bounds.bottom && value.right <= bounds.right };
+    });
+}
 // Left, top, width and height of every tile, relative to the dashboard.
 async function tilePlaces(page) {
     return page.locator(".portfolio-dashboard").evaluate((dashboard) => {
@@ -356,50 +364,48 @@ try {
     assert.equal(await page.locator(".status-donut .donut-legend-row").count(), 4);
     assert.match(await page.locator(".status-donut .donut-chart").evaluate((donut) => getComputedStyle(donut).backgroundImage), /^conic-gradient\(/);
     assert.equal(await page.locator(".portfolio-dashboard .metric").count(), 3);
-    const wideMetric = await page.locator(".portfolio-dashboard .metric").first().evaluate((tile) => ({
-        width: tile.getBoundingClientRect().width,
-        direction: getComputedStyle(tile).flexDirection,
-        valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize),
-        labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize),
-    }));
-    assert.equal(wideMetric.direction, wideMetric.width >= 280 ? "row" : "column", "Number tiles use side-by-side content only when wide enough");
-    assert.ok(wideMetric.valueSize >= 44 && wideMetric.labelSize >= 14, "Metric values and labels remain readable in both tile shapes");
+    const wideMetric = await numberTile(page, "activities");
+    assert.ok(wideMetric.readable && wideMetric.valueSize >= 60, `Number tiles show a large value below a readable title: ${JSON.stringify(wideMetric)}`);
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"]);
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), layoutKey), null, "An unchanged dashboard saves nothing");
-    const dashboardSettings = page.locator(".dashboard-settings");
-    const dashboardSettingsSummary = dashboardSettings.locator("summary");
-    const dashboardOpen = dashboardSettings.locator(".dashboard-open");
+    const dashboardToolbar = page.locator("#dashboard-toolbar");
+    const editDashboard = page.locator(".dashboard-edit");
+    const dashboardOpen = page.locator(".dashboard-open");
     const measureDashboardSpacing = () => page.locator(".dashboard-actions").evaluate((actions) => {
-        const settings = actions.querySelector(".dashboard-settings").getBoundingClientRect();
         const dashboard = document.querySelector(".portfolio-dashboard");
-        return { settingsBottom: settings.bottom, actionsBottom: actions.getBoundingClientRect().bottom, tileTop: dashboard.querySelector(".dashboard-slot").getBoundingClientRect().top, tileGap: Number.parseFloat(getComputedStyle(dashboard).rowGap) };
+        return { actionsBottom: actions.getBoundingClientRect().bottom, tileTop: dashboard.querySelector(".dashboard-slot").getBoundingClientRect().top, tileGap: Number.parseFloat(getComputedStyle(dashboard).rowGap) };
     });
     const dashboardSpacing = await measureDashboardSpacing();
-    assert.ok(Math.abs(dashboardSpacing.tileTop - dashboardSpacing.settingsBottom - dashboardSpacing.tileGap) < 1, `Dashboard controls match tile spacing: ${JSON.stringify(dashboardSpacing)}`);
-    assert.equal(await dashboardSettings.getAttribute("open"), null, "Dashboard settings start collapsed");
-    assert.equal(await dashboardSettingsSummary.isVisible(), true);
-    assert.equal(await dashboardOpen.isVisible(), false, "The new-tab control is inside Dashboard settings");
+    assert.ok(Math.abs(dashboardSpacing.tileTop - dashboardSpacing.actionsBottom - dashboardSpacing.tileGap) < 1, `Dashboard controls match tile spacing: ${JSON.stringify(dashboardSpacing)}`);
+    assert.equal((await editDashboard.innerText()).trim(), "Edit dashboard");
+    assert.equal(await editDashboard.getAttribute("aria-expanded"), "false");
+    assert.equal(await dashboardToolbar.isVisible(), false, "Layout controls appear only while editing");
+    assert.equal(await page.locator(".dashboard-tile-controls").count(), 0, "Tiles show their content alone until people edit");
+    assert.equal(await dashboardOpen.isVisible(), true, "The new-tab link is always available");
+    const viewedPlaces = await tilePlaces(page);
     const dashboardSort = page.getByRole("group", { name: "Sort dashboard tiles" });
     const restoreHidden = page.getByRole("button", { name: "Restore hidden tiles" });
-    await dashboardSettingsSummary.click();
-    await dashboardOpen.waitFor();
-    assert.notEqual(await dashboardSettings.getAttribute("open"), null);
-    const expandedDashboardSpacing = await measureDashboardSpacing();
-    assert.ok(Math.abs(expandedDashboardSpacing.tileTop - expandedDashboardSpacing.settingsBottom - expandedDashboardSpacing.tileGap) < 1, `Expanded dashboard controls match tile spacing: ${JSON.stringify(expandedDashboardSpacing)}`);
-    assert.equal(await dashboardOpen.isVisible(), true);
+    await editDashboard.focus();
+    await page.keyboard.press("Enter");
+    await dashboardToolbar.waitFor();
+    assert.equal((await editDashboard.innerText()).trim(), "Done editing");
+    assert.equal(await editDashboard.evaluate((button) => button === document.activeElement && button.getAttribute("aria-expanded")), "true", "Editing starts from the keyboard and keeps focus");
+    assert.deepEqual(await tilePlaces(page), viewedPlaces, "Tiles keep their place and size while editing");
+    const editingSpacing = await measureDashboardSpacing();
+    assert.ok(Math.abs(editingSpacing.tileTop - editingSpacing.actionsBottom - editingSpacing.tileGap) < 1, `Editing controls match tile spacing: ${JSON.stringify(editingSpacing)}`);
     const newTabStyle = await dashboardOpen.evaluate((link) => ({ color: getComputedStyle(link).color, shadow: getComputedStyle(link).boxShadow, weight: getComputedStyle(link).fontWeight }));
     // The sort is a segmented control with its own muted segments, so the plain "Place freely" button is the reference.
-    const unselectedButtonStyle = await dashboardSettings.locator(".dashboard-arrange").evaluate((button) => ({ color: getComputedStyle(button).color, shadow: getComputedStyle(button).boxShadow, weight: getComputedStyle(button).fontWeight }));
+    const unselectedButtonStyle = await dashboardToolbar.locator(".dashboard-arrange").evaluate((button) => ({ color: getComputedStyle(button).color, shadow: getComputedStyle(button).boxShadow, weight: getComputedStyle(button).fontWeight }));
     assert.deepEqual(newTabStyle, unselectedButtonStyle, "The dashboard new-tab link uses the normal button color, weight, and shadow");
     const selectedWeights = await page.locator('.workspace button[aria-pressed="true"]:not(:disabled)').evaluateAll((buttons) => buttons.map((button) => Number(getComputedStyle(button).fontWeight)));
     assert.ok(selectedWeights.length > 0 && selectedWeights.every((weight) => weight <= 500), "Selected buttons use normal-weight labels");
     assert.equal(await page.getByRole("group", { name: "Show dashboard tiles" }).count(), 0, "Dashboard Show toggles are removed");
     assert.equal(await restoreHidden.isDisabled(), true, "Restore starts disabled when every tile is visible");
-    const dashboardControlBounds = await dashboardSettings.evaluate((settings) => {
+    const dashboardControlBounds = await dashboardToolbar.evaluate((settings) => {
         const sort = settings.querySelector(".dashboard-sort").getBoundingClientRect();
         const other = settings.querySelector(".dashboard-other-controls").getBoundingClientRect();
-        const content = settings.querySelector(".dashboard-settings-content").getBoundingClientRect();
+        const content = settings.getBoundingClientRect();
         return { sortRight: sort.right, sortMiddle: (sort.top + sort.bottom) / 2, otherLeft: other.left, otherRight: other.right, otherMiddle: (other.top + other.bottom) / 2, contentRight: content.right };
     });
     assert.ok(dashboardControlBounds.otherLeft >= dashboardControlBounds.sortRight && Math.abs(dashboardControlBounds.otherMiddle - dashboardControlBounds.sortMiddle) < 1 && dashboardControlBounds.contentRight - dashboardControlBounds.otherRight <= 13, `Non-sort dashboard controls align on the right of the Sort controls: ${JSON.stringify(dashboardControlBounds)}`);
@@ -407,8 +413,8 @@ try {
         const shadow = await page.locator(`${selector} button[aria-pressed="true"]`).first().evaluate((button) => getComputedStyle(button).boxShadow);
         assert.match(shadow, /inset/, `${selector} selected buttons have an inner shadow`);
     }
-    const dashboardSettingsHeight = await dashboardSettings.evaluate((settings) => settings.getBoundingClientRect().height);
-    assert.ok(dashboardSettingsHeight < 128, `Padded Dashboard settings fit in two rows on desktop (${dashboardSettingsHeight}px)`);
+    const toolbarHeight = await dashboardToolbar.evaluate((toolbar) => toolbar.getBoundingClientRect().height);
+    assert.ok(toolbarHeight < 64, `Editing controls fit in one row on desktop (${toolbarHeight}px)`);
     assert.equal(await dashboardSort.getByRole("button", { name: "Original" }).getAttribute("aria-pressed"), "true");
     await dashboardSort.getByRole("button", { name: "A–Z" }).click();
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
@@ -445,15 +451,16 @@ try {
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 1);
     await waitForSavedLayout(page, (layout) => !layout.hidden.includes("organizations"));
     const projectListing = await page.locator(".catalog-activity-section").boundingBox();
-    const dashboardSettingsBounds = await dashboardSettings.boundingBox();
-    assert.ok(projectListing && dashboardSettingsBounds && dashboardSettingsBounds.y - (projectListing.y + projectListing.height) >= 24, "Dashboard controls have space above the project listing");
+    const dashboardActionsBounds = await page.locator(".dashboard-actions").boundingBox();
+    assert.ok(projectListing && dashboardActionsBounds && dashboardActionsBounds.y - (projectListing.y + projectListing.height) >= 24, "Dashboard controls have space above the project listing");
     assert.equal(await page.locator(".dashboard-tile-controls").count(), 6);
     const tileBounds = await page.locator('.dashboard-slot:has([data-tile-id="activities"])').evaluate((slot) => {
         const tile = slot.querySelector(".dashboard-tile").getBoundingClientRect();
         const controls = slot.querySelector(".dashboard-tile-controls").getBoundingClientRect();
-        return { inside: controls.top >= tile.top && controls.left >= tile.left && controls.right <= tile.right, top: controls.top - tile.top, right: tile.right - controls.right };
+        const title = slot.querySelector(".dashboard-tile-title").getBoundingClientRect();
+        return { inside: controls.top >= tile.top && controls.left >= tile.left && controls.right <= tile.right, above: controls.bottom <= title.top, top: controls.top - tile.top, right: tile.right - controls.right };
     });
-    assert.ok(tileBounds.inside && tileBounds.top <= 12 && tileBounds.right <= 12, "Tile controls sit in the top right corner");
+    assert.ok(tileBounds.inside && tileBounds.above && tileBounds.top <= 12 && tileBounds.right <= 12, `Tile controls sit in the top right corner, above the title: ${JSON.stringify(tileBounds)}`);
     await page.evaluate(() => window.acornChrome.notifications.dismiss());
     // Centred, so the drop tile is on screen as well as the handle now that the dashboard sits lower on the page.
     await page.locator('.dashboard-slot:has([data-tile-id="contributors"])').evaluate((slot) => slot.scrollIntoView({ block: "center" }));
@@ -467,19 +474,18 @@ try {
     await dashboardPage.getByRole("heading", { name: "Dashboard", exact: true }).waitFor();
     assert.equal(new URL(dashboardPage.url()).pathname, `${prefix}/dashboard`);
     await dashboardPage.waitForFunction(() => document.querySelectorAll('.portfolio-dashboard [data-tile-id]').length === 6 && document.querySelector('.portfolio-dashboard [data-tile-id]')?.dataset.tileId === "organizations");
-    assert.equal(await dashboardPage.locator(".catalog-activity-section,.dashboard-open").count(), 0, "The new tab shows the dashboard without the project listing");
+    assert.equal(await dashboardPage.locator(".catalog-activity-section,.dashboard-open,.dashboard-tile-controls").count(), 0, "The new tab shows the dashboard without the project listing");
     const activityCount = await page.locator('.metric[data-tile-id="activities"] strong').textContent();
     await dashboardPage.waitForFunction((count) => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === count, activityCount);
     await page.getByRole("button", { name: "Hide Organizations" }).click();
     await dashboardPage.locator('.portfolio-dashboard [data-tile-id="organizations"]').waitFor({ state: "detached" });
-    await dashboardPage.locator(".dashboard-settings > summary").click();
+    await dashboardPage.getByRole("button", { name: "Edit dashboard" }).click();
     await dashboardPage.getByRole("button", { name: "Restore hidden tiles" }).click();
     await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').waitFor();
     await dashboardPage.close();
     await page.setViewportSize({ width: 800, height: 720 });
     assert.equal(await page.locator(".portfolio-dashboard").evaluate((dashboard) => getComputedStyle(dashboard).gridTemplateColumns.split(" ").length), 2, "The customized dashboard gives drag controls room on a mid-size screen");
-    const mediumMetric = await page.locator(".portfolio-dashboard .metric").first().evaluate((tile) => ({ width: tile.getBoundingClientRect().width, direction: getComputedStyle(tile).flexDirection }));
-    assert.equal(mediumMetric.direction, mediumMetric.width >= 280 ? "row" : "column", "Number tiles adapt to available width on mid-size screens");
+    assert.ok((await numberTile(page, "activities")).readable, "Number tiles stay readable while editing on mid-size screens");
     assert.ok(await page.locator(".dashboard-slot").evaluateAll((slots) => slots.every((slot) => {
         const tile = slot.querySelector(".dashboard-tile").getBoundingClientRect();
         const controls = slot.querySelector(".dashboard-tile-controls").getBoundingClientRect();
@@ -514,10 +520,19 @@ try {
     await page.locator('.portfolio-dashboard[data-positioned=true] [data-tile-id="activities"]').waitFor();
     await settledDashboard(page);
     assert.deepEqual(await tilePlaces(page), placedFreely, "Free placement survives a reload");
-    await dashboardSettingsSummary.click();
-    await showDashboardLayout(page, { order: originalTiles, cells: { activities: { row: 1, column: 10 } }, sizes: { activities: { columns: 3, rows: 2 } } });
-    const narrowMetric = await page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => ({ direction: getComputedStyle(tile).flexDirection, valueSize: Number.parseFloat(getComputedStyle(tile.querySelector("strong")).fontSize), labelSize: Number.parseFloat(getComputedStyle(tile.querySelector("small")).fontSize), valueBottom: tile.querySelector("strong").getBoundingClientRect().bottom, labelTop: tile.querySelector("small").getBoundingClientRect().top }));
-    assert.ok(narrowMetric.direction === "column" && narrowMetric.valueSize >= 52 && narrowMetric.labelSize >= 14 && narrowMetric.labelTop > narrowMetric.valueBottom, "Three-column metric tiles show a large value above a readable label");
+    assert.equal(await dashboardToolbar.isVisible(), false, "Editing ends with a reload");
+    await editDashboard.click();
+    await showDashboardLayout(page, { order: originalTiles, cells: { activities: { row: 1, column: 10 }, identifiers: { row: 9, column: 7 } }, sizes: { activities: { columns: 3, rows: 2 } } });
+    assert.ok((await numberTile(page, "activities")).readable, "Three-column number tiles stay readable while editing");
+    const sizeOf = (tile) => page.getByRole("combobox", { name: `Size of ${tile}, columns by rows` });
+    assert.deepEqual(await sizeOf("Activities").locator("option").evaluateAll((options) => options.map(({ text, disabled }) => [text, disabled])), [["3 × 2", false], ["4 × 2 (no room)", true], ["6 × 2 (no room)", true]], "A size that does not fit beside other tiles is not offered");
+    const beforeResize = await tilePlaces(page);
+    await sizeOf("Statuses").selectOption({ label: "4 × 4" });
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.columns === 4 && layout.sizes.statuses.rows === 4);
+    const { statuses: smaller, ...unchanged } = await tilePlaces(page);
+    const { statuses: larger, ...others } = beforeResize;
+    assert.ok(smaller[2] < larger[2] && smaller[3] > larger[3] && smaller[0] === larger[0] && smaller[1] === larger[1], "A freely placed tile resizes from its own corner");
+    assert.deepEqual(unchanged, others, "Resizing a freely placed tile moves no other tile");
     await page.evaluate((key) => {
         const position = (row, column) => ({ row, column });
         const positions = { activities: position(1, 4), organizations: position(1, 1), contributors: position(1, 2), "top-topics": position(2, 1), statuses: position(3, 3), identifiers: position(5, 1) };
@@ -535,6 +550,17 @@ try {
     await page.locator('.portfolio-dashboard [data-tile-id="contributors"]').waitFor();
     await page.setViewportSize({ width: 1280, height: 720 });
     await settledDashboard(page);
+    await page.getByRole("button", { name: "Reset dashboard" }).click();
+    await page.waitForFunction((key) => !localStorage.getItem(key), layoutKey);
+    const defaultPlaces = await tilePlaces(page);
+    await sizeOf("Contributors").selectOption({ label: "6 × 2" });
+    await waitForSavedLayout(page, (layout) => layout.sizes.contributors.columns === 6);
+    const packedResize = await tilePlaces(page);
+    assert.ok(packedResize.contributors[1] > packedResize.organizations[1] && packedResize.contributors[2] > defaultPlaces.contributors[2], "A packed tile grows onto the next row and the rest follow");
+    assert.deepEqual(originalTiles.filter((id) => id !== "contributors").filter((id) => packedResize[id][2] !== defaultPlaces[id][2]), [], "Resizing one tile leaves the width of the others alone");
+    await sizeOf("Contributors").selectOption({ label: "4 × 2" });
+    await waitForSavedLayout(page, (layout) => layout.sizes.contributors.columns === 4);
+    assert.deepEqual(await tilePlaces(page), defaultPlaces);
     await page.getByRole("button", { name: "Move Statuses up" }).click();
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)).then((ids) => ids.slice(3, 5)), ["statuses", "top-topics"]);
     assert.equal(await page.locator(".portfolio-dashboard").evaluate((dashboard) => getComputedStyle(dashboard).gridTemplateColumns.split(" ").length), 12, "A desktop has twelve columns");
@@ -566,7 +592,8 @@ try {
     await waitForSavedLayout(page, (layout) => layout.order[4] === "statuses");
     await page.getByRole("button", { name: "Hide Top topics" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').count(), 0);
-    assert.equal(await dashboardSettingsSummary.evaluate((summary) => summary === document.activeElement), true, "Hiding a tile moves focus to Dashboard settings");
+    const focused = (name) => page.waitForFunction((label) => (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent) === label, name);
+    await focused("Hide Statuses");
     await waitForSavedLayout(page, (layout) => layout.hidden.includes("top-topics"));
     await waitForServices(page);
     const layoutAsset = /\/dashboard-layout(?:-dxh[^/]+)?\.js$/;
@@ -580,13 +607,13 @@ try {
     await page.unroute(layoutAsset);
     await waitForServices(page);
     await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').waitFor({ state: "detached" });
-    assert.equal(await dashboardSettings.getAttribute("open"), null, "Dashboard settings collapse after reload");
-    await dashboardSettingsSummary.click();
+    await editDashboard.click();
     await restoreHidden.click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').count(), 1);
     assert.equal(await page.locator(".dashboard-tile-controls").count(), 6);
     for (const tile of ["Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers"]) await page.getByRole("button", { name: `Hide ${tile}` }).click();
     assert.match(await page.locator(".portfolio-dashboard .empty").textContent(), /No dashboard tiles shown/);
+    await focused("Restore hidden tiles");
     assert.equal(await restoreHidden.isEnabled(), true);
     const emptyDashboard = await page.locator(".portfolio-dashboard").boundingBox();
     const emptyState = await page.locator(".portfolio-dashboard .empty").boundingBox();
@@ -638,7 +665,7 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => getComputedStyle(document.querySelector("main")).marginLeft === "0px");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId).join(",")), "activities,organizations,contributors,top-topics,statuses,identifiers");
-    assert.equal(await page.locator(".portfolio-dashboard .metric").first().evaluate((tile) => getComputedStyle(tile).flexDirection), "column", "Narrow number tiles stack value and label");
+    assert.ok((await numberTile(page, "activities")).readable, "Number tiles stay readable while editing on a phone");
     const narrowDonut = await page.locator(".status-donut").evaluate((tile) => {
         const content = tile.querySelector(".donut-content");
         const ring = tile.querySelector(".donut-chart").getBoundingClientRect();
@@ -657,8 +684,11 @@ try {
         group.style.removeProperty("width");
         return clipped;
     }), "Overflowing list labels are clipped beneath the fade");
-    assert.ok(await dashboardSettings.evaluate((settings) => settings.getBoundingClientRect().width <= innerWidth), "Expanded dashboard settings fit a 390px viewport");
+    assert.ok(await page.locator(".dashboard-tile-controls,.dashboard-toolbar").evaluateAll((controls) => controls.every((control) => control.scrollWidth <= control.clientWidth && control.getBoundingClientRect().right <= innerWidth)), "Editing controls fit a 390px viewport");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "The dashboard fits a 390px viewport");
+    await editDashboard.click();
+    assert.equal(await page.locator(".dashboard-tile-controls").count(), 0, "Done editing puts the controls away");
+    assert.equal(await dashboardToolbar.isVisible(), false);
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.evaluate(() => window.acornChrome.theme.choose("dark"));
     assert.equal(await page.locator(".workspace").getAttribute("data-theme"), "dark");
