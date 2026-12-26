@@ -346,6 +346,13 @@ impl StorageBaseline {
             metadata: self.metadata.clone(),
         }
     }
+    /// The stored workspace, or `None` while part of it is unknown.
+    pub fn workspace(&self) -> Option<Workspace> {
+        self.files.as_ref().zip(self.metadata.as_ref()).map(|(files, metadata)| Workspace {
+            files: supplied_files(files),
+            ..metadata.clone()
+        })
+    }
 }
 impl<'a> From<&'a Workspace> for StoredMetadata<'a> {
     fn from(workspace: &'a Workspace) -> Self {
@@ -670,6 +677,67 @@ impl Workspace {
     /// Source modes and project boundaries without parsing any plan text.
     pub fn planning_sources(&self) -> Vec<Source> {
         Portfolio::new(&self.planning_input(FileMode::Metadata)).sources
+    }
+    /// This window's changes since `base` put on top of `stored`, which another window saved meanwhile.
+    ///
+    /// Each file, validation result, bucket, source name and the selection keeps this window's state where it changed since `base`, and otherwise comes from `stored`, sharing its contents. A validation result stays only with the content it was computed for. What `stored` holds for a bucket whose prefix this window gave to another repository is left out. This workspace is returned as it is when the combination breaks a size, count or source rule.
+    pub fn rebased(&self, base: &StorageBaseline, stored: &Self) -> Self {
+        let unknown = (BTreeMap::new(), Self::default());
+        let base_files = base.files.as_ref().unwrap_or(&unknown.0);
+        let base = base.metadata.as_ref().unwrap_or(&unknown.1);
+        let own_files = self.file_contents();
+        let buckets = rebased_entries(&base.buckets, &self.buckets, &stored.buckets);
+        let replaced = stored
+            .buckets
+            .iter()
+            .filter(|(prefix, bucket)| buckets.get(*prefix).is_some_and(|kept| !kept.source.same_place(&bucket.source)))
+            .map(|(prefix, _)| prefix.as_str())
+            .collect::<BTreeSet<_>>();
+        let kept = |path: &str| !replaced.contains(path.split_once('/').map_or(path, |(folder, _)| folder));
+        let stored_files = stored.file_contents().into_iter().filter(|(path, _)| kept(path)).collect();
+        let stored_names = stored.names.clone().into_iter().filter(|(folder, _)| kept(folder)).collect();
+        let files = rebased_entries(base_files, &own_files, &stored_files);
+        let validations = self
+            .validations
+            .keys()
+            .chain(stored.validations.keys())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .filter_map(|path| {
+                let held = files.get(path) == own_files.get(path);
+                let changed = base_files.get(path) != own_files.get(path) || base.validations.get(path) != self.validations.get(path);
+                let result = if held && changed {
+                    self.validations.get(path)
+                } else {
+                    stored.validations.get(path).filter(|_| kept(path))
+                };
+                result.map(|result| (path.clone(), result.clone()))
+            })
+            .collect();
+        let listed = |path: &&String| {
+            let named = |bucket: &WorkspaceBucket| bucket.manifest.iter().any(|entry| entry.path == **path);
+            files.contains_key(*path) || buckets.values().any(named)
+        };
+        let selected = if self.selected == base.selected {
+            &stored.selected
+        } else {
+            &self.selected
+        };
+        let selected = selected
+            .as_ref()
+            .and_then(|path| [Some(path), self.selected.as_ref()].into_iter().flatten().find(listed))
+            .cloned();
+        let source = if self.source == base.source { &stored.source } else { &self.source };
+        let next = Self {
+            files: supplied_files(&files),
+            names: rebased_entries(&base.names, &self.names, &stored_names),
+            selected,
+            skipped: if self.skipped == base.skipped { stored.skipped } else { self.skipped },
+            source: source.clone(),
+            validations,
+            buckets,
+        };
+        next.restored().unwrap_or_else(|| self.clone())
     }
     /// Accept a selection atomically; total failure preserves the prior session.
     pub fn replace(&self, selection: Selection) -> Self {
@@ -1581,6 +1649,26 @@ pub fn many(value: &Value) -> Vec<&Value> {
 }
 fn metadata<'a>(value: &'a Value, field: &str) -> &'a Value {
     value.get("meta").and_then(|meta| meta.get(field)).unwrap_or(&Value::Null)
+}
+/// `stored` with the entries that `own` added, changed or removed since `base`.
+fn rebased_entries<T: Clone + PartialEq>(base: &BTreeMap<String, T>, own: &BTreeMap<String, T>, stored: &BTreeMap<String, T>) -> BTreeMap<String, T> {
+    own.keys()
+        .chain(stored.keys())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .filter_map(|key| {
+            let (held, saved) = (own.get(key), stored.get(key));
+            let kept = if held == base.get(key) || held == saved { saved } else { held };
+            kept.map(|entry| (key.clone(), entry.clone()))
+        })
+        .collect()
+}
+fn supplied_files(contents: &BTreeMap<String, Arc<str>>) -> Vec<SuppliedFile> {
+    let file = |(path, content): (&String, &Arc<str>)| SuppliedFile {
+        path: path.clone(),
+        content: Arc::clone(content),
+    };
+    contents.iter().map(file).collect()
 }
 /// Reject traversal, absolute paths, unsupported extensions and paths deeper than 20 segments.
 ///

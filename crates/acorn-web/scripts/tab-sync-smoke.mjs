@@ -57,6 +57,76 @@ async function assertPidUnderlineColors(page) {
         for (const color of theme) assert.equal(color.underline, color.tag, `${color.kind} underline matches its tag`);
     }
 }
+async function createProject(page, name) {
+    await page.locator('nav a[title="Home"]').click();
+    await page.getByRole("button", { name: /Start from template/ }).click();
+    await page.getByRole("region", { name: "Project templates" }).getByRole("button", { name }).click();
+    await page.getByRole("region", { name: "Template preview" }).getByRole("button", { name: "Create from template" }).click();
+}
+// Wait until IndexedDB holds a file in every named folder.
+async function storedFolders(page, folders) {
+    const paths = () => page.evaluate(async () => {
+        const settled = request => new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const database = await settled(indexedDB.open("acorn.workspace"));
+        const stored = await settled(database.transaction("files").objectStore("files").getAllKeys());
+        database.close();
+        return stored;
+    });
+    const missing = stored => folders.filter(folder => !stored.some(path => path.startsWith(`${folder}/`)));
+    const deadline = Date.now() + 15000;
+    let absent = missing(await paths());
+    while (absent.length && Date.now() < deadline) {
+        await page.waitForTimeout(50);
+        absent = missing(await paths());
+    }
+    assert.deepEqual(absent, [], "every project is stored");
+}
+// Two tabs each create a project before either hears of the other's save. `hold` decides which step of the exchange waits
+// until the second project exists; both projects must then be in storage and in every tab.
+async function assertBothProjectsSurvive(hold) {
+    const context = await browser.newContext();
+    try {
+        const url = `http://127.0.0.1:${server.address().port}${prefix}/`;
+        const [own, other] = [await context.newPage(), await context.newPage()];
+        [own, other].forEach(page => page.setDefaultTimeout(15000));
+        await own.goto(url);
+        await createProject(own, /Single activity/);
+        await storedFolders(own, ["single-activity"]);
+        await other.goto(url);
+        await other.waitForFunction(() => document.querySelector(".sidebar-session")?.textContent.includes("1 activity"));
+        const held = hold === "notice" ? other : own;
+        await held.evaluate(step => {
+            const gate = new Promise(resolve => { window.releaseSync = resolve; });
+            const [target, name] = step === "notice" ? [window.acornWindowSync, "notifyStorage"] : [window.acornWorkspaceStorage, "restoreChanges"];
+            const original = target[name].bind(target);
+            target[name] = async (...values) => {
+                const early = step === "answer" ? await original(...values) : null;
+                window.syncHeld = true;
+                await gate;
+                return step === "answer" ? early : original(...values);
+            };
+        }, hold);
+        await createProject(other, /Project with papers/);
+        await held.waitForFunction(() => window.syncHeld === true);
+        await createProject(own, /Collaboration project/);
+        await own.waitForFunction(() => document.getElementById("content")?.value.includes("collaboration-project"));
+        // A held notice must not be needed: the save itself finds that storage moved on.
+        if (hold === "notice") await storedFolders(own, ["collaboration-project", "publication-first"]);
+        await held.evaluate(() => window.releaseSync());
+        await storedFolders(own, ["collaboration-project", "publication-first"]);
+        const fresh = await context.newPage();
+        await fresh.goto(url);
+        await fresh.waitForFunction(() => /[1-9]\d* activit/.test(document.querySelector(".sidebar-session")?.textContent));
+        const stored = await fresh.locator(".sidebar-session").textContent();
+        for (const page of [own, other]) await page.waitForFunction(text => document.querySelector(".sidebar-session")?.textContent === text, stored);
+        assert.equal(await own.getByText("Workspace saving stopped").count(), 0, "another tab's save is not reported as a failure");
+    } finally {
+        await context.close();
+    }
+}
 try {
     const emptyContext = await browser.newContext();
     const emptyPage = await emptyContext.newPage();
@@ -357,6 +427,8 @@ try {
     await delayedEditor.waitForFunction(() => document.getElementById("content")?.value === "");
     assert.equal(await delayedEditor.locator("#content").inputValue(), "", "the editor refreshes state changed while its page loaded");
     await delayedEditor.close();
+    const outcomes = await Promise.allSettled(["answer", "read", "notice"].map(hold => assertBothProjectsSurvive(hold).catch(cause => { throw new Error(`Held ${hold}: ${cause.message}`, { cause }); })));
+    assert.deepEqual(outcomes.filter(outcome => outcome.status === "rejected").map(outcome => outcome.reason.message), [], "unsaved projects survive another tab's save");
     console.log("Dashboard and code editor tabs synchronized.");
 } finally {
     await browser.close();

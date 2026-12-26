@@ -55,6 +55,8 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     // A legacy localStorage or schema 2 workspace read during restore, saved as schema 3 once the read leaves the queue.
     let pendingMigration = null;
     const noticeLimit = 256 * 1024;
+    // Why a save is refused when storage no longer holds the revision this window last read or wrote.
+    const conflict = new Error("Workspace changed in another tab.");
     const complete = (transaction) => new Promise((resolve, reject) => {
         transaction.oncomplete = () => resolve();
         transaction.onabort = () => reject(transaction.error);
@@ -240,7 +242,10 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
                     failed = false;
                     saved = true;
                     remember(workspace);
-                } catch { failed = true; }
+                } catch (error) {
+                    failed = true;
+                    if (error === conflict) saved = "conflict";
+                }
             }
             return saved;
         });
@@ -256,7 +261,7 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
     const save = (workspace) => enqueue(() => workspace).then((saved) => saved === true);
     const saveChanges = async (update) => {
         const saved = await enqueue(() => resolveChanges(update));
-        return saved === null ? "incomplete" : saved ? "saved" : "failed";
+        return saved === null ? "incomplete" : saved === "conflict" ? saved : saved ? "saved" : "failed";
     };
     // The localStorage copy cannot hold Blobs, so asset references are written out as `data:` URLs. It keeps every body
     // except the unchanged files of `remote` buckets, which are fetched again after a reload as from IndexedDB.
@@ -340,7 +345,7 @@ function createWorkspaceStorage(storage = () => window.localStorage, indexedDB =
         if (revision !== knownRevision) {
             transaction.abort();
             await done.catch(() => {});
-            throw new Error("Workspace changed in another tab.");
+            throw conflict;
         }
         const nextRevision = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}:${Math.random()}`;
         const removed = [...knownFiles.keys()].filter((path) => !files.has(path));
