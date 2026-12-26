@@ -58,7 +58,6 @@ html, body, .reveal-viewport { background: var(--deck-background); color: var(--
 .reveal .layout-highlight .panel-main h3 { color: var(--deck-text); font-size: 26px; }
 .reveal .layout-highlight .panel > * + * { margin-block-start: 3px; }
 .reveal .layout-highlight li + li { margin-block-start: 3px; }
-.reveal .layout-highlight figure { justify-content: center; }
 .reveal .layout-highlight img { max-height: 300px; }
 .reveal .layout-highlight figcaption { font-size: 15px; }
 .reveal .layout-highlight .panel-details { background: var(--deck-panel); color: var(--deck-panel-text); font-size: 16px; line-height: 1.25; margin-block-start: auto; padding: 10px 14px; }

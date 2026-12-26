@@ -79,6 +79,11 @@ function inspectSlide() {
         const spills = panel.scrollHeight > panel.clientHeight + 6;
         if ((across > 1 && down > 1) || spills) problems.push(`overlap: ${describe(panel)} / ${describe(other)}`);
     }));
+    // An image that opens a column starts level with the first section beside it, at the top of the body.
+    const top = slide.querySelector(".panels")?.getBoundingClientRect().top;
+    for (const image of slide.querySelectorAll(".column > .panel-media:first-child figure > img:first-child")) {
+        if (Math.abs(image.getBoundingClientRect().top - top) > 2) problems.push(`image below the top of the body: ${image.alt}`);
+    }
     if (slide.querySelectorAll("h1,h2").length !== 1) problems.push("a slide needs one main heading");
     return problems;
 }
