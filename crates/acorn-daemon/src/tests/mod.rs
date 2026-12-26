@@ -9,7 +9,7 @@ use std::fs;
 use std::net::TcpListener;
 use tempfile::TempDir;
 
-fn address() -> SocketAddr {
+pub(crate) fn address() -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").expect("ephemeral listener");
     listener.local_addr().expect("listener address")
 }
@@ -48,7 +48,7 @@ fn icacls(path: &std::path::Path, arguments: &[&str]) {
     let output = std::process::Command::new("icacls").arg(path).args(arguments).output().expect("icacls");
     assert!(output.status.success(), "icacls {arguments:?}");
 }
-async fn ready(client: &reqwest::Client, address: SocketAddr) {
+pub(crate) async fn ready(client: &reqwest::Client, address: SocketAddr) {
     tokio::time::timeout(core::time::Duration::from_secs(15), async {
         loop {
             let response = client.get(format!("http://{address}/readyz")).send().await;
@@ -61,8 +61,7 @@ async fn ready(client: &reqwest::Client, address: SocketAddr) {
     .await
     .expect("daemon readiness");
 }
-#[cfg(unix)]
-async fn rpc(client: &reqwest::Client, address: SocketAddr, method: &str, params: serde_json::Value) -> serde_json::Value {
+pub(crate) async fn rpc(client: &reqwest::Client, address: SocketAddr, method: &str, params: serde_json::Value) -> serde_json::Value {
     let response = client
         .post(format!("http://{address}/rpc"))
         .bearer_auth("test-secret")
@@ -201,20 +200,6 @@ fn test_data_directory_protection_removes_foreign_entries() {
     fs::write(&path, "sample-token\n").expect("token fixture");
     assert_eq!(read_token(&path).expect("inherited protection"), "sample-token");
 }
-#[cfg(windows)]
-#[test]
-fn test_open_token_blocks_directory_rename() {
-    let temp = tempfile::tempdir().expect("data fixture");
-    let data = temp.path().join("data");
-    prepare_data_directory(&data).expect("protected data directory");
-    let path = data.join(TOKEN_FILE);
-    fs::write(&path, "sample-token\n").expect("token fixture");
-    let file = protection::windows::open_owner_only(&path).expect("verified token handle");
-    assert!(fs::rename(&data, temp.path().join("moved")).is_err());
-    assert!(fs::write(&path, "replaced").is_err());
-    drop(file);
-    fs::rename(&data, temp.path().join("moved")).expect("rename after close");
-}
 #[tokio::test]
 async fn test_job_mutations_require_policy_approval() {
     let temp = tempfile::tempdir().expect("daemon fixture");
@@ -235,7 +220,9 @@ async fn test_job_mutations_require_policy_approval() {
         })
     });
     announced.await.expect("scheduler readiness");
-    let registry = JobControl::new(temp.path().join("acorn.jsonc"), config, handle.clone(), store)
+    let launcher = Launcher::new(temp.path().join("acorn"), temp.path().join("acorn.jsonc"));
+    let (_supervisor, assistant) = Supervisor::new(launcher, RestartLimits::default());
+    let registry = JobControl::new(temp.path().join("acorn.jsonc"), config, handle.clone(), assistant, store)
         .registry()
         .expect("job registry");
     let list = registry
@@ -254,6 +241,20 @@ async fn test_job_mutations_require_policy_approval() {
     assert_eq!(denied.code, POLICY_DENIED);
     handle.stop();
     worker.await.expect("worker task").expect("worker shutdown");
+}
+#[cfg(windows)]
+#[test]
+fn test_open_token_blocks_directory_rename() {
+    let temp = tempfile::tempdir().expect("data fixture");
+    let data = temp.path().join("data");
+    prepare_data_directory(&data).expect("protected data directory");
+    let path = data.join(TOKEN_FILE);
+    fs::write(&path, "sample-token\n").expect("token fixture");
+    let file = protection::windows::open_owner_only(&path).expect("verified token handle");
+    assert!(fs::rename(&data, temp.path().join("moved")).is_err());
+    assert!(fs::write(&path, "replaced").is_err());
+    drop(file);
+    fs::rename(&data, temp.path().join("moved")).expect("rename after close");
 }
 #[cfg(unix)]
 #[tokio::test]

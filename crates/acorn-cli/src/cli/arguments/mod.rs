@@ -1,8 +1,8 @@
 use self::osti::{DoeLab, OrganizationRole as OstiOrganizationRole, SearchView as OstiSearchView};
 use super::parse::{
-    parse_check_category, parse_check_format, parse_deck_plugin, parse_deck_theme, parse_enrichment_provider, parse_exec_format, parse_exec_hook,
-    parse_executor, parse_gather_field, parse_mcpb_platform, parse_readability, parse_report_bound, parse_ssh_remote, parse_standard,
-    parse_watch_duration,
+    parse_assistant_agent, parse_assistant_provider, parse_check_category, parse_check_format, parse_deck_plugin, parse_deck_theme,
+    parse_enrichment_provider, parse_exec_format, parse_exec_hook, parse_executor, parse_gather_field, parse_mcpb_platform, parse_readability,
+    parse_report_bound, parse_ssh_remote, parse_standard, parse_watch_duration,
 };
 use super::DownloadCommands;
 use acorn::analyzer::host::{context, discovery::CitationFormat};
@@ -12,7 +12,9 @@ use acorn::io::swhid::CalculationKind;
 use acorn::io::{Executor, Platform, Remote};
 use acorn::util::constants::app::{DEFAULT_HUGGINGFACE_MINIMUM_DOWNLOAD_COUNT, DEFAULT_HUGGINGFACE_SEARCH_LIMIT};
 use acorn::util::constants::env::{CHROME_PATH, MINIMUM_DOWNLOAD_COUNT, SEARCH_LIMIT};
+use acorn_acre::AssistantAgent;
 use acorn_analysis::{readability::ReadabilityType, CheckCategory};
+use acorn_assistant::contract::ProviderKind;
 use acorn_core::{time::Milliseconds, util::MimeType, validation::ValidationError, Noul};
 use acorn_export::deck::{Plugin, Theme};
 use acorn_schema::agent::Quantization;
@@ -228,8 +230,12 @@ pub enum DaemonCommand {
     Stop,
     /// Restart the registered user service.
     Restart,
-    /// Show the user service manager's status.
-    ServiceStatus,
+    /// Show the user service manager's status, and the assistant service's state when acornd runs one.
+    ServiceStatus {
+        /// ACRE configuration path used to locate the local listener.
+        #[arg(long, value_hint = ValueHint::FilePath)]
+        config: Option<PathBuf>,
+    },
     /// List configured daemon jobs.
     List {
         /// ACRE configuration path used to locate the local listener.
@@ -1780,6 +1786,54 @@ pub(crate) struct ScrapeArgs {
     /// Maximum time for each model request, up to 10 minutes.
     #[arg(long, requires = "inference", default_value = "30s", value_parser = parse_watch_duration, value_name = "DURATION", help_heading = "INFERENCE")]
     pub(crate) timeout: SignedDuration,
+}
+/// Arguments for `acorn serve assistant`. Each one replaces the matching setting of the `assistant` section.
+#[derive(Clone, Debug, Args)]
+#[command(long_about = None)]
+pub(crate) struct ServeAssistant {
+    /// Configuration file with an `assistant` section. Without it, ACORN looks in the current folder, then uses acornd's configuration
+    #[arg(value_name = "CONFIG", value_hint = ValueHint::FilePath, help_heading = "ARGS")]
+    pub(crate) config: Option<PathBuf>,
+    /// File holding the access bearer that Oakley's settings ask for
+    #[arg(long, value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "OPTIONS")]
+    pub(crate) access_file: Option<String>,
+    /// Answer through an agent installed on this computer, with its tools turned off: claude, codex or opencode
+    #[arg(long, value_name = "AGENT", value_parser = parse_assistant_agent, help_heading = "OPTIONS")]
+    pub(crate) agent: Option<AssistantAgent>,
+    /// Base URL of an OpenAI-compatible provider: HTTPS, or HTTP on this computer [default: http://127.0.0.1:11434/v1, Ollama]
+    #[arg(long, value_name = "URL", value_hint = ValueHint::Url, help_heading = "OPTIONS")]
+    pub(crate) base_url: Option<String>,
+    /// Address to listen on [default: 127.0.0.1:8787]
+    #[arg(long, value_name = "ADDRESS", help_heading = "OPTIONS")]
+    pub(crate) bind: Option<SocketAddr>,
+    /// Path or command name of the agent's ACP program [default: claude-agent-acp, codex-acp or opencode]
+    #[arg(long, value_name = "PATH", value_hint = ValueHint::CommandName, help_heading = "OPTIONS")]
+    pub(crate) executable: Option<String>,
+    /// Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent's own choice]
+    #[arg(long, value_name = "MODEL", help_heading = "OPTIONS")]
+    pub(crate) model: Option<String>,
+    /// Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]
+    #[arg(long = "origin", value_name = "ORIGIN", help_heading = "OPTIONS")]
+    pub(crate) origins: Vec<String>,
+    /// Print the access bearer first when standard output is not a terminal. A terminal always shows it
+    #[arg(long, help_heading = "FLAGS")]
+    pub(crate) print_access: bool,
+    /// Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough
+    #[arg(long, value_name = "TEXT", help_heading = "OVERRIDES")]
+    pub(crate) privacy_notice: Option<String>,
+    /// Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]
+    #[arg(long, value_name = "PROVIDER", value_parser = parse_assistant_provider, help_heading = "OPTIONS")]
+    pub(crate) provider: Option<ProviderKind>,
+    /// File holding the provider key
+    #[arg(long, value_name = "PATH", value_hint = ValueHint::FilePath, help_heading = "OPTIONS")]
+    pub(crate) provider_key_file: Option<String>,
+    /// Take the settings as one line of JSON on standard input, and stop when that input closes. acornd starts the service this way
+    #[arg(
+        long,
+        hide = true,
+        conflicts_with_all = ["access_file", "agent", "base_url", "bind", "executable", "model", "origins", "print_access", "privacy_notice", "provider", "provider_key_file"]
+    )]
+    pub(crate) supervised: bool,
 }
 /// Arguments for `acorn serve grpc`.
 #[derive(Clone, Debug, Args)]

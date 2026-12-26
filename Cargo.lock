@@ -48,11 +48,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "acorn-assistant"
+version = "0.9.0"
+dependencies = [
+ "acorn-acre",
+ "acorn-analysis",
+ "acorn-core",
+ "acorn-schema",
+ "axum",
+ "data-encoding",
+ "futures",
+ "hyper",
+ "hyper-util",
+ "jsonschema",
+ "reqwest 0.13.4",
+ "ring",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "strum 0.28.0",
+ "temp-env",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "acorn-cli"
 version = "0.9.0"
 dependencies = [
  "acorn-acre",
  "acorn-analysis",
+ "acorn-assistant",
  "acorn-cmd",
  "acorn-core",
  "acorn-daemon",
@@ -179,6 +208,7 @@ name = "acorn-daemon"
 version = "0.9.0"
 dependencies = [
  "acorn-acre",
+ "acorn-assistant",
  "acorn-cmd",
  "acorn-core",
  "acorn-host",
@@ -200,6 +230,7 @@ dependencies = [
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "temp-env",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -334,6 +365,7 @@ dependencies = [
  "chromiumoxide",
  "color-eyre",
  "comfy-table 7.1.4",
+ "command-group",
  "console 0.16.3",
  "convert_case 0.11.0",
  "criterion",
@@ -400,6 +432,7 @@ dependencies = [
  "thiserror 2.0.18",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "tower",
  "tracing",
  "tracing-subscriber",
@@ -2478,7 +2511,9 @@ version = "5.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a68fa787550392a9d58f44c21a3022cfb3ea3e2458b7f85d3b399d0ceeccf409"
 dependencies = [
+ "async-trait",
  "nix 0.27.1",
+ "tokio",
  "winapi",
 ]
 

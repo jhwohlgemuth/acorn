@@ -51,7 +51,7 @@ In a package built from the current checkout, on macOS or Linux:
 # Related plans
 
 - [DSH](acorn-browser-workspace/desktop-shell/index.md) accepts the shell (DSH-01) and native open and save (DSH-02).
-- Serialize edits to shared `acorn-web` UI, scripts and styles with the Browser Workspace, ACK and FBQ owners.
+- Serialize edits to shared `acorn-web` UI, scripts and styles with the Browser Workspace and FBQ owners.
 
 # Execution phases
 

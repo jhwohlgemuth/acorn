@@ -167,7 +167,7 @@ fn control_arguments(command: &DaemonCommand) -> Result<Vec<OsString>> {
         | DaemonCommand::Start => Ok(("start", None, None, None)),
         | DaemonCommand::Stop => Ok(("stop", None, None, None)),
         | DaemonCommand::Restart => Ok(("restart", None, None, None)),
-        | DaemonCommand::ServiceStatus => Ok(("service-status", None, None, None)),
+        | DaemonCommand::ServiceStatus { config } => Ok(("service-status", None, config.as_deref(), None)),
         | DaemonCommand::List { config } => Ok(("list", None, config.as_deref(), None)),
         | DaemonCommand::Status { job_id, config } => Ok(("status", Some(job_id.as_str()), config.as_deref(), None)),
         | DaemonCommand::History { job_id, limit, config } => Ok(("history", Some(job_id.as_str()), config.as_deref(), *limit)),

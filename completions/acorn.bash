@@ -589,6 +589,9 @@ _acorn() {
             acorn__subcmd__help__subcmd__mcp,list)
                 cmd="acorn__subcmd__help__subcmd__mcp__subcmd__list"
                 ;;
+            acorn__subcmd__help__subcmd__serve,assistant)
+                cmd="acorn__subcmd__help__subcmd__serve__subcmd__assistant"
+                ;;
             acorn__subcmd__help__subcmd__serve,bot)
                 cmd="acorn__subcmd__help__subcmd__serve__subcmd__bot"
                 ;;
@@ -742,6 +745,9 @@ _acorn() {
             acorn__subcmd__mcp__subcmd__help,list)
                 cmd="acorn__subcmd__mcp__subcmd__help__subcmd__list"
                 ;;
+            acorn__subcmd__serve,assistant)
+                cmd="acorn__subcmd__serve__subcmd__assistant"
+                ;;
             acorn__subcmd__serve,bot)
                 cmd="acorn__subcmd__serve__subcmd__bot"
                 ;;
@@ -756,6 +762,9 @@ _acorn() {
                 ;;
             acorn__subcmd__serve,rpc)
                 cmd="acorn__subcmd__serve__subcmd__rpc"
+                ;;
+            acorn__subcmd__serve__subcmd__help,assistant)
+                cmd="acorn__subcmd__serve__subcmd__help__subcmd__assistant"
                 ;;
             acorn__subcmd__serve__subcmd__help,bot)
                 cmd="acorn__subcmd__serve__subcmd__help__subcmd__bot"
@@ -1947,12 +1956,27 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__daemon__subcmd__service__subcmd__status)
-            opts="-w -v -q -h --watch --watch-mode --verbose --quiet --help"
+            opts="-w -v -q -h --config --watch --watch-mode --verbose --quiet --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
+                --config)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
                 --watch-mode)
                     COMPREPLY=($(compgen -W "auto native poll" -- "${cur}"))
                     return 0
@@ -4581,8 +4605,22 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__help__subcmd__serve)
-            opts="bot grpc mcp rpc"
+            opts="assistant bot grpc mcp rpc"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        acorn__subcmd__help__subcmd__serve__subcmd__assistant)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
@@ -6341,12 +6379,92 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__serve)
-            opts="-w -v -q -h --watch --watch-mode --verbose --quiet --help bot grpc mcp rpc help"
+            opts="-w -v -q -h --watch --watch-mode --verbose --quiet --help assistant bot grpc mcp rpc help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
+                --watch-mode)
+                    COMPREPLY=($(compgen -W "auto native poll" -- "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        acorn__subcmd__serve__subcmd__assistant)
+            opts="-w -v -q -h --access-file --agent --base-url --bind --executable --model --origin --print-access --privacy-notice --provider --provider-key-file --supervised --watch --watch-mode --verbose --quiet --help [CONFIG]"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --access-file)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
+                --agent)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --base-url)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --bind)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --executable)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --model)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --origin)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --privacy-notice)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --provider)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --provider-key-file)
+                    local oldifs
+                    if [ -n "${IFS+x}" ]; then
+                        oldifs="$IFS"
+                    fi
+                    IFS=$'\n'
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    if [ -n "${oldifs+x}" ]; then
+                        IFS="$oldifs"
+                    fi
+                    if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
+                        compopt -o filenames
+                    fi
+                    return 0
+                    ;;
                 --watch-mode)
                     COMPREPLY=($(compgen -W "auto native poll" -- "${cur}"))
                     return 0
@@ -6508,8 +6626,22 @@ _acorn() {
             return 0
             ;;
         acorn__subcmd__serve__subcmd__help)
-            opts="bot grpc mcp rpc help"
+            opts="assistant bot grpc mcp rpc help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        acorn__subcmd__serve__subcmd__help__subcmd__assistant)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi

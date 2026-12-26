@@ -5,6 +5,25 @@ use alloc::{string::String, vec::Vec};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// When the daemon starts the assistant service again after it exits.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DaemonRestartPolicy {
+    /// Start it again after a failure, with a bounded backoff.
+    #[default]
+    OnFailure,
+    /// Never start it again.
+    Never,
+}
+/// Whether the daemon runs the service described by the root `assistant` section.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct DaemonAssistantConfiguration {
+    /// Start the assistant service with the daemon.
+    pub enabled: bool,
+    /// Restart policy.
+    pub restart: DaemonRestartPolicy,
+}
 /// Listener addresses for the persistent daemon.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -20,6 +39,9 @@ pub struct DaemonBindConfiguration {
 #[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DaemonConfiguration {
+    /// Supervision of the assistant service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistant: Option<DaemonAssistantConfiguration>,
     /// Protocol listener addresses.
     #[serde(default)]
     pub bind: DaemonBindConfiguration,

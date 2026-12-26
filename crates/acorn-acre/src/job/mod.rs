@@ -1,13 +1,11 @@
 //! Daemon job identifiers and trigger schedules declared in ACRE.
-use crate::AcreError;
+use crate::{util::constants::MAX_JOB_ID_BYTES, AcreError};
 use acorn_core::time::{Seconds, UnitOfTime};
 use alloc::{format, string::String};
 use core::fmt;
 use core::str::FromStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
-
-const MAX_JOB_ID_BYTES: usize = 64;
 
 /// Validated stable identifier for one configured daemon job.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, Ord, PartialEq, PartialOrd, Serialize)]

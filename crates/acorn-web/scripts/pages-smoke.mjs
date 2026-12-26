@@ -465,7 +465,9 @@ try {
     await page.route(layoutAsset, async (route) => { await setTimeout(1000); await route.continue(); });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
-    if (!await page.evaluate(() => Boolean(window.acornDashboardLayout)) && await page.getByRole("button", { name: "Hide Top topics" }).count()) assert.equal(await page.getByRole("button", { name: "Hide Top topics" }).isDisabled(), true, "Tile controls wait for saved layout restoration");
+    // Read in one step: once the layout loads, it removes this hidden tile and its button.
+    const enabledEarly = await page.evaluate(() => !window.acornDashboardLayout && document.querySelector('button[aria-label="Hide Top topics"]')?.disabled === false);
+    assert.equal(enabledEarly, false, "Tile controls wait for saved layout restoration");
     await page.waitForFunction(() => Boolean(window.acornDashboardLayout));
     await page.unroute(layoutAsset);
     await waitForServices(page);

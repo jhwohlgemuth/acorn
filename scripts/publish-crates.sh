@@ -23,6 +23,7 @@ crates=(
     acorn-export
     acorn-host
     acorn-analysis
+    acorn-assistant
     acorn-service
     acorn-store
     acorn-lib

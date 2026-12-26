@@ -3,6 +3,7 @@
   "tool": "@ast-grep/cli 0.51.4",
   "counts": {
     "dedicated-test-submodule-layout": 72,
+    "default-variant-first": 29,
     "err-arm-last": 191,
     "exit-code-literal": 1,
     "inline-test-module": 19,

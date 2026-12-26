@@ -51,7 +51,7 @@ The child plans own the shared shell, host authority, acceptance and publication
 | Deterministic-first RAD enrichment and reviewed agent assistance | [Discovery and Enrichment](../discovery-enrichment/index.md) | DLW-01 and DRI-01 consume completed child contracts; broad ABW acceptance does not block each child |
 | Image similarity and duplicate evidence | [Visual media similarity](../visual-media-similarity.md) | Reports into existing reviewed report/media surfaces; no automatic source replacement |
 | Non-RAD concepts, reasoning and nanopublications | [Ontology, Reasoning, and Nanopublications](../ontology-reasoning/index.md) | Extends the read-only Graph after RAD graph acceptance; RIX-02 identity/source behavior remains the baseline |
-| Existing RAD templates, graph, theme and agent chat | TPL and ACK plans; the graph and the USWDS theme are complete | These remain separately owned acceptance/implementation children rather than missing ABW features |
+| Existing RAD templates, graph, theme and agent chat | TPL plan; agent chat, the graph and the USWDS theme are complete | These remain separately owned acceptance/implementation children rather than missing ABW features |
 | Publishable workspace design system for downstream apps and agents | [Workspace design system publication](../../refactors/published-workspace-design-system.md) | Consumes the shared production UI, catalog, Storybook and theme contract; static consumption does not replace native ABW behavior or acceptance |
 | `.wiki` portfolio browsing and the multi-skill development workflow | Implemented in the shared ACORN workspace | Browser evidence and remaining platform acceptance are recorded in the [native capability matrix](../../../crates/acorn-desktop/acceptance/capability-matrix.md#planning-and-skill-migration-closeout-december-15-2026); BWA-03/BWA-05/DRP-03/DRP-04/BWA-02 own outstanding observations. No parallel shell or source authority was added. |
 
@@ -69,7 +69,7 @@ Retain the [transfer](transfer-contract.md), [callback delivery](intake-delivery
 - No active implementation lock is held merely because acceptance is pending. Claim the exact test/evidence files before a session; shared manifests/UI/commands require coordination for a discovered repair.
 - Needle work is indefinitely deferred. Missing Windows evidence does not block shared/macOS/Linux capability work.
 - Developer ID signing/notarization are owner-deferred alongside acceptance. Manual preview artifacts remain a separate supported delivery path. macOS daemon Minisign releases have their own ACDM plan and are not Apple signing.
-- Native shell/file/companion/credential APIs are implemented prerequisites for TPL and ACK. Each consumer retains its own integration and acceptance criteria; broad ABW acceptance is not an implementation gate.
+- Native shell/file/companion/credential APIs are implemented prerequisites for TPL. Each consumer retains its own integration and acceptance criteria; broad ABW acceptance is not an implementation gate.
 - Run focused checks after a repair, then the final matrix and serialized workspace gates. Do not infer native dialogs, live providers, assistive technology, signing or package installation from mocked browser tests.
 
 # Bot observation boundary

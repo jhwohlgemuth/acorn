@@ -2,13 +2,15 @@
 use super::{ask_with, command, private_directory, verify};
 use crate::fs::TempDir;
 use acorn_cmd::{CancellationToken, CaptureLimits, ExecutionOptions};
+use acorn_core::{Location, Scheme};
 use core::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{fs, path::Path};
-use url::{Host, Url};
 
 pub mod fixes;
+#[cfg(feature = "transfer")]
+pub mod service;
 
 /// OpenAI-compatible wire protocol selected by the user.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -33,31 +35,12 @@ pub struct Endpoint {
     pub offline: bool,
 }
 impl Endpoint {
-    fn url(&self) -> Result<Url, String> {
-        Url::parse(&self.origin)
-            .map_err(|_| "Enter a valid endpoint origin".to_string())
-            .and_then(|url| {
-                if self.origin.len() > 512
-                    || url.host_str().is_none()
-                    || !(url.scheme() == "https" || url.scheme() == "http" && loopback(&url))
-                    || !url.username().is_empty()
-                    || url.password().is_some()
-                    || url.path() != "/"
-                    || url.query().is_some()
-                    || url.fragment().is_some()
-                {
-                    Err("Use an HTTPS origin without a path, credentials, query or fragment; loopback HTTP is also allowed".into())
-                } else {
-                    Ok(url)
-                }
-            })
-    }
     /// Reject insecure origins, ambiguous URLs and invalid model selectors.
     pub fn validate(&self) -> Result<(), String> {
-        self.url().and_then(|url| {
+        exact_origin(&self.origin).and_then(|origin| {
             if self.model.trim().is_empty() || self.model.len() > 256 || self.model.chars().any(char::is_control) {
                 Err("Choose a model of 1–256 bytes without control characters".into())
-            } else if self.offline && !loopback(&url) {
+            } else if self.offline && origin.is_non_loopback_http_or_https() {
                 Err("Offline mode permits only a local loopback endpoint".into())
             } else {
                 Ok(())
@@ -77,8 +60,8 @@ pub fn ask_endpoint(
     context: &Value,
     cancellation: CancellationToken,
 ) -> Result<Value, String> {
-    endpoint.validate().and_then(|()| endpoint.url()).and_then(|url| {
-        if !loopback(&url) && credential.is_none_or(str::is_empty) {
+    endpoint.validate().and_then(|()| exact_origin(&endpoint.origin)).and_then(|origin| {
+        if origin.is_non_loopback_http_or_https() && credential.is_none_or(str::is_empty) {
             Err("A remote endpoint requires a saved credential for its exact origin and profile".into())
         } else {
             ask_with(companion, digest, None, context, cancellation, endpoint.offline, |command| {
@@ -87,14 +70,7 @@ pub fn ask_endpoint(
                     | EndpointMode::Responses => "responses",
                 };
                 command
-                    .args([
-                        "--backend",
-                        "openai",
-                        "--base-url",
-                        url.origin().ascii_serialization().as_str(),
-                        "--endpoint-mode",
-                        mode,
-                    ])
+                    .args(["--backend", "openai", "--base-url", origin.to_string().as_str(), "--endpoint-mode", mode])
                     .arg(format!("--model={}", endpoint.model))
                     .env("OPENAI_API_KEY", credential.unwrap_or(""))
             })
@@ -107,13 +83,21 @@ pub fn ask_endpoint(
         }
     })
 }
-fn loopback(url: &Url) -> bool {
-    match url.host() {
-        | Some(Host::Ipv4(address)) => address.is_loopback(),
-        | Some(Host::Ipv6(address)) => address.is_loopback(),
-        | Some(Host::Domain(name)) => name == "localhost",
-        | None => false,
-    }
+/// Read a bare origin, in its canonical form: HTTPS, or HTTP on loopback, without credentials, path, query or fragment.
+fn exact_origin(value: &str) -> Result<Location, String> {
+    let location = Location::from(value);
+    let is_secure = match location.scheme() {
+        | Scheme::HTTPS => true,
+        | Scheme::HTTP => !location.is_non_loopback_http_or_https(),
+        | _ => false,
+    };
+    let has_path = location.path().is_some_and(|path| !matches!(path.as_str(), "" | "/"));
+    let is_bare = !has_path && !location.has_userinfo() && !value.contains(['?', '#']);
+    location
+        .origin()
+        .filter(|_| value.len() <= 512 && is_secure && is_bare)
+        .map(|origin| Location::from(&origin))
+        .ok_or_else(|| "Use an HTTPS origin without a path, credentials, query or fragment; loopback HTTP is also allowed".into())
 }
 /// Preview one offline Needle route using a native-selected existing model.
 ///

@@ -48,6 +48,7 @@ check_wasm_tree() {
 }
 
 check_portable_tree acorn-analysis
+check_portable_tree acorn-assistant
 check_portable_tree acorn-service
 check_diff_tree
 check_wasm_tree

@@ -54,7 +54,9 @@ async function exercise({ canvasElement, step }) {
             await expect(input).toHaveValue("Storybook sample");
             await expect(canvasElement.querySelector("output")).toHaveTextContent("input:");
             await userEvent.clear(input);
-            if (original) await userEvent.type(input, original);
+            // Pasted, not typed: one keystroke at a time, a long name can outlast the test's limit on a busy computer.
+            if (original) await userEvent.paste(original);
+            await expect(input).toHaveValue(original);
         });
     }
     const disclosure = preview.querySelector("details");

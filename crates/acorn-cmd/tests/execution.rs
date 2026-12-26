@@ -2,12 +2,14 @@
 //! Managed process execution integration tests.
 extern crate alloc;
 use acorn_cmd::{
-    cmd, command_string, parse_sh, CancellationToken, CaptureLimits, CommandError, CommandSpec, ExecutionOptions, OutputStream, ProcessTermination,
+    args, cmd, command_string, parse_sh, CancellationToken, CaptureLimits, CommandError, CommandSpec, ExecutionOptions, OutputStream,
+    ProcessTermination,
 };
 use alloc::sync::Arc;
 use core::time::Duration;
 use std::{
     env::{consts::EXE_SUFFIX, temp_dir},
+    ffi::OsStr,
     fs::{read, remove_file},
     io,
     path::{Path, PathBuf},
@@ -46,6 +48,24 @@ fn remove_marker(path: &Path) {
         | Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         | Err(error) => panic!("remove marker {}: {error}", path.display()),
     }
+}
+
+#[test]
+fn test_a_specification_builds_the_command_without_running_it() {
+    let environment = [("ACORN_TEST_KEPT", "kept")];
+    let spec = cmd!(spec "acorn-missing-program", args!["first", "second value"]; dir: temp_dir(), env: environment);
+    let spec = spec.env_remove("ACORN_TEST_WITHHELD").env_remove("ACORN_TEST_KEPT");
+    let command = Command::from(&spec);
+    assert_eq!(command.get_program(), "acorn-missing-program");
+    assert_eq!(command.get_args().collect::<Vec<_>>(), ["first", "second value"]);
+    assert_eq!(command.get_current_dir(), Some(temp_dir().as_path()));
+    let variables = command.get_envs().collect::<Vec<_>>();
+    let kept = (OsStr::new("ACORN_TEST_KEPT"), Some(OsStr::new("kept")));
+    assert_eq!(
+        variables,
+        [kept, (OsStr::new("ACORN_TEST_WITHHELD"), None)],
+        "an override outlives a removal"
+    );
 }
 #[test]
 fn test_active_cancellation_terminates_descendants() {

@@ -1,3 +1,8 @@
+## Implementation — Assistant service hosting and Desktop chat (ASV, ACK)
+- Plans: both retired 2026-12-26. All of the work is uncommitted on `be73679e`; nothing may be committed or pushed without a request.
+- Records: the [hosting decision](../crates/acorn-web/assistant/hosting-decision.md), the [service acceptance](../crates/acorn-web/assistant/acceptance.md) and the [Desktop acceptance](../crates/acorn-desktop/acceptance/assistant.md).
+- Not verified: agents on Linux, the acornd review fixes on a Linux host, any macOS run, an installed acornd service on Windows and a signed bundle.
+- Learned: denying permission requests does not stop an agent from reading files, so its tools must be off. The ACP SDK ends only the direct child on Windows, so ACORN starts agents in a job object. Incremental build caches filled the disk (59 GB); long sessions can set `CARGO_INCREMENTAL=0`.
 ## Implementation — ZON codec hardening (ZON)
 - Plan: retired 2026-12-24 (ZON-01 to ZON-08 complete), uncommitted on `696277e8`, now on `110b813b` after pulling origin/main.
 - Local work: `crates/acorn-schema/src/standard/zon/`, new `crates/acorn-schema/benches/zon.rs` with its `Cargo.toml` entry, `docs/src/concepts/zon.md` and wiki entries. Separate fix at the owner's request: the missing `format` import in `crates/acorn-service/src/tests/mod.rs`, which broke `make check-portable`. The `crates/acorn-export/src/deck/markdown/mod.rs` change predates this work.
@@ -46,7 +51,7 @@
 - Baseline `0492bffc` on main plus the shared uncommitted tree. No active implementation phase or retained lock. Keep the ACK, audit, URL, coverage and separator updates.
 - GAT-00, DBA-02, SPD-04, PWB-06 through PWB-09 and WDS-01/02 have code and fixture evidence. Browser authentication remains memory-only. Tenant consent and native cache acceptance remain external.
 - Review repairs: the SPD-04 loopback listener now keeps accepting until the deadline. It answers unreadable, malformed and other-path requests with 404, so a browser preconnect or a stray request can no longer end sign-in. A matching callback path still fails closed on a bad state. Planning search no longer assigns the line after a list-style phase to that phase. Each repair has a regression test.
-- ACK-02 to ACK-07, ACK-09, ACK-12 and ACK-13 are done; no ACK phase is ready (ACK-08 waits on observed DSH-02/DSH-03). The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 42 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
+- The [ready inventory](parallel-execution.md#ready-phase-inventory) lists 42 eligible phases. Serialize PWB-10 and WDS-03 on shared CSS. Windows and Needle stay deferred.
 
 ## Implementation — ACRE workspace bucket loading (CFB, complete)
 
@@ -71,12 +76,6 @@
 - Budget: ACR-01 about 1 h; ACR-02 about 2 h; ACR-03 about 2 h; ACR-04 about 3 h of 5; ACR-05 about 2 h active; ACR-06 not recorded; ACR-07 about 3 h of 5 (estimate); ACR-08 about 2 h of 5 (estimate); ACR-09 about 4 h of 5 (estimate); ACR-12 and ACR-14 together about 3 h of 5 (estimate).
 - Blockers / failed approaches: `FolderRegistry` stayed in `acorn-lib` because it resolves to the host `Destination`; only its bucket lookup moved, as `BucketReference::resolve`. `safe_relative` stayed with `Destination`. A higher-ranked `Fn(&T) -> Option<&str>` bound on `resolve` rejected stored closures; the bound is now tied to the slice lifetime. ACR-05 retains host runtime wrappers and adds explicit conversions because `PathBuf`, `SocketAddr`, and `Remote` are not available in the alloc-only crate. `cargo nextest run -p acorn-web standard_for_format` matches no test name; the file-selection test is `test_format_file_selection`.
 - Next action: none.
-
-## Implementation — Conversational RAD assistance (ACK)
-
-- Plan: `.wiki/features/assisted-rad-workspace.md`; no active phase. ACK-02 through ACK-07, ACK-09, ACK-12 and ACK-13 are pruned. The 2026-12-18 currency review removed the December 5 note that browser Send was disabled.
-- Verified state: fixture `assistant-smoke.mjs` passed 14 checks in Chromium and WebKit at `/` and `/acorn` on 2026-12-18. Live path against local Ollama `qwen2.5-coder:1.5b-base` ran but gave no grounded reply (base model; no `max_tokens`). Chromium 158 reaches a loopback service from the HTTPS custom domain after Local Network Access; WebKit blocks it as mixed content; the github.io URL redirects to HTTP. No screen reader run.
-- Next action: none ready. ACK-13 (2026-12-18) names proposals with their message; the smoke passes in Chromium and WebKit at `/`. ACK-12 (2026-12-18) bounds provider output at 4,096 tokens; 21 service tests pass and the base-model live run ends in 9 s. ACK-08 stays planned until DSH-02 and DSH-03 are observed; ACK-10 follows. ACK-11 also needs owner-run live (instruction-tuned model) and screen-reader evidence.
 
 ## Implementation — Workspace dependency audit (AUD)
 
@@ -201,7 +200,7 @@ Git commit message: Add page field extraction to gather and share its services w
 - Verified state: ACD-07 added injected server registry, bearer token, and shutdown with standalone serving retained; `cargo test -p acorn-server` passed 14 tests, focused Clippy and rustdoc passed. SPD-06 resolves bounded Graph site/drive/item metadata with revision evidence; six mock-server tests passed under `--features auth`, with focused Clippy and rustfmt check. DBA-01 added a validated file/current-activity/revision selector; three tests passed under `--features analysis`, with rustfmt check. No live tenant, native host, or database artifact rendering acceptance is claimed.
 - The browser grant and SQLite resolver are complete. SPD-07, SPD-13, SPD-24, DBA-03 and DBA-04 are ready under their plan locks.
 - Final integration: `cargo clippy --workspace --no-deps --all-features --all-targets -- -D warnings` passed after a bounded SPD test-lint repair; `cargo fmt --all -- --check` passed; `make test` passed 3,040 tests with 18 skipped (nextest flagged one leaky test without failing the run). The planning wiki validator and `git diff --check` passed before the final evidence update.
-- Serialize ACD-03 with SPD-24 and PID-06 workspace graph changes. Follow the current ACK priority.
+- Serialize ACD-03 with SPD-24 and PID-06 workspace graph changes.
 - Review repair: `DocumentPath::from_source` now rejects requests outside an explicit source scope restriction; seven table cases cover equal/subset and unrestricted acceptance plus broader/disjoint/empty rejection. Resolver production code and its mock handler no longer use question-mark propagation or early returns; explicit server token validation uses a result expression. Seven resolver tests and 14 server tests passed, along with each package's all-target Clippy and changed-file formatting. The shared wiki validator passed. The later workspace Clippy and `make test` attempts were blocked by missing variant documentation in concurrently developed `crates/acorn-web/src/operations.rs`; the earlier full-suite pass above predates these review repairs and browser additions.
 
 ## Implementation — acornd history, runners, scheduler, and control

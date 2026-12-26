@@ -15,6 +15,7 @@ fn prepare_native() -> Result<(), Box<dyn core::error::Error>> {
     }
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
         "ask",
+        "ask_service",
         "cancel_ask",
         "cancel_fetch",
         "companion_status",
@@ -62,6 +63,7 @@ fn prepare_native() -> Result<(), Box<dyn core::error::Error>> {
         "run_local",
         "run_mcp",
         "save_credential",
+        "save_draft",
         "save_export",
         "save_mcp_bundle",
         "save_skill_archive",

@@ -505,6 +505,7 @@ poll\:"Poll local and network sources"))' \
 ;;
 (service-status)
 _arguments "${_arguments_options[@]}" : \
+'--config=[ACRE configuration path used to locate the local listener]:CONFIG:_files' \
 '--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
 native\:"Require native filesystem notifications"
 poll\:"Poll local and network sources"))' \
@@ -3158,7 +3159,35 @@ poll\:"Poll local and network sources"))' \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:acorn-serve-command-$line[1]:"
         case $line[1] in
-            (bot)
+            (assistant)
+_arguments "${_arguments_options[@]}" : \
+'--access-file=[File holding the access bearer that Oakley'\''s settings ask for]:PATH:_files' \
+'--agent=[Answer through an agent installed on this computer, with its tools turned off\: claude, codex or opencode]:AGENT:_default' \
+'--base-url=[Base URL of an OpenAI-compatible provider\: HTTPS, or HTTP on this computer \[default\: http\://127.0.0.1\:11434/v1, Ollama\]]:URL:_urls' \
+'--bind=[Address to listen on \[default\: 127.0.0.1\:8787\]]:ADDRESS:_default' \
+'--executable=[Path or command name of the agent'\''s ACP program \[default\: claude-agent-acp, codex-acp or opencode\]]:PATH:_command_names -e' \
+'--model=[Model name sent to the provider or agent; required with --base-url \[default\: llama3.1\:8b, or the agent'\''s own choice\]]:MODEL:_default' \
+'*--origin=[Exact browser origin allowed to call the service; repeat for more \[default\: https\://www.jasonwohlgemuth.com, the published web app\]]:ORIGIN:_default' \
+'--privacy-notice=[Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough]:TEXT:_default' \
+'--provider=[Model provider\: openai-compatible, acp for an installed agent, or fixture for fixed test replies \[default\: openai-compatible with --base-url, acp with --agent, or the configured one\]]:PROVIDER:_default' \
+'--provider-key-file=[File holding the provider key]:PATH:_files' \
+'--watch-mode=[Select automatic, native, or polling watch behavior]:MODE:((auto\:"Prefer native notifications and use polling when required"
+native\:"Require native filesystem notifications"
+poll\:"Poll local and network sources"))' \
+'--print-access[Print the access bearer first when standard output is not a terminal. A terminal always shows it]' \
+'(--access-file --agent --base-url --bind --executable --model --origin --print-access --privacy-notice --provider --provider-key-file)--supervised[Take the settings as one line of JSON on standard input, and stop when that input closes. acornd starts the service this way]' \
+'-w[Re-run check or gather when input content changes]' \
+'--watch[Re-run check or gather when input content changes]' \
+'*-v[Increase logging verbosity]' \
+'*--verbose[Increase logging verbosity]' \
+'(-v --verbose)*-q[Decrease logging verbosity]' \
+'(-v --verbose)*--quiet[Decrease logging verbosity]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+'::config -- Configuration file with an `assistant` section. Without it, ACORN looks in the current folder, then uses acornd'\''s configuration:_files' \
+&& ret=0
+;;
+(bot)
 _arguments "${_arguments_options[@]}" : \
 '-b+[Address and port for the bot HTTP server to bind to]:ADDRESS:_default' \
 '--bind=[Address and port for the bot HTTP server to bind to]:ADDRESS:_default' \
@@ -3274,7 +3303,11 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:acorn-serve-help-command-$line[1]:"
         case $line[1] in
-            (bot)
+            (assistant)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(bot)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -4063,7 +4096,11 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:acorn-help-serve-command-$line[1]:"
         case $line[1] in
-            (bot)
+            (assistant)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(bot)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -4208,7 +4245,7 @@ _acorn_commands() {
 'say:Show Oakley saying the supplied text.' \
 'swhid:Calculate or verify a Software Hash Identifier (SWHID)' \
 'skill:Print the embedded ACORN skill path and copy agent instructions to clipboard' \
-'serve:Start a server (bot, MCP, etc.)' \
+'serve:Start a server (assistant, bot, MCP, etc.)' \
 'sync:Synchronize local inference configuration from ACORN model entries' \
 'tui:Launch the interactive terminal user interface (TUI)' \
 'exec:Execute constrained Rhai extensions' \
@@ -4297,7 +4334,7 @@ _acorn__subcmd__daemon_commands() {
 'start:Start the registered user service' \
 'stop:Stop the registered user service' \
 'restart:Restart the registered user service' \
-'service-status:Show the user service manager'\''s status' \
+'service-status:Show the user service manager'\''s status, and the assistant service'\''s state when acornd runs one' \
 'list:List configured daemon jobs' \
 'status:Show a job and its latest run' \
 'history:Show a job'\''s recent runs' \
@@ -4318,7 +4355,7 @@ _acorn__subcmd__daemon__subcmd__help_commands() {
 'start:Start the registered user service' \
 'stop:Stop the registered user service' \
 'restart:Restart the registered user service' \
-'service-status:Show the user service manager'\''s status' \
+'service-status:Show the user service manager'\''s status, and the assistant service'\''s state when acornd runs one' \
 'list:List configured daemon jobs' \
 'status:Show a job and its latest run' \
 'history:Show a job'\''s recent runs' \
@@ -4832,7 +4869,7 @@ _acorn__subcmd__help_commands() {
 'say:Show Oakley saying the supplied text.' \
 'swhid:Calculate or verify a Software Hash Identifier (SWHID)' \
 'skill:Print the embedded ACORN skill path and copy agent instructions to clipboard' \
-'serve:Start a server (bot, MCP, etc.)' \
+'serve:Start a server (assistant, bot, MCP, etc.)' \
 'sync:Synchronize local inference configuration from ACORN model entries' \
 'tui:Launch the interactive terminal user interface (TUI)' \
 'exec:Execute constrained Rhai extensions' \
@@ -4884,7 +4921,7 @@ _acorn__subcmd__help__subcmd__daemon_commands() {
 'start:Start the registered user service' \
 'stop:Stop the registered user service' \
 'restart:Restart the registered user service' \
-'service-status:Show the user service manager'\''s status' \
+'service-status:Show the user service manager'\''s status, and the assistant service'\''s state when acornd runs one' \
 'list:List configured daemon jobs' \
 'status:Show a job and its latest run' \
 'history:Show a job'\''s recent runs' \
@@ -5245,12 +5282,18 @@ _acorn__subcmd__help__subcmd__say_commands() {
 (( $+functions[_acorn__subcmd__help__subcmd__serve_commands] )) ||
 _acorn__subcmd__help__subcmd__serve_commands() {
     local commands; commands=(
+'assistant:Assistant service for Oakley' \
 'bot:Webhook/API bot server that polls GitLab for merge request note events' \
 'grpc:Authenticated Protobuf/gRPC server' \
 'mcp:Model context protocol (MCP) server' \
 'rpc:Authenticated JSON-RPC HTTP server' \
     )
     _describe -t commands 'acorn help serve commands' commands "$@"
+}
+(( $+functions[_acorn__subcmd__help__subcmd__serve__subcmd__assistant_commands] )) ||
+_acorn__subcmd__help__subcmd__serve__subcmd__assistant_commands() {
+    local commands; commands=()
+    _describe -t commands 'acorn help serve assistant commands' commands "$@"
 }
 (( $+functions[_acorn__subcmd__help__subcmd__serve__subcmd__bot_commands] )) ||
 _acorn__subcmd__help__subcmd__serve__subcmd__bot_commands() {
@@ -5618,6 +5661,7 @@ _acorn__subcmd__say_commands() {
 (( $+functions[_acorn__subcmd__serve_commands] )) ||
 _acorn__subcmd__serve_commands() {
     local commands; commands=(
+'assistant:Assistant service for Oakley' \
 'bot:Webhook/API bot server that polls GitLab for merge request note events' \
 'grpc:Authenticated Protobuf/gRPC server' \
 'mcp:Model context protocol (MCP) server' \
@@ -5625,6 +5669,11 @@ _acorn__subcmd__serve_commands() {
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'acorn serve commands' commands "$@"
+}
+(( $+functions[_acorn__subcmd__serve__subcmd__assistant_commands] )) ||
+_acorn__subcmd__serve__subcmd__assistant_commands() {
+    local commands; commands=()
+    _describe -t commands 'acorn serve assistant commands' commands "$@"
 }
 (( $+functions[_acorn__subcmd__serve__subcmd__bot_commands] )) ||
 _acorn__subcmd__serve__subcmd__bot_commands() {
@@ -5639,6 +5688,7 @@ _acorn__subcmd__serve__subcmd__grpc_commands() {
 (( $+functions[_acorn__subcmd__serve__subcmd__help_commands] )) ||
 _acorn__subcmd__serve__subcmd__help_commands() {
     local commands; commands=(
+'assistant:Assistant service for Oakley' \
 'bot:Webhook/API bot server that polls GitLab for merge request note events' \
 'grpc:Authenticated Protobuf/gRPC server' \
 'mcp:Model context protocol (MCP) server' \
@@ -5646,6 +5696,11 @@ _acorn__subcmd__serve__subcmd__help_commands() {
 'help:Print this message or the help of the given subcommand(s)' \
     )
     _describe -t commands 'acorn serve help commands' commands "$@"
+}
+(( $+functions[_acorn__subcmd__serve__subcmd__help__subcmd__assistant_commands] )) ||
+_acorn__subcmd__serve__subcmd__help__subcmd__assistant_commands() {
+    local commands; commands=()
+    _describe -t commands 'acorn serve help assistant commands' commands "$@"
 }
 (( $+functions[_acorn__subcmd__serve__subcmd__help__subcmd__bot_commands] )) ||
 _acorn__subcmd__serve__subcmd__help__subcmd__bot_commands() {

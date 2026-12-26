@@ -119,7 +119,7 @@ extern crate alloc;
 pub mod planning;
 use acorn_acre::AcreConfiguration;
 use acorn_analysis::readability::ReadabilityType;
-use acorn_analysis::{CheckCategory, CheckSeverity, FairDetails, FairEvidence, FairPrinciple, FairProfile};
+use acorn_analysis::{CheckCategory, CheckSeverity, DiagnosticKind, FairDetails, FairEvidence, FairPrinciple, FairProfile};
 use acorn_core::big_o::{compare_notation, ComparisonInput, ComparisonOutput, Expression};
 use acorn_core::util::MimeType;
 use acorn_diff::{JsonDiffOptions, JsonPatch, UnifiedDiffOptions};
@@ -325,12 +325,6 @@ pub enum ContentDiffResult {
         /// Unified text diff.
         diff: String,
     },
-}
-#[derive(Serialize)]
-#[serde(rename_all = "lowercase")]
-enum DiagnosticKind {
-    Parse,
-    Validation,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]

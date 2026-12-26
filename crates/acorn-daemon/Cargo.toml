@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 acorn-acre = { workspace = true, features = ["std"] }
+acorn-assistant = { workspace = true, features = ["std"] }
 acorn-cmd = { workspace = true }
 acorn-core = { workspace = true, features = ["std"] }
 acorn-host = { workspace = true, features = ["fs"] }
@@ -25,7 +26,7 @@ acorn-server = { workspace = true }
 acorn-service = { workspace = true, features = ["std"] }
 acorn-store = { workspace = true }
 clap = { version = "4.4.2", features = ["derive"] }
-command-group = { workspace = true }
+command-group = { workspace = true, features = ["with-tokio"] }
 directories = { workspace = true }
 notify = { workspace = true }
 same-file = "1.0.6"
@@ -33,7 +34,7 @@ schemars = { version = "1.0.4", features = ["derive"], default-features = false 
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "signal", "sync", "time"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["fmt"] }
 
@@ -48,6 +49,7 @@ windows-services = "0.101.0"
 [dev-dependencies]
 reqwest = { version = "0.13.2", features = ["json", "rustls"], default-features = false }
 rusqlite = { workspace = true, features = ["bundled"] }
+temp-env = "0.3.6"
 tempfile = "3"
 
 [lints]

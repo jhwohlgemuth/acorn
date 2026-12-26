@@ -5,7 +5,9 @@ use acorn::io::config::application::Hook;
 use acorn::io::gather::extraction::Field;
 use acorn::io::ApiResult;
 use acorn::io::{Executor, Platform, Remote};
+use acorn_acre::AssistantAgent;
 use acorn_analysis::readability::ReadabilityType;
+use acorn_assistant::contract::ProviderKind;
 use acorn_core::{
     time::Day,
     util::{decode_toml_value, MimeType},
@@ -153,6 +155,18 @@ fn infer_standard_from_value(path: &Path, root: Value) -> ApiResult<Standard> {
             path.display()
         )),
     }
+}
+/// Parse the name of an agent that can answer for the assistant service.
+pub(crate) fn parse_assistant_agent(value: &str) -> Result<AssistantAgent, String> {
+    value
+        .parse::<AssistantAgent>()
+        .map_err(|_| format!("unknown agent '{value}' — expected one of: {}", AssistantAgent::VARIANTS.join(", ")))
+}
+/// Parse an assistant provider name.
+pub(crate) fn parse_assistant_provider(value: &str) -> Result<ProviderKind, String> {
+    value
+        .parse::<ProviderKind>()
+        .map_err(|_| format!("unknown assistant provider '{value}' — expected one of: acp, fixture, openai-compatible"))
 }
 /// Parse a CLI check-category name into an `acorn_analysis::CheckCategory` variant.
 pub(crate) fn parse_check_category(s: &str) -> Result<acorn_analysis::CheckCategory, String> {

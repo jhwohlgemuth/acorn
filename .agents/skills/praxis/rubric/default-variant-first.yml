@@ -1,0 +1,10 @@
+id: default-variant-first
+language: rust
+severity: warning
+message: Put the `#[default]` variant first in the enum.
+note: Praxis rule PRX-SORT-10. Check derived ordering, `as` casts and variant iteration before moving a variant.
+rule:
+  kind: attribute_item
+  regex: '^#\[\s*default\s*\]$'
+  inside: { kind: enum_variant_list }
+  follows: { kind: enum_variant, stopBy: end }

@@ -41,6 +41,7 @@ fn main() -> color_eyre::Result<()> {
         })
         .invoke_handler(tauri::generate_handler![
             commands::ask,
+            commands::ask_service,
             commands::cancel_ask,
             commands::companion_status,
             commands::credentials::credential_status,
@@ -93,6 +94,7 @@ fn main() -> color_eyre::Result<()> {
             commands::server::control_server,
             commands::bot::control_bot,
             commands::transfer::reviewed_transfer,
+            commands::save_draft,
             commands::save_skill_archive,
             commands::save_text
         ])

@@ -1,10 +1,15 @@
-use crate::fs::{file_checksum, file_uri_to_path, project_cache_directory_from, project_data_directory_from, FsError, SafePath, TempDir};
+use crate::fs::{
+    file_checksum, file_uri_to_path, project_cache_directory_from, project_data_directory_from, write_reviewed, FsError, SafePath, TempDir,
+};
 use acorn_core::util::ChecksumAlgorithm;
 use ring::digest::{Algorithm, SHA1_FOR_LEGACY_USE_ONLY, SHA256, SHA384, SHA512};
 use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+/// Hexadecimal SHA-256 of the text `old`.
+const REVIEWED: &str = "cba06b5736faf67e54b07b561eae94395e774c517a7d910a54369e1263ccfbd4";
 
 #[test]
 fn test_binary_save_replaces_existing_destination() {
@@ -79,6 +84,60 @@ fn test_project_data_directory_creates_namespace() {
     let path = project_data_directory_from("org", "example", "xylem", &namespace, Some(directory.path())).expect("project data namespace");
     assert!(path.is_dir());
     assert!(path.ends_with("logs/vocabulary"));
+}
+#[test]
+fn test_reviewed_save_keeps_a_changed_file() {
+    let directory = TempDir::create("reviewed-text-test").unwrap();
+    let path = directory.path().join("data.json");
+    assert!(!write_reviewed(&path, "new", REVIEWED).unwrap(), "a new file replaces nothing");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+    let why = write_reviewed(&path, "newer", REVIEWED).unwrap_err();
+    assert!(matches!(why, FsError::Changed(_)), "{why}");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+    std::fs::write(&path, [255]).unwrap();
+    assert!(matches!(write_reviewed(&path, "newer", REVIEWED), Err(FsError::Changed(_))), "not text");
+    assert_eq!(std::fs::read(&path).unwrap(), [255]);
+    assert!(
+        write_reviewed(directory.path(), "newer", REVIEWED).is_err(),
+        "a folder is not a destination"
+    );
+    let left = std::fs::read_dir(directory.path()).unwrap().count();
+    assert_eq!(left, 1, "no staged file is left behind");
+}
+#[cfg(unix)]
+#[test]
+fn test_reviewed_save_keeps_permissions_and_refuses_links() {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    let directory = TempDir::create("reviewed-text-test").unwrap();
+    let path = directory.path().join("data.json");
+    fs::write(&path, "old").unwrap();
+    fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).unwrap();
+    let link = directory.path().join("link.json");
+    symlink(&path, &link).unwrap();
+    assert!(write_reviewed(&link, "new", REVIEWED).is_err());
+    assert!(write_reviewed(&path, "new", REVIEWED).unwrap());
+    assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o640);
+}
+#[test]
+fn test_reviewed_save_refuses_a_read_only_file() {
+    let directory = TempDir::create("reviewed-text-test").unwrap();
+    let path = directory.path().join("data.json");
+    fs::write(&path, "old").unwrap();
+    let writable = fs::metadata(&path).unwrap().permissions();
+    let mut read_only = writable.clone();
+    read_only.set_readonly(true);
+    fs::set_permissions(&path, read_only).unwrap();
+    assert!(write_reviewed(&path, "new", REVIEWED).is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "old");
+    fs::set_permissions(&path, writable).unwrap();
+}
+#[test]
+fn test_reviewed_save_replaces_the_reviewed_text() {
+    let directory = TempDir::create("reviewed-text-test").unwrap();
+    let path = directory.path().join("data.json");
+    std::fs::write(&path, "\u{feff}old").unwrap();
+    assert!(write_reviewed(&path, "new", REVIEWED).unwrap());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "\u{feff}new", "the byte order mark stays");
 }
 #[test]
 fn test_safe_path_rejects_empty_traversal_and_absolute_paths() {

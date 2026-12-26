@@ -36,9 +36,9 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | Sidecar artifacts | sidecar roots, manifests, OCI materialization and inference CLI | Needle and SLM jobs do not edit these concurrently. |
 | CI/build | `Makefile`, `.gitlab-ci.yml`, reusable job templates | One owner wires targets/jobs after tool-specific leaves are ready. |
 | Skill bundle and evaluation | skill catalogs/manifests, package scripts, release hashes, `.waza.yaml`, `tests/skills/`, skill CI | The skill catalog (`scripts/package-skills.py`) is frozen; Waza consumes its skill declaration, and browser, Desktop and release integration share one catalog owner. |
-| assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | ASV-01 freezes it and ASV-12 retires the Node service; ACK acceptance consumes the contract unchanged. |
-| assistant service crate | `crates/acorn-assistant/` config, server and provider modules | ASV-03, ASV-10 and ASV-11 serialize on it after ASV-04 creates the crate under the Workspace graph lock. |
-| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, and dashboard assertions in `pages-smoke.mjs` | DTL phases run one at a time, except DTL-20, which owns the Desktop window allowlist. Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. |
+| assistant service boundary | `crates/acorn-web/assistant/` contract, schema, decision records and conformance suite | Implemented and accepted on 2026-12-26; CPL-04 extends the agent list. |
+| assistant service crate | `crates/acorn-assistant/` config, server and provider modules | Implemented 2026-12-25; no open phase holds it. |
+| browser dashboard | `crates/acorn-web/src/dashboard/`, dashboard rules in `assets/app.css`, `assets/dashboard-layout.js`, and dashboard assertions in `pages-smoke.mjs` | DTL phases run one at a time, except DTL-20, which owns the Desktop window allowlist. Serialize `app.css` edits with MTH, and `workspace.rs` and `pages-smoke.mjs` edits with other browser work. Edits to `app.css` also own the files that `design-system/build.mjs` writes. |
 | map model staging | `crates/acorn-web/geospatial/vite.config.ts` model copying and `Assets/Models/runtime.json` | Stages 35 drone GLBs and their renders (accepted 2026-12-22); serialize `vite.config.ts` edits with BWP-08 and FBQ build work. |
 | geospatial CZML overlay | `crates/acorn-web/geospatial/src/czml.tsx`, its tests and CZML smoke fixtures | Catalog models and GPX conversion accepted 2026-12-22; serialize with BWA-03 route acceptance. |
 | RADS template catalog | `crates/acorn-web/assets/templates/` catalog, template files and illustrations | Serializes with TPL-06 acceptance. |
@@ -46,11 +46,64 @@ Two implementations may overlap only when their exact write sets are disjoint, n
 | map resource budget | `crates/acorn-web/scripts/map-budget-smoke.mjs` and the browser README budget section | Accepted 2026-12-21 in Chromium, Firefox and WebKit, with drone sites and overlays on 2026-12-22 (hardware-GPU reference); serialize later map measurements with BWP. |
 | Documentation generation | `CommandLineHelp.md`, book indexes | Regenerate once after the implementation batch. |
 
+## SDK and dashboard parallel run
+
+The owner plans to have two agents carry out [SDK](features/acorn-sdk.md) and [DTL](features/dashboard-tiles.md) at the same time on separate machines. One branch, probably the dashboard, lands on `main` first; the other then merges `main` and lands second (2026-12-26). The plans' write sets were compared on 2026-12-26. They share only five wiki pages, which each branch updates when its turn to land comes.
+
+### Start from one commit
+
+Both branches start from the same commit, and that commit must contain the work that was uncommitted on 2026-12-26: 132 changed or deleted files and 28 new paths, mostly the assistant service. Each machine gets only what is committed and pushed. Without that commit, both agents would miss changes to `Cargo.toml`, `Cargo.lock`, the `Makefile`, `app.css` and these plans, and both would conflict with it later. Committing it, and pushing it to a remote that both machines can reach, is the owner's decision. After fetching it, each machine creates its own branch:
+
+```sh
+git switch -c feat/acorn-sdk <baseline>         # SDK machine
+git switch -c feat/dashboard-tiles <baseline>   # dashboard machine
+```
+
+Each agent records the baseline commit in its first handoff. Until the first branch lands, neither branch takes changes from `main` or from the other. If `main` must be brought in sooner, both branches merge the same commit.
+
+### Who owns what
+
+| Area | SDK branch | Dashboard branch |
+| --- | --- | --- |
+| Cargo manifests, `Cargo.lock`, `Makefile`, `.gitlab-ci.yml`, `scripts/`, `AGENTS.md`, `ARCHITECTURE.md` | Owns | Does not edit |
+| `crates/acorn-sdk/`, `crates/acorn-cli/`, `crates/acorn-export/`, `docs/`, `tests/` | Owns | Does not edit |
+| `crates/acorn-web/` | Only `assets/NOTICE.md` and `src/util/constants/skills.rs` | Owns the rest |
+| `crates/acorn-web/design-system/`, including generated files | Does not edit | Owns |
+| `crates/acorn-desktop/` | Does not edit | Owns the files in DTL-20 |
+| Its own plan file | Edits | Edits |
+| `.wiki/index.md`, `.wiki/features/index.md`, `.wiki/plan-network.md`, `.wiki/progress.md` and this guide | Edits only in SDK-10 and after | Edits only just before landing, in DTL-16 or DTL-20 |
+
+- Each phase's exact write set still applies; this table only settles which branch a file belongs to. An agent that needs a file from the other side stops and asks the owner.
+- For this run, keep handoffs in a `# Handoff` section of the plan itself, above `# Execution phases`, instead of in `.wiki/progress.md`. Status changes and pruning also stay in the plan until its branch updates the shared pages.
+- Neither plan links to the other or names the other's phases as prerequisites, so the first one can be retired without breaking the second.
+- Do not commit formatter changes outside the phase's write set.
+- While both branches are open, do not start other phases that hold the Workspace graph, CI/build, CLI contract, Export dispatch, Skill bundle or browser dashboard lock, or that edit `app.css`, `workspace.rs` or `pages-smoke.mjs`. BWP-05, MUD-01 and MTH product phases are examples.
+
+### Two machines
+
+Each agent works on its own machine (owner, 2026-12-26), so ports, build folders and test load are not shared. Both can run `make web-dev`, Storybook and the full test suites whenever they need to.
+
+- **Tools:** Each machine needs the full set: Rust with the WASM target, Node.js, Python and the Playwright browsers. The SDK agent needs them too, because SDK-02 and SDK-03 run browser checks. `make web-doctor` reports what is missing, and `make web-setup` installs the Dioxus version that ACORN pins.
+- **Sharing work:** The machines exchange work only through commits on a remote. Agents do not push unless the owner allows it, so the owner pushes the baseline and lands each branch.
+
+### Merge steps
+
+The first branch needs no merge phase. It finishes its own acceptance, updates the shared wiki pages for its own plan, and lands on `main`. The second branch then follows these steps. SDK-10 owns them while the dashboard is expected to land first.
+
+1. Commit all work on the second branch, then run `git fetch`. Check that each branch changed only its own files: `git diff --name-only <baseline> <branch>`.
+2. On the second branch, run `git merge --no-ff <remote>/main`. If `main` received nothing else, no conflict is expected. A conflict between the two plans means that one edited a file it does not own, so find out why before resolving it.
+3. Run `make design-check`. If generated design files are out of date, rebuild them with `node crates/acorn-web/design-system/build.mjs`; never merge them by hand.
+4. Run the checks listed in SDK-10 on the merged code. Passing on each branch does not show that the two work together: the browser includes `acorn-export`, which SDK-02 changes.
+5. Update the shared wiki pages for the second plan, move lasting handoff notes to their usual places, and run the wiki validator.
+6. Land the second branch. Delete this section once both plans are retired.
+
+If the SDK lands first instead, move SDK-10 to the dashboard plan as a new phase before DTL-16, and make SDK-09 depend only on SDK-03, SDK-06, SDK-08 and owner approval. The file ownership rules stay the same.
+
 ## Ready phase inventory
 
-DTL has first priority (owner, 2026-12-25); DTL-01 holds the browser dashboard lock and can run beside the next two. SDK is second, so SDK-01 claims the Workspace graph lock before MUD-01. DCK is third; DCK-18 holds the OCI artifact contract and can run beside it. RDO is fourth. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
+DTL has first priority (owner, 2026-12-25); DTL-01 holds the browser dashboard lock. SDK is second, so SDK-01 claims the Workspace graph lock before MUD-01. The two run at the same time under the [parallel run rules](#sdk-and-dashboard-parallel-run). DCK is third; DCK-18 holds the OCI artifact contract and can run beside it. RDO is fourth. The [offline experiment](features/rads-ontology-reasoning.md#offline-discovery-evaluation) adds no runtime or CI dependency. Its reference suite runs in GitLab CI. ORN-02 has landed the shared types that RDO-03 and RDO-06 consume. Coordinate secondary shared files and check each plan's prerequisites, exact files and focused validation. Eligibility grants no assignment or permission for external actions. Owner-deferred Needle/Windows and incomplete external prerequisites are excluded from ready work.
 
-The December 14 inventory had 45 ready phases and no active implementation locks. [ACK](features/assisted-rad-workspace.md) has no ready phase. ACK-08 waits for observed DSH-02/DSH-03 acceptance. ACK-09 and its repairs ACK-12 and ACK-13 completed on 2026-12-18. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
+The December 14 inventory had 45 ready phases and no active implementation locks. MUD-01 must serialize dependency/lockfile writes with PR 5 (AUD).
 
 | Phase | Plan | Primary lock |
 | --- | --- | --- |
@@ -58,7 +111,6 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 | SDK-01 | [Create an SDK with one copy of each ACORN image](features/acorn-sdk.md) | Workspace graph |
 | DCK-18 | [Create RevealJS presentations from projects, plans and Epics](features/revealjs-presentations.md) | OCI artifact contract |
 | BWP-05 | [Browser workspace runtime performance](refactors/browser-performance.md) | CI/build |
-| ASV-01 | [Run the assistant service from the acorn CLI and acornd](features/assistant-service-hosting.md) | assistant service boundary |
 | RBC-01 | [Authenticated GitHub and GitLab bucket downloads](features/repository-bucket-credentials.md) | none (documentation of external contracts) |
 | MUD-01 | [Use Maud for generated reports and document markup](refactors/maud-rendering/index.md) | Workspace graph |
 | DPID-01 | [Add read-only dPID research-object support](features/dpid-research-object-support.md) | dPID fixtures |
@@ -102,7 +154,7 @@ The December 14 inventory had 45 ready phases and no active implementation locks
 
 ## Acceptance and external systems
 
-The Browser Workspace implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in the child plans' matrix. ACK phases can consume the implemented host contracts before broad acceptance. TPL retains its specific unobserved acceptance row. BWA-02 is a host-session blocker, not an ongoing product-code lock.
+The Browser Workspace implementation interfaces and release tooling are available; its remaining native/provider/accessibility, worksheet and package lifecycle checks reclaim only their bounded test/evidence scope. Desktop Format review and its native Save were accepted on Windows on 2026-12-06; broader native workflow acceptance stays in the child plans' matrix. TPL retains its specific unobserved acceptance row. BWA-02 is a host-session blocker, not an ongoing product-code lock.
 
 Power Platform service tests share one acceptance lock and require named disposable systems and authority. HCI still follows accepted SPD-26 and approved federation. Vergil native/deployment/callback acceptance remains separate from generic bot implementation. ACDM macOS daemon release work owns its daemon bundle/CI files, separate from deferred desktop Developer ID signing.
 

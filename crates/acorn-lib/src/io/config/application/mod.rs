@@ -28,7 +28,8 @@ use crate::{
 #[cfg(not(feature = "exec"))]
 use acorn_acre::ScriptManifestSource;
 use acorn_acre::{
-    AcreSchemaVersion, Bucket, BucketReference, Folder, FolderOptions, JobId, JobSchedule, VariableReferences, WhitelistLookup, WorkflowAction,
+    AcreSchemaVersion, AssistantConfiguration, Bucket, BucketReference, DaemonAssistantConfiguration, Folder, FolderOptions, JobId, JobSchedule,
+    VariableReferences, WhitelistLookup, WorkflowAction,
 };
 #[cfg(not(feature = "agentic"))]
 use acorn_acre::{DeploymentConfig, PowerAutomateConfig};
@@ -170,6 +171,10 @@ pub struct ApplicationConfiguration {
     /// ACRE schema version. Omitted files resolve to 2.0.0.
     #[serde(default, rename = "schemaVersion")]
     pub schema_version: AcreSchemaVersion,
+    /// Oakley assistant service started by `acorn serve assistant` or acornd.
+    #[eserde(compat)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistant: Option<AssistantConfiguration>,
     /// Named non-secret authorization profiles and SharePoint source mappings.
     #[eserde(compat)]
     #[schemars(with = "Option<acorn_acre::AuthConfiguration>")]
@@ -268,6 +273,9 @@ pub struct DaemonBindConfiguration {
 #[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DaemonConfiguration {
+    /// Supervision of the service described by the root `assistant` section.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistant: Option<DaemonAssistantConfiguration>,
     /// Protocol listener addresses; explicit `null` values disable a protocol.
     #[serde(default)]
     pub bind: DaemonBindConfiguration,
@@ -314,6 +322,18 @@ impl TryFrom<acorn_acre::DaemonBindConfiguration> for DaemonBindConfiguration {
         parse("gRPC", value.grpc).and_then(|grpc| parse("JSON-RPC", value.rpc).map(|rpc| Self { grpc, rpc }))
     }
 }
+impl TryFrom<acorn_acre::DaemonConfiguration> for DaemonConfiguration {
+    type Error = Report;
+
+    fn try_from(value: acorn_acre::DaemonConfiguration) -> Result<Self, Self::Error> {
+        let assistant = value.assistant;
+        let tls = value.tls.map(TryFrom::try_from).transpose();
+        value.bind.try_into().and_then(|bind| {
+            let jobs = value.jobs.into_iter().map(TryFrom::try_from).collect::<Result<Vec<_>, _>>();
+            jobs.and_then(|jobs| tls.map(|tls| Self { assistant, bind, jobs, tls }))
+        })
+    }
+}
 impl TryFrom<acorn_acre::DaemonJobConfiguration> for DaemonJobConfiguration {
     type Error = Report;
 
@@ -334,20 +354,6 @@ impl TryFrom<acorn_acre::DaemonTlsConfiguration> for DaemonTlsConfiguration {
         Ok(Self {
             cert: PathBuf::from(value.cert),
             key: PathBuf::from(value.key),
-        })
-    }
-}
-impl TryFrom<acorn_acre::DaemonConfiguration> for DaemonConfiguration {
-    type Error = Report;
-
-    fn try_from(value: acorn_acre::DaemonConfiguration) -> Result<Self, Self::Error> {
-        value.bind.try_into().and_then(|bind| {
-            value
-                .jobs
-                .into_iter()
-                .map(TryFrom::try_from)
-                .collect::<Result<Vec<_>, _>>()
-                .and_then(|jobs| value.tls.map(TryFrom::try_from).transpose().map(|tls| Self { bind, jobs, tls }))
         })
     }
 }
@@ -1137,7 +1143,8 @@ impl InputOutput for ApplicationConfiguration {
 impl Validate for ApplicationConfiguration {
     fn validate(&self) -> Result<(), ValidationReport> {
         let entries = self.scripts.as_deref().unwrap_or_default();
-        let mut report = ValidationReport::new();
+        let assistant = self.assistant.as_ref().map_or(Ok(()), Validate::validate);
+        let mut report = ValidationReport::new().merge("assistant", assistant.err().unwrap_or_default());
         if let Some(general) = self.general_logbook() {
             if let Err(errors) = general.validate() {
                 report.append_prefixed("options.generalLogbook", errors);

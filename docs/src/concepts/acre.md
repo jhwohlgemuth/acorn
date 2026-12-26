@@ -78,6 +78,7 @@ Every top-level attribute is optional. Unknown attributes and unsupported explic
 | --- | --- |
 | `schemaVersion` | Schema version. Use `2.0.0`; omission resolves to `2.0.0`. |
 | `auth` | Ordered, non-secret Entra profiles and explicit SharePoint document source mappings. This schema is available before the auth CLI route is enabled. |
+| `assistant` | Settings of [Oakley's assistant service](../cli-reference/commands/serve.md#oakleys-assistant-service), started by `acorn serve assistant` or acornd. |
 | `buckets` | Research-activity collections to import or download, as source strings or detailed repository objects. |
 | `config` | llama-swap, OpenCode, VS Code, and Goose targets updated by `acorn sync`. |
 | `endpoints` | Named HTTP API endpoints with authentication settings and templated resources. |

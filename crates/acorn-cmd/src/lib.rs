@@ -35,6 +35,7 @@ pub mod __private {
 /// | `status "lit"` | `io::Result<ExitStatus>`                | Interpolated literal, exit status only    |
 /// | `try "lit"`    | `Result<String, String>`                | Interpolated literal, stdout or error     |
 /// | *(none)*       | `io::Result<Output>`                    | Run and capture output                    |
+/// | `spec`         | `CommandSpec`                           | Build without running                     |
 /// | `status`       | `io::Result<ExitStatus>`                | Exit status only (no output)              |
 /// | `sh`           | `io::Result<Output>`                    | Parse string, capture output              |
 /// | `sh status`    | `io::Result<ExitStatus>`                | Parse string, exit status only            |
@@ -59,6 +60,7 @@ pub mod __private {
 /// | Need PowerShell                     | `cmd!(pwsh "Get-ChildItem \| Select-Object Name")` |
 /// | Need cancellation or bounded output | `cmd!(exec "git status"; opt: &options)` |
 /// | Stream standard input from a file   | `cmd!("ssh", args; stdin_file: path)`    |
+/// | Need an asynchronous child process  | `std::process::Command::from(&cmd!(spec "agent", args))` |
 ///
 /// On the surface `cmd!("...")` and `cmd!(sh "...")` both accept a literal string, but
 /// the bare literal form is the preferred entry point — it's the simplest, avoids the
@@ -368,6 +370,19 @@ macro_rules! cmd {
     (exec $binary:expr, $args:expr) => {{
         $crate::cmd!(@managed_default execute, $binary, $args)
     }};
+    // ── specification, not run ─────────────────────────────────
+    (spec $binary:expr, $args:expr; dir: $dir:expr, env: $env:expr) => {
+        $crate::cmd!(spec $binary, $args; dir: $dir).envs($env)
+    };
+    (spec $binary:expr, $args:expr; env: $env:expr) => {
+        $crate::cmd!(spec $binary, $args).envs($env)
+    };
+    (spec $binary:expr, $args:expr; dir: $dir:expr) => {
+        $crate::cmd!(spec $binary, $args).current_dir(::core::convert::AsRef::<::std::path::Path>::as_ref(&$dir))
+    };
+    (spec $binary:expr, $args:expr) => {
+        $crate::CommandSpec::new($binary).args($args)
+    };
     // ── spawned child ──────────────────────────────────────────
     (spawn $binary:expr, $args:expr; dir: $dir:expr, env: $env:expr) => {
         $crate::runtime::spawn_with_env($binary, $args, Some($dir.as_ref()), $env)

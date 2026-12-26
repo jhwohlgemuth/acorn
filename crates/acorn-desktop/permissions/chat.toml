@@ -1,12 +1,12 @@
 [[permission]]
 identifier = "allow-chat"
-description = "Run or cancel the bounded, consented metadata chat."
-commands.allow = ["ask", "cancel_ask"]
+description = "Run or cancel the bounded, consented metadata chat, with an agent, an endpoint or the assistant service."
+commands.allow = ["ask", "ask_service", "cancel_ask"]
 
 [[permission]]
 identifier = "allow-selected-files"
 description = "Open and save text or the bundled Skill archive through native user-owned dialogs."
-commands.allow = ["open_extension", "open_folder", "open_text", "prepare_model_config", "review_model_config", "save_mcp_bundle", "save_skill_archive", "save_snapshot", "save_text"]
+commands.allow = ["open_extension", "open_folder", "open_text", "prepare_model_config", "review_model_config", "save_draft", "save_mcp_bundle", "save_skill_archive", "save_snapshot", "save_text"]
 
 [[permission]]
 identifier = "allow-file-fetch"

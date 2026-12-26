@@ -10,6 +10,7 @@
   - [Developer](./learn/developer.md)
   - [Platform engineer](./learn/platform-engineer.md)
 - [🎯 Quick Quest: Your first RAD](./learn/quick-quest.md)
+- [💬 Chat with Oakley](./learn/oakley.md)
 - [🧠 Concepts](./concepts/README.md)
   - [RADS](./concepts/acorn.md)
     - [RADS v1 ontology and reasoning](./concepts/rads-ontology.md)

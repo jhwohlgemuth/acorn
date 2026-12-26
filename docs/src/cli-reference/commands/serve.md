@@ -2,7 +2,7 @@
 
 <blockquote class="blockquote-tag acorn-nutshell">
 <p class="blockquote-tag-title acorn-nutshell-title">In a nutshell</p>
-<p>Run an ACORN bot, local stdio MCP service, or authenticated JSON-RPC or gRPC endpoint with <code>acorn serve</code>.</p>
+<p>Run an ACORN bot, Oakley's assistant service, local stdio MCP service, or authenticated JSON-RPC or gRPC endpoint with <code>acorn serve</code>.</p>
 </blockquote>
 
 For persistent API listeners and configured check/gather jobs, use [`acornd`](daemon.md).
@@ -48,6 +48,88 @@ acorn serve bot 12345 --event-source webhook \
 ```
 
 Paths are repository-relative globs. Repository content cannot add workflows or widen this policy. Fork writes are denied by default and require both `allow-forks: true` and an explicit `destination`; publication then targets only that configured project. Detached bot containers mount this file read-only.
+
+## Oakley's assistant service
+
+`acorn serve assistant` lets Oakley, the chat assistant in ACORN's browser workspace and desktop app, answer through a model or an installed agent you choose. The model's key and the agent's sign-in stay with the service and never reach Oakley. The service cannot read files, run commands or change your research activity data.
+
+Without flags, it uses the `llama3.1:8b` model in [Ollama](https://ollama.com) on the same computer. [Chat with Oakley](../../learn/oakley.md) has the whole setup:
+
+```sh
+ollama pull llama3.1:8b
+acorn serve assistant
+```
+
+On a terminal, the command shows the service origin and access bearer to enter under **Settings → Oakley assistant**. The service makes the bearer on its first start, keeps it in `assistant-access` in ACORN's data directory, and uses it again on later starts.
+
+Any provider with an OpenAI-compatible Chat Completions API works. Each default can be replaced:
+
+| Flag | Setting | Default |
+| --- | --- | --- |
+| `--base-url` | `provider.baseUrl` | `http://127.0.0.1:11434/v1`, Ollama on this computer |
+| `--model` | `provider.model` | `llama3.1:8b`; required with another base URL; an agent's own choice with `--agent` |
+| `--agent` | `provider.agent` | none; `claude`, `codex` or `opencode` |
+| `--executable` | `provider.executable` | `claude-agent-acp`, `codex-acp` or `opencode` |
+| `--provider-key-file` | `provider.key` | none |
+| `--origin` | `origins` | `https://www.jasonwohlgemuth.com`, the published web app |
+| `--access-file` | `access` | a bearer that the service makes |
+| `--bind` | `bind` | `127.0.0.1:8787` |
+
+ACORN Desktop needs no `--origin`. For a hosted provider, use its HTTPS address as `--base-url` and put its key in a private file. `--provider fixture` gives fixed test replies and contacts nothing. Global `--offline` refuses a provider on another computer, and every agent.
+
+Before a user allows messages, Oakley shows a notice that names the provider's host or the agent. That is usually enough. To replace it, for example to say how long a hosted provider keeps messages, use `--privacy-notice` or the `privacyNotice` setting.
+
+### Installed agents
+
+`--agent` answers through Claude Code, Codex or OpenCode over the [Agent Client Protocol](https://agentclientprotocol.com). The service starts the agent for each question, in a private empty directory, and stops it when the answer arrives, the browser cancels or the deadline passes. At most four run at once. The agent must be installed and signed in for the account that runs the service.
+
+Claude and Codex also need an extra npm package, their ACP adapter: `@agentclientprotocol/claude-agent-acp` or `@agentclientprotocol/codex-acp`. The service does not start without it. OpenCode needs none. [Chat with Oakley](../../learn/oakley.md#use-claude-codex-or-opencode) has the commands.
+
+An agent that answers for Oakley has its tools turned off, because a shared file could otherwise steer it into reading other files:
+
+- **Claude** runs in plan mode without tools or your Claude settings.
+- **Codex** (`codex-acp` 2.17 or later) runs read-only with its command, web, app and image tools off, and keeps the session out of its history. It still starts the MCP servers in your Codex configuration.
+- **OpenCode** (2.2.6 or later) runs with a configuration that denies every tool, MCP server, plugin and skill. An organization's managed OpenCode policy ranks above it.
+
+The agent does not receive the access bearer or variables from a `.env` file, except its own sign-in from the `.env` beside the configuration.
+
+If an agent completes a tool call anyway, the service discards the answer. In a configuration, an agent is:
+
+```jsonc
+{ "assistant": { "provider": { "type": "acp", "agent": "claude" } } }
+```
+
+When standard output is not a terminal, the command writes one line of JSON that reports the address. Add `--print-access` to print the bearer on a line before it.
+
+The same settings can go in the `assistant` section of an [ACRE configuration](../configuration.md). Pass the file as the first argument. Without one, the command uses the first `.acorn.json`, `.acorn.jsonc`, `.acorn.yaml`, `.acorn.yml`, `.acorn.ron` or `.acorn.toml` that it finds in the current folder, then the configuration that [acornd](daemon.md) uses. It prints which file it used, and falls back to the defaults above when there is none.
+
+A configuration in the current folder may have come with someone else's project. If it sets `provider.executable`, `provider.key`, `access` or a `provider.baseUrl` on another computer, the command stops and asks you to name the file. A flag that replaces the setting also works.
+
+Flags replace the matching settings:
+
+```jsonc
+{
+  "assistant": {
+    "provider": {
+      "type": "openai-compatible",
+      "baseUrl": "https://api.example.com/v1",
+      "model": "example-model",
+      "key": { "file": "~/.config/acorn/provider.key" }
+    },
+    "privacyNotice": "Messages go to Example, which keeps them for 30 days."
+  }
+}
+```
+
+```sh
+acorn serve assistant ./.acorn.jsonc
+```
+
+`key` and `access` each take a `file` path or an `env` reference such as `"${PROVIDER_KEY}"`, never the secret itself. ACORN versions up to 0.9.0 reject a configuration that has an `assistant` section.
+
+To keep the service running in the background, [let acornd run it](daemon.md#run-oakleys-assistant-service).
+
+## MCP, JSON-RPC and gRPC
 
 Start the local MCP server with `acorn serve mcp`. Protocol frames use stdin/stdout and diagnostics use stderr. The default catalog is read-only; global `--offline` removes open-world tools. `--allow-mutation` enables persistent tools and requires a local database selected by the global database options:
 

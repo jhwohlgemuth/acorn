@@ -75,7 +75,7 @@ complete -c acorn -n "__fish_acorn_needs_command" -f -a "report" -d 'Generate bo
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "say" -d 'Show Oakley saying the supplied text.'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "swhid" -d 'Calculate or verify a Software Hash Identifier (SWHID)'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "skill" -d 'Print the embedded ACORN skill path and copy agent instructions to clipboard'
-complete -c acorn -n "__fish_acorn_needs_command" -f -a "serve" -d 'Start a server (bot, MCP, etc.)'
+complete -c acorn -n "__fish_acorn_needs_command" -f -a "serve" -d 'Start a server (assistant, bot, MCP, etc.)'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "sync" -d 'Synchronize local inference configuration from ACORN model entries'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "tui" -d 'Launch the interactive terminal user interface (TUI)'
 complete -c acorn -n "__fish_acorn_needs_command" -f -a "exec" -d 'Execute constrained Rhai extensions'
@@ -280,7 +280,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "start" -d 'Start the registered user service'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "stop" -d 'Stop the registered user service'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "restart" -d 'Restart the registered user service'
-complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "service-status" -d 'Show the user service manager\'s status'
+complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "service-status" -d 'Show the user service manager\'s status, and the assistant service\'s state when acornd runs one'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "list" -d 'List configured daemon jobs'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "status" -d 'Show a job and its latest run'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and not __fish_seen_subcommand_from verify-bundle install uninstall start stop restart service-status list status history run pause resume reload help" -f -a "history" -d 'Show a job\'s recent runs'
@@ -335,6 +335,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subc
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from restart" -s v -l verbose -d 'Increase logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from restart" -s q -l quiet -d 'Decrease logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from restart" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from service-status" -l config -d 'ACRE configuration path used to locate the local listener' -r -F
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from service-status" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
 native\t'Require native filesystem notifications'
 poll\t'Poll local and network sources'"
@@ -405,7 +406,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subc
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "start" -d 'Start the registered user service'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "stop" -d 'Stop the registered user service'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "restart" -d 'Restart the registered user service'
-complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "service-status" -d 'Show the user service manager\'s status'
+complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "service-status" -d 'Show the user service manager\'s status, and the assistant service\'s state when acornd runs one'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "list" -d 'List configured daemon jobs'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "status" -d 'Show a job and its latest run'
 complete -c acorn -n "__fish_acorn_using_subcommand daemon; and __fish_seen_subcommand_from help" -f -a "history" -d 'Show a job\'s recent runs'
@@ -1485,18 +1486,38 @@ complete -c acorn -n "__fish_acorn_using_subcommand skill" -s w -l watch -d 'Re-
 complete -c acorn -n "__fish_acorn_using_subcommand skill" -s v -l verbose -d 'Increase logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand skill" -s q -l quiet -d 'Decrease logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand skill" -s h -l help -d 'Print help (see more with \'--help\')'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
 native\t'Require native filesystem notifications'
 poll\t'Poll local and network sources'"
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -s w -l watch -d 'Re-run check or gather when input content changes'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -s v -l verbose -d 'Increase logging verbosity'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -s q -l quiet -d 'Decrease logging verbosity'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -s h -l help -d 'Print help (see more with \'--help\')'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -f -a "bot" -d 'Webhook/API bot server that polls GitLab for merge request note events'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -f -a "grpc" -d 'Authenticated Protobuf/gRPC server'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -f -a "mcp" -d 'Model context protocol (MCP) server'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -f -a "rpc" -d 'Authenticated JSON-RPC HTTP server'
-complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from bot grpc mcp rpc help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "assistant" -d 'Assistant service for Oakley'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "bot" -d 'Webhook/API bot server that polls GitLab for merge request note events'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "grpc" -d 'Authenticated Protobuf/gRPC server'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "mcp" -d 'Model context protocol (MCP) server'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "rpc" -d 'Authenticated JSON-RPC HTTP server'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and not __fish_seen_subcommand_from assistant bot grpc mcp rpc help" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l access-file -d 'File holding the access bearer that Oakley\'s settings ask for' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l agent -d 'Answer through an agent installed on this computer, with its tools turned off: claude, codex or opencode' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l base-url -d 'Base URL of an OpenAI-compatible provider: HTTPS, or HTTP on this computer [default: http://127.0.0.1:11434/v1, Ollama]' -r -f
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l bind -d 'Address to listen on [default: 127.0.0.1:8787]' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l executable -d 'Path or command name of the agent\'s ACP program [default: claude-agent-acp, codex-acp or opencode]' -r -f -a "(__fish_complete_command)"
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l model -d 'Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent\'s own choice]' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l origin -d 'Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l privacy-notice -d 'Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l provider -d 'Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]' -r
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l provider-key-file -d 'File holding the provider key' -r -F
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l watch-mode -d 'Select automatic, native, or polling watch behavior' -r -f -a "auto\t'Prefer native notifications and use polling when required'
+native\t'Require native filesystem notifications'
+poll\t'Poll local and network sources'"
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l print-access -d 'Print the access bearer first when standard output is not a terminal. A terminal always shows it'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -l supervised -d 'Take the settings as one line of JSON on standard input, and stop when that input closes. acornd starts the service this way'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -s w -l watch -d 'Re-run check or gather when input content changes'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -s v -l verbose -d 'Increase logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -s q -l quiet -d 'Decrease logging verbosity'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from assistant" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from bot" -s b -l bind -d 'Address and port for the bot HTTP server to bind to' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from bot" -s p -l port -d 'Port for the bot HTTP server to bind to' -r
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from bot" -l after -d 'Initial ISO 8601 timestamp to start polling from' -r
@@ -1558,6 +1579,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subco
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from rpc" -s v -l verbose -d 'Increase logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from rpc" -s q -l quiet -d 'Decrease logging verbosity'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from rpc" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from help" -f -a "assistant" -d 'Assistant service for Oakley'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from help" -f -a "bot" -d 'Webhook/API bot server that polls GitLab for merge request note events'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from help" -f -a "grpc" -d 'Authenticated Protobuf/gRPC server'
 complete -c acorn -n "__fish_acorn_using_subcommand serve; and __fish_seen_subcommand_from help" -f -a "mcp" -d 'Model context protocol (MCP) server'
@@ -1675,7 +1697,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_su
 complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "say" -d 'Show Oakley saying the supplied text.'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "swhid" -d 'Calculate or verify a Software Hash Identifier (SWHID)'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "skill" -d 'Print the embedded ACORN skill path and copy agent instructions to clipboard'
-complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "serve" -d 'Start a server (bot, MCP, etc.)'
+complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "serve" -d 'Start a server (assistant, bot, MCP, etc.)'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "sync" -d 'Synchronize local inference configuration from ACORN model entries'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "tui" -d 'Launch the interactive terminal user interface (TUI)'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and not __fish_seen_subcommand_from check create daemon doctor diff download export infer format gather import intake link mcp report say swhid skill serve sync tui exec help" -f -a "exec" -d 'Execute constrained Rhai extensions'
@@ -1690,7 +1712,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcom
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "start" -d 'Start the registered user service'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "stop" -d 'Stop the registered user service'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "restart" -d 'Restart the registered user service'
-complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "service-status" -d 'Show the user service manager\'s status'
+complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "service-status" -d 'Show the user service manager\'s status, and the assistant service\'s state when acornd runs one'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "list" -d 'List configured daemon jobs'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "status" -d 'Show a job and its latest run'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from daemon" -f -a "history" -d 'Show a job\'s recent runs'
@@ -1715,6 +1737,7 @@ complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcom
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from intake" -f -a "apply" -d 'Apply one staged proposal or reviewed batch'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from mcp" -f -a "call" -d 'Call one configured and currently advertised MCP tool'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from mcp" -f -a "list" -d 'List configured tools currently advertised by one MCP server'
+complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from serve" -f -a "assistant" -d 'Assistant service for Oakley'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from serve" -f -a "bot" -d 'Webhook/API bot server that polls GitLab for merge request note events'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from serve" -f -a "grpc" -d 'Authenticated Protobuf/gRPC server'
 complete -c acorn -n "__fish_acorn_using_subcommand help; and __fish_seen_subcommand_from serve" -f -a "mcp" -d 'Model context protocol (MCP) server'

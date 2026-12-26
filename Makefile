@@ -292,6 +292,8 @@ check-macos-unwind: ## Measure and enforce Darwin debug CLI and test unwind-sect
 check-portable: ## Validate portable/core feature builds and compatibility checks.
 	@cargo check -p acorn-acre
 	@cargo check -p acorn-acre --no-default-features --features alloc
+	@cargo check -p acorn-assistant
+	@cargo check -p acorn-assistant --no-default-features --features alloc
 	@cargo check -p acorn-diff
 	@cargo check -p acorn-diff --no-default-features --features alloc
 	@cargo check -p acorn-core
@@ -337,6 +339,7 @@ check-wasm: ## Validate the WebAssembly target compatibility of the workspace.
 	@cargo check -p acorn-schema --no-default-features --features wasm --target wasm32-unknown-unknown
 	@cargo check -p acorn-acre --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-acre --no-default-features --features alloc,ron --target wasm32-unknown-unknown
+	@cargo check -p acorn-assistant --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-export --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-analysis --no-default-features --features alloc --target wasm32-unknown-unknown
 	@cargo check -p acorn-service --no-default-features --features alloc --target wasm32-unknown-unknown
@@ -481,6 +484,9 @@ desktop-ui-test: ## Check Desktop/Bot tabs and export workflows in Chromium and 
 	@python3 scripts/package-skills.py --output "$(WEB_PUBLIC)/skills"
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" chromium
 	@node crates/acorn-web/scripts/desktop-chat-smoke.mjs "$(WEB_PUBLIC)" webkit
+	@cargo build --bin acorn
+	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" chromium
+	@node crates/acorn-web/scripts/desktop-assistant-smoke.mjs "$(WEB_PUBLIC)" webkit
 
 doc: ## Build the Rust documentation for the workspace.
 	@cargo clean --doc

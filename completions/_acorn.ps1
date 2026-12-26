@@ -77,7 +77,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('say', 'say', [CompletionResultType]::ParameterValue, 'Show Oakley saying the supplied text.')
             [CompletionResult]::new('swhid', 'swhid', [CompletionResultType]::ParameterValue, 'Calculate or verify a Software Hash Identifier (SWHID)')
             [CompletionResult]::new('skill', 'skill', [CompletionResultType]::ParameterValue, 'Print the embedded ACORN skill path and copy agent instructions to clipboard')
-            [CompletionResult]::new('serve', 'serve', [CompletionResultType]::ParameterValue, 'Start a server (bot, MCP, etc.)')
+            [CompletionResult]::new('serve', 'serve', [CompletionResultType]::ParameterValue, 'Start a server (assistant, bot, MCP, etc.)')
             [CompletionResult]::new('sync', 'sync', [CompletionResultType]::ParameterValue, 'Synchronize local inference configuration from ACORN model entries')
             [CompletionResult]::new('tui', 'tui', [CompletionResultType]::ParameterValue, 'Launch the interactive terminal user interface (TUI)')
             [CompletionResult]::new('exec', 'exec', [CompletionResultType]::ParameterValue, 'Execute constrained Rhai extensions')
@@ -354,7 +354,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('start', 'start', [CompletionResultType]::ParameterValue, 'Start the registered user service')
             [CompletionResult]::new('stop', 'stop', [CompletionResultType]::ParameterValue, 'Stop the registered user service')
             [CompletionResult]::new('restart', 'restart', [CompletionResultType]::ParameterValue, 'Restart the registered user service')
-            [CompletionResult]::new('service-status', 'service-status', [CompletionResultType]::ParameterValue, 'Show the user service manager''s status')
+            [CompletionResult]::new('service-status', 'service-status', [CompletionResultType]::ParameterValue, 'Show the user service manager''s status, and the assistant service''s state when acornd runs one')
             [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List configured daemon jobs')
             [CompletionResult]::new('status', 'status', [CompletionResultType]::ParameterValue, 'Show a job and its latest run')
             [CompletionResult]::new('history', 'history', [CompletionResultType]::ParameterValue, 'Show a job''s recent runs')
@@ -442,6 +442,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             break
         }
         'acorn;daemon;service-status' {
+            [CompletionResult]::new('--config', '--config', [CompletionResultType]::ParameterName, 'ACRE configuration path used to locate the local listener')
             [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
             [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
             [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
@@ -552,7 +553,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('start', 'start', [CompletionResultType]::ParameterValue, 'Start the registered user service')
             [CompletionResult]::new('stop', 'stop', [CompletionResultType]::ParameterValue, 'Stop the registered user service')
             [CompletionResult]::new('restart', 'restart', [CompletionResultType]::ParameterValue, 'Restart the registered user service')
-            [CompletionResult]::new('service-status', 'service-status', [CompletionResultType]::ParameterValue, 'Show the user service manager''s status')
+            [CompletionResult]::new('service-status', 'service-status', [CompletionResultType]::ParameterValue, 'Show the user service manager''s status, and the assistant service''s state when acornd runs one')
             [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List configured daemon jobs')
             [CompletionResult]::new('status', 'status', [CompletionResultType]::ParameterValue, 'Show a job and its latest run')
             [CompletionResult]::new('history', 'history', [CompletionResultType]::ParameterValue, 'Show a job''s recent runs')
@@ -2321,11 +2322,36 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('assistant', 'assistant', [CompletionResultType]::ParameterValue, 'Assistant service for Oakley')
             [CompletionResult]::new('bot', 'bot', [CompletionResultType]::ParameterValue, 'Webhook/API bot server that polls GitLab for merge request note events')
             [CompletionResult]::new('grpc', 'grpc', [CompletionResultType]::ParameterValue, 'Authenticated Protobuf/gRPC server')
             [CompletionResult]::new('mcp', 'mcp', [CompletionResultType]::ParameterValue, 'Model context protocol (MCP) server')
             [CompletionResult]::new('rpc', 'rpc', [CompletionResultType]::ParameterValue, 'Authenticated JSON-RPC HTTP server')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+            break
+        }
+        'acorn;serve;assistant' {
+            [CompletionResult]::new('--access-file', '--access-file', [CompletionResultType]::ParameterName, 'File holding the access bearer that Oakley''s settings ask for')
+            [CompletionResult]::new('--agent', '--agent', [CompletionResultType]::ParameterName, 'Answer through an agent installed on this computer, with its tools turned off: claude, codex or opencode')
+            [CompletionResult]::new('--base-url', '--base-url', [CompletionResultType]::ParameterName, 'Base URL of an OpenAI-compatible provider: HTTPS, or HTTP on this computer [default: http://127.0.0.1:11434/v1, Ollama]')
+            [CompletionResult]::new('--bind', '--bind', [CompletionResultType]::ParameterName, 'Address to listen on [default: 127.0.0.1:8787]')
+            [CompletionResult]::new('--executable', '--executable', [CompletionResultType]::ParameterName, 'Path or command name of the agent''s ACP program [default: claude-agent-acp, codex-acp or opencode]')
+            [CompletionResult]::new('--model', '--model', [CompletionResultType]::ParameterName, 'Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent''s own choice]')
+            [CompletionResult]::new('--origin', '--origin', [CompletionResultType]::ParameterName, 'Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]')
+            [CompletionResult]::new('--privacy-notice', '--privacy-notice', [CompletionResultType]::ParameterName, 'Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough')
+            [CompletionResult]::new('--provider', '--provider', [CompletionResultType]::ParameterName, 'Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]')
+            [CompletionResult]::new('--provider-key-file', '--provider-key-file', [CompletionResultType]::ParameterName, 'File holding the provider key')
+            [CompletionResult]::new('--watch-mode', '--watch-mode', [CompletionResultType]::ParameterName, 'Select automatic, native, or polling watch behavior')
+            [CompletionResult]::new('--print-access', '--print-access', [CompletionResultType]::ParameterName, 'Print the access bearer first when standard output is not a terminal. A terminal always shows it')
+            [CompletionResult]::new('--supervised', '--supervised', [CompletionResultType]::ParameterName, 'Take the settings as one line of JSON on standard input, and stop when that input closes. acornd starts the service this way')
+            [CompletionResult]::new('-w', '-w', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('--watch', '--watch', [CompletionResultType]::ParameterName, 'Re-run check or gather when input content changes')
+            [CompletionResult]::new('-v', '-v', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('--verbose', '--verbose', [CompletionResultType]::ParameterName, 'Increase logging verbosity')
+            [CompletionResult]::new('-q', '-q', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, 'Decrease logging verbosity')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
         'acorn;serve;bot' {
@@ -2418,11 +2444,15 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             break
         }
         'acorn;serve;help' {
+            [CompletionResult]::new('assistant', 'assistant', [CompletionResultType]::ParameterValue, 'Assistant service for Oakley')
             [CompletionResult]::new('bot', 'bot', [CompletionResultType]::ParameterValue, 'Webhook/API bot server that polls GitLab for merge request note events')
             [CompletionResult]::new('grpc', 'grpc', [CompletionResultType]::ParameterValue, 'Authenticated Protobuf/gRPC server')
             [CompletionResult]::new('mcp', 'mcp', [CompletionResultType]::ParameterValue, 'Model context protocol (MCP) server')
             [CompletionResult]::new('rpc', 'rpc', [CompletionResultType]::ParameterValue, 'Authenticated JSON-RPC HTTP server')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+            break
+        }
+        'acorn;serve;help;assistant' {
             break
         }
         'acorn;serve;help;bot' {
@@ -2722,7 +2752,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('say', 'say', [CompletionResultType]::ParameterValue, 'Show Oakley saying the supplied text.')
             [CompletionResult]::new('swhid', 'swhid', [CompletionResultType]::ParameterValue, 'Calculate or verify a Software Hash Identifier (SWHID)')
             [CompletionResult]::new('skill', 'skill', [CompletionResultType]::ParameterValue, 'Print the embedded ACORN skill path and copy agent instructions to clipboard')
-            [CompletionResult]::new('serve', 'serve', [CompletionResultType]::ParameterValue, 'Start a server (bot, MCP, etc.)')
+            [CompletionResult]::new('serve', 'serve', [CompletionResultType]::ParameterValue, 'Start a server (assistant, bot, MCP, etc.)')
             [CompletionResult]::new('sync', 'sync', [CompletionResultType]::ParameterValue, 'Synchronize local inference configuration from ACORN model entries')
             [CompletionResult]::new('tui', 'tui', [CompletionResultType]::ParameterValue, 'Launch the interactive terminal user interface (TUI)')
             [CompletionResult]::new('exec', 'exec', [CompletionResultType]::ParameterValue, 'Execute constrained Rhai extensions')
@@ -2758,7 +2788,7 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             [CompletionResult]::new('start', 'start', [CompletionResultType]::ParameterValue, 'Start the registered user service')
             [CompletionResult]::new('stop', 'stop', [CompletionResultType]::ParameterValue, 'Stop the registered user service')
             [CompletionResult]::new('restart', 'restart', [CompletionResultType]::ParameterValue, 'Restart the registered user service')
-            [CompletionResult]::new('service-status', 'service-status', [CompletionResultType]::ParameterValue, 'Show the user service manager''s status')
+            [CompletionResult]::new('service-status', 'service-status', [CompletionResultType]::ParameterValue, 'Show the user service manager''s status, and the assistant service''s state when acornd runs one')
             [CompletionResult]::new('list', 'list', [CompletionResultType]::ParameterValue, 'List configured daemon jobs')
             [CompletionResult]::new('status', 'status', [CompletionResultType]::ParameterValue, 'Show a job and its latest run')
             [CompletionResult]::new('history', 'history', [CompletionResultType]::ParameterValue, 'Show a job''s recent runs')
@@ -2948,10 +2978,14 @@ Register-ArgumentCompleter -Native -CommandName 'acorn' -ScriptBlock {
             break
         }
         'acorn;help;serve' {
+            [CompletionResult]::new('assistant', 'assistant', [CompletionResultType]::ParameterValue, 'Assistant service for Oakley')
             [CompletionResult]::new('bot', 'bot', [CompletionResultType]::ParameterValue, 'Webhook/API bot server that polls GitLab for merge request note events')
             [CompletionResult]::new('grpc', 'grpc', [CompletionResultType]::ParameterValue, 'Authenticated Protobuf/gRPC server')
             [CompletionResult]::new('mcp', 'mcp', [CompletionResultType]::ParameterValue, 'Model context protocol (MCP) server')
             [CompletionResult]::new('rpc', 'rpc', [CompletionResultType]::ParameterValue, 'Authenticated JSON-RPC HTTP server')
+            break
+        }
+        'acorn;help;serve;assistant' {
             break
         }
         'acorn;help;serve;bot' {

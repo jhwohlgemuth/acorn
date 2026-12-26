@@ -1,0 +1,13 @@
+{
+  "features": {
+    "apps": false,
+    "goals": false,
+    "hooks": false,
+    "memories": false,
+    "multi_agent": false,
+    "shell_tool": false,
+    "view_image": false
+  },
+  "history": { "persistence": "none" },
+  "web_search": "disabled"
+}

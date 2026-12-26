@@ -325,7 +325,10 @@ pub enum Commands {
     ///
     #[clap(verbatim_doc_comment)]
     Skill,
-    /// Start a server (bot, MCP, etc.)
+    /// Start a server (assistant, bot, MCP, etc.)
+    ///
+    ///     Start the assistant service for Oakley, with Ollama on this computer
+    ///     $> acorn serve assistant
     ///
     ///     Start a GitLab bot server
     ///     $> acorn serve bot <project-id>
@@ -602,6 +605,43 @@ pub enum McpCommands {
 #[derive(Debug, Subcommand)]
 #[command(long_about = None)]
 pub enum ServeCommands {
+    /// Assistant service for Oakley
+    ///
+    /// Answers through any provider with an OpenAI-compatible Chat Completions API, or through Claude, Codex or OpenCode installed on this
+    /// computer. By default, it uses the llama3.1:8b model in Ollama and serves the published ACORN web app and ACORN Desktop.
+    ///
+    /// Settings come from the `assistant` section of the ACORN configuration, and each flag replaces the matching setting.
+    /// A configuration that is only found in the current folder must be named before it may choose a program, a secret or a remote provider.
+    /// Without `--access-file` or an `access` setting, the service creates a private access bearer and reuses it on later starts.
+    /// On a terminal, it shows what to enter in Oakley's settings. Otherwise it writes a JSON line that reports the bound address.
+    ///
+    ///     Use the default model in Ollama
+    ///     $> acorn serve assistant
+    ///
+    ///     Use the assistant section of a configuration file
+    ///     $> acorn serve assistant .acorn.jsonc
+    ///
+    ///     Use Claude or Codex, which each need an extra npm package
+    ///     $> acorn serve assistant --agent claude
+    ///     $> acorn serve assistant --agent codex
+    ///
+    ///     Use OpenCode with a chosen model
+    ///     $> acorn serve assistant --agent opencode --model anthropic/claude-sonnet-5-6
+    ///
+    ///     Use LM Studio on this computer
+    ///     $> acorn serve assistant --base-url http://127.0.0.1:1234/v1 --model qwen3-8b
+    ///
+    ///     Use a hosted provider, with its key in a private file
+    ///     $> acorn serve assistant --base-url https://models.example.org/v1 --model example-model --provider-key-file ~/.config/acorn/assistant-provider.key
+    ///
+    ///     Serve a page from another address
+    ///     $> acorn serve assistant --origin http://localhost:8080
+    ///
+    ///     Try Oakley without a model
+    ///     $> acorn serve assistant --provider fixture
+    ///
+    #[clap(verbatim_doc_comment)]
+    Assistant(Box<arguments::ServeAssistant>),
     /// Webhook/API bot server that polls GitLab for merge request note events
     Bot(Box<arguments::bot::Serve>),
     /// Authenticated Protobuf/gRPC server

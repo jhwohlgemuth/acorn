@@ -1,7 +1,9 @@
 //! Oakley browser assistant: the selected-source projection and consent record of the version 1 contract (`assistant/contract.md`).
+use acorn_analysis::CheckDiagnostic;
+use acorn_core::util::MimeType;
 use acorn_web::session::SuppliedFile;
 use display::ReplyView;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -9,16 +11,13 @@ pub(crate) mod context;
 pub(crate) mod display;
 pub(crate) mod review;
 
-const CATEGORIES: [&str; 8] = ["schema", "link", "prose", "quality", "compute", "fair", "readability", "crosswalk"];
 /// Most diagnostics one request may carry.
 pub(crate) const DIAGNOSTIC_LIMIT: usize = 50;
-const KINDS: [&str; 2] = ["parse", "validation"];
-const LABEL_LIMIT: usize = 256;
+pub(crate) const LABEL_LIMIT: usize = 256;
 const LOOPBACK: [&str; 3] = ["127.0.0.1", "localhost", "[::1]"];
 /// Largest message, in UTF-8 bytes.
 pub(crate) const MESSAGE_LIMIT: usize = 8 * 1024;
 const REPLY_LIMIT: usize = 16_384;
-const SEVERITIES: [&str; 4] = ["error", "warning", "info", "suggestion"];
 /// Largest serialized `source` object, in bytes.
 pub(crate) const SOURCE_LIMIT: usize = 120 * 1024;
 const TURN_COUNT: usize = 18;
@@ -61,22 +60,6 @@ pub(crate) struct Service {
     /// Opaque session bearer.
     pub session: String,
 }
-/// One diagnostic as the contract projects it; free-form parameters are never sent.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub(crate) struct SharedDiagnostic {
-    /// Check category.
-    pub category: String,
-    /// Diagnostic code, if any.
-    pub code: Option<String>,
-    /// Parse or validation.
-    pub kind: String,
-    /// Human-readable message.
-    pub message: String,
-    /// Document path, if any.
-    pub path: Option<String>,
-    /// Severity.
-    pub severity: String,
-}
 /// The `source` object of a chat request: exactly the selected text and its bounded validation.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub(crate) struct SharedSource {
@@ -98,7 +81,7 @@ pub(crate) struct SharedValidation {
     /// Real number of diagnostics, including any left out.
     pub diagnostic_count: usize,
     /// The first diagnostics that fit.
-    pub diagnostics: Vec<SharedDiagnostic>,
+    pub diagnostics: Vec<CheckDiagnostic>,
     /// Whether any diagnostic was left out.
     pub truncated: bool,
     /// Whether the file validated.
@@ -152,8 +135,9 @@ impl Service {
                 .session
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
-        let described =
-            ["fixture", "openai-compatible"].contains(&service.provider.as_str()) && !service.model.is_empty() && !service.data_handling.is_empty();
+        let described = ["acp", "fixture", "openai-compatible"].contains(&service.provider.as_str())
+            && !service.model.is_empty()
+            && !service.data_handling.is_empty();
         match (status, session_ok && described) {
             | (201, true) => Ok(service),
             | (201, false) => Err("The assistant service sent an unexpected session reply.".into()),
@@ -161,22 +145,6 @@ impl Service {
             | (429, _) => Err("Too many connection attempts. Try again in a minute.".into()),
             | (status, _) => Err(format!("The assistant service answered with status {status}.")),
         }
-    }
-}
-impl SharedDiagnostic {
-    /// Projects one WASM diagnostic, or `None` when a field is outside the contract's enumerations.
-    pub(crate) fn from_value(value: &Value) -> Option<Self> {
-        let text = |name: &str| value.get(name).and_then(Value::as_str).unwrap_or_default();
-        let optional = |name: &str, limit: usize| value.get(name).and_then(Value::as_str).map(|item| clip(item, limit));
-        let known = CATEGORIES.contains(&text("category")) && KINDS.contains(&text("kind")) && SEVERITIES.contains(&text("severity"));
-        (known && !text("message").is_empty()).then(|| Self {
-            category: text("category").to_owned(),
-            code: optional("code", 128),
-            kind: text("kind").to_owned(),
-            message: clip(text("message"), 1024),
-            path: optional("path", 512),
-            severity: text("severity").to_owned(),
-        })
     }
 }
 impl SharedSource {
@@ -214,11 +182,7 @@ impl SharedSource {
     }
     fn with_validation(self, value: &Value) -> Self {
         let raw = value.get("diagnostics").and_then(Value::as_array).cloned().unwrap_or_default();
-        let projected = raw
-            .iter()
-            .filter_map(SharedDiagnostic::from_value)
-            .take(DIAGNOSTIC_LIMIT)
-            .collect::<Vec<_>>();
+        let projected = raw.iter().filter_map(shared_diagnostic).take(DIAGNOSTIC_LIMIT).collect::<Vec<_>>();
         let empty = Self {
             validation: Some(SharedValidation {
                 diagnostic_count: raw.len(),
@@ -289,18 +253,7 @@ pub(crate) fn fingerprint(content: &str) -> String {
 }
 /// Contract document format for a workspace path.
 pub(crate) fn format_of(path: &str) -> &'static str {
-    let extension = path
-        .rsplit_once('.')
-        .map(|(_, extension)| extension.to_ascii_lowercase())
-        .unwrap_or_default();
-    match extension.as_str() {
-        | "json" => "json",
-        | "jsonc" => "jsonc",
-        | "yaml" | "yml" => "yaml",
-        | "md" | "markdown" => "markdown",
-        | "zon" => "zon",
-        | _ => "other",
-    }
+    MimeType::from(path).document_format().unwrap_or("other")
 }
 /// The path, keeping its last 256 characters when it is longer.
 fn label_of(path: &str) -> String {
@@ -319,10 +272,28 @@ pub(crate) fn service_origin(value: &str) -> Option<String> {
     let allowed = scheme == "https" || (scheme == "http" && LOOPBACK.contains(&host));
     (plain && allowed && !host.is_empty()).then(|| trimmed.to_ascii_lowercase())
 }
-/// User-facing text for a browser transport failure.
+/// Projects one WASM diagnostic, or `None` when a field is outside the contract's enumerations. Free-form parameters are never sent.
+pub(crate) fn shared_diagnostic(value: &Value) -> Option<CheckDiagnostic> {
+    let text = |name: &str, limit: usize| value.get(name).and_then(Value::as_str).map(|item| clip(item, limit));
+    let projected = json!({
+        "category": value.get("category"),
+        "code": text("code", 128),
+        "kind": value.get("kind"),
+        "message": text("message", 1024),
+        "path": text("path", 512),
+        "severity": value.get("severity"),
+    });
+    serde_json::from_value::<CheckDiagnostic>(projected)
+        .ok()
+        .filter(|diagnostic| !diagnostic.message.is_empty())
+}
+/// User-facing text for a transport failure in a browser or in ACORN Desktop.
 pub(crate) fn transport_error(why: &str) -> String {
     match why {
+        | "busy" => "Oakley is still working on another request. Wait for it or cancel it.".into(),
         | "cancelled" => "Cancelled".into(),
+        | "offline" => "Offline allows only an assistant service on this computer.".into(),
+        | "unreachable" => "The assistant service is unavailable. Check that it is running and that its origin is correct.".into(),
         | _ => "The assistant service is unavailable. Check its origin and that it allows this page.".into(),
     }
 }

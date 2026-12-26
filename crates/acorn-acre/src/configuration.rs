@@ -5,8 +5,8 @@
 use crate::AcreSchemaVersion;
 use crate::{ApplicationOptions, Entry, McpServerConfiguration};
 use crate::{
-    AuthConfiguration, Bucket, DaemonConfiguration, DeploymentConfig, Endpoint, ExecutorBindingConfiguration, Folder, ModelEntry, RegistryProfile,
-    RunnerDetails, ScriptManifestSource, SyncConfiguration, VariableReferences, WhitelistLookup,
+    AssistantConfiguration, AuthConfiguration, Bucket, DaemonConfiguration, DeploymentConfig, Endpoint, ExecutorBindingConfiguration, Folder,
+    ModelEntry, RegistryProfile, RunnerDetails, ScriptManifestSource, SyncConfiguration, VariableReferences, WhitelistLookup,
 };
 use acorn_core::OneOrMany;
 use acorn_schema::validation::{is_identifier, Validate, ValidationReport};
@@ -40,6 +40,10 @@ pub struct AcreConfiguration {
     /// ACRE schema version. Omitted files resolve to 2.0.0.
     #[serde(default, rename = "schemaVersion")]
     pub schema_version: AcreSchemaVersion,
+    /// Oakley assistant service started by `acorn serve assistant` or acornd.
+    #[eserde(compat)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistant: Option<AssistantConfiguration>,
     /// Named non-secret authorization profiles and SharePoint source mappings.
     #[eserde(compat)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -121,7 +125,8 @@ impl AcreConfiguration {
 }
 impl Validate for AcreConfiguration {
     fn validate(&self) -> Result<(), ValidationReport> {
-        let mut report = ValidationReport::new();
+        let assistant = self.assistant.as_ref().map_or(Ok(()), Validate::validate);
+        let mut report = ValidationReport::new().merge("assistant", assistant.err().unwrap_or_default());
         if let Some(auth) = &self.auth {
             if let Err(errors) = auth.validate() {
                 report.append_prefixed("auth", errors);

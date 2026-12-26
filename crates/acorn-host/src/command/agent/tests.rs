@@ -11,6 +11,31 @@ fn endpoint(origin: &str) -> Endpoint {
 }
 
 #[test]
+fn test_endpoint_origins_are_exact_and_canonical() {
+    let canonical = |value: &str| exact_origin(value).map(|origin| origin.to_string());
+    [
+        ("https://Models.Example.org:443/", "https://models.example.org"),
+        ("https://models.example.org:8443", "https://models.example.org:8443"),
+        ("http://localhost:11434/", "http://localhost:11434"),
+        ("http://[::1]:11434", "http://[::1]:11434"),
+    ]
+    .into_iter()
+    .for_each(|(value, expected)| assert_eq!(canonical(value).as_deref(), Ok(expected)));
+    [
+        "",
+        "localhost:11434",
+        "https://",
+        "https://models.example.org#fragment",
+        "https://models.example.org:99999",
+        "http://localhost.example.org",
+        "http://127.0.0.1@models.example.org",
+        "http://localhost\\@models.example.org",
+        " https://models.example.org",
+    ]
+    .into_iter()
+    .for_each(|value| assert!(canonical(value).is_err(), "{value}"));
+}
+#[test]
 fn test_endpoint_policy_before_process_creation() {
     for origin in [
         "http://remote.invalid",

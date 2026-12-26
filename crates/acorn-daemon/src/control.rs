@@ -1,4 +1,5 @@
-//! Authenticated JSON-RPC job control over the foreground scheduler and history store.
+//! Authenticated JSON-RPC control over the foreground scheduler, history store and assistant service.
+use crate::assistant::AssistantHandle;
 use crate::config::{DaemonConfig, JobConfig};
 use crate::reload;
 use crate::scheduler::{SchedulerError, SchedulerHandle};
@@ -33,8 +34,9 @@ struct HistoryInput {
 struct HistoryOutput {
     runs: Vec<RunView>,
 }
-/// Daemon-owned job operations exposed only through the injected server registry.
+/// Daemon-owned job and assistant service operations exposed only through the injected server registry.
 pub struct JobControl {
+    assistant: AssistantHandle,
     config_path: Arc<PathBuf>,
     initial_config: Arc<DaemonConfig>,
     scheduler: SchedulerHandle,
@@ -88,17 +90,24 @@ struct StatusOutput {
     latest: Option<RunView>,
 }
 impl JobControl {
-    /// Bind validated jobs, their durable history, and the running scheduler.
+    /// Bind validated jobs, their durable history, the running scheduler, and the assistant service supervisor.
     #[must_use]
-    pub fn new(config_path: PathBuf, initial_config: DaemonConfig, scheduler: SchedulerHandle, store: Arc<DaemonStore>) -> Self {
+    pub fn new(
+        config_path: PathBuf,
+        initial_config: DaemonConfig,
+        scheduler: SchedulerHandle,
+        assistant: AssistantHandle,
+        store: Arc<DaemonStore>,
+    ) -> Self {
         Self {
+            assistant,
             config_path: Arc::new(config_path),
             initial_config: Arc::new(initial_config),
             scheduler,
             store,
         }
     }
-    /// Build the portable catalog plus daemon job methods.
+    /// Build the portable catalog plus daemon job and assistant service methods.
     pub fn registry(self) -> ServiceResult<OperationRegistry> {
         let durable: Arc<dyn DurableOperations> = self.store.clone();
         let list_scheduler = self.scheduler.clone();
@@ -112,6 +121,8 @@ impl JobControl {
         let pause_scheduler = self.scheduler.clone();
         let resume_snapshot = self.scheduler.clone();
         let resume_scheduler = self.scheduler.clone();
+        let status_assistant = self.assistant.clone();
+        let reload_assistant = self.assistant;
         let reload_scheduler = self.scheduler;
         let reload_path = Arc::clone(&self.config_path);
         let initial_config = Arc::clone(&self.initial_config);
@@ -120,6 +131,12 @@ impl JobControl {
             ..OperationEffects::default()
         };
         OperationRegistry::acorn(AcornService, env!("CARGO_PKG_VERSION"), Some(durable))
+            .and_then(|registry| {
+                registry.register("acorn.assistant.status", OperationEffects::default(), move |_: Empty, _| {
+                    let status = status_assistant.status();
+                    async move { Ok(status) }
+                })
+            })
             .and_then(|registry| {
                 registry.register("acorn.jobs.list", OperationEffects::default(), move |_: Empty, _| {
                     let scheduler = list_scheduler.clone();
@@ -232,17 +249,23 @@ impl JobControl {
                     let path = Arc::clone(&reload_path);
                     let baseline = Arc::clone(&initial_config);
                     let scheduler = reload_scheduler.clone();
+                    let assistant = reload_assistant.clone();
                     async move {
                         let loaded = tokio::task::spawn_blocking(move || reload::load(&path, &baseline))
                             .await
                             .map_err(|_| ServiceError::new(ServiceErrorKind::Internal, "daemon configuration loader failed"))
                             .and_then(core::convert::identity);
                         match loaded {
-                            | Ok(jobs) => scheduler
-                                .reload(jobs)
-                                .await
-                                .map_err(reload_scheduler_error)
-                                .map(|generation| ReloadOutput { generation }),
+                            | Ok(replacement) => {
+                                scheduler
+                                    .reload(replacement.jobs().to_vec())
+                                    .await
+                                    .map_err(reload_scheduler_error)
+                                    .map(|generation| {
+                                        assistant.apply(replacement.assistant());
+                                        ReloadOutput { generation }
+                                    })
+                            }
                             | Err(error) => Err(error),
                         }
                     }

@@ -1,7 +1,11 @@
 //! Desktop-owned chat consent, process lifecycle and fixed companion location.
 use acorn_cmd::CancellationToken;
-use acorn_core::util::MimeType;
-use acorn_host::command::{self, AskAgent};
+use acorn_core::{util::MimeType, validation};
+use acorn_host::command::{
+    self,
+    agent::service::{ServiceReply, ServiceRequest},
+    AskAgent,
+};
 use acorn_host::fs;
 use secrecy::ExposeSecret;
 use serde::Deserialize;
@@ -168,6 +172,20 @@ pub(crate) async fn ask(app: tauri::AppHandle, state: State<'_, ChatState>, requ
             result
         }
         | Err(error) => Err(error),
+    }
+}
+/// Send one request to the assistant service the user connected to. The page checks the reply as it does in a browser.
+#[tauri::command]
+pub(crate) async fn ask_service(state: State<'_, ChatState>, request: ServiceRequest) -> Result<ServiceReply, String> {
+    match state.claim() {
+        | Ok(token) => {
+            let result = request.send(token).await.map_err(|why| why.to_string());
+            if let Ok(mut active) = state.0.lock() {
+                *active = None;
+            }
+            result
+        }
+        | Err(_) => Err("busy".into()),
     }
 }
 #[tauri::command]
@@ -401,6 +419,33 @@ pub(crate) async fn run_local(
             result
         }
         | Err(error) => Err(error),
+    }
+}
+/// Save an approved Oakley draft where the user chooses. `original` is the fingerprint of the file the draft was made from.
+///
+/// An existing file is replaced only while it still holds that text. Returns whether a file was replaced, or nothing when the user cancels.
+#[tauri::command]
+pub(crate) async fn save_draft(content: String, filename: String, original: String) -> Result<Option<bool>, String> {
+    let checked = validation::digest(&original).ok();
+    let digest = checked.and_then(|()| original.strip_prefix("sha256:")).map(ToOwned::to_owned);
+    let ready = refused_save(&filename, content.len()).map_or_else(|| digest.ok_or_else(|| "Invalid draft fingerprint".to_string()), Err);
+    match ready {
+        | Ok(digest) => match rfd::AsyncFileDialog::new().set_file_name(filename).save_file().await {
+            | None => Ok(None),
+            | Some(file) => {
+                let path = file.path().to_path_buf();
+                tauri::async_runtime::spawn_blocking(move || {
+                    fs::write_reviewed(path, &content, &digest).map(Some).map_err(|why| match why {
+                        | fs::FsError::Changed(_) => "That file is not the version Oakley reviewed, so it was not replaced. Reload the file and ask again, or save the draft under a new name.".to_string(),
+                        | _ => "Could not save the draft there".to_string(),
+                    })
+                })
+                .await
+                .map_err(|_| "File worker stopped".to_string())
+                .and_then(core::convert::identity)
+            }
+        },
+        | Err(why) => Err(why),
     }
 }
 #[tauri::command]

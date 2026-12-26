@@ -185,6 +185,8 @@ pub enum PromptFileAsset {
     FindGaps,
     /// Prompt template for grounded metadata conversations
     MetadataChat,
+    /// Instructions for Oakley, the browser assistant
+    Oakley,
     /// Local Rhai script used to hydrate a prompt.
     Script(String),
     /// Prompt template for proposing bounded fixes for analyzer findings
@@ -1241,6 +1243,7 @@ impl fmt::Display for PromptFileAsset {
             | Self::ExtractClaim => "extract-claim.prompt",
             | Self::FindGaps => "find-gaps.prompt",
             | Self::MetadataChat => "metadata-chat.prompt",
+            | Self::Oakley => "oakley.prompt",
             | Self::Script(value) | Self::Unknown(value) => value,
             | Self::SuggestFixes => "suggest-fixes.prompt",
             | Self::Summarize => "summarize.prompt",
@@ -1258,6 +1261,7 @@ impl From<&str> for PromptFileAsset {
             | "extract-claim" | "extract-claim.prompt" => Self::ExtractClaim,
             | "find-gaps" | "find-gaps.prompt" => Self::FindGaps,
             | "metadata-chat" | "metadata-chat.prompt" => Self::MetadataChat,
+            | "oakley" | "oakley.prompt" => Self::Oakley,
             | "suggest-fixes" | "suggest-fixes.prompt" => Self::SuggestFixes,
             | "summarize" | "summarize.prompt" => Self::Summarize,
             | "teach" | "teach.prompt" => Self::Teach,

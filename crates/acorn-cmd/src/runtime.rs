@@ -35,9 +35,26 @@ pub struct CommandSpec {
     current_dir: Option<PathBuf>,
     envs: Vec<(OsString, OsString)>,
     program: OsString,
+    withheld: Vec<OsString>,
 }
 #[cfg(feature = "shell-lint")]
 pub(crate) struct Linter;
+impl From<&CommandSpec> for Command {
+    fn from(spec: &CommandSpec) -> Self {
+        let mut command = Self::new(&spec.program);
+        if spec.clear_env {
+            command.env_clear();
+        }
+        spec.withheld.iter().for_each(|key| {
+            command.env_remove(key);
+        });
+        command.args(&spec.args).envs(spec.envs.iter().map(|(key, value)| (key, value)));
+        if let Some(path) = &spec.current_dir {
+            command.current_dir(path);
+        }
+        command
+    }
+}
 impl CommandSpec {
     /// Append one command argument.
     pub fn arg(mut self, argument: impl Into<OsString>) -> Self {
@@ -74,17 +91,6 @@ impl CommandSpec {
     pub fn checked_output_with_timeout(&self, timeout: Duration) -> io::Result<Output> {
         checked(self.output_with_timeout(timeout))
     }
-    fn command(&self) -> Command {
-        let mut command = Command::new(&self.program);
-        if self.clear_env {
-            command.env_clear();
-        }
-        command.args(&self.args).envs(self.envs.iter().map(|(key, value)| (key, value)));
-        if let Some(path) = &self.current_dir {
-            command.current_dir(path);
-        }
-        command
-    }
     /// Set the child process working directory.
     pub fn current_dir(mut self, path: impl Into<PathBuf>) -> Self {
         self.current_dir = Some(path.into());
@@ -100,6 +106,11 @@ impl CommandSpec {
         self.clear_env = true;
         self
     }
+    /// Keep one inherited environment variable from the child. An explicit override with the same name still applies.
+    pub fn env_remove(mut self, key: impl Into<OsString>) -> Self {
+        self.withheld.push(key.into());
+        self
+    }
     /// Set child environment overrides in iterator order.
     pub fn envs<I, K, V>(mut self, envs: I) -> Self
     where
@@ -112,7 +123,7 @@ impl CommandSpec {
     }
     /// Run the command with managed process-group lifecycle and structured output.
     pub fn execute(&self, options: &ExecutionOptions) -> Result<ExecutionResult, CommandError> {
-        execution::execute(&mut self.command(), options)
+        execution::execute(&mut Command::from(self), options)
     }
     /// Create a command specification for `program`.
     pub fn new(program: impl Into<OsString>) -> Self {
@@ -122,6 +133,7 @@ impl CommandSpec {
             current_dir: None,
             envs: Vec::new(),
             program: program.into(),
+            withheld: Vec::new(),
         }
     }
     /// Run the command and capture standard output and error.
@@ -139,7 +151,7 @@ impl CommandSpec {
     ///
     /// The caller owns the returned direct child and every descendant lifecycle. Use [`Self::execute`] for supervised execution.
     pub fn spawn(&self) -> io::Result<Child> {
-        self.command().spawn()
+        Command::from(self).spawn()
     }
 }
 #[cfg(feature = "shell-lint")]

@@ -3,7 +3,7 @@ type: Plan
 title: "Support GitHub Copilot CLI as an agent"
 description: "Qualify and integrate GitHub Copilot CLI alongside Claude, Codex, and OpenCode without weakening ACP content, permission, or process boundaries."
 created: "2026-12-09"
-updated: "2026-12-15"
+updated: "2026-12-25"
 difficulty: high
 impact: high
 package: [acorn-schema, acorn-lib, acorn-cli, acorn-desktop]
@@ -16,6 +16,14 @@ phase_budget_hours: 5
 # Currency review — 2026-12-09
 
 Scope: existing Claude, Codex, and OpenCode ACP profiles, software identity/probe registry, Desktop agent selection, fixed permission policy, and generic ask-executor contract. Copilot CLI is not represented in `Software`, `Harness`, ACP launch profiles, installation preflight, or Desktop agent selection. Its actual protocol, noninteractive flags, authentication, version command, model advertisement, session modes, and permission semantics are unresolved and must be verified before implementation.
+
+# Assistant service addition - 2026-12-25
+
+The owner wants Copilot in Oakley's assistant service soon after Claude, Codex and OpenCode, which the [hosting decision](../../crates/acorn-web/assistant/hosting-decision.md#installed-agents) describes. Three facts change this plan:
+
+- The Windows 11 host has GitHub Copilot CLI 1.0.120, and its help lists a native `--acp` option. CPL-01 can qualify that directly; its handshake has not been tried.
+- The same help lists `--available-tools`, `--excluded-tools`, `--deny-tool`, `--disable-builtin-mcps`, `--no-custom-instructions` and `--additional-mcp-config`. CPL-01 must show that they leave the model no tool in `--acp` mode, by asking it to read a planted file. Denying permission requests is not enough, because some agents read files without asking.
+- The service's agent list is closed: `AssistantAgent` in `crates/acorn-acre/src/assistant/`. CPL-04 adds Copilot there once CPL-03 gives it an `AgentProfile::CONTENT_ONLY` profile, and CPL-05 adds it to Oakley's setup.
 
 # Goal
 
@@ -70,9 +78,9 @@ Expose one supported GitHub Copilot CLI profile through ACORN's existing bounded
 - Status: blocked
 - Budget: 5 active hours maximum
 - Prerequisites: CPL-03
-- Exact write set: `crates/acorn-host/src/command/agent/mod.rs`, `crates/acorn-host/src/command/agent/tests.rs`, `crates/acorn-cli/src/cli/arguments/mod.rs`, `crates/acorn-cli/src/cli/tests/mod.rs`, `crates/acorn-cli/src/main.rs`, `CommandLineHelp.md`
+- Exact write set: `crates/acorn-host/src/command/agent/mod.rs`, `crates/acorn-host/src/command/agent/tests.rs`, `crates/acorn-cli/src/cli/arguments/mod.rs`, `crates/acorn-cli/src/cli/tests/mod.rs`, `crates/acorn-cli/src/main.rs`, `crates/acorn-acre/src/assistant/`, `crates/acorn-cli/src/commands/serve/assistant/agent/`, `crates/acorn-daemon/src/assistant/mod.rs`, `CommandLineHelp.md`, `completions/`
 - Primary integration lock: CLI inference agent selection
-- Outcome: Let explicit Copilot selection reach the fixed profile through existing CLI and host contracts while preserving explicit provider configuration, offline behavior, and no-fallback rules.
+- Outcome: Let explicit Copilot selection reach the fixed profile through existing CLI, assistant service and host contracts while preserving explicit provider configuration, offline behavior, and no-fallback rules.
 - Focused validation: Select, reject unknown agent, offline behavior, timeout, consent, no model auto-selection, and Desktop/CLI provenance parity.
 - Handoff: Publish the configured CLI route and make CPL-05 eligible.
 
@@ -81,7 +89,7 @@ Expose one supported GitHub Copilot CLI profile through ACORN's existing bounded
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: CPL-04; DAS-01 Desktop agent review contract
-- Exact write set: `crates/acorn-web/src/desktop_chat/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-desktop/src/commands/agent.rs`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`
+- Exact write set: `crates/acorn-web/src/desktop_chat/`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/tests/mod.rs`, `crates/acorn-desktop/src/commands/agent.rs`, `crates/acorn-desktop/src/commands/tests.rs`, `crates/acorn-desktop/acceptance/capability-matrix.md`, `crates/acorn-desktop/acceptance/abw-checklist.md`
 - Primary integration lock: Desktop agent selection
 - Outcome: Show Copilot alongside Claude, Codex, OpenCode, and endpoints; disclose installation/auth readiness, selected model/capabilities, sharing scope, cancellation, and read-only policy. Do not auto-install or change a repository.
 - Focused validation: Browser/desktop selection, unavailable/auth-required states, consent, output rendering, cancellation, no source transfer before consent, and native parity.

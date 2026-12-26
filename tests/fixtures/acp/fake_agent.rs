@@ -5,8 +5,9 @@ const CONFIG_OPTIONS: &str = r#"[{"id":"model","name":"Model","category":"model"
 fn main() {
     let argument = std::env::args().nth(1).unwrap_or_default();
     match argument.as_str() {
-        | "--version" => println!("fake-acp 1.2.3"),
-        | "acp" => serve(),
+        | "--version" => println!("fake-acp {}", std::env::var("ACORN_FAKE_VERSION").unwrap_or_else(|_| "1.2.3".to_string())),
+        | "" | "acp" => serve(),
+        | "outlive" => outlive("child-outlived"),
         | "fail-version" => {
             eprintln!("version probe failed");
             std::process::exit(7);
@@ -17,6 +18,12 @@ fn main() {
         }
         | _ => std::process::exit(2),
     }
+}
+/// Record that this process was still running after a second.
+fn outlive(name: &str) {
+    let directory = std::path::PathBuf::from(std::env::var("ACORN_FAKE_DIRECTORY").expect("fake agent directory"));
+    thread::sleep(Duration::from_secs(1));
+    std::fs::write(directory.join(name), "").expect("record the end");
 }
 fn request_id(line: &str) -> String {
     match line.find("\"id\":") {
@@ -66,6 +73,9 @@ fn serve() {
                 ),
             ),
             | _ if line.contains("\"method\":\"session/new\"") => {
+                if std::env::var("CODEX_CONFIG").is_ok_and(|config| config.contains("\"shell_tool\": false")) {
+                    assert!(line.contains("\"ephemeral\":true"));
+                }
                 if !policy.is_empty() {
                     assert!(line.contains("\"tools\":[]"));
                     assert!(line.contains("\"settingSources\":[]"));
@@ -105,6 +115,35 @@ fn serve() {
             ),
             | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("\"text\":\"hang\"") => {
                 thread::sleep(Duration::from_secs(3));
+                send(
+                    &mut writer,
+                    &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),
+                );
+            }
+            | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("uses-a-tool") => {
+                send(
+                    &mut writer,
+                    r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-session","update":{"sessionUpdate":"tool_call","toolCallId":"call-2","title":"read","status":"pending"}}}"#,
+                );
+                send(
+                    &mut writer,
+                    r#"{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-session","update":{"sessionUpdate":"tool_call_update","toolCallId":"call-2","status":"completed"}}}"#,
+                );
+                send_chunk(&mut writer, "file contents");
+                send(
+                    &mut writer,
+                    &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),
+                );
+            }
+            | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("outlives") => {
+                let directory = std::path::PathBuf::from(std::env::var("ACORN_FAKE_DIRECTORY").expect("fake agent directory"));
+                let program = std::env::current_exe().expect("fake agent path");
+                std::process::Command::new(program).arg("outlive").spawn().expect("start a child process");
+                std::fs::write(directory.join("started"), "").expect("record the start");
+                outlive("agent-outlived");
+            }
+            | _ if line.contains("\"method\":\"session/prompt\"") && line.contains("shows-secret") => {
+                send_chunk(&mut writer, &format!("[{}]", std::env::var("ACORN_FAKE_SECRET").unwrap_or_default()));
                 send(
                     &mut writer,
                     &format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{{"stopReason":"end_turn"}}}}"#),

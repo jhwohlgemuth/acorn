@@ -16,6 +16,17 @@ const axePath = fileURLToPath(new URL("storybook/node_modules/axe-core/axe.min.j
 const THEMES = ["dark", "light", "retro", "uswds", "grid"];
 const ALLOWED = ["tokens/", "themes/", "assets/", "examples/html/"];
 
+/** Resolve once a frame has started the CSS transitions of the last change and all of them have ended. */
+async function settled(page) {
+  await page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const transitions = document
+      .getAnimations()
+      .filter((animation) => animation instanceof CSSTransition);
+    await Promise.allSettled(transitions.map(({ finished }) => finished));
+  });
+}
+
 /** Serious and critical axe findings; empty when the Storybook dependencies that provide axe are not installed. */
 async function violations(page) {
   if (!existsSync(axePath)) return [];
@@ -59,7 +70,7 @@ test("renders every theme with production token values, keyboard access and no a
     await consumer.goto(new URL("index.html", here).href);
     for (const theme of THEMES) {
       await consumer.locator("#theme").selectOption(theme);
-      await consumer.waitForTimeout(400); // let the --duration-hover background transitions settle
+      await settled(consumer);
       const attributes = theme === "dark" ? {} : { "data-theme": theme };
       const expected = await reference.evaluate(
         ({ appCss, attributes }) => {

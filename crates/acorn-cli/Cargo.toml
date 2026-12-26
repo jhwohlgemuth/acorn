@@ -26,6 +26,7 @@ maintenance = { status = "actively-developed" }
 [dependencies]
 acorn-acre = { workspace = true, features = ["std"] }
 acorn-analysis = { workspace = true, features = ["analysis", "exec"] }
+acorn-assistant = { workspace = true, features = ["server"] }
 acorn-cmd = { workspace = true, features = ["shell-lint"] }
 acorn-core = { workspace = true, features = ["std"] }
 acorn-diff = { workspace = true, features = ["std"] }
@@ -75,7 +76,7 @@ schemars = { version = "1.0.4", features = ["derive"], default-features = false 
 serde_norway = { workspace = true }
 strum = { workspace = true }
 tar = { workspace = true }
-tokio = { workspace = true, features = ["rt", "signal", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "signal", "sync", "time"] }
 tracing = { workspace = true }
 tracing-indicatif = { workspace = true }
 tracing-log = { workspace = true }

@@ -28,7 +28,7 @@ mod commands;
 mod io;
 #[cfg(feature = "pdf")]
 mod template;
-use cli::{Arguments, Commands, CompletionShell, Void};
+use cli::{Arguments, Commands, CompletionShell, ServeCommands, Void};
 use commands::{run, DatabaseConfig};
 
 const DISPLAY_LEVEL: bool = true;
@@ -40,12 +40,21 @@ const DISPLAY_THREAD_NAME: bool = false;
 const LOG_LEVEL: &str = "ACORN_LOG_LEVEL";
 fn init_tracing(args: &Arguments) {
     let writer = IndicatifWriter::<Stderr>::new(progress_renderer());
-    let default_level = match (&args.command, args.verbose.filter()) {
-        | (Some(Commands::Daemon { .. }), VerbosityFilter::Off) => "off".to_string(),
-        | (Some(Commands::Daemon { .. }), VerbosityFilter::Error) => "info".to_string(),
-        | (Some(Commands::Daemon { .. }), VerbosityFilter::Warn) => "debug".to_string(),
-        | (Some(Commands::Daemon { .. }), _) => "trace".to_string(),
-        | _ => args.verbose.log_level_filter().as_trace().to_string(),
+    let shows_status = matches!(
+        &args.command,
+        Some(
+            Commands::Daemon { .. }
+                | Commands::Serve {
+                    command: Some(ServeCommands::Assistant(_))
+                }
+        )
+    );
+    let default_level = match (shows_status, args.verbose.filter()) {
+        | (true, VerbosityFilter::Off) => "off".to_string(),
+        | (true, VerbosityFilter::Error) => "info".to_string(),
+        | (true, VerbosityFilter::Warn) => "debug".to_string(),
+        | (true, _) => "trace".to_string(),
+        | (false, _) => args.verbose.log_level_filter().as_trace().to_string(),
     };
     let filter = dotenvy::var(LOG_LEVEL)
         .ok()

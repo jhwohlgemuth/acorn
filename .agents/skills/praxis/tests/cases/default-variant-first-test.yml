@@ -1,0 +1,9 @@
+id: default-variant-first
+valid:
+  - "#[derive(Default)]\nenum Mode { #[default] A, B }"
+  - "#[derive(Default)]\nenum Mode {\n    /// Docs.\n    #[serde(rename = \"z\")]\n    #[default]\n    Z,\n    /// Docs.\n    A,\n}"
+  - "enum Mode { A, B }"
+  - "enum Mode { A, #[strum(default)] Other(String) }"
+invalid:
+  - "#[derive(Default)]\nenum Mode { A, #[default] B }"
+  - "#[derive(Default)]\nenum Mode {\n    /// Docs.\n    A { width: usize },\n    /// Docs.\n    #[default]\n    #[serde(rename = \"b\")]\n    B,\n    C,\n}"

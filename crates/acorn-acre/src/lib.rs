@@ -3,6 +3,8 @@
 #[cfg(any(feature = "alloc", test))]
 extern crate alloc;
 #[cfg(feature = "alloc")]
+mod assistant;
+#[cfg(feature = "alloc")]
 mod auth;
 #[cfg(feature = "alloc")]
 mod bucket;
@@ -39,12 +41,16 @@ mod scripts;
 #[cfg(feature = "alloc")]
 mod sync;
 #[cfg(feature = "alloc")]
+pub mod util;
+#[cfg(feature = "alloc")]
 mod workflow;
 
 #[cfg(feature = "alloc")]
 use acorn_core::OneOrMany;
 #[cfg(feature = "alloc")]
 use alloc::string::String;
+#[cfg(feature = "alloc")]
+pub use assistant::{AssistantAgent, AssistantConfiguration, AssistantLimits, AssistantProvider, SecretSource};
 #[cfg(feature = "alloc")]
 pub use auth::{AuthCache, AuthCloud, AuthConfiguration, AuthFlow, AuthProfile, AuthProvider, AuthResource, SharePointSource, SourceProvider};
 #[cfg(feature = "alloc")]
@@ -54,7 +60,9 @@ pub use bucket::{Bucket, BucketSource};
 #[cfg(feature = "alloc")]
 pub use configuration::AcreConfiguration;
 #[cfg(feature = "alloc")]
-pub use daemon::{DaemonBindConfiguration, DaemonConfiguration, DaemonJobConfiguration, DaemonTlsConfiguration};
+pub use daemon::{
+    DaemonAssistantConfiguration, DaemonBindConfiguration, DaemonConfiguration, DaemonJobConfiguration, DaemonRestartPolicy, DaemonTlsConfiguration,
+};
 #[cfg(feature = "alloc")]
 pub use endpoint::{Authentication, Endpoint, HttpMethod, Resource};
 #[cfg(feature = "alloc")]

@@ -14,7 +14,7 @@
       "maximum": 49
     },
     "Provider": {
-      "enum": ["fixture", "openai-compatible"]
+      "enum": ["acp", "fixture", "openai-compatible"]
     },
     "Model": {
       "type": "string",

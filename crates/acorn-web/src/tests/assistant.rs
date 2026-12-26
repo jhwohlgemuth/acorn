@@ -1,7 +1,7 @@
 use super::context::missing_validation;
 use super::display::{apply_edits, EditView, Grounding, ProposalView, ReplyView};
 use super::{
-    chat_body, fingerprint, format_of, service_origin, ChatOutcome, Service, SharedDiagnostic, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT,
+    chat_body, fingerprint, format_of, service_origin, shared_diagnostic, ChatOutcome, Service, SharedSource, DIAGNOSTIC_LIMIT, SOURCE_LIMIT,
 };
 use acorn_web::session::SuppliedFile;
 use acorn_web::session::{Selection, Workspace};
@@ -104,11 +104,11 @@ fn test_assistant_diagnostics_are_capped_and_counted() {
 }
 #[test]
 fn test_assistant_diagnostics_drop_params_and_unknown_values() {
-    let shared = SharedDiagnostic::from_value(&diagnostic(0)).unwrap();
+    let shared = shared_diagnostic(&diagnostic(0)).unwrap();
     let text = serde_json::to_string(&shared).unwrap();
     assert!(!text.contains("params") && !text.contains("secret"));
-    assert!(SharedDiagnostic::from_value(&json!({"category":"made-up","kind":"validation","severity":"error","message":"x"})).is_none());
-    assert!(SharedDiagnostic::from_value(&json!({"category":"schema","kind":"validation","severity":"discovered","message":"x"})).is_none());
+    assert!(shared_diagnostic(&json!({"category":"made-up","kind":"validation","severity":"error","message":"x"})).is_none());
+    assert!(shared_diagnostic(&json!({"category":"schema","kind":"validation","severity":"discovered","message":"x"})).is_none());
 }
 #[test]
 fn test_assistant_fingerprint_matches_contract_example() {
@@ -119,8 +119,8 @@ fn test_assistant_fingerprint_matches_contract_example() {
 }
 #[test]
 fn test_assistant_formats_follow_extensions() {
-    let formats = ["a.json", "a.JSONC", "a.yml", "a.yaml", "README.md", "a.zon", "a.toml", "noext"].map(format_of);
-    assert_eq!(formats, ["json", "jsonc", "yaml", "yaml", "markdown", "zon", "other", "other"]);
+    let formats = ["a.json", "a.JSONC", "a.yml", "a.yaml", "README.md", "a.zonf", "a.zon", "a.toml", "noext"].map(format_of);
+    assert_eq!(formats, ["json", "jsonc", "yaml", "yaml", "markdown", "zon", "other", "other", "other"]);
 }
 #[test]
 fn test_assistant_long_label_keeps_its_end() {
@@ -191,6 +191,13 @@ fn test_assistant_service_origin_is_exact() {
 fn test_assistant_session_reply_is_checked() {
     let body = json!({"session":"q3V8n2xYk0bR7tL1mP4sW9cD6fH5jG8aZ2eU0iO3yTw","expires_in":1800,"service":{"provider":"fixture","model":"fixture-1","data_handling":"Nothing stored."}});
     assert_eq!(Service::from_reply("http://127.0.0.1:8787", 201, &body), Ok(fixture_service()));
+    let mut agent = body.clone();
+    agent
+        .pointer_mut("/service/provider")
+        .into_iter()
+        .for_each(|provider| *provider = json!("acp"));
+    let connected = Service::from_reply("http://127.0.0.1:8787", 201, &agent);
+    assert_eq!(connected.map(|service| service.provider).as_deref(), Ok("acp"));
     assert!(Service::from_reply("http://127.0.0.1:8787", 201, &json!({"session":"short","service":{}})).is_err());
     assert_eq!(
         Service::from_reply("http://127.0.0.1:8787", 401, &json!({"error":"unauthenticated"})),
@@ -330,6 +337,7 @@ fn test_display_proposal_subject_names_the_message() {
         current: true,
         finding: None,
         edits: vec![],
+        fingerprint: String::new(),
         id: "fixture-title-string".into(),
         summary: "s".into(),
     };

@@ -1,7 +1,11 @@
 //! Portable outbound MCP server allowlists and capability executor bindings.
 //!
 //! Validation here is pure: it checks names, URL shape and cross-references without starting a transport or provider.
-use crate::{endpoint::Endpoint, reference::is_environment_name};
+use crate::{
+    endpoint::Endpoint,
+    reference::is_environment_name,
+    util::constants::{DEFAULT_TIMEOUT_SECONDS, MAX_EXECUTOR_ID_BYTES},
+};
 use acorn_core::{
     time::{Seconds, UnitOfTime},
     validation::ValidationError,
@@ -22,10 +26,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::IntoEnumIterator;
 
-/// Per-call timeout applied when an allowlisted MCP tool does not set one.
-const DEFAULT_TIMEOUT_SECONDS: u64 = 30;
-/// Longest accepted executor binding or capability identifier, in bytes.
-const MAX_EXECUTOR_ID_BYTES: usize = 128;
 /// Trusted Agent Client Protocol (ACP) agent profiles an executor may select.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, strum::Display, strum::EnumIter, strum::EnumString)]
 #[strum(serialize_all = "lowercase")]
@@ -425,7 +425,7 @@ fn is_executor_id(value: &str) -> bool {
     value.len() <= MAX_EXECUTOR_ID_BYTES && value.split(':').all(is_identifier)
 }
 /// Whether `value` is an absolute HTTPS URL, or an HTTP URL on a loopback host, with a host and no user information.
-fn is_secure_http_url(value: &str) -> bool {
+pub(crate) fn is_secure_http_url(value: &str) -> bool {
     let location = Location::from(value);
     let has_host = location.host().is_some_and(|host| !host.is_empty());
     let is_allowed_scheme = match location.scheme() {

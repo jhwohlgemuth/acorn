@@ -60,7 +60,7 @@ test("all built stories pass interactions; themes, controls, docs and mobile ren
         }
         for (const story of stories) {
             await page.goto(`${base}/iframe.html?id=${story.id}&viewMode=story`);
-            await page.locator('.story-preview[data-checks="passed"]').waitFor({ timeout: 10000 }).catch(async (error) => {
+            await page.locator('.story-preview[data-checks="passed"]').waitFor().catch(async (error) => {
                 throw new Error(`${story.id}: ${error.message}\n${consoleErrors.slice(-3).join("\n")}\n${await page.locator("body").innerText()}`);
             });
         }

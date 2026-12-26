@@ -47,6 +47,7 @@ cap-std = { version = "4.0.3", default-features = false, optional = true }
 chromiumoxide = { version = "0.9.1", features = ["fetcher", "rustls", "zip8"], optional = true }
 jiff = { workspace = true }
 color-eyre = { workspace = true, optional = true }
+command-group = { workspace = true, features = ["with-tokio"], optional = true }
 comfy-table = { version = "7.1.4", default-features = false, features = ["tty", "custom_styling"], optional = true }
 console = { version = "0.16.1", features = ["ansi-parsing"], default-features = false, optional = true }
 convert_case = { version = "0.11.0", default-features = false }
@@ -106,6 +107,7 @@ tar = { version = "0.4.45", default-features = false, optional = true }
 tera = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
+tokio-util = { version = "0.7", features = ["compat"], default-features = false, optional = true }
 tower = { workspace = true, optional = true, features = ["timeout", "util"] }
 tracing = { workspace = true }
 fluent-uri = { workspace = true }
@@ -165,7 +167,7 @@ path = "tests/openai_interoperability.rs"
 required-features = ["analysis"]
 
 [features]
-acp = ["std", "dep:acorn-cmd", "dep:agent-client-protocol", "dep:thiserror", "dep:tokio", "tokio/rt", "tokio/time"]
+acp = ["std", "dep:acorn-cmd", "dep:agent-client-protocol", "dep:command-group", "dep:thiserror", "dep:tokio", "dep:tokio-util", "tokio/io-util", "tokio/macros", "tokio/process", "tokio/rt", "tokio/time"]
 auth = ["analysis", "acorn-host/auth"]
 netrc = ["acorn-host/netrc"]
 core = ["acorn-core/core", "acorn-schema/core"]

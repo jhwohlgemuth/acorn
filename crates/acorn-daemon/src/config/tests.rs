@@ -43,6 +43,27 @@ fn test_config_accepts_defaults_and_valid_job() {
     assert!(job.schedule().on_change());
 }
 #[test]
+fn test_config_reads_the_assistant_service_only_when_enabled() {
+    let temp = tempfile::tempdir().expect("create daemon configuration fixture directory");
+    let load = |assistant: &str, daemon: &str| {
+        let source = format!(r#"{{"schemaVersion":"2.0.0"{assistant},"daemon":{daemon}}}"#);
+        load_text(&temp, &source)
+    };
+    let section = r#","assistant":{"origins":["https://example.org"],"access":{"env":"${SERVICE_ACCESS}"}}"#;
+    let enabled = load(section, r#"{"assistant":{"enabled":true,"restart":"never"}}"#).expect("enabled service");
+    let settings = enabled.assistant().expect("assistant settings");
+    assert_eq!(settings.restart(), DaemonRestartPolicy::Never);
+    assert_eq!(settings.variables(), ["SERVICE_ACCESS"]);
+    assert!(load(section, "{}").expect("no switch").assistant().is_none());
+    assert!(load(section, r#"{"assistant":{"enabled":false}}"#)
+        .expect("switch off")
+        .assistant()
+        .is_none());
+    let switched = load("", r#"{"assistant":{"enabled":true}}"#).expect("switch alone");
+    assert!(switched.assistant().expect("default settings").document().contains("127.0.0.1:11434"));
+    assert!(load(r#","assistant":{"origins":[]}"#, r#"{"assistant":{"enabled":true}}"#).is_err());
+}
+#[test]
 fn test_config_rejects_duplicate_ids() {
     let (temp, root) = project();
     let root = root.to_string_lossy().replace('\\', "/");
@@ -193,7 +214,7 @@ fn test_reload_uses_the_shared_loader_for_a_complete_new_snapshot() {
     fs::write(root.join("new.json"), "{}").expect("new input");
     let path = temp.path().join(".acorn.jsonc");
     fs::write(&path, job_jsonc(&root, "daily-check", "new.json", r#"{"onChange":true}"#)).expect("complete replacement");
-    let jobs = crate::reload::load(&path, &initial).expect("validated reload");
-    assert_eq!(jobs.len(), 1);
-    assert_eq!(jobs.first().expect("replacement job").input(), Path::new("new.json"));
+    let replacement = crate::reload::load(&path, &initial).expect("validated reload");
+    assert_eq!(replacement.jobs().len(), 1);
+    assert_eq!(replacement.jobs().first().expect("replacement job").input(), Path::new("new.json"));
 }

@@ -281,6 +281,7 @@ pub(super) async fn run(bundle: &Path, config: &Path, linger: bool) -> Result<()
             let staged = stage_archive(bundle, &directory.join("bundle.tar.gz"), &version)
                 .and_then(|()| fs::read(config).map_err(|error| eyre!("Cannot read daemon configuration: {error}")))
                 .and_then(|bytes| private_file(&staged_config, &bytes))
+                .and_then(|()| stage_environment(config, &directory))
                 .and_then(|()| ensure_token(&data));
             match staged {
                 | Err(error) => {
@@ -330,6 +331,17 @@ fn stage_archive(bundle: &Path, destination: &Path, version: &str) -> Result<()>
                     .and_then(|_| extract_verified(&mut archive, destination.parent().unwrap_or_else(|| Path::new("."))))
             })
     })
+}
+/// Copy the `.env` file beside `config`, if there is one. acornd and its services look for it beside their own copy of the configuration.
+pub(super) fn stage_environment(config: &Path, directory: &Path) -> Result<()> {
+    let source = config.with_file_name(".env");
+    if source.is_file() {
+        fs::read(&source)
+            .map_err(|error| eyre!("Cannot read {}: {error}", source.display()))
+            .and_then(|bytes| private_file(&directory.join(".env"), &bytes))
+    } else {
+        Ok(())
+    }
 }
 fn version_from_name(path: &Path) -> Result<String> {
     path.file_name()

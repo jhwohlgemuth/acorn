@@ -3,7 +3,8 @@ extern crate alloc;
 
 use acorn_store::daemon::{DaemonStore, StoreError};
 use alloc::sync::Arc;
-pub use config::{BindSettings, ConfigError, DaemonConfig, JobConfig, Jobs, TlsSettings};
+use assistant::{Launcher, RestartLimits, Supervisor};
+pub use config::{AssistantSettings, BindSettings, ConfigError, DaemonConfig, JobConfig, Jobs, TlsSettings};
 use control::JobControl;
 use core::future::Future;
 pub use install::{TargetPathError, TargetPaths};
@@ -19,6 +20,7 @@ use tracing::info;
 #[cfg(windows)]
 use tracing::warn;
 
+pub mod assistant;
 pub mod config;
 pub mod control;
 pub mod install;
@@ -84,6 +86,9 @@ pub enum DaemonError {
     /// The scheduler or worker failed.
     #[error(transparent)]
     Scheduler(#[from] SchedulerError),
+    /// The assistant service supervisor panicked.
+    #[error("daemon assistant supervisor panicked")]
+    SupervisorPanicked,
     /// The scheduler thread panicked.
     #[error("daemon scheduler thread panicked")]
     WorkerPanicked,
@@ -160,7 +165,6 @@ fn read_token(path: &Path) -> DaemonResult<String> {
                 .and_then(|_| token_value(&contents))
         })
 }
-
 async fn run_composed<F>(
     config: DaemonConfig,
     config_path: PathBuf,
@@ -177,6 +181,7 @@ where
     match server {
         | Err(error) => Err(error),
         | Ok(server) => {
+            let launcher = Launcher::new(binary.clone(), config_path.clone());
             let (scheduler, handle) = Scheduler::new(config.jobs().to_vec(), Arc::clone(&store), binary, RunLimits::default());
             let (ready_sender, ready_receiver) = oneshot::channel();
             let (ended_sender, ended_receiver) = oneshot::channel();
@@ -194,7 +199,10 @@ where
                     .and_then(|result| result.map_err(DaemonError::from))
                     .and(Err(DaemonError::WorkerStoppedBeforeReady)),
                 | Ok(()) => {
-                    let registry = JobControl::new(config_path, config, handle.clone(), store).registry();
+                    let (supervisor, assistant) = Supervisor::new(launcher, RestartLimits::default());
+                    assistant.apply(config.assistant());
+                    let supervision = tokio::spawn(supervisor.run());
+                    let registry = JobControl::new(config_path, config, handle.clone(), assistant.clone(), store).registry();
                     let served = match registry {
                         | Err(error) => Err(DaemonError::Service(error)),
                         | Ok(registry) => {
@@ -225,11 +233,14 @@ where
                         }
                     };
                     handle.stop();
+                    assistant.shutdown();
+                    let supervised = supervision.await.map_err(|_| DaemonError::SupervisorPanicked);
                     worker
                         .await
                         .map_err(|_| DaemonError::WorkerPanicked)
                         .and_then(|result| result.map_err(DaemonError::from))
                         .and(served)
+                        .and(supervised)
                 }
             }
         }

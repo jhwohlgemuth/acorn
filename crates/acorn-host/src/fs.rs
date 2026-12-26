@@ -21,11 +21,17 @@ use thiserror::Error;
 #[cfg(feature = "selected-folder")]
 #[path = "selected_folder.rs"]
 mod selected_folder;
+
+/// Largest text file saved after a review, in bytes.
+const REVIEWED_LIMIT: usize = 2 * 1024 * 1024;
 /// Compatibility name for consumers that prefer the explicit type name.
 pub type TemporaryDirectory = TempDir;
 /// Failure from a native filesystem operation.
 #[derive(Debug, Error)]
 pub enum FsError {
+    /// A destination no longer holds the text that was reviewed.
+    #[error("file contents differ from the reviewed text: {0:?}")]
+    Changed(PathBuf),
     /// A path is empty after lexical normalization.
     #[error("safe path cannot be empty")]
     EmptySafePath,
@@ -422,6 +428,65 @@ pub fn write_bytes(path: impl AsRef<Path>, content: &[u8]) -> Result<(), FsError
             path: path.to_path_buf(),
             source,
         })
+}
+/// Save `content` at a user-selected destination, without losing changes made there since the review.
+///
+/// `original` is the hexadecimal SHA-256 of the reviewed text.
+/// An existing file is replaced only while it still holds that text, and it keeps its permissions and byte order mark. Returns whether a file was replaced.
+pub fn write_reviewed(path: impl AsRef<Path>, content: &str, original: &str) -> Result<bool, FsError> {
+    const MARK: &str = "\u{feff}";
+    let path = path.as_ref();
+    let changed = || FsError::Changed(path.to_path_buf());
+    let failed = |source: io::Error| FsError::Io {
+        path: path.to_path_buf(),
+        source,
+    };
+    let staged = |mark: &str| {
+        let file = tempfile::NamedTempFile::new_in(SafePath::parent_or_current(path)).and_then(|mut file| {
+            file.write_all(mark.as_bytes())
+                .and_then(|()| file.write_all(content.as_bytes()))
+                .and_then(|()| file.as_file().sync_all())
+                .map(|()| file)
+        });
+        file.map_err(failed)
+    };
+    let reviewed = || {
+        let text = read_text_bounded(path, REVIEWED_LIMIT).map_err(|why| match why {
+            | FsError::Io { source, .. } if source.kind() == io::ErrorKind::InvalidData => changed(),
+            | other => other,
+        });
+        text.and_then(|text| {
+            let (mark, text) = text.strip_prefix(MARK).map_or(("", text.as_str()), |text| (MARK, text));
+            let digest = HEXLOWER.encode(ring::digest::digest(&SHA256, text.as_bytes()).as_ref());
+            (digest == original).then_some(mark).ok_or_else(changed)
+        })
+    };
+    let create = || {
+        staged("").and_then(|file| {
+            let created = file.persist_noclobber(path).map(|_| false).map_err(|why| why.error);
+            created.map_err(|why| {
+                if why.kind() == io::ErrorKind::AlreadyExists {
+                    changed()
+                } else {
+                    failed(why)
+                }
+            })
+        })
+    };
+    let replace = |permissions: std::fs::Permissions| {
+        let ready = reviewed().and_then(staged);
+        let ready = ready.and_then(|file| file.as_file().set_permissions(permissions).map(|()| file).map_err(failed));
+        // Writing takes time, so look again right before the replacement.
+        let checked = ready.and_then(|file| reviewed().map(|_| file));
+        checked.and_then(|file| file.persist(path).map(|_| true).map_err(|why| failed(why.error)))
+    };
+    match path.symlink_metadata() {
+        | Ok(metadata) if metadata.is_file() && metadata.permissions().readonly() => Err(failed(io::ErrorKind::PermissionDenied.into())),
+        | Ok(metadata) if metadata.is_file() => replace(metadata.permissions()),
+        | Ok(_) => Err(FsError::UnsafeDestination(path.to_path_buf())),
+        | Err(why) if why.kind() == io::ErrorKind::NotFound => create(),
+        | Err(why) => Err(failed(why)),
+    }
 }
 /// Atomically save UTF-8 text at a user-selected destination.
 pub fn write_text(path: impl AsRef<Path>, content: &str) -> Result<(), FsError> {

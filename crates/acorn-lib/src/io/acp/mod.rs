@@ -12,11 +12,13 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use std::{
     ffi::OsString,
+    fs, io,
     path::{Path, PathBuf},
 };
 
 mod client;
 mod installation;
+mod process;
 
 /// Static launch profile implemented by a supported ACP agent.
 pub trait AgentProfile: Sized {
@@ -24,6 +26,8 @@ pub trait AgentProfile: Sized {
     const ACP_ARGUMENTS: &'static [&'static str];
     /// Software identity used as the stable agent identifier.
     const AGENT: Software;
+    /// Changes that leave the agent without tools.
+    const CONTENT_ONLY: ContentOnly = ContentOnly::UNCHANGED;
     /// Environment overrides supplied to the ACP process.
     const ENVIRONMENT: &'static [(&'static str, &'static str)] = &[];
     /// Software identity used as the default executable.
@@ -34,6 +38,26 @@ pub trait AgentProfile: Sized {
     const SESSION_POLICY: SessionPolicy = SessionPolicy::ClientPermissions;
     /// Arguments used by the read-only installation version probe.
     const VERSION_ARGUMENTS: &'static [&'static str] = &["--version"];
+    /// Build configuration for an agent that answers from supplied content alone, in a private `working_directory`.
+    ///
+    /// The agent's own settings turn its tools off, because an agent may read files without asking for permission.
+    /// The agent settings file is written to `working_directory`, so that directory must not be a project.
+    fn content_only_config(executable: Option<PathBuf>, working_directory: PathBuf) -> io::Result<AgentProcessConfig> {
+        let written = match Self::CONTENT_ONLY.settings_file {
+            | Some((name, contents)) => fs::write(working_directory.join(name), contents),
+            | None => Ok(()),
+        };
+        written.map(|()| {
+            let environment = Self::ENVIRONMENT.iter().chain(Self::CONTENT_ONLY.environment).copied();
+            AgentProcessConfig {
+                content_only: true,
+                minimum_version: Self::CONTENT_ONLY.minimum_version,
+                session_policy: Self::CONTENT_ONLY.session_policy.unwrap_or(Self::SESSION_POLICY),
+                ..Self::process_config(executable, working_directory)
+            }
+            .with_environment(environment)
+        })
+    }
     /// Build immutable process configuration from this launch profile.
     fn process_config(executable: Option<PathBuf>, working_directory: PathBuf) -> AgentProcessConfig {
         let config = AgentProcessConfig::new(
@@ -139,6 +163,16 @@ pub enum Error {
         /// Agent identifier.
         agent_id: String,
     },
+    /// The agent is too old for its tools to be turned off.
+    #[error("ACP agent '{agent_id}' must be version {minimum} or later, but reports '{version}'")]
+    Outdated {
+        /// Agent identifier.
+        agent_id: String,
+        /// Oldest version that can run without tools.
+        minimum: SemanticVersion,
+        /// Version output reported by the executable.
+        version: String,
+    },
     /// A requested tool permission was denied by the request policy.
     #[error("ACP agent '{agent_id}' requested a permission denied by policy")]
     PermissionDenied {
@@ -177,6 +211,12 @@ pub enum Error {
         /// Timeout applied to the operation.
         timeout: Duration,
     },
+    /// An agent restricted to supplied content used a tool.
+    #[error("ACP agent '{agent_id}' used a tool although its tools are turned off")]
+    ToolUsed {
+        /// Agent identifier.
+        agent_id: String,
+    },
     /// The version command failed or emitted no usable output.
     #[error("ACP agent '{agent_id}' version probe failed — {message}")]
     VersionProbe {
@@ -202,6 +242,8 @@ pub enum SessionPolicy {
     ClientPermissions,
     /// Require Claude Plan mode and disable tools and settings sources.
     ClaudeContentOnly,
+    /// Ask Codex to keep the session out of its history.
+    CodexEphemeral,
 }
 /// Successful read-only installation and version preflight.
 #[derive(Clone, Debug, Eq, JsonSchema, PartialEq, Serialize)]
@@ -226,6 +268,9 @@ pub struct AgentProcessConfig {
     /// Stable agent identifier used in requests and provenance.
     #[builder(into)]
     agent_id: String,
+    /// Whether a reply is refused when the agent used a tool.
+    #[builder(default)]
+    content_only: bool,
     /// Environment overrides supplied to the child process.
     #[builder(default)]
     #[with(skip)]
@@ -236,6 +281,8 @@ pub struct AgentProcessConfig {
     /// Guidance appended when the configured executable cannot be found.
     #[builder(default)]
     missing_executable_help: &'static str,
+    /// Oldest accepted agent version.
+    minimum_version: Option<SemanticVersion>,
     /// Maximum permission policy granted to the child process.
     #[builder(default = InferencePermissionPolicy::DenyMutation)]
     permission_policy: InferencePermissionPolicy,
@@ -249,6 +296,9 @@ pub struct AgentProcessConfig {
     #[builder(default = args!["--version"])]
     #[with(skip)]
     version_arguments: Vec<OsString>,
+    /// Inherited variables that the child process does not receive.
+    #[builder(default)]
+    withheld_variables: Vec<OsString>,
     /// Working directory supplied as the ACP session root.
     #[builder(into)]
     working_directory: PathBuf,
@@ -270,6 +320,18 @@ pub struct Claude;
 /// Codex ACP launch profile backed by the `codex-acp` adapter.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Codex;
+/// Launch changes that leave an agent without tools, for answers drawn from supplied content alone.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ContentOnly {
+    /// Environment overrides added to the profile's own.
+    pub environment: &'static [(&'static str, &'static str)],
+    /// Oldest agent version that honors these changes.
+    pub minimum_version: Option<SemanticVersion>,
+    /// Session policy that replaces the profile's own.
+    pub session_policy: Option<SessionPolicy>,
+    /// Name and contents of a settings file for the working directory.
+    pub settings_file: Option<(&'static str, &'static str)>,
+}
 /// OpenCode ACP launch profile.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct OpenCode;
@@ -388,14 +450,45 @@ impl AgentProfile for Claude {
 impl AgentProfile for Codex {
     const ACP_ARGUMENTS: &'static [&'static str] = &[];
     const AGENT: Software = Software::Codex;
+    const CONTENT_ONLY: ContentOnly = ContentOnly {
+        environment: &[("CODEX_CONFIG", include_str!("codex.json")), ("NO_BROWSER", "1")],
+        minimum_version: Some(SemanticVersion {
+            major: 2,
+            minor: 17,
+            patch: 0,
+        }),
+        session_policy: Some(SessionPolicy::CodexEphemeral),
+        settings_file: None,
+    };
     const ENVIRONMENT: &'static [(&'static str, &'static str)] = &[("INITIAL_AGENT_MODE", "read-only")];
     const EXECUTABLE: Software = Software::CodexAcp;
     const MISSING_EXECUTABLE_HELP: &'static str = "\nInstall it with `npm install -g @agentclientprotocol/codex-acp` and ensure `codex-acp` is on PATH. The global install does not require `npx`. If npm is unavailable, install Node.js/npm or download a standalone binary from https://github.com/agentclientprotocol/codex-acp/releases.";
 }
+impl ContentOnly {
+    /// No changes, for an agent whose session policy already leaves it without tools.
+    pub const UNCHANGED: Self = Self {
+        environment: &[],
+        minimum_version: None,
+        session_policy: None,
+        settings_file: None,
+    };
+}
 impl AgentProfile for OpenCode {
     const ACP_ARGUMENTS: &'static [&'static str] = &["acp"];
     const AGENT: Software = Software::OpenCode;
+    const CONTENT_ONLY: ContentOnly = ContentOnly {
+        environment: &[],
+        minimum_version: Some(SemanticVersion {
+            major: 2,
+            minor: 2,
+            patch: 6,
+        }),
+        session_policy: None,
+        settings_file: Some(("opencode.json", include_str!("opencode.json"))),
+    };
     const EXECUTABLE: Software = Software::OpenCode;
+    const MISSING_EXECUTABLE_HELP: &'static str =
+        "\nInstall it from https://opencode.ai and sign in with `opencode auth login`. Ensure `opencode` is on PATH.";
 }
 
 #[cfg(test)]

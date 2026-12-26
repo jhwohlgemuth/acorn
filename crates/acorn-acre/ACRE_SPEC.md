@@ -180,6 +180,7 @@ Attribute names are `snake_case` in every format: JSON, JSONC, and YAML serializ
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `schemaVersion` | string | ACRE schema version. The only supported explicit value is `2.0.0`; omission also resolves to `2.0.0`. |
+| `assistant` | object | Settings of Oakley's assistant service, started by `acorn serve assistant` or acornd. |
 | `buckets` | array | Research-activity collections that ACORN can import or download. Entries may be concise source strings or detailed bucket objects. |
 | `config` | object | Output targets for synchronizing downloaded models into llama-swap, OpenCode, VS Code, and Goose. |
 | `endpoints` | array | Named HTTP API endpoints and templated resources available to ACORN integrations. |
@@ -221,6 +222,23 @@ A detailed bucket has these attributes:
 A detailed bucket with any other attribute is rejected.
 
 A repository object uses `provider` (`git`, `github`, `gitlab`, `huggingface`, or `oci`) and `location`. `location` may be a string or an object containing `scheme`, `uri`, and optional `revision`. GitLab sources may add numeric `id`; OCI sources may add a named `registry` profile.
+
+### `assistant`
+
+Settings of the service that lets Oakley answer in the browser workspace. `acorn serve assistant` and acornd read the same section. Versions up to 0.9.0 reject a document that has it.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `origins` | No | Exact browser origins that may call the service: HTTPS, or HTTP on this computer. No path. The default is the published web app, `https://www.jasonwohlgemuth.com`. |
+| `bind` | No | Address to listen on, with a literal IP address. The default is `127.0.0.1:8787`. |
+| `provider` | No | `openai-compatible` accepts `baseUrl` (HTTPS, or HTTP on this computer), `model` and `key`. The default is `llama3.1:8b` in Ollama at `http://127.0.0.1:11434/v1`; another `baseUrl` requires `model`. `{ "type": "acp", "agent": "claude" }` answers through an agent installed beside the service: `claude`, `codex` or `opencode`, with an optional `executable` and `model`. `{ "type": "fixture" }` gives fixed test replies. |
+| `privacyNotice` | No | Up to 512 characters that replace the notice users see before they allow messages. The default says where messages go, naming the provider's host or the agent. |
+| `access` | No | Source of the access bearer that Oakley asks for. Without it, the service makes one on its first start and keeps it in ACORN's data directory. |
+| `limits` | No | `sessionSeconds` (60–1800), `deadlineMs` (100–60000), `maxSessions` (1–10000), and `sessionRate` and `accessRate` (1–1000 a minute). |
+
+`provider.key` and `access` each name exactly one source: `{ "file": "~/.config/acorn/provider.key" }` or `{ "env": "${PROVIDER_KEY}" }`. An inline secret is an error.
+
+`daemon.assistant` tells acornd to run the service. `enabled` turns it on, with the defaults above when there is no `assistant` section; `restart` is `on-failure`, the default, or `never`.
 
 ### `config`
 

@@ -721,6 +721,7 @@ fn run_command(args: &Arguments, offline: bool, config: &DatabaseConfig, threads
         }),
         | Some(Commands::Say { text, wrap }) => say::run(text, usize::from(*wrap)),
         | Some(Commands::Serve { command, .. }) => match command {
+            | Some(ServeCommands::Assistant(arguments)) => with_runtime(serve::assistant::run(arguments, offline)),
             | Some(ServeCommands::Bot(args)) => with_runtime(async {
                 let bind = args.common.bind_address();
                 let target = ContainerTarget::from_args(args.target.host.clone(), args.target.context.clone());

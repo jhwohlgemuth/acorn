@@ -1,6 +1,6 @@
 //! Non-Needle check suggestions projected into reviewed copies, never executable actions.
 use super::super::AskAgent;
-use super::{command, loopback, private_directory, redact, verify, Endpoint, EndpointMode};
+use super::{command, exact_origin, private_directory, redact, verify, Endpoint, EndpointMode};
 use crate::command::local::validate_vale;
 use crate::fs::TempDir;
 use acorn_cmd::{runtime::CommandSpec, CancellationToken, CaptureLimits, ExecutionOptions};
@@ -233,13 +233,16 @@ impl<'a> Provider<'a> {
     fn validate(self) -> Result<(), String> {
         match self {
             | Self::Acp(_) => Ok(()),
-            | Self::Endpoint(endpoint, secret) => endpoint.validate().and_then(|()| endpoint.url()).and_then(|url| {
-                if !loopback(&url) && secret.is_none_or(str::is_empty) {
-                    Err("A remote endpoint requires a saved credential for its exact origin and profile".into())
-                } else {
-                    Ok(())
-                }
-            }),
+            | Self::Endpoint(endpoint, secret) => {
+                let origin = endpoint.validate().and_then(|()| exact_origin(&endpoint.origin));
+                origin.and_then(|origin| {
+                    if origin.is_non_loopback_http_or_https() && secret.is_none_or(str::is_empty) {
+                        Err("A remote endpoint requires a saved credential for its exact origin and profile".into())
+                    } else {
+                        Ok(())
+                    }
+                })
+            }
         }
     }
 }

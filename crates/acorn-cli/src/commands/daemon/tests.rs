@@ -1,8 +1,11 @@
-use super::run;
+use super::{has_assistant, run, settled, ASSISTANT_WAIT};
 #[cfg(unix)]
 use super::{local_client, read_token};
 use crate::cli::{arguments::DaemonCommand, Arguments, Commands};
+use acorn_daemon::assistant::RestartLimits;
 use clap::Parser;
+use core::time::Duration;
+use serde_json::json;
 
 #[tokio::test]
 async fn test_absent_config_reports_failure_without_token() {
@@ -12,6 +15,21 @@ async fn test_absent_config_reports_failure_without_token() {
     let error = run(&command, None, false).await.unwrap_err().to_string();
     assert!(!error.is_empty());
     assert!(!error.contains("Bearer"));
+}
+#[test]
+fn test_assistant_is_reported_or_the_configuration_is_blamed() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("acorn.jsonc");
+    let missing = has_assistant(Some(&path)).unwrap_err().to_string();
+    assert!(missing.contains("--config"), "{missing}");
+    let mentions = |document: serde_json::Value| {
+        std::fs::write(&path, document.to_string()).unwrap();
+        has_assistant(Some(&path))
+    };
+    assert!(mentions(json!({"daemon": {"assistant": {"enabled": true}}, "assistant": {"origins": ["https://example.org"]}})).unwrap());
+    assert!(!mentions(json!({"daemon": {}})).unwrap());
+    let other = mentions(json!({})).unwrap_err().to_string();
+    assert!(other.contains("no daemon section"), "{other}");
 }
 #[cfg(windows)]
 #[tokio::test]
@@ -57,6 +75,7 @@ fn test_parses_local_lifecycle_and_job_commands() {
         vec!["acorn", "daemon", "stop"],
         vec!["acorn", "daemon", "restart"],
         vec!["acorn", "daemon", "service-status"],
+        vec!["acorn", "daemon", "service-status", "--config", "local.jsonc"],
         vec!["acorn", "daemon", "list"],
         vec!["acorn", "daemon", "status", "job"],
         vec!["acorn", "daemon", "history", "job", "--limit", "10"],
@@ -117,6 +136,32 @@ fn test_parses_remote_daemon_commands() {
         "https://example.org",
     ])
     .is_err());
+}
+#[test]
+fn test_settled_outlasts_the_daemon_and_an_agent_version_check() {
+    let ready = RestartLimits::default().ready;
+    assert!(ready >= Duration::from_secs(20), "an agent may take ten seconds to report its version");
+    assert!(ASSISTANT_WAIT > ready);
+}
+#[tokio::test]
+async fn test_settled_waits_only_while_the_service_is_starting() {
+    let mut states = ["starting", "starting", "failed", "running"].into_iter();
+    let status = settled(|| {
+        let state = states.next();
+        async move { Ok(json!({ "state": state })) }
+    });
+    assert_eq!(status.await.unwrap(), json!({"state": "failed"}));
+}
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn test_staged_release_keeps_the_deployment_environment() {
+    let (source, bare, release) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let staged = release.path().join(".env");
+    super::install::stage_environment(&bare.path().join(".acorn.jsonc"), release.path()).unwrap();
+    assert!(!staged.exists(), "the file is optional");
+    std::fs::write(source.path().join(".env"), "PROVIDER_KEY=key\n").unwrap();
+    super::install::stage_environment(&source.path().join(".acorn.jsonc"), release.path()).unwrap();
+    assert_eq!(std::fs::read_to_string(staged).unwrap(), "PROVIDER_KEY=key\n");
 }
 #[cfg(unix)]
 #[test]

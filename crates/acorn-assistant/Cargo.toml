@@ -1,0 +1,68 @@
+[package]
+edition = "2021"
+exclude.workspace = true
+name = "acorn-assistant"
+version.workspace = true
+readme = "README.md"
+description = "Browser assistant service for Oakley: portable wire contract, proposal checks, and an optional HTTP host"
+categories = ["no-std", "web-programming::http-server"]
+authors.workspace = true
+documentation.workspace = true
+keywords = ["assistant", "inference", "no-std", "research", "service"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+acorn-acre = { workspace = true, features = ["std"], optional = true }
+acorn-analysis = { workspace = true, optional = true }
+acorn-core = { workspace = true }
+acorn-schema = { workspace = true, features = ["alloc"], optional = true }
+axum = { workspace = true, features = ["json"], optional = true }
+data-encoding = { workspace = true, optional = true }
+futures = { workspace = true, optional = true }
+hyper = { version = "1.10.1", features = ["http1", "server"], default-features = false, optional = true }
+hyper-util = { version = "0.1.20", features = ["server", "server-graceful", "service", "tokio"], default-features = false, optional = true }
+reqwest = { version = "0.13.2", features = ["json", "rustls"], default-features = false, optional = true }
+ring = { version = "0.17.14", optional = true }
+secrecy = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true, optional = true }
+strum = { workspace = true }
+thiserror = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"], optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+jsonschema = { workspace = true }
+reqwest = { version = "0.13.2", features = ["stream"], default-features = false }
+serde_json = { workspace = true, features = ["std"] }
+temp-env = "0.3.6"
+tempfile = "3"
+tokio = { workspace = true, features = ["io-util", "test-util"] }
+tracing-subscriber = { workspace = true, features = ["fmt"] }
+
+[features]
+default = ["std"]
+alloc = ["dep:acorn-analysis", "acorn-analysis/alloc", "acorn-core/alloc", "serde/alloc", "dep:serde_json", "serde_json/alloc"]
+server = [
+  "std",
+  "dep:acorn-acre",
+  "dep:acorn-schema",
+  "acorn-schema/std",
+  "dep:axum",
+  "dep:data-encoding",
+  "dep:futures",
+  "dep:hyper",
+  "dep:hyper-util",
+  "dep:reqwest",
+  "dep:ring",
+  "dep:secrecy",
+  "dep:thiserror",
+  "dep:tokio",
+  "dep:tracing",
+]
+std = ["alloc", "acorn-core/std", "serde/std", "serde_json/std"]
+
+[lints]
+workspace = true

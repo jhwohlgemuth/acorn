@@ -64,6 +64,11 @@ pub(crate) async fn ask_desktop(request: &serde_json::Value) -> Result<serde_jso
     .await
     .and_then(identity)
 }
+/// Sends one request to the user-configured assistant service through ACORN Desktop; `Ok` holds `{status, body}`.
+pub(crate) async fn ask_desktop_service(request: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let eval = bound_channel("ask_desktop_service", js_file!("assistant-desktop.js", ()));
+    native_reply(eval, request).await
+}
 /// Sends one request to the user-configured assistant service; `Ok` holds `{status, body}`.
 pub(crate) async fn ask_service(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("ask_service", js_file!("assistant-fetch.js", ()));
@@ -941,6 +946,16 @@ pub(crate) async fn save_dashboard_layout(layout: &TileLayout) -> Result<bool, S
 pub(crate) async fn save_desktop_credential(request: &serde_json::Value) -> Result<serde_json::Value, String> {
     let eval = bound_channel("save_desktop_credential", js_file!("desktop-credential-save.js", ()));
     native_reply(eval, request).await
+}
+/// Saves an approved draft where the user chooses. `Ok` holds whether that replaced a file, or nothing when the user cancelled.
+pub(crate) async fn save_desktop_draft(content: &str, filename: &str, original: &str) -> Result<Option<bool>, String> {
+    let request = serde_json::json!({ "content": content, "filename": filename, "original": original });
+    query::<Result<Option<bool>, String>>(
+        "save_desktop_draft",
+        js!("try { return {Ok: await window.__TAURI__.core.invoke('save_draft', {request})}; } catch (error) { return {Err: String(error)}; }"),
+    )
+    .await
+    .and_then(identity)
 }
 pub(crate) async fn save_desktop_export(id: u64) -> Result<bool, String> {
     query::<Result<bool, String>>(

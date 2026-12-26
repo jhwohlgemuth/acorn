@@ -1002,6 +1002,24 @@ impl MimeType {
             | _ => Err(format!("{} front matter is not supported", self.file_type_ref())),
         }
     }
+    /// Name of the document format that Oakley can suggest changes to, or `None` for every other type.
+    /// ### Example
+    /// ```rust
+    /// use acorn_core::util::MimeType;
+    ///
+    /// assert_eq!(MimeType::from("activity.zonf").document_format(), Some("zon"));
+    /// assert_eq!(MimeType::from("Cargo.toml").document_format(), None);
+    /// ```
+    pub const fn document_format(&self) -> Option<&'static str> {
+        match self {
+            | Self::Json => Some("json"),
+            | Self::Jsonc => Some("jsonc"),
+            | Self::Markdown => Some("markdown"),
+            | Self::Yaml => Some("yaml"),
+            | Self::Zon => Some("zon"),
+            | _ => None,
+        }
+    }
     /// Encode a JSON value as front matter in this format.
     /// ### Note
     /// TOML front matter omits null values; see [`encode_toml_value`]. Types other than

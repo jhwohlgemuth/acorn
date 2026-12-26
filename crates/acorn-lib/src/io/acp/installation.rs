@@ -4,10 +4,9 @@ use acorn_cmd::{find_executable, CommandOutput, CommandSpec};
 use acorn_core::{util::SemanticVersion, validation::ValidationError};
 use acorn_schema::validation::{Validate, ValidationReport};
 use core::time::Duration;
-use std::{fs::canonicalize, io, path::PathBuf};
+use std::{env, ffi::OsString, fs::canonicalize, io, path::PathBuf};
 
 const VERSION_PROBE_LIMIT: Duration = Duration::from_secs(10);
-
 impl AgentProcessConfig {
     /// Resolve the configured executable and run its version command.
     pub fn check_installation(&self) -> Result<AgentInstallation, Error> {
@@ -18,15 +17,23 @@ impl AgentProcessConfig {
             })
             .and_then(|()| self.resolve_executable())
             .and_then(|executable| self.probe_version(executable))
+            .and_then(|installation| self.require_version(installation))
     }
     fn probe_version(&self, executable: PathBuf) -> Result<AgentInstallation, Error> {
         let timeout = self.timeout.min(VERSION_PROBE_LIMIT);
-        let command = self.environment.iter().fold(
-            CommandSpec::new(executable.as_os_str())
-                .args(self.version_arguments.iter().cloned())
-                .current_dir(self.working_directory.clone()),
-            |command, (key, value)| command.env(key.clone(), value.clone()),
-        );
+        let is_withheld = |name: &OsString| {
+            self.withheld_variables.iter().any(|withheld| match cfg!(windows) {
+                | true => name.eq_ignore_ascii_case(withheld),
+                | false => name == withheld,
+            })
+        };
+        let inherited = env::vars_os().filter(|(name, _)| !is_withheld(name));
+        let command = CommandSpec::new(executable.as_os_str())
+            .args(self.version_arguments.iter().cloned())
+            .current_dir(self.working_directory.clone())
+            .env_clear()
+            .envs(inherited)
+            .envs(self.environment.clone());
         match command.output_with_timeout(timeout) {
             | Err(why) if why.kind() == io::ErrorKind::TimedOut => Err(Error::VersionProbeTimeout {
                 agent_id: self.agent_id.clone(),
@@ -65,6 +72,19 @@ impl AgentProcessConfig {
                     }),
                 }
             }
+        }
+    }
+    fn require_version(&self, installation: AgentInstallation) -> Result<AgentInstallation, Error> {
+        let outdated = self
+            .minimum_version
+            .filter(|minimum| installation.version.is_none_or(|version| version < *minimum));
+        match outdated {
+            | Some(minimum) => {
+                let agent_id = self.agent_id.clone();
+                let version = installation.version_raw;
+                Err(Error::Outdated { agent_id, minimum, version })
+            }
+            | None => Ok(installation),
         }
     }
     fn resolve_executable(&self) -> Result<PathBuf, Error> {

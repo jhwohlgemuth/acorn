@@ -101,3 +101,11 @@ mod inline_tests {
     #[test]
     fn test_ok() { let v = Some(1).unwrap(); let r: Result<u8, u8> = Ok(1); r?; println!("{v}"); }
 }
+#[derive(Default)]
+enum DefaultLast {
+    A,
+    #[default]
+    B,
+}
+#[derive(Default)]
+enum DefaultFirst { #[default] B, A }

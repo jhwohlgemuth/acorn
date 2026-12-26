@@ -14,12 +14,13 @@ use crate::standard::rads::aspect::data::Modality;
 use crate::OneOrMany;
 use acorn_core::{util::MarkdownSupport, Noul};
 
-fn all_known_assets() -> [PromptFileAsset; 8] {
+fn all_known_assets() -> [PromptFileAsset; 9] {
     [
         PromptFileAsset::Eli5,
         PromptFileAsset::ExtractClaim,
         PromptFileAsset::FindGaps,
         PromptFileAsset::MetadataChat,
+        PromptFileAsset::Oakley,
         PromptFileAsset::SuggestFixes,
         PromptFileAsset::Summarize,
         PromptFileAsset::Teach,

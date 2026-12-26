@@ -1,6 +1,6 @@
 # Oakley assistant contract
 
-Status: frozen on 2026-12-13 as version 1. This is the wire contract between browser Oakley and the ACORN assistant service chosen in the [transport decision](transport-decision.md). [`bridge.schema.json`](bridge.schema.json) is its machine-readable form; when the two disagree, fix whichever is wrong in the same change. A breaking change needs a new path prefix (`/v2/`).
+Status: frozen on 2026-12-13 as version 1. This is the wire contract between browser Oakley and the ACORN assistant service chosen in the [transport decision](transport-decision.md). The reference implementation is `acorn serve assistant`, in the [`acorn-assistant`](../../acorn-assistant/README.md) crate; [`conformance.mjs`](conformance.mjs) checks a service against this contract. [`bridge.schema.json`](bridge.schema.json) is its machine-readable form; when the two disagree, fix whichever is wrong in the same change. A breaking change needs a new path prefix (`/v2/`).
 
 ## Rules that apply everywhere
 
@@ -20,8 +20,8 @@ Reply `201`:
 | --- | --- | --- |
 | `session` | 43 base64url characters | Opaque 256-bit session bearer. Page memory only. |
 | `expires_in` | integer, 60–1800 | Seconds until expiry if idle. |
-| `service.provider` | `"fixture"` or `"openai-compatible"` | Configured provider kind. |
-| `service.model` | 1–256 characters, no control characters | Configured model name. |
+| `service.provider` | `"acp"`, `"fixture"` or `"openai-compatible"` | Configured provider kind. `acp` is an agent installed beside the service, added on 2026-12-25; a browser built before then refuses to connect to it. |
+| `service.model` | 1–256 characters, no control characters | Configured model name. For `acp`, the agent's name, followed by the model in parentheses when one is configured. |
 | `service.data_handling` | 1–512 characters | Operator's statement of where messages go and how long the provider keeps them. Shown before consent. |
 
 Connecting sends no message and no file. Oakley shows `service` to the user before asking for consent.

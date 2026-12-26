@@ -14,7 +14,7 @@
 
 :seedling: ACORN is a collection of tools, libraries, and apps for validating research activity data (RAD), adding linked-data context, exporting records as PDF, PowerPoint, RevealJS presentations, CFF, Markdown, JSON, YAML, or ZON, and other research intelligence tasks. Records are portable files you can keep in version control and process locally.
 
-A browser workspace and a desktop app share the same tools, and they can also browse `.wiki` planning portfolios.
+A browser workspace and a desktop app share the same tools, and they can also browse `.wiki` planning portfolios. Oakley, the chat assistant in both, answers through a model or an installed Claude, Codex or OpenCode agent (Claude and Codex each need [an extra npm package](docs/src/learn/oakley.md#use-claude-codex-or-opencode)), which you choose when you run [`acorn serve assistant`](docs/src/cli-reference/commands/serve.md#oakleys-assistant-service).
 
 > [!NOTE]
 > **AI assistance disclosure, Level 4.** ACORN uses AI in accordance with [`VisidataMachineAssistanceLevel::Significant`](./crates/acorn-schema/src/standard/rads/aspect/mod.rs): humans author most project code, while AI tools may directly create or edit auxiliary files such as documentation and tests. Humans retain review and decision authority. AI-assisted contributions at this level must identify the model and version used and the responsible human operator in the contribution metadata.

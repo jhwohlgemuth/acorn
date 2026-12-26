@@ -1,12 +1,12 @@
 ---
 source: crates/acorn-schema/src/agent/tests/mod.rs
-assertion_line: 376
 expression: headers
 ---
 - "---\nname: eli5\nconfig:\n  temperature: 0.3\n  maxOutputTokens: 250\n  topK: 10"
 - "---\nname: extract-claim\nconfig:\n  temperature: 0.1\n  maxOutputTokens: 300\n  topK: 10"
 - "---\nname: find-gaps\nconfig:\n  temperature: 0.6\n  maxOutputTokens: 600\n  topK: 10"
 - "---\nname: metadata-chat\nconfig:\n  temperature: 0.1\n  maxOutputTokens: 500\ninput:"
+- "---\nname: oakley\nconfig:\n  maxOutputTokens: 4096\noutput:\n  format: json"
 - "---\nname: suggest-fixes\nconfig:\n  temperature: 0.1\n  maxOutputTokens: 300\ninput:"
 - "---\nname: summarize\nconfig:\n  temperature: 0.1\n  maxOutputTokens: 300\n  topK: 10"
 - "---\nname: teach\nconfig:\n  temperature: 0.5\n  maxOutputTokens: 500\n  topK: 10"

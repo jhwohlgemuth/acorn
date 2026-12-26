@@ -18,8 +18,9 @@ dialogs still need checks on the actual network.
 
 The development Tauri 2 application embeds the same Dioxus workspace as `acorn-web`.
 It is not yet a signed release. Native and browser manual acceptance is deferred
-at the owner's request; Windows has not been exercised. Linux build evidence is
-recorded in [acceptance/linux.md](acceptance/linux.md).
+at the owner's request. On Windows, only Oakley's assistant service has been accepted,
+on an unsigned package; see [acceptance/assistant.md](acceptance/assistant.md). Linux
+build evidence is recorded in [acceptance/linux.md](acceptance/linux.md).
 
 ## Build and run
 
@@ -95,7 +96,9 @@ use disposable containers; no user credentials are inspected or modified.
 ## Oakley chat
 
 Click Oakley, choose an installed and authenticated Claude, Codex or OpenCode ACP
-adapter, and explicitly allow transmission before sending a message. Sharing the
+adapter, and explicitly allow transmission before sending a message. Claude and Codex
+each need an extra npm package; the settings show the command, and so does
+[Chat with Oakley](../../docs/src/learn/oakley.md#use-claude-codex-or-opencode). Sharing the
 selected file is separately opt-in; its text and current portable validation
 findings are previewed. Changing the agent or shared content invalidates consent.
 Use Validate selected research activity to run the existing portable validator locally, then review and share its findings. Validation does not contact the agent.
@@ -112,10 +115,21 @@ clears the transcript and requires fresh sharing consent. Provider credentials
 are passed only through the native child environment and are redacted if echoed
 in a response.
 
-The native backend runs the fixed `acorn ask run metadata-chat` prompt using
-`DenyMutation`, the same grounded prompt used by terminal Ask. This MVP explains
-metadata and findings; it does not implement terminal slash commands, automatic
-fixes or the ACK CopilotKit reviewed-edit workflow. The Desktop page offers native checks separately.
+To get suggested changes that you can review, select **Service** and connect to an
+[assistant service](../acorn-web/assistant/README.md), such as `acorn serve assistant`
+on this computer. **Set up an assistant service** writes the command
+for a model provider or for Claude, Codex or OpenCode. Replies, consent
+and proposals work as in the browser: accepting a change edits only an unsaved draft.
+**Save draft** opens a native Save dialog, so you choose the file each time. An existing
+file is replaced only while it still holds the exact text Oakley reviewed. It keeps its
+permissions, and any other file is refused and left as it is. After replacing a file,
+the workspace shows the saved version; a new file leaves the workspace unchanged.
+With **Offline** on, only a service on this computer can be reached.
+
+The agent and endpoint connections run the fixed `acorn ask run metadata-chat` prompt using
+`DenyMutation`, the same grounded prompt used by terminal Ask. They explain
+metadata and findings; they do not implement terminal slash commands or suggest
+changes. The Desktop page offers native checks separately.
 No file paths, shell commands, argument vectors or executable selectors cross IPC.
 The closed command inventory is in the [capability matrix](acceptance/capability-matrix.md); all permissions are restricted to the bundled main window. Native dialogs own file selection; only a basename and bounded text return to the frontend. Exports use a native Save dialog and atomic replacement; cancellation preserves the current document. Installed adapter authentication stays in the native CLI environment.
 No provider is contacted merely by launching the application or opening chat.

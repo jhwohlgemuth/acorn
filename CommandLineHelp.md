@@ -63,6 +63,7 @@ This document contains the help content for the `acorn-cli` command-line program
 * [`acorn-cli swhid`↴](#acorn-cli-swhid)
 * [`acorn-cli skill`↴](#acorn-cli-skill)
 * [`acorn-cli serve`↴](#acorn-cli-serve)
+* [`acorn-cli serve assistant`↴](#acorn-cli-serve-assistant)
 * [`acorn-cli serve bot`↴](#acorn-cli-serve-bot)
 * [`acorn-cli serve grpc`↴](#acorn-cli-serve-grpc)
 * [`acorn-cli serve mcp`↴](#acorn-cli-serve-mcp)
@@ -121,7 +122,7 @@ This document contains the help content for the `acorn-cli` command-line program
 * `say` — Show Oakley saying the supplied text.
 * `swhid` — Calculate or verify a Software Hash Identifier (SWHID)
 * `skill` — Print the embedded ACORN skill path and copy agent instructions to clipboard
-* `serve` — Start a server (bot, MCP, etc.)
+* `serve` — Start a server (assistant, bot, MCP, etc.)
 * `sync` — Synchronize local inference configuration from ACORN model entries
 * `tui` — Launch the interactive terminal user interface (TUI)
 * `exec` — Execute constrained Rhai extensions
@@ -490,7 +491,7 @@ Manage the ACORN daemon and its configured jobs locally or over SSH
 * `start` — Start the registered user service
 * `stop` — Stop the registered user service
 * `restart` — Restart the registered user service
-* `service-status` — Show the user service manager's status
+* `service-status` — Show the user service manager's status, and the assistant service's state when acornd runs one
 * `list` — List configured daemon jobs
 * `status` — Show a job and its latest run
 * `history` — Show a job's recent runs
@@ -566,9 +567,13 @@ Restart the registered user service
 
 ## `acorn-cli daemon service-status`
 
-Show the user service manager's status
+Show the user service manager's status, and the assistant service's state when acornd runs one
 
-**Usage:** `acorn-cli daemon service-status`
+**Usage:** `acorn-cli daemon service-status [OPTIONS]`
+
+###### **Options:**
+
+* `--config <CONFIG>` — ACRE configuration path used to locate the local listener
 
 
 
@@ -2128,7 +2133,10 @@ Print the embedded ACORN skill path and copy agent instructions to clipboard
 
 ## `acorn-cli serve`
 
-Start a server (bot, MCP, etc.)
+Start a server (assistant, bot, MCP, etc.)
+
+    Start the assistant service for Oakley, with Ollama on this computer
+    $> acorn serve assistant
 
     Start a GitLab bot server
     $> acorn serve bot <project-id>
@@ -2140,10 +2148,70 @@ Start a server (bot, MCP, etc.)
 
 ###### **Subcommands:**
 
+* `assistant` — Assistant service for Oakley
 * `bot` — Webhook/API bot server that polls GitLab for merge request note events
 * `grpc` — Authenticated Protobuf/gRPC server
 * `mcp` — Model context protocol (MCP) server
 * `rpc` — Authenticated JSON-RPC HTTP server
+
+
+
+## `acorn-cli serve assistant`
+
+Assistant service for Oakley
+
+Answers through any provider with an OpenAI-compatible Chat Completions API, or through Claude, Codex or OpenCode installed on this
+computer. By default, it uses the llama3.1:8b model in Ollama and serves the published ACORN web app and ACORN Desktop.
+
+Settings come from the `assistant` section of the ACORN configuration, and each flag replaces the matching setting.
+A configuration that is only found in the current folder must be named before it may choose a program, a secret or a remote provider.
+Without `--access-file` or an `access` setting, the service creates a private access bearer and reuses it on later starts.
+On a terminal, it shows what to enter in Oakley's settings. Otherwise it writes a JSON line that reports the bound address.
+
+    Use the default model in Ollama
+    $> acorn serve assistant
+
+    Use the assistant section of a configuration file
+    $> acorn serve assistant .acorn.jsonc
+
+    Use Claude or Codex, which each need an extra npm package
+    $> acorn serve assistant --agent claude
+    $> acorn serve assistant --agent codex
+
+    Use OpenCode with a chosen model
+    $> acorn serve assistant --agent opencode --model anthropic/claude-sonnet-5-6
+
+    Use LM Studio on this computer
+    $> acorn serve assistant --base-url http://127.0.0.1:1234/v1 --model qwen3-8b
+
+    Use a hosted provider, with its key in a private file
+    $> acorn serve assistant --base-url https://models.example.org/v1 --model example-model --provider-key-file ~/.config/acorn/assistant-provider.key
+
+    Serve a page from another address
+    $> acorn serve assistant --origin http://localhost:8080
+
+    Try Oakley without a model
+    $> acorn serve assistant --provider fixture
+
+**Usage:** `acorn-cli serve assistant [OPTIONS] [CONFIG]`
+
+###### **Arguments:**
+
+* `<CONFIG>` — Configuration file with an `assistant` section. Without it, ACORN looks in the current folder, then uses acornd's configuration
+
+###### **Options:**
+
+* `--access-file <PATH>` — File holding the access bearer that Oakley's settings ask for
+* `--agent <AGENT>` — Answer through an agent installed on this computer, with its tools turned off: claude, codex or opencode
+* `--base-url <URL>` — Base URL of an OpenAI-compatible provider: HTTPS, or HTTP on this computer [default: http://127.0.0.1:11434/v1, Ollama]
+* `--bind <ADDRESS>` — Address to listen on [default: 127.0.0.1:8787]
+* `--executable <PATH>` — Path or command name of the agent's ACP program [default: claude-agent-acp, codex-acp or opencode]
+* `--model <MODEL>` — Model name sent to the provider or agent; required with --base-url [default: llama3.1:8b, or the agent's own choice]
+* `--origin <ORIGIN>` — Exact browser origin allowed to call the service; repeat for more [default: https://www.jasonwohlgemuth.com, the published web app]
+* `--print-access` — Print the access bearer first when standard output is not a terminal. A terminal always shows it
+* `--privacy-notice <TEXT>` — Replace the notice that Oakley shows before asking for consent. The default says where messages go, which is usually enough
+* `--provider <PROVIDER>` — Model provider: openai-compatible, acp for an installed agent, or fixture for fixed test replies [default: openai-compatible with --base-url, acp with --agent, or the configured one]
+* `--provider-key-file <PATH>` — File holding the provider key
 
 
 

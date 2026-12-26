@@ -86,7 +86,7 @@ pub trait ValidationReportExt {
     fn checks(self, uri: Option<String>) -> CheckBatch;
 }
 /// Various check categories available for validating research activity data
-#[derive(Clone, Debug, Default, Deserialize, Display, EnumIs, EnumIter, JsonSchema, PartialEq, Serialize, VariantNames)]
+#[derive(Clone, Debug, Default, Deserialize, Display, EnumIs, EnumIter, Eq, JsonSchema, PartialEq, Serialize, VariantNames)]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum CheckCategory {
@@ -126,7 +126,7 @@ pub enum CheckKind {
     Lifecycle,
 }
 /// Severity level of a check result
-#[derive(Clone, Debug, Default, Deserialize, Display, EnumIter, JsonSchema, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Display, EnumIter, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CheckSeverity {
     /// Hard error requiring immediate attention
@@ -142,6 +142,15 @@ pub enum CheckSeverity {
     /// Content issue that should be addressed
     #[display("warning")]
     Warning,
+}
+/// Whether a diagnostic came from parsing or validation.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DiagnosticKind {
+    /// The document could not be parsed.
+    Parse,
+    /// The document parsed and broke a rule.
+    Validation,
 }
 /// Data structure for holding the result of a schema validation check
 #[derive(Builder, Clone, Debug, With)]
@@ -195,6 +204,27 @@ pub struct Check {
 /// Ordered collection of analyzer checks.
 #[derive(Clone, Debug, Default)]
 pub struct CheckBatch(Vec<Check>);
+/// One diagnostic as Oakley shares it: the record the browser validator reports, without its free-form parameters.
+///
+/// `code` and `path` are required and may be null.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckDiagnostic {
+    /// Check category.
+    pub category: CheckCategory,
+    /// Rule code.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub code: Option<String>,
+    /// Whether parsing or validation produced the finding.
+    pub kind: DiagnosticKind,
+    /// Description of the finding.
+    pub message: String,
+    /// Location in the document.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub path: Option<String>,
+    /// Severity.
+    pub severity: CheckSeverity,
+}
 /// Additive issue counts for analyzer checks.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct CheckSummary {

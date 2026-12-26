@@ -530,7 +530,7 @@ body:has(.info-page[data-page=settings]) .fetch-notifications{display:none}
 .agent-links{display:flex;flex-wrap:wrap;gap:16px}
 .agent-links a{display:flex;align-items:center;gap:8px;font-size:12px}
 .agent-links img{border-radius:3px;flex:none}
-.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.technology-card,.agent-links,.skills-agent) img:is([data-mark=rust],[data-mark=codex],[data-mark=copilot],[data-mark=claude]){filter:invert(1)}
+.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) :is(.technology-card,.agent-links,.skills-agent,.oakley-setup-choices) img:is([data-mark=rust],[data-mark=codex],[data-mark=copilot],[data-mark=claude]){filter:invert(1)}
 .technology-card img[data-mark=dioxus-dark],.workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) .technology-card img[data-mark=dioxus]{display:none}
 .workspace:not([data-theme=light],[data-theme=retro],[data-theme=uswds]) .technology-card img[data-mark=dioxus-dark]{display:block}
 .ai-disclosure h2{margin:12px 0 8px;font-size:14px}
@@ -3055,15 +3055,18 @@ main{padding-inline:clamp(32px,3vw,80px)}
 .oakley-setup-choices{display:grid;gap:12px;padding-bottom:16px}
 .oakley-setup-choices>.choice-field{margin:0}
 .oakley-setup-choices .choice-bar button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.oakley-setup-choices :is(.provider-logo,.nav-icon){display:inline-flex;flex:none;width:16px;height:16px}
+.oakley-setup-choices :is(.provider-logo,.nav-icon,.choice-mark){display:inline-flex;flex:none;width:16px;height:16px}
 .provider-logo svg{width:100%;height:100%}
+@media(max-width:420px){.oakley-setup-choices .choice-bar button{gap:4px;padding-inline:2px}}
 .oakley-setup-choices .choice-control{width:100%}
-.oakley-setup-choices .choice-control .choice-bar{width:100%;grid-template-columns:repeat(var(--choice-count),minmax(0,1fr))}
+.oakley-setup-choices .choice-control:not([data-overflow=true]) .choice-bar{width:100%;grid-template-columns:repeat(var(--choice-count),minmax(0,1fr))}
 .oakley-setup-steps{display:grid;gap:16px;margin:0;padding:16px 0 0;border-top:1px solid var(--border);list-style:none;counter-reset:oakley-step}
 .oakley-setup-steps>li{position:relative;display:grid;gap:8px;min-width:0;padding-left:34px;counter-increment:oakley-step}
 .oakley-setup-steps>li::before{content:counter(oakley-step);position:absolute;top:0;left:0;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--link) 14%,transparent);color:var(--link);font-size:12px;font-weight:700}
 .oakley-setup-steps p{color:var(--text)}
 .oakley-settings .oakley-setup-steps pre{max-height:none;border:1px solid var(--border);border-radius:6px;background:var(--code);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.oakley-agent-setup{display:grid;gap:8px}
+.oakley-settings .oakley-agent-setup pre{max-height:none;border:1px solid var(--border);border-radius:6px;background:var(--code);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
 .oakley-setup-steps button{display:inline-flex;align-items:center;gap:6px;justify-self:start}
 .oakley-setup-note{padding-top:14px;color:var(--muted);font-size:11px}
 

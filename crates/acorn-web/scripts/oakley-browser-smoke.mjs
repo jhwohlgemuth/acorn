@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { dirname, extname, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { extname, resolve, sep } from 'node:path';
 import { chromium, webkit } from 'playwright';
+import { startAssistant } from './assistant-service.mjs';
 
 const root = resolve(process.argv[2] || 'target/dx/acorn-web/release/web/public');
 const output = resolve('target/oakley-browser-review');
@@ -20,14 +19,12 @@ const server = createServer(async (request, response) => {
 await mkdir(output, { recursive: true });
 await new Promise(ready => server.listen(0, '127.0.0.1', ready));
 const ACCESS = 'oakley-smoke-access-bearer-0123456789';
-const servicePort = 18000 + (process.pid % 1000);
-const serviceOrigin = `http://127.0.0.1:${servicePort}`;
-const serviceLogs = [];
-const service = spawn(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), '../assistant/server/main.ts')], {
-    env: { ...process.env, ACORN_ASSISTANT_ACCESS: ACCESS, ACORN_ASSISTANT_ORIGINS: `http://127.0.0.1:${server.address().port}`, ACORN_ASSISTANT_PORT: String(servicePort), ACORN_ASSISTANT_DEADLINE_MS: '7000' },
-    stdio: ['ignore', 'pipe', 'inherit'],
-});
-await new Promise((ready, fail) => { service.stdout.on('data', chunk => { serviceLogs.push(...String(chunk).trim().split('\n')); if (String(chunk).includes('listening')) ready(); }); service.on('exit', fail); });
+const service = await startAssistant({
+    access: ACCESS,
+    assistant: { origins: [`http://127.0.0.1:${server.address().port}`], provider: { type: 'fixture' }, limits: { deadlineMs: 7000 } },
+}).catch(error => { server.close(); throw error; });
+const serviceOrigin = service.origin;
+const serviceLogs = service.logs;
 try {
     for (const [engine, launcher] of [['chromium', chromium], ['webkit', webkit]].filter(([engine]) => !process.env.ACORN_BROWSER_ENGINE || process.env.ACORN_BROWSER_ENGINE === engine)) {
         const browser = await launcher.launch(engine === 'chromium' && process.env.ACORN_CHROMIUM_PATH ? { executablePath: process.env.ACORN_CHROMIUM_PATH } : {});
@@ -86,6 +83,62 @@ try {
             await panel.getByRole('button', { name: 'Clear conversation' }).click();
             assert.equal(await page.locator('#oakley-message').inputValue(), '');
             await openSettings();
+            const setup = oakley.locator('.oakley-service-examples');
+            const choose = (group, name) => setup.getByRole('group', { name: group, exact: true }).getByRole('button', { name, exact: true }).click();
+            const step = text => setup.locator('.oakley-setup-steps pre').filter({ hasText: text });
+            await setup.getByText('Set up an assistant service', { exact: true }).click();
+            const answers = await setup.getByRole('group', { name: 'Answer with', exact: true }).locator('.choice-bar button').allTextContents();
+            assert.deepEqual(answers.map(name => name.trim()), ['Ollama', 'LM Studio', 'Claude', 'Codex', 'OpenCode', 'Hosted']);
+            await choose('Answer with', 'Hosted');
+            await choose('Run with', 'acorn');
+            const command = await step('acorn serve assistant').textContent();
+            for (const part of [`--origin '${origin}'`, "--provider-key-file '<path to key file>'"]) assert.ok(command.includes(part), `The command has ${part}`);
+            const setupThemes = async host => {
+                for (const theme of ['light', 'grid', 'retro', 'dark']) {
+                    await page.evaluate(theme => window.acornChrome.theme.choose(theme), theme);
+                    await setup.screenshot({ path: resolve(output, `${engine}-setup-${host}-${theme}.png`) });
+                }
+            };
+            await setupThemes('acorn');
+            await choose('Answer with', 'Ollama');
+            assert.equal(await step('acorn serve assistant').textContent(), `acorn serve assistant --origin '${origin}'`, 'The default setup names only this page');
+            await setupThemes('ollama');
+            for (const [name, agent] of [['Claude', 'claude'], ['Codex', 'codex'], ['OpenCode', 'opencode']]) {
+                await choose('Answer with', name);
+                assert.equal(await step('acorn serve assistant').textContent(), `acorn serve assistant --agent ${agent} --origin '${origin}'`);
+                const packages = { claude: '@agentclientprotocol/claude-agent-acp', codex: '@agentclientprotocol/codex-acp' };
+                if (packages[agent]) assert.ok((await step('npm install -g').textContent()).startsWith(`npm install -g ${packages[agent]}\n`), `${name} names the package to install`);
+                else assert.equal(await step('npm install -g').count(), 0, `${name} needs no package`);
+                if (agent !== 'opencode') assert.equal(await setup.locator(`img[data-mark="${agent}"]`).evaluate(mark => mark.complete && mark.naturalWidth > 0), true, `${name} shows its mark`);
+            }
+            await setupThemes('agent');
+            const narrow = page.viewportSize();
+            const cut = () => setup.locator('.choice-bar button').evaluateAll(buttons => buttons.filter(button => button.scrollWidth > button.clientWidth + 1).map(button => button.textContent));
+            for (const width of [320, 390, 600, 768]) {
+                await page.setViewportSize({ width, height: 900 });
+                await page.waitForFunction(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
+                assert.equal(await setup.evaluate(element => element.scrollWidth <= element.clientWidth + 1), true, `The setup choices fit a ${width} px page`);
+                assert.deepEqual(await cut(), [], `Every setup choice shows its whole label at ${width} px`);
+            }
+            await page.setViewportSize({ width: 390, height: 900 });
+            await setup.screenshot({ path: resolve(output, `${engine}-setup-agent-narrow.png`) });
+            await page.setViewportSize(narrow);
+            await choose('Answer with', 'Hosted');
+            await choose('Run with', 'acornd');
+            await choose('Shell', 'macOS/Linux');
+            const configuration = JSON.parse(await step('"assistant"').textContent());
+            assert.deepEqual(configuration.assistant.origins, [origin]);
+            assert.deepEqual(configuration.assistant.provider.key, { file: '<path to key file>' });
+            assert.equal(configuration.assistant.access, undefined, 'The saved settings hold no access bearer');
+            assert.deepEqual(configuration.daemon, { assistant: { enabled: true } });
+            assert.match(await step('acorn daemon install').textContent(), /--config .* --bundle .*\nacorn daemon service-status\ncat .*assistant-access/, 'A signed install is installed again, because it keeps its own copy of the configuration');
+            await setupThemes('acornd-bundle');
+            await choose('acornd installed from', 'Source build');
+            assert.match(await step('acorn daemon reload').textContent(), /reload --config .*\nacorn daemon service-status --config .*\ncat .*assistant-access/);
+            await setupThemes('acornd');
+            assert.equal(await oakley.getByLabel('Oakley service origin').inputValue(), 'http://127.0.0.1:8787', 'The local service is filled in');
+            assert.equal(await oakley.getByLabel('Oakley access bearer').inputValue(), '', 'The page neither makes nor knows the access bearer');
+            await setup.getByText('Set up an assistant service', { exact: true }).click();
             await oakley.getByRole('link', { name: 'View Desktop capabilities' }).click();
             await page.getByRole('heading', { name: 'Desktop features unavailable in this browser' }).waitFor();
             await panel.getByRole('button', { name: 'Close Oakley chat' }).click();
@@ -255,4 +308,4 @@ try {
             console.log(`${engine}: Oakley browser service chat, cancellation, errors, consent, context, focus, four themes and graph module/reset passed`);
         } finally { await browser.close(); }
     }
-} finally { server.close(); service.kill(); }
+} finally { server.close(); await service.stop(); }

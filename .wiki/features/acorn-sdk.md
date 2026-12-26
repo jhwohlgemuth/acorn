@@ -9,7 +9,7 @@ package: [acorn-sdk, acorn-cli, acorn-export, acorn-web, docs]
 tags: [feature, sdk, brand, svg, assets, cli, skill, crates-io]
 status: ready
 created: "2026-12-23"
-updated: "2026-12-23"
+updated: "2026-12-26"
 execution: phased
 phase_budget_hours: 5
 ---
@@ -39,6 +39,7 @@ Shared images on 2026-12-23, found by hashing every tracked and untracked image:
 | Acorn, pixel acorn, banners, app icons, flag | `docs/src/_assets/`, `design-system/assets/` | By `make design-check` |
 | Oakley poses, USWDS icons | `acorn-web`, `design-system/assets/` | By `make design-check` |
 
+- **The browser reads the docs files** (checked 2026-12-26). `acorn-web/build.rs`, `scripts/stage-assets.py` and `design-system/build.mjs` all take the acorn and leaf from `docs/src/_assets/`. Once those two files are checked copies of the SDK's, the browser and LEAF copies follow without changing any of the three.
 - **Release tooling is ready for another crate.** `scripts/publish-crates.sh` lists crates in dependency order, and `cargo xtask check-release-crates` checks the list.
 
 # Decisions
@@ -76,7 +77,16 @@ Shared images on 2026-12-23, found by hashing every tracked and untracked image:
 | The crate and skill versions drift | They are released together; the starter check reads the workspace version |
 | A recolored SVG differs from the original | Compare each result with today's file by rendering both, not only by text |
 | Moving the source breaks banner links | Docs keep the same file names; the banner acceptance tests run unchanged |
+| Work collides with the dashboard plan running at the same time | Each plan has its own files; see [Parallel run](#parallel-run) |
 | Startup changes collide with CLI-09 and CLI-10 | SDK-06 does not touch `main.rs`; the CLI adopts the logging code after that plan extracts startup |
+
+# Parallel run
+
+This plan and the dashboard plan are carried out at the same time by two agents, each on its own machine. Follow the [shared rules](../parallel-execution.md#sdk-and-dashboard-parallel-run) for setup, file ownership and handoffs.
+
+- Work on `feat/acorn-sdk`. SDK-01 to SDK-08 need nothing from the dashboard.
+- Leave the browser workspace alone, except for `assets/NOTICE.md` in SDK-03 and `src/util/constants/skills.rs` in SDK-08.
+- The dashboard is expected to land on `main` first. SDK-10 then merges `main` into this branch and checks the combined code before SDK-09 publishes.
 
 # Related plans
 
@@ -102,7 +112,7 @@ Shared images on 2026-12-23, found by hashing every tracked and untracked image:
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: SDK-01
-- Exact write set: `crates/acorn-export/Cargo.toml`, `crates/acorn-export/src/util/constants/mod.rs`, `crates/acorn-export/src/deck/reveal/mod.rs`, `crates/acorn-export/src/deck/reveal/tests.rs`, `crates/acorn-export/assets/brands/`, `crates/acorn-cli/Cargo.toml`, `crates/acorn-cli/src/assets.rs`, `crates/acorn-cli/src/template/mod.rs`, `crates/acorn-cli/src/commands/export/html.rs`, `crates/acorn-cli/assets/images/`, `scripts/publish-crates.sh`, `Cargo.lock`
+- Exact write set: `crates/acorn-export/Cargo.toml`, `crates/acorn-export/src/util/constants/mod.rs`, `crates/acorn-export/src/deck/reveal/mod.rs`, `crates/acorn-export/src/deck/reveal/tests.rs`, `crates/acorn-export/assets/brands/`, `crates/acorn-cli/Cargo.toml`, `crates/acorn-cli/src/assets.rs`, `crates/acorn-cli/src/template/mod.rs`, `crates/acorn-cli/src/template/tests/mod.rs`, `crates/acorn-cli/src/commands/export/html.rs`, `crates/acorn-cli/assets/images/`, `scripts/publish-crates.sh`, `Cargo.lock`
 - Primary integration lock: Export dispatch
 - Outcome: Reports, fact sheets and the `ornl` presentation theme read their logos from the SDK, and both crates delete their files.
 - Focused validation: report and fact-sheet snapshots; `crates/acorn-web/scripts/deck-smoke.mjs` on the ORNL decks in every engine; deck and browser sizes before and after; `make check-wasm`. Use the small DOE logo in decks
@@ -113,10 +123,10 @@ Shared images on 2026-12-23, found by hashing every tracked and untracked image:
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: SDK-02
-- Exact write set: `scripts/sync-brand-images.py`, `scripts/tests/test_sync_brand_images.py`, `docs/src/_assets/acorn.svg`, `docs/src/_assets/leaf.svg`, `docs/src/_assets/README.md`, `crates/acorn-web/build.rs`, `crates/acorn-web/scripts/stage-assets.py`, `crates/acorn-web/design-system/build.mjs`, `crates/acorn-web/assets/NOTICE.md`, `AGENTS.md`, `Makefile`, `.gitlab-ci.yml`
+- Exact write set: `scripts/sync-brand-images.py`, `scripts/tests/test_sync_brand_images.py`, `docs/src/_assets/acorn.svg`, `docs/src/_assets/leaf.svg`, `docs/src/_assets/README.md`, `crates/acorn-web/assets/NOTICE.md`, `AGENTS.md`, `Makefile`, `.gitlab-ci.yml`
 - Primary integration lock: CI/build
 - Outcome: Docs and the LEAF package hold only generated copies, and a check rejects any other duplicate image.
-- Focused validation: the check fails on an edited copy and on each file that SDK-02 removed; `make design-check`; banner acceptance tests; the web build and browser tests in `AGENTS.md`; banners viewed in every theme
+- Focused validation: the script writes the docs acorn and leaf byte for byte as they are today, so no LEAF file changes; the check fails on an edited copy and on each file that SDK-02 removed; `make design-check`; banner acceptance tests; the web build and browser tests in `AGENTS.md`; banners viewed in every theme
 - Handoff: Replace the banner rule in `AGENTS.md` that names `docs/src/_assets/` as the source for these two files.
 
 ## SDK-04 — Add terminal and logging utilities
@@ -174,11 +184,22 @@ Shared images on 2026-12-23, found by hashing every tracked and untracked image:
 - Focused validation: a test follows each link in the written `SKILL.md`; skill package tests; `new-cli` graders accept an SDK app and still reject one without it; one recorded agent run from a short request
 - Handoff: Record the agent run and any guidance that it needed but did not find.
 
+## SDK-10 — Merge the landed dashboard work into the SDK branch
+
+- Status: planned
+- Budget: 5 active hours maximum
+- Prerequisites: SDK-03, SDK-06, SDK-08, and the dashboard work has landed on `main`
+- Exact write set: the merge commit on `feat/acorn-sdk`, `.wiki/features/acorn-sdk.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/parallel-execution.md`, `.wiki/plan-network.md`, `.wiki/progress.md`
+- Primary integration lock: Workspace graph
+- Outcome: The SDK branch holds both plans' work, builds, and passes the checks of both.
+- Focused validation: the [merge steps](../parallel-execution.md#merge-steps); `make lint`, `make test`, `make check-wasm`, `make design-check`, the duplicate image and starter checks, `bash scripts/publish-crates.sh --check`, and the web build and browser tests in `AGENTS.md`
+- Handoff: Record both commits, any conflict and its cause, and the WASM size before and after the merge. SDK-09 then waits only for owner approval.
+
 ## SDK-09 — Document and publish the first release
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: SDK-03, SDK-06, SDK-08, owner approval to publish the crate and logos on crates.io
+- Prerequisites: SDK-10, owner approval to publish the crate and logos on crates.io
 - Exact write set: `README.md`, `CHANGELOG.md`, `docs/src/SUMMARY.md`, `docs/src/concepts/sdk.md`, crates.io release of `acorn-sdk`
 - Primary integration lock: release publication
 - Outcome: `acorn-sdk` is on crates.io with the other ACORN crates, and the documentation shows how to start an app with it.

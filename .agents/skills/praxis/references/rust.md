@@ -243,6 +243,12 @@ Do not create empty narrative sections to sort code. Spacing follows [blank line
 
 Groups are not separated by blank lines; see [blank lines](#blank-lines) for the only three that remain.
 
+### Enum variants
+
+**PRX-SORT-10:** Put the `#[default]` variant first in its enum, with its doc comments and attributes. Sort the remaining variants alphabetically unless their order carries meaning (PRX-SORT-02).
+
+Moving a variant can change behavior: check for derived `PartialOrd`/`Ord`, `as` integer casts, implicit discriminants, `#[serde(untagged)]`, index-based binary formats, and code or generated output that iterates over the variants. When the order must stay, keep it and add `// ast-grep-ignore: default-variant-first` with the reason above the `#[default]` line.
+
 ### Blank lines
 
 **PRX-SORT-09:** Remove blank lines between items in the sorted scope, including between groups, between `impl` blocks and between functions. Keep exactly one blank line in only three places:

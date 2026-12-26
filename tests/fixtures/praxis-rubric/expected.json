@@ -1,5 +1,6 @@
 {
   "dedicated-test-submodule-layout": [97],
+  "default-variant-first": [107],
   "err-arm-last": [38, 39],
   "exit-code-literal": [93],
   "inline-test-module": [100],

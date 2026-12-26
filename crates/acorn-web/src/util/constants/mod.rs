@@ -1,6 +1,8 @@
 //! Constants shared across the browser workspace.
 /// Graph diagram constants.
 pub mod graph;
+/// Oakley chat constants.
+pub mod oakley;
 /// Planning workspace constants.
 pub mod planning;
 /// Workspace session limits and asset references.

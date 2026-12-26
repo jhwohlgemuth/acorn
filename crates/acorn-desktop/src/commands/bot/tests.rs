@@ -28,6 +28,8 @@ fn transport_response(response: String) -> (String, thread::JoinHandle<String>) 
             }
         }
         .unwrap();
+        // Windows and macOS pass the listener's non-blocking mode on, and a read would then fail before the request arrives.
+        stream.set_nonblocking(false).unwrap();
         stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         stream.set_write_timeout(Some(Duration::from_secs(5))).unwrap();
         let mut request = Vec::new();

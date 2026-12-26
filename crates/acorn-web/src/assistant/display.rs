@@ -2,7 +2,8 @@
 //!
 //! Every string here is untrusted display text rendered through interpolation. Finding cards are drawn from the browser's own
 //! copy of the diagnostics it sent, never from reply text.
-use super::{SharedDiagnostic, SharedSource};
+use super::SharedSource;
+use acorn_analysis::CheckDiagnostic;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -41,7 +42,7 @@ pub(crate) struct EditView {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub(crate) struct FindingView {
     /// The browser's own copy.
-    pub diagnostic: SharedDiagnostic,
+    pub diagnostic: CheckDiagnostic,
     /// Index in `source.validation.diagnostics`.
     pub index: usize,
 }
@@ -54,6 +55,8 @@ pub(crate) struct ProposalView {
     pub finding: Option<FindingView>,
     /// Proposed replacements.
     pub edits: Vec<EditView>,
+    /// Fingerprint of the source it was made against.
+    pub fingerprint: String,
     /// Reply-unique identifier.
     pub id: String,
     /// Untrusted summary.
@@ -131,12 +134,13 @@ impl Card {
         };
         let current = source.is_some_and(|source| Some(source.fingerprint.as_str()) == fingerprint && source.format != "other" && fits(source));
         let linked_ok = linked.as_ref().is_none_or(Option::is_some);
-        match (keys && linked_ok && fingerprint.is_some(), id, summary, edits) {
-            | (true, Some(id), Some(summary), Some(edits)) => {
+        match (keys && linked_ok, fingerprint, id, summary, edits) {
+            | (true, Some(fingerprint), Some(id), Some(summary), Some(edits)) => {
                 let view = ProposalView {
                     current,
                     finding: linked.flatten(),
                     edits,
+                    fingerprint: fingerprint.to_owned(),
                     id: id.to_owned(),
                     summary: summary.to_owned(),
                 };

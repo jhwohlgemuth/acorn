@@ -4,7 +4,7 @@ type: Plan
 title: Dashboard tile layout and chart tiles
 description: Give the Portfolio dashboard one packed, resizable grid and a catalog of value, bar, donut, trend, coverage and update tiles.
 created: "2026-12-25"
-updated: "2026-12-25"
+updated: "2026-12-26"
 difficulty: medium
 impact: medium
 priority: high
@@ -40,6 +40,7 @@ Other facts that shape the work:
 - The saved layout is read only up to 4,096 characters, but saving has no matching limit. A larger layout would save and then be ignored.
 - `pages-smoke.mjs` asserts the current two- and four-column counts and **Place freely**, so the column checks change with the design and the free placement checks stay.
 - The design system has no dashboard tile specimen or recipe.
+- `design-system/build.mjs` writes the line numbers of `app.css` rules into `tokens/foundations.json` and `themes/themes.json`. Adding or removing a line in `app.css` can change both, and `make design-check` fails until they are rebuilt.
 - Dashboard tiles use validated activities that match the Portfolio search and filters. The **Bookmarks** section ignores those filters and lists every loaded bookmark.
 - **Open dashboard in new tab** opens `/dashboard`, which shows only the dashboard. Workspace and layout changes reach it live. Portfolio search and filters do not, so it covers every validated activity.
 - Bookmarks are saved in the browser but read again only when Portfolio opens, so an open dashboard tab would not see a new bookmark.
@@ -152,9 +153,17 @@ The six current tiles at 12 columns. This is 8 rows, about 624 px, compared with
 
 - **Two arrangements to maintain.** Every sizing, dragging and keyboard change needs checks in both. Both are the same CSS grid, which keeps the difference small.
 - **Real content.** Long labels or enlarged text can make a row taller than the prototype showed, which leaves space in the tile beside it. DTL-04 measures this with the sample data.
-- **Shared files.** `app.css`, `workspace.rs` and `pages-smoke.mjs` have uncommitted changes from other work. Recheck them at the start of every phase and keep edits to dashboard rules.
+- **Shared files.** On 2026-12-26 `app.css`, `pages-smoke.mjs`, `script/mod.rs`, `components.json` and the browser README had uncommitted changes from the assistant work. They must be in the shared baseline commit before DTL-01 starts. Keep edits to dashboard rules.
 - **Sparse dates.** Trend tiles are empty for portfolios without dates, so they are offered in the picker and not added by default.
 - **Theme baselines.** Changing dashboard styles after [Modular web and desktop themes](../refactors/modular-app-themes/index.md) captures its baseline would invalidate those scenes. Land DTL-06 first, or recapture them.
+
+# Parallel run
+
+This plan and the SDK plan are carried out at the same time by two agents, each on its own machine. Follow the [shared rules](../parallel-execution.md#sdk-and-dashboard-parallel-run) for setup, file ownership and handoffs.
+
+- Work on `feat/dashboard-tiles`. No phase needs anything from the SDK.
+- This branch is expected to land on `main` first. The SDK branch then merges `main` and checks the combined code.
+- After any change to `app.css`, run `node crates/acorn-web/design-system/build.mjs` and commit what it writes.
 
 # Related plans
 
@@ -174,7 +183,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`
+- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`
 - Primary integration lock: browser dashboard
 - Outcome: At 700 px and narrower, every visible tile in a customized dashboard has its full column width.
 - Focused validation: A 390 px check that hides each tile in turn and fails on any zero-width or overlapping tile, confirmed to fail before the fix; Pages smoke
@@ -196,7 +205,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-02
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: A two-state slide control feeds every tile from either the matching portfolio activities or all usable bookmarks, and the choice is remembered.
 - Focused validation: Unit tests for no bookmarks, bookmarks that are not loaded or not validated, duplicates and active filters; Pages smoke that compares tile counts for both sources, uses the keyboard and reloads; `make design-check`
@@ -218,7 +227,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-02
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/assets/app.css`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`
 - Primary integration lock: browser dashboard
 - Outcome: Each tile carries its size, and an optional free position, as data that sets CSS variables, replacing widths chosen by tile ID and `:has(.metric)` rules without changing what is displayed.
 - Focused validation: Unit tests for allowed sizes, the fit check and reading order; `cargo nextest run --package acorn-web dashboard`; Pages smoke with no assertion edits
@@ -229,7 +238,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-03
-- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: CSS Grid automatic placement and container queries lay out every dashboard in 12, 6 or 2 columns, with free placement still offered in its current three-column steps.
 - Focused validation: A geometry and reading-order check at 390, 820, 1440 and 2000 px in Chromium, Firefox and WebKit covers the first two acceptance criteria with sample data; the existing free placement smoke checks still pass; `cargo nextest run --package acorn-web dashboard`; Pages smoke
@@ -251,7 +260,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-05
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/tab-sync-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/tab-sync-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: Tiles share one title and content frame. The size, move, remove and **Place freely** controls appear only while editing, and the data source control and new-tab link stay visible.
 - Focused validation: Pages smoke for entering and leaving edit mode, choosing a size in both arrangements, a size that does not fit beside a freely placed tile, and focus after removal; `make design-check`; Storybook review in every theme
@@ -262,7 +271,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-06
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: In the packed arrangement, pointer events move and resize tiles, and the grid itself previews each new order or size before release.
 - Focused validation: Unit tests for the new order and nearest allowed size; smoke tests with mouse and emulated touch, including cancel, scrolling near an edge and page scrolling outside a handle; `make design-check`
@@ -273,7 +282,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-07
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: **Place freely** starts from the positions the grid already shows, and pointer events then move and resize tiles in single-column steps, with a preview of whether the tile fits.
 - Focused validation: Unit tests for occupied, out-of-range and exact-fit drops; smoke tests with mouse and emulated touch that leave a gap, refuse an overlap, reload, and visit a narrower width; `make design-check`
@@ -284,7 +293,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-17
-- Exact write set: `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: In both arrangements, the handle can be picked up, moved, resized, dropped or canceled by keyboard, each result is announced, and view transitions animate tiles unless reduced motion is set.
 - Focused validation: Keyboard-only smoke for every action, focus and announcement in both arrangements, including a refused drop; checks with reduced motion and without view transition support; `make design-check`
@@ -295,7 +304,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-04
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: Typed values and category counts feed reusable value and bar tiles built with HTML, `subgrid` and CSS sizes, which replace the current number tiles and Top topics.
 - Focused validation: Unit tests for empty, single, tied, long-label and overflowing categories; Pages smoke; `make design-check`
@@ -306,7 +315,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-06, DTL-09
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: Donuts keep their `conic-gradient`, give each category a fixed color and group small categories as **Other**, and a count tile can be saved as bars, donut or table.
 - Focused validation: Unit tests for gradient stops, stable colors and grouping; contrast check for adjacent segments in every theme, plus forced colors and print; Pages smoke for switching form and reloading; `make design-check`
@@ -317,7 +326,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-09
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: Logbook entries, activity starts and outputs by year each draw a labeled SVG line, a data table and a count of undated activities.
 - Focused validation: Unit tests for both date field names, time zone offsets at month ends, empty months, upcoming entries, one period and automatic month, quarter or year grouping; Pages smoke using `assets/examples/computing.json`; `make design-check`
@@ -327,7 +336,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-11, and the uncommitted sample bucket edits present on 2026-12-25 have landed
+- Prerequisites: DTL-11
 - Exact write set: `crates/acorn-web/assets/examples/bucket/amaterasu-mirror-garden/index.json`, `crates/acorn-web/assets/examples/bucket/chang-e-moon-ledger/index.json`, `crates/acorn-web/assets/examples/bucket/inari-foxfire-trails/index.json`, `crates/acorn-web/assets/examples/bucket/jade-hare-observatory/index.json`, `crates/acorn-web/assets/examples/bucket/jade-river-crossing/index.json`, `crates/acorn-web/assets/examples/bucket/kaguya-bamboo-signal/index.json`, `crates/acorn-web/assets/examples/bucket/moonlit-bamboo-grove/index.json`, `crates/acorn-web/assets/examples/bucket/nuwa-stone-bridges/index.json`, `crates/acorn-web/assets/examples/bucket/seven-rivers-one-sea/index.json`, `crates/acorn-web/assets/examples/bucket/thousand-mile-wayfinder/index.json`, `crates/acorn-web/assets/examples/bucket/torii-wind-compass/index.json`, `crates/acorn-web/scripts/pages-smoke.mjs`
 - Primary integration lock: browser dashboard
 - Outcome: **Try Sample Data** shows a meaningful trend, with synthetic dates and logbook entries in most activities and at least one left undated.
@@ -339,7 +348,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-09
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: One tile shows how many matching activities have each important field, as a count and a share.
 - Focused validation: Unit tests for missing, empty and alternate field forms and for no activities; Pages smoke; `make design-check`
@@ -350,7 +359,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-09
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: The newest logbook entries are listed with their date, project and recorded health, and selecting one opens its activity.
 - Focused validation: Unit tests for ordering, limits, upcoming entries and missing logbooks; Pages smoke for opening an activity and returning focus; `make design-check`
@@ -361,7 +370,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-06, DTL-10, DTL-11, DTL-13, DTL-14
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
+- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: **Add tile** lists every catalog tile by purpose, notes sources with no data, and replaces **Restore hidden tiles**.
 - Focused validation: Unit tests for adding, removing and restoring defaults without duplicates, and for adding to the first space that fits in a freely placed layout; Pages smoke by mouse and keyboard; `make design-check`
@@ -383,8 +392,8 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 - Status: planned
 - Budget: 5 active hours maximum
 - Prerequisites: DTL-08, DTL-12, DTL-15, DTL-19
-- Exact write set: `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/dashboard-tiles.md`
+- Exact write set: `crates/acorn-web/scripts/cross-engine-smoke.mjs`, `crates/acorn-web/README.md`, `.wiki/features/dashboard-tiles.md`, `.wiki/features/index.md`, `.wiki/index.md`, `.wiki/parallel-execution.md`, `.wiki/plan-network.md`, `.wiki/progress.md`
 - Primary integration lock: browser dashboard
 - Outcome: Every acceptance criterion has recorded evidence from Chromium, Firefox and WebKit at both `/` and `/acorn/`.
-- Focused validation: The geometry matrix with every tile type in both arrangements and both data sources; the new tab in each engine; all themes, forced colors, reduced motion and 200% text; `make lint`, `make test`, `make check-wasm` and Pages smoke; WASM size before and after
+- Focused validation: The geometry matrix with every tile type in both arrangements and both data sources; the new tab in each engine; all themes, forced colors, reduced motion and 200% text; `make lint`, `make test`, `make check-wasm` and Pages smoke; WASM size compared with the shared baseline
 - Handoff: Move durable evidence to the README and open repair phases for defects. Retire this plan once DTL-20 is also complete.

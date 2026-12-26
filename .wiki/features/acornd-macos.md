@@ -51,7 +51,7 @@ Checked 2026-12-23 against source at `5768a18c` (clean tree).
 
 - [ACD](acornd-service.md) owns the shared contract. ACD-23 documents the macOS result, and ACD-24 waits for the ACDM-21 record.
 - [ACDW](acornd-windows.md) serializes with this plan on the CI/build and CLI contract locks. ACDW-22 also needs two new signed releases, so the same tags can serve both plans.
-- [ASV](assistant-service-hosting.md) runs its macOS acceptance row after ACDM-32.
+- The [assistant service](../../crates/acorn-web/assistant/acceptance.md) has no macOS result yet. Run its acceptance after ACDM-32.
 - This plan was split from ACD on December 23, 2026. `ACD-16`, `ACD-32`, `ACD-19M` and `ACD-21` became `ACDM-16`, `ACDM-32`, `ACDM-19` and `ACDM-21`.
 
 # Execution phases

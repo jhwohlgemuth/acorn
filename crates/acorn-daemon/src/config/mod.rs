@@ -1,9 +1,12 @@
 //! ACRE-backed daemon configuration loading and host-path validation.
 use acorn::io::{
-    config::{ApplicationConfiguration, DaemonConfiguration, DaemonJobConfiguration},
+    config::{ApplicationConfiguration, DaemonJobConfiguration},
     InputOutput,
 };
-use acorn_acre::{JobId, JobSchedule, WorkflowAction};
+use acorn_acre::{
+    AssistantAgent, AssistantConfiguration, AssistantProvider, DaemonAssistantConfiguration, DaemonRestartPolicy, JobId, JobSchedule, SecretSource,
+    WorkflowAction,
+};
 use acorn_core::validation::ValidationError;
 use acorn_host::fs::{FsError, SafePath};
 use acorn_schema::validation::{Validate, ValidationReport};
@@ -68,6 +71,12 @@ pub enum ConfigError {
     #[error(transparent)]
     Validation(#[from] ValidationReport),
 }
+/// Validated settings of an assistant service that the daemon runs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AssistantSettings {
+    restart: DaemonRestartPolicy,
+    service: AssistantConfiguration,
+}
 /// Validated protocol listener addresses retained for server composition.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BindSettings {
@@ -77,6 +86,7 @@ pub struct BindSettings {
 /// Validated daemon configuration ready for runtime composition.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DaemonConfig {
+    assistant: Option<AssistantSettings>,
     bind: BindSettings,
     jobs: Jobs,
     tls: Option<TlsSettings>,
@@ -98,6 +108,56 @@ pub struct Jobs(Vec<JobConfig>);
 pub struct TlsSettings {
     cert: PathBuf,
     key: PathBuf,
+}
+impl AssistantSettings {
+    /// Return the service's settings as one line of JSON. They name where secrets are, never their values.
+    #[must_use]
+    pub fn document(&self) -> String {
+        // The service refuses an empty line, so a failure here would be reported as a failed start.
+        serde_json::to_string(&self.service).map_or_else(|_| "\n".to_string(), |document| format!("{document}\n"))
+    }
+    /// Combine the root `assistant` section, or its defaults, with the daemon switch. Return nothing when the switch is off.
+    fn resolve(service: Option<AssistantConfiguration>, daemon: Option<DaemonAssistantConfiguration>) -> Result<Option<Self>, ConfigError> {
+        daemon.filter(|daemon| daemon.enabled).map_or(Ok(None), |daemon| {
+            let service = service.unwrap_or_default();
+            let checked = service.validate().map_err(|report| ValidationReport::new().merge("assistant", report));
+            checked.map_err(ConfigError::from).map(|()| {
+                Some(Self {
+                    restart: daemon.restart,
+                    service,
+                })
+            })
+        })
+    }
+    /// Return when a service that ended is started again.
+    #[must_use]
+    pub const fn restart(&self) -> DaemonRestartPolicy {
+        self.restart
+    }
+    /// Return the installed agent that answers for the service, if one does.
+    #[must_use]
+    pub const fn agent(&self) -> Option<AssistantAgent> {
+        match &self.service.provider {
+            | AssistantProvider::Acp { agent, .. } => Some(*agent),
+            | AssistantProvider::Fixture { .. } | AssistantProvider::OpenaiCompatible { .. } => None,
+        }
+    }
+    /// Return the names of the environment variables that hold the service's secrets.
+    #[must_use]
+    pub fn variables(&self) -> Vec<&str> {
+        let key = match &self.service.provider {
+            | AssistantProvider::Acp { .. } | AssistantProvider::Fixture { .. } => None,
+            | AssistantProvider::OpenaiCompatible { key, .. } => key.as_ref(),
+        };
+        [self.service.access.as_ref(), key]
+            .into_iter()
+            .flatten()
+            .filter_map(|source| match source {
+                | SecretSource::Environment { env } => Some(env.name()),
+                | SecretSource::File { .. } => None,
+            })
+            .collect()
+    }
 }
 impl BindSettings {
     /// Return the optional typed gRPC bind address.
@@ -131,8 +191,12 @@ impl DaemonConfig {
     pub fn load(path: impl AsRef<Path>) -> Result<Self, ConfigError> {
         ApplicationConfiguration::read(path.as_ref().to_path_buf())
             .map_err(|source| ConfigError::Source { message: source.to_string() })
-            .and_then(|configuration| configuration.daemon.ok_or(ConfigError::MissingDaemon))
             .and_then(Self::try_from)
+    }
+    /// Return the assistant service to run, if the daemon runs one.
+    #[must_use]
+    pub const fn assistant(&self) -> Option<&AssistantSettings> {
+        self.assistant.as_ref()
     }
     /// Borrow validated protocol listener addresses.
     #[must_use]
@@ -150,23 +214,30 @@ impl DaemonConfig {
         self.tls.as_ref()
     }
 }
-impl TryFrom<DaemonConfiguration> for DaemonConfig {
+impl TryFrom<ApplicationConfiguration> for DaemonConfig {
     type Error = ConfigError;
 
-    fn try_from(value: DaemonConfiguration) -> Result<Self, Self::Error> {
-        Jobs::try_from(value.jobs).and_then(|jobs| {
+    fn try_from(value: ApplicationConfiguration) -> Result<Self, Self::Error> {
+        let service = value.assistant;
+        value.daemon.ok_or(ConfigError::MissingDaemon).and_then(|daemon| {
             let bind = BindSettings {
-                grpc: value.bind.grpc,
-                rpc: value.bind.rpc,
+                grpc: daemon.bind.grpc,
+                rpc: daemon.bind.rpc,
             };
-            bind.validate().map_err(ConfigError::from).map(|()| Self {
-                bind,
-                jobs,
-                tls: value.tls.map(|tls| TlsSettings {
-                    cert: tls.cert,
-                    key: tls.key,
-                }),
-            })
+            let assistant = AssistantSettings::resolve(service, daemon.assistant);
+            Jobs::try_from(daemon.jobs)
+                .and_then(|jobs| bind.validate().map_err(ConfigError::from).map(|()| jobs))
+                .and_then(|jobs| {
+                    assistant.map(|assistant| Self {
+                        assistant,
+                        bind,
+                        jobs,
+                        tls: daemon.tls.map(|tls| TlsSettings {
+                            cert: tls.cert,
+                            key: tls.key,
+                        }),
+                    })
+                })
         })
     }
 }

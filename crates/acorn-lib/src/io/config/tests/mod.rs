@@ -384,6 +384,28 @@ fn test_acre_options_scripts_owns_both_root_attributes() {
     assert!(serde_json::to_value(empty_object).expect("serialize options")["options"]["scripts"].is_object());
 }
 #[test]
+fn test_acre_parses_assistant_configuration() {
+    let configuration = ApplicationConfiguration::parse(
+        r#"{"assistant":{"origins":["https://example.org"]},"daemon":{"assistant":{"enabled":true,"restart":"never"}}}"#,
+    )
+    .expect("parse assistant configuration");
+    assert!(configuration.validate().is_ok());
+    let daemon = configuration.daemon.as_ref().and_then(|daemon| daemon.assistant).expect("daemon switch");
+    assert!(daemon.enabled);
+    assert_eq!(daemon.restart, acorn_acre::DaemonRestartPolicy::Never);
+    let toml = configuration.to_toml().expect("serialize TOML");
+    let reread = ApplicationConfiguration::parse_toml(&toml).expect("reread TOML");
+    assert_eq!(reread.assistant, configuration.assistant);
+    let ron = configuration.to_ron().expect("serialize RON");
+    let reread = ApplicationConfiguration::parse_ron(&ron).expect("reread RON");
+    assert_eq!(reread.assistant, configuration.assistant);
+    let switch = ApplicationConfiguration::parse(r#"{"daemon":{"assistant":{"enabled":true}}}"#).expect("parse switch alone");
+    assert!(switch.validate().is_ok());
+    let invalid = ApplicationConfiguration::parse(r#"{"assistant":{"origins":[]}}"#).expect("parse empty origins");
+    let report = invalid.validate().expect_err("an empty list allows no page");
+    assert!(report.iter().any(|issue| issue.path == "assistant.origins"));
+}
+#[test]
 fn test_acre_parses_daemon_configuration() {
     let configuration = ApplicationConfiguration::parse(
         r#"{

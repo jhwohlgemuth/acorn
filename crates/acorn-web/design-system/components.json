@@ -711,7 +711,7 @@
       },
       "responsive": {
         "constraints": [
-          "Choice bars switch to chevron mode, three options per page, below 700px or whenever the options are wider than their container.",
+          "Choice bars switch to chevron mode, three options per page unless the bar sets fewer, below 700px or whenever the options are wider than their container.",
           "Equal-width segmented groups stay on one line down to 320px.",
           "Filter chips wrap; swatches stay on one row.",
           "Touch layouts give every option at least a 44px target."

@@ -1,6 +1,9 @@
 //! ACP SDK-backed one-shot inference client.
 
-use super::{AcpSessionEvent, AgentInstallation, AgentProcessConfig, AuthenticationMethod, Error, ProtocolReadiness, SessionObserver, SessionPolicy};
+use super::{
+    process::AgentProcess, AcpSessionEvent, AgentInstallation, AgentProcessConfig, AuthenticationMethod, Error, ProtocolReadiness, SessionObserver,
+    SessionPolicy,
+};
 use crate::{
     agent::{
         InferenceBackend, InferenceCapabilities, InferenceFinishReason, InferenceFuture, InferencePermissionPolicy, InferenceProvenance,
@@ -14,14 +17,14 @@ use acorn_schema::agent::ModelSelector;
 use agent_client_protocol::{
     schema::{
         v1::{
-            AuthMethod, ContentBlock, ContentChunk, Implementation, InitializeRequest, NewSessionRequest, PermissionOption, PermissionOptionKind,
-            PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome,
-            SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOptions, SessionId, SessionNotification,
-            SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest, StopReason, TextContent,
+            AuthMethod, ContentBlock, Implementation, InitializeRequest, NewSessionRequest, PermissionOption, PermissionOptionKind, PromptRequest,
+            RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigKind,
+            SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOptions, SessionId, SessionNotification, SessionUpdate,
+            SetSessionConfigOptionRequest, SetSessionModeRequest, StopReason, TextContent, ToolCallStatus,
         },
         ProtocolVersion,
     },
-    AcpAgent, AcpAgentConfig, Agent, ConnectionTo,
+    Agent, ConnectionTo,
 };
 use alloc::{boxed::Box, string::String, sync::Arc, vec::Vec};
 use bon::Builder;
@@ -55,14 +58,16 @@ struct PromptCompletion {
     session_id: String,
     stop_reason: StopReason,
     text: String,
+    used_tool: bool,
 }
 #[derive(Debug, Default)]
 struct StreamState {
     permission_denied: bool,
     text: String,
+    used_tool: bool,
 }
 impl AgentProcessConfig {
-    fn sdk_agent(&self, installation: &AgentInstallation) -> Result<AcpAgent, Error> {
+    fn agent_process(&self, installation: &AgentInstallation) -> Result<AgentProcess, Error> {
         self.acp_arguments
             .iter()
             .map(|argument| {
@@ -94,7 +99,12 @@ impl AgentProcessConfig {
                             })
                     })
                     .collect::<Result<Vec<_>, _>>()
-                    .map(|environment| AcpAgent::new(AcpAgentConfig::new(&installation.executable).args(arguments).envs(environment)))
+                    .map(|environment| AgentProcess {
+                        arguments,
+                        environment,
+                        executable: installation.executable.clone(),
+                        withheld: self.withheld_variables.clone(),
+                    })
             })
     }
 }
@@ -128,8 +138,15 @@ impl Client {
             | Ok(installation) => self.run_readiness(installation).await,
         }
     }
+    /// Run one ACP inference operation with an executable that [`Client::check_installation`] has already checked.
+    pub async fn infer_installed(&self, request: &InferenceRequest, installation: AgentInstallation) -> Result<InferenceResult, Error> {
+        match self.validate_request(request) {
+            | Ok(()) => self.run_prompt(request, installation).await,
+            | Err(why) => Err(why),
+        }
+    }
     async fn run_prompt(&self, request: &InferenceRequest, installation: AgentInstallation) -> Result<InferenceResult, Error> {
-        match self.config.sdk_agent(&installation) {
+        match self.config.agent_process(&installation) {
             | Err(why) => Err(why),
             | Ok(agent) => {
                 let stage = Arc::new(AtomicU8::new(ConnectionStage::Process as u8));
@@ -184,7 +201,7 @@ impl Client {
                                     | Err(why) => Err(why),
                                     | Ok(session) => {
                                         let restricted = match self.config.session_policy {
-                                            | SessionPolicy::ClientPermissions => Ok(()),
+                                            | SessionPolicy::ClientPermissions | SessionPolicy::CodexEphemeral => Ok(()),
                                             | SessionPolicy::ClaudeContentOnly => match session.modes.as_ref() {
                                                 | Some(modes) if modes.available_modes.iter().any(|mode| mode.id.0.as_ref() == "plan") => connection
                                                     .send_request(SetSessionModeRequest::new(session.session_id.clone(), "plan"))
@@ -246,6 +263,7 @@ impl Client {
                                                                             session_id: session.session_id.to_string(),
                                                                             stop_reason: response.stop_reason,
                                                                             text: state.text.clone(),
+                                                                            used_tool: state.used_tool,
                                                                         }
                                                                     })
                                                             }
@@ -273,13 +291,17 @@ impl Client {
                             agent_id: self.config.agent_id.clone(),
                         })
                     }
+                    | Ok(Ok(completion)) if completion.used_tool && self.config.content_only => {
+                        let agent_id = self.config.agent_id.clone();
+                        Err(Error::ToolUsed { agent_id })
+                    }
                     | Ok(Ok(completion)) => Ok(InferenceResult::from_acp(&self.config, request, completion)),
                 }
             }
         }
     }
     async fn run_readiness(&self, installation: AgentInstallation) -> Result<ProtocolReadiness, Error> {
-        match self.config.sdk_agent(&installation) {
+        match self.config.agent_process(&installation) {
             | Err(why) => Err(why),
             | Ok(agent) => {
                 let stage = Arc::new(AtomicU8::new(ConnectionStage::Process as u8));
@@ -442,15 +464,18 @@ impl SessionConfigOptionCategoryExt for SessionConfigOptionCategory {
     }
 }
 fn collect_notification(notification: SessionNotification, state: &Arc<Mutex<StreamState>>, observer: Option<&dyn SessionObserver>) {
-    if let SessionUpdate::AgentMessageChunk(ContentChunk {
-        content: ContentBlock::Text(content),
-        ..
-    }) = notification.update
-    {
-        if let Some(observer) = observer {
-            observer.observe(&AcpSessionEvent::TextDelta { text: content.text.clone() });
+    match notification.update {
+        | SessionUpdate::AgentMessageChunk(chunk) => {
+            if let ContentBlock::Text(content) = chunk.content {
+                if let Some(observer) = observer {
+                    observer.observe(&AcpSessionEvent::TextDelta { text: content.text.clone() });
+                }
+                lock(state).text.push_str(&content.text);
+            }
         }
-        lock(state).text.push_str(&content.text);
+        | SessionUpdate::ToolCall(call) if call.status == ToolCallStatus::Completed => lock(state).used_tool = true,
+        | SessionUpdate::ToolCallUpdate(update) if update.fields.status == Some(ToolCallStatus::Completed) => lock(state).used_tool = true,
+        | _ => {}
     }
 }
 fn initialize_request() -> InitializeRequest {
@@ -520,5 +545,9 @@ fn session_request(config: &AgentProcessConfig, working_directory: &std::path::P
             "claudeCode".to_string(),
             serde_json::json!({"options": {"allowDangerouslySkipPermissions": false, "settingSources": [], "tools": []}}),
         )])),
+        | SessionPolicy::CodexEphemeral => {
+            let ephemeral = ("codex".to_string(), serde_json::json!({"ephemeral": true}));
+            request.meta(serde_json::Map::from_iter([ephemeral]))
+        }
     }
 }

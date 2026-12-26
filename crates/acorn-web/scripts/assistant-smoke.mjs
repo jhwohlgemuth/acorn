@@ -1,4 +1,4 @@
-// ACK-09 browser assistant acceptance smoke.
+// Browser assistant acceptance smoke.
 //
 //   node crates/acorn-web/scripts/assistant-smoke.mjs <public-dir> [base-path]
 //
@@ -9,16 +9,18 @@
 // rejection of tampered proposals, cancellation, errors, outage, privacy, keyboard use, an accessibility
 // snapshot, and unchanged WebMCP registrations. Evidence goes to target/assistant-acceptance/.
 //
+// The service is `acorn serve assistant` from the debug build; see assistant-service.mjs.
+//
 // Live model (opt in, never in CI): set ACORN_ASSISTANT_LIVE=1 with ACORN_ASSISTANT_BASE_URL,
-// ACORN_ASSISTANT_MODEL and ACORN_ASSISTANT_PROVIDER_KEY. The run records the replies instead of
-// asserting fixture text.
+// ACORN_ASSISTANT_MODEL and ACORN_ASSISTANT_PROVIDER_KEY, or with ACORN_ASSISTANT_AGENT (claude,
+// codex or opencode) for an installed agent. The run records the replies instead of asserting
+// fixture text.
 import assert from 'node:assert/strict';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { dirname, extname, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { extname, resolve, sep } from 'node:path';
 import { chromium, webkit } from 'playwright';
+import { startAssistant } from './assistant-service.mjs';
 
 const root = resolve(process.argv[2] || 'target/dx/acorn-web/release/web/public');
 const prefix = `/${(process.argv[3] ?? '').replace(/^\/+|\/+$/g, '')}`.replace(/\/$/, '');
@@ -41,23 +43,34 @@ await mkdir(output, { recursive: true });
 await new Promise(ready => server.listen(0, '127.0.0.1', ready));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const ACCESS = 'assistant-smoke-access-bearer-0123456789';
-const servicePort = 19000 + (process.pid % 1000);
-const serviceOrigin = `http://127.0.0.1:${servicePort}`;
-const serviceLogs = [];
-const providerEnv = live
-    ? { ACORN_ASSISTANT_PROVIDER: 'openai-compatible', ACORN_ASSISTANT_DEADLINE_MS: process.env.ACORN_ASSISTANT_DEADLINE_MS || '60000' }
-    : { ACORN_ASSISTANT_PROVIDER: 'fixture', ACORN_ASSISTANT_DEADLINE_MS: '7000' };
-const service = spawn(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), '../assistant/server/main.ts')], {
-    env: { ...process.env, ...providerEnv, ACORN_ASSISTANT_ACCESS: ACCESS, ACORN_ASSISTANT_ORIGINS: origin, ACORN_ASSISTANT_PORT: String(servicePort) },
-    stdio: ['ignore', 'pipe', 'inherit'],
-});
-await new Promise((ready, fail) => { service.stdout.on('data', chunk => { serviceLogs.push(...String(chunk).trim().split('\n')); if (String(chunk).includes('listening')) ready(); }); service.on('exit', fail); });
+const agent = process.env.ACORN_ASSISTANT_AGENT;
+const model = process.env.ACORN_ASSISTANT_MODEL;
+const liveProvider = agent
+    ? { type: 'acp', agent, ...(model ? { model } : {}) }
+    : {
+        type: 'openai-compatible',
+        baseUrl: process.env.ACORN_ASSISTANT_BASE_URL,
+        model,
+        ...(process.env.ACORN_ASSISTANT_PROVIDER_KEY ? { key: { env: '${ACORN_ASSISTANT_PROVIDER_KEY}' } } : {}),
+    };
+const provider = live ? liveProvider : { type: 'fixture' };
+const service = await startAssistant({
+    access: ACCESS,
+    assistant: {
+        origins: [origin],
+        provider,
+        limits: { deadlineMs: live ? Number(process.env.ACORN_ASSISTANT_DEADLINE_MS || 60000) : 7000 },
+        ...(live ? { privacyNotice: process.env.ACORN_ASSISTANT_PRIVACY_NOTICE || 'Live acceptance run against the configured model.' } : {}),
+    },
+}).catch(error => { server.close(); throw error; });
+const serviceOrigin = service.origin;
+const serviceLogs = service.logs;
 const DISCARDED = "Oakley's reply did not match what was sent, so it was discarded.";
 const PROPOSAL = /^Proposed change fixture-title-string in message \d+$/;
 const ACCEPT = /^Accept proposed change fixture-title-string in message \d+$/;
 const DECLINE = /^Decline proposed change fixture-title-string in message \d+$/;
 const EXPLANATION = 'Explanation only: this proposal does not apply to the shared file as it is now.';
-const evidence = { base: label, provider: live ? 'openai-compatible' : 'fixture', engines: {} };
+const evidence = { base: label, provider: provider.type, engines: {} };
 try {
     for (const [engine, launcher] of [['chromium', chromium], ['webkit', webkit]].filter(([engine]) => !process.env.ACORN_BROWSER_ENGINE || process.env.ACORN_BROWSER_ENGINE === engine)) {
         const executablePath = { chromium: process.env.ACORN_CHROMIUM_PATH, webkit: process.env.ACORN_WEBKIT_PATH }[engine];
@@ -300,6 +313,27 @@ try {
             record.tabOrderFromComposer = order;
             check('accessibility-tree-and-tab-order-recorded');
 
+            if (!live) {
+                // Select another file while a reply about this one is on its way.
+                let release;
+                const held = new Promise(done => { release = done; });
+                await page.route(`${serviceOrigin}/v1/chat`, async route => { await held; await route.continue(); });
+                await message.fill('fixture:proposal Answer late');
+                await send.click();
+                await panel.getByRole('status').filter({ hasText: 'Oakley is thinking' }).waitFor();
+                await page.locator('nav a[title="Review"]').click();
+                await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
+                await page.locator('.loaded-tree').evaluate(tree => [tree, ...tree.querySelectorAll('details')].forEach(node => { node.open = true; }));
+                await page.locator('.loaded-tree .file-leaf').filter({ hasText: 'index.md' }).first().evaluate(leaf => leaf.click());
+                await panel.getByRole('group', { name: 'Example conversation' }).waitFor();
+                release();
+                await panel.getByRole('alert').filter({ hasText: 'The selected file changed before Oakley answered' }).waitFor();
+                assert.equal(await transcript.locator('p').count(), 0, 'A late reply does not join the new conversation');
+                await page.unroute(`${serviceOrigin}/v1/chat`);
+                await openSettings();
+                check('late-reply-discarded-after-file-change');
+            }
+
             await oakley.getByLabel('Oakley service origin').fill('http://127.0.0.1:1');
             assert.equal(await transcript.locator('p').count(), 0, 'Changing the service origin clears the conversation');
             await oakley.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -341,4 +375,4 @@ try {
     const merged = { ...evidence, engines: { ...earlier.engines, ...evidence.engines } };
     await writeFile(evidenceFile, JSON.stringify(merged, null, 2) + '\n');
     console.log(`Evidence: ${output}`);
-} finally { server.close(); service.kill(); }
+} finally { server.close(); await service.stop(); }

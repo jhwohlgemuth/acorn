@@ -84,6 +84,53 @@ The installer creates an owner-only data directory and token, asks for administr
 
 Uninstall a source-built service with `acorn daemon uninstall` before its first signed installation.
 
+## Run Oakley's assistant service
+
+`acornd` can keep [Oakley's assistant service](serve.md#oakleys-assistant-service) running. Turn it on in the configuration file you installed `acornd` with:
+
+```jsonc
+{
+  "daemon": {
+    "assistant": { "enabled": true }
+  }
+}
+```
+
+It uses the same defaults as `acorn serve assistant`: the `llama3.1:8b` model in Ollama on this computer. To change them, add an [`assistant` section](serve.md#oakleys-assistant-service) to the same file.
+
+To answer through [an installed agent](serve.md#installed-agents), set `"provider": { "type": "acp", "agent": "claude" }` in that section. The agent, and for Claude and Codex its [extra npm package](../../learn/oakley.md#use-claude-codex-or-opencode), must be installed, and the agent signed in, for the account that runs `acornd`. A background service often has a shorter `PATH` than your terminal, so if `acornd` cannot find the agent, give its full path as `"executable"`. The folder in that path is also searched for Node.js, which the Claude and Codex packages need. If `node` is in another folder, add that folder to the `PATH` of `acornd` itself.
+
+Keep the other `daemon` settings, then load the change and check the service. How you load it depends on how `acornd` was installed.
+
+A **signed bundle** gives `acornd` its own copy of the configuration, so `reload` does not see your edit. It also copies the `.env` file beside your configuration, if there is one. Install the same bundle again after you change either file:
+
+```sh
+acorn daemon install --config /absolute/path/to/.acorn.jsonc \
+  --bundle /path/to/acornd-vVERSION-TARGET.tar.gz
+acorn daemon service-status
+```
+
+A **source build**, which includes every install on macOS, reads your file directly. Name it in both commands unless it is at the default path:
+
+```sh
+acorn daemon reload --config /absolute/path/to/.acorn.jsonc
+acorn daemon service-status --config /absolute/path/to/.acorn.jsonc
+```
+
+`service-status` waits up to 35 seconds for a service that is starting, then reports it as `running`, with its address. The access bearer that Oakley asks for is in the file `assistant-access`:
+
+| System | File |
+| --- | --- |
+| Linux | `~/.local/share/acorn/assistant-access` |
+| macOS | `~/Library/Application Support/org.ornl.acorn/assistant-access` |
+| Windows | `%LOCALAPPDATA%\ornl\acorn\data\assistant-access` |
+
+If the service stops unexpectedly, `acornd` starts it again, waiting longer after each failure. After five failures in a row it reports `failed` and stops trying until you reload. A restart uses the settings that were loaded last, not later edits to the file. Set `"restart": "never"` beside `enabled` to turn restarts off. `acornd` never reads the chat.
+
+Every `reload` starts the assistant service again, so it picks up a replaced provider key or access bearer. That ends open chats, and Oakley has to connect again.
+
+A hosted provider behind a proxy works when `HTTPS_PROXY`, and `NO_PROXY` if you need it, are set for `acornd` itself. A background service does not inherit them from your terminal.
+
 ## Install and control a host over SSH
 
 Put the private configuration and its project files on the host first. The `--config` path below is **on that host**; the `--bundle` path is **on the computer running `acorn`**. SSH must already work with noninteractive authentication.
@@ -120,7 +167,7 @@ acorn daemon stop
 acorn daemon start
 ```
 
-`reload` applies a complete change to the configured jobs without restarting the process. Changing a listener address or TLS settings requires `restart`. For local job commands using a non-default configuration path, pass `--config PATH` to the command, as in the macOS example. `service-status` shows the operating system's service state; `status` shows one job and its latest run.
+`reload` applies a complete change to the configured jobs without restarting `acornd`. After a signed installation it reads the installed copy of the configuration, so run `install` again to apply an edit to your own file. Changing a listener address or TLS settings requires `restart`. For local job commands using a non-default configuration path, pass `--config PATH` to the command, as in the macOS example. `service-status` shows the operating system's service state, and the assistant service's when the configuration has one; `status` shows one job and its latest run.
 
 Install a newer signed bundle with the same `install --config ... --bundle ...` command to update the service. A failed readiness check restores the prior release. `acorn daemon uninstall` (or `acorn daemon --host HOST uninstall`) removes the service registration and socket but keeps the configuration, token, history, and reports. Uninstall does not purge that data.
 

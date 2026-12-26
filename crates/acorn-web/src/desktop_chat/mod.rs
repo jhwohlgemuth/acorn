@@ -8,24 +8,11 @@ use crate::{
     ui::{off_on_choices, ChoiceField, Icon, Route, SegmentedChoice},
 };
 use acorn_web::session::Workspace;
+use acorn_web::util::constants::oakley::{CONNECTIONS, LATE_REPLY, LOCAL_SERVICE, SAMPLE_CONVERSATION, STARTER_QUESTIONS};
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 mod setup;
 
-/// The example exchange an empty chat shows: speaker, then text.
-const SAMPLE_CONVERSATION: [(&str, &str); 3] = [
-    (
-        "Oakley",
-        "Hi, I'm Oakley. I explain research metadata and validation findings. My replies never change your files.",
-    ),
-    ("user", "Why is my selected file flagged?"),
-    (
-        "Oakley",
-        "Share the file in Settings, then ask. I'll go through each finding and suggest fixes you can review before keeping any.",
-    ),
-];
-/// Questions an empty chat offers to put in the message box.
-const STARTER_QUESTIONS: [&str; 3] = ["Explain the selected file", "Why is this file flagged?", "What metadata is missing?"];
 /// Whether the user chose to hide the Oakley launcher and chat.
 #[derive(Clone, Copy)]
 pub(crate) struct OakleyHidden(pub(crate) Signal<bool>);
@@ -37,6 +24,8 @@ pub(crate) struct OakleyState {
     browser_consent: Signal<Option<Consent>>,
     busy: Signal<bool>,
     consent: Signal<String>,
+    /// Changes with the selected file, so a late reply can tell that its conversation is gone.
+    conversation: Signal<u64>,
     decisions: Signal<Vec<(String, bool)>>,
     draft: Signal<Option<Draft>>,
     endpoint_mode: Signal<String>,
@@ -62,6 +51,7 @@ struct OakleyView {
     context: String,
     current_consent: Option<Consent>,
     endpoint: Option<Value>,
+    is_service: bool,
     shared_preview: Option<String>,
     shared_source: Option<SharedSource>,
     shared_summary: Option<String>,
@@ -84,6 +74,7 @@ impl OakleyState {
             browser_consent: use_signal(|| None::<Consent>),
             busy: use_signal(|| false),
             consent: use_signal(String::new),
+            conversation: use_signal(|| 0),
             decisions: use_signal(Vec::<(String, bool)>::new),
             draft: use_signal(|| None::<Draft>),
             endpoint_mode: use_signal(|| "chat-completions".to_string()),
@@ -95,7 +86,7 @@ impl OakleyState {
             saved_credential: use_signal(|| false),
             selected_ref,
             service: use_signal(|| None::<Service>),
-            service_input: use_signal(String::new),
+            service_input: use_signal(|| LOCAL_SERVICE.to_owned()),
             share: use_signal(|| true),
             transport: use_signal(|| if native { "acp" } else { "browser" }.to_string()),
             turns: use_signal(Vec::<Value>::new),
@@ -103,14 +94,17 @@ impl OakleyState {
         let Self {
             mut turns,
             mut consent,
+            mut conversation,
             mut browser_consent,
             mut draft,
             mut decisions,
             share,
+            transport,
             ..
         } = state;
         use_effect(move || {
             selected_ref.read();
+            conversation.with_mut(|count| *count = count.wrapping_add(1));
             turns.set(Vec::new());
             consent.set(String::new());
             browser_consent.set(None);
@@ -118,7 +112,17 @@ impl OakleyState {
             decisions.set(Vec::new());
         });
         use_effect(move || {
-            let missing = (share() && !native).then(|| missing_validation(&workspace.read())).flatten();
+            // Decisions name a proposal by its message number, and a new conversation counts from one again.
+            if turns.read().is_empty() {
+                decisions.set(Vec::new());
+                let kept = draft.peek().clone().map(Draft::detached);
+                draft.set(kept);
+            }
+        });
+        use_effect(move || {
+            let missing = (share() && uses_service(native, &transport()))
+                .then(|| missing_validation(&workspace.read()))
+                .flatten();
             let current = workspace.peek().clone();
             let next = missing
                 .map(|(path, content, value)| current.with_validation(&path, &content, value))
@@ -134,7 +138,8 @@ impl OakleyState {
         let selected = snapshot.selected_file();
         let share = (self.share)();
         let transport = (self.transport)();
-        let shared = (share && !native)
+        let is_service = uses_service(native, &transport);
+        let shared = (share && is_service)
             .then(|| selected.map(|file| SharedSource::project(file, snapshot.validations.get(&file.path))))
             .flatten();
         let shared_summary = shared.as_ref().map(|result| match result {
@@ -156,7 +161,7 @@ impl OakleyState {
             .as_ref()
             .and_then(|result| result.as_ref().ok())
             .map(|source| serde_json::to_string_pretty(source).unwrap_or_default());
-        let context = if share && native {
+        let context = if share && !is_service {
             selected
                 .map(|file| json!({"file":file.path,"content":file.content,"validation":snapshot.validations.get(&file.path)}).to_string())
                 .unwrap_or_default()
@@ -174,38 +179,23 @@ impl OakleyState {
             provider: service.provider,
             source: shared_source.as_ref().map(SharedSource::reference),
         });
-        let confirmed = if native {
-            (self.consent)() == consent_key
-        } else {
+        let confirmed = if is_service {
             current_consent.is_some() && (self.browser_consent)() == current_consent
+        } else {
+            (self.consent)() == consent_key
         };
-        let connection_index = match transport.as_str() {
-            | "acp" => usize::from(!native),
-            | "needle" => {
-                if native {
-                    2
-                } else {
-                    3
-                }
-            }
-            | "endpoint" => {
-                if native {
-                    1
-                } else {
-                    2
-                }
-            }
-            | _ => 0,
-        };
+        let connections = connections(native);
+        let connection_index = connections.iter().position(|(value, _, _)| *value == transport).unwrap_or_default();
         let too_large = context.len() > 128 * 1024 || matches!(shared, Some(Err(_)));
         OakleyView {
             confirmed,
-            connection_count: if native { 3 } else { 4 },
+            connection_count: connections.len(),
             connection_index,
             consent_key,
             context,
             current_consent,
             endpoint,
+            is_service,
             shared_preview,
             shared_source,
             shared_summary,
@@ -213,8 +203,21 @@ impl OakleyState {
         }
     }
 }
+/// Send one request to the assistant service, through ACORN Desktop when it is the host.
+async fn ask_service(native: bool, request: &Value) -> Result<Value, String> {
+    if native {
+        script::ask_desktop_service(request).await
+    } else {
+        script::ask_service(request).await
+    }
+}
 pub(crate) fn available() -> bool {
     js_sys::Reflect::has(&js_sys::global(), &"__TAURI_INTERNALS__".into()).unwrap_or(false)
+}
+/// Connections to show in a browser or in ACORN Desktop.
+fn connections(native: bool) -> Vec<(&'static str, &'static str, &'static str)> {
+    let hidden = if native { "browser" } else { "service" };
+    CONNECTIONS.into_iter().filter(|(value, _, _)| *value != hidden).collect()
 }
 /// Whether Oakley starts hidden: a saved choice wins; otherwise it is shown only in the native desktop shell.
 pub(crate) fn initially_hidden(saved: Option<bool>, native: bool) -> bool {
@@ -223,13 +226,15 @@ pub(crate) fn initially_hidden(saved: Option<bool>, native: bool) -> bool {
 #[component]
 pub(crate) fn OakleyChat() -> Element {
     let native = available();
-    let workspace = use_context::<Signal<Workspace>>();
+    let mut session = use_context::<Signal<String>>();
+    let mut workspace = use_context::<Signal<Workspace>>();
     let state = use_context::<OakleyState>();
     let OakleyState {
         agent,
         mut browser_consent,
         mut busy,
         mut consent,
+        conversation,
         mut decisions,
         mut draft,
         endpoint_model,
@@ -245,6 +250,7 @@ pub(crate) fn OakleyChat() -> Element {
     let mut open = use_signal(|| false);
     let mut news = use_signal(|| false);
     let mut message = use_signal(String::new);
+    let mut saving = use_signal(|| false);
     let snapshot = workspace.read();
     let OakleyView {
         confirmed,
@@ -252,6 +258,7 @@ pub(crate) fn OakleyChat() -> Element {
         context,
         current_consent,
         endpoint,
+        is_service,
         shared_source,
         too_large,
         ..
@@ -261,6 +268,11 @@ pub(crate) fn OakleyChat() -> Element {
         .filter(|_| share() && transport() != "needle")
         .map(|file| file.path.clone());
     let working = busy();
+    let (keep_icon, keep_label) = if native {
+        ("save", "Save draft")
+    } else {
+        ("download", "Download draft")
+    };
     let message_too_large = message().len() > MESSAGE_LIMIT;
     let thinking = (
         "thinking",
@@ -300,7 +312,7 @@ pub(crate) fn OakleyChat() -> Element {
                     button { class: "details-close", "aria-label": "Close Oakley chat", title: "Close Oakley chat (Esc)", onclick: move |_| { open.set(false); script::focus_desktop_chat(false); }, Icon { name: "x" } }
                 }
                 div { class: "oakley-chat-body",
-                if !native && service().is_none() {
+                if is_service && service().is_none() {
                     div { class: "oakley-desktop-notice", role: "note", "aria-label": "Assistant service required",
                         Icon { name: "alert" }
                         div {
@@ -312,7 +324,7 @@ pub(crate) fn OakleyChat() -> Element {
             }
                 section { class: "oakley-chat-section oakley-conversation",
                 h3 { "Conversation" }
-                if (native || service().is_some()) && !confirmed {
+                if (!is_service || service().is_some()) && !confirmed {
                     div { class: "oakley-consent", role: "group", "aria-label": "Allow Oakley to receive messages",
                         p {
                             "Allow this agent to receive your messages"
@@ -320,13 +332,13 @@ pub(crate) fn OakleyChat() -> Element {
                             "?"
                         }
                         div { class: "oakley-chat-actions",
-                            button { r#type: "button", class: "primary", disabled: working || too_large, onclick: move |_| { if native { consent.set(consent_key.clone()); } else { browser_consent.set(current_consent.clone()); } }, Icon { name: "shield" } "Allow" }
+                            button { r#type: "button", class: "primary", disabled: working || too_large, onclick: move |_| { if is_service { browser_consent.set(current_consent.clone()); } else { consent.set(consent_key.clone()); } }, Icon { name: "shield" } "Allow" }
                             Link { to: Route::Page { page: "settings".into() }, onclick: move |_| { open.set(false); script::open_settings_section("assistant-settings"); }, "Review in Settings" }
                         }
                     }
                 }
                 if message_too_large { p { role: "alert", "Messages are limited to 8 KiB." } }
-                if too_large { p { role: "alert", {if native { "Selected context exceeds 128 KiB. Choose a smaller file or turn off sharing." } else { "Selected file exceeds 120 KiB. Choose a smaller file or turn off sharing." }} } }
+                if too_large { p { role: "alert", {if is_service { "Selected file exceeds 120 KiB. Choose a smaller file or turn off sharing." } else { "Selected context exceeds 128 KiB. Choose a smaller file or turn off sharing." }} } }
                 if turns().is_empty() {
                     div { class: "oakley-sample", role: "group", "aria-label": "Example conversation",
                         p { class: "oakley-sample-caption", "Example conversation · not sent" }
@@ -362,17 +374,40 @@ pub(crate) fn OakleyChat() -> Element {
                     section { class: "oakley-card oakley-draft", role: "region", "aria-label": "Review draft",
                         p { strong { "Review draft" } span { class: "oakley-card-meta", " · {current.label} · {current.accepted.len()} accepted" } }
                         p { role: "status", "{current.status()}" }
-                        p { class: "oakley-card-meta", "The loaded file is unchanged. Download the draft to keep it." }
+                        p { class: "oakley-card-meta", {if native { "The loaded file is unchanged. Save the draft over it or as a new file to keep it." } else { "The loaded file is unchanged. Download the draft to keep it." }} }
                         details { summary { "Preview draft" } pre { "{current.content}" } }
                         div { class: "oakley-chat-actions",
-                            button { r#type: "button", class: "primary", onclick: move |_| {
+                            // Disabling the button would drop its focus while the native dialog is open.
+                            button { r#type: "button", class: "primary", "aria-busy": saving(), "aria-disabled": saving(), onclick: move |_| {
                                 let selected = selected_ref.peek().as_ref().map(|reference| reference.fingerprint.clone());
-                                match draft.peek().as_ref().filter(|current| !current.is_stale(selected.as_deref())) {
+                                let current = draft.peek().clone().filter(|current| !current.is_stale(selected.as_deref()));
+                                match current {
+                                    | _ if saving() => {}
+                                    | Some(current) if native => {
+                                        error.set(String::new()); saving.set(true);
+                                        spawn(async move {
+                                            match script::save_desktop_draft(&current.content, &current.file_name(), &current.original).await {
+                                                | Ok(Some(true)) => {
+                                                    let replaced = current.replaced_in(&workspace.peek());
+                                                    let text = if replaced.is_some() { "Draft saved. The workspace now holds the saved version." } else { "Draft saved. The workspace still holds the earlier version." };
+                                                    if let Some((next, file)) = replaced {
+                                                        if next.selected.as_deref() == Some(file.path.as_str()) { session.set(file.content.to_string()); }
+                                                        workspace.set(next);
+                                                    }
+                                                    script::notify_dashboard(text, "success");
+                                                }
+                                                | Ok(Some(false)) => script::notify_dashboard("Draft saved as a new file. The loaded file is unchanged.", "success"),
+                                                | Ok(None) => {}
+                                                | Err(why) => error.set(why),
+                                            }
+                                            saving.set(false);
+                                        });
+                                    }
                                     | Some(current) => script::download_result(&current.content, &current.file_name(), "application/json;charset=utf-8"),
-                                    | None => error.set("The file changed after the draft was made, so the draft was not downloaded.".into()),
+                                    | None => error.set("The file changed after the draft was made, so the draft was not kept.".into()),
                                 }
-                            }, Icon { name: "download" } "Download draft" }
-                            button { r#type: "button", onclick: move |_| draft.set(None), Icon { name: "x" } "Discard draft" }
+                            }, Icon { name: keep_icon } "{keep_label}" }
+                            button { r#type: "button", disabled: saving(), onclick: move |_| draft.set(None), Icon { name: "x" } "Discard draft" }
                         }
                     }
                 }
@@ -385,16 +420,18 @@ pub(crate) fn OakleyChat() -> Element {
                 div { class: "oakley-chat-actions",
                     button { class: "primary", disabled: working || !confirmed || too_large || message_too_large || message().trim().is_empty() || (transport() == "endpoint" && endpoint_model().trim().is_empty()) || (transport() == "acp" && offline()), onclick: move |_| {
                         let text = message();
-                        if let Some(connected) = service().filter(|_| !native) {
+                        let asked = *conversation.peek();
+                        if let Some(connected) = service().filter(|_| is_service) {
                             let sent = shared_source.clone();
-                            let request = json!({"origin": connected.origin, "path": "/v1/chat", "bearer": connected.session, "body": chat_body(&text, &turns(), shared_source.as_ref())});
+                            let request = json!({"origin": connected.origin, "path": "/v1/chat", "bearer": connected.session, "offline": offline(), "body": chat_body(&text, &turns(), shared_source.as_ref())});
                             turns.write().push(json!({"role":"user","text":text}));
                             message.set(String::new()); error.set(String::new()); busy.set(true);
                             spawn(async move {
-                                let reply = script::ask_service(&request).await;
+                                let reply = ask_service(native, &request).await;
                                 let status = reply.as_ref().ok().and_then(|reply| reply.get("status")).and_then(Value::as_u64).and_then(|status| u16::try_from(status).ok()).unwrap_or_default();
                                 let outcome = reply.map(|reply| ChatOutcome::from_reply(status, reply.get("body").unwrap_or(&Value::Null), sent.as_ref(), &connected));
                                 match outcome {
+                                    | Ok(ChatOutcome::Reply(_)) if *conversation.peek() != asked => error.set(LATE_REPLY.into()),
                                     | Ok(ChatOutcome::Reply(view)) => { turns.write().push(json!({"role":"Oakley","text":view.text,"view":view})); if !open() { news.set(true); } }
                                     | Ok(ChatOutcome::Failed(why)) => error.set(why),
                                     | Ok(ChatOutcome::Expired) => { service.set(None); browser_consent.set(None); turns.set(Vec::new()); error.set("The session expired. Connect again in Settings.".into()); }
@@ -409,6 +446,7 @@ pub(crate) fn OakleyChat() -> Element {
                         message.set(String::new()); error.set(String::new()); busy.set(true);
                         spawn(async move {
                             match script::ask_desktop(&request).await {
+                                Ok(_) if *conversation.peek() != asked => error.set(LATE_REPLY.into()),
                                 Ok(reply) => { turns.write().push(json!({"role":"Oakley","text":reply.get("text").and_then(Value::as_str).unwrap_or("No reply text"), "provenance":reply.get("provenance")})); if !open() { news.set(true); } },
                                 Err(why) => error.set(why),
                             }
@@ -424,6 +462,52 @@ pub(crate) fn OakleyChat() -> Element {
         }
     }
 }
+/// The assistant service Oakley is connected to, and how to set one up.
+#[component]
+fn OakleyService() -> Element {
+    let native = available();
+    let OakleyState {
+        mut access,
+        mut browser_consent,
+        mut busy,
+        mut error,
+        offline,
+        mut service,
+        mut service_input,
+        mut turns,
+        ..
+    } = use_context::<OakleyState>();
+    let working = busy();
+    rsx! {
+        section {
+            class: "oakley-chat-section oakley-service",
+            h3 { "Assistant service" }
+            label { "Service origin" input { "aria-label": "Oakley service origin", value: service_input(), placeholder: "https://assistant.example.org", disabled: working, maxlength: "512",
+                oninput: move |event| { service_input.set(event.value()); if service.peek().is_some() { service.set(None); browser_consent.set(None); turns.set(Vec::new()); } } } }
+            label { "Access bearer" input { r#type: "password", autocomplete: "off", "aria-label": "Oakley access bearer", value: access(), disabled: working, maxlength: "4096", oninput: move |event| access.set(event.value()) } }
+            button { r#type: "button", disabled: working || service_origin(&service_input()).is_none() || access().len() < 32, onclick: move |_| {
+                let origin = service_origin(&service_input()).unwrap_or_default();
+                let request = json!({"origin": origin, "path": "/v1/sessions", "bearer": access(), "offline": offline(), "body": {}});
+                service.set(None); browser_consent.set(None); turns.set(Vec::new()); error.set(String::new()); busy.set(true);
+                spawn(async move {
+                    let reply = ask_service(native, &request).await.map_err(|why| transport_error(&why));
+                    let status = reply.as_ref().ok().and_then(|reply| reply.get("status")).and_then(Value::as_u64).and_then(|status| u16::try_from(status).ok()).unwrap_or_default();
+                    match reply.and_then(|reply| Service::from_reply(&origin, status, reply.get("body").unwrap_or(&Value::Null))) {
+                        | Ok(next) => service.set(Some(next)),
+                        | Err(why) => error.set(why),
+                    }
+                    busy.set(false);
+                });
+            }, Icon { name: "link" } "Connect" }
+            if let Some(connected) = service() {
+                p { class: "oakley-service-status", role: "status", "Connected · {connected.provider} · {connected.model}" }
+                p { class: "oakley-data-handling", strong { "Data handling: " } "{connected.data_handling}" }
+            }
+            if !error().is_empty() { p { role: "alert", "{error}" } }
+            setup::ServiceSetup { working }
+        }
+    }
+}
 /// Oakley's connection, research context and permission settings, shown in the Settings page's Oakley section.
 #[component]
 pub(crate) fn OakleySettings() -> Element {
@@ -431,20 +515,17 @@ pub(crate) fn OakleySettings() -> Element {
     let workspace = use_context::<Signal<Workspace>>();
     let state = use_context::<OakleyState>();
     let OakleyState {
-        mut access,
         mut agent,
         mut browser_consent,
-        mut busy,
+        busy,
         mut consent,
         mut endpoint_mode,
         mut endpoint_model,
         mut endpoint_origin,
         mut endpoint_profile,
-        mut error,
         mut offline,
         mut saved_credential,
-        mut service,
-        mut service_input,
+        service,
         mut share,
         mut transport,
         mut turns,
@@ -459,61 +540,40 @@ pub(crate) fn OakleySettings() -> Element {
         consent_key,
         context,
         current_consent,
+        is_service,
         shared_preview,
         shared_summary,
         too_large,
         ..
     } = state.view(&snapshot, native);
     let working = busy();
+    let (agent_setup, agent_command) = setup::Source::from(agent().as_str()).prepare();
     rsx! {
         div { class: "oakley-settings",
                 div { class: "oakley-chat-intro",
                 if native {
-                    p { "Explain research metadata and validation findings with an installed agent or a named endpoint. Replies cannot change files." }
+                    p { "Explain research metadata and validation findings with an installed agent, a named endpoint or an assistant service. Replies cannot change files. With a service, you can review suggested changes and save them yourself." }
                 } else {
-                    p { id: "oakley-capabilities", "Browser · Chat goes to an ACORN assistant service you connect to. Nothing is sent until you connect and allow it. Installed agents, endpoints and saved credentials require ACORN Desktop." }
+                    p { id: "oakley-capabilities", "Browser · Chat goes to an ACORN assistant service you connect to. Nothing is sent until you connect and allow it. The service can answer through a model or an installed agent; Claude and Codex each need an extra npm package. Direct agents, endpoints and saved credentials require ACORN Desktop." }
                     Link { to: crate::ui::Route::Page { page: "host".into() }, "View Desktop capabilities" }
                 }
                 }
-                if !native {
-                    section { class: "oakley-chat-section oakley-service",
-                    h3 { "Assistant service" }
-                    label { "Service origin" input { "aria-label": "Oakley service origin", value: service_input(), placeholder: "https://assistant.example.org", disabled: working, maxlength: "512",
-                        oninput: move |event| { service_input.set(event.value()); if service.peek().is_some() { service.set(None); browser_consent.set(None); turns.set(Vec::new()); } } } }
-                    label { "Access bearer" input { r#type: "password", autocomplete: "off", "aria-label": "Oakley access bearer", value: access(), disabled: working, maxlength: "4096", oninput: move |event| access.set(event.value()) } }
-                    button { r#type: "button", disabled: working || service_origin(&service_input()).is_none() || access().len() < 32, onclick: move |_| {
-                        let origin = service_origin(&service_input()).unwrap_or_default();
-                        let request = json!({"origin": origin, "path": "/v1/sessions", "bearer": access(), "body": {}});
-                        service.set(None); browser_consent.set(None); turns.set(Vec::new()); error.set(String::new()); busy.set(true);
-                        spawn(async move {
-                            let reply = script::ask_service(&request).await.map_err(|why| transport_error(&why));
-                            let status = reply.as_ref().ok().and_then(|reply| reply.get("status")).and_then(Value::as_u64).and_then(|status| u16::try_from(status).ok()).unwrap_or_default();
-                            match reply.and_then(|reply| Service::from_reply(&origin, status, reply.get("body").unwrap_or(&Value::Null))) {
-                                | Ok(next) => service.set(Some(next)),
-                                | Err(why) => error.set(why),
-                            }
-                            busy.set(false);
-                        });
-                    }, Icon { name: "link" } "Connect" }
-                    if let Some(connected) = service() {
-                        p { class: "oakley-service-status", role: "status", "Connected · {connected.provider} · {connected.model}" }
-                        p { class: "oakley-data-handling", strong { "Data handling: " } "{connected.data_handling}" }
-                    }
-                    if !error().is_empty() { p { role: "alert", "{error}" } }
-                    setup::ServiceSetup { working }
-                    }
-                }
+                if !native { OakleyService {} }
                 section { class: "oakley-chat-section",
                 h3 { "Connection" }
                 div { class: "vocabulary-choices oakley-connection", role: "group", "aria-label": "Oakley connection", style: "--choice-count:{connection_count};--choice-index:{connection_index}",
-                    for (value, label, title) in [("browser", "Local", "Browser local tools"), ("acp", "Agent", "Installed ACP agent (Desktop)"), ("endpoint", "Endpoint", "OpenAI-compatible endpoint / Ollama (Desktop)"), ("needle", "Needle", "Offline one-shot route preview (Desktop)")].into_iter().filter(|(value, _, _)| !native || *value != "browser") {
-                        button { r#type: "button", title, "aria-pressed": transport() == value, disabled: working || (!native && value != "browser"), onclick: move |_| { if transport() != value { transport.set(value.to_owned()); consent.set(String::new()); turns.set(Vec::new()); if value == "needle" { share.set(false); offline.set(true); } } }, Icon { name: match value { "browser" => "home", "acp" => "users", _ => "link" } } "{label}" }
+                    for (value, label, title) in connections(native) {
+                        button { r#type: "button", title, "aria-pressed": transport() == value, disabled: working || (!native && value != "browser"), onclick: move |_| { if transport() != value { transport.set(value.to_owned()); consent.set(String::new()); turns.set(Vec::new()); if value == "needle" { share.set(false); offline.set(true); } } }, Icon { name: match value { "browser" => "home", "acp" => "users", "service" => "shield", _ => "link" } } "{label}" }
                     }
                 }
                 if transport() == "acp" {
                     ChoiceField { label: "Agent", value: agent(), disabled: working,
                         choices: [("claude", "Claude"), ("codex", "Codex"), ("opencode", "OpenCode")].into_iter().map(|(value, label)| (value.into(), label.into(), "")).collect(),
                         width: 90, widths: Vec::new(), onchange: move |value| { agent.set(value); consent.set(String::new()); turns.set(Vec::new()); }
+                    }
+                    div { class: "oakley-agent-setup",
+                        p { "{agent_setup}" }
+                        if let Some(command) = agent_command { pre { "{command}" } }
                     }
                 } else if transport() == "endpoint" {
                     label { "Endpoint origin" input { "aria-label": "Oakley endpoint origin", value: endpoint_origin(), disabled: working, maxlength: "512", oninput: move |event| { endpoint_origin.set(event.value()); consent.set(String::new()); turns.set(Vec::new()); } } }
@@ -526,9 +586,10 @@ pub(crate) fn OakleySettings() -> Element {
                 if transport() == "needle" { p { "Preview one route with an existing local Needle model. Choose its folder after Send. Only your current message is used; no conversation history or selected file is shared, and no proposed operation runs." } }
                 OakleyToggle { icon: "globe", label: "Offline (local endpoints only)", checked: offline(), disabled: working || !native || transport() == "needle", onchange: move |checked| { offline.set(checked); consent.set(String::new()); turns.set(Vec::new()); } }
                 }
+                if native && is_service { OakleyService {} }
                 section { class: "oakley-chat-section",
                 h3 { "Permissions" }
-                OakleyToggle { icon: "shield", label: "Allow this agent to receive my messages and the displayed context", checked: confirmed, disabled: working || too_large || (!native && service().is_none()), onchange: move |checked| { if native { consent.set(if checked { consent_key.clone() } else { String::new() }); } else { browser_consent.set(current_consent.clone().filter(|_| checked)); } } }
+                OakleyToggle { icon: "shield", label: "Allow this agent to receive my messages and the displayed context", checked: confirmed, disabled: working || too_large || (is_service && service().is_none()), onchange: move |checked| { if is_service { browser_consent.set(current_consent.clone().filter(|_| checked)); } else { consent.set(if checked { consent_key.clone() } else { String::new() }); } } }
                 }
                 section { class: "oakley-chat-section",
                 h3 { "Research context" }
@@ -570,6 +631,10 @@ fn OakleyTurn(speaker: String, text: String) -> Element {
             }
         }
     }
+}
+/// Whether messages go to the assistant service: always in a browser, and by choice in ACORN Desktop.
+fn uses_service(native: bool, transport: &str) -> bool {
+    !native || transport == "service"
 }
 
 #[cfg(test)]

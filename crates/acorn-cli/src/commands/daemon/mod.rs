@@ -17,25 +17,33 @@ use acorn_service::Memory;
 use color_eyre::{eyre::eyre, Result};
 #[cfg(any(unix, windows))]
 use core::net::SocketAddr;
-#[cfg(any(unix, windows))]
-use core::time::Duration;
+use core::{future::Future, time::Duration};
 use directories::ProjectDirs;
 use serde_json::{json, Value};
 use std::env;
 #[cfg(any(unix, windows))]
 use std::fs;
 use std::path::{Path, PathBuf};
-use tracing::info;
+use std::time::Instant;
+use tracing::{info, warn};
 
-async fn call(method: &str, params: Value, config: Option<&Path>) -> Result<()> {
-    match client(config) {
-        | Err(error) => Err(error),
-        | Ok(client) => client
-            .call::<_, Value>(method, &params)
-            .await
-            .map_err(|error| eyre!("Daemon request failed: {error}"))
-            .map(|value| info!("{} {value}", Label::output())),
+/// Time between two looks at an assistant service that is starting.
+const ASSISTANT_POLL: Duration = Duration::from_millis(250);
+/// Longest wait for an assistant service that is starting. The daemon itself gives up on one after thirty seconds.
+const ASSISTANT_WAIT: Duration = Duration::from_secs(35);
+/// Report the state of the assistant service, when the configuration has one. The daemon's own status stands without it.
+async fn assistant_status(config: Option<&Path>) {
+    match has_assistant(config) {
+        | Ok(true) => match settled(|| request("acorn.assistant.status", json!({}), config)).await {
+            | Ok(status) => info!("{} {status}", Label::output()),
+            | Err(error) => warn!("{} assistant service state is unavailable: {error}", Label::warning()),
+        },
+        | Ok(false) => {}
+        | Err(error) => warn!("{} assistant service state is unknown: {error}", Label::warning()),
     }
+}
+async fn call(method: &str, params: Value, config: Option<&Path>) -> Result<()> {
+    request(method, params, config).await.map(|value| info!("{} {value}", Label::output()))
 }
 fn client(config: Option<&Path>) -> Result<JsonRpcClient> {
     config_path(config)
@@ -58,7 +66,8 @@ fn client(config: Option<&Path>) -> Result<JsonRpcClient> {
             result
         })
 }
-fn config_path(override_path: Option<&Path>) -> Result<PathBuf> {
+/// Return the configuration that acornd uses: the given one, the active release's own copy, or the one at the default path.
+pub(crate) fn config_path(override_path: Option<&Path>) -> Result<PathBuf> {
     override_path.map_or_else(
         || {
             #[cfg(any(target_os = "linux", windows))]
@@ -74,6 +83,22 @@ fn config_path(override_path: Option<&Path>) -> Result<PathBuf> {
         },
         |path| Ok(path.to_path_buf()),
     )
+}
+/// Whether the daemon's configuration mentions the assistant service.
+fn has_assistant(config: Option<&Path>) -> Result<bool> {
+    config_path(config).and_then(|path| {
+        let advice = "pass the configuration that acornd was installed with as --config";
+        if path.is_file() {
+            ApplicationConfiguration::read(path.clone()).and_then(|application| {
+                application
+                    .daemon
+                    .map(|daemon| daemon.assistant.is_some())
+                    .ok_or_else(|| eyre!("{} has no daemon section; {advice}", path.display()))
+            })
+        } else {
+            Err(eyre!("There is no configuration at {}; {advice}", path.display()))
+        }
+    })
 }
 fn lifecycle(action: &str, config: Option<&Path>, linger: bool) -> Result<()> {
     let active = if action == "install" {
@@ -170,6 +195,15 @@ fn read_token(path: &Path) -> Result<String> {
                 .ok_or_else(|| eyre!("Daemon token is empty or malformed: {}", path.display()))
         })
 }
+async fn request(method: &str, params: Value, config: Option<&Path>) -> Result<Value> {
+    match client(config) {
+        | Ok(client) => {
+            let reply = client.call::<_, Value>(method, &params).await;
+            reply.map_err(|error| eyre!("Daemon request failed: {error}"))
+        }
+        | Err(error) => Err(error),
+    }
+}
 /// Execute a local or SSH daemon command.
 pub async fn run(command: &DaemonCommand, host: Option<&Remote>, offline: bool) -> Result<()> {
     if let Some(host) = host {
@@ -206,7 +240,13 @@ async fn run_local(command: &DaemonCommand) -> Result<()> {
         | DaemonCommand::Start => lifecycle("start", None, false),
         | DaemonCommand::Stop => lifecycle("stop", None, false),
         | DaemonCommand::Restart => lifecycle("restart", None, false),
-        | DaemonCommand::ServiceStatus => lifecycle("status", None, false),
+        | DaemonCommand::ServiceStatus { config } => match lifecycle("status", None, false) {
+            | Ok(()) => {
+                assistant_status(config.as_deref()).await;
+                Ok(())
+            }
+            | Err(error) => Err(error),
+        },
         | DaemonCommand::List { config } => call("acorn.jobs.list", json!({}), config.as_deref()).await,
         | DaemonCommand::Status { job_id, config } => call("acorn.jobs.status", json!({"jobId":job_id}), config.as_deref()).await,
         | DaemonCommand::History { job_id, limit, config } => {
@@ -216,6 +256,23 @@ async fn run_local(command: &DaemonCommand) -> Result<()> {
         | DaemonCommand::Pause { job_id, config } => call("acorn.jobs.pause", json!({"jobId":job_id}), config.as_deref()).await,
         | DaemonCommand::Resume { job_id, config } => call("acorn.jobs.resume", json!({"jobId":job_id}), config.as_deref()).await,
         | DaemonCommand::Reload { config } => call("acorn.jobs.reload", json!({}), config.as_deref()).await,
+    }
+}
+/// Return the assistant service's status, waiting for one that is starting.
+async fn settled<F>(mut observe: impl FnMut() -> F) -> Result<Value>
+where
+    F: Future<Output = Result<Value>>,
+{
+    let started = Instant::now();
+    loop {
+        let status = observe().await;
+        let is_starting = status
+            .as_ref()
+            .is_ok_and(|status| status.get("state").and_then(Value::as_str) == Some("starting"));
+        if !is_starting || started.elapsed() >= ASSISTANT_WAIT {
+            break status;
+        }
+        tokio::time::sleep(ASSISTANT_POLL).await;
     }
 }
 

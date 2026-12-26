@@ -89,7 +89,7 @@ fn request(body: &str) -> InferenceRequest {
 }
 fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
-        .enable_time()
+        .enable_all()
         .build()
         .expect("build test runtime")
 }
@@ -310,6 +310,53 @@ fn test_claude_profile_preserves_restrictions_with_executable_override() {
     let why = Client::new(config).check_installation().expect_err("missing adapter").to_string();
     assert!(why.contains("npm install -g @agentclientprotocol/claude-agent-acp"));
     assert!(why.contains("claude auth login"));
+}
+#[test]
+fn test_content_only_config_turns_tools_off() {
+    let directory = tempfile::tempdir().expect("private directory");
+    let path = || directory.path().to_path_buf();
+    let opencode = OpenCode::content_only_config(None, path()).expect("OpenCode configuration");
+    let written = std::fs::read_to_string(directory.path().join("opencode.json")).expect("OpenCode settings");
+    let settings: serde_json::Value = serde_json::from_str(&written).expect("OpenCode settings");
+    assert_eq!(
+        settings.get("permissions"),
+        Some(&json!([{"action": "*", "resource": "*", "effect": "deny"}]))
+    );
+    assert_eq!(opencode.acp_arguments(), ["acp"]);
+    let codex = Codex::content_only_config(None, path()).expect("Codex configuration");
+    let variable = |name: &str| codex.environment().get(OsStr::new(name)).and_then(|value| value.to_str());
+    let config: serde_json::Value = serde_json::from_str(variable("CODEX_CONFIG").expect("Codex settings")).expect("Codex settings");
+    assert_eq!(config.pointer("/features/shell_tool"), Some(&json!(false)));
+    assert_eq!(config.get("web_search"), Some(&json!("disabled")));
+    assert_eq!(variable("INITIAL_AGENT_MODE"), Some("read-only"));
+    assert!(AgentProcessConfig::codex(None, path())
+        .environment()
+        .get(OsStr::new("CODEX_CONFIG"))
+        .is_none());
+}
+#[test]
+fn test_content_only_refuses_a_reply_made_with_a_tool() {
+    let fake = FakeAgent::compile();
+    let directory = tempfile::tempdir().expect("private directory");
+    let restricted = OpenCode::content_only_config(Some(fake.executable.clone()), directory.path().to_path_buf()).expect("configuration");
+    let restricted = restricted.with_environment([("ACORN_FAKE_VERSION", "2.4.3")]);
+    let mut request = request("uses-a-tool");
+    request.agent = None;
+    let refused = runtime().block_on(Client::new(restricted).infer_checked(&request));
+    assert!(matches!(refused, Err(Error::ToolUsed { .. })), "{refused:?}");
+    let allowed = runtime().block_on(Client::new(fake.config("fake")).infer_checked(&request));
+    assert_eq!(allowed.expect("reply").text, Untrusted::new("file contents"));
+}
+#[test]
+fn test_content_only_requires_a_version_that_honors_it() {
+    let fake = FakeAgent::compile();
+    let directory = tempfile::tempdir().expect("private directory");
+    let config = OpenCode::content_only_config(Some(fake.executable.clone()), directory.path().to_path_buf()).expect("configuration");
+    let check = |version: &str| Client::new(config.clone().with_environment([("ACORN_FAKE_VERSION", version)])).check_installation();
+    let why = check("2.2.5").expect_err("outdated agent").to_string();
+    assert_eq!(why, "ACP agent 'opencode' must be version 2.2.6 or later, but reports 'fake-acp 2.2.5'");
+    assert!(check("2.2.6").is_ok());
+    assert!(matches!(check("unknown"), Err(Error::Outdated { .. })));
 }
 #[test]
 fn test_installation_preflight_distinguishes_failure_modes_and_agents() {

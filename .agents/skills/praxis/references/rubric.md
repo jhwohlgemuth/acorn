@@ -1,6 +1,6 @@
 # Praxis rubric
 
-Rubric version: **2** (2026-12-19). Bump the version when a rule ID, enforcement or severity changes; never reuse a retired ID.
+Rubric version: **3** (2026-12-26). Bump the version when a rule ID, enforcement or severity changes; never reuse a retired ID.
 
 Each rule has one stable `PRX-*` ID. **Enforced by** names the tool that checks it: `ast-grep:<id>` is a rule in `rubric/` (run with `make rubric-check`), `rustc`/`clippy` are workspace lints, and `prose` means it is judgment, checked only in review. The ast-grep rules cannot infer authorship or intent: `error` findings fail only on changed lines, and full scans compare against the per-rule legacy baseline (`baseline.json`).
 
@@ -62,6 +62,7 @@ Configuration is `sgconfig.yml`, rules are in `rubric/`, shared matchers in `uti
 | PRX-SORT-07 | `#[cfg(test)] mod tests;` is the module's last item | `ast-grep:test-module-last` | warning | no | `test-module-last` |
 | PRX-SORT-08 | `test_*` names, alphabetical, no blank lines, `proptest!` first | prose | — | — | — |
 | PRX-SORT-09 | No blank lines between items except after imports, before the `#[cfg(test)]` module and before the first test | prose | — | — | — |
+| PRX-SORT-10 | The `#[default]` variant is the enum's first variant | `ast-grep:default-variant-first` | warning | no | `default-variant-first` |
 
 ## Repository conventions
 

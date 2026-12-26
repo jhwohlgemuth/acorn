@@ -251,6 +251,7 @@ try {
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Cancelled" }).waitFor();
   await choice("Agent", "codex").click();
+  await page.locator(".oakley-agent-setup pre").filter({ hasText: "npm install -g @agentclientprotocol/codex-acp" }).waitFor();
   assert.equal(await send.isDisabled(), true, "Changing agent resets consent");
   await page.locator("#oakley-chat").getByRole("group", {name: "Allow Oakley to receive messages", exact: true}).getByRole("button", {name: "Allow", exact: true}).click();
   assert.equal(await page.getByRole("group", {name: "Allow this agent to receive my messages and the displayed context", exact: true}).getByRole("button", {name: "ON", exact: true}).getAttribute("aria-pressed"), "true", "Allowing in the chat grants the same consent as Settings");

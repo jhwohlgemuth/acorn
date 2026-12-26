@@ -2,7 +2,7 @@
 //!
 //! ACRE never holds a secret value. An attribute that needs one names the environment variable that holds it, and the host
 //! reads that variable when the value is used.
-use crate::error::AcreError;
+use crate::{error::AcreError, util::constants::ENVIRONMENT_REFERENCE_PATTERN};
 use alloc::{
     borrow::Cow,
     format,
@@ -12,8 +12,6 @@ use core::{fmt, str::FromStr};
 use schemars::{generate::SchemaGenerator, json_schema, JsonSchema, Schema};
 use serde::{Deserialize, Serialize};
 
-/// JSON Schema pattern accepted for an [`EnvironmentReference`].
-const ENVIRONMENT_REFERENCE_PATTERN: &str = r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$";
 /// Name of an environment variable whose value is supplied at use, written `${NAME}`.
 ///
 /// `NAME` starts with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. Anything else, including a
