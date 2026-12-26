@@ -1,9 +1,12 @@
 use alloc::collections::BTreeMap;
-use dioxus::prelude::*;
 
-pub(crate) const GRID_COLUMNS: u8 = 4;
+mod view;
+
+pub(crate) use view::Dashboard;
+
+const GRID_COLUMNS: u8 = 4;
 const GRID_ROWS: u8 = 8;
-pub(crate) const PORTFOLIO_TILES: [(&str, &str); 6] = [
+const PORTFOLIO_TILES: [(&str, &str); 6] = [
     ("activities", "Activities"),
     ("organizations", "Organizations"),
     ("contributors", "Contributors"),
@@ -240,6 +243,20 @@ impl TileLayout {
         }
         next
     }
+    /// Sort choice the tile order matches; empty for a custom or freely placed layout, so no choice is highlighted.
+    fn sorted_as(&self) -> &'static str {
+        if !self.positions.is_empty() {
+            ""
+        } else if self.order == Self::default().order {
+            "original"
+        } else if self.order == self.sort_by_label(false).order {
+            "az"
+        } else if self.order == self.sort_by_label(true).order {
+            "za"
+        } else {
+            ""
+        }
+    }
 }
 fn tile_span(id: &str) -> u8 {
     if matches!(id, "activities" | "organizations" | "contributors") {
@@ -247,10 +264,6 @@ fn tile_span(id: &str) -> u8 {
     } else {
         2
     }
-}
-#[component]
-pub(crate) fn DashboardTile(tile_id: &'static str, class: &'static str, children: Element) -> Element {
-    rsx! { div { class: "card dashboard-tile {class}", "data-tile-id": tile_id, {children} } }
 }
 fn donut_gradient(segments: &[ChartSegment]) -> String {
     let denominator = segments.iter().map(|segment| segment.count).sum::<usize>().max(1) as f64;
@@ -264,39 +277,6 @@ fn donut_gradient(segments: &[ChartSegment]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
-}
-#[component]
-pub(crate) fn DonutTile(
-    tile_id: &'static str,
-    class: &'static str,
-    title: &'static str,
-    center_label: &'static str,
-    empty_message: &'static str,
-    segments: Vec<ChartSegment>,
-    #[props(default)] description: Option<&'static str>,
-) -> Element {
-    let total = segments.iter().map(|segment| segment.count).sum::<usize>();
-    let gradient = donut_gradient(&segments);
-    rsx! { DashboardTile { tile_id, class,
-        h2 { "{title}" }
-        if let Some(description) = description { p { class: "small muted", "{description}" } }
-        if total == 0 { p { class: "muted", "{empty_message}" } }
-        else { div { class: "donut-content",
-            div { class: "donut-chart", style: format!("background:conic-gradient({gradient})"), "aria-hidden": "true",
-                div { class: "donut-center", strong { "{total}" } small { "{center_label}" } }
-            }
-            div { class: "donut-legend", for segment in segments {
-                div { class: "donut-legend-row",
-                    span { class: "donut-legend-label", span { class: "donut-swatch", style: format!("background:{}", segment.color), "aria-hidden": "true" } "{segment.label}" }
-                    strong { "{segment.count}" }
-                }
-            } }
-        } }
-    } }
-}
-#[component]
-pub(crate) fn MetricTile(tile_id: &'static str, label: &'static str, count: usize) -> Element {
-    rsx! { DashboardTile { tile_id, class: "metric", strong { "{count}" } small { "{label}" } } }
 }
 
 #[cfg(test)]
