@@ -76,7 +76,8 @@ On 2026-12-25 the owner chose to keep **Place freely** and to use built-in CSS w
 - **Place freely keeps its rules.** A tile can be dropped only where it fits without overlapping, empty cells are shown while arranging, and gaps stay where people leave them. Turning it on starts from the packed positions, so nothing jumps. As now, sorting, moving up or down, or resetting returns to packed.
 - **Free positions apply at 12 columns.** Narrower container queries ignore them and return to automatic placement. Tiles are written to the page by row and then column, so narrow screens keep the same reading order. Saved version 1 positions convert to the finer grid with their columns, order and side-by-side gaps kept.
 - **No layout library or packing code.** Dioxus keeps control of the elements, and `acorn-web` gains no dependency.
-- **Fixed units, not pure masonry.** The grid has 12 columns from 960 px of container width, 6 from 600 px and 2 below that. Rows are at least 64 px with a 16 px gap, and grow instead of clipping enlarged text.
+- **Fixed units, not pure masonry.** The grid has 12 columns from 960 px of container width, 6 from 600 px and 2 below that. Rows are at least 64 px with a 16 px gap, and grow instead of clipping enlarged text. With 12 columns, a row is as tall as a column is wide, up to 96 px, so equal spans are square.
+- **Content fills its tile.** On 2026-12-26 the owner asked for larger values in number tiles and for a square bar tile, or at least less blank space in it. Numbers, bars and rings are sized from the space their tile has.
 - **Reading order matches visual order.** Use the default `grid-auto-flow: row`, which never moves a tile ahead of the one before it. Do not use `dense`, which fills gaps by breaking that order.
 - **Tiles keep the size people choose.** Number tiles no longer widen when another is hidden, as they do today, because CSS cannot do that without counting tiles. People can resize a tile to fill the space.
 - **Edit mode.** Drag, resize and remove controls appear only after choosing **Edit dashboard**. Otherwise tiles show content alone. The data source control and the new-tab link are always available, never only while editing.
@@ -179,62 +180,42 @@ Work started from `main` at `d3418312` on `feat/dashboard-tiles`, with one commi
 - **Component.** `Dashboard` in `src/dashboard/view.rs` takes the paths of the validated activities to count, `standalone`, `open` and children that follow the tiles. It reads `WorkspaceContent` itself. Saves run from the app root, because hiding a tile removes the component whose click started the save.
 - **Tile style.** A slot sets `--tile-columns`, `--tile-columns-medium`, `--tile-columns-narrow` and `--tile-rows`, plus `--tile-row` and `--tile-column` for its place. The stylesheet picks the ones the container width needs.
 - **Checks.** `pages-smoke.mjs` measures each layout in the first acceptance criterion at 390, 820, 1440 and 2000 px, and checks that **Place freely** starts from the places the packed grid shows. Set `ACORN_DASHBOARD_GEOMETRY=1` to print the measurements. The same layouts were measured in Firefox and WebKit with the same results to within 0.2 points of coverage.
+- **Frame and edit mode.** `TileFrame` renders the title, the content and, while editing, `TileControls`. `--tile-room` is the height left below the title, which numbers and rings use. The edit toolbar replaced the collapsible **Settings**, which held the sort, restore, reset and new-tab controls. Hiding a tile focuses its neighbor through `focus_dashboard_tile` in `script/mod.rs`, a file DTL-06's write set had left out.
+- **Data source.** `Counted` holds the paths to count and why bookmarks are left out. The last choice is the `dashboardSource` Portfolio setting. An empty source replaces the tiles with advice.
 - **Browsers.** The complete `pages-smoke.mjs` runs in Chromium. In Firefox it stops at a button color check, and in WebKit at a cross-tab count, on `d3418312` as well.
 - **Saved layout.** Version 2 is described in the browser README. Free positions use the 12 columns and up to 96 rows. DTL-05 also changed `app.css`, which its write set had left out, so that empty cells are one column wide.
 
-Measured in Chromium with the sample data. The window is wider than the dashboard: at 820 px beside the sidebar, the dashboard is 499 px wide and has two columns.
+Measured in Chromium with the sample data, after rows became square. The window is wider than the dashboard: at 820 px beside the sidebar, the dashboard is 499 px wide and has two columns.
 
 | Window | Default before | Default now | Coverage | Lowest coverage of a rearranged layout |
 | --- | --- | --- | --- | --- |
-| 390 px | not recorded | 1,674 px high | 95% | 87% (reordered) |
-| 820 px | not recorded | 1,340 px high | 93% | 82% (reordered) |
-| 1440 px | 851 px high | 661 px high | 100% | 81% (reordered) |
-| 2000 px | not recorded | 675 px high | 100% | 80% (reordered) |
+| 390 px | not recorded | 1,673 px high | 95% | 85% (reordered) |
+| 820 px | not recorded | 1,264 px high | 94% | 83% (reordered) |
+| 1440 px | 851 px high | 703 px high | 100% | 80% (reordered) |
+| 2000 px | not recorded | 880 px high | 100% | 80% (reordered) |
 
 # Execution phases
 
-All phases use one lock, so they run one at a time. DTL-01 to DTL-05 are done; DTL-06 completes the layout. DTL-09 to DTL-11 deliver the four requested tile types and can come before dragging and keyboard editing (DTL-07, DTL-17 and DTL-08). DTL-18 and DTL-19 add the data source and can come at any point. DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
+All phases use one lock, so they run one at a time. DTL-01 to DTL-06 and DTL-18 are done. DTL-09 to DTL-11 deliver the four requested tile types and can come before dragging and keyboard editing (DTL-07, DTL-17 and DTL-08). DTL-19 completes the data source and can come at any point. DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
 
 After any change under `crates/acorn-web/`, run the build and Pages test steps named in `AGENTS.md`. "Pages smoke" below means those steps.
 
-## DTL-18 — Switch the dashboard between portfolio and bookmarks
+## DTL-19 — Keep the dashboard tab complete and in step
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
-- Primary integration lock: browser dashboard
-- Outcome: A two-state slide control feeds every tile from either the matching portfolio activities or all usable bookmarks, and the choice is remembered.
-- Focused validation: Unit tests for no bookmarks, bookmarks that are not loaded or not validated, duplicates and active filters; Pages smoke that compares tile counts for both sources, uses the keyboard and reloads; `make design-check`
-- Handoff: Record the rules for each source in the README; DTL-19 is next.
-
-## DTL-19 — Keep the dashboard tab complete and in step
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DTL-18
 - Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/src/ui.rs`, `crates/acorn-web/src/main.rs`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/tab-sync-smoke.mjs`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: The dashboard opened in a new tab or window starts with the current source, then follows bookmark, layout and workspace changes live while keeping its own source.
 - Focused validation: Unit tests for a missing or unknown source in the address; `tab-sync-smoke.mjs` with two dashboard tabs on different sources, a bookmark added and removed, a layout change, reload, direct visit and Delete all data, at both `/` and `/acorn/`; Pages smoke
 - Handoff: Record what is shared and what each tab keeps; later phases must keep `tab-sync-smoke.mjs` passing.
 
-## DTL-06 — Give tiles a shared frame and an edit mode
+## DTL-07 — Drag and resize packed tiles with mouse or touch
 
 - Status: ready
 - Budget: 5 active hours maximum
 - Prerequisites: none
-- Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/scripts/tab-sync-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
-- Primary integration lock: browser dashboard
-- Outcome: Tiles share one title and content frame. The size, move, remove and **Place freely** controls appear only while editing, and the data source control and new-tab link stay visible.
-- Focused validation: Pages smoke for entering and leaving edit mode, choosing a size in both arrangements, a size that does not fit beside a freely placed tile, and focus after removal; `make design-check`; Storybook review in every theme
-- Handoff: Record the frame recipe; DTL-07 is next.
-
-## DTL-07 — Drag and resize packed tiles with mouse or touch
-
-- Status: planned
-- Budget: 5 active hours maximum
-- Prerequisites: DTL-06
 - Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/script/mod.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: In the packed arrangement, pointer events move and resize tiles, and the grid itself previews each new order or size before release.
@@ -278,7 +259,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-06, DTL-09
+- Prerequisites: DTL-09
 - Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/src/dashboard/data/mod.rs`, `crates/acorn-web/src/dashboard/data/tests.rs`, `crates/acorn-web/src/dashboard/chart/mod.rs`, `crates/acorn-web/src/dashboard/chart/tests.rs`, `crates/acorn-web/src/workspace.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`
 - Primary integration lock: browser dashboard
 - Outcome: Donuts keep their `conic-gradient`, give each category a fixed color and group small categories as **Other**, and a count tile can be saved as bars, donut or table.
@@ -333,7 +314,7 @@ After any change under `crates/acorn-web/`, run the build and Pages test steps n
 
 - Status: planned
 - Budget: 5 active hours maximum
-- Prerequisites: DTL-06, DTL-10, DTL-11, DTL-13, DTL-14
+- Prerequisites: DTL-10, DTL-11, DTL-13, DTL-14
 - Exact write set: `crates/acorn-web/src/dashboard/mod.rs`, `crates/acorn-web/src/dashboard/tests.rs`, `crates/acorn-web/src/dashboard/view.rs`, `crates/acorn-web/assets/app.css`, `crates/acorn-web/design-system/tokens/foundations.json`, `crates/acorn-web/design-system/themes/themes.json`, `crates/acorn-web/scripts/pages-smoke.mjs`, `crates/acorn-web/design-system/index.html`, `crates/acorn-web/design-system/components.json`, `crates/acorn-web/design-system/storybook/stories/portfolio.stories.js`, `crates/acorn-web/design-system/CHANGELOG.md`, `crates/acorn-web/README.md`
 - Primary integration lock: browser dashboard
 - Outcome: **Add tile** lists every catalog tile by purpose, notes sources with no data, and replaces **Restore hidden tiles**.
