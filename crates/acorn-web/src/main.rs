@@ -3,7 +3,7 @@ extern crate alloc;
 use acorn_schema::pid::{Identifier, PID};
 pub(crate) use acorn_web::media;
 use acorn_web::research_index::ResearchIndex;
-use acorn_web::session::{BodyState, BucketStorage, FileSet, StorageBaseline, StoredChanges, SuppliedFile, Workspace};
+use acorn_web::session::{BodyState, BucketStorage, FileSet, StorageBaseline, SuppliedFile, Workspace};
 pub(crate) use acorn_web::url_intent;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::rc::Rc;
@@ -11,6 +11,7 @@ use alloc::sync::Arc;
 use core::cell::RefCell;
 use dioxus::prelude::*;
 use saved_data::{SavedNoteHidden, StorageStatus};
+use storage_sync::{StorageEvent, StorageSync};
 use strum::IntoEnumIterator;
 
 mod assistant;
@@ -37,6 +38,7 @@ mod slideshow;
 mod snapshot;
 mod software;
 mod source_naming;
+mod storage_sync;
 mod syntax;
 mod tabs;
 mod ui;
@@ -120,9 +122,10 @@ fn app() -> Element {
             .collect::<Vec<_>>();
         script::settle_assets(&references);
     });
-    let mut storage_status = use_context_provider(|| Signal::new(StorageStatus::default()));
+    let storage_status = use_context_provider(|| Signal::new(StorageStatus::default()));
     let mut restored = use_signal(|| false);
-    let mut skip_save = use_signal(|| false);
+    // A workspace another window sent live and saves itself.
+    let mut received = use_signal(|| None::<Workspace>);
     // What storage last persisted, so each save sends only what changed and skips saves that would persist nothing.
     let mut persisted = use_signal(StorageBaseline::default);
     let mut recovery_timed_out = use_context_provider(|| RecoveryTimedOut(Signal::new(false))).0;
@@ -138,7 +141,16 @@ fn app() -> Element {
     use_future(move || async move {
         warm_identifier_patterns().await;
     });
-    use_future(move || async move {
+    let sync = StorageSync {
+        fetches: body_fetches,
+        persisted,
+        received,
+        session,
+        status: storage_status,
+        workspace,
+    };
+    // Saves and other windows' notices wait here until the saved copy is restored, then run one at a time.
+    let storage_events = use_coroutine(move |mut events: UnboundedReceiver<StorageEvent>| async move {
         let saved = script::restore_workspace_snapshot().await;
         recovery_timed_out.set(
             saved
@@ -184,44 +196,15 @@ fn app() -> Element {
         }
         restored.set(true);
         // `remote` buckets restore from their manifests alone; their bodies are fetched again from the pinned commits.
-        hydrate(workspace, session, persisted, body_fetches).await;
+        spawn(hydrate(workspace, session, persisted, body_fetches));
+        while let Ok(event) = events.recv().await {
+            sync.handle(event).await;
+        }
     });
     use_effect(move || {
         if restored() {
-            let current = workspace.read();
-            if *skip_save.peek() {
-                skip_save.set(false);
-            } else if let Some(update) = current.storage_update(&persisted.peek()) {
-                // Other windows reload from storage after the change notice, so no full snapshot is broadcast.
-                let evaluator = script::save_workspace(&update);
-                let baseline = StorageBaseline::from(&*current);
-                spawn(async move {
-                    let first = evaluator.await;
-                    let incomplete = first
-                        .as_ref()
-                        .is_ok_and(|status| status.get("incomplete") == Some(&serde_json::Value::Bool(true)));
-                    // Storage lacks a baseline for this update, so the workspace is sent again in full.
-                    let (result, baseline) = if incomplete {
-                        let latest = workspace.peek();
-                        let full = latest.storage_update(&StorageBaseline::default()).unwrap_or_default();
-                        let latest_baseline = StorageBaseline::from(&*latest);
-                        drop(latest);
-                        (script::save_workspace(&full).await, latest_baseline)
-                    } else {
-                        (first, baseline)
-                    };
-                    if let Ok(status) = result {
-                        storage_status.set(StorageStatus::from(&status));
-                        if status.get("newFailure") == Some(&serde_json::Value::Bool(true)) {
-                            persisted.set(StorageBaseline::default());
-                            script::notify_workspace_save_failure("Workspace saving stopped. Browser storage may be full, unavailable, or changed in another tab. Your current session remains open.");
-                        } else {
-                            persisted.set(baseline);
-                            script::notify_workspace_changed();
-                        }
-                    }
-                });
-            }
+            drop(workspace.read());
+            storage_events.send(StorageEvent::Changed);
         }
     });
     use_future(move || async move {
@@ -242,7 +225,7 @@ fn app() -> Element {
                     }
                 }
                 if *workspace.peek() != next {
-                    skip_save.set(true);
+                    received.set(Some(next.clone()));
                     workspace.set(next);
                 }
             }
@@ -251,56 +234,7 @@ fn app() -> Element {
     use_future(move || async move {
         let mut changes = window_sync::subscribe_storage("acorn.workspace.changed.v1");
         while let Ok(notice) = changes.recv::<serde_json::Value>().await {
-            // Storage answers with only the records another window wrote when this window holds the revision it replaced, and otherwise with a full snapshot (`null` once storage is cleared).
-            let restored = script::restore_workspace_changes(notice.as_str().unwrap_or_default()).await;
-            let mut answer = match restored {
-                | Ok(serde_json::Value::Object(object)) => object,
-                | _ => serde_json::Map::new(),
-            };
-            let full = answer.remove("full");
-            let delta = serde_json::from_value::<StoredChanges>(serde_json::Value::Object(answer)).ok();
-            // Changes apply on top of this window's workspace only while it holds nothing unsaved; otherwise local edits would count as stored.
-            let unsaved = workspace.peek().storage_update(&persisted.peek()).is_some();
-            let applied = delta
-                .filter(|_| !unsaved)
-                .and_then(|changes| workspace.peek().with_stored_changes(changes));
-            let saved = match (&applied, full) {
-                | (Some(_), _) => Ok(serde_json::Value::Bool(true)),
-                | (None, Some(full)) => Ok(full),
-                | (None, None) => script::restore_saved_workspace().await,
-            };
-            let next = applied.or_else(|| {
-                saved
-                    .as_ref()
-                    .ok()
-                    .and_then(|value| serde_json::from_value::<acorn_web::session::Workspace>(value.clone()).ok())
-                    .and_then(acorn_web::session::Workspace::restored)
-            });
-            if let Some(next) = next {
-                if next.selected.is_some() || next.files.is_empty() {
-                    let content = next.content();
-                    if *session.peek() != content {
-                        session.set(content);
-                    }
-                }
-                persisted.set(StorageBaseline::from(&next));
-                let pending = !next.bodies(BodyState::Pending).is_empty();
-                if *workspace.peek() != next {
-                    skip_save.set(true);
-                    workspace.set(next);
-                }
-                if pending {
-                    spawn(hydrate(workspace, session, persisted, body_fetches));
-                }
-            } else if matches!(saved, Ok(serde_json::Value::Null)) {
-                persisted.set(StorageBaseline::default());
-                session.set(String::new());
-                let empty = acorn_web::session::Workspace::default();
-                if *workspace.peek() != empty {
-                    skip_save.set(true);
-                    workspace.set(empty);
-                }
-            }
+            storage_events.send(StorageEvent::Notice(notice.as_str().unwrap_or_default().to_owned()));
         }
     });
     use_context_provider(|| Signal::new(None::<details::Detail>));

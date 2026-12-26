@@ -347,6 +347,115 @@ fn test_planning_summary_counts_wikis_and_source_modes() {
     assert_eq!(SourceMode::StandaloneWiki.to_string(), "standalone-wiki");
 }
 #[test]
+fn test_rebased_keeps_both_windows_changes() {
+    let base = Workspace {
+        files: vec![
+            supplied("a.json", "{}"),
+            supplied("b.json", "{}"),
+            supplied("c.json", "{}"),
+            supplied("d.json", "{}"),
+        ],
+        validations: BTreeMap::from([("a.json".into(), json!({"valid": true})), ("b.json".into(), json!({"valid": true}))]),
+        selected: Some("a.json".into()),
+        ..Workspace::default()
+    };
+    let shared = |index: usize| base.files.get(index).unwrap().clone();
+    let own = Workspace {
+        files: vec![supplied("a.json", "[1]"), shared(1), shared(3), supplied("own.json", "{}")],
+        validations: BTreeMap::from([("b.json".into(), json!({"valid": true})), ("own.json".into(), json!({"valid": true}))]),
+        selected: Some("own.json".into()),
+        ..base.clone()
+    };
+    let stored = Workspace {
+        files: vec![shared(0), supplied("b.json", "[2]"), shared(2), supplied("other.json", "{}")],
+        validations: BTreeMap::from([("a.json".into(), json!({"valid": true})), ("b.json".into(), json!({"valid": false}))]),
+        selected: Some("other.json".into()),
+        ..base.clone()
+    };
+    let next = own.rebased(&StorageBaseline::from(&base), &stored);
+    let contents = next.files.iter().map(|file| (file.path.as_str(), &*file.content)).collect::<Vec<_>>();
+    assert_eq!(contents, [("a.json", "[1]"), ("b.json", "[2]"), ("other.json", "{}"), ("own.json", "{}")]);
+    assert_eq!(next.selected.as_deref(), Some("own.json"));
+    assert_eq!(
+        next.validations,
+        BTreeMap::from([("b.json".into(), json!({"valid": false})), ("own.json".into(), json!({"valid": true}))]),
+        "a result stays only with the content it was computed for"
+    );
+    let update = next.storage_update(&StorageBaseline::from(&stored)).unwrap();
+    let changed = update
+        .get("changed")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| file["path"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        changed,
+        [json!("a.json"), json!("own.json")],
+        "only this window's changes are left to save"
+    );
+}
+#[test]
+fn test_rebased_keeps_this_window_when_the_combination_is_invalid() {
+    let source = remote_workspace().buckets.get("bucket-1").unwrap().source.clone();
+    let own = Workspace {
+        files: vec![supplied("own.json", "{}")],
+        source: Some(source),
+        ..Workspace::default()
+    };
+    assert_eq!(
+        own.rebased(&StorageBaseline::default(), &remote_workspace()),
+        own,
+        "one origin and buckets cannot be combined"
+    );
+}
+#[test]
+fn test_rebased_leaves_out_files_of_a_replaced_bucket() {
+    let stored = Workspace {
+        validations: BTreeMap::from([("bucket-1/a.json".into(), json!({"valid": true}))]),
+        ..remote_workspace()
+    };
+    let bucket = stored.buckets.get("bucket-1").unwrap().clone();
+    let source = WorkspaceSource {
+        project: "org/another".into(),
+        ..bucket.source.clone()
+    };
+    let own = Workspace {
+        files: vec![supplied("bucket-1/own.json", "{}")],
+        buckets: BTreeMap::from([(
+            "bucket-1".into(),
+            WorkspaceBucket {
+                manifest: Arc::default(),
+                source,
+                ..bucket
+            },
+        )]),
+        ..Workspace::default()
+    };
+    assert!(!stored.files.is_empty());
+    assert_eq!(own.rebased(&StorageBaseline::default(), &stored), own);
+}
+#[test]
+fn test_rebased_takes_the_stored_workspace_when_nothing_is_unsaved() {
+    let base = remote_workspace();
+    let baseline = StorageBaseline::from(&base);
+    let stored = Workspace {
+        files: vec![supplied("bucket-1/a.json", "[1]"), supplied("other.json", "{}")],
+        selected: Some("other.json".into()),
+        ..base.clone()
+    };
+    let next = base.rebased(&baseline, &stored);
+    assert_eq!(next, stored);
+    assert_eq!(
+        next.storage_update(&StorageBaseline::from(&stored)),
+        None,
+        "contents are shared, so nothing is saved again"
+    );
+    assert_eq!(baseline.workspace(), Some(base));
+    assert_eq!(StorageBaseline::default().workspace(), None);
+}
+#[test]
 fn test_remote_bucket_restores_from_its_manifest_without_bodies() {
     let workspace = remote_workspace();
     let stored = Workspace {

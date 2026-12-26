@@ -24,11 +24,11 @@ SMALL = ParagraphStyle("small", parent=BODY, fontSize=8, leading=10, textColor=G
 TITLE = ParagraphStyle("title", parent=BODY, fontName="Helvetica-Bold", fontSize=21, leading=25)
 
 
-def paragraph(pdf, text, y, style=BODY, width=528):
+def paragraph(pdf, text, y, style=BODY, width=528, left=LEFT):
     text = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", text)
     item = Paragraph(text, style)
     _, height = item.wrap(width, HEIGHT)
-    item.drawOn(pdf, LEFT, y - height)
+    item.drawOn(pdf, left, y - height)
     return y - height
 
 
@@ -83,8 +83,14 @@ def build():
     for label in ["Operator / date", "App version / build / package SHA-256", "OS / architecture / browser or webview", "Fixture / test project / deployment origin", "Evidence folder / issue tracker"]:
         y = paragraph(pdf, label + ": _____________________________________________________", y - 19)
     y = paragraph(pdf, "<b>Worksheet index</b>", y - 26)
-    for number, section in enumerate(sections, 2):
-        y = paragraph(pdf, f"{number - 1}. {section.splitlines()[0]} (page {number})", y - 5, SMALL)
+    entries = [f"{number}. {section.splitlines()[0]} (page {number + 1})" for number, section in enumerate(sections, 1)]
+    half = (len(entries) + 1) // 2
+    top = y
+    for left, column in [(LEFT, entries[:half]), (LEFT + 268, entries[half:])]:
+        bottom = top
+        for entry in column:
+            bottom = paragraph(pdf, entry, bottom - 5, SMALL, 256, left)
+        y = min(y, bottom)
     assert y > 43, f"Cover overflow: {y}"
     footer(pdf, 1, total, prepared)
     pdf.showPage()

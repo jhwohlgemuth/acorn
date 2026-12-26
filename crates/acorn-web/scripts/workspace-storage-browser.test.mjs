@@ -116,6 +116,7 @@ test("a stale tab cannot recreate files after another tab deletes the workspace"
         assert.equal(await first.evaluate(() => window.acornWorkspaceStorage.delete()), true);
         assert.equal(await second.evaluate(value => window.acornWorkspaceStorage.save(value), { ...workspace, selected: null }), false);
         assert.equal((await second.evaluate(() => window.acornWorkspaceStorage.status())).failed, true);
+        assert.equal(await second.evaluate(() => window.acornWorkspaceStorage.saveChanges({ changed: [{ path: "record.json", content: "[]" }] })), "conflict");
         const fresh = await context.newPage();
         await fresh.goto("http://127.0.0.1:7899/");
         await fresh.addScriptTag({ content: script });
