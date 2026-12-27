@@ -175,7 +175,7 @@ try {
     await dashboard.waitForFunction(() => Number(document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent) > 0);
     await page.locator('nav a[title="Portfolio"]').click();
     await page.getByRole("button", { name: "Edit dashboard" }).click();
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
     await dashboard.locator('[data-tile-id="organizations"]').waitFor({ state: "detached" });
     const activityTotal = await page.locator('.metric[data-tile-id="activities"] strong').textContent();
     const counts = (tab, text) => tab.waitForFunction((expected) => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === expected, text);
@@ -223,7 +223,7 @@ try {
     await page.locator('nav a[title="Portfolio"]').click();
     await page.getByRole("group", { name: "Dashboard data" }).getByRole("button", { name: "Portfolio" }).click();
     await page.getByRole("button", { name: "Edit dashboard" }).click();
-    if (await page.locator('[data-tile-id="organizations"]').count()) await page.getByRole("button", { name: "Hide Organizations" }).click();
+    if (await page.locator('[data-tile-id="organizations"]').count()) await page.getByRole("button", { name: "Remove Organizations" }).click();
     await dashboard.locator('[data-tile-id="organizations"]').waitFor({ state: "detached" });
     await dashboard.getByRole("button", { name: "Edit dashboard" }).click();
     await dashboard.getByRole("button", { name: "Move Statuses up" }).click();
@@ -239,7 +239,7 @@ try {
     const newer = JSON.stringify({ schema: 3, pages: {} });
     await dashboard.evaluate(text => localStorage.setItem("acorn.dashboard.layout.v1", text), newer);
     await page.locator('[data-tile-id="organizations"]').waitFor();
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
     await page.getByText("Tile visibility changed, but could not be saved on this device.").waitFor();
     assert.equal(await dashboard.evaluate(() => localStorage.getItem("acorn.dashboard.layout.v1")), newer, "a layout from a newer version is never overwritten");
     await dashboard.evaluate(() => localStorage.removeItem("acorn.dashboard.layout.v1"));

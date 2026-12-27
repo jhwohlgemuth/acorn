@@ -141,6 +141,12 @@ pub(crate) fn clear_template_link() {
 pub(crate) async fn clear_workspace_credential(url: &str) -> Result<bool, String> {
     query("clear_workspace_credential", js!("const removed = window.acornRemote?.clearCredential({url}) ?? false; const field = document.getElementById('repository-token'); if (field) field.value = ''; return removed;")).await
 }
+/// Close the list of dashboard tiles and return focus to the button that opened it.
+pub(crate) fn close_dashboard_catalog() {
+    EventName::from(["close", "dashboard", "catalog"]).fire(js!(
+        "document.getElementById('dashboard-catalog')?.close(); document.getElementById('dashboard-add')?.focus()"
+    ));
+}
 pub(crate) fn close_details(restore_focus: bool) {
     EventName::from(["close", "details"]).fire(js!("window.acornDetails?.close({restore_focus})"));
 }
@@ -452,9 +458,9 @@ pub(crate) fn focus_content_next_frame() {
         "requestAnimationFrame(() => (document.getElementById('content-editor') || document.getElementById('content'))?.focus())"
     ));
 }
-/// Focus the hide button of the dashboard tile with ID `tile`, or the button that restores hidden tiles when none is left.
+/// Focus the remove button of the dashboard tile with ID `tile`, or the button that adds one when none is left.
 pub(crate) fn focus_dashboard_tile(tile: Option<&str>) {
-    EventName::from(["focus", "dashboard", "tile"]).fire(js!("requestAnimationFrame(() => (document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-tile-hide') ?? document.querySelector('.dashboard-restore'))?.focus())"));
+    EventName::from(["focus", "dashboard", "tile"]).fire(js!("requestAnimationFrame(() => (document.querySelector('[data-tile-id=\"' + {tile} + '\"] .dashboard-tile-remove') ?? document.querySelector('.dashboard-add'))?.focus())"));
 }
 pub(crate) fn focus_desktop_chat(open: bool) {
     EventName::from(["focus", "desktop", "chat"]).fire(js!(
@@ -687,6 +693,12 @@ pub(crate) async fn open_desktop_extension() -> Result<Option<serde_json::Value>
     )
     .await
     .and_then(identity)
+}
+/// Show the list of dashboard tiles as a modal dialog.
+pub(crate) fn open_dashboard_catalog() {
+    EventName::from(["open", "dashboard", "catalog"]).fire(js!(
+        "const dialog = document.getElementById('dashboard-catalog'); if (dialog && !dialog.open) dialog.showModal()"
+    ));
 }
 /// Open the details drawer once its script is ready; the script waits until the drawer's content is drawn.
 pub(crate) fn open_details() {

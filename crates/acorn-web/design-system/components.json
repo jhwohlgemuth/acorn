@@ -1642,7 +1642,12 @@
         {
           "id": "dashboard-editing",
           "name": "Dashboard tiles while editing",
-          "communication": "A labelled group above the title holds the drag handle, size menu, move buttons and hide button. Sizes with no room are disabled and say so. Tiles keep their size and place. A corner grip resizes by pointer and is hidden from assistive technology, which has the size menu. While a tile is dragged, the grid shows the result and the tile has a dashed outline. A place without room is outlined and labelled No room."
+          "communication": "A labelled group above the title holds the drag handle, size menu, move buttons and remove button. Sizes with no room are disabled and say so. Tiles keep their size and place. A corner grip resizes by pointer and is hidden from assistive technology, which has the size menu. While a tile is dragged, the grid shows the result and the tile has a dashed outline. A place without room is outlined and labelled No room."
+        },
+        {
+          "id": "dashboard-catalog",
+          "name": "Dashboard tile picker",
+          "communication": "A modal dialog lists every tile by purpose with a line on what it shows. One button per tile says Add or Remove and names the tile, a tile without data says so, and a status region reports each change."
         },
         {
           "id": "focus",
@@ -1710,7 +1715,7 @@
       "assets": [],
       "accessibility": [
         "Status shown with text, not only color.",
-        "Hiding a dashboard tile moves focus to the next tile's hide button, then to Restore hidden tiles when none is left."
+        "Removing a dashboard tile moves focus to the next tile's remove button, then to Add tile when none is left. Closing the tile picker returns focus to Add tile."
       ],
       "behavior": {
         "native": [

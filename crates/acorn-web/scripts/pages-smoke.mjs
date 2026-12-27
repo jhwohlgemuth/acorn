@@ -276,6 +276,79 @@ async function checkFreeDragging(page) {
     await settledDashboard(page);
     assert.deepEqual(await places(), { identifiers: moved, ...grown }, "Places return after a narrower width");
 }
+/** Add tiles by name with the pointer, leaving the picker closed. */
+async function addTiles(page, ...names) {
+    await page.getByRole("button", { name: "Add tile", exact: true }).click();
+    const picker = page.locator("#dashboard-catalog");
+    for (const name of names) {
+        await picker.getByRole("button", { name: `Add ${name}`, exact: true }).click();
+        await picker.getByRole("button", { name: `Remove ${name}`, exact: true }).waitFor();
+    }
+    await picker.getByRole("button", { name: "Done" }).click();
+    await picker.waitFor({ state: "detached" });
+}
+/** The tile picker lists the catalog once, adds and removes by keyboard, and finds room in a freely placed layout. */
+async function checkTilePicker(page) {
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    await showDashboardLayout(page, { order: originalTiles });
+    await settledDashboard(page);
+    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    const open = page.getByRole("button", { name: "Add tile", exact: true });
+    const picker = page.locator("#dashboard-catalog");
+    const said = (text) => page.waitForFunction((expected) => document.querySelector(".dashboard-catalog-result")?.textContent === expected, text);
+    const focused = (name) => page.waitForFunction((expected) => (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent) === expected, name);
+    await open.focus();
+    await page.keyboard.press("Enter");
+    await picker.waitFor();
+    assert.equal(await page.getByRole("dialog", { name: "Add a tile" }).count(), 1, "The picker is a named dialog");
+    assert.deepEqual(await picker.getByRole("heading", { level: 3 }).allTextContents(), ["Totals", "Breakdowns", "Over time", "Portfolio review"]);
+    const listed = await picker.locator("[data-catalog-tile]").evaluateAll((entries) => entries.map((entry) => entry.dataset.catalogTile));
+    assert.equal(listed.length, 17);
+    assert.equal(new Set(listed).size, 17, "The picker lists every tile once");
+    assert.equal(await picker.getByRole("button", { name: /^Remove / }).count(), 6, "Shown tiles offer Remove");
+    await focused("Done");
+    await page.keyboard.press("Tab");
+    await focused("Remove Activities");
+    await picker.getByRole("button", { name: "Add Outputs", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await said("Outputs added. 7 tiles on the dashboard.");
+    await focused("Remove Outputs");
+    await page.keyboard.press("Space");
+    await said("Outputs removed. 6 tiles on the dashboard.");
+    await focused("Add Outputs");
+    await page.keyboard.press("Enter");
+    await said("Outputs added. 7 tiles on the dashboard.");
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "detached" });
+    await focused("Add tile");
+    assert.deepEqual(await shownOrder(page), [...originalTiles, "outputs"], "Added tiles follow the others");
+    for (const [width, height] of [[390, 760], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        await open.click();
+        await picker.waitFor();
+        const fits = await picker.evaluate((dialog) => {
+            const box = dialog.getBoundingClientRect();
+            // The page can reserve up to 17px for its scrollbar, which centers the dialog in what is left.
+            return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && dialog.scrollWidth <= dialog.clientWidth && Math.abs(box.left - (document.documentElement.clientWidth - box.right)) < 18;
+        });
+        assert.ok(fits, `The tile picker is centered in a ${width}px window and fits it`);
+        await picker.getByRole("button", { name: "Done" }).click();
+        await picker.waitFor({ state: "detached" });
+    }
+    // The organizations tile leaves a gap that a number tile fits and a trend does not.
+    const placed = { order: originalTiles, hidden: ["organizations"], cells: { activities: { row: 1, column: 1 }, contributors: { row: 1, column: 9 }, "top-topics": { row: 3, column: 1 }, statuses: { row: 3, column: 7 }, identifiers: { row: 6, column: 7 } } };
+    await showDashboardLayout(page, placed);
+    await settledDashboard(page);
+    const others = await tilePlaces(page);
+    await addTiles(page, "Outputs", "Logbook entries");
+    await waitForSavedLayout(page, (layout) => layout.cells.outputs && layout.cells["logbook-entries"]);
+    const cells = await page.evaluate((key) => Object.fromEntries(JSON.parse(localStorage.getItem(key)).pages.portfolio.tiles.map(({ id, cell }) => [id, cell])), layoutKey);
+    assert.deepEqual([cells.outputs, cells["logbook-entries"]], [{ row: 1, column: 5 }, { row: 9, column: 1 }], "Each tile takes the first space with room for it");
+    const now = await tilePlaces(page);
+    for (const [id, place] of Object.entries(others)) assert.deepEqual(now[id], place, `${id} stays where it was`);
+    await page.getByRole("button", { name: "Reset dashboard" }).click();
+    await page.getByRole("button", { name: "Done editing" }).click();
+}
 /** Edit with the keyboard alone: pick up, move, resize, drop, refuse and cancel, keeping focus and saying each step. */
 async function checkKeyboardEditing(page) {
     await page.setViewportSize({ width: 1440, height: 1200 });
@@ -652,7 +725,7 @@ try {
     assert.equal(await dashboardOpen.isVisible(), true, "The new-tab link is always available");
     const viewedPlaces = await tilePlaces(page);
     const dashboardSort = page.getByRole("group", { name: "Sort dashboard tiles" });
-    const restoreHidden = page.getByRole("button", { name: "Restore hidden tiles" });
+    const addTile = page.getByRole("button", { name: "Add tile", exact: true });
     await editDashboard.focus();
     await page.keyboard.press("Enter");
     await dashboardToolbar.waitFor();
@@ -668,7 +741,7 @@ try {
     const selectedWeights = await page.locator('.workspace button[aria-pressed="true"]:not(:disabled)').evaluateAll((buttons) => buttons.map((button) => Number(getComputedStyle(button).fontWeight)));
     assert.ok(selectedWeights.length > 0 && selectedWeights.every((weight) => weight <= 500), "Selected buttons use normal-weight labels");
     assert.equal(await page.getByRole("group", { name: "Show dashboard tiles" }).count(), 0, "Dashboard Show toggles are removed");
-    assert.equal(await restoreHidden.isDisabled(), true, "Restore starts disabled when every tile is visible");
+    assert.equal(await addTile.isEnabled(), true, "Tiles beyond the default ones can be added at once");
     const dashboardControlBounds = await dashboardToolbar.evaluate((settings) => {
         const sort = settings.querySelector(".dashboard-sort").getBoundingClientRect();
         const other = settings.querySelector(".dashboard-other-controls").getBoundingClientRect();
@@ -695,26 +768,24 @@ try {
     assert.deepEqual(await page.locator('.portfolio-dashboard [data-tile-id]').evaluateAll((tiles) => tiles.map((tile) => tile.dataset.tileId)),
         ["activities", "organizations", "contributors", "top-topics", "statuses", "identifiers"]);
     await waitForSavedLayout(page, (layout) => layout.order[1] === "organizations");
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 0);
     await waitForSavedLayout(page, (layout) => layout.hidden.includes("organizations"));
     const metricWidth = () => page.locator('.metric[data-tile-id="activities"]').evaluate((tile) => tile.getBoundingClientRect().width);
     assert.ok(Math.abs(await metricWidth() - wideMetric.width) < 1, "Hiding a number tile leaves the others at their size");
-    await page.getByRole("button", { name: "Hide Contributors" }).click();
+    await page.getByRole("button", { name: "Remove Contributors" }).click();
     assert.ok(Math.abs(await metricWidth() - wideMetric.width) < 1, "The last number tile keeps its size");
-    assert.equal(await restoreHidden.isEnabled(), true);
-    await restoreHidden.click();
+    await addTiles(page, "Organizations", "Contributors");
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
     await waitForSavedLayout(page, (layout) => layout.hidden.length === 0);
-    assert.equal(await restoreHidden.isDisabled(), true);
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
     await waitForSavedLayout(page, (layout) => layout.hidden.includes("organizations"));
     await dashboardSort.getByRole("button", { name: "A–Z" }).click();
     await waitForSavedLayout(page, (layout) => layout.order[1] === "contributors");
     await dashboardSort.getByRole("button", { name: "Original" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 0, "Restoring order preserves tile visibility");
     await waitForSavedLayout(page, (layout) => layout.order[1] === "organizations");
-    await restoreHidden.click();
+    await addTiles(page, "Organizations");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').count(), 1);
     await waitForSavedLayout(page, (layout) => !layout.hidden.includes("organizations"));
     const projectListing = await page.locator(".catalog-activity-section").boundingBox();
@@ -745,10 +816,10 @@ try {
     assert.equal(await dashboardPage.locator(".catalog-activity-section,.dashboard-open,.dashboard-tile-controls").count(), 0, "The new tab shows the dashboard without the project listing");
     const activityCount = await page.locator('.metric[data-tile-id="activities"] strong').textContent();
     await dashboardPage.waitForFunction((count) => document.querySelector('.metric[data-tile-id="activities"] strong')?.textContent === count, activityCount);
-    await page.getByRole("button", { name: "Hide Organizations" }).click();
+    await page.getByRole("button", { name: "Remove Organizations" }).click();
     await dashboardPage.locator('.portfolio-dashboard [data-tile-id="organizations"]').waitFor({ state: "detached" });
     await dashboardPage.getByRole("button", { name: "Edit dashboard" }).click();
-    await dashboardPage.getByRole("button", { name: "Restore hidden tiles" }).click();
+    await addTiles(dashboardPage, "Organizations");
     await page.locator('.portfolio-dashboard [data-tile-id="organizations"]').waitFor();
     await dashboardPage.close();
     await page.setViewportSize({ width: 800, height: 720 });
@@ -815,7 +886,7 @@ try {
     await dashboardSort.getByRole("button", { name: "Original" }).click();
     await waitForSavedLayout(page, (layout) => layout.order[0] === "activities" && layout.hidden.join() === "contributors");
     assert.deepEqual((await savedLayout(page)).cells, {}, "Original clears free positions");
-    await restoreHidden.click();
+    await addTiles(page, "Contributors");
     await page.locator('.portfolio-dashboard [data-tile-id="contributors"]').waitFor();
     await page.setViewportSize({ width: 1280, height: 720 });
     await settledDashboard(page);
@@ -859,10 +930,10 @@ try {
     await page.getByRole("button", { name: "Move Statuses down" }).focus();
     await page.keyboard.press("Enter");
     await waitForSavedLayout(page, (layout) => layout.order[4] === "statuses");
-    await page.getByRole("button", { name: "Hide Top topics" }).click();
+    await page.getByRole("button", { name: "Remove Top topics" }).click();
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').count(), 0);
     const focused = (name) => page.waitForFunction((label) => (document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent) === label, name);
-    await focused("Hide Statuses");
+    await focused("Remove Statuses");
     await waitForSavedLayout(page, (layout) => layout.hidden.includes("top-topics"));
     await waitForServices(page);
     const layoutAsset = /\/dashboard-layout(?:-dxh[^/]+)?\.js$/;
@@ -870,30 +941,28 @@ try {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor();
     // Read in one step: once the layout loads, it removes this hidden tile and its button.
-    const enabledEarly = await page.evaluate(() => !window.acornDashboardLayout && document.querySelector('button[aria-label="Hide Top topics"]')?.disabled === false);
+    const enabledEarly = await page.evaluate(() => !window.acornDashboardLayout && document.querySelector('button[aria-label="Remove Top topics"]')?.disabled === false);
     assert.equal(enabledEarly, false, "Tile controls wait for saved layout restoration");
     await page.waitForFunction(() => Boolean(window.acornDashboardLayout));
     await page.unroute(layoutAsset);
     await waitForServices(page);
     await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').waitFor({ state: "detached" });
     await editDashboard.click();
-    await restoreHidden.click();
+    await addTiles(page, "Top topics");
     assert.equal(await page.locator('.portfolio-dashboard [data-tile-id="top-topics"]').count(), 1);
     assert.equal(await page.locator(".dashboard-tile-controls").count(), 6);
-    for (const tile of ["Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers"]) await page.getByRole("button", { name: `Hide ${tile}` }).click();
+    for (const tile of ["Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers"]) await page.getByRole("button", { name: `Remove ${tile}` }).click();
     assert.match(await page.locator(".portfolio-dashboard .empty").textContent(), /No dashboard tiles shown/);
-    await focused("Restore hidden tiles");
-    assert.equal(await restoreHidden.isEnabled(), true);
+    await focused("Add tile");
     const emptyDashboard = await page.locator(".portfolio-dashboard").boundingBox();
     const emptyState = await page.locator(".portfolio-dashboard .empty").boundingBox();
     assert.ok(emptyDashboard && emptyState && Math.abs(emptyDashboard.width - emptyState.width) < 1, "The empty dashboard message spans the grid");
-    assert.ok(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count() > 0, "Hiding tiles preserves source data");
+    assert.ok(await page.locator(".catalog-activity-section :is(.catalog-activity-card,.catalog-activity-row)").count() > 0, "Removing tiles preserves source data");
     await waitForSavedLayout(page, (layout) => layout.hidden.length === 6);
-    await restoreHidden.click();
-    assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
-    assert.equal(await restoreHidden.isDisabled(), true);
+    await addTiles(page, "Activities", "Organizations", "Contributors", "Top topics", "Statuses", "Identifiers");
+    assert.deepEqual(await shownOrder(page), originalTiles, "Tiles that are added again return to their places");
     await waitForSavedLayout(page, (layout) => layout.hidden.length === 0);
-    await page.getByRole("button", { name: "Hide Activities" }).click();
+    await page.getByRole("button", { name: "Remove Activities" }).click();
     await waitForSavedLayout(page, (layout) => layout.hidden.length === 1);
     await page.getByRole("button", { name: "Reset dashboard" }).click();
     assert.equal(await page.locator(".portfolio-dashboard [data-tile-id]").count(), 6);
@@ -1010,6 +1079,7 @@ try {
     await checkMouseDragging(page);
     await checkFreeDragging(page);
     await checkKeyboardEditing(page);
+    await checkTilePicker(page);
     if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
     // The sample dates every JSON activity but one, and coverage counts filled fields.
     await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });

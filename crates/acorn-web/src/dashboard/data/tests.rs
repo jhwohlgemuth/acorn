@@ -1,5 +1,6 @@
 use super::*;
 use serde_json::json;
+use strum::IntoEnumIterator;
 
 fn categories(tally: &Tally) -> Vec<(&str, usize)> {
     tally
@@ -20,6 +21,17 @@ fn with_records<T>(activities: &[Value], read: impl FnOnce(&Records<'_>) -> T) -
     read(&files.iter().zip(activities).collect::<Vec<_>>())
 }
 
+#[test]
+fn test_content_says_when_nothing_is_recorded() {
+    let empty = |activities: &[Value]| {
+        let empty = |records: &Records<'_>| TileId::iter().filter(|id| Content::of(*id, records).is_empty()).collect::<Vec<_>>();
+        with_records(activities, empty)
+    };
+    assert_eq!(empty(&[]), TileId::iter().collect::<Vec<_>>());
+    let bare = empty(&[json!({"meta": {"status": "active"}})]);
+    assert!(!bare.contains(&TileId::Activities) && !bare.contains(&TileId::Statuses));
+    assert!(bare.contains(&TileId::Coverage) && bare.contains(&TileId::Outputs) && bare.contains(&TileId::RecentUpdates));
+}
 #[test]
 fn test_coverage_counts_filled_fields_under_every_accepted_name() {
     let activities = [

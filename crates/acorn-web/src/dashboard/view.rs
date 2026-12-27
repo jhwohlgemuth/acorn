@@ -1,7 +1,9 @@
 //! Portfolio dashboard: its settings, its tiles and the controls that arrange them.
 use super::chart::{Bars, CoverageBars, Donut, Metric, Table, TrendLine};
 use super::data::{sentence_case, Content, Update};
-use super::{ChartForm, Counted, DataSource, EditEvent, GridCell, PointerAction, PointerPhase, Tile, TileId, TileLayout, TilePointer, TileSize};
+use super::{
+    ChartForm, Counted, DataSource, EditEvent, GridCell, PointerAction, PointerPhase, Purpose, Tile, TileId, TileLayout, TilePointer, TileSize,
+};
 use crate::details::{self, Detail};
 use crate::planning::bookmarks::ActivityBookmarks;
 use crate::script;
@@ -13,6 +15,7 @@ use acorn_web::session::Workspace;
 use core::str::FromStr;
 use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
+use strum::IntoEnumIterator;
 
 const FORM_NOT_SAVED: &str = "Chart form changed, but could not be saved on this device.";
 const ORDER_NOT_SAVED: &str = "Tile order changed, but could not be saved on this device.";
@@ -24,6 +27,8 @@ const VISIBILITY_NOT_SAVED: &str = "Tile visibility changed, but could not be sa
 /// Tile layout with the state of an edit in progress.
 #[derive(Clone, Copy, PartialEq)]
 struct Arrangement {
+    /// Whether the list of tiles to add is open.
+    adding: Signal<bool>,
     arranging: Signal<bool>,
     /// Where the tile being dragged would cover another.
     blocked: Signal<Option<(GridCell, TileSize)>>,
@@ -189,10 +194,10 @@ impl Arrangement {
             FORM_NOT_SAVED,
         );
     }
-    /// Hide a tile and move focus to its neighbor.
+    /// Remove a tile and move focus to its neighbor.
     fn remove(self, id: TileId) {
         let layout = (self.layout)();
-        self.apply(layout.set_visible(id, false), &format!("{} hidden.", id.label()), VISIBILITY_NOT_SAVED);
+        self.apply(layout.set_visible(id, false), &format!("{} removed.", id.label()), VISIBILITY_NOT_SAVED);
         script::focus_dashboard_tile(layout.neighbor(id).as_ref().map(TileId::as_ref));
     }
     /// Return to the default layout and forget the saved one.
@@ -259,6 +264,7 @@ impl Arrangement {
     }
     /// Show or put away the editing controls, which also ends arranging and any drag.
     fn toggle_editing(mut self) {
+        self.adding.set(false);
         self.editing.toggle();
         self.arranging.set(false);
         self.release();
@@ -294,11 +300,13 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     let dragged = use_signal(|| None::<TileId>);
     let preview = use_signal(|| None::<TileLayout>);
     let blocked = use_signal(|| None::<(GridCell, TileSize)>);
+    let mut adding = use_signal(|| false);
     let edit_tiles = use_signal(|| false);
     let mut columns = use_signal(|| 12_u8);
     let held = use_signal(|| None::<TileId>);
     let said = use_signal(String::new);
     let arrangement = Arrangement {
+        adding,
         arranging: arrange_tiles,
         blocked,
         columns,
@@ -354,7 +362,6 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     let tiles = layout.reading_order();
     let tile_count = tiles.len();
     let tile_noun = if tile_count == 1 { "tile" } else { "tiles" };
-    let restorable = layout.restore_hidden() != layout;
     rsx! {
         details { class: "card section-card portfolio-section portfolio-dashboard-section", "aria-label": "Dashboard", open,
             summary { class: "section-card-summary", title: "Show or hide the dashboard",
@@ -401,7 +408,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
                     }
                     div { class: "dashboard-other-controls",
                         button { class: "dashboard-arrange", r#type: "button", disabled: !tile_ready(), "aria-pressed": arranging, title: "Show empty grid cells for placing tiles", onclick: move |_| { arrange_tiles.toggle(); arrangement.release(); }, "Place freely" }
-                        button { class: "dashboard-restore", r#type: "button", disabled: !tile_ready() || !restorable, onclick: move |_| arrangement.apply(tile_layout().restore_hidden(), "Hidden dashboard tiles restored.", VISIBILITY_NOT_SAVED), "Restore hidden tiles" }
+                        button { id: "dashboard-add", class: "dashboard-add", r#type: "button", disabled: !tile_ready(), "aria-haspopup": "dialog", onclick: move |_| adding.set(true), "Add tile" }
                         button { class: "dashboard-reset", r#type: "button", disabled: !tile_ready() || !customized, onclick: move |_| arrangement.reset(), "Reset dashboard" }
                     }
                 }
@@ -427,14 +434,68 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
                     }
                 }
                 if let Some((cell, size)) = blocked() { div { class: "dashboard-no-room", style: "--tile-row:{cell.row};--tile-column:{cell.column};--tile-rows:{size.rows};--tile-columns:{size.columns}", "aria-hidden": "true", "No room" } }
-                if tile_count == 0 { div { class: "card empty", p { "No dashboard tiles shown. Choose Edit dashboard, then Restore hidden tiles or Reset dashboard." } } }
+                if tile_count == 0 { div { class: "card empty", p { "No dashboard tiles shown. Choose Edit dashboard, then Add tile or Reset dashboard." } } }
             }
             }
             if editing {
                 p { id: "dashboard-keys", class: "dashboard-spoken", "Press Enter to pick up the tile and move it with the arrow keys." }
                 p { class: "dashboard-spoken dashboard-steps", role: "status", "{said}" }
+                if adding() {
+                    TileCatalog { arrangement, empty: TileId::iter().filter(|id| Content::of(*id, &validated).is_empty()).collect::<Vec<_>>() }
+                }
             }
             {children}
+        }
+    }
+}
+/// Every tile by purpose, each with a button that adds it to the dashboard or removes it.
+#[component]
+fn TileCatalog(arrangement: Arrangement, empty: Vec<TileId>) -> Element {
+    let Arrangement { mut adding, layout, .. } = arrangement;
+    let mut result = use_signal(String::new);
+    let close = use_callback(move |()| {
+        script::close_dashboard_catalog();
+        adding.set(false);
+    });
+    let toggle = use_callback(move |id: TileId| {
+        let current = layout();
+        let shown = current.shown().any(|tile| tile.id == id);
+        let (next, change) = if shown {
+            (current.set_visible(id, false), "removed")
+        } else {
+            (current.add(id), "added")
+        };
+        let count = next.shown().count();
+        let noun = if count == 1 { "tile" } else { "tiles" };
+        arrangement.apply(next, &format!("{} {change}.", id.label()), VISIBILITY_NOT_SAVED);
+        result.set(format!("{} {change}. {count} {noun} on the dashboard.", id.label()));
+    });
+    rsx! {
+        dialog { id: "dashboard-catalog", class: "dashboard-catalog", "aria-labelledby": "dashboard-catalog-title",
+            onmounted: move |_| script::open_dashboard_catalog(),
+            onkeydown: move |event| { if event.key() == Key::Escape { event.prevent_default(); event.stop_propagation(); close.call(()); } },
+            div { class: "dashboard-catalog-heading",
+                h2 { id: "dashboard-catalog-title", "Add a tile" }
+                button { class: "dashboard-catalog-close", r#type: "button", onclick: move |_| close.call(()), "Done" }
+            }
+            for purpose in Purpose::iter() {
+                section { key: "{purpose:?}", class: "dashboard-catalog-group", "aria-labelledby": "dashboard-catalog-{purpose:?}",
+                    h3 { id: "dashboard-catalog-{purpose:?}", "{purpose.label()}" }
+                    ul {
+                        for (id, shown) in TileId::iter().filter(|id| id.purpose() == purpose).map(|id| (id, layout.read().shown().any(|tile| tile.id == id))) {
+                            li { key: "{id.as_ref()}", "data-catalog-tile": id.as_ref(),
+                                div { class: "dashboard-catalog-about",
+                                    strong { "{id.label()}" }
+                                    span { class: "small muted", "{id.description()}" }
+                                    if empty.contains(&id) { span { class: "small dashboard-catalog-empty", "Nothing to show for these activities" } }
+                                }
+                                button { r#type: "button", "aria-label": if shown { "Remove {id.label()}" } else { "Add {id.label()}" }, onclick: move |_| toggle.call(id), if shown { "Remove" } else { "Add" } }
+                            }
+                        }
+                    }
+                }
+            }
+            p { class: "small muted dashboard-catalog-result", role: "status", "{result}" }
         }
     }
 }
@@ -484,11 +545,11 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
             }
             button { r#type: "button", disabled: !ready() || first, "aria-label": "Move {label} up", title: "Move {label} up", onclick: move |_| arrangement.apply(layout().move_by(id, -1), &format!("Moved {label} up."), ORDER_NOT_SAVED), "↑" }
             button { r#type: "button", disabled: !ready() || last, "aria-label": "Move {label} down", title: "Move {label} down", onclick: move |_| arrangement.apply(layout().move_by(id, 1), &format!("Moved {label} down."), ORDER_NOT_SAVED), "↓" }
-            button { class: "dashboard-tile-hide", r#type: "button", disabled: !ready(), "aria-label": "Hide {label}", title: "Hide {label}", onclick: move |_| arrangement.remove(id), "×" }
+            button { class: "dashboard-tile-remove", r#type: "button", disabled: !ready(), "aria-label": "Remove {label}", title: "Remove {label}", onclick: move |_| arrangement.remove(id), "×" }
         }
     }
 }
-/// One tile: its title, its content, and while editing the controls that move, resize and hide it.
+/// One tile: its title, its content, and while editing the controls that move, resize and remove it.
 #[component]
 fn TileFrame(arrangement: Arrangement, tile: Tile, style: String, first: bool, last: bool, content: Content) -> Element {
     let Arrangement { dragged, editing, .. } = arrangement;

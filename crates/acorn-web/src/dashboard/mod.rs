@@ -53,6 +53,14 @@ enum DataSource {
     /// Every loaded and validated bookmark, whatever the search and filters.
     Bookmarks,
 }
+/// What people add a tile for, which groups the tiles they can choose from.
+#[derive(Clone, Copy, Debug, EnumIter, Eq, PartialEq)]
+enum Purpose {
+    Totals,
+    Breakdowns,
+    Trends,
+    Review,
+}
 /// A dashboard tile, in its original order on the page. Those after `Identifiers` are hidden until people add them.
 #[derive(AsRefStr, Clone, Copy, Debug, EnumIter, EnumString, Eq, Ord, PartialEq, PartialOrd)]
 #[strum(serialize_all = "kebab-case")]
@@ -240,6 +248,16 @@ impl GridCell {
         (1..=rows).flat_map(|row| (1..=GRID_COLUMNS).map(move |column| Self { row, column }))
     }
 }
+impl Purpose {
+    fn label(self) -> &'static str {
+        match self {
+            | Self::Breakdowns => "Breakdowns",
+            | Self::Review => "Portfolio review",
+            | Self::Totals => "Totals",
+            | Self::Trends => "Over time",
+        }
+    }
+}
 impl Tile {
     /// The tile in one entry of a version 2 layout, or nothing when its ID is unknown. Sizes and places the tile cannot have are left out.
     fn from_saved(saved: &Value) -> Option<Self> {
@@ -307,6 +325,28 @@ impl TileId {
             | Self::TopTopics => "Topic",
         }
     }
+    /// What the tile shows, for people choosing one.
+    fn description(self) -> &'static str {
+        match self {
+            | Self::Activities => "Number of activities, and how many are active",
+            | Self::ActivityStarts => "Activities by the date they started",
+            | Self::Contributors => "Number of different people",
+            | Self::Coverage => "Activities that fill in each important field",
+            | Self::Health => "Latest recorded health of each project",
+            | Self::Identifiers => "Persistent identifiers by type",
+            | Self::LogbookEntries => "Logbook entries by date",
+            | Self::OrganizationActivities => "Organizations with the most activities",
+            | Self::Organizations => "Number of different organizations",
+            | Self::OutputYears => "Outputs by the year they were published",
+            | Self::Outputs => "Number of recorded outputs",
+            | Self::Partners => "Partners named in the most activities",
+            | Self::RecentUpdates => "Newest logbook entries, which open their activity",
+            | Self::Statuses => "Activities by status",
+            | Self::Technology => "Technologies used in the most activities",
+            | Self::TopTopics => "Keywords used in the most activities",
+            | Self::UniqueIdentifiers => "Number of different persistent identifiers",
+        }
+    }
     /// Chart forms the tile can take, starting with its default; none for a tile that has only one look.
     ///
     /// A donut shows shares of a whole, so counts that list an activity more than once cannot use one.
@@ -362,6 +402,20 @@ impl TileId {
             | Self::UniqueIdentifiers => "Unique identifiers",
         }
     }
+    const fn purpose(self) -> Purpose {
+        match self {
+            | Self::Activities | Self::Contributors | Self::Organizations | Self::Outputs | Self::UniqueIdentifiers => Purpose::Totals,
+            | Self::ActivityStarts | Self::LogbookEntries | Self::OutputYears => Purpose::Trends,
+            | Self::Coverage | Self::RecentUpdates => Purpose::Review,
+            | Self::Health
+            | Self::Identifiers
+            | Self::OrganizationActivities
+            | Self::Partners
+            | Self::Statuses
+            | Self::Technology
+            | Self::TopTopics => Purpose::Breakdowns,
+        }
+    }
     /// Sizes the tile can have in this form, starting with its default.
     const fn sizes(self, form: Option<ChartForm>) -> &'static [TileSize] {
         match (self, form) {
@@ -382,6 +436,17 @@ impl Default for TileLayout {
     }
 }
 impl TileLayout {
+    /// Show a tile. In a freely placed layout it returns to its own place when that is free, or else keeps the first
+    /// space with room for it, so removing another tile later cannot move it.
+    fn add(&self, id: TileId) -> Self {
+        let added = self.set_visible(id, true);
+        let cell = added.cell(id).filter(|_| added.positioned());
+        let tiles = added.tiles.iter().map(|tile| Tile {
+            cell: if tile.id == id { cell } else { tile.cell },
+            ..*tile
+        });
+        Self { tiles: tiles.collect() }
+    }
     /// Whether `cell` has room for the tile once it leaves its current place.
     fn can_place(&self, id: TileId, cell: GridCell) -> bool {
         let occupied = self.occupied(Some(id));
@@ -689,14 +754,6 @@ impl TileLayout {
                 .filter(|size| *size != tile.size)
         });
         nearest.map_or_else(|| self.clone(), |size| self.resize(id, size, free))
-    }
-    /// Show every tile of the default dashboard again.
-    fn restore_hidden(&self) -> Self {
-        let tiles = self.tiles.iter().map(|tile| Tile {
-            hidden: tile.hidden && !tile.id.is_default(),
-            ..*tile
-        });
-        Self { tiles: tiles.collect() }
     }
     fn restore_order(&self) -> Self {
         let mut tiles = self.tiles.clone();

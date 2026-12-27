@@ -93,6 +93,16 @@ pub(super) struct Update {
     pub(super) health: Option<String>,
 }
 impl Content {
+    /// Whether these activities record nothing for the tile to show.
+    pub(super) fn is_empty(&self) -> bool {
+        match self {
+            | Self::Counts(tally) => tally.categories.is_empty(),
+            | Self::Coverage(coverage) => coverage.fields.iter().all(|field| field.count == 0),
+            | Self::Figure(figure) => figure.value == 0,
+            | Self::Trend(trend) => trend.points.is_empty(),
+            | Self::Updates(updates) => updates.is_empty(),
+        }
+    }
     /// The content of a tile for these activities.
     pub(super) fn of(id: TileId, records: &Records<'_>) -> Self {
         match id {

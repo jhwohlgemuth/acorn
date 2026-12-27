@@ -102,6 +102,42 @@ fn test_grid_cell_fits_inside_the_grid_and_clear_of_other_tiles() {
     assert!(cell(6, 4).fits(number, &occupied));
 }
 #[test]
+fn test_tile_layout_adds_every_tile_once() {
+    let default = TileLayout::default();
+    let every = TileId::iter().fold(default.clone(), |layout, id| layout.add(id).add(id));
+    assert_eq!(every.shown().count(), TileId::iter().count());
+    assert_eq!(every.tiles.len(), TileId::iter().count());
+    assert!(!every.positioned(), "adding a tile to a flow layout leaves it in flow");
+    let extra = TileId::iter().filter(|id| !id.is_default());
+    assert_eq!(extra.fold(every, |layout, id| layout.set_visible(id, false)), default);
+}
+#[test]
+fn test_tile_layout_adds_to_the_first_space_that_fits() {
+    let placed = TileLayout::default().place_at(TileId::Activities, cell(12, 1));
+    let added = placed.add(TileId::Outputs);
+    assert_eq!(place(&added, TileId::Outputs), Some(cell(1, 1)), "the space that the moved tile left");
+    let wide = placed.add(TileId::LogbookEntries);
+    assert_eq!(
+        place(&wide, TileId::LogbookEntries),
+        Some(cell(9, 1)),
+        "a larger tile goes on to the next space with room"
+    );
+    let kept = |layout: &TileLayout| {
+        let default = TileId::iter().filter(|id| id.is_default());
+        default.map(|id| place(layout, id)).collect::<Vec<_>>()
+    };
+    assert_eq!(kept(&added), kept(&placed), "no other tile moves");
+    let later = wide
+        .add(TileId::Outputs)
+        .set_visible(TileId::Outputs, false)
+        .set_visible(TileId::Organizations, false);
+    assert_eq!(
+        place(&later, TileId::LogbookEntries),
+        Some(cell(9, 1)),
+        "removing other tiles leaves it there"
+    );
+}
+#[test]
 fn test_tile_layout_changes_chart_forms_without_needing_room() {
     let default = TileLayout::default();
     let form = |layout: &TileLayout, id: TileId| layout.tile(id).map(|tile| (tile.form, tile.size));
@@ -200,8 +236,7 @@ fn test_tile_layout_hides_tiles_that_the_default_dashboard_lacks() {
     assert!(default.tiles.iter().all(|tile| tile.hidden != tile.id.is_default()));
     assert_eq!(default.tiles.len(), TileId::iter().count());
     let added = default.set_visible(TileId::Outputs, true);
-    let restored = added.set_visible(TileId::Statuses, false).restore_hidden();
-    assert_eq!(restored, added, "restoring neither adds nor removes tiles");
+    assert_eq!(added.shown().count(), 7);
     let every = TileId::iter().fold(default, |layout, id| layout.set_visible(id, true));
     let every = TileId::iter().fold(every, |layout, id| layout.reform(id, ChartForm::Table));
     let placed = every.place_at(TileId::Partners, cell(90, 1));
@@ -412,11 +447,11 @@ fn test_tile_layout_resizes_toward_the_pointer() {
     );
 }
 #[test]
-fn test_tile_layout_restores_a_hidden_tile_without_moving_the_tile_in_its_place() {
+fn test_tile_layout_restores_a_removed_tile_without_moving_the_tile_in_its_place() {
     let target = cell(9, 1);
     let placed = TileLayout::default().place_at(TileId::Activities, target);
     let covered = placed.set_visible(TileId::Activities, false).place_at(TileId::Organizations, target);
-    let restored = covered.restore_hidden();
+    let restored = covered.add(TileId::Activities);
     assert_eq!(place(&restored, TileId::Organizations), Some(target));
     assert_eq!(
         place(&restored, TileId::Activities),
@@ -424,20 +459,20 @@ fn test_tile_layout_restores_a_hidden_tile_without_moving_the_tile_in_its_place(
         "it takes the first free place instead"
     );
     let apart = placed.set_visible(TileId::Activities, false).place_at(TileId::Organizations, cell(9, 5));
-    assert_eq!(place(&apart.restore_hidden(), TileId::Activities), Some(target));
-}
-#[test]
-fn test_tile_layout_restores_hidden_tiles_without_changing_order() {
-    let ordered = TileLayout::default().sort_by_label(true);
-    let hidden = ordered.set_visible(TileId::Activities, false).set_visible(TileId::Statuses, false);
-    assert_eq!(hidden.shown().count(), 4);
-    assert_eq!(order(&hidden), order(&ordered));
-    assert_eq!(hidden.restore_hidden(), ordered);
+    assert_eq!(place(&apart.add(TileId::Activities), TileId::Activities), Some(target));
 }
 #[test]
 fn test_tile_layout_restores_order_without_changing_visibility() {
     let hidden = TileLayout::default().set_visible(TileId::TopTopics, false);
     assert_eq!(hidden.sort_by_label(true).restore_order(), hidden);
+}
+#[test]
+fn test_tile_layout_restores_removed_tiles_without_changing_order() {
+    let ordered = TileLayout::default().sort_by_label(true);
+    let hidden = ordered.set_visible(TileId::Activities, false).set_visible(TileId::Statuses, false);
+    assert_eq!(hidden.shown().count(), 4);
+    assert_eq!(order(&hidden), order(&ordered));
+    assert_eq!(hidden.add(TileId::Activities).add(TileId::Statuses), ordered);
 }
 #[test]
 fn test_tile_layout_saves_only_what_differs_from_a_shown_packed_tile() {
@@ -510,6 +545,14 @@ fn test_tile_layout_style_names_size_and_place() {
         size(&number),
         "hiding a tile never resizes another"
     );
+}
+#[test]
+fn test_tile_purposes_cover_the_catalog() {
+    let tiles = |purpose: Purpose| TileId::iter().filter(|id| id.purpose() == purpose).count();
+    let counts = Purpose::iter().map(tiles).collect::<Vec<_>>();
+    assert_eq!(counts, [5, 7, 3, 2]);
+    let descriptions = TileId::iter().map(TileId::description).collect::<BTreeSet<_>>();
+    assert_eq!(descriptions.len(), TileId::iter().count(), "every tile says something of its own");
 }
 #[test]
 fn test_tile_sizes_stay_within_the_grid_and_start_with_the_default() {
