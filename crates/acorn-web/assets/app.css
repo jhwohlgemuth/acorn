@@ -1201,7 +1201,7 @@ details.planning-column>summary:hover{background:transparent;color:inherit}
 /* Registered, so it is measured once on the grid and inherited by tiles, which are containers themselves. */
 @property --dashboard-row{syntax:"<length>";inherits:true;initial-value:64px}
 /* Packed by the browser: rows grow instead of clipping, and the default flow keeps reading order the same as visual order. */
-.portfolio-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(var(--dashboard-row),auto);gap:var(--portfolio-gap)}
+.portfolio-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(var(--dashboard-row),auto);gap:var(--portfolio-gap,16px)}
 .portfolio-dashboard>.empty{grid-column:1/-1}
 .dashboard-slot{position:relative;grid-row:span var(--tile-rows);grid-column:span var(--tile-columns-narrow);min-width:0;container-type:inline-size}
 .dashboard-slot.is-dragging>.dashboard-tile{outline:2px dashed var(--focus);outline-offset:2px}
