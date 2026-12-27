@@ -113,7 +113,16 @@ pub(super) fn TrendLine(trend: Trend, label: &'static str) -> Element {
         place.zip(points.get(index)).map(|(x, point)| (x, point.label.clone()))
     });
     let periods = periods.collect::<Vec<_>>();
-    let width = 100.0 / steps.max(1) as f64;
+    let half = 50.0 / steps.max(1) as f64;
+    // Each period answers to the pointer half way to its neighbors, without reaching past the plot at either end.
+    let targets = places
+        .iter()
+        .zip(&points)
+        .map(|((x, _), point)| {
+            let (left, right) = ((x - half).max(0.0), (x + half).min(100.0));
+            (left, right - left, point.clone())
+        })
+        .collect::<Vec<_>>();
     rsx! {
         if points.is_empty() { p { class: "muted", "{trend.empty}" } }
         else {
@@ -128,8 +137,8 @@ pub(super) fn TrendLine(trend: Trend, label: &'static str) -> Element {
                             path { class: "trend-line", d: "{line}" }
                         }
                         for (index, (x, y)) in places.iter().enumerate() { path { key: "{index}", class: "trend-point", d: "M{x:.2},{y:.2}h0" } }
-                        for (index, ((x, _), point)) in places.iter().zip(&points).enumerate() {
-                            rect { key: "hover-{index}", class: "trend-hover", x: "{x - width / 2.0:.2}", y: "0", width: "{width:.2}", height: "100", title { "{point.label}: {point.count}" } }
+                        for (index, (left, width, point)) in targets.into_iter().enumerate() {
+                            rect { key: "hover-{index}", class: "trend-hover", x: "{left:.2}", y: "0", width: "{width:.2}", height: "100", title { "{point.label}: {point.count}" } }
                         }
                     }
                 }
