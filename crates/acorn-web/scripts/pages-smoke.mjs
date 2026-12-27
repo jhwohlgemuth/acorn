@@ -210,6 +210,66 @@ async function checkMouseDragging(page) {
     assert.equal(await page.evaluate(() => scrollY), still, "Scrolling stops with the drag");
     await page.getByRole("button", { name: "Done editing" }).click();
 }
+/** Drag tiles to any place that fits: a gap stays, an occupied place is refused, and corners grow only into free space. */
+async function checkFreeDragging(page) {
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    await showDashboardLayout(page, { order: originalTiles });
+    await settledDashboard(page);
+    await page.getByRole("button", { name: "Edit dashboard" }).click();
+    await page.getByRole("button", { name: "Place freely" }).click();
+    const slot = (id) => page.locator(`.dashboard-slot:has([data-tile-id="${id}"])`);
+    const cell = (id) => slot(id).evaluate((node) => [getComputedStyle(node).gridRowStart, getComputedStyle(node).gridColumnStart].join());
+    await slot("statuses").evaluate((node) => node.scrollIntoView({ block: "center" }));
+    const places = () => page.locator(".dashboard-slot").evaluateAll((slots) => Object.fromEntries(slots.map((node) => {
+        const { gridColumn, gridRow } = getComputedStyle(node);
+        return [node.querySelector("[data-tile-id]").dataset.tileId, `${gridRow} ${gridColumn}`];
+    })));
+    const unit = await page.locator(".portfolio-dashboard").evaluate((grid) => {
+        const style = getComputedStyle(grid);
+        const gap = Number.parseFloat(style.rowGap);
+        return { column: (grid.getBoundingClientRect().width + gap) / 12, row: Number.parseFloat(style.gridTemplateRows) + gap };
+    });
+    const drag = async (locator, columns, rows) => {
+        const { x, y, width, height } = await locator.boundingBox();
+        await page.mouse.move(x + width / 2, y + height / 2);
+        await page.mouse.down();
+        await page.mouse.move(x + width / 2 + columns * unit.column, y + height / 2 + rows * unit.row, { steps: 5 });
+    };
+    const identifiers = page.getByRole("button", { name: "Drag Identifiers to place" });
+    const saved = () => page.evaluate((key) => localStorage.getItem(key), layoutKey);
+    const before = await saved();
+    await drag(identifiers, 0, -3);
+    const refused = page.locator(".dashboard-no-room");
+    await refused.waitFor();
+    assert.equal(await refused.evaluate((node) => [getComputedStyle(node).gridRow, getComputedStyle(node).gridColumn].join()), "3 / span 3,7 / span 6", "The outline shows where the tile does not fit");
+    assert.equal(await cell("identifiers"), "6,7", "A tile stays put over an occupied place");
+    await page.mouse.up();
+    await refused.waitFor({ state: "detached" });
+    assert.equal(await saved(), before, "A refused drop saves nothing");
+    await page.getByText("No room there. Identifiers stays where it was.", { exact: true }).waitFor();
+    await drag(identifiers, -1, 4);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.dashboard-slot:has([data-tile-id="identifiers"])')).gridColumnStart === "6");
+    assert.equal(await cell("identifiers"), "10,6", "The tile previews its place in single-column steps");
+    await page.mouse.up();
+    await waitForSavedLayout(page, (layout) => layout.cells.identifiers?.row === 10 && layout.cells.identifiers.column === 6);
+    const { identifiers: moved, ...others } = await places();
+    // The gap below Statuses lets it grow by one row and no more.
+    await drag(slot("statuses").locator(".dashboard-resize-handle"), 0, 3);
+    await page.mouse.up();
+    await waitForSavedLayout(page, (layout) => layout.sizes.statuses?.rows === 4);
+    const { identifiers: unmoved, ...grown } = await places();
+    assert.deepEqual([unmoved, { ...grown, statuses: null }], [moved, { ...others, statuses: null }], "Resizing moves no other tile");
+    await page.reload();
+    await waitForServices(page);
+    await page.locator('.portfolio-dashboard[data-positioned=true] [data-tile-id="identifiers"]').waitFor();
+    await settledDashboard(page);
+    assert.deepEqual(await places(), { identifiers: moved, ...grown }, "Places and gaps survive a reload");
+    await page.setViewportSize({ width: 800, height: 900 });
+    await settledDashboard(page);
+    await page.setViewportSize({ width: 1440, height: 1200 });
+    await settledDashboard(page);
+    assert.deepEqual(await places(), { identifiers: moved, ...grown }, "Places return after a narrower width");
+}
 /** Drag a packed tile with a finger on its handle, while a swipe elsewhere on the tile still scrolls the page. */
 async function checkTouchDragging(browser, address) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -601,7 +661,7 @@ try {
         const controls = slot.querySelector(".dashboard-tile-controls").getBoundingClientRect();
         return controls.left >= tile.left && controls.right <= tile.right;
     })), "Drag controls stay inside tiles on a mid-size screen");
-    // Tall enough to show a tile and the empty rows below the last one, because a native drag cannot scroll between them here.
+    // Tall enough to show a tile and the empty rows below the last one together.
     await page.setViewportSize({ width: 1280, height: 1400 });
     await settledDashboard(page);
     const arrange = page.getByRole("button", { name: "Place freely" });
@@ -850,6 +910,7 @@ try {
     await counted.getByText(`${portfolioCounts.activities} activities`, { exact: true }).waitFor();
     assert.deepEqual(await tileCounts(), portfolioCounts, "Portfolio counts every matching activity again");
     await checkMouseDragging(page);
+    await checkFreeDragging(page);
     if (engine === "chromium") await checkTouchDragging(browser, `${origin}${prefix}`);
     // The sample dates every JSON activity but one, and coverage counts filled fields.
     await showDashboardLayout(page, { order: ["logbook-entries", "coverage", ...originalTiles], hidden: originalTiles });

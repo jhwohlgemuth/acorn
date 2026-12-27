@@ -25,8 +25,9 @@ const VISIBILITY_NOT_SAVED: &str = "Tile visibility changed, but could not be sa
 #[derive(Clone, Copy, PartialEq)]
 struct Arrangement {
     arranging: Signal<bool>,
+    /// Where the tile being dragged would cover another.
+    blocked: Signal<Option<(GridCell, TileSize)>>,
     dragged: Signal<Option<TileId>>,
-    drop_cell: Signal<Option<GridCell>>,
     editing: Signal<bool>,
     layout: Signal<TileLayout>,
     /// What the layout becomes if the tile being dragged is dropped now.
@@ -50,18 +51,31 @@ impl Arrangement {
     fn follow(mut self, pointer: &TilePointer) {
         if let Ok(id) = TileId::from_str(&pointer.tile) {
             let layout = self.layout.peek().clone();
-            let next = match pointer.action {
-                | PointerAction::Move => TileId::from_str(&pointer.over).map_or(layout.clone(), |over| layout.move_to(id, over)),
-                | PointerAction::Resize => layout.resize_toward(id, pointer.columns, pointer.rows, self.free()),
+            let free = pointer.action == PointerAction::Move && pointer.wide && self.free();
+            let cell = if free {
+                layout.cell_toward(id, pointer.columns, pointer.rows)
+            } else {
+                None
             };
+            let next = match (pointer.action, cell) {
+                | (PointerAction::Move, Some(cell)) => layout.place_at(id, cell),
+                | (PointerAction::Move, None) => TileId::from_str(&pointer.over).map_or(layout.clone(), |over| layout.move_to(id, over)),
+                | (PointerAction::Resize, _) => layout.resize_toward(id, pointer.columns, pointer.rows, self.free()),
+            };
+            let blocked = cell
+                .filter(|cell| !layout.can_place(id, *cell))
+                .zip(layout.tile(id).map(|tile| tile.size));
             let changed = next != layout;
             match pointer.phase {
                 | PointerPhase::Preview => {
                     self.dragged.set(Some(id));
+                    self.blocked.set(blocked);
                     self.preview.set(changed.then_some(next));
                 }
                 | PointerPhase::Cancel | PointerPhase::Drop => {
-                    if changed && pointer.phase == PointerPhase::Drop {
+                    if pointer.phase == PointerPhase::Drop && blocked.is_some() {
+                        script::notify_dashboard(&format!("No room there. {} stays where it was.", id.label()), "warning");
+                    } else if pointer.phase == PointerPhase::Drop && changed {
                         self.keep(id, pointer.action, next);
                     }
                     self.release();
@@ -84,18 +98,19 @@ impl Arrangement {
             .unwrap_or_default()
             .saturating_add(1);
         let size = next.tile(id).map_or_else(String::new, |tile| tile.size.spoken());
-        match action {
-            | PointerAction::Move => self.apply(next, &format!("{label} moved to place {place}."), ORDER_NOT_SAVED),
-            | PointerAction::Resize => self.apply(next, &format!("{label} is {size}."), SIZE_NOT_SAVED),
+        match (action, next.tile(id).and_then(|tile| tile.cell)) {
+            | (PointerAction::Move, Some(GridCell { row, column })) => {
+                self.apply(next, &format!("{label} placed at row {row}, column {column}."), PLACEMENT_NOT_SAVED)
+            }
+            | (PointerAction::Move, None) => self.apply(next, &format!("{label} moved to place {place}."), ORDER_NOT_SAVED),
+            | (PointerAction::Resize, _) => self.apply(next, &format!("{label} is {size}."), SIZE_NOT_SAVED),
         }
     }
-    /// End a drag and return the tile that was dragged.
-    fn release(mut self) -> Option<TileId> {
-        let source = *self.dragged.peek();
+    /// End a drag, showing the layout as it is saved.
+    fn release(mut self) {
+        self.blocked.set(None);
         self.dragged.set(None);
         self.preview.set(None);
-        self.drop_cell.set(None);
-        source
     }
     /// Draw a tile's counts in another form.
     fn reform(self, id: TileId, form: ChartForm) {
@@ -170,12 +185,12 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
     let mut arrange_tiles = use_signal(|| false);
     let dragged = use_signal(|| None::<TileId>);
     let preview = use_signal(|| None::<TileLayout>);
-    let mut drop_cell = use_signal(|| None::<GridCell>);
+    let blocked = use_signal(|| None::<(GridCell, TileSize)>);
     let edit_tiles = use_signal(|| false);
     let arrangement = Arrangement {
         arranging: arrange_tiles,
+        blocked,
         dragged,
-        drop_cell,
         editing: edit_tiles,
         layout: tile_layout,
         preview,
@@ -290,26 +305,10 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
                 }
                 if arranging && tile_count > 0 {
                     for cell in layout.empty_cells() {
-                        div { key: "empty-{cell.row}-{cell.column}", class: if drop_cell() == Some(cell) { "dashboard-empty-cell is-drop-target" } else { "dashboard-empty-cell" }, "data-grid-cell": "{cell.row}-{cell.column}", style: "--tile-row:{cell.row};--tile-column:{cell.column}", "aria-hidden": "true",
-                            ondragover: move |event| {
-                                if dragged().is_some_and(|source| tile_layout().can_place(source, cell)) {
-                                    event.prevent_default();
-                                    event.data_transfer().set_drop_effect("move");
-                                    drop_cell.set(Some(cell));
-                                }
-                            },
-                            ondragleave: move |_| { if drop_cell() == Some(cell) { drop_cell.set(None); } },
-                            ondrop: move |event| {
-                                event.prevent_default();
-                                let current = tile_layout();
-                                let next = arrangement.release().map(|source| current.place_at(source, cell));
-                                if let Some(next) = next.filter(|next| *next != current) {
-                                    arrangement.apply(next, &format!("Tile placed at row {}, column {}.", cell.row, cell.column), PLACEMENT_NOT_SAVED);
-                                }
-                            },
-                        }
+                        div { key: "empty-{cell.row}-{cell.column}", class: "dashboard-empty-cell", "data-grid-cell": "{cell.row}-{cell.column}", style: "--tile-row:{cell.row};--tile-column:{cell.column}", "aria-hidden": "true" }
                     }
                 }
+                if let Some((cell, size)) = blocked() { div { class: "dashboard-no-room", style: "--tile-row:{cell.row};--tile-column:{cell.column};--tile-rows:{size.rows};--tile-columns:{size.columns}", "aria-hidden": "true", "No room" } }
                 if tile_count == 0 { div { class: "card empty", p { "No dashboard tiles shown. Choose Edit dashboard, then Restore hidden tiles or Reset dashboard." } } }
             }
             }
@@ -319,14 +318,7 @@ pub(crate) fn Dashboard(paths: Vec<String>, address: Option<String>, open: bool,
 }
 #[component]
 fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -> Element {
-    let Arrangement {
-        arranging,
-        mut dragged,
-        mut drop_cell,
-        layout,
-        ready,
-        ..
-    } = arrangement;
+    let Arrangement { layout, ready, .. } = arrangement;
     let id = tile.id;
     let label = id.label();
     let free = arrangement.free();
@@ -340,17 +332,7 @@ fn TileControls(arrangement: Arrangement, tile: Tile, first: bool, last: bool) -
     let choices = choices.collect::<Vec<_>>();
     rsx! {
         div { class: "dashboard-tile-controls", role: "group", "aria-label": "{label} tile controls",
-            button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), draggable: arranging(), "aria-label": if arranging() { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if arranging() { "Drag {label} to an empty grid cell" } else { "Drag {label} to reorder" },
-                ondragstart: move |event| {
-                    let transfer = event.data_transfer();
-                    let _ = transfer.set_data("text/plain", id.as_ref());
-                    transfer.set_effect_allowed("move");
-                    dragged.set(Some(id));
-                    drop_cell.set(None);
-                },
-                ondragend: move |_| { arrangement.release(); },
-                "⋮⋮"
-            }
+            button { class: "dashboard-drag-handle", r#type: "button", disabled: !ready(), "aria-label": if free { "Drag {label} to place" } else { "Drag {label} to reorder" }, title: if free { "Drag {label} to where it fits" } else { "Drag {label} to reorder" }, "⋮⋮" }
             select { class: "dashboard-tile-size", disabled: !ready(), "aria-label": "Size of {label}, columns by rows", title: "Size of {label}, columns by rows",
                 onchange: move |event| {
                     let size = event.value().parse::<usize>().ok().and_then(|index| sizes.get(index).copied());

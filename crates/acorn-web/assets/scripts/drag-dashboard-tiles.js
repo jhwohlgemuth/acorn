@@ -12,8 +12,8 @@ const scrollerOf = (node) => {
     return parent && parent !== document.body ? parent : document.scrollingElement;
 };
 const send = (phase) => {
-    const { action, columns, over, rows, tile } = drag;
-    dioxus.send({ action, columns, over, phase, rows, tile });
+    const { action, columns, over, rows, tile, wide } = drag;
+    dioxus.send({ action, columns, over, phase, rows, tile, wide });
 };
 const follow = () => {
     const origin = grid.getBoundingClientRect();
@@ -55,7 +55,7 @@ const escape = (event) => {
 };
 grid?.addEventListener('pointerdown', (event) => {
     const handle = event.target.closest('.dashboard-drag-handle:enabled,.dashboard-resize-handle');
-    if (!handle || drag || event.button !== 0 || grid.dataset.arranging === 'true') return;
+    if (!handle || drag || event.button !== 0) return;
     const style = getComputedStyle(grid);
     const [gap, origin] = [Number.parseFloat(style.rowGap), grid.getBoundingClientRect()];
     const tile = handle.closest('[data-tile-id]').dataset.tileId;
@@ -74,6 +74,7 @@ grid?.addEventListener('pointerdown', (event) => {
         startX: event.clientX - origin.left,
         startY: event.clientY - origin.top,
         tile,
+        wide: style.gridTemplateColumns.split(' ').length === 12,
         x: event.clientX,
         y: event.clientY,
     };

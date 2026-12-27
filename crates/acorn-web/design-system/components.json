@@ -1642,7 +1642,7 @@
         {
           "id": "dashboard-editing",
           "name": "Dashboard tiles while editing",
-          "communication": "A labelled group above the title holds the drag handle, size menu, move buttons and hide button. Sizes with no room are disabled and say so. Tiles keep their size and place. A corner grip resizes by pointer and is hidden from assistive technology, which has the size menu. While a tile is dragged, the grid shows the result and the tile has a dashed outline."
+          "communication": "A labelled group above the title holds the drag handle, size menu, move buttons and hide button. Sizes with no room are disabled and say so. Tiles keep their size and place. A corner grip resizes by pointer and is hidden from assistive technology, which has the size menu. While a tile is dragged, the grid shows the result and the tile has a dashed outline. A place without room is outlined and labelled No room."
         },
         {
           "id": "focus",

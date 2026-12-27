@@ -226,6 +226,30 @@ fn test_tile_layout_ignores_text_it_cannot_read() {
     assert_eq!(saved(2, json!({"tiles": "corrupt"})), TileLayout::default());
 }
 #[test]
+fn test_tile_layout_moves_free_tiles_by_columns_and_rows() {
+    let layout = TileLayout::default();
+    let toward = |columns: i32, rows: i32| layout.cell_toward(TileId::Statuses, columns, rows).unwrap();
+    assert_eq!(place(&layout, TileId::Statuses), Some(cell(3, 7)));
+    assert_eq!(toward(0, 0), cell(3, 7));
+    assert_eq!(toward(-1, 6), cell(9, 6));
+    assert_eq!(toward(5, -9), cell(1, 7), "a tile stops at the right and top edges");
+    assert_eq!(toward(i32::MIN, i32::MAX), cell(94, 1), "and at the left edge and the last row");
+    assert_eq!(layout.place_at(TileId::Statuses, toward(0, 0)), layout, "its own place changes nothing");
+    assert_eq!(
+        layout.place_at(TileId::Statuses, toward(-1, 0)),
+        layout,
+        "an occupied place changes nothing"
+    );
+    let below = layout.place_at(TileId::Statuses, toward(0, 6));
+    assert_eq!(place(&below, TileId::Statuses), Some(cell(9, 7)));
+    let gap = below.cell_toward(TileId::Statuses, 0, -6).unwrap();
+    assert_eq!(
+        place(&below.place_at(TileId::Statuses, gap), TileId::Statuses),
+        Some(cell(3, 7)),
+        "a gap of the same size fits"
+    );
+}
+#[test]
 fn test_tile_layout_moves_to_shown_target_without_moving_hidden_tiles() {
     let hidden = TileLayout::default().set_visible(TileId::Organizations, false);
     let moved = hidden.move_to(TileId::Activities, TileId::Statuses);

@@ -135,6 +135,8 @@ pub(crate) struct TilePointer {
     /// Columns of a 12-column grid, and rows, between the start of the drag and the pointer.
     columns: i32,
     rows: i32,
+    /// Whether the grid has 12 columns, which free places need.
+    wide: bool,
 }
 /// Size of a tile in columns of a 12-column grid and in rows.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -387,6 +389,17 @@ impl TileLayout {
     fn cell(&self, id: TileId) -> Option<GridCell> {
         self.placed().into_iter().find(|placed| placed.id == id).and_then(|placed| placed.cell)
     }
+    /// The place `columns` and `rows` away from the tile's own, held inside the grid.
+    fn cell_toward(&self, id: TileId, columns: i32, rows: i32) -> Option<GridCell> {
+        let moved = |from: u8, by: i32, last: u8| {
+            let to = i32::from(from).saturating_add(by).clamp(1, i32::from(last));
+            u8::try_from(to).unwrap_or(from)
+        };
+        self.cell(id).zip(self.tile(id)).map(|(cell, tile)| GridCell {
+            row: moved(cell.row, rows, GRID_ROWS.saturating_sub(tile.size.rows).saturating_add(1)),
+            column: moved(cell.column, columns, GRID_COLUMNS.saturating_sub(tile.size.columns).saturating_add(1)),
+        })
+    }
     /// Cells that no shown tile covers, with [`SPARE_ROWS`] below the last tile.
     fn empty_cells(&self) -> Vec<GridCell> {
         let occupied = self.occupied(None);
@@ -455,7 +468,7 @@ impl TileLayout {
     }
     /// Swap the tile with the shown tile `offset` places away, returning to flow order.
     fn move_by(&self, id: TileId, offset: isize) -> Self {
-        let shown = self.shown().map(|tile| tile.id).collect::<Vec<_>>();
+        let shown = self.reading_order().into_iter().map(|tile| tile.id).collect::<Vec<_>>();
         let target = shown
             .iter()
             .position(|shown| *shown == id)
@@ -466,7 +479,11 @@ impl TileLayout {
     }
     /// Move the tile to the place of `target`, shifting the shown tiles between them and leaving hidden ones where they are.
     fn move_to(&self, id: TileId, target: TileId) -> Self {
-        let shown = self.shown().copied().collect::<Vec<_>>();
+        let shown = self
+            .reading_order()
+            .into_iter()
+            .map(|tile| Tile { cell: None, ..tile })
+            .collect::<Vec<_>>();
         let place = |id: TileId| shown.iter().position(|tile| tile.id == id);
         match (place(id), place(target)) {
             | (Some(from), Some(to)) if from != to => {
@@ -528,9 +545,12 @@ impl TileLayout {
             shown.get(position.saturating_add(1)).or(before).map(|tile| tile.id)
         })
     }
-    /// Put the tile at `cell` when it fits, fixing the place of every other shown tile.
+    /// Put the tile at `cell` when it fits, fixing the place of every other shown tile. Its own place changes nothing.
     fn place_at(&self, id: TileId, cell: GridCell) -> Self {
-        let tile = self.shown().find(|tile| tile.id == id).filter(|_| self.can_place(id, cell));
+        let tile = self
+            .shown()
+            .find(|tile| tile.id == id)
+            .filter(|_| self.cell(id) != Some(cell) && self.can_place(id, cell));
         tile.map_or_else(|| self.clone(), |tile| self.fixed(id, cell, tile.size))
     }
     /// The shown tiles with the places they have on the page.
