@@ -1681,7 +1681,7 @@ async fn reset_tile_layout() -> bool {
 fn route_tool(route: &Route) -> Option<Tool> {
     match route {
         | Route::Page { page } => Tool::iter().find(|tool| tool.slug() == page),
-        | Route::Home {} | Route::Graph { .. } | Route::Planning { .. } => None,
+        | Route::Home {} | Route::Graph { .. } | Route::NotFound { .. } | Route::Planning { .. } => None,
     }
 }
 async fn save_tile_layout(layout: &TileLayout) -> bool {

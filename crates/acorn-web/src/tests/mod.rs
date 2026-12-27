@@ -1837,9 +1837,10 @@ mod template_tests {
     }
 }
 mod ui_tests {
-    use crate::ui::{default_request_for, editor_source_file, metadata_standard_choices, saved_editor_workspace, standard_for_format_file};
+    use crate::ui::{default_request_for, editor_source_file, metadata_standard_choices, saved_editor_workspace, standard_for_format_file, Route};
     use acorn_web::operations::{acre_example_request, Request, Tool};
     use acorn_web::session::{SuppliedFile, Workspace};
+    use core::str::FromStr;
 
     #[test]
     fn test_format_file_selection_chooses_standard_for_specific_syntaxes() {
@@ -1931,6 +1932,20 @@ mod ui_tests {
         assert_eq!(saved.validations.get("a.json"), Some(&serde_json::json!({"valid": true, "stale": true})));
         assert_eq!(workspace.files.first(), Some(&source));
         assert!(saved_editor_workspace(&saved, Some(&source), "another edit", 100).is_none());
+    }
+    #[test]
+    fn test_route_catches_only_addresses_no_other_route_matches() {
+        assert_eq!(Route::from_str("/").ok(), Some(Route::Home {}));
+        assert!(matches!(Route::from_str("/graph?gsel=a"), Ok(Route::Graph { .. })));
+        assert!(matches!(Route::from_str("/planning?ptab=plans"), Ok(Route::Planning { .. })));
+        for page in ["big-o", "home", "metadata", "portfolio", "portfolo", "review#fair", "settings/", "skill"] {
+            assert!(matches!(Route::from_str(&format!("/{page}")), Ok(Route::Page { .. })), "/{page}");
+        }
+        for address in ["/graph/a", "/no/such/page", "/planning/a/b", "/portfolio/a%20b"] {
+            let route = Route::from_str(address).ok();
+            assert!(matches!(route, Some(Route::NotFound { .. })), "{address}");
+            assert_eq!(route.map(|route| route.to_string()).as_deref(), Some(address));
+        }
     }
     #[test]
     fn test_save_source_follows_editor_input_across_workspace_selection_changes() {
