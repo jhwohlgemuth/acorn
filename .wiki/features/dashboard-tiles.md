@@ -101,7 +101,7 @@ On 2026-12-25 the owner chose to keep **Place freely** and to use built-in CSS w
 | Aligned labels, bars and counts | `subgrid` | None |
 | Bars and donuts | Percentage widths and `conic-gradient` | Values and category colors |
 | Trend line | None that is practical | SVG path from the dated counts |
-| Movement between places | View transitions, turned off by `prefers-reduced-motion` | Starting the transition; without support, tiles move at once |
+| Movement between places | None that keeps the page usable: a view transition takes clicks away until it ends, measured in all three engines | A 180 ms slide with the Web Animations API, none with `prefers-reduced-motion` |
 | Tile picker and menus | `<dialog>` or `popover` | Catalog contents |
 | Dragging, resizing and keyboard moves | None: CSS `resize` has no keyboard use and does not snap to grid sizes | Pointer and key handling; the grid itself shows the preview |
 
@@ -188,6 +188,9 @@ Work started from `main` at `d3418312` on `feat/dashboard-tiles`, with one commi
 - **Sample dates.** Ten JSON sample activities have a start date and a logbook. `kaguya-bamboo-signal` is undated on purpose.
 - **Coverage.** `Coverage::of` accepts every field name the schema accepts. The tile and the README say that a filled field is not a validated one.
 - **Recent updates.** Four entries at 4 × 4 and eight at 6 × 6. They open the details drawer from context, so `workspace.rs` did not change.
+- **Editing.** `edit-dashboard-tiles.js` listens on the grid, so a tile that moves in the page keeps the pointer. It sends `EditEvent`s; `Arrangement` in `view.rs` turns them into a `preview` layout that is saved on drop. The same preview serves the keyboard. DTL-07's write set had left out this script.
+- **Editing in each engine.** Mouse, free placement and keyboard checks pass in Chromium, Firefox and WebKit; emulated touch in Chromium. Playwright's WebKit loses loaded files on reload unless it has a persistent profile. No screen reader or physical touch device was used.
+- **Order.** Moving a tile up or down, or dragging at a narrower width, starts from the order on the page and returns tiles to flow order.
 - **Tabs.** `Route::Dashboard` carries the source of a dashboard tab, and each tab keeps only that. Bookmarks (`main.rs`), layout and workspace are shared through storage events. `tab-sync-smoke.mjs` passes at `/` and `/acorn/`.
 - **Browsers.** The complete `pages-smoke.mjs` runs in Chromium. In Firefox it stops at a button color check, and in WebKit at a cross-tab count, on `d3418312` as well.
 - **Saved layout.** Version 2 is described in the browser README. Free positions use the 12 columns and up to 96 rows. DTL-05 also changed `app.css`, which its write set had left out, so that empty cells are one column wide.
@@ -203,7 +206,7 @@ Measured in Chromium with the sample data, after rows became square. The window 
 
 # Execution phases
 
-All phases use one lock, so they run one at a time. DTL-01 to DTL-06, DTL-09 to DTL-14, DTL-18 and DTL-19 are done. All four requested tile types exist; dragging (DTL-07 and DTL-17) and keyboard editing (DTL-08) come next. DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
+All phases use one lock, so they run one at a time. DTL-01 to DTL-14 and DTL-17 to DTL-19 are done. DTL-15 lets people add the catalog's other tiles. DTL-17 to DTL-20 appear out of sequence because phase IDs are never reused or renumbered.
 
 After any change under `crates/acorn-web/`, run the build and Pages test steps named in `AGENTS.md`. "Pages smoke" below means those steps.
 
